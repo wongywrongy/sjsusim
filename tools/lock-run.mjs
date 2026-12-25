@@ -3,6 +3,7 @@
 //   node tools/lock-run.mjs gpu -- <command>       one at a time, first come first served
 //   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
 //   node tools/lock-run.mjs npm -- npm install earcut
+// "gpu" and "igpu" jobs also get the dev server on http://127.0.0.1:5170 for as long as they run.
 // LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. LOCK_MIN_FREE_GB (default 2) is the RAM a new
 // "heavy" job needs to find free; one job may always run. Locks and tickets of dead processes are cleared.
 import { spawn } from 'node:child_process';
@@ -91,7 +92,12 @@ const win = process.platform === 'win32';
 const exe = cmd[0] === 'node' ? process.execPath : cmd[0];
 const shell = win && !/\.exe$/i.test(exe);
 const q = (a) => (/[\s&|<>^()]/.test(a) && !/^".*"$/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-const child = shell ? spawn([exe, ...cmd.slice(1)].map(q).join(' '), { stdio: 'inherit', shell }) : spawn(exe, cmd.slice(1), { stdio: 'inherit' });
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(); release(); process.exit(130); });
-child.on('error', (e) => { console.error(`[lock:${name}]`, e.message); release(); process.exit(127); });
-child.on('exit', (code) => { release(); process.exit(code ?? 1); });
+const run = () => new Promise((done) => {
+  const child = shell ? spawn([exe, ...cmd.slice(1)].map(q).join(' '), { stdio: 'inherit', shell }) : spawn(exe, cmd.slice(1), { stdio: 'inherit' });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(); release(); process.exit(130); });
+  child.on('error', (e) => { console.error(`[lock:${name}]`, e.message); release(); done(127); });
+  child.on('exit', (code) => { release(); done(code ?? 1); });
+});
+// Browser jobs find the dev server on port 5170: it starts with the job and stops after it (tools/with-server.mjs).
+const wantsServer = /^i?gpu$/.test(name) && !/blender(\.exe|\.mjs)?\b/i.test(cmd.slice(0, 2).join(' '));
+process.exit(await (wantsServer ? (await import('./with-server.mjs')).withServer(run) : run()));

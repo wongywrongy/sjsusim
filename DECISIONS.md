@@ -23,3 +23,5 @@ One line each. Newest last.
 - Landmark models, collision outlines, skips and the statue are placed through `data/overrides/` from now on; `labs/campus/` only fills gaps.
 - Browser checks that don't need a finished-looking picture run on the AMD chip under their own `igpu` lock. Pictures stay on the RTX 4090 queue.
 - Interiors of the King Library and Morris Dailey Auditorium start before the Student Union is final, as facts plus calls into the shared kit.
+- No permanent dev server: it starts with each browser job on port 5170 and stops after it (`tools/with-server.mjs`). The old one ran into its two-hour limit.
+- Window glass casts shadows, except in a building whose interior is loaded.

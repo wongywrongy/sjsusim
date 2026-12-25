@@ -211,8 +211,8 @@ def roof(k, segs, high):
               (29.25, -6.27), (25.25, -6.27), (25.25, -4.84), (18.45, -4.84)]
     k.flat_roof(ring_e, eb["roof"], eb["parapet"], T, deck_col=C["deck"])
     # walls of the hipped part standing above them
-    for p, q, z in (((1.36, 29.61), (-15.15, 29.61), nb["roof"] - 0.05), ((18.45, -21.0 + 0.75), (18.45, -4.90), eb["roof"] - 0.05), ((17.55, -20.25), (18.45, -20.25), 21.4)):
-        w = Wall(k, p, q, "up%.0f" % p[1])
+    for p, q, z in (((1.36, 29.61), (-2.47, 29.61), nb["parapet"] - 0.14), ((-2.47, 29.61), (-15.15, 29.61), nb["roof"] - 0.05), ((18.45, -21.0 + 0.75), (18.45, -4.90), eb["roof"] - 0.05), ((17.55, -20.25), (18.45, -20.25), 21.4)):
+        w = Wall(k, p, q, "up%.0f%.0f" % p)
         rows = [(S0, S[7], [w.L * .30, w.L * .62], 7), (S0, S[6] + 0.0, [w.L * .30, w.L * .62], 6)] if p[0] == 18.45 else []
         w.zone(z, EAVE - 0.24, "panel", cream, w.panel_uv(3.3, 0, 3.04, F[2]), rows)
     for q, uvm in ((P["lift"], (3.7, 4.0)), (P["boxes"][0], (3.5, 4.0)), (P["boxes"][1], (2.7, 4.0))):
@@ -298,8 +298,10 @@ def porches(k):
             w.downspout(2.2, GROUND + 0.6, 4.4)
             parts.louvre(w, 0.7, 1.05, 4.35, 4.65, 3, 0.03, T)
     k.band(ring, mould(5.70, 6.05, 0.10), T, caps=False)
-    for z0, z1 in ((3.42, 3.54), (2.08, 2.22)):
-        k.band(ring, flat_band(z0, z1, 0.05), T, caps=False, small=True)
+    k.band(ring, flat_band(3.42, 3.54, 0.05), T, caps=False, small=True)
+    d0, d1 = (q["u0"] + 3.35, q["v0"]), (q["u0"] + 4.45, q["v0"])             # the lower course stops at the door
+    for run in (ring[:2] + [d0], [d1, ring[2]]):
+        k.band(run, flat_band(2.08, 2.22, 0.05), T, caps=False, small=True)
     k.poly([(q["u0"], q["v0"]), (q["u1"], q["v0"]), (q["u1"], q["v1"]), (q["u0"], q["v1"])], q["top"], C["deck"])
     if not k.lod:
         w = Wall(k, (q["u1"], q["v0"] + 0.3), (q["u0"], q["v0"] + 0.3), "par")
@@ -316,11 +318,11 @@ def site(k):
     # paseo terrace
     u = P["terrace"]["west_u"]
     planter(k, [(u, 25.3), (u, -16.5)], 0.35, z + 0.30, None)
-    planter(k, [(u, -16.5), (-13.4, -16.5 - 3.6)], 0.35, z + 0.30, None)
+    planter(k, [(u, -16.5), (-13.4, -16.5 - 3.6)], 0.35, z + 0.275, None)
     # San Salvador side: planter line 1.75 m out, opened at every French door
     v = -24.15
     stoops = [-2.80, 10.50, 22.20]
-    edges = [-6.20]
+    edges = [-6.16]
     for c in stoops:
         edges += [c - 1.05, c + 1.05]
     edges += [28.6]
@@ -353,10 +355,10 @@ def planter(k, line, th, top, back):
     w.boxs(-0.04, w.L + 0.04, top - 0.10, top, -th - 0.05, 0.05, T, "panel")
     if back is not None:
         k.poly([(u0, v0 + th), (u1, v0 + th), (u1, back), (u0, back)], top - 0.22, (0.05, 0.036, 0.024))
-        for a, c in (((u0, back), (u0, v0 + th)), ((u1, v0 + th), (u1, back))):          # brick ends back to the building
+        for a, c, q0, q1 in (((u0, back), (u0, v0 + th), 0.0, 0.05), ((u1, v0 + th), (u1, back), 0.05, 0.0)):   # brick ends back to the building
             e = Wall(k, a, c, "ple%.0f" % a[0])
             e.zone(GROUND, top - 0.10, "brick", BRICK, e.brick_uv())
-            e.boxs(0.0, e.L, top - 0.10, top, -0.25, 0.05, T, "panel")
+            e.boxs(q0, e.L - q1, top - 0.10, top, -0.25, 0.05, T, "panel")
 
 
 def stoop(k, c, v_wall, v_edge, z):

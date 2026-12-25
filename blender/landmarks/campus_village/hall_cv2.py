@@ -136,8 +136,8 @@ def facade(k, w, tag):
     recs = [(a, b, [c for c in cs if a < c < b]) for a, b in gaps]
     sunk(k, w, SOFFIT, B3, SOFFIT, B3 - 0.24, WALL, uv, recs, [(W2, S[1], 1)], DARK, 0.18)
     k.tag = "ground"
-    for a, b in pr:
-        pier(k, w, a, b, SOFFIT, RD)
+    for i, (a, b) in enumerate(pr):                                            # the end walls draw the corner piers' outer sides
+        pier(k, w, a, b, SOFFIT, RD, "k" + ("l" if tag in "ew" and i == 0 else "") + ("r" if tag == "w" and i == len(pr) - 1 else ""))
     w.quad_top(0, w.L, SOFFIT, -RD, -0.18 if not k.lod else 0.0, mul(C["deck"], 0.9), up=False)
 
 
@@ -152,8 +152,8 @@ def between(pr, L):
     return out
 
 
-def pier(k, w, a, b, z1, depth):
-    w.boxs(a, b, GROUND, z1, -depth, 0.0, WALL, "panel", skip="tbk")
+def pier(k, w, a, b, z1, depth, hidden=""):
+    w.boxs(a, b, GROUND, z1, -depth, 0.0, WALL, "panel", skip="tb" + hidden)
 
 
 def beam(k, w, pr, gaps, uv):
@@ -187,7 +187,6 @@ def blank(k, w, tag):
         k.tag = "colonnade"
         w.quad("panel", pr[0][1], w.L, CEIL, BEAM, -0.16, None, DARK)
         w.quad_top(pr[0][1], w.L, BEAM, -0.16, 0.0, mul(WALL, 0.8), up=False)
-        w.quad("panel", *pr[0], GROUND, BEAM, 0.0, None, WALL)
         if not k.lod:
             for s in (1.55, 2.0):                                             # two small floodlights under the corner
                 w.boxs(s, s + 0.16, BEAM + 0.35, BEAM + 0.52, 0.0, 0.26, C["silver"], skip="k")
@@ -202,8 +201,6 @@ def blank(k, w, tag):
         else:
             w.k.face("panel", [w.P(b, GROUND, 0), w.P(b, GROUND, -RD), w.P(b, SOFFIT, -RD), w.P(b, SOFFIT, 0)], None if k.lod else [(.05, .05), (.4, .05), (.4, .45), (.05, .45)], mul(WALL, 0.97))
         w.quad_top(gap[0], gap[1], SOFFIT, -RD, -0.18 if not k.lod else 0.0, mul(C["deck"], 0.9), up=False)
-    elif tag == "w0":
-        w.quad("panel", 0, w.L, GROUND, BEAM, 0.0, None, WALL)
     k.tag = "other"
 
 
@@ -396,9 +393,9 @@ def ground(k, walls):
             w.boxs(p * doors[0], p * (doors[0] + 2), base + 2.55, base + 2.75, 0.02, 0.10, C["blue"], skip="k")
     for a, b in (((9.80, 33.15), (9.80, 35.56)), ((-14.60, 35.56), (-14.60, 31.40)), ((8.20, -9.67), (8.20, -7.47)), ((-5.15, 10.47), (-5.15, 8.27))):
         w = Wall(k, a, b, "gx%.0f%.0f" % a)
-        w.quad("panel", 0, w.L, GROUND, SOFFIT, 0.0, None, mul(WALL, 0.95))
+        w.quad("panel", 0, w.L, GROUND, SOFFIT, 0.025, None, mul(WALL, 0.95))      # 25 mm in front of the storefronts' end posts
     # soffit over the open north-east corner, and its round column
-    k.poly([(9.80, 33.15), (16.15, 33.15), (16.15, 35.35), (12.00, 35.35), (12.00, 35.56), (9.80, 35.56)], SOFFIT, mul(C["deck"], 0.95), up=False)
+    k.poly([(9.80, 33.15), (16.15, 33.15), (16.15, 35.35), (12.00, 35.35), (12.00, 35.56), (9.80, 35.56)], SOFFIT - 0.02, mul(C["deck"], 0.95), up=False)
     k.tube((15.55, 34.85, GROUND), (15.55, 34.85, SOFFIT), 0.17, C["silver"], 10 if not k.lod else 5)
 
 
@@ -433,8 +430,6 @@ def site(k):
                 k.face("brick", pts, k.tuv("brick", pts), WHITE)
             w.boxs(x, y, z + 0.55, z + 0.55 + cap, -0.45, -0.09, paving, "panel", skip="klr" if k.lod else "lr")
     # north-east corner curb and planter wall along the east side
-    w = Wall(k, (16.15, 33.15), (16.15, 35.35), "curb_e")
-    w.quad("panel", 0, w.L, GROUND, z, 0.0, None, paving)
     w = Wall(k, (16.15, 35.35), (12.00, 35.35), "curb_n")
     w.quad("panel", 0, w.L, GROUND, z, 0.0, None, paving)
     if k.lod:
@@ -511,7 +506,7 @@ def roof(k):
     k.block(3.30, 6.90, -28.90, -22.75, z, 36.0, 36.20, C["cv2_u"], uvm=(3.4, 3.05), deck_col=C["deck"], coping=0.10)
     for a, b in P["screens"]:
         w = Wall(k, a, b, "screen%.0f%.0f" % a)
-        w.boxs(0, w.L, z + 0.25, P["screen"], -0.04, 0.04, C["silver"], skip="b" if not k.lod else "blrt")
+        w.boxs(0, w.L, z, P["screen"], -0.04, 0.04, C["silver"], skip="b" if not k.lod else "blrt")
         if not k.lod:
             m = int(w.L / 2.4)
             for i in range(1, m):                                              # panel ribs
@@ -521,10 +516,10 @@ def roof(k):
     for i, (u, v, a, b, h) in enumerate(((-9.4, -17.5, 2.2, 3.4, 1.5), (-9.4, -11.6, 2.2, 3.4, 1.5), (-9.4, -4.0, 2.0, 2.6, 1.3), (-3.2, -26.2, 3.0, 2.2, 1.4), (9.7, -32.4, 2.4, 2.6, 1.5),
                                          (4.2, 16.0, 2.2, 3.4, 1.5), (4.2, 22.0, 2.2, 3.4, 1.5), (7.6, 13.0, 1.4, 1.6, 1.1), (-3.4, 27.4, 3.4, 2.2, 1.4), (4.0, 29.4, 2.4, 2.4, 1.4), (-10.6, 34.9, 1.4, 1.2, 0.9))):
         parts.hvac(k, u, v, z, a, b, h, i)
-    parts.duct(k, [(-9.4, -8.4), (-9.4, -5.8)], 0.7, 0.55, z + 0.5)
-    parts.duct(k, [(4.2, 18.0), (4.2, 20.0)], 0.7, 0.55, z + 0.5)
-    parts.duct(k, [(-3.4, 24.9), (3.2, 24.9)], 0.6, 0.5, z + 0.45)
-    for u, v in ((-3.0, -33.6), (2.2, -34.0), (12.6, -34.2), (12.4, 2.0), (12.6, 12.0), (-2.4, 15.6), (1.6, 34.9), (-6.0, 32.0), (-13.4, -9.0)):
+    parts.duct(k, [(-9.4, -8.4), (-9.4, -5.8)], 0.7, 0.55, z + 0.5, deck=z)
+    parts.duct(k, [(4.2, 18.0), (4.2, 20.0)], 0.7, 0.55, z + 0.5, deck=z)
+    parts.duct(k, [(-3.4, 24.9), (3.2, 24.9)], 0.6, 0.5, z + 0.45, deck=z)
+    for u, v in ((-3.0, -33.6), (2.2, -34.0), (12.6, -34.2), (12.4, 2.0), (12.6, 12.0), (1.6, 34.9), (-6.0, 32.0), (-13.4, -9.0)):
         k.tube((u, v, z), (u, v, z + 0.6), 0.07, C["metal"], 6, cap=True)
     k.tag = "core"
     w = Wall(k, (q["u1"], q["v0"]), (q["u1"], q["v1"]), "ph")

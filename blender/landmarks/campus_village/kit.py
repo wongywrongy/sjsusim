@@ -24,9 +24,9 @@ LM = 2048                # lightmap layout resolution the padding is made for
 WHITE = (1.0, 1.0, 1.0)
 
 C = {k: tex.lin(v) for k, v in dict(
-    pink="#cda28e", cream="#e6d7ba", stone="#e1ceb4", sign="#dcd8cc", trim="#efe5d0", green="#2f3f39", green_l="#5f7a6c", spandrel="#48605a", brown="#5d4338",
+    pink="#cda593", cream="#e6d8be", stone="#e1ceb4", sign="#dcd8cc", trim="#efe5d0", green="#2f3f39", green_l="#5f7a6c", spandrel="#48605a", brown="#5d4338",
     gutter="#40322d", soffit="#8a7663", red="#823a2e", white="#eceae4", black="#23262a", deck="#b9b5ac", deck_d="#8f8c86", metal="#a9adb0",
-    concrete="#b3aca0", cv2="#ebe7e0", cv2_u="#cfd0d1", cv2_s="#bfc2c4", cv2_d="#aeb2b7", shade="#655d61", salmon="#d8917a", salmon_l="#e6ae98", silver="#c3c8cb", blue="#2f62a3", teal="#2c7f97", teal_l="#86acae", bronze="#3d3734", yellow="#dfa12c", glass="#26333a",
+    concrete="#b3aca0", cv2="#ebe7e0", cv2_u="#cfd0d1", cv2_s="#bfc2c4", cv2_d="#aeb2b7", shade="#655d61", salmon="#e2a48a", salmon_l="#efc0a6", silver="#c3c8cb", blue="#2f62a3", teal="#2c7f97", teal_l="#6f979c", bronze="#3d3734", yellow="#dca544", glass="#26333a",
     darkbrick="#6e3329", door="#a5634f", dark="#15181a", awning="#2d4a41", asphalt="#55565a").items()}
 
 
@@ -570,7 +570,7 @@ class Wall:
             x = max(x, b)
 
     # ---- fittings
-    def downspout(self, s, z0, z1, col=None, out=0.05, w=0.11, head=True):
+    def downspout(self, s, z0, z1, col=None, out=0.05, w=0.15, head=True):
         k = self.k
         t, k.tag = k.tag, "downspout"
         col = col or C["brown"]
@@ -579,7 +579,7 @@ class Wall:
         else:
             self.boxs(s - w / 2, s + w / 2, z0, z1, out, out + w, col, skip="ktb")
             if head:
-                self.boxs(s - 0.16, s + 0.16, z1 - 0.34, z1, out - 0.02, out + 0.24, col, skip="k")
+                self.boxs(s - 0.14, s + 0.14, z1 - 0.34, z1, out - 0.02, out + 0.27, col, skip="k")
         k.tag = t
 
     def balcony(self, c, w, z, d=0.55, rail=1.05, pick=0.12, slab=0.16, col="green"):
@@ -632,9 +632,9 @@ class Wall:
                 z = c + (d - c) * r / rows
                 if r in spandrel:
                     self.quad("paint", s0, s1, z, z + (d - c) / rows, -depth + 0.025, None, C[spcol])
-                self.boxs(s0, s1, z - bar / 2, z + bar / 2, -depth, 0.0, col, skip="klr")
-        if not k.lod:
-            self.boxs(s0, s1, z1 - bar / 2, z1 + bar / 2, -depth, 0.0, col, skip="klr")
+                self.boxs(s0, s1, max(z0, z - bar / 2), z + bar / 2, -depth, 0.0, col, skip="klr")
+        if not k.lod:                                        # the outer bars stay inside the opening: the wall around it lies in the same plane
+            self.boxs(s0, s1, z1 - bar / 2, z1, -depth, 0.0, col, skip="klr")
             for i in range(cols + 1):
                 s = s0 + (s1 - s0) * i / cols
                 b = bar * (1.5 if i in major or i in (0, cols) else 1.0)

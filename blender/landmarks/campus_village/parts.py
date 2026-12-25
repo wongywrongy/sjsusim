@@ -188,10 +188,17 @@ def hvac(k, u, v, z, a, b, h, seed=0):
     k.tag = t
 
 
-def duct(k, pts, a, h, z, col=None):
-    """Rectangular duct along plan points, sitting on short legs."""
+def duct(k, pts, a, h, z, col=None, deck=None):
+    """Rectangular duct along plan points, standing on short legs; deck = the roof they stand on."""
     t, k.tag = k.tag, "roof plant"
     col = col or C["metal"]
+    if deck is not None:
+        for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
+            m = max(1, int(round(math.dist((u0, v0), (u1, v1)) / 2.4)))
+            for i in range(m + 1):
+                f = 0.06 + 0.88 * i / m
+                u, v = u0 + (u1 - u0) * f, v0 + (v1 - v0) * f
+                k.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, deck, z, mul(col, 0.6), skip="tb")
     for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
         if abs(u1 - u0) > abs(v1 - v0):
             k.box(min(u0, u1) - a / 2, max(u0, u1) + a / 2, v0 - a / 2, v0 + a / 2, z, z + h, col)
@@ -287,9 +294,9 @@ def rosette(w, s, z, r, col, out=0.0, n=8):
     for r0, r1, turn, o, c in ((0.50, 1.0, 0.0, 0.0, 1.0), (0.14, 0.58, d, 0.022, 0.92)):
         for i in range(n):
             a = 2 * d * i + turn
-            f = [Q(a, r * r0, o), Q(a - 0.62 * d, r * (r0 + 0.72 * (r1 - r0)), o), Q(a, r * r1, o), Q(a + 0.62 * d, r * (r0 + 0.72 * (r1 - r0)), o)]
+            f = [Q(a, r * r0, o), Q(a - 0.46 * d, r * (r0 + 0.70 * (r1 - r0)), o), Q(a, r * r1, o), Q(a + 0.46 * d, r * (r0 + 0.70 * (r1 - r0)), o)]
             k.face("paint", f, None, tuple(x * c for x in col))
             if o == 0.0:
-                k.face("paint", [Q(a, r * r0, -0.012), Q(a + 0.62 * d, r * (r0 + 0.72 * (r1 - r0)), -0.012), Q(a, r * r1, -0.012), Q(a - 0.62 * d, r * (r0 + 0.72 * (r1 - r0)), -0.012)], None, tuple(x * c for x in col))
-    k.face("paint", [Q(2 * math.pi * i / 6, r * 0.16, 0.034) for i in range(6)], None, tuple(x * 0.7 for x in col))
+                k.face("paint", [Q(a, r * r0, -0.012), Q(a + 0.46 * d, r * (r0 + 0.70 * (r1 - r0)), -0.012), Q(a, r * r1, -0.012), Q(a - 0.46 * d, r * (r0 + 0.70 * (r1 - r0)), -0.012)], None, tuple(x * c for x in col))
+    k.face("paint", [Q(2 * math.pi * i / 6, r * 0.13, 0.034) for i in range(6)], None, tuple(x * 0.7 for x in col))
     k.tag = t

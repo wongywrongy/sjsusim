@@ -361,7 +361,7 @@ def clock_paths(upper, cut):
 
 def parapet(k, path, deck, top, col=None, thick=0.30, over=0.07, closed=False):
     """Coping and inner face for an open or closed run of outline points."""
-    k.band(path, [(over, top - 0.14), (over, top), (-thick, top), (-thick, deck)] if not k.lod else [(0, top - 0.14), (0, top), (-thick, top), (-thick, deck)], col or T, closed=closed)
+    k.band(path, [(over, top - 0.14), (over, top), (-thick, top), (-thick, deck)] if not k.lod else [(0, top - 0.12), (0, top), (-thick, top), (-thick, deck)], col or T, closed=closed)
     if not k.lod:
         k.band(path, [(0.0, top - 0.14), (over, top - 0.14)], mul(col or T, 0.8), closed=closed, caps=False)
 
@@ -397,8 +397,9 @@ def tower_roof(k, upper):
         north = n == "n"
         f = (lambda v: v) if north else M
         ring = lambda pts: [(u, f(v)) for u, v in (pts if north else pts[::-1])]
-        core = ring([(-1.75, 14.95), (8.45, 14.95), (8.45, 22.30), (-1.75, 22.30)])
-        room = ring([(-2.25, 22.30), (6.30, 22.30), (6.30, 24.45), (2.25, 24.45), (2.25, 28.60), (0.70, 30.31), (-2.25, 30.31)])
+        g = 0.04                                                         # they stand just inside the tower wall, never in its plane
+        core = ring([(-1.75 + g, 14.95 + g), (8.45 - g, 14.95 + g), (8.45 - g, 22.30 - g), (-1.75 + g, 22.30 - g)])
+        room = ring([(-2.25 + g, 22.20), (6.30 - g, 22.20), (6.30 - g, 24.45 - g), (2.25 - g, 24.45 - g), (2.25 - g, 28.58), (0.68, 30.31 - g), (-2.25 + g, 30.31 - g)])
         for pts, z1, joint in ((core, P["cores"]["parapet"], 53.0), (room, P["cores"]["shoulder"], 51.6)):
             for a, b in zip(pts, pts[1:] + pts[:1]):
                 w = Wall(k, a, b, "core%s%.0f%.0f" % (n, a[0], a[1]))
@@ -412,17 +413,19 @@ def tower_roof(k, upper):
                                          (-17.6, -24.3, 1.2, 1.2, 0.9), (-6.0, -16.4, 1.4, 1.0, 1.0))):
         parts.hvac(k, u, v, deck, a, b, h, i)
     for pts in ([(-19.0, 18.8), (-19.0, 24.6), (-6.0, 24.6)], [(-19.0, -15.0), (-19.0, -20.8), (-6.0, -20.8)]):
-        parts.duct(k, pts, 0.55, 0.45, deck + 0.25)
-    dish(k, -26.2, -14.6, deck)
+        parts.duct(k, pts, 0.55, 0.45, deck + 0.25, deck=deck)
+    dish(k, -26.0, -17.4, deck)
 
 
 def dish(k, u, v, z):
     """Satellite dish seen over the south flank in photos."""
     t, k.tag = k.tag, "roof plant"
-    k.tube((u, v, z), (u, v, z + 1.5), 0.06, C["metal"], 6)
+    k.tube((u, v, z), (u, v, z + 3.62), 0.07, C["metal"], 6)
+    for a, b in ((0.9, 0.5), (-0.9, 0.5), (0.0, -1.0)):                    # braced mast (photo: the dish clears the parapet)
+        k.tube((u + a, v + b, z), (u, v, z + 2.2), 0.03, C["metal"], 4)
     d = (0.55, -0.45, 0.70)
     n = 14
-    c = (u, v, z + 1.9)
+    c = (u, v, z + 3.6)
     import numpy as np
     d = np.array(d) / np.linalg.norm(d)
     x = np.cross(d, [0, 0, 1.0])
@@ -450,7 +453,7 @@ def crown(k):
     H.build(k)
     ring = roofs.rect_poly(q["u0"], q["u1"], q["v0"], q["v1"])
     roofs.eaves(k, ring, y, None, drop=0.30, out=0.12, gutter=T, soffit=C["cream"])
-    o = 0.95
+    o = 0.99
     body = roofs.rect_poly(q["u0"] + o, q["u1"] - o, q["v0"] + o, q["v1"] - o)
     for a, b in zip(body, body[1:] + body[:1]):
         w = Wall(k, a, b, "attic%.0f%.0f" % a)
@@ -714,7 +717,7 @@ def end_roofs(k):
             parts.hvac(k, u, v, J["roof"], 1.5, 1.1, 0.9, i + 20)
         for i, (u, v) in enumerate(((8.0, 77.5), (12.6, 79.0), (4.0, -74.5), (13.0, -76.0))):
             parts.hvac(k, u, v, E["roof"], 1.6, 1.1, 0.9, i + 30)
-        parts.duct(k, [(5.0, -74.0), (12.0, -74.0), (12.0, -71.0)], 0.6, 0.5, E["roof"] + 0.3)
+        parts.duct(k, [(5.0, -74.0), (12.0, -74.0), (12.0, -71.0)], 0.6, 0.5, E["roof"] + 0.3, deck=E["roof"])
 
 
 # ---------------------------------------------------------------------------------------------------- pavilion on the court
@@ -853,7 +856,7 @@ def rail(w, z):
         return
     parts.railing(k, [w.P(0.02, z, 0), w.P(w.L - 0.02, z, 0)], 1.08, 0.12, col=C["black"], post=1.6)
     for i in range(3):
-        parts.rosette(w, w.L * (i + 0.5) / 3, z + 0.53, 0.39, (0.70, 0.71, 0.70), out=0.05)
+        parts.rosette(w, w.L * (i + 0.5) / 3, z + 0.50, 0.33, (0.36, 0.39, 0.42), out=0.05)       # photo: about 0.65 m across, bare metal
 
 
 def lobby(k, v0, v1):
@@ -972,7 +975,7 @@ def street_court(k):
     if not k.lod:
         for i, v in enumerate((9.5, -5.6)):
             parts.hvac(k, -6.5, v, y, 1.5, 1.6, 1.35, i + 40)
-        parts.duct(k, [(-11.4, 9.5), (-7.4, 9.5)], 0.6, 0.5, y + 0.3)
+        parts.duct(k, [(-11.4, 9.5), (-7.4, 9.5)], 0.6, 0.5, y + 0.3, deck=y)
     # entry block
     ring = [(E["u0"], E["v0"]), (E["u1"], E["v0"]), (E["u1"], E["v1"]), (E["u0"], E["v1"])]
     c0, c1 = 1.70, E["v1"] - E["v0"] - 1.70
@@ -993,7 +996,7 @@ def street_court(k):
             for s in (0.45, 1.25, w.L - 1.25, w.L - 0.45):               # paired pilasters
                 w.boxs(s - 0.26, s + 0.26, F0, 6.10, 0.0, 0.16, STONE, "panel", skip="kb")
             for s in (0.85, w.L - 0.85):
-                parts.lantern(w, s, 4.3, out=0.0)
+                parts.lantern(w, s, 4.3, a=0.20, out=0.0)
     k.band(ring[:4], mould(6.30, 6.72, 0.24), T, caps=False)
     k.poly(ring, E["parapet"] - 0.70, C["deck"])
     parapet(k, ring, E["parapet"] - 0.70, E["parapet"], closed=True)
