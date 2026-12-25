@@ -17,7 +17,7 @@ S_G = -21.90
 
 
 def build(B):
-    B.zone("atrium", sees=["corridor", "north", "link", "shop", "lower", "upper"], first=False)
+    B.zone("atrium", sees=["corridor", "north", "link", "upper", "bowling", "coffee"], first=False)
     piers(B)
     for t in (lambda u, v: (u, v), F.turn):
         stairs(B, t)
@@ -238,16 +238,16 @@ def ground(B):
         (4.05, 7.9, "teal", dict(yellow=(1.3, 1.95))),
         (7.9, 12.55, "door", dict(at=10.6, w=1.02, room="room18", name="Student services")),
         (12.55, 13.85, "column"),
-        (13.85, None, "white")], id="wg")
+        (13.85, None, "white")], id="wg", left=True)
     B.prop("poster_stand", W_G + 0.55, -2.0, G, 20, 0)
     # north wall: 13, 14, 15
     bay_wall(B, (E_G, N_G), (28.0, N_G), G, CEIL_G, [
         (0, 1.75, "white"), (1.75, 3.9, "door", dict(w=1.02, room="room15", name="Student organizations")), (3.9, 7.4, "white"), (7.4, 8.7, "teal"),
-        (8.7, 12.4, "teal", dict(yellow=(1.4, 2.1))), (12.4, 15.6, "door", dict(w=1.9, room="room14", name="Programs office")), (15.6, None, "white")], id="ng")
-    bay_wall(B, (28.0, N_G), (W_G, N_G), G, CEIL_G, [(0, None, "white")], id="ng2")
+        (8.7, 12.4, "teal", dict(yellow=(1.4, 2.1))), (12.4, 15.6, "door", dict(w=1.9, room="room14", name="Programs office")), (15.6, None, "white")], id="ng", left=True)
+    bay_wall(B, (28.0, N_G), (W_G, N_G), G, CEIL_G, [(0, None, "white")], id="ng2", left=True)
     # east wall: the bookstore's side, back-painted glass
     bay_wall(B, (E_G, V0), (E_G, N_G), G, CEIL_G, [
-        (0, 4.6, "teal", dict(yellow=(2.2, 3.9))), (4.6, 5.9, "column"), (5.9, 14.5, "teal", dict(yellow=(5.6, 6.4))), (14.5, 15.8, "column"), (15.8, None, "white")], id="eg")
+        (0, 4.6, "teal", dict(yellow=(2.2, 3.9))), (4.6, 5.9, "column"), (5.9, 14.5, "teal", dict(yellow=(5.6, 6.4))), (14.5, 15.8, "column"), (15.8, None, "white")], id="eg", left=True)
 
 
 def upper(B):
@@ -269,14 +269,14 @@ def upper(B):
     ducts(B, CEIL_U, up=True)
     bay_wall(B, (W_U, N_U), (W_U, S_U), UP, CEIL_U, [
         (0.55, 4.6, "open", dict(head=2.9)), (0, 0.55, "column"), (4.6, 7.76, "white"), (7.76, 9.1, "column"), (9.1, 12.95, "teal", dict(yellow=(1.93, 2.55))),
-        (12.95, 17.3, "door", dict(w=1.85, room="meeting2", name="Meeting room")), (17.3, 18.6, "column"), (18.6, 23.9, "white"), (23.9, None, "open", dict(head=2.9))], id="wu")
+        (12.95, 17.3, "door", dict(w=1.85, room="meeting2", name="Meeting room")), (17.3, 18.6, "column"), (18.6, 23.9, "white"), (23.9, None, "open", dict(head=2.9))], id="wu", left=True)
     bay_wall(B, (E_U, N_U), (W_U, N_U), UP, CEIL_U, [
-        (0, 2.0, "white"), (2.0, 8.6, "teal", dict(yellow=(2.8, 3.5))), (8.6, 9.9, "column"), (9.9, 15.4, "white"), (15.4, 17.6, "door", dict(w=1.9, room="offices.u", name="Offices")), (17.6, None, "white")], id="nu")
+        (0, 2.0, "white"), (2.0, 8.6, "teal", dict(yellow=(2.8, 3.5))), (8.6, 9.9, "column"), (9.9, 15.4, "white"), (15.4, 17.6, "door", dict(w=1.9, room="offices.u", name="Offices")), (17.6, None, "white")], id="nu", left=True)
     bay_wall(B, (E_U, S_U), (E_U, N_U), UP, CEIL_U, [
         (0, 0.7, "white"), (0.7, 4.7, "door", dict(w=1.9, room="upper.e", name="Conference rooms", vision=(0.14, 0.9, 1.9))), (4.7, 9.6, "white"), (9.6, 10.9, "column"), (10.9, 15.3, "door", dict(w=1.9, at=14.2, room="suite4", name="Student involvement")), (15.3, 19.4, "teal", dict(yellow=(1.2, 1.9))),
-        (19.4, 20.7, "column"), (20.7, None, "white")], id="eu")
+        (19.4, 20.7, "column"), (20.7, None, "white")], id="eu", left=True)
     bay_wall(B, (W_U, S_U), (E_U, S_U), UP, CEIL_U, [
-        (0, 2.6, "door", dict(room="stair.s", name="Stairs", vision=(0.14, 0.9, 1.9))), (2.6, 9.3, "white"), (9.3, 10.6, "column"), (10.6, None, "white")], id="su")
+        (0, 2.6, "door", dict(room="stair.s", name="Stairs", vision=(0.14, 0.9, 1.9))), (2.6, 9.3, "white"), (9.3, 10.6, "column"), (10.6, None, "white")], id="su", left=True)
     B.prop("room_sign", 43.0, -8.8, 8.45, 0, 0)
 
 
@@ -348,14 +348,14 @@ def lower(B):
     ribs(B, U0 - 0.55, S_L, U1 + 0.55, V0 - 0.55, CEIL_L, 0.55, 1.22, "v")
     ducts(B, CEIL_L, lower=True)
     bay_wall(B, (W_L, N_L), (W_L, S_L), h, CEIL_L, [
-        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "door", dict(w=1.9, room="bowling", name="Bowling center")), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
-        (18.1, None, "white")], id="wl")
+        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "door", dict(w=1.9, room="bowling", frm="ring.l", name="Bowling and billiards", live=True)), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
+        (18.1, None, "white")], id="wl", left=True)
     bay_wall(B, (E_L, N_L), (W_L, N_L), h, CEIL_L, [
-        (0, 2.6, "white"), (2.6, 5.3, "door", dict(room="wc.l1", name="Restroom")), (5.3, 7.9, "teal", dict(yellow=(0.9, 1.5))), (7.9, 9.2, "column"), (9.2, 12.3, "door", dict(room="wc.l2", name="Restroom")), (12.3, None, "white")], id="nl")
+        (0, 2.6, "white"), (2.6, 5.3, "door", dict(room="wc.l1", name="Restroom")), (5.3, 7.9, "teal", dict(yellow=(0.9, 1.5))), (7.9, 9.2, "column"), (9.2, 12.3, "door", dict(room="wc.l2", name="Restroom")), (12.3, None, "white")], id="nl", left=True)
     bay_wall(B, (E_L, S_L), (E_L, N_L), h, CEIL_L, [
-        (0, 4.0, "white"), (4.0, 8.4, "teal"), (8.4, 9.6, "teal", dict(yellow=(0.2, 1.0))), (9.6, 10.9, "column"), (10.9, 17.4, "store", dict(step=1.62, head=2.75, room_paint="#8c8f86")), (17.4, 18.8, "white"), (18.8, 20.1, "column"), (20.1, None, "white")], id="el")
+        (0, 4.0, "white"), (4.0, 8.4, "teal"), (8.4, 9.6, "teal", dict(yellow=(0.2, 1.0))), (9.6, 10.9, "column"), (10.9, 13.3, "store", dict(step=1.2, head=2.75, depth=0)), (13.3, 16.2, "open", dict(head=2.75, back=False)), (16.2, 17.4, "store", dict(step=1.2, head=2.75, depth=0)), (17.4, 18.8, "white"), (18.8, 20.1, "column"), (20.1, None, "white")], id="el", left=True)
     bay_wall(B, (W_L, S_L), (E_L, S_L), h, CEIL_L, [
-        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="bowling", name="Bowling center")), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl")
+        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="bowling", frm="ring.l", name="Bowling and billiards", live=True)), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl", left=True)
 
 
 def stones(m, u0, v0, u1, v1, h):
@@ -448,7 +448,7 @@ def skylight(B):
         m.face([(U0, a, F.SKY_LOW), (U0, b, F.SKY_HIGH), (U1, b, F.SKY_HIGH), (U1, a, F.SKY_LOW)], "skywell", grain=(0, 1, 0))
         for u, sg in ((U0, 1), (U1, -1)):
             q = [(u, a, F.SKY_LOW), (u, b, F.SKY_LOW), (u, b, F.SKY_HIGH)]
-            m.face(q if sg < 0 else q[::-1], "skywell")
+            m.face(q if sg > 0 else q[::-1], "skywell")
         for k in range(9):
             u = U0 + (U1 - U0) * k / 8
             m.box(u - 0.03, b - 0.06, F.SKY_LOW, u + 0.03, b, F.SKY_HIGH, ("satin", "#e9ebea"), skip="TB")
@@ -464,7 +464,7 @@ def skylight(B):
     m.face([(U0, v1, zb), (U0, v0, zt), (U1, v0, zt), (U1, v1, zb)], "glass_sky")
     for u, sg in ((U0, 1), (U1, -1)):
         q = [(u, v0, z1), (u, v1, z1), (u, v0, zt)]
-        m.face(q if sg < 0 else q[::-1], "skywell")
+        m.face(q if sg > 0 else q[::-1], "skywell")
     m.box(U0, v1, z0 + 0.1, U1, v1 + 0.15, z1, CREAM, skip="T")
     B.window(((U0 + U1) / 2, 3.75, 9.5), (0, -0.35, -0.94), 11.4, 1.6, 0.6)
     for u in (33.2, 37.0):                                  # small floods on the beams for the evening

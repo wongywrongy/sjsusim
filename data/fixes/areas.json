@@ -1,0 +1,15 @@
+{
+  "_about": "Corrections to public/data/areas.json, drawn over the aerial photo (USDA NAIP 2022-05-19, public domain, data/raw/nav_ortho.jpg). `npm run data` applies this file, then data/overrides/areas.json (the lead's) if it exists. An id that exists is merged field by field: null removes a field, \"skip\": true removes the area. A new id is a new area and needs kind and polygon.outer. Keys that start with _ and the field `note` are ignored.",
+  "fix_student_union_east_door": {
+    "kind": "pedestrian",
+    "tags": {"highway": "pedestrian", "area": "yes", "surface": "concrete", "source": "aerial"},
+    "polygon": {"outer": [[320.05, -178.26], [322.82, -173.41], [317.61, -170.2], [318.67, -168.16], [320.79, -169.4], [324.66, -162.83], [325.95, -163.71], [328.12, -160.11], [335.67, -164.74], [325.36, -181.52]]},
+    "note": "Paved apron between the east wall of the Student Union and the 9th Street mall. The map has nothing here, so the ground was mulch. Grown 0.4 m into the building and the mall."
+  },
+  "fix_student_union_north_door": {
+    "kind": "pedestrian",
+    "tags": {"highway": "pedestrian", "area": "yes", "surface": "concrete", "source": "aerial"},
+    "polygon": {"outer": [[217.83, -156.32], [213.5, -163.54], [216.52, -165.33], [215.07, -167.76], [199.05, -158.0], [204.58, -149.11]]},
+    "note": "Paved court in the recess at the north door of the Student Union, up to the paving of the walk. Grown 0.4 m into the building and the walk."
+  }
+}

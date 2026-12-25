@@ -340,6 +340,61 @@ describe('packing for a view', () => {
   });
 });
 
+describe('a walk', () => {
+  // no blade budget in the way: every blade that is alive is packed
+  const preset: GrassPreset = { ...PRESETS.medium, maxBlades: 400_000 };
+  const out = new Float32Array(preset.maxBlades * STRIDE);
+  /** Walk in a straight line in steps of PACK_SLACK, making every tile asked for on the way. */
+  const walk = (field: GrassField, x0: number, z0: number, x1: number, z1: number): void => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / PACK_SLACK));
+    for (let s = 0; s <= steps; s++) {
+      const x = x0 + ((x1 - x0) * s) / steps;
+      const z = z0 + ((z1 - z0) * s) / steps;
+      field.manage(x, 1.65, z);
+      while (field.backlog) field.work(x, z, preset.cellsPerFrame);
+    }
+  };
+  /** Every blade alive around a point, in a fixed order. */
+  const alive = (field: GrassField, x: number, z: number): string[] => {
+    const n = field.pack({ x, y: 1.65, z, planes: null }, out, 0);
+    const keys: string[] = [];
+    for (let i = 0; i < n; i++) keys.push(`${out[i * STRIDE]} ${out[i * STRIDE + 1]} ${out[i * STRIDE + 2]} ${out[i * STRIDE + 3]}`);
+    return keys.sort();
+  };
+
+  it('hands its buffers from tile to tile and cuts the lawn behind it back', () => {
+    const field = new GrassField(preset, endless());
+    walk(field, 0.3, 0.1, 24.3, 18.1);
+    const early = field.allocated;
+    const blades = field.stored.blades;
+    walk(field, 24.3, 18.1, 48.3, 36.1);
+    // the second 30 m: next to nothing new, and no more kept than after the first
+    expect(field.allocated - early).toBeLessThan(early * 0.03);
+    expect(field.stored.blades).toBeLessThan(blades * 1.05);
+    // what a walker has around them is not much more than what one who just arrived there has
+    const arrived = new GrassField(preset, endless());
+    walk(arrived, 48.3, 36.1, 48.3, 36.1);
+    expect(field.stored.blades).toBeLessThan(arrived.stored.blades * 1.25);
+    expect(field.stored.bytes).toBeLessThan(arrived.stored.bytes * 1.6);
+  });
+
+  it('finds the same lawn on the way back', () => {
+    const field = new GrassField(preset, endless());
+    walk(field, 0.3, 0.1, 0.3, 0.1);
+    const before = alive(field, 0.3, 0.1);
+    expect(before.length).toBeGreaterThan(50_000);
+    walk(field, 0.3, 0.1, 17.3, -9.9);
+    walk(field, 17.3, -9.9, 3.3, 2.1);
+    walk(field, 3.3, 2.1, 0.3, 0.1);
+    expect(alive(field, 0.3, 0.1)).toEqual(before);
+    // and so does a camera that was lifted off the lawn and put back
+    field.manage(0.3, 60, 0.1);
+    expect(field.stored.bytes).toBe(0);
+    walk(field, 0.3, 0.1, 0.3, 0.1);
+    expect(alive(field, 0.3, 0.1)).toEqual(before);
+  });
+});
+
 describe('the lawn noise copy', () => {
   const data = lawnNoiseData();
 

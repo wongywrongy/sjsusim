@@ -1,16 +1,13 @@
 // Shared by the measuring scripts: a lock, Chrome on a chosen graphics adapter, and slowing the network and CPU.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/**
- * The two graphics adapters of this PC. The integrated one has a lock of its own ("igpu"), so measuring on it keeps
- * nobody waiting who needs the 4090.
- */
+/** The integrated AMD chip is off limits (owner's order). Scripts that still ask for 'amd' get the 4090. */
 export const GPUS = {
-  amd: { lock: 'igpu', match: /AMD|Radeon/i, label: 'AMD integrated GPU, stand-in, not a MacBook Air' },
+  amd: { lock: 'gpu', match: /RTX 4090/, label: 'RTX 4090: its frame rate says nothing about a laptop' },
   4090: { lock: 'gpu', match: /RTX 4090/, label: 'RTX 4090: its frame rate says nothing about a laptop' },
 };
 
@@ -37,26 +34,17 @@ export async function underLock(self, name) {
 /** The script's arguments, also after `underLock` has started it again. */
 export const argvOf = () => (process.env.PERF_ARGV ? JSON.parse(process.env.PERF_ARGV) : process.argv.slice(2));
 
-/** Windows' number for the AMD adapter. It changes with every restart, so it is read each time. */
-function amdLuid() {
-  const list = "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.VendorId -eq 4098 } | ForEach-Object { $_.AdapterLuid }";
-  const id = /\d+/.exec(execFileSync('powershell', ['-NoProfile', '-Command', list], { encoding: 'utf8' }))?.[0];
-  if (!id) throw new Error('Windows lists no AMD adapter');
-  const luid = BigInt(id);
-  return `${luid >> 32n},${luid & 0xffffffffn}`;
-}
-
 /** Chrome on one adapter. Checked on an empty page before anything heavy is loaded; throws if it is another one. */
 export async function openChrome(gpu, args = []) {
   const { chromium } = await import('playwright-core');
-  const which = gpu === 'amd' ? [`--use-adapter-luid=${amdLuid()}`] : ['--force_high_performance_gpu'];
+  const which = ['--force_high_performance_gpu'];
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', ...which, ...args] });
   const page = await browser.newPage();
   const renderer = await rendererOf(page);
   await page.close();
   if (!GPUS[gpu].match.test(renderer)) {
     await browser.close();
-    throw new Error(`Chrome draws on "${renderer}", not on the ${gpu === 'amd' ? 'AMD chip' : 'RTX 4090'}. Nothing was measured.`);
+    throw new Error(`Chrome draws on "${renderer}", not on the RTX 4090. Nothing was measured.`);
   }
   return browser;
 }

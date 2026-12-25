@@ -104,12 +104,25 @@ def override(base, name, rings, **more):
 
 
 # ------------------------------------------------------------------------------------------------- preview
-def terrain(ax, az, base, half_size=200.0, step=2.5, color="#8d8a80"):
+def terrain(ax, az, base, half_size=200.0, step=2.5, color="#8d8a80", patches=()):
     ras = lidar.Raster("ground")
     xs = np.arange(ax - half_size, ax + half_size + 0.1, step)
     zs = np.arange(az - half_size, az + half_size + 0.1, step)
     X, Z = np.meshgrid(xs, zs)
     H = np.nan_to_num(ras.nearest(X, Z) - YZERO - base, nan=0.0) - 0.02
+    for p in patches:                             # terrain patches of a structure.json
+        inside = np.zeros(X.shape, dtype=bool)
+        ring = p["ring"]
+        for (xa, za), (xb, zb) in zip(ring, ring[1:] + ring[:1]):
+            if za != zb:
+                inside ^= ((za > Z) != (zb > Z)) & (X < (xb - xa) * (Z - za) / (zb - za) + xa)
+        if "slope" in p:
+            x0, z0, y0, x1, z1, y1 = p["slope"]
+            t = np.clip(((X - x0) * (x1 - x0) + (Z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2), 0, 1)
+            y = y0 + (y1 - y0) * t
+        else:
+            y = p["y"]
+        H = np.where(inside, y - base - 0.02, H)
     w = len(xs)
     P = [(X[j, i] - ax, az - Z[j, i], float(H[j, i])) for j in range(len(zs)) for i in range(w)]
     F = [(j * w + i, (j + 1) * w + i, (j + 1) * w + i + 1, j * w + i + 1) for j in range(len(zs) - 1) for i in range(w - 1)]
@@ -143,10 +156,10 @@ def neighbours(ax, az, base, skip, reach=260.0):
     bpy.context.scene.collection.objects.link(ob)
 
 
-def shoot(name, ax, az, base, views, skip, tag="", samples=16, size=(960, 640), cols=3, threads=10):
+def shoot(name, ax, az, base, views, skip, tag="", samples=16, size=(960, 640), cols=3, threads=10, patches=()):
     """views: {label: (eye x, z, height above base, look x, z, height, lens, sun azimuth, sun elevation)} in world meters.
     Writes one contact sheet .tmp/three_buildings/<name><tag>.jpg."""
-    terrain(ax, az, base)
+    terrain(ax, az, base, 160.0, 1.0, patches=patches)
     neighbours(ax, az, base, skip)
     out = os.path.join(paths.REPO, ".tmp", "three_buildings", "views")
     files = []

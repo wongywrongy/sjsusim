@@ -44,6 +44,8 @@ def enable_optix(scene=None, name=DEVICE_NAME, require_lock=True):
 
 def under_gpu_lock():
     """True when this process was started below tools/lock-run.mjs gpu (it owns %TEMP%/sjsu-campus-gpu.lock)."""
+    if os.environ.get("SJSU_GPU_LOCKED") == "1":  # set by lock-run.mjs; several jobs may hold a slot
+        return True
     import json
     import tempfile
     info = os.path.join(tempfile.gettempdir(), "sjsu-campus-gpu.lock", "owner.json")

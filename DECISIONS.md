@@ -21,7 +21,6 @@ One line each. Newest last.
 - `data/building-specs/*.json` are edited directly from now on; the scripts that first made them are not kept.
 - North Parking Garage counts as a campus building although it stands across San Fernando Street.
 - Landmark models, collision outlines, skips and the statue are placed through `data/overrides/` from now on; `labs/campus/` only fills gaps.
-- Browser checks that don't need a finished-looking picture run on the AMD chip under their own `igpu` lock. Pictures stay on the RTX 4090 queue.
 - Interiors of the King Library and Morris Dailey Auditorium start before the Student Union is final, as facts plus calls into the shared kit.
 - No permanent dev server: it starts with each browser job on port 5170 and stops after it (`tools/with-server.mjs`). The old one ran into its two-hour limit.
 - Window glass casts shadows, except in a building whose interior is loaded.
@@ -29,3 +28,4 @@ One line each. Newest last.
 - Owner's order: fundamentals and assets first. Credits, guides and polish come after. The refs/ and license rules still hold, only the paperwork waits.
 - Game: Dusk Run is the main loop of version 1 (free ride at dusk, light the lamps, big finale). It needs no interiors and shows off the whole campus. Overlay becomes the history layer afterwards; the class schedule from Passing Period comes back once classrooms and people exist.
 - Statue stands at the place and angle measured from raw lidar, facing Clark Hall. Not climbable, including the empty second step.
+- NVIDIA cards only: up to three jobs share the RTX 4090, and Atlas takes Blender jobs. The AMD chip is not used for pictures or for measuring, so frame rate is judged by draw calls, triangles, texture memory and CPU time until somebody tests on a MacBook Air.

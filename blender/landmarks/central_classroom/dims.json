@@ -1,0 +1,66 @@
+{
+ "budgets": {
+  "central_classroom": {
+   "triangles": 45451,
+   "drawCalls": 9,
+   "MB": 1.06,
+   "textureMemoryMB": 13.3
+  },
+  "central_classroom_lod1": {
+   "triangles": 2399,
+   "drawCalls": 4,
+   "MB": 0.09,
+   "textureMemoryMB": 1
+  }
+ },
+ "doors": [
+  {
+   "name": "tower, main door",
+   "at": [96.29,-56.89],
+   "floorY": -0.52,
+   "bearingDeg": 239.4,
+   "width": 2.2,
+   "source": "photo"
+  },
+  {
+   "name": "palm walk",
+   "at": [118.12,-63.81],
+   "floorY": -0.47,
+   "bearingDeg": 59.4,
+   "width": 1.8,
+   "source": "photo"
+  },
+  {
+   "name": "north end",
+   "at": [101.36,-73.6],
+   "floorY": -0.62,
+   "bearingDeg": 329.4,
+   "width": 1.1,
+   "source": "photo"
+  },
+  {
+   "name": "south end",
+   "at": [146.99,2.98],
+   "floorY": -0.37,
+   "bearingDeg": 149.4,
+   "width": 1.8,
+   "source": "2024 map, look estimated"
+  },
+  {
+   "name": "lean-to by the west wing",
+   "at": [117.63,-23.86],
+   "floorY": -0.47,
+   "bearingDeg": 329.4,
+   "width": 1.0,
+   "source": "estimated"
+  },
+  {
+   "name": "lean-to of the south part",
+   "at": [128.78,-1.25],
+   "floorY": -0.27,
+   "bearingDeg": 239.4,
+   "width": 1.0,
+   "source": "estimated"
+  }
+ ]
+}

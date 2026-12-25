@@ -17,6 +17,7 @@ import type { GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta } from '
 import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
 import { createWorldQuery } from '../player/query';
+import { checkStructures } from '../player/structures';
 import { FIXED_DT, PLAYER } from '../player/state';
 import { Assets } from './assets';
 import { type Composition, composeSystems } from './compose';
@@ -102,15 +103,16 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
 }
 
 async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
-  const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: 'data/terrain.bin', props: 'data/props.json' };
+  const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };
   const haveManifest = assets.has(files.manifest);
   const haveTerrain = assets.has(files.terrainMeta) && assets.has(files.terrainBin);
   const haveProps = assets.has(files.props);
+  const haveStructures = assets.has(files.structures);
   if (!haveManifest && !haveTerrain && !haveProps) {
     if (!params.flat) console.info('[app] public/data is empty: running on the flat plane with no buildings.');
     return buildWorld(null, null);
   }
-  assets.plan([...(haveManifest ? [files.manifest] : []), ...(haveTerrain ? [files.terrainMeta, files.terrainBin] : []), ...(haveProps ? [files.props] : [])]);
+  assets.plan([...(haveManifest ? [files.manifest] : []), ...(haveTerrain ? [files.terrainMeta, files.terrainBin] : []), ...(haveProps ? [files.props] : []), ...(haveStructures ? [files.structures] : [])]);
 
   const manifest = haveManifest
     ? assets
@@ -151,7 +153,22 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         })
     : Promise.resolve<HeroProp[]>([]);
 
-  return buildWorld(await manifest, await terrain, await props);
+  // No structures.json is normal: every building keeps its outline and the only floor is the ground.
+  const structures = haveStructures
+    ? assets
+        .json<unknown>(files.structures)
+        .then((json) => {
+          const { file, dropped } = checkStructures(json);
+          if (dropped.length) console.warn(`[app] structures.json: ${dropped.length} parts left out: ${dropped.slice(0, 8).join('; ')}`);
+          return file;
+        })
+        .catch((e: Error) => {
+          console.warn(`[app] structures.json could not be used (${e.message}). No terraces or outside stairs.`);
+          return null;
+        })
+    : Promise.resolve(null);
+
+  return buildWorld(await manifest, await terrain, await props, await structures);
 }
 
 /** `params` is the URL on top of the `view` option; `home` is that option alone, which goto() falls back to as well. */

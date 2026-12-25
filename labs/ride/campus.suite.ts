@@ -18,58 +18,27 @@ import { routeLength, routes } from './routes';
 const notes: string[] = [];
 const note = (line: string) => notes.push(line);
 
-describe.skipIf(!haveCampus()).each([['survey', false], ['drawn', true]] as const)('on the %s ground', (ground, drawn) => {
+/** Building crashes are the long part, so each ground runs them in this many files at once. */
+export const CRASH_PARTS = 3;
+
+/** One share of the checks: `part` is a share of the crashes, or everything else ('rest'). Every test file runs one. */
+export function campusSuite(ground: 'survey' | 'drawn', part: number | 'rest'): void {
+describe.skipIf(!haveCampus())(`on the ${ground} ground`, () => {
+  const drawn = ground === 'drawn';
   let campus: Campus;
   beforeAll(async () => {
     campus = await loadCampus(drawn);
   }, 120_000);
   afterAll(() => {
     mkdirSync('.tmp/ride', { recursive: true });
-    writeFileSync(`.tmp/ride/campus_${ground}.txt`, notes.join('\n'));
+    writeFileSync(`.tmp/ride/campus_${ground}_${part}.txt`, notes.join('\n'));
     notes.length = 0;
   });
 
   const stand = (x: number, z: number, yaw: number, speed = 0): PlayerState =>
     createPlayerState({ x, z, y: campus.world.groundAt(x, z), yaw, vx: Math.sin(yaw) * speed, vz: -Math.cos(yaw) * speed });
 
-  describe.each(['seventh', 'carlos', 'lawn'])('route %s', (id) => {
-    const time: Record<string, number> = {};
-    it.each(['walk', 'run', 'ride', 'sprint'])('%s', (pace) => {
-      const { world, paths } = campus;
-      const route = routes(paths).find((r) => r.id === id)!;
-      const pilot = new Pilot(route.points, { run: pace === 'run' || pace === 'sprint', loop: route.loop });
-      const [a, b] = [route.points[0]!, pilot.at(2)];
-      const s = stand(a[0], a[1], bearing(b[0] - a[0], b[1] - a[1]));
-      const riding = pace === 'ride' || pace === 'sprint';
-      if (riding) expect(getOn(s, world)).toBe(true);
-      const probe = new Probe(world);
-      let ticks = 0;
-      let slow = 0;
-      let worst = 0;
-      let beside = 0;
-      let off = 0;
-      while (!pilot.done && pilot.laps === 0) {
-        stepPlayer(s, pilot.command(s), world);
-        probe.check(s, `${id} ${pace}`);
-        slow = Math.hypot(s.vx, s.vz) < 0.5 ? slow + 1 : 0;
-        worst = Math.max(worst, slow);
-        beside = Math.max(beside, pilot.beside);
-        if (riding && s.mode !== 'ride') off++;
-        if (++ticks > 60 * 400) break;
-      }
-      time[pace] = ticks / 60;
-      note(`${id} ${pace}: ${routeLength(route.points).toFixed(0)} m in ${time[pace].toFixed(1)} s, top ${probe.maxSpeed.toFixed(1)} m/s, lean ${probe.maxLeanDeg.toFixed(0)} deg, up to ${beside.toFixed(1)} m beside the way, walls ${probe.minWall.toFixed(2)} m, longest stop ${(worst / 60).toFixed(1)} s, off the bike ${off} steps`);
-      expect(ticks).toBeLessThan(60 * 400);
-      expect(worst / 60).toBeLessThan(1.5);
-      expect(off).toBe(0);
-      expect(beside).toBeLessThan(6);
-    });
-    it('riding beats running, sprinting beats riding', () => {
-      expect(time.ride!).toBeLessThan(time.run!);
-      expect(time.sprint!).toBeLessThan(time.ride!);
-    });
-  });
-
+  if (part !== 'rest') {
   it('crashes into every building at full speed and always gets away', () => {
     const { world } = campus;
     const probe = new Probe(world);
@@ -80,8 +49,8 @@ describe.skipIf(!haveCampus()).each([['survey', false], ['drawn', true]] as cons
     let fewest = 24;
     const hit = new Set<string>();
     const closed: string[] = [];
-    for (const b of world.manifest.buildings) {
-      if (!b.campus) continue;
+    for (const [n, b] of world.manifest.buildings.filter((x) => x.campus).entries()) {
+      if (n % CRASH_PARTS !== part) continue;
       const ring = b.footprint[0]!.outer;
       const edges = ring
         .map((p, i) => ({ a: p, b: ring[(i + 1) % ring.length]! }))
@@ -145,10 +114,50 @@ describe.skipIf(!haveCampus()).each([['survey', false], ['drawn', true]] as cons
     }
     note(`crashes: ${crashes} into ${hit.size} buildings, hardest at ${hardest.toFixed(1)} m/s; ${again} had another wall behind, fewest ways out ${fewest} of 24; stepped off ${steppedOff}; ${probe.steps} steps checked, closest wall ${probe.minWall.toFixed(4)} m`);
     if (closed.length) note(`no way out: ${closed.join('; ')}`);
-    expect(hit.size).toBeGreaterThan(40);
+    expect(hit.size).toBeGreaterThan(40 / CRASH_PARTS);
     expect(hardest).toBeGreaterThan(9);
     expect(closed).toEqual([]);
   }, 120_000);
+    return;
+  }
+
+  describe.each(['seventh', 'carlos', 'lawn'])('route %s', (id) => {
+    const time: Record<string, number> = {};
+    it.each(['walk', 'run', 'ride', 'sprint'])('%s', (pace) => {
+      const { world, paths } = campus;
+      const route = routes(paths).find((r) => r.id === id)!;
+      const pilot = new Pilot(route.points, { run: pace === 'run' || pace === 'sprint', loop: route.loop });
+      const [a, b] = [route.points[0]!, pilot.at(2)];
+      const s = stand(a[0], a[1], bearing(b[0] - a[0], b[1] - a[1]));
+      const riding = pace === 'ride' || pace === 'sprint';
+      if (riding) expect(getOn(s, world)).toBe(true);
+      const probe = new Probe(world);
+      let ticks = 0;
+      let slow = 0;
+      let worst = 0;
+      let beside = 0;
+      let off = 0;
+      while (!pilot.done && pilot.laps === 0) {
+        stepPlayer(s, pilot.command(s), world);
+        probe.check(s, `${id} ${pace}`);
+        slow = Math.hypot(s.vx, s.vz) < 0.5 ? slow + 1 : 0;
+        worst = Math.max(worst, slow);
+        beside = Math.max(beside, pilot.beside);
+        if (riding && s.mode !== 'ride') off++;
+        if (++ticks > 60 * 400) break;
+      }
+      time[pace] = ticks / 60;
+      note(`${id} ${pace}: ${routeLength(route.points).toFixed(0)} m in ${time[pace].toFixed(1)} s, top ${probe.maxSpeed.toFixed(1)} m/s, lean ${probe.maxLeanDeg.toFixed(0)} deg, up to ${beside.toFixed(1)} m beside the way, walls ${probe.minWall.toFixed(2)} m, longest stop ${(worst / 60).toFixed(1)} s, off the bike ${off} steps`);
+      expect(ticks).toBeLessThan(60 * 400);
+      expect(worst / 60).toBeLessThan(1.5);
+      expect(off).toBe(0);
+      expect(beside).toBeLessThan(6);
+    });
+    it('riding beats running, sprinting beats riding', () => {
+      expect(time.ride!).toBeLessThan(time.run!);
+      expect(time.sprint!).toBeLessThan(time.ride!);
+    });
+  });
 
   it('takes every flight of stairs, down and up', () => {
     const { world, paths } = campus;
@@ -322,3 +331,4 @@ describe.skipIf(!haveCampus()).each([['survey', false], ['drawn', true]] as cons
     }
   }, 60_000);
 });
+}

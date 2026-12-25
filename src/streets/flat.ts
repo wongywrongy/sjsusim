@@ -1,0 +1,104 @@
+/** The street markings in the scene: laid out from the nav data, draped on the drawn ground, one mesh per 220 m square. */
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
+import type { AreaFeature, GameContext } from '../../shared/types';
+import { currentGround } from '../nature/ground/current';
+import { loadAreas, loadPaths, loadRoads, loadWalk } from './data';
+import { drape } from './drape';
+import { INK, paintStreets } from './paint';
+import { MEASURED, curbLines, streetSurface } from './surface';
+
+export interface FlatStats {
+  shapes: number;
+  triangles: number;
+  bytes: number;
+  buildMs: number;
+}
+
+export interface Flat {
+  group: Group;
+  stats: FlatStats;
+  /** Leave out what can't be seen from where the eye is. */
+  update(eye: Vector3): void;
+  dispose(): void;
+}
+
+/** Beyond this, only paint is drawn: no gutters, tire marks or covers. Meters. */
+const DETAIL = 130;
+const FAR = 650;
+
+const rest = (): Promise<void> => new Promise((r) => setTimeout(r));
+
+export async function createFlat(ctx: GameContext): Promise<Flat | null> {
+  const ground = currentGround();
+  if (!ground) return null; // no drawn ground to paint on (?without=nature)
+  const [roads, walk, paths, areas] = await Promise.all([loadRoads(ctx), loadWalk(ctx), loadPaths(ctx), loadAreas(ctx)]);
+  const surface = streetSurface(roads, paths, MEASURED);
+  await rest();
+  let spent = 0;
+  const shapes = paintStreets({ roads, walk, paths, curbs: curbLines(roads, paths, MEASURED), surface, schools: schools(areas), plain: ctx.quality === 'low' });
+  await rest();
+  // a few milliseconds at a time: the player may already be walking
+  let since = performance.now();
+  const laid = await drape(shapes, ground, async () => {
+    const t = performance.now();
+    if (t - since < 6) return;
+    spent += t - since;
+    await rest();
+    since = performance.now();
+  });
+  // three.js and the shader are only needed once there is something to draw
+  const { createStreetMaterial } = await import('./material');
+  const material = createStreetMaterial();
+  const group = new Group();
+  group.name = 'streets:flat';
+  const parts: { mesh: Mesh; box: Box3; detail: number; end: number }[] = [];
+  let bytes = 0;
+  for (const c of laid.chunks) {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(c.positions, 3));
+    g.setAttribute('normal', new BufferAttribute(c.normals, 4, true));
+    g.setAttribute('aInk', new BufferAttribute(c.ink, 4, false));
+    const index = c.positions.length / 3 <= 65535 ? new Uint16Array(c.indices) : c.indices;
+    g.setIndex(new BufferAttribute(index, 1));
+    g.computeBoundingBox();
+    g.boundingSphere = g.boundingBox!.getBoundingSphere(new Sphere());
+    const mesh = new Mesh(g, material);
+    mesh.name = `streets:flat:${c.key}`;
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    parts.push({ mesh, box: g.boundingBox!, detail: c.starts[INK.green]!, end: c.indices.length });
+    bytes += c.positions.byteLength + c.normals.byteLength + c.ink.byteLength + index.byteLength;
+  }
+  group.matrixAutoUpdate = false;
+  return {
+    group,
+    stats: { shapes: shapes.length, triangles: laid.triangles, bytes, buildMs: Math.round(spent) },
+    update(eye) {
+      for (const p of parts) {
+        const d = p.box.distanceToPoint(eye);
+        p.mesh.visible = d < FAR;
+        const start = d > DETAIL ? p.detail : 0;
+        const range = p.mesh.geometry.drawRange;
+        if (range.start !== start) p.mesh.geometry.setDrawRange(start, p.end - start);
+      }
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const p of parts) p.mesh.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** The middle of every school yard on the map: crosswalks near a school for children are yellow. */
+function schools(areas: AreaFeature[]): [number, number][] {
+  return areas
+    .filter((a) => a.kind === 'school_grounds' || a.kind === 'schoolyard')
+    .map((a) => {
+      const r = a.polygon.outer;
+      return [r.reduce((n, p) => n + p[0], 0) / r.length, r.reduce((n, p) => n + p[1], 0) / r.length];
+    });
+}

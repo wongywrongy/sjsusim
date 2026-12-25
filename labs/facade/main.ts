@@ -535,7 +535,7 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
     draw,
     resize,
     stats,
-    loaded: mats.load(),
+    loaded: mats.load().then(() => mats.refined()),
     dispose: () => {
       scene.environment = null;
       for (const o of owned) o.dispose();

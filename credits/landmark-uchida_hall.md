@@ -8,7 +8,7 @@ The building: Yoshihiro Uchida Hall, San José State University, with its 2014 l
 |---|---|---|
 | USGS 3DEP lidar, CA_SantaClaraCounty_2020_A20: heights, roof shapes, wall lines | Public domain | https://www.usgs.gov/3d-elevation-program |
 | OpenStreetMap way 649334874: footprint and position, © OpenStreetMap contributors | ODbL 1.0 | https://www.openstreetmap.org/way/649334874 |
-| USDA NAIP aerial picture, 2022-05-19: roof colours | Public domain | https://naip-usdaonline.hub.arcgis.com/ |
+| USDA NAIP aerial picture, 2022-05-19: roof colours | Public domain | https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer |
 
 Looked at only, not copied, traced or shipped (rights stay with their owners): the photographs listed in `data/building-specs/w649334874.json`, among them
 https://www.sundt.com/2015/california-university-construction-project-supports-olympic-dreams/ , https://www.saifulbouquet.com/portfolio/spartan-complex/ , https://events.sjsu.edu/yuh and pictures of the hall on Wikimedia Commons.

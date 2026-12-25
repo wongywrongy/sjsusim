@@ -42,6 +42,10 @@ under 500 draw calls, 1.5 M triangles, 360 MB of textures and 165 MB of geometry
 
 Low and high shares are in `budgets.json` under `limits.<name>.share`.
 
+**One interior** (only one is loaded near the player) may use 150 draw calls, 300 k triangles, 60 MB of textures and 8 MB of
+download at medium. Draws and triangles come from what the outdoor world saves while you are inside, textures and download
+from the landmarks' share.
+
 Sound is the same at every level: 3.2 MB of files, 0.4 MB of map data, at most 55 MB decoded in main memory (49 to 52 MB
 measured) and 0.05 ms of `update()` per frame (0.02 ms measured).
 

@@ -13,6 +13,7 @@
  */
 import { type CollisionWorld, newMoveResult } from './collision';
 import { FIXED_DT, PLAYER, type PlayerCommand, type PlayerState, headingXZ } from './state';
+import { type FloorSource, floorUnder, playerView } from './storeys';
 
 export interface PlayerWorld {
   /** Ground height (Y) at a point. */
@@ -20,6 +21,8 @@ export interface PlayerWorld {
   collision: CollisionWorld;
   /** The player is kept inside this rectangle (the edge of the loaded terrain). */
   bounds: { minX: number; minZ: number; maxX: number; maxZ: number };
+  /** Floors above or below the ground: interiors, terraces. Movement modes never ask; what they get as `world` knows (storeys.ts). */
+  floors?: FloorSource;
 }
 
 export interface MovementMode {
@@ -43,7 +46,7 @@ export function getMode(id: string): MovementMode | undefined {
 }
 
 export function stepPlayer(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld, dt: number = FIXED_DT): PlayerState {
-  (modes.get(s.mode) ?? walk).step(s, cmd, world, dt);
+  (modes.get(s.mode) ?? walk).step(s, cmd, playerView(world, s), dt);
   s.tick++;
   return s;
 }
@@ -53,11 +56,21 @@ export function setMode(s: PlayerState, id: string, world: PlayerWorld): void {
   const mode = modes.get(id);
   if (!mode) throw new Error(`unknown movement mode "${id}"`);
   s.mode = id;
-  mode.enter?.(s, world);
+  mode.enter?.(s, playerView(world, s));
 }
 
-/** Put a walking player on the nearest free ground to (x, z). Returns false if the whole neighbourhood is solid. */
-export function placeOnGround(s: PlayerState, x: number, z: number, world: PlayerWorld): boolean {
+/**
+ * Put a walking player on the nearest free ground to (x, z). Returns false if the whole neighbourhood is solid.
+ * With `y` (feet) it stands on that storey of a loaded building instead, if there is room.
+ */
+export function placeOnGround(s: PlayerState, x: number, z: number, world: PlayerWorld, y?: number): boolean {
+  if (y !== undefined && world.floors?.near(x, z)) {
+    const h = floorUnder(world, x, z, y, PLAYER.stepUp);
+    if (world.collision.isFree(x, z, PLAYER.radius, { y: h, height: PLAYER.height, stepUp: PLAYER.stepUp })) {
+      Object.assign(s, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true });
+      return true;
+    }
+  }
   const spot = standingSpot(world, x, z);
   if (!spot) return false;
   s.x = spot.x;

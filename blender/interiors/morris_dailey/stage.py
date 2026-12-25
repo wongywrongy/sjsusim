@@ -80,7 +80,7 @@ def curtain(B):
     back = C.W(m, (u1, F.WINGS[1]), (u1, F.WINGS[0]))
     for i, w in enumerate((south, north, back)):
         # set back, so that no fold shows past the plaster
-        C.drape(w, -SET, w.L + SET, s, top + 0.02, SET if w is not back else 0.0, C.BLACK, fold=0.30, depth=0.10, seed=40 + i, per=3)
+        C.drape(w, 0 if w is north else -SET, w.L if w is south else w.L + SET, s, top + 0.02, SET if w is not back else 0.0, C.BLACK, fold=0.30, depth=0.10, seed=40 + i, per=3)
         B.stop(w.p(0, -0.1), w.p(w.L, -0.1), F.STAGE - 0.1, top)
     m.flat(rect(u0 + 0.14, F.WINGS[0] - SET, u1, F.WINGS[1] + SET), top, C.BLACK, up=False)
     red = C.W(m, (u0 + 0.12, F.WINGS[1]), (u0 + 0.12, F.WINGS[0]))

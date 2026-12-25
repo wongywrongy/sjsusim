@@ -1,4 +1,4 @@
-/** The bike on small worlds with known shapes. The real campus is ridden in labs/ride/campus.test.ts. */
+/** The bike on small worlds with known shapes. The real campus is ridden in labs/ride/campus.suite.ts. */
 import { describe, expect, it } from 'vitest';
 import type { XZ } from '../../shared/types';
 import { setMode, stepPlayer } from '../player/sim';

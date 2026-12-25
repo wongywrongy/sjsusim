@@ -18,6 +18,9 @@ def build(B):
     B.walk("court.floor", r, G, feel="wood")
     m.flat(r, G, C.TAUPE)
     m.flat(r, HIGH, C.CEILING, up=False)
+    for id, q in (("n", rect(-35.4, V1 - 0.05, -33.4, -1.1)), ("e", rect(U1 - 0.05, -17.2, -27.9, -15.2))):       # the two doorways, as deep as their walls
+        B.walk("court.sill_" + id, q, G)
+        m.flat(q, G + 0.002, C.STONE)
     walls(B)
     boards(B)
     lines(B)

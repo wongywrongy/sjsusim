@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Run a command while holding a machine-wide lock, so agents don't fight over shared resources.
-//   node tools/lock-run.mjs gpu -- <command>       one at a time, first come first served
+//   node tools/lock-run.mjs gpu -- <command>       RTX 4090: up to GPU_SLOTS (3) at once while RAM is free
 //   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
-//   node tools/lock-run.mjs npm -- npm install earcut
-// "gpu" and "igpu" jobs also get the dev server on http://127.0.0.1:5170 for as long as they run.
+//   node tools/lock-run.mjs npm -- npm install earcut   one at a time, first come first served
+// The integrated AMD chip is off limits (owner's order), so "igpu" is the same line as "gpu".
+// "gpu" jobs also get the dev server on http://127.0.0.1:5170 for as long as they run.
 // LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. LOCK_MIN_FREE_GB (default 2) is the RAM a new
 // "heavy" job needs to find free; one job may always run. Locks and tickets of dead processes are cleared.
 import { spawn } from 'node:child_process';
@@ -12,17 +13,18 @@ import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const [spec, sep, ...cmd] = process.argv.slice(2);
-const [, name, slotText] = /^([a-z0-9-]+)(?::(\d+))?$/i.exec(spec ?? '') ?? [];
+const [, asked, slotText] = /^([a-z0-9-]+)(?::(\d+))?$/i.exec(spec ?? '') ?? [];
+const name = asked === 'igpu' ? 'gpu' : asked;
 if (!name || sep !== '--' || cmd.length === 0) {
   console.error('usage: node tools/lock-run.mjs <gpu|npm|heavy:N> -- <command...>');
   process.exit(2);
 }
-const slots = Math.max(1, Number(slotText ?? 1));
-const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? 2) * 2 ** 30 : 0;
+const slots = Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 3 : slotText ?? 1));
+const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 3 : 2)) * 2 ** 30 : 0;
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
 const base = join(tmpdir(), `sjsu-campus-${name}`);
 const queue = `${base}.queue`;
-const lockDirs = slots > 1 ? Array.from({ length: slots }, (_, i) => `${base}-${i}.lock`) : [`${base}.lock`];
+const lockDirs = slots > 1 ? Array.from({ length: slots }, (_, i) => (name === 'gpu' && i === 0 ? `${base}.lock` : `${base}-${i}.lock`)) : [`${base}.lock`];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -89,6 +91,7 @@ remove(join(queue, ticket));
 // ---------- run ----------
 // Real programs start directly. Only .cmd shims (npm, npx) need a shell on Windows; quote arguments so they survive it.
 const win = process.platform === 'win32';
+if (name === 'gpu') Object.assign(process.env, { SJSU_GPU_LOCKED: '1', SHOT_LOCKED: asked }); // tools started inside don't get in line again
 const exe = cmd[0] === 'node' ? process.execPath : cmd[0];
 const shell = win && !/\.exe$/i.test(exe);
 const q = (a) => (/[\s&|<>^()]/.test(a) && !/^".*"$/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
@@ -99,5 +102,5 @@ const run = () => new Promise((done) => {
   child.on('exit', (code) => { release(); done(code ?? 1); });
 });
 // Browser jobs find the dev server on port 5170: it starts with the job and stops after it (tools/with-server.mjs).
-const wantsServer = /^i?gpu$/.test(name) && !/blender(\.exe|\.mjs)?\b/i.test(cmd.slice(0, 2).join(' '));
+const wantsServer = name === 'gpu' && !/blender(\.exe|\.mjs)?\b/i.test(cmd.slice(0, 2).join(' '));
 process.exit(await (wantsServer ? (await import('./with-server.mjs')).withServer(run) : run()));

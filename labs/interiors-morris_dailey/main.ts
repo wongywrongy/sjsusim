@@ -5,12 +5,10 @@
  */
 import { DoubleSide, type Mesh, type MeshStandardMaterial } from 'three';
 import type { GameSystem } from '../../shared/types';
-import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
 import { standIns } from '../../src/app/systems';
 import { createInteriorSystem } from '../../src/interiors';
 import { createLight } from '../../src/light';
-import { cutGround } from '../interiors/ground-hole';
 import type { View } from '../interiors/views';
 import { VIEWS } from './views';
 
@@ -40,15 +38,13 @@ const first: GameSystem = {
 };
 
 const game = await startApp({ systems: standIns(), replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
-const app = game.ctx as AppContext;
-cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
 
 /**
  * The sun must stop at the roof and pass the windows. The exterior is a single-sided shell, and three.js draws only the far
  * sides of such a shell into the shadow map: the roof lets the sun through. ?sun=plain shows it without this.
  */
 if (q.get('sun') !== 'plain')
-  app.scene.traverse((o) => {
+  game.ctx.scene.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh || !/tower_hall/.test(m.name)) return;
     const mat = m.material as MeshStandardMaterial;

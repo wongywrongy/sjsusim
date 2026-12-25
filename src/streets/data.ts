@@ -2,7 +2,7 @@
  * The files the streets are made from, each fetched once however many systems ask (the ground asks too).
  * Works with the app shell's context and with a bare GameContext.
  */
-import type { GameContext, PathFeature, RoadGraph, WalkGraph } from '../../shared/types';
+import type { AreaFeature, GameContext, PathFeature, RoadGraph, WalkGraph } from '../../shared/types';
 
 interface AssetSource {
   has(path: string): boolean;
@@ -39,6 +39,8 @@ function json<T>(ctx: GameContext, path: string): Promise<T> {
 export const loadRoads = (ctx: GameContext): Promise<RoadGraph> => json(ctx, 'data/nav/roads.json');
 export const loadWalk = (ctx: GameContext): Promise<WalkGraph> => json(ctx, 'data/nav/walk.json');
 export const loadPaths = (ctx: GameContext): Promise<PathFeature[]> => json(ctx, 'data/paths.json');
+
+export const loadAreas = (ctx: GameContext): Promise<AreaFeature[]> => json(ctx, 'data/areas.json');
 
 /** Wrap a load so `window.__ready` (and so every screenshot) waits for it. */
 export function track<T>(ctx: GameContext, load: Promise<T>): Promise<T> {

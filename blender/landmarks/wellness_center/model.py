@@ -330,10 +330,10 @@ def fin(m, wf, s, z0, z1, d=0.85, t=0.15):
     pan(m, wf, 0, 0, 0, 0, "grey")
     S = m.s
     for x, sg in ((s - t / 2, -1), (s + t / 2, 1)):
-        S.poly([wf.P(x, z0), wf.P(x, z0, d), wf.P(x, z1, d), wf.P(x, z1)], "column", (wf.d[0] * sg, wf.d[1] * sg, 0))
+        S.poly([wf.P(x, z0), wf.P(x, z0, d), wf.P(x, z1, d), wf.P(x, z1)], "fin", (wf.d[0] * sg, wf.d[1] * sg, 0))
     S.wbox(wf, s - t / 2 - 0.01, s + t / 2 + 0.01, d, d + 0.05, z0 - 0.01, z1 + 0.01, "crimson_f", skip="" if not m.lod else "KTB")
-    S.poly([wf.P(s - t / 2, z1), wf.P(s + t / 2, z1), wf.P(s + t / 2, z1, d), wf.P(s - t / 2, z1, d)], "column", (0, 0, 1))
-    S.poly([wf.P(s - t / 2, z0), wf.P(s + t / 2, z0), wf.P(s + t / 2, z0, d), wf.P(s - t / 2, z0, d)], "column", (0, 0, -1))
+    S.poly([wf.P(s - t / 2, z1), wf.P(s + t / 2, z1), wf.P(s + t / 2, z1, d), wf.P(s - t / 2, z1, d)], "fin", (0, 0, 1))
+    S.poly([wf.P(s - t / 2, z0), wf.P(s + t / 2, z0), wf.P(s + t / 2, z0, d), wf.P(s - t / 2, z0, d)], "fin", (0, 0, -1))
 
 
 def slots(m, wf, s0, s1, fins, z0=4.5, long_from=0, extra=()):

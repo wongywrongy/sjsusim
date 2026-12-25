@@ -11,7 +11,8 @@
  * rank are alive; walking closer wakes the higher ranks one by one, each growing from nothing (the shader
  * does the growing, see system.ts). That gives the three things this file is built around:
  *   - a tile needs only the first part of its list while it is far away, so far tiles are cheap to make
- *     and to keep, and a tile is extended in place as the camera comes closer;
+ *     and to keep; a tile is extended as the camera comes closer and cut back when it has passed, and the
+ *     buffers come in fixed sizes that are handed from tile to tile, so a walk makes no new ones;
  *   - "the blades that can be alive right now" is a prefix of each tile's list, found by a binary search,
  *     and only blades at the edge of the view or near the end of their reach are looked at one by one;
  *   - thinning is even and never pops, because rank is spread evenly over the tile.
@@ -289,12 +290,13 @@ const EMPTY = new Float32Array(0);
 
 /**
  * Tile buffers come in fixed sizes (blades: 32, then growing by the square root of two up to a full tile),
- * so the buffer a tile gives back when it grows or falls out of range is the one the next tile of that size
- * takes: a walk over a lawn makes no new buffers. This many given-back buffers are kept per size, and this
- * many tile records.
+ * so the buffer a tile gives back when it grows, is cut back or falls out of range is the one the next tile
+ * of that size takes: after its first 30 m a walk over a lawn makes next to no new buffers. Tiles in a row
+ * across the walk change size together, so a size's stock swings by a row at a time: up to SPARE_MAX
+ * given-back buffers are kept per size (all let go when no lawn is in reach), and IDLE_MAX tile records.
  */
 const SIZE_MIN = 32;
-const SPARE_MAX = 8;
+const SPARE_MAX = 32;
 const IDLE_MAX = 256;
 
 export class GrassField {
@@ -311,12 +313,15 @@ export class GrassField {
   backlog = false;
   /** Bytes of tile buffers made new so far (given-back ones are used first): level while walking a lawn. */
   allocated = 0;
+  /** Given-back buffers kept per size (a probe may change it). */
+  spareMax = SPARE_MAX;
   /** The tiles by world cell, and the same tiles in a row (walked every frame, without an iterator). */
   private readonly tiles = new Map<number, Tile>();
   private readonly list: Tile[] = [];
   /** Buffer sizes in numbers, rising; given-back buffers by size; given-back tile records. */
   private readonly sizes: number[] = [];
   private readonly spare: Float32Array[][] = [];
+  private spareBytes = 0;
   private readonly idle: Tile[] = [];
   private readonly held = { tiles: 0, blades: 0, bytes: 0 };
   /** Squared distance within which a blade of each rank can be alive (see setReach); [256] is 0. */
@@ -382,7 +387,7 @@ export class GrassField {
       blades += t.count;
       bytes += t.data.byteLength;
     }
-    for (let k = 0; k < this.spare.length; k++) bytes += this.spare[k]!.length * this.sizes[k]! * 4;
+    bytes += this.spareBytes;
     const held = this.held;
     held.tiles = tiles;
     held.blades = blades;
@@ -418,7 +423,10 @@ export class GrassField {
     while (k < sizes.length - 1 && sizes[k]! < floats) k++;
     const size = Math.max(sizes[k]!, floats);
     const spare = this.spare[k]!;
-    if (spare.length > 0 && size === sizes[k]) return spare.pop()!;
+    if (spare.length > 0 && size === sizes[k]) {
+      this.spareBytes -= size * 4;
+      return spare.pop()!;
+    }
     this.allocated += size * 4;
     return new Float32Array(size);
   }
@@ -426,7 +434,9 @@ export class GrassField {
   /** Hand a buffer back for the next tile that needs its size. */
   private give(data: Float32Array): void {
     const k = this.sizes.indexOf(data.length);
-    if (k >= 0 && this.spare[k]!.length < SPARE_MAX) this.spare[k]!.push(data);
+    if (k < 0 || this.spare[k]!.length >= this.spareMax) return;
+    this.spare[k]!.push(data);
+    this.spareBytes += data.byteLength;
   }
 
   /** A tile that is no longer in the map: keep its buffer and its record for the next one. */
@@ -440,6 +450,7 @@ export class GrassField {
   /** Let go of everything kept for later. */
   private drop(): void {
     for (let k = 0; k < this.spare.length; k++) this.spare[k]!.length = 0;
+    this.spareBytes = 0;
     this.idle.length = 0;
   }
 
@@ -468,6 +479,34 @@ export class GrassField {
   }
 
   /**
+   * A tile the camera has left behind holds more of its list than its distance asks for. Cut the list back to
+   * that (and a little more) as soon as the rest fits a smaller buffer, so the lawn behind a walker costs no
+   * more memory than the lawn ahead, and the buffers it gives back are the ones the tiles ahead grow into.
+   */
+  private trim(t: Tile, x: number, y: number, z: number): void {
+    const cells = this.layout.n * this.layout.n;
+    const need = Math.ceil(keepAt(this.preset, Math.max(0, this.distance(t, x, y, z) - AHEAD)) * cells) + Math.ceil(LOOKAHEAD * cells);
+    // cut at a whole step of rank: the blades below it are exactly those of the first `done` cells of the order
+    const rank = Math.ceil((need * 256) / cells);
+    if (rank >= 256) return;
+    const done = Math.ceil((rank * cells) / 256);
+    if (done >= t.done) return;
+    const count = countBelow(t.data, t.count, rank);
+    const sizes = this.sizes;
+    let k = 0;
+    while (k < sizes.length - 1 && sizes[k]! < count * STRIDE) k++;
+    if (sizes[k]! >= t.data.length) return;
+    const old = t.data;
+    const small = count > 0 ? this.take(count * STRIDE) : EMPTY;
+    for (let i = count * STRIDE - 1; i >= 0; i--) small[i] = old[i]!;
+    this.give(old);
+    t.data = small;
+    t.count = count;
+    t.done = done;
+    t.want = done;
+  }
+
+  /**
    * Decide which tiles exist for a camera at (x, y, z) and how far each must be filled. Cheap; call it when the
    * camera has moved, then work() until it returns 0.
    */
@@ -478,6 +517,7 @@ export class GrassField {
     const tooHigh = y - this.source.heightAt(x, z) > R + 2;
     const clip = this.clip;
     this.backlog = false;
+    let lawn = false;
     const list = this.list;
     // backwards, so that the last tile can take the place of one that goes
     for (let i = list.length - 1; i >= 0; i--) {
@@ -491,7 +531,13 @@ export class GrassField {
         const end = list.pop()!;
         if (i < list.length) list[i] = end;
         this.release(t);
-      } else t.want = t.done;
+      } else {
+        t.want = t.done;
+        if (t.count > 0) {
+          this.trim(t, x, y, z);
+          lawn = true;
+        }
+      }
     }
     if (tooHigh) {
       // high above the lawn for who knows how long: keep nothing
@@ -539,6 +585,8 @@ export class GrassField {
         }
       }
     }
+    // no blade held and none asked for: off the lawn for now, so keep no stock of buffers either
+    if (!lawn && !this.backlog) this.drop();
   }
 
   /**

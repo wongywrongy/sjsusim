@@ -1,0 +1,28 @@
+{
+  "w25774833": {
+    "baseY": -1.81,
+    "height": 42.5,
+    "model": {"path": "models/landmarks/business_tower.glb", "lod1Path": "models/landmarks/business_tower_lod1.glb"},
+    "collision": {"type": "polygons", "polygons": [[[380.977, -186.047], [405.277, -200.553], [395.282, -217.296], [370.982, -202.791]]]}
+  },
+  "w25774691": {
+    "baseY": -1.75,
+    "height": 18.95,
+    "model": {"path": "models/landmarks/business_tower_boccardo.glb", "lod1Path": "models/landmarks/business_tower_boccardo_lod1.glb"},
+    "collision": {
+      "type": "polygons",
+      "polygons": [
+        [
+          [393.986, -181.697],
+          [406.803, -160.221],
+          [374.473, -140.927],
+          [385.798, -121.949],
+          [417.725, -141.003],
+          [418.401, -139.87],
+          [436.752, -150.821],
+          [411.933, -192.408]
+        ]
+      ]
+    }
+  }
+}

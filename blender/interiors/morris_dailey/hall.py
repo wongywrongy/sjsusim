@@ -75,7 +75,7 @@ def row(B, u, h, skip=()):
             n += 1
         for e in (lo, hi):
             B.prop("md_seat_end", u, e, h)
-        B.stops([(u - 0.34, lo - 0.03), (u - 0.16, lo - 0.03), (u - 0.16, hi + 0.03), (u - 0.34, hi + 0.03)], h - 0.1, h + 1.0, closed=True, clear=True)
+        B.stops([(u - 0.29, lo - 0.03), (u - 0.20, lo - 0.03), (u - 0.20, hi + 0.03), (u - 0.29, hi + 0.03)], h - 0.1, h + 1.0, closed=True, clear=True)
     return n
 
 
@@ -118,7 +118,7 @@ def side(B, north):
         for k, sg in enumerate((-1, 1)):
             a0, a1 = sorted((c + sg * (half - 0.03), c + sg * (r - 0.08)))
             C.drape(w, a0, a1, F.CAP + 0.05, spring - 0.1, -0.03, C.DRAPE, fold=0.10, depth=0.10, seed=int(c * 10) + k, flare=0.16, rows=3)
-        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), F.WINDOW_W - 0.25, F.CROWN - F.SILL - 0.4, 0.9)
+        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), F.WINDOW_W - 0.25, F.CROWN - F.SILL - 0.4, 1.6)                # more than glass lets through: eyes adapt to the room, the renderer doesn't
         # the exit below it
         f = lo(c)
         C.exit_doors(w, c, F.EXIT_W, f, F.EXIT_HEAD - 0.05)
@@ -229,4 +229,4 @@ def ceiling(B):
     for u in mid:
         for v in (F.AX - 10.0, F.AX - 5.0, F.AX, F.AX + 5.0, F.AX + 10.0):
             downlight(B, u, v, h, size=0.15, square=False, light=False)
-            B.light("down", (u, v, h - 2.4), 2400, 2950)                # in the field it starts lower, or its cell would darken the ceiling
+            B.light("down", (u, v, h - 2.4), 3200, 2950)                # in the field it starts lower, or its cell would darken the ceiling

@@ -110,7 +110,7 @@ def north(B):
     bay_wall(B, (2.10, N_G), (W_G, N_G), G, CEIL_G, [
         (0, 0.9, "white"), (0.9, 2.9, "door", dict(room="room12", name="Resource center", vision=(0.12, 0.9, 1.8))), (2.9, 4.2, "column"), (4.2, 9.6, "store", dict(step=1.35, head=3.4, room_paint="#aeb795")), (9.6, 12.1, "white"),
         (12.1, 14.9, "door", dict(w=1.9, room="room13", name="Student government")), (14.9, 16.2, "column"), (16.2, 21.4, "teal", dict(yellow=(1.5, 2.3))), (21.4, None, "white")], id="nn")
-    bay_wall(B, (W_G, 1.70), (15.6, 1.70), G, CEIL_G, [(0, 0.7, "column"), (0.7, 5.4, "store", dict(step=1.5, head=3.4, depth=2.0, room_paint="#c4b48c")), (5.4, 8.8, "teal", dict(yellow=(2.1, 2.8))), (8.8, None, "white")], id="ns")
+    bay_wall(B, (W_G, 1.70), (15.6, 1.70), G, CEIL_G, [(0, 0.7, "column"), (0.7, 2.4, "white"), (2.4, 5.4, "store", dict(step=1.5, head=3.4, depth=2.0, room_paint="#c4b48c")), (5.4, 8.8, "teal", dict(yellow=(2.1, 2.8))), (8.8, None, "white")], id="ns")
     wall(B, (5.85, 1.70), (2.10, 1.70), G, CEIL_G, WHITE, base=BASE)
     # study space
     bay_wall(B, (15.6, 1.70), (15.6, -16.85), G, CEIL_G, [
@@ -186,6 +186,7 @@ def east(B):
     for a, b in (((E_G + 0.1, V0 + 0.15), (E_G + 0.1, V0 + 9.0)), ((E_G + 0.1, V0 + 9.0), (cut, V0 + 9.0)), ((cut, V0 + 9.0), (cut, V0 + 0.15))):
         m.upright(a, b, G, 3.76, ("paint", "#e8e4d8"))
         B.stop(a, b, G - 0.2, 3.76)
+    m.upright((55.2, V0 + 0.16), (53.8, V0 + 0.16), G, 3.76, ("paint", "#e8e4d8"))
     m.upright((46.0, V0 + 8.98), (62.8, V0 + 8.98), G + 2.5, 3.5, ("satin", "#1d3557"))
     for i in range(6):
         for j in range(3):
@@ -212,7 +213,7 @@ def east(B):
         m.upright((a, -9.60), (b, -9.60), G, G + 2.12, "steel")
     B.doors.append(dict(id="lift.east", kind="shut", a=[70.7, -9.7], b=[72.0, -9.7], h=G, height=2.12, level="ground", outside=None, out=[0, 1], room="lift.e", name="Lift"))
     B.prop("plate_lift", 72.4, -9.71, G + 1.6, 270)
-    wall(B, (73.55, -9.70), (73.55, arc[0][1]), G, 3.9, WHITE)
+    wall(B, (73.55, -9.70), (73.55, arc[0][1]), G, 3.9, WHITE, back=WHITE, t=0.1)
     # south side, east to west
     wall(B, (99.4, ES - 0.5), (94.9, ES - 0.5), G, 3.9, WHITE, base=BASE)
     wall(B, (94.9, ES - 0.5), (94.9, ES + 0.6), G, 3.9, WHITE, base=BASE)

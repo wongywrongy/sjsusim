@@ -9,6 +9,7 @@ Each case is then run through validate.py, including cases that must FAIL valida
 Pure standard library.
 """
 import json
+from array import array
 import shutil
 import sys
 from pathlib import Path
@@ -52,8 +53,13 @@ def write_json(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def run_case(name, specs=None, raw_files=None, props="missing", overrides=None):
-    """Build with the given fixtures -> (stats, manifest by id, points ids, props list, validator report)."""
+def run_case(name, specs=None, raw_files=None, props="missing", overrides=None, landmarks=None, no_file=(), area_fixes=()):
+    """Build with the given fixtures -> (stats, manifest by id, points ids, props list, validator report).
+
+    `landmarks`: {"<folder>": structure.json content (object, list or bytes)}. Every model path in the
+    result gets an empty stand-in file under <case>/assets, except the ones in `no_file`.
+    `area_fixes`: the correction files for areas, applied in order.
+    """
     case = WORK / name
     if case.exists():
         shutil.rmtree(case)
@@ -74,15 +80,33 @@ def run_case(name, specs=None, raw_files=None, props="missing", overrides=None):
     over_path = case / "buildings.json"
     if overrides is not None:
         write_json(over_path, overrides)
-    build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES = spec_dir, props_path, over_path
-    validate.OVERRIDES = over_path
+    marks = case / "landmarks"
+    for folder, data in (landmarks or {}).items():
+        if isinstance(data, bytes):
+            (marks / folder).mkdir(parents=True, exist_ok=True)
+            (marks / folder / "structure.json").write_bytes(data)
+        else:
+            write_json(marks / folder / "structure.json", data)
+    build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, build.LANDMARKS_DIR = spec_dir, props_path, over_path, marks
+    fix_files = []
+    for i, data in enumerate(area_fixes):
+        fix_files.append(case / ("area-fixes-%d.json" % i))
+        write_json(fix_files[-1], data)
+    build.AREA_FIXES = tuple(fix_files)
+    validate.OVERRIDES, validate.LANDMARKS_DIR = over_path, marks
     out = case / "public"
     stats = build.build(out_dir=out, quiet=True, reports_dir=case / "reports")
-    validate.PUBLIC = out
-    rep, _ = validate.validate()
     man = {e["id"]: e for e in json.loads((out / "manifest.json").read_text(encoding="utf-8"))["buildings"]}
-    points = {p["id"] for p in json.loads((out / "points.json").read_text(encoding="utf-8"))}
     props_out = json.loads((out / "props.json").read_text(encoding="utf-8"))
+    for holder in [e.get("model") for e in man.values()] + props_out:
+        for k in ("path", "lod1Path"):
+            rel = holder.get(k) if isinstance(holder, dict) else None
+            if isinstance(rel, str) and rel and rel not in no_file:
+                (case / "assets" / rel).parent.mkdir(parents=True, exist_ok=True)
+                (case / "assets" / rel).write_bytes(b"")
+    validate.PUBLIC, validate.ASSETS = out, case / "assets"
+    rep, _ = validate.validate()
+    points = {p["id"] for p in json.loads((out / "points.json").read_text(encoding="utf-8"))}
     return stats, man, points, props_out, rep, case
 
 
@@ -92,6 +116,7 @@ def main():
     except (AttributeError, ValueError):
         pass
     saved = (build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES)
+    saved_more = (build.LANDMARKS_DIR, validate.LANDMARKS_DIR, validate.ASSETS, build.AREA_FIXES)
     c = Checks()
     try:
         # ---- 1. nothing to merge: no spec folder, no props file, no overrides ----
@@ -143,7 +168,7 @@ def main():
         text = (case / "reports" / "building-specs.md").read_text(encoding="utf-8")
         c.ok("w25774796.json" in text and "confidence" in text and "merged as `facade`: 4" in text, "the specs report lists them")
 
-        # ---- 3. props: copied sorted by id, bad entries left out, the statue point dropped ----
+        # ---- 3. props: copied sorted by id, bad entries left out, the statue point moves to its prop ----
         props = [
             {"id": "zeta_fountain", "name": "Fountain", "path": "models/props/fountain.glb", "x": 10.5, "z": -3.25},
             {"id": "victory_salute", "name": "Victory Salute", "path": "models/landmarks/statue.glb", "lod1Path": "models/landmarks/statue_lod1.glb",
@@ -163,9 +188,11 @@ def main():
         c.ok(props_out[2] == props[1], "a prop is copied unchanged")
         c.ok(props_out[1].get("castShadow") is False, "keys the type lacks are copied, not dropped")
         c.ok(any("castShadow" in w for w in rep.warnings), "... and the validator warns about them")
-        c.ok("victory_salute" not in points, "a prop with the id victory_salute removes the point")
+        statue = next(q for q in json.loads((case / "public" / "points.json").read_text(encoding="utf-8")) if q["id"] == "victory_salute")
+        c.ok((statue["x"], statue["z"], statue["name"], statue["tags"].get("prop")) == (61.7, -27.4, "Victory Salute", "victory_salute"),
+             "a prop with the id victory_salute: the point stays at the prop's place, under its name, and names it")
         c.ok(len([m for m in stats["messages"] if "left out" in m]) == 3, "three props reported as left out")
-        c.ok(stats["statue"]["in"] == "props.json", "stats say the statue is a prop")
+        c.ok(stats["statue"]["in"] == "props.json and points.json", "stats say the statue is a prop and a point")
 
         stats, man, points, props_out, rep, case = run_case("props_broken", props=b"[{]")
         c.ok(props_out == [] and "victory_salute" in points and not rep.errors, "unreadable props file -> [] and the point stays")
@@ -294,7 +321,48 @@ def main():
              "validator catches unsorted, duplicate and mistyped props (%s)" % rep.errors[:4])
         (out / "props.json").write_text(json.dumps([{"id": "victory_salute", "name": "V", "path": "v.glb", "x": 1, "z": 2}]), encoding="utf-8")
         rep, _ = validate.validate()
-        c.ok(any("must not also be a point" in e for e in rep.errors), "validator refuses the statue as both prop and point")
+        c.ok(any("must name it in tags.prop" in e for e in rep.errors), "validator refuses a statue point that does not name its prop")
+        c.ok(any("props[victory_salute]" in e and "'v.glb'" in e and "not a file" in e for e in rep.errors),
+             "validator names the prop and the path of a model file that is not there (%s)" % [e for e in rep.errors if "glb" in e][:2])
+
+        # ---- model files: a path that is not in public/ fails, and so does one with the wrong case ----
+        stats, man, points, props_out, rep, case = run_case("model_file_missing", no_file={"models/landmarks/tower_hal.glb"}, overrides={
+            "w25774628": {"model": {"path": "models/landmarks/tower_hal.glb", "lod1Path": "models/landmarks/tower_hall_lod1.glb"}},
+            "w25774831": {"model": {"path": "models/landmarks/Student_Union.glb"}}})
+        c.ok(any("manifest[w25774628].model" in e and "'models/landmarks/tower_hal.glb'" in e for e in rep.errors) and len(rep.errors) == 1,
+             "a model path with a typo is an error that names the entry and the path (%s)" % rep.errors[:3])
+        (case / "assets" / "models" / "landmarks" / "Student_Union.glb").rename(case / "assets" / "models" / "landmarks" / "student_union.glb")
+        rep, _ = validate.validate()
+        c.ok(any("manifest[w25774831].model" in e and "Student_Union.glb" in e for e in rep.errors), "... and so is one that differs in upper and lower case")
+
+        # ---- landmark structures: merged and sorted, a broken file left out and named, patches change the ground ----
+        sq = lambda x, z, n: [[x, z], [x, z + n], [x + n, z + n], [x + n, z]]      # noqa: E731
+        good = [{"building": "w25774831", "about": "ignored", "terrain": [{"name": "pit", "why": "test", "ring": sq(200, -150, 4), "y": -3.0},
+                                                                         {"name": "ramp", "ring": sq(202, -150, 2), "slope": [202, 0, -3.0, 204, 0, -1.0]},
+                                                                         {"name": "sliver", "ring": sq(210.2, -150.8, 0.5), "y": 9}],
+                 "floors": [{"id": "b", "ring": sq(0, 0, 2), "y": 1.23456}, {"id": "a", "ring": sq(0, 0, 2) + [[0, 0]], "slope": [0, 0, 0, 2, 0, 1], "riser": 0.15}],
+                 "walls": [[0, 0, 2, 0, 0, 1.1]], "blocks": [{"ring": list(reversed(sq(5, 5, 1))), "lo": 0, "hi": 3}]},
+                {"building": "w25774628", "floors": [], "walls": [], "blocks": []}]
+        marks = {"zz_good": good, "aa_broken": b'{"building": "w1", "floors": [', "bb_two_levels": {"building": "w25774723", "floors": [{"id": "f", "ring": sq(0, 0, 2), "y": 1, "slope": [0, 0, 0, 1, 0, 1]}]},
+                 "cc_unknown": {"structures": [{"building": "w424242", "floors": [{"id": "f", "ring": sq(0, 0, 2), "y": 1}]}]}}
+        stats, man, points, props_out, rep, case = run_case("structures", landmarks=marks)
+        st = json.loads((case / "public" / "structures.json").read_text(encoding="utf-8"))["structures"]
+        c.ok([q["building"] for q in st] == ["w25774628", "w25774831", "w424242"] and [f["id"] for f in st[1]["floors"]] == ["a", "b"]
+             and set(st[1]) == {"building", "floors", "walls", "blocks"}, "structures are merged, sorted by building, floors by id, other keys dropped")
+        c.ok(st[1]["floors"][1]["y"] == 1.235 and len(st[1]["floors"][0]["ring"]) == 4 and st[1]["floors"][0]["riser"] == 0.15
+             and build.geom.area_ccw_up(st[1]["blocks"][0]["ring"]) > 0, "values rounded to the millimeter, rings cleaned and counter-clockwise")
+        named = sorted(m.split("/")[2] for m in stats["messages"] if "left out" in m)
+        c.ok(named == ["aa_broken", "bb_two_levels"], "broken structure files are left out and named (%s)" % named)
+        c.ok(sum("left out" in e for e in rep.errors) == 2 and any("w424242" in e and "neither" in e for e in rep.errors) and len(rep.errors) == 3,
+             "... and the validator fails on them and on a building that does not exist (%s)" % rep.errors[:4])
+        ta, tb = (array("f", (d / "public" / "terrain.bin").read_bytes()) for d in (case, base_case))
+        tm = json.loads((case / "public" / "terrain.json").read_text(encoding="utf-8"))
+        at = lambda a, x, z: round(a[int(z - tm["minZ"]) * tm["width"] + int(x - tm["minX"])], 3)      # noqa: E731
+        moved = {(i % tm["width"] + tm["minX"], i // tm["width"] + tm["minZ"]) for i in range(len(ta)) if ta[i] != tb[i]}
+        c.ok(at(ta, 201, -149) == -3.0 and at(ta, 203, -149) == -2.0 and all(200 <= x <= 204 and -150 <= z <= -146 for x, z in moved) and len(moved) >= 8,
+             "terrain patches: nodes inside a ring take its height, a later patch wins, nothing else moves (%d nodes)" % len(moved))
+        c.ok(any("hold no terrain node" in m and "sliver" in m for m in stats["messages"]), "a patch that holds no terrain node is reported")
+        c.ok(man == base, "terrain patches do not move any baseY: the manifest is the same")
 
         # ---- the statue's prop has another id (the lead's is "statue"): the point stays and names it ----
         stats, man, points, props_out, rep, case = run_case("props_statue_other_id", props=[
@@ -310,6 +378,29 @@ def main():
         (out / "points.json").write_text(json.dumps(pts), encoding="utf-8")
         rep, _ = validate.validate()
         c.ok(any("not in props.json" in e for e in rep.errors), "validator refuses tags.prop that names no prop")
+
+        # ---- corrections to areas: add, change, remove; the second file wins; bad entries are left out ----
+        areas0 = json.loads((base_case / "public" / "areas.json").read_text(encoding="utf-8"))
+        grass = [a["id"] for a in areas0 if a["kind"] == "grass" and not a.get("line")][:3]
+        first = {"_about": "ignored", "fix_door": {"kind": "pedestrian", "tags": {"surface": "concrete"}, "note": "ignored",
+                                                   "polygon": {"outer": [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]}},
+                 grass[0]: {"kind": "garden", "tags": {"note": "x", "landuse": None}}, grass[1]: {"skip": True},
+                 "w999999999": {"kind": "grass"}, "fix_no_polygon": {"kind": "grass"}, "fix_flat": {"kind": "grass", "polygon": {"outer": [[0, 0], [1, 1]]}}}
+        second = {"fix_door": {"name": "Door court"}, grass[2]: {"polygon": {"outer": [[10, 10], [14, 10], [14, 14], [10, 14]]}}}
+        stats, man, points, props_out, rep, case = run_case("area_fixes", area_fixes=[first, second])
+        areas1 = {a["id"]: a for a in json.loads((case / "public" / "areas.json").read_text(encoding="utf-8"))}
+        old = {a["id"]: a for a in areas0}
+        door = areas1.get("fix_door", {})
+        c.ok(not rep.errors and list(areas1)[-1] == "fix_door" and door.get("name") == "Door court" and set(door) == {"id", "kind", "name", "polygon", "tags"}
+             and len(door["polygon"]["outer"]) == 4 and build.geom.area_ccw_up(door["polygon"]["outer"]) > 0,
+             "a new area is added after the map's own, cleaned and oriented; a later file merges into it (%s)" % rep.errors[:2])
+        c.ok(areas1[grass[0]]["kind"] == "garden" and areas1[grass[0]]["tags"].get("note") == "x" and "landuse" not in areas1[grass[0]]["tags"]
+             and areas1[grass[0]]["polygon"] == old[grass[0]]["polygon"], "an existing area is merged field by field, null removes a field")
+        c.ok(grass[1] not in areas1 and len(areas1) == len(old), "\"skip\": true removes an area")
+        c.ok(areas1[grass[2]]["polygon"]["outer"] != old[grass[2]]["polygon"]["outer"] and areas1[grass[2]]["kind"] == "grass", "a polygon can be replaced")
+        left = sorted(m.split(": ")[1].split(" ")[0] for m in stats["messages"] if "left out" in m)
+        c.ok(left == ["fix_flat", "fix_no_polygon", "w999999999"], "bad corrections are left out and named (%s)" % left)
+        c.ok(stats["areaFixes"] == {"added": ["fix_door"], "changed": sorted([grass[0], grass[2]]), "removed": [grass[1]]}, "the stats list what changed (%s)" % stats["areaFixes"])
 
         # ---- trees: no trunk inside a building outline; a courtyard (hole) is outside ----
         square = [{"id": "b1", "footprint": [{"outer": [[0, 0], [10, 0], [10, 10], [0, 10]],
@@ -384,7 +475,7 @@ def main():
             build.build(out_dir=WORK / "public_without_npy", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_npy")
             names = sorted(f.name for f in (base_case / "public").iterdir() if f.is_file())
             same = [n for n in names if (WORK / "public_without_npy" / n).read_bytes() == (base_case / "public" / n).read_bytes()]
-            c.ok(len(names) == 8 and same == names, "without the .npy rasters the build writes the same 8 files (%s differ)" % sorted(set(names) - set(same)))
+            c.ok(len(names) == 9 and same == names, "without the .npy rasters the build writes the same 9 files (%s differ)" % sorted(set(names) - set(same)))
             (clone / "ground_1m.f32").unlink()
             try:
                 build.build(out_dir=WORK / "public_without_ground", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_ground")
@@ -396,6 +487,7 @@ def main():
             c.ok(False, "data/derived/ground_1m.f32 is missing (run python pipeline/run.py --lidar)")
     finally:
         build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES = saved
+        build.LANDMARKS_DIR, validate.LANDMARKS_DIR, validate.ASSETS, build.AREA_FIXES = saved_more
     print("selftest: %s, %d checks passed, %d failed (fixtures and output in %s)"
           % ("FAILED" if c.failed else "ok", c.passed, c.failed, WORK.relative_to(ROOT).as_posix()))
     return 1 if c.failed else 0

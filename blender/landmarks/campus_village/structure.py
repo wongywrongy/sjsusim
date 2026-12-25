@@ -2,8 +2,8 @@
 
     PYTHONUTF8=1 .venv/Scripts/python.exe blender/landmarks/campus_village/structure.py
 
-Format: a list of `Structure` (shared/types.ts), one per building, world meters. An entry also has `terrain` patches where the
-1 m ground stands above a floor. Floors are noted by the model scripts themselves (kit.Kit.stand), so they are the surfaces you see.
+Format: a list of `Structure` (shared/types.ts), one per building, world meters. No `terrain` patches: no floor
+lies below the 1 m ground (checked here). Floors are noted by the model scripts themselves (kit.Kit.stand), so they are the surfaces you see.
 Blocks have heights: the building, railings and low walls (from the model's upright faces), and the solid underside of
 every raised floor, in slices that rise with the steps, so nobody walks into a stoop from the side.
 Afterwards a walker (radius 0.35 m, 1.8 m tall, steps up 0.4 m) is let loose around each hall: it must reach every floor.
@@ -40,7 +40,7 @@ def solids():
     A = [override.ring(a), R(-12.7, -7.6, -21.6, -18.3), R(15.10, 17.55, -22.6, -19.4)]
     B = [override.ring(b), R(-31.80, -26.9, -13.2, 17.0), R(-15.2, -0.2, -11.15, 14.84)]
     C = override.solids()["c"][:2] + [R(-21.44, -13.25, 20.6, 22.4)]
-    Q = override.solids()["2"][0]                                    # brick plinths close all bays but the south-western ones
+    Q = override.solids()["2"][0]                                    # brick plinths close the bays with a raised floor
     return {"a": A, "b": B, "c": C, "2": [Q]}
 
 
@@ -131,7 +131,7 @@ def plain(p):
 
 
 # ---------------------------------------------------------------------------------------------------- walking test
-def walk(s, patches, ground, start, cell=0.15):
+def walk(s, ground, start, cell=0.15):
     """Flood fill from the street: which floors can the walker reach? Returns {floor id: cells} and how far it got into blocks."""
     B = [(Polygon(b["ring"]).buffer(0), b["lo"], b["hi"]) for b in s["blocks"]]
     F = [(Polygon(f["ring"]), f) for f in s["floors"]]
@@ -139,8 +139,6 @@ def walk(s, patches, ground, start, cell=0.15):
     X, Z = np.arange(U[0], U[2], cell), np.arange(U[1], U[3], cell)
     gx, gz = np.meshgrid(X, Z)
     g = np.vectorize(ground)(gx, gz)
-    for p in patches:
-        g[shapely.contains_xy(Polygon(p["ring"]), gx, gz)] = p["y"]
     level = []
     for p, f in F:
         h = np.full(g.shape, -99.0)
@@ -198,7 +196,6 @@ def main():
         k = kit.Kit(params.NAME[n], 0, params.BASE_Y[n])
         importlib.import_module(override.MODULE[n]).build(k)
         s = {"building": "w%d" % way, "floors": [], "walls": [], "blocks": []}
-        mine = []
         for f in k.floors:
             o = {"id": f["id"], "ring": game(f["ring"])}
             if f["slope"] is None:
@@ -209,31 +206,24 @@ def main():
             if f["riser"]:
                 o["riser"] = f["riser"]
             s["floors"].append(o)
-            # ground that would poke through the floor
-            P = Polygon(f["ring"])
+            P = Polygon(f["ring"])                                     # does the ground poke through the floor?
             u0, v0, u1, v1 = P.bounds
-            over = [(u, v) for u in np.arange(u0, u1, .25) for v in np.arange(v0, v1, .25) if P.contains(Point(u, v)) and ground(*fr.grid_to_game(u, v)) > height(f, u, v) - 0.01]
-            if over:
-                a = np.array(over)
-                e = [max(u0, a[:, 0].min() - 1.2), max(v0, a[:, 1].min() - 1.2), min(u1, a[:, 0].max() + 1.2), min(v1, a[:, 1].max() + 1.2)]
-                y = round(min(height(f, *p) for p in over) - 0.03, 3)
-                print("   %s: ground up to %.2f m above %s" % (n, max(ground(*fr.grid_to_game(*p)) - height(f, *p) for p in over), f["id"]))
-                q = box(e[0] - 1.0, e[1], e[2], e[3])                 # a meter further out, so the 1 m grid has room to come down
-                mine.append({"name": params.NAME[n] + "_" + f["id"], "ring": game(list(q.exterior.coords)[:-1]), "y": y})
+            d = [ground(*fr.grid_to_game(u, v)) - height(f, u, v) for u in np.arange(u0, u1, .25) for v in np.arange(v0, v1, .25) if P.contains(Point(u, v))]
+            if max(d) > 0:
+                print("   %s: ground up to %.2f m above %s" % (n, max(d), f["id"]))
+                fails.append("%s ground over %s" % (n, f["id"]))
         for p, lo, hi in blocks(n, k, fr, ground):
             for q in plain(p):
                 s["blocks"].append({"ring": game(list(q.exterior.coords)[:-1]), "lo": round(lo, 2), "hi": round(hi, 2)})
-        reach, area = walk(s, mine, ground, fr.grid_to_game(*START[n]))
+        reach, area = walk(s, ground, fr.grid_to_game(*START[n]))
         missed = [f["id"] for f in s["floors"] if f["id"] not in reach]
-        fails += ["%s %s" % (n, m) for m in missed]
-        print("%s  %d floors, %d blocks, %d points, %d ground patches; walker covers %.0f m2, reaches %s%s" % (params.NAME[n], len(s["floors"]), len(s["blocks"]), sum(len(b["ring"]) for b in s["blocks"]),
-              len(mine), area, ", ".join("%s %.1f m2" % (a, c * 0.0225) for a, c in reach.items()), "; NOT " + ", ".join(missed) if missed else ""))
-        if mine:
-            s["terrain"] = mine
+        fails += ["%s cannot reach %s" % (n, m) for m in missed]
+        print("%s  %d floors, %d blocks, %d points; walker covers %.0f m2, reaches %s%s" % (params.NAME[n], len(s["floors"]), len(s["blocks"]), sum(len(b["ring"]) for b in s["blocks"]),
+              area, ", ".join("%s %.1f m2" % (a, c * 0.0225) for a, c in reach.items()), "; NOT " + ", ".join(missed) if missed else ""))
         out.append(s)
     with open(os.path.join(HERE, "structure.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write("[\n" + ",\n".join(json.dumps(s, separators=(",", ":"), sort_keys=True) for s in out) + "\n]\n")
-    print("structure.json written" + ("" if not fails else "; UNREACHABLE: " + ", ".join(fails)))
+    print("structure.json written" + ("" if not fails else "; FAIL: " + ", ".join(fails)))
     sys.exit(bool(fails))
 
 

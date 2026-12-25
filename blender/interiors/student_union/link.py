@@ -272,7 +272,7 @@ def upper(B):
         door_shut(B, "meeting%d.w" % (3 - i), (UFACE, 2.80 - s), (UFACE, 0.90 - s), UP, 2.14, "meeting%d" % (3 - i), "link.u", "Meeting room", vision=(0.14, 0.9, 1.9))
         B.prop("plate_room", UFACE - 0.01, 0.55 - s, UP + 1.5, 180)
     for v0, v1 in ((6.95, 2.80), (-17.0, -21.70)):          # over the openings to the two corridors
-        wall(B, (UFACE, v0), (UFACE, v1), UP + 2.9, top, NAVY)
+        wall(B, (UFACE, v0), (UFACE, v1), UP + 2.9, top, NAVY, back=NAVY)
     wall(B, (1.46, 17.90), (UFACE, 17.90), UP, top, WHITE, base=BASE)
     wall(B, (UFACE, -21.70), (1.15, -21.70), UP, top, WHITE, gaps=[Gap(1.5, 3.4, UP, UP + 2.14)], base=BASE)
     door_shut(B, "meeting1", (UFACE - 1.5, -21.70), (UFACE - 3.4, -21.70), UP, 2.14, "meeting1", "link.u", "Meeting room", vision=(0.14, 0.9, 1.9))
@@ -295,7 +295,7 @@ def roof(B):
         m.face([(u0, a, lo), (u0, b, hi), (u1, b, hi), (u1, a, lo)], "skywell", grain=(0, 1, 0))
         for u, sg in ((u0, 1), (u1, -1)):
             f = [(u, a, lo), (u, b, lo), (u, b, hi)]
-            m.face(f if sg < 0 else f[::-1], "skywell")
+            m.face(f if sg > 0 else f[::-1], "skywell")
         for k in range(7):
             u = u0 + (u1 - u0) * k / 6
             m.box(u - 0.03, b - 0.06, lo, u + 0.03, b, hi, ("satin", "#e9ebea"), skip="TB")

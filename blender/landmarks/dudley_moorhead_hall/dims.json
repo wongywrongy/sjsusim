@@ -1,0 +1,19 @@
+{
+  "id": "w25774770",
+  "doors": [
+    {"id": "w25774770:1", "name": "west stair", "x": -82.05, "z": -125.4, "bearingDeg": 239.5, "width": 2.0, "floorY": -0.34, "source": "photo"},
+    {"id": "w25774770:2", "name": "IRC stair", "x": -8.72, "z": -119.04, "bearingDeg": 59.5, "width": 1.8, "floorY": -0.34, "source": "photo"},
+    {"id": "w25774770:3", "name": "IRC shopfront", "x": -16.35, "z": -121.34, "bearingDeg": 59.5, "width": 1.9, "floorY": -0.34, "source": "photo"},
+    {"id": "w25774770:4", "name": "slot between the halls", "x": -40.02, "z": -98.69, "bearingDeg": 149.5, "width": 1.8, "floorY": -0.34, "source": "campus map"},
+    {"id": "w25774770:5", "name": "east stair", "x": -26.91, "z": -158.23, "bearingDeg": 59.5, "width": 2.0, "floorY": -0.34, "source": "guess, mirrors the west stair"},
+    {"id": "w25774770:6", "name": "courtyard", "x": -52.75, "z": -117.42, "bearingDeg": 59.5, "width": 1.9, "floorY": -0.34, "source": "guess"},
+    {"id": "w25774770:7", "name": "IRC drive", "x": -41.54, "z": -108.94, "bearingDeg": 329.5, "width": 1.0, "floorY": -0.34, "source": "photo, position about 1 m"}
+  ],
+  "guessed": [
+    "east stair block copies the west one",
+    "courtyard side below the first slab: door and grilles",
+    "San Fernando side: window rhythm copied from the west side (trees hide it in every photo)",
+    "plant room cladding",
+    "inside of the slot between the halls"
+  ]
+}

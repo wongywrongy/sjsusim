@@ -6,7 +6,7 @@
  * plus what streaming adds: nearest first, unloading, one texture at a time, and a plain block in a building's place
  * until its first file is there.
  */
-import { type BufferGeometry, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { type BufferGeometry, DoubleSide, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type Side, type Texture, type WebGLRenderer } from 'three';
 import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
 import { MeshBuilder, extrudePolygon } from '../app/extrude';
 import type { Placement } from '../app/placements';
@@ -27,6 +27,8 @@ interface Part {
   casts: boolean;
   /** Stops casting while the interior behind it is loaded (shadow.ts). */
   glass: boolean;
+  /** `shadowSide` of its materials as they came. */
+  sides: (Side | null)[];
 }
 
 export interface Loaded {
@@ -88,7 +90,7 @@ export function inspect(root: Object3D): Loaded {
     // Lines and points are drawn, and freed, like meshes.
     const mesh = o as Mesh;
     if (!mesh.isMesh && !(o as { isLine?: boolean }).isLine && !(o as { isPoints?: boolean }).isPoints) return;
-    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow, glass: mesh.isMesh && isGlassMesh(mesh) });
+    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow, glass: mesh.isMesh && isGlassMesh(mesh), sides: [mesh.material].flat().map((m) => m.shadowSide) });
     const g = mesh.geometry;
     if (!isShared(g)) bytes += geometryBytes(g, buffers);
     if (mesh.isMesh) triangles += ((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3) * ((mesh as { count?: number }).count ?? 1);
@@ -301,19 +303,21 @@ export class ObjectLayer {
   }
 
   private parts(item: ObjectItem, level: Level): Part[] {
-    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true, glass: false }] : [];
+    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true, glass: false, sides: [null] }] : [];
     return item.levels[level]?.parts ?? [];
   }
 
-  /** Zones decide for themselves what casts. */
-  private casts(item: ObjectItem, p: Part): boolean {
-    return p.casts && (item.zone !== null || !p.glass || glassCasts(item.id));
+  /** Zones decide for themselves what casts. The plain block's material is shared, and nobody looks out of it. */
+  private cast(item: ObjectItem, p: Part): void {
+    const open = !item.zone && !glassCasts(item.id);
+    p.mesh.castShadow = p.casts && !(open && p.glass);
+    if (!item.zone && p.mesh !== item.block) [p.solid].flat().forEach((m, i) => (m.shadowSide = open ? DoubleSide : p.sides[i]!));
   }
 
   /** The glass of this building has started or stopped casting. During a fade the end of it sees to that. */
   shade(buildingId: string): void {
     const item = this.items.find((i) => i.id === buildingId && !i.zone);
-    if (item && !item.fading) for (const p of this.parts(item, item.shown)) p.mesh.castShadow = this.casts(item, p);
+    if (item && !item.fading) for (const p of this.parts(item, item.shown)) this.cast(item, p);
   }
 
   private dress(list: Part[], lane: Lane, side: 'in' | 'out'): void {
@@ -339,7 +343,7 @@ export class ObjectLayer {
       for (const p of next) {
         p.mesh.material = p.solid;
         p.mesh.visible = true;
-        p.mesh.castShadow = this.casts(item, p);
+        this.cast(item, p);
       }
     };
     if (cut) {

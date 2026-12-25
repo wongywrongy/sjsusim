@@ -44,7 +44,7 @@ const browser = await openChrome('amd', ['--disable-frame-rate-limit', '--disabl
 const hard = setTimeout(() => {
   console.error('[amd] FAILED: took too long; closing the browser');
   void browser.close().finally(() => process.exit(124));
-}, 150_000);
+}, 300_000);
 let failed = false;
 try {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -93,18 +93,24 @@ try {
   url.searchParams.set('quality', quality);
   url.searchParams.set('ui', '0');
   for (const [k, v] of new URLSearchParams(o.with ?? '')) url.searchParams.set(k, v);
+  const t0 = Date.now();
   await page.goto(url.href, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 90_000, polling: 100 });
   const renderer = await rendererOf(page);
   if (cpu > 1) await slowCpu(await context.newCDPSession(page), cpu);
 
+  const since = (t) => ((Date.now() - t) / 1000).toFixed(0);
+  console.log(`[amd] the game is up, ${since(t0)} s after opening the page`);
   const at = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))] ?? Number.NaN;
   const lines = [];
   for (const [name, view] of Object.entries(o.view === undefined ? VIEWS : { [o.view]: o.view })) {
+    const t1 = Date.now();
     await page.evaluate((q) => window.__view(q), view);
+    const loaded = since(t1);
     await page.evaluate(() => window.__probe.measure(300)); // the chip needs a moment to reach its full clock
     const m = await page.evaluate((ms) => window.__probe.measure(ms), seconds * 1000);
     lines.push({ name, frames: m.main.length, calls: m.calls, triangles: m.triangles, main: at(m.main, 0.5), gpu: at(m.gpu, 0.5), gpu95: at(m.gpu, 0.95), frame: at(m.frame, 0.5), frame95: at(m.frame, 0.95), buffer: m.buffer });
+    console.log(`[amd] ${name}: everything there after ${loaded} s; ${m.main.length} frames measured, GPU ${at(m.gpu, 0.5).toFixed(1)} ms, main thread ${at(m.main, 0.5).toFixed(1)} ms`);
   }
   const n = (v, d = 1) => (Number.isNaN(v) ? '-' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
   console.log(`\n${GPUS.amd.label}\n  [${renderer}]\n  ${quality}, drawn at ${lines[0].buffer.join(' x ')}${cpu > 1 ? `, main thread slowed ${cpu}x` : ''}${o.with ? `, ${o.with}` : ''}; standing still, frame rate not limited; milliseconds\n`);

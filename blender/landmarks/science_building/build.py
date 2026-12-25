@@ -81,15 +81,15 @@ def louver_tex():
 
 
 def specs():
-    metal = T.tiles(512, 2, 2, (1.66, 2.365), 0.012, ("#bfc5c7", "#b8bec1", "#c4c9cb"), "#83898c", 5, tone=0.015, speckle=0.0)
+    metal = T.tiles(512, 2, 2, (1.66, 2.365), 0.012, ("#a7aeb1", "#a1a8ab", "#abb1b4"), "#71777a", 5, tone=0.015, speckle=0.0)
     dark = T.tiles(512, 4, 3, (1.49, 1.49), 0.012, ("#4b5054", "#474c50", "#4f5458"), "#2b2e31", 6, tone=0.02, speckle=0.0)
     roof = T.gravel(512, 4.0, color="#b9b6ae") if "color" in T.gravel.__code__.co_varnames else T.concrete(512, 4.0, "#b5b2aa", 8)
     return {
         "glass": dict(color="#25424a", rough=0.05, metal=0.88),
-        "spandrel": dict(color="#33544f", rough=0.12, metal=0.55),
+        "spandrel": dict(color="#2a423f", rough=0.12, metal=0.6),
         "metal": dict(tex=metal, rough=0.38, metal=0.55),
         "dark": dict(tex=dark, rough=0.5, metal=0.3, far="spandrel"),
-        "stair": dict(tex=stair_tex(), rough=0.2, metal=0.0, tint="#8d8672", emit="#ffffff", power=1.0, extras={"night": "windows"}),
+        "stair": dict(tex=stair_tex(), rough=0.2, metal=0.0, tint="#474a44", emit="#ffffff", power=1.0, extras={"night": "windows"}),
         "roof": dict(tex=roof, rough=0.95, far="metal"),
         "screen": dict(tex=louver_tex(), rough=0.5, metal=0.4, far="metal"),
     }
@@ -354,7 +354,8 @@ VIEWS = {
     "campus_north_east": (92, 178, 32, 38, 236, 17, 32, 250, 25),
     "paseo_north_west": (-12, 178, 34, 30, 230, 18, 30, 150, 35),
     "lawn_side_eye": (92, 214, 2.6, 42, 244, 15, 20, 110, 40),
-    "front_eye": (22, 172, 2.2, 28, 222, 15, 20, 130, 50),
+    "front_eye": (6, 190, 2.2, 24, 226, 14, 20, 90, 50),
+    "north_west_corner": (-18, 216, 2.4, 18, 232, 9, 24, 200, 50),
     "entrance": (60, 204, 2.6, 36, 226, 5.5, 26, 80, 40),
     "alley_and_south": (-6, 316, 40, 30, 250, 20, 30, 220, 40),
 }
@@ -385,9 +386,10 @@ def main():
     # the lidar ground dates from the building site: under and beside the walls it lies up to 0.9 m too low
     y = lambda h: round(base + h, 2)  # noqa: E731
     (x0, z0), (x1, z1) = kit.game(fr, [(19.0, 18.0), (0.0, 36.0)])
-    kit.write_json(HERE, "structure.json", {"building": "w%d" % OSM, "floors": [], "walls": [], "blocks": [], "terrain": [
+    patches = [
         {"name": "science building, lawn side", "ring": kit.game(fr, [(12.0, -31.6), (19.6, -31.6), (19.6, 18.0), (12.0, 18.0)]), "y": y(0.9)},
-        {"name": "science building, front", "ring": kit.game(fr, [(-17.5, 18.0), (19.6, 18.0), (19.6, 33.5), (-17.5, 33.5)]), "slope": [x0, z0, y(0.9), x1, z1, y(0.45)]}]})
+        {"name": "science building, front", "ring": kit.game(fr, [(-17.5, 18.0), (19.6, 18.0), (19.6, 33.5), (-17.5, 33.5)]), "slope": [x0, z0, y(0.9), x1, z1, y(0.45)]}]
+    kit.write_json(HERE, "structure.json", {"building": "w%d" % OSM, "floors": [], "walls": [], "blocks": [], "terrain": patches})
     c, s = fr.c, fr.s
     kit.write_json(HERE, "dims.json", {"budgets": budgets, "doors": [{"name": "lobby, lawn side", "at": kit.game(fr, [(12.76, DOOR[0])])[0], "floorY": y(FLOOR),
                                                                       "bearingDeg": round(math.degrees(math.atan2(c, s)) % 360, 1), "width": DOOR[1]}]})
@@ -399,7 +401,7 @@ def main():
             o.hide_render = lod != (1 if far else 0)
     pick = args[args.index("--views") + 1].split(",") if "--views" in args else list(VIEWS)
     bpy.data.materials[NAME + "_stair" + ("_far" if far else "")].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.0
-    kit.shoot(NAME, man["anchor"][0], man["anchor"][2], base, {k: v for k, v in VIEWS.items() if any(k.startswith(p) for p in pick)}, {"w%d" % OSM}, tag="_far" if far else "")
+    kit.shoot(NAME, man["anchor"][0], man["anchor"][2], base, {k: v for k, v in VIEWS.items() if any(k.startswith(p) for p in pick)}, {"w%d" % OSM}, tag="_far" if far else "", patches=patches)
 
 
 if __name__ == "__main__":

@@ -78,10 +78,13 @@ export class PlayerController {
     camera.updateMatrixWorld();
   }
 
-  /** Stand on the ground at (x, z), or at the nearest spot that is not inside a wall. Returns how far it had to move. */
-  teleport(x: number, z: number): number {
+  /**
+   * Stand on the ground at (x, z), or at the nearest spot that is not inside a wall. Returns how far it had to move.
+   * With `y` (feet): on that floor of a loaded building.
+   */
+  teleport(x: number, z: number, y?: number): number {
     if (this.state.mode !== 'walk') this.state.mode = 'walk';
-    if (!placeOnGround(this.state, x, z, this.world)) return Number.POSITIVE_INFINITY;
+    if (!placeOnGround(this.state, x, z, this.world, y)) return Number.POSITIVE_INFINITY;
     this.snap();
     return Math.hypot(this.state.x - x, this.state.z - z);
   }
@@ -90,7 +93,9 @@ export class PlayerController {
   flyTo(eyeX: number, eyeY: number, eyeZ: number): void {
     setMode(this.state, 'fly', this.world);
     this.state.x = eyeX;
-    this.state.y = Math.max(this.world.groundAt(eyeX, eyeZ), eyeY - PLAYER.eyeHeight);
+    const feet = eyeY - PLAYER.eyeHeight;
+    // Inside a building the ground outdoors means nothing: its lower floor lies below it.
+    this.state.y = this.world.floors?.near(eyeX, eyeZ) ? feet : Math.max(this.world.groundAt(eyeX, eyeZ), feet);
     this.state.z = eyeZ;
     this.state.vx = this.state.vy = this.state.vz = 0;
     this.snap();

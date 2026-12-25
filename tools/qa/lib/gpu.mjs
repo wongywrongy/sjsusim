@@ -93,7 +93,7 @@ function amdLuid() {
 
 /** Headless Chrome or Edge with WebGL proven to run on the 4090, or on the AMD chip. Throws QaError code 3 if it doesn't. */
 export async function launchChrome({ channel = 'chrome', args = [], adapter = '4090' } = {}) {
-  const amd = adapter === 'amd';
+  const amd = false; // the integrated AMD chip is off limits (owner's order): everything runs on the 4090
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', amd ? `--use-adapter-luid=${amdLuid()}` : '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu', ...args] });
   try {

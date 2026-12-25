@@ -70,7 +70,8 @@ setGlassCasts('w25774831', true);  // back to normal
 ```
 
 It works for landmark GLBs and generated buildings, loaded or not. In a GLB, glass is a mesh whose material is
-transparent, has transmission, or has "glass" in its name, or whose own name contains "glass".
+transparent, has transmission, or has "glass" in its name, or whose own name contains "glass". While the sun comes in,
+the rest of the building casts from both sides, so none of it comes through the roof.
 
 ## How it decides
 

@@ -2,9 +2,11 @@
  * The walkable world as data: ground heights, walls, bounds. Pure TypeScript (no three.js, no DOM), so the game,
  * the tests and a future server all build the same thing from the same files.
  */
-import type { BuildingEntry, HeroProp, Manifest, TerrainMeta } from '../../shared/types';
+import type { BuildingEntry, HeroProp, Manifest, StructuresFile, TerrainMeta } from '../../shared/types';
 import { CollisionWorld, collisionFromBuildings } from '../player/collision';
 import type { PlayerWorld } from '../player/sim';
+import { FloorStack } from '../player/storeys';
+import { type StructureCount, addStructures, replaced } from '../player/structures';
 import { Heightfield } from './heightfield';
 
 /** Where a new player stands and which way they look. */
@@ -29,6 +31,10 @@ export interface World extends PlayerWorld {
   props: HeroProp[];
   heightfield: Heightfield;
   collision: CollisionWorld;
+  /** Floors that are not the ground. Interiors and terraces add themselves: `world.floors.add(source)`. */
+  floors: FloorStack;
+  /** What structures.json added: terraces and stairs to stand on, railings, solid blocks. All zero without the file. */
+  structures: StructureCount;
   /** False on the flat fallback plane with no buildings. */
   hasData: boolean;
 }
@@ -109,12 +115,16 @@ function flatUnder(buildings: BuildingEntry[], props: HeroProp[]): Heightfield |
  * The size of the world is the size of its terrain. Without terrain it is whatever the buildings and props cover,
  * and with no data at all the flat square around the origin. Nothing here knows how big the campus is.
  */
-export function buildWorld(manifest: Manifest | null, heightfield: Heightfield | null, props: HeroProp[] = []): World {
+export function buildWorld(manifest: Manifest | null, heightfield: Heightfield | null, props: HeroProp[] = [], structures: StructuresFile | null = null): World {
   const mf: WorldManifest = manifest ?? emptyManifest();
   const hf = heightfield ?? flatUnder(mf.buildings, props) ?? Heightfield.flat();
   const margin = Math.min(2, hf.meta.cell);
-  const collision = collisionFromBuildings(mf.buildings);
-  for (const p of props) if (p.collision) collision.addRing(`prop:${p.id}`, p.collision);
+  // A building or prop with blocks in structures.json gets those instead of its own outline: they have a bottom and a top.
+  const blocks = replaced(structures);
+  const collision = collisionFromBuildings(mf.buildings.filter((b) => !blocks.has(b.id)));
+  for (const p of props) if (p.collision && !blocks.has(p.id)) collision.addRing(`prop:${p.id}`, p.collision);
+  const floors = new FloorStack();
+  const added = structures ? addStructures({ collision, floors }, structures) : { buildings: 0, floors: 0, walls: 0, blocks: 0 };
   const bounds = { minX: hf.meta.minX + margin, minZ: hf.meta.minZ + margin, maxX: hf.maxX - margin, maxZ: hf.maxZ - margin };
   const inside = (p: { x: number; z: number }) => p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
   const spawn: Spawn = mf.spawn ?? (inside(DEFAULT_SPAWN) ? { ...DEFAULT_SPAWN } : { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2, yawDeg: 0, pitchDeg: 0 });
@@ -124,6 +134,8 @@ export function buildWorld(manifest: Manifest | null, heightfield: Heightfield |
     props,
     heightfield: hf,
     collision,
+    floors,
+    structures: added,
     groundAt: hf.heightAt,
     bounds,
     hasData: manifest !== null || heightfield !== null,

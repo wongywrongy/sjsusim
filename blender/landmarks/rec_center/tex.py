@@ -134,7 +134,7 @@ def grain(size=512):
 
 
 def inside(size=512):
-    """Four cells of 256 px: floor, back wall with doorways, ceiling with light strips, plain dark."""
+    """Four cells of 256 px: floor, back wall with doorways, ceiling with light strips, dark wall under lamps."""
     s = size // 2
     U, V = tg.grid(s)
     img = np.zeros((size, size, 3))
@@ -160,7 +160,8 @@ def inside(size=512):
         m &= (U * 2 % 1.0 > 0.06) & (U * 2 % 1.0 < 0.94)
         c = np.where(m[:, :, None], np.array([1.0, 0.985, 0.94]), c)
     put("ceiling", c)
-    put("dark", np.ones((s, s, 3)) * np.array(tg.rgb("#3d3f42")))
+    d = np.exp(-((U * 3 % 1.0 - 0.5) / 0.23) ** 2) * np.clip(V * 1.1, 0, 1) ** 1.6      # walls of the recess at the main doors, washed by three lamps
+    put("dark", np.array(tg.rgb("#4a4a4d"))[None, None] + np.array([0.33, 0.29, 0.22])[None, None] * d[:, :, None])
     return img
 
 

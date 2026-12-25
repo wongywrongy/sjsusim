@@ -11,6 +11,15 @@ from interiors.morris_dailey import balcony, facts as F, hall, items, lobby, she
 SLUG = "morris_dailey"
 
 
+def overlap(B, by=0.03):
+    """Every floor reaches a little under its neighbour, so that nobody falls through where two of them only touch."""
+    for s in B.surfaces:
+        if len(s["ring"]) != 4:
+            raise ValueError("%s is not a rectangle" % s["id"])
+        us, vs = [p[0] for p in s["ring"]], [p[1] for p in s["ring"]]
+        s["ring"] = [(u + (by if u > sum(us) / 4 else -by), v + (by if v > sum(vs) / 4 else -by)) for u, v in s["ring"]]
+
+
 def make():
     B = Interior(F.ID, F.NAME, F.ANCHOR[0], F.ANCHOR[1], F.YAW, shell.outline(), [("main", "Main floor", F.LOBBY), ("upper", "Balcony", F.UPPER)], SLUG,
                  hide=["door_main_", "recess_entry_main", "glass_entry_main_"], kit=True)
@@ -19,6 +28,7 @@ def make():
     upstairs = balcony.build(B)
     stage.build(B)
     shell.build(B)
+    overlap(B)
     seats = len(B.props["md_seat"])
     if seats != F.TOTAL:
         raise ValueError("%d seats, there must be %d" % (seats, F.TOTAL))

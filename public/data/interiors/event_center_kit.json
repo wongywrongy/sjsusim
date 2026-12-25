@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "model": "models/interiors/event_center_kit.glb",
+ "items": {
+  "ec_seat": {"size": [0.45, 0.51, 0.87], "lod": 7, "spots": [{"kind": "seat", "p": [0.24, 0], "yawDeg": 0, "seat": 0.44}]},
+  "ec_bay": {"size": [0.6, 0.6, 0.72], "lights": [{"kind": "down", "p": [0, 0, -0.78], "lm": 26000, "k": 4600}]},
+  "ec_bay_s": {"size": [0.48, 0.48, 0.72], "lights": [{"kind": "down", "p": [0, 0, -0.78], "lm": 15000, "k": 4600}]},
+  "ec_flood": {"size": [0.5, 0.54, 0.6]},
+  "ec_spot": {"size": [0.4, 0.22, 0.5]},
+  "ec_speaker": {"size": [0.9, 1.1, 2.3]},
+  "ec_banner": {"size": [0.04, 1.6, 2.6]},
+  "ec_hoop": {"size": [4.2, 1.9, 4], "solid": [[-3.6, -0.55, -1.85, 0.55, 0, 2]]},
+  "ec_gate": {"size": [0.66, 1.16, 2.2], "solid": [[-0.3, -0.56, 0.3, -0.4, 0, 2.2], [-0.3, 0.4, 0.3, 0.56, 0, 2.2]]},
+  "ec_table": {"size": [0.76, 1.84, 0.745], "solid": [[-0.38, -0.92, 0.38, 0.92, 0, 0.745]], "spots": [{"kind": "serve", "p": [-0.75, 0], "yawDeg": 0}]},
+  "ec_scorer": {"size": [0.74, 2.4, 0.78], "solid": [[-0.36, -1.2, 0.36, 1.2, 0, 0.78]]},
+  "ec_chair": {"size": [0.45, 0.46, 0.85], "spots": [{"kind": "seat", "p": [0.45, 0], "yawDeg": 0, "seat": 0.47}]},
+  "ec_drink": {"size": [0.42, 1.24, 1.35], "solid": [[0, -0.6, 0.42, 0.6, 0.4, 1]], "spots": [{"kind": "stand", "p": [0.85, 0], "yawDeg": 180}]},
+  "ec_leaf": {"size": [1, 0.045, 2.1], "opens": {"swing": 86}}
+ }
+}

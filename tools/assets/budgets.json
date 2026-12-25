@@ -105,6 +105,12 @@
     "high": { "mainThreadMs": 3, "downloads": 8 },
     "why": "Loading may use 2 ms of a frame at most; more than that shows as a stutter while running."
   },
+  "interior": {
+    "low": { "drawCalls": 50, "triangles": 100000, "textureMB": 20, "downloadMB": 5 },
+    "medium": { "drawCalls": 150, "triangles": 300000, "textureMB": 60, "downloadMB": 8 },
+    "high": { "drawCalls": 300, "triangles": 700000, "textureMB": 120, "downloadMB": 12 },
+    "why": "For the one interior that is loaded near the player, inside the limits above: draws and triangles come from what the outdoor world saves while the player is inside, textures and download from the landmarks' share. Nobody has measured that saving yet."
+  },
   "sound": {
     "filesMB": 3.2, "mapDataMB": 0.4, "decodedMB": 55, "updateMs": 0.05,
     "why": "The same at every level. Nothing is fetched before the first click, so its share before walking is zero. Decoded sound sits in main memory, not on the GPU, about 15 times larger than the files: 49 to 52 MB were measured. It costs 0.02 ms per frame on average, as part of update()."

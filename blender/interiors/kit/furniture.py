@@ -133,7 +133,30 @@ def chair_shell():
     for sx, sy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
         f.bar((0.20 * sx, 0.21 * sy, 0.0), (0.15 * sx, 0.18 * sy, 0.43), 0.018, 0.018, ("chrome", "#8d8f91"), caps=False)
     return dict(mesh={"": m, "_lod1": f}, size=[0.52, 0.46, 0.84], solid=[[-0.24, -0.21, 0.2, 0.21, 0, 0.83]], spots=SIDE(0.45), lod=9,
-                tints=["#e9e7df", "#c79f6d", "#8f9496", "#2f5d73", "#a63d2a"])
+                tints=["#e9e7df", "#c79f6d", "#8f9496", "#2f5d73", "#a63d2a", "#24272b"])
+
+
+def chair_sled():
+    """Upholstered stacking chair on a chrome sled base: ballrooms, meeting rooms, classrooms."""
+    m, f = Mesh(), Mesh()
+    c = ("fabric", "#ffffff", True)
+    shell(m, [(0.235, 0.425), (0.21, 0.462), (0.10, 0.468), (-0.04, 0.458), (-0.17, 0.452)], [0.40, 0.45, 0.47, 0.46, 0.44], c, 0.035, dish=0.008, nj=5)
+    shell(m, [(-0.185, 0.50), (-0.215, 0.60), (-0.245, 0.74), (-0.272, 0.87)], [0.42, 0.46, 0.46, 0.42], c, 0.022, bow=0.04, nj=7)
+    for sy in (-1, 1):
+        y = sy * 0.225
+        m.tube([(0.20, y, 0.42), (0.245, y, 0.03), (0.225, y, 0.011), (-0.235, y, 0.011), (-0.255, y, 0.03), (-0.175, y * 0.93, 0.44), (-0.235, y * 0.8, 0.70)], 0.0095, CHROME, 6)
+        m.cyl((-0.17, y, 0.43), (0.20, y, 0.42), 0.0085, CHROME, 6)
+    for x in (0.12, -0.12):
+        m.cyl((x, -0.225, 0.425), (x, 0.225, 0.425), 0.008, CHROME, 6)
+    f.box(-0.18, -0.22, 0.43, 0.23, 0.22, 0.468, c)
+    f.face([(-0.19, -0.21, 0.50), (-0.275, -0.20, 0.87), (-0.275, 0.20, 0.87), (-0.19, 0.21, 0.50)], c)
+    f.face([(-0.19, -0.21, 0.50), (-0.19, 0.21, 0.50), (-0.275, 0.20, 0.87), (-0.275, -0.20, 0.87)], c)
+    for sy in (-1, 1):
+        y = sy * 0.225
+        for a, b in (((0.21, y, 0.42), (0.24, y, 0.012)), ((0.24, y, 0.012), (-0.25, y, 0.012)), ((-0.25, y, 0.012), (-0.18, y, 0.44))):
+            f.bar(a, b, 0.018, 0.018, ("chrome", "#a5a7a9"), caps=False)
+    return dict(mesh={"": m, "_lod1": f}, size=[0.53, 0.48, 0.87], solid=[[-0.25, -0.22, 0.21, 0.22, 0, 0.86]], spots=SIDE(0.46), lod=8,
+                tints=["#6f736a", "#2c3036", "#34506b", "#6b2f2a"])
 
 
 def stool_high():
@@ -545,7 +568,7 @@ def leaf_glass():
 
 
 ITEMS = dict(
-    chair_mesh=chair_mesh, chair_shell=chair_shell, stool_high=stool_high, lounge_round=lounge_round, sofa_low=sofa_low, cube_grey=cube_grey, desk_tablet=desk_tablet,
+    chair_mesh=chair_mesh, chair_shell=chair_shell, chair_sled=chair_sled, stool_high=stool_high, lounge_round=lounge_round, sofa_low=sofa_low, cube_grey=cube_grey, desk_tablet=desk_tablet,
     table_sq=table_sq, table_round=table_round, table_cafe=table_cafe, table_high=table_high, table_low=table_low, table_study=table_study, lectern=lectern, shelf_low=shelf_low,
     counter_food=counter_food, counter_plain=counter_plain, shelf_goods=shelf_goods, menu_1=_board("menu1"), menu_2=_board("menu2"), menu_3=_board("menu3"),
     bin_grey=bin_grey, screen_70=screen_70, poster_stand=poster_stand, exit_sign=exit_sign, room_sign=_hanging("atrium", 1.5, 0.25), planter=planter,

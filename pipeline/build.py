@@ -22,6 +22,7 @@ no unseeded randomness, '\n' newlines, little-endian float32.
 import ast
 import json
 import math
+import re
 import struct
 import sys
 from array import array
@@ -44,6 +45,8 @@ OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
 PROPS_SRC = ROOT / "data" / "overrides" / "props.json"
 SPECS_DIR = ROOT / "data" / "building-specs"
 LANDMARKS_DIR = ROOT / "blender" / "landmarks"
+#: Corrections to areas.json, applied in this order: ours (checked against the aerial photo), then the lead's.
+AREA_FIXES = (ROOT / "data" / "fixes" / "areas.json", ROOT / "data" / "overrides" / "areas.json")
 
 ND_XZ = osm.ND_XZ   # 1 cm
 ND_Y = 2            # 1 cm
@@ -834,7 +837,8 @@ def apply_overrides(entries, messages):
         if patch.get("skip") is True:
             out["skipped"].append(bid)
             continue
-        patch = {k: v for k, v in patch.items() if k != "skip"}
+        # `note` and keys that start with _ are remarks for people; they do not go into the manifest
+        patch = {k: v for k, v in patch.items() if k not in ("skip", "note") and not k.startswith("_")}
         if not patch:
             continue
         old_height = e["height"]
@@ -954,6 +958,82 @@ def build_areas(areas, ways, building_ids, messages):
         out.append(f)
     out.sort(key=lambda f: int(f["id"][1:]))
     return out, skipped
+
+
+def area_polygon(v):
+    """{"outer": ring, "holes"?: [ring]} of a correction -> the polygon as it goes into areas.json. Raises ValueError."""
+    def ring(r):
+        if not isinstance(r, list) or any(not (isinstance(q, list) and len(q) == 2 and all(specs.is_num(n) for n in q)) for q in r):
+            raise ValueError("a ring must be a list of [x, z]")
+        out = geom.clean_ring(r)
+        if len(out) < 3 or abs(geom.area_ccw_up(out)) < 0.01:
+            raise ValueError("a ring has no area")
+        return out
+    if not isinstance(v, dict) or "outer" not in v or set(v) - {"outer", "holes"} or not isinstance(v.get("holes", []), list):
+        raise ValueError("polygon must be {outer, holes?}")
+    return polygon_out(osm.make_polygon(ring(v["outer"]), [ring(h) for h in v.get("holes", [])]))
+
+
+def fix_areas(feats, files, messages):
+    """Apply the correction files to the area features, in order. -> (features, ids added, changed, removed).
+
+    {"<id>": {...}}: an id that exists is merged field by field (kind, name, tags, polygon; null removes
+    a field; "skip": true removes the area). Any other id is a new area and needs kind and polygon;
+    it must not look like a map id, so that a typo in one cannot add an area. Keys that start with _
+    and the field `note` are ignored. A bad entry is left out and reported.
+    """
+    by_id = {f["id"]: f for f in feats}
+    order = [f["id"] for f in feats]
+    added, changed, removed = [], [], []
+    for path in files:
+        if not path.exists():
+            continue
+        where = path.relative_to(ROOT).as_posix() if ROOT in path.parents else path.name
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(data, dict):
+                raise ValueError("must be an object keyed by area id")
+        except (OSError, ValueError) as exc:
+            messages.append("%s not applied: %s" % (where, str(exc)[:120]))
+            continue
+        for aid in sorted(k for k in data if not k.startswith("_")):
+            patch = data[aid]
+            try:
+                if not isinstance(patch, dict):
+                    raise ValueError("must be an object")
+                patch = {k: v for k, v in patch.items() if k != "note"}
+                skip = patch.pop("skip", False)
+                if set(patch) - {"kind", "name", "tags", "polygon"}:
+                    raise ValueError("unknown fields %s" % sorted(set(patch) - {"kind", "name", "tags", "polygon"}))
+                old = by_id.get(aid)
+                if old is None and re.fullmatch(r"[nwr]\d+", aid):
+                    raise ValueError("no such area in the map data")
+                if skip is True:
+                    if old is not None:
+                        del by_id[aid]
+                        order.remove(aid)
+                        removed.append(aid)
+                    continue
+                f = deep_merge(json.loads(json.dumps(old)), patch) if old is not None else dict(patch, id=aid)
+                f.setdefault("tags", {})
+                if "polygon" in patch and "polygon" in f and not f.get("line"):
+                    f["polygon"] = area_polygon(f["polygon"])
+                if not (isinstance(f.get("kind"), str) and f["kind"]) or "polygon" not in f:
+                    raise ValueError("needs kind and polygon")
+                if not isinstance(f["tags"], dict) or any(not isinstance(v, str) for v in f["tags"].values()):
+                    raise ValueError("tags must map text to text")
+                if "name" in f and not isinstance(f["name"], str):
+                    raise ValueError("name must be text")
+                if old is None:
+                    order.append(aid)
+                    added.append(aid)
+                elif f != old:
+                    changed.append(aid)
+                by_id[aid] = f
+            except ValueError as exc:
+                messages.append("%s: %s left out: %s" % (where, aid, exc))
+    new = sorted(set(added) & set(by_id))
+    return [by_id[i] for i in order if i not in new] + [by_id[i] for i in new], new, sorted(set(changed) - set(new)), removed
 
 
 def build_points(points, terrain, statue):
@@ -1474,6 +1554,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     paths = build_paths(ways)
     write_array(out_dir / "paths.json", paths)
     area_feats, skipped = build_areas(areas, ways, {b["id"] for b in buildings}, messages)
+    area_feats, areas_added, areas_changed, areas_removed = fix_areas(area_feats, AREA_FIXES, messages)
     write_array(out_dir / "areas.json", area_feats)
     statue = victory_salute(terrain, derived_dir)
     same = next((q for q in props if q["id"] == statue["id"]), None)
@@ -1524,6 +1605,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "props": [q["id"] for q in props],
         "paths": len(paths), "areas": len(area_feats), "areasSkipped": skipped,
         "areasByKind": count(f["kind"] for f in area_feats),
+        "areaFixes": {"added": areas_added, "changed": areas_changed, "removed": areas_removed},
         "points": len(point_feats), "pointsByKind": count(f["kind"] for f in point_feats),
         "trees": len(trees), "treesBySource": count(t["source"] for t in trees),
         "treesBySpecies": count(t.get("species", "(none)") for t in trees),
@@ -1568,6 +1650,9 @@ def print_stats(s):
     for m in s["overrideNotes"]:
         print("    %s" % m)
     print("paths: %d   areas: %d (skipped %s)   points: %d" % (s["paths"], s["areas"], s["areasSkipped"], s["points"]))
+    fx = s["areaFixes"]
+    if fx["added"] or fx["changed"] or fx["removed"]:
+        print("  area corrections: added %s, changed %s, removed %s" % (fx["added"], fx["changed"], fx["removed"]))
     print("trees: %d %s, %d inside the campus outline (OSM trees: %d, kept: %d)"
           % (s["trees"], s["treesBySource"], s["treesInCampus"], s["osmTrees"], s["osmTreesKept"]))
     print("  by species: %s" % s["treesBySpecies"])

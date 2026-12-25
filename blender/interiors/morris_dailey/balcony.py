@@ -76,4 +76,4 @@ def under(B):
     for u in (-4.0, -7.6):
         for k in (-10.0, -6.0, -2.0, 2.0, 6.0, 10.0):
             downlight(B, u, F.AX + k, h, size=0.14, square=False, light=False)
-            B.light("globe", (u, F.AX + k, h - 0.75), 1000, 2850)
+            B.light("globe", (u, F.AX + k, h - 0.75), 1700, 2850)

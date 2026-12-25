@@ -2,7 +2,7 @@
 import math
 
 from ..kit.mesh import rect, unit
-from ..kit.parts import Gap, along, door_shut, frame_bar, glazing, joists, railing, slot_light, strip_light, wall
+from ..kit.parts import Gap, along, door_open, door_shut, frame_bar, glazing, joists, railing, slot_light, strip_light, wall
 
 # paints, read off the photos by eye
 NAVY = ("satin", "#2f3d47")          # bulkhead over the white walls
@@ -61,12 +61,22 @@ def gallery_edge(B, path, h, kind, lights=True, board=CONCRETE):
                         k=3400, side=(-n[0] * 0.3, -n[1] * 0.3, -0.954))
 
 
-def bay_wall(B, a, b, h, top, bays, id="w", band=2.62, light=True):
+def bay_wall(B, a, b, h, top, bays, id="w", band=2.62, light=True, left=False):
     """A corridor wall made of bays, seen from the right-hand side of a -> b. bays: [(s0, s1, kind, options)] with kind
     white: painted, with the dark bulkhead and its light line   teal: back-painted glass, `yellow`: (s0, s1) of the strip
     column: raw concrete, standing out 12 cm   door: a shut door in a white bay (`w`, `room`, `name`, `surf`)
-    store: pale-framed shop window with a dark room behind   open: nothing (`head`)   plain: painted, no bulkhead"""
+    store: pale-framed shop window with a dark room behind   open: nothing (`head`)   plain: painted, no bulkhead
+    door with `live`: its leaves stand open into the room behind.   left: the wall is seen from the left-hand side of a -> b"""
     m = B.m
+    if left:
+        L = math.dist(a, b)
+        turned = []
+        for s0, s1, kind, *o in bays:
+            s0, s1, o = s0 or 0.0, L if s1 is None else s1, dict(o[0]) if o else {}
+            if "yellow" in o: o["yellow"] = (s1 - s0 - o["yellow"][1], s1 - s0 - o["yellow"][0])
+            if "at" in o: o["at"] = L - o["at"]
+            turned.append((L - s1, L - s0, kind, o))
+        a, b, bays = b, a, turned
     d, n, L = along(a, b)
     P = lambda s, o=0.0: (a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o)
     for i, bay in enumerate(bays):
@@ -135,6 +145,10 @@ def bay_wall(B, a, b, h, top, bays, id="w", band=2.62, light=True):
                 slot_light(B, (*P(s0 + 0.15, -0.05), zb), (*P(s1 - 0.15, -0.05), zb), w=0.05, lm=1300, k=3500)
         if kind == "door":
             g = gaps[0]
+            if o.get("live"):
+                door_open(B, o.get("id", "%s.%d" % (id, i)), P(s0 + g.s0), P(s0 + g.s1), h, g.z1 - h, o.get("room", "closed"), o.get("frm"), o.get("name"),
+                          surf=o.get("surf", "oak"), frame=o.get("frame", ("satin", "#8a8f8f")))
+                continue
             door_shut(B, o.get("id", "%s.%d" % (id, i)), P(s0 + g.s0), P(s0 + g.s1), h, g.z1 - h, o.get("room", "closed"), o.get("frm"), o.get("name"),
                       surf=o.get("surf", "oak"), frame=o.get("frame", ("satin", "#8a8f8f")), vision=o.get("vision"))
 

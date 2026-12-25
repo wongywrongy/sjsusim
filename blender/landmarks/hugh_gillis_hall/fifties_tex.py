@@ -18,11 +18,11 @@ PW, PH = 240, 340              # one pane picture
 PICS = ["dark1", "dark2", "light1", "vblind", "vopen", "hblind", "hhalf", "shade", "screen", "stair", "door", "far"]
 #            colour     rough  metal
 SWATCHES = {
-    "white": ("#dfe2e1", 0.60, 0.0), "alu": ("#a9adac", 0.42, 0.35), "steel": ("#8f9593", 0.40, 0.6), "redframe": ("#7a3f33", 0.55, 0.0), "reddoor": ("#94463a", 0.50, 0.0),
+    "white": ("#dfe2e1", 0.60, 0.0), "alu": ("#a9adac", 0.42, 0.35), "steel": ("#8f9593", 0.40, 0.6), "redframe": ("#66382e", 0.55, 0.0), "reddoor": ("#7e3a2c", 0.50, 0.0),
     "greydoor": ("#8f9596", 0.50, 0.1), "kick": ("#6f7576", 0.45, 0.3), "bronze": ("#4b4133", 0.45, 0.7), "letter": ("#b4b7b6", 0.35, 0.7), "dark": ("#100f0e", 1.0, 0.0),
-    "coping": ("#6b6c69", 0.65, 0.2), "lamp": ("#e8dfc6", 0.35, 0.0), "lampbody": ("#4a463d", 0.6, 0.2), "rail": ("#4d4742", 0.45, 0.6), "terrazzo": ("#b39c93", 0.75, 0.0),
-    "signbrown": ("#7b6242", 0.55, 0.2), "grille": ("#7d7467", 0.7, 0.1), "unit": ("#b9b5a8", 0.6, 0.1), "soffit": ("#bdb5a6", 0.9, 0.0), "redwall": ("#7d4740", 0.7, 0.0),
-    "ochreS": ("#c79a66", 0.95, 0.0), "blueplate": ("#2b5fa6", 0.5, 0.0), "gum": ("#2a2826", 0.8, 0.0), "whitewall": ("#dcdfdd", 0.9, 0.0), "creamS": ("#d5cdba", 0.9, 0.0)}
+    "coping": ("#6b6c69", 0.65, 0.2), "lamp": ("#e8dfc6", 0.35, 0.0), "lampbody": ("#4a463d", 0.6, 0.2), "rail": ("#4d4742", 0.45, 0.6), "terrazzo": ("#a08a80", 0.75, 0.0),
+    "signbrown": ("#6b523d", 0.55, 0.2), "grille": ("#7d7467", 0.7, 0.1), "unit": ("#b9b5a8", 0.6, 0.1), "soffit": ("#bdb5a6", 0.9, 0.0), "redwall": ("#5a3a36", 0.7, 0.0),
+    "ochreS": ("#98733b", 0.95, 0.0), "blueplate": ("#2b5fa6", 0.5, 0.0), "roofS": ("#c9c9c5", 0.9, 0.0), "whitewall": ("#dcdfdd", 0.9, 0.0), "creamS": ("#cbc3b2", 0.9, 0.0)}
 SX, SY, SN, SS = 966, 0, 1, 40
 
 
@@ -143,7 +143,7 @@ def panels(seed=71):
     rng = np.random.default_rng(seed)
     tone = (0.93 + 0.14 * rng.random(12))[(ix % 4 + 4 * (iy % 3)).astype(int)]
     fine, blot = tg.fbm((w, h), 200, 2, seed + 1), tg.fbm((w, h), 6, 4, seed + 2)
-    base = np.array(tg.rgb("#80483f"))[None, None, :] * (tone * (0.95 + 0.06 * fine + 0.10 * (blot - 0.5)))[:, :, None]
+    base = np.array(tg.rgb("#5a3a36"))[None, None, :] * (tone * (0.95 + 0.06 * fine + 0.10 * (blot - 0.5)))[:, :, None]
     d = np.minimum(0.6 - np.abs(lx), 0.85 - np.abs(ly))
     j = 1 - tg.smoothstep(0.008, 0.014, d)
     base = base * (1 - j[:, :, None]) + np.array(tg.rgb("#c9c2ba")) * j[:, :, None]

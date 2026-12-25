@@ -57,7 +57,7 @@ export interface GrassStats {
   maxBlades: number;
   /** Below 1 when the view held more blades than the budget and every tile was thinned by this factor. */
   keepScale: number;
-  /** Blades kept in memory for the tiles around the camera, and their bytes (not on the GPU). */
+  /** Blades kept in memory for the tiles around the camera, and the bytes of their buffers, spare ones included (not on the GPU). */
   storedBlades: number;
   storedBytes: number;
 }

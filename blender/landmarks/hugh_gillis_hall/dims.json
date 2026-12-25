@@ -1,0 +1,21 @@
+{
+  "id": "w25774784",
+  "doors": [
+    {"id": "w25774784:1", "name": "street front", "x": -129.04, "z": -110.99, "bearingDeg": 329.2, "width": 1.9, "floorY": -0.38, "source": "photo"},
+    {"id": "w25774784:2", "name": "south-east block, lawn side", "x": -76.86, "z": -70.11, "bearingDeg": 149.2, "width": 1.9, "floorY": -0.38, "source": "photo"},
+    {"id": "w25774784:3", "name": "lawn side", "x": -112.37, "z": -52.87, "bearingDeg": 149.2, "width": 1.9, "floorY": -0.38, "source": "campus map"},
+    {"id": "w25774784:4", "name": "east side", "x": -94.34, "z": -114.35, "bearingDeg": 59.2, "width": 1.9, "floorY": -0.53, "source": "campus map"},
+    {"id": "w25774784:5", "name": "recess on the street", "x": -144.38, "z": -98.75, "bearingDeg": 329.2, "width": 1.9, "floorY": -1.0, "source": "guess"},
+    {"id": "w25774784:6", "name": "stage door, west", "x": -138.38, "z": -46.54, "bearingDeg": 239.2, "width": 1.8, "floorY": -0.63, "source": "campus map"},
+    {"id": "w25774784:7", "name": "stage door, south", "x": -126.77, "z": -50.7, "bearingDeg": 149.2, "width": 1.0, "floorY": -0.58, "source": "campus map"},
+    {"id": "w25774784:8", "name": "loading door", "x": -130.97, "z": -48.19, "bearingDeg": 149.2, "width": 3.4, "floorY": -0.58, "source": "guess"}
+  ],
+  "guessed": [
+    "window layout of the east side (hood, sills and heads are lidar)",
+    "west side: glazing inside the lidar frame",
+    "doors on the east, in the recess and at the loading yard",
+    "red-brown colour of the two southern blocks (white in 1960, the street blocks are red-brown today)",
+    "lettering",
+    "landing at the street door"
+  ]
+}

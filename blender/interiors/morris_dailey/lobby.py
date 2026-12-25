@@ -257,7 +257,7 @@ def stair(B, sg):
         to = 1 if u1 < u0 else -1
         face([(u0, v(x0), edge), (u0, v(X_IN), edge), (u0, v(X_IN), UP + RAIL), (u0, v(x0), UP + RAIL)], (to, 0, 0), C.WALL)
         face([(u1, v(x0), UP), (u1, v(x1), UP), (u1, v(x1), UP + RAIL), (u1, v(x0), UP + RAIL)], (-to, 0, 0), C.WALL)
-        y0, y1 = sorted((v(x0), v(X_IN - 0.035)))
+        y0, y1 = sorted((v(x0 - 0.036 if x0 else x0), v(X_IN - 0.035)))
         m.box(min(u0, u1) - 0.035, y0, UP + RAIL, max(u0, u1) + 0.035, y1, UP + RAIL + 0.05, C.WOOD, grain=(0, 1, 0))
     face([(foot, v(X_WALL), UP), (foot + 0.15, v(X_WALL), UP), (foot + 0.15, v(X_WALL), UP + RAIL), (foot, v(X_WALL), UP + RAIL)], (0, sg, 0), C.WALL)
     # a rail along the wall of the upper flight

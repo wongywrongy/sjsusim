@@ -8,7 +8,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 **Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
 - Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
 - Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
-- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and take working pictures on the AMD chip (`igpu` lock). The RTX 4090 queue is for one final set per piece of work.
+- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to three jobs share it.
 
 ## Shared rules (lead-owned; ask the lead to change them)
 
@@ -21,7 +21,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 - **Folders.** Write only inside your own folders (table below). Read anything.
 - **Git.** Only the lead runs git. Don't commit, stash, checkout or reset.
 - **npm.** Add packages only with `node tools/lock-run.mjs npm -- npm install <pkg>`.
-- **GPU. One agent at a time.** Every Cycles render or bake and every browser screenshot runs through the lock:
+- **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to three jobs run on the RTX 4090 at once while 3 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
   `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the OptiX device named "NVIDIA GeForce RTX 4090". Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
 - **Performance.** Never judge frame rate on the 4090. The target is a MacBook Air at 1080p medium and a recent phone. Report draw calls, triangles, texture memory and download bytes instead.
 - **Light baking.** Not until the lead marks a building `shapeFinal`. Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.
@@ -83,7 +83,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 ## Working in a big swarm
 
 - **Memory is the bottleneck.** The PC has 31 GB and very little is free. One heavy process per agent at a time. Leave nothing running: no servers, browsers or Blender.
-- **Dev server:** http://127.0.0.1:5170 (game at `/`, labs at `/labs/<track>/`) is up only while a job needs it. Everything that runs under the `gpu` or `igpu` lock gets it automatically, `tools/shot.mjs` included. For a browser check without a lock: `node tools/with-server.mjs -- <command>`. Don't leave a server running.
+- **Dev server:** http://127.0.0.1:5170 (game at `/`, labs at `/labs/<track>/`) is up only while a job needs it. Everything that runs under the `gpu` lock gets it automatically, `tools/shot.mjs` included. For a browser check without a lock: `node tools/with-server.mjs -- <command>`. Don't leave a server running.
 - **Blender on the CPU** (`node tools/blender.mjs script.py`) waits for a free slot. Use it for builds and for shape previews: Cycles CPU, about 960x540, few samples, denoised. Save the GPU lock for final looks.
 - **Screenshots:** take several views per page load where you can. Everyone shares one queue.
 - **Check scripts** should finish in about a minute. Split slow ones into independent parts and run those together if memory allows. Never skip a check to save time.
@@ -121,7 +121,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 ## This machine
 
 - Windows 11, Git Bash and PowerShell. Node 22, Python 3.13, Blender 5.3.1 at `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`.
-- GPUs: RTX 4090 (use it, through the lock) and a weak AMD integrated adapter.
+- GPUs: RTX 4090 (use it, through the lock). The weak AMD integrated adapter is never used, not even for measuring.
 - Python: open files with `encoding="utf-8"` and run with `PYTHONUTF8=1`. The console is cp1252.
 - Blender 5.3 API may differ from what you remember. Check operator properties in Blender itself before relying on them.
 

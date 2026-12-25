@@ -28,11 +28,13 @@ def walls(B, ring):
     u, c, w = F.S["portal"][0], F.AX, F.S["portal"][2] / 2
     cut = 0
     for p, q in zip(ring, ring[1:] + ring[:1]):
-        if abs(p[0] - u) < 0.05 and abs(q[0] - u) < 0.05 and min(p[1], q[1]) < c < max(p[1], q[1]):
-            lo, hi = sorted((p[1], q[1]))
-            B.stop((u, lo), (u, c - w), LOW, HIGH)
-            B.stop((u, c + w), (u, hi), LOW, HIGH)
-            B.stop((u, c - w), (u, c + w), F.S["portal"][4], HIGH)
+        lo, hi = sorted((p[1], q[1]))
+        at = p[0]                                           # the portal's own wall may stand back a little from the street front
+        if abs(p[0] - q[0]) < 0.05 and u - 0.05 < at < F.DOOR_U + 0.05 and lo < c < hi:
+            for a, b in ((lo, c - w), (c + w, hi)):
+                if b - a > 0.02:
+                    B.stop((at, a), (at, b), LOW, HIGH)
+            B.stop((at, c - w), (at, c + w), F.S["portal"][4], HIGH)
             cut += 1
         else:
             B.stop(p, q, LOW, HIGH)

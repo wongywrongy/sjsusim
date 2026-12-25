@@ -8,6 +8,7 @@ from . import common as C, facts as F
 
 G, S, TOP, CEIL = F.G, F.S, F.TOP, F.CEIL
 W, E, N, GLASS = 4.1, 43.0, -0.7, -22.22
+C_SIDE = F.CORRIDOR
 
 
 def build(B):
@@ -72,6 +73,9 @@ def multi(B):
     r = rect(*F.MULTI)
     B.walk("multi.floor", r, G)
     m.flat(r, G, C.TAUPE)
+    q = rect(46.8, v1 - 0.05, 48.6, C_SIDE + 0.05)
+    B.walk("multi.sill", q, G)
+    m.flat(q, G + 0.002, C.STONE)
     m.flat(r, CEIL, C.CEILING, up=False)
     s = lambda u: u1 - u
     wall(B, (u1, v0), (u0, v0), G, CEIL, C.WHITE, [Gap(s(48.7), s(44.6), G, 3.4)], base=C.BASE, t=0.2)

@@ -33,6 +33,10 @@ SIGNS = {
     "office": (200, 90, "plate", dict(t="Office")),
     "arrows": (420, 200, "directory", {}),
     "push": (96, 40, "text", dict(t="PUSH", bg="#c4c6c8", fg="#26292b", font=SANS_B, size=24)),
+    "lanes": (480, 39, "cells", dict(n=12, bg="#16232c", fg="#f0ead8")),      # one number per cell: part("lanes", i, 12)
+    "shoes": (330, 29, "text", dict(t="LANES AND SHOES", bg="#2f3d47", fg="#e6c04a", font=SANS_B, size=22, gap=3)),
+    "billiards": (230, 29, "text", dict(t="BILLIARDS", bg="#2f3d47", fg="#e6c04a", font=SANS_B, size=22, gap=4)),
+    "meeting3": (230, 29, "text", dict(t="Meeting Room 3", bg="#23424a", fg="#f2f0e8", font=SANS, size=19)),
     "atrium": (420, 60, "text", dict(t="Event Services", bg="#5a5650", fg="#f0ead8", font=SERIF, size=46)),
 }
 PICTURES = {
@@ -49,6 +53,8 @@ PICTURES = {
     "poster3": (170, 256, "poster", dict(seed=3, bg="#e8e4da", fg="#b23a2e", t="STUDY HALL", s="Open until 11")),
     "poster4": (170, 256, "poster", dict(seed=4, bg="#3b7a57", fg="#fff7e0", t="GARDEN DAY", s="Bring gloves")),
     "laptop": (144, 90, "screen", dict(seed=9)),
+    "score": (352, 89, "score", dict(seed=4, bg="#10202c")),
+    "score2": (352, 89, "score", dict(seed=11, bg="#10202c")),
 }
 
 
@@ -81,6 +87,13 @@ def uv(name, pad=1.0):
     return [(x0, y1), (x1, y1), (x1, y0), (x0, y0)]
 
 
+def part(name, i, n):
+    """Cell i of a picture that holds n of them side by side."""
+    a, b, c, d = uv(name)
+    x = lambda k: a[0] + (b[0] - a[0]) * k / n
+    return [(x(i), a[1]), (x(i + 1), a[1]), (x(i + 1), c[1]), (x(i), c[1])]
+
+
 def surface(name):
     return PLACE[name][0]
 
@@ -110,6 +123,24 @@ def _draw(w, h, kind, o):
     rng = np.random.default_rng(o.get("seed", 0))
     if kind == "text":
         _text(d, (W / 2 if o.get("align") != "l" else 8 * k, H / 2 - k), o["t"], _font(o["font"], o["size"] * k), o["fg"], o.get("gap", 0) * k, "m" if o.get("align") != "l" else "l")
+    elif kind == "cells":
+        for i in range(o["n"]):
+            _text(d, ((i + 0.5) * W / o["n"], H / 2 - k), str(i + 1), _font(SANS_B, 27 * k), o["fg"])
+    elif kind == "score":                                   # the monitor over a pair of lanes
+        f, g = _font(SANS_B, 13 * k), _font(SANS, 11 * k)
+        for r, t in enumerate((("Ana", "Theo", "Mina"), ("Leo", "Priya", "Sam"))[o["seed"] % 2]):
+            y = (6 + 27 * r) * k
+            d.rectangle((5 * k, y, W - 5 * k, y + 24 * k), fill=("#1d3a4d", "#234a60")[r % 2])
+            _text(d, (11 * k, y + 12 * k), t, f, "#f0ead8", anchor="l")
+            total = 0
+            for i in range(10):
+                x = (66 + 25 * i) * k
+                d.line((x, y, x, y + 24 * k), fill="#0c1820", width=k)
+                if i < 6 + r % 2:
+                    a = int(rng.integers(3, 11)); b = int(rng.integers(0, 11 - a)); total += a + b
+                    _text(d, (x + 12 * k, y + 7 * k), "X" if a == 10 else "%d %s" % (a, "/" if a + b == 10 else b), _font(SANS, 8 * k), "#e6c04a")
+                    _text(d, (x + 12 * k, y + 17 * k), str(total), _font(SANS, 9 * k), "#f0ead8")
+            _text(d, (W - 18 * k, y + 12 * k), str(total), f, "#ffffff")
     elif kind == "ring":                                    # a white i in a ring on the blue wall, with dots of yellow and light blue
         d.rectangle((0, 0, W, H), fill="#003e84")
         for i in range(12):

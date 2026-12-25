@@ -338,6 +338,9 @@ export class FacadeMaterials {
   private readonly mats = new Map<Family, MeshStandardMaterial>();
   private readonly textures: Texture[] = [];
   private loading: Promise<void> | null = null;
+  private refining: Promise<void> = Promise.resolve();
+  /** Counts dispose() calls, so a download that ends after one is thrown away. */
+  private generation = 0;
   private textureBytesLoaded = 0;
   private downloadBytesLoaded = 0;
   private readonly shared: SharedUniforms = {
@@ -431,16 +434,22 @@ export class FacadeMaterials {
   /**
    * Download the textures (once) and attach them. Resolves when every family has its maps, or
    * immediately when textures are off. A failed download leaves that family flat and warns.
+   *
+   * At high quality this resolves with the medium set, which is all the game waits for before the
+   * player can walk; the 1024 px normal maps follow on their own and replace the 512 px ones as
+   * they arrive (`refined()` resolves when they are in).
    */
   load(): Promise<void> {
     if (this.loading) return this.loading;
     if (!this.textured) return (this.loading = Promise.resolve());
     const loader = new TextureLoader();
-    // low: 512 px colour only. medium: 1024 px colour, 512 px normal + roughness. high: 1024 px both.
+    const generation = this.generation;
+    // low: 512 px colour only. medium: 1024 px colour, 512 px normal + roughness. high: the same, then 1024 px normal + roughness.
     const colorSize = this.quality === 'low' ? 512 : 1024;
-    const nrSize = this.quality === 'high' ? 1024 : 512;
+    const nrSize = 512;
     const withNormals = this.quality !== 'low';
     const jobs: Promise<void>[] = [];
+    const later: (() => Promise<void>)[] = [];
     for (const [family, set] of Object.entries(TEXTURE_SETS) as [Family, TextureSet][]) {
       const mat = this.get(family) as MeshStandardMaterial;
       const prep = (t: Texture, srgb: boolean, size: number, fileBytes: number): Texture => {
@@ -474,12 +483,36 @@ export class FacadeMaterials {
           mat.defines = defines;
           mat.map = c;
           mat.needsUpdate = true;
+          if (n && this.quality === 'high') {
+            // the sharper normal map takes the place of this one in the same uniform: no new shader
+            const slot = uniforms.fkNrMap as { value: unknown };
+            later.push(() => loader.loadAsync(`${this.basePath}${set.file}_1024_nr.jpg`).then((big) => {
+              if (this.generation !== generation) {
+                big.dispose();
+                return;
+              }
+              slot.value = prep(big, false, 1024, set.bytes.nr1024);
+              const at = this.textures.indexOf(n);
+              if (at >= 0) this.textures.splice(at, 1);
+              n.dispose();
+              this.textureBytesLoaded -= Math.round(nrSize * nrSize * 4 * (4 / 3));
+            }).catch((err: unknown) => {
+              console.warn(`[facade] the 1024 px normal map of "${set.file}" was not loaded, the 512 px one stays:`, err instanceof Error ? err.message : err);
+            }));
+          }
         }).catch((err: unknown) => {
           console.warn(`[facade] texture set "${set.file}" not loaded, ${family} stays flat:`, err instanceof Error ? err.message : err);
         }),
       );
     }
-    return (this.loading = Promise.all(jobs).then(() => undefined));
+    this.loading = Promise.all(jobs).then(() => undefined);
+    this.refining = this.loading.then(() => Promise.all(later.map((start) => start()))).then(() => undefined);
+    return this.loading;
+  }
+
+  /** Resolves when nothing more is on its way: at high quality, when the 1024 px normal maps have replaced the first ones. */
+  refined(): Promise<void> {
+    return (this.loading ?? Promise.resolve()).then(() => this.refining);
   }
 
   /** GPU memory of the loaded textures in bytes (RGBA8 with mipmaps). */
@@ -500,6 +533,8 @@ export class FacadeMaterials {
     this.textureBytesLoaded = 0;
     this.downloadBytesLoaded = 0;
     this.loading = null;
+    this.refining = Promise.resolve();
+    this.generation++;
   }
 }
 

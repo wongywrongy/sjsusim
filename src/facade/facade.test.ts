@@ -663,11 +663,12 @@ describe('FacadeSpec', () => {
     const wins = (south?.openings ?? []).filter((o) => o.kind === 'window');
     expect(wins.length).toBeGreaterThan(5);
     expect(wins.length).toBeLessThanOrEqual(south?.bays.length ?? 0);
-    // each runs from the ground storey past both floors above it
+    // each runs past the floors: from the ground storey to the top one, or from above the door in the entrance bay
     for (const o of wins) {
-      expect(o.t0).toBeLessThan(floors[1] as number);
       expect(o.t1).toBeGreaterThan(floors[2] as number);
+      expect(o.t1 - o.t0).toBeGreaterThan((floors[2] as number) - (floors[1] as number));
     }
+    expect(wins.filter((o) => o.t0 < (floors[1] as number)).length).toBeGreaterThanOrEqual(wins.length - 1);
     for (const e of [pairs, strips]) {
       for (const lod of LODS) {
         const r = buildFacadeDetailed(e, { lod });

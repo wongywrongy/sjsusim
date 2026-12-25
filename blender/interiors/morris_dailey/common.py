@@ -20,7 +20,7 @@ def over(layer, target):
 
 
 # read off the three photos by eye, in daylight
-WALL = ("paint", "#e6dcc0")
+WALL = ("paint", "#e9ddb6")
 PLASTER = ("paint", "#ece6d2")
 CEILING = ("gypsum", "#eee8d6")
 RELIEF = ("gypsum", "#e9e4d4")
@@ -41,7 +41,7 @@ BRASS = ("chrome", "#b88a3e")
 BRASS_M = ("alu", "#a57c3c")
 TILE = ("terrazzo", "#c8b99a")
 TILE_D = ("terrazzo", "#7a4a38")
-SOFFIT = ("paint", "#6a645d")               # underside of the balcony
+SOFFIT = ("paint", "#827b72")               # underside of the balcony
 GLOW = ("lamp_soft", "#19d25a")
 DOOR = over("oak", "#8a5a2e")               # the entrance leaves, as outside
 

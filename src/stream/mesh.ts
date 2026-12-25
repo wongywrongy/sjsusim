@@ -2,7 +2,7 @@
  * Tile meshes: one vertex buffer set per chunk, one mesh per draw group in it (or one for a region's whole far level),
  * and control over which render pass draws which mesh.
  */
-import { Box3, BufferAttribute, BufferGeometry, type Frustum, type Material, Mesh, Sphere, Vector3, type WebGLRenderer } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, type Frustum, type Material, Mesh, Sphere, Vector3, type WebGLRenderer } from 'three';
 import type { GpuChunk, GpuPart } from './format';
 
 /**
@@ -300,7 +300,8 @@ export function shadowRanges(parts: readonly GpuPart[], clear: (part: GpuPart) =
  * Shadows: a shadow map needs no materials, so the first mesh draws the whole chunk there in one call. three.js reads
  * `geometry.drawRange` at the moment it draws, and has a hook right before and after. Parts that are `clear` (the glass
  * of a building whose interior is loaded) are left out; what comes after them is drawn from the second hook, while
- * everything is still bound (as in FarMesh).
+ * everything is still bound (as in FarMesh). A chunk with such a building casts from both sides, so that no sun comes
+ * through a roof. three.js sets the side again before every shadow draw, so this holds for one draw only.
  */
 export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, number], material: (group: number) => Material, passes: Passes, clear: (part: GpuPart) => boolean): ChunkMeshes {
   const buffers = new Buffers(c);
@@ -319,7 +320,11 @@ export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, numbe
   const first = meshes[0]!;
   const { parts } = c;
   let shadow = shadowRanges(parts, clear);
-  first.mesh.onBeforeShadow = () => first.mesh.geometry.setDrawRange(shadow[0]?.start ?? 0, shadow[0]?.count ?? 0);
+  let open = parts.some(clear);
+  first.mesh.onBeforeShadow = (_renderer, _object, _camera, _shadowCamera, _geometry, depthMaterial) => {
+    first.mesh.geometry.setDrawRange(shadow[0]?.start ?? 0, shadow[0]?.count ?? 0);
+    if (open) depthMaterial.side = DoubleSide;
+  };
   first.mesh.onAfterShadow = (renderer) => {
     first.mesh.geometry.setDrawRange(first.start, first.n);
     const { info } = renderer as WebGLRenderer;
@@ -340,7 +345,10 @@ export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, numbe
       first.mesh.geometry.setDrawRange(first.start, on ? 0 : first.n);
       first.mesh.refresh();
     },
-    shade: () => void (shadow = shadowRanges(parts, clear)),
+    shade() {
+      shadow = shadowRanges(parts, clear);
+      open = parts.some(clear);
+    },
     bytes: c.vertexCount * 32 + count * 2,
     triangles: count / 3,
     dispose() {

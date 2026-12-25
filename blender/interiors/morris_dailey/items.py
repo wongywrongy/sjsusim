@@ -196,6 +196,6 @@ def bench():
 
 ITEMS = {
     "md_seat": seat, "md_seat_end": seat_end, "md_lectern": lectern, "md_bench": bench,
-    "md_lantern": lambda: _lantern(2.35, 1.0, 9000), "md_lantern_s": lambda: _lantern(0.75, 0.62, 3600),
+    "md_lantern": lambda: _lantern(2.35, 1.0, 13000), "md_lantern_s": lambda: _lantern(0.75, 0.62, 3600),
     "md_leaf": lambda: _leaf(False), "md_leaf_glass": lambda: _leaf(True),
 }

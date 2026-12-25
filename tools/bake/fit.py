@@ -31,13 +31,14 @@ def layers(ch, li):
     ny = ch["s_nrm"][:, 1].astype(float)
     sky, bounce = li["sky"].astype(float), li["bounce"].astype(float)
     open_ = (1 + ny) / 2
-    g = np.where(open_ > 0.04, np.minimum(sky / np.maximum(open_, 0.04), 1), 1.0)
+    # Not clipped yet: noise around 1 has to average out to 1, not below it.
+    g = np.where(open_ > 0.04, np.minimum(sky / np.maximum(open_, 0.04), 1.3), 1.0)
     model = np.minimum(sky, open_) + BLOCKED * np.maximum(open_ - sky, 0) + BOUNCE * (1 - ny) / 2
-    want = np.clip((sky + bounce) / np.maximum(model, 1e-3), 0, 1)
+    want = np.clip((sky + bounce) / np.maximum(model, 1e-3), 0, 1.3)
     x = np.linspace(0, 1, 2001)
     a, b, c = 2.0404 * ALBEDO - 0.3324, -4.7951 * ALBEDO + 0.6417, 2.7552 * ALBEDO + 0.6903
-    r = np.interp(want, np.maximum(x, ((x * a + b) * x + c) * x), x)
-    r = np.clip(r, R_MIN, 1)
+    r = np.where(want < 1, np.interp(want, np.maximum(x, ((x * a + b) * x + c) * x), x), want)
+    r = np.maximum(r, R_MIN)
     lamps = np.clip(li["lamps"].astype(float), 0, 1)
     lamps[ch["s_lens"]] = 1.0
     w = ch["s_area"].astype(float)

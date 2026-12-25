@@ -120,6 +120,7 @@ def upper(B):
     B.on("second")
     ring = upper_ring()
     B.walk("south.upper", ring, S)
+    B.walk("south.upper_n", rect(W, N - 0.1, 4.1, N + 0.12), S)
     C.patches(m, ring, S, [C.RUB2, C.RUB, C.RUB3], 3.3, seed=31)
     m.flat(ring, TOP, C.CEILING, up=False)
     m.upright((4.1, N), (W, N), TOP, TOP + 0.02, C.CEILING)
@@ -159,7 +160,7 @@ def upper(B):
     B.stop((-42.6, -48.1), (-20.3, -48.1), S - 0.4, TOP, clear=True)
     # the terrace: paving and rail are the exterior's, people stand on it here
     out = [p for p in line if p[1] < -31.9]
-    B.walk("terrace_s", [(-15.40, -48.7), (-15.40, -32.1)] + [(p[0] - 0.1, p[1]) for p in out[::-1]] + [(-20.4, -48.7)], S)
+    B.walk("terrace_s", [(-15.40, -48.7), (-15.40, -32.1)] + [(p[0] - 0.35, p[1]) for p in out[::-1]] + [(-20.4, -48.7)], S)
     B.stops([(-20.3, -48.45), (-15.25, -48.45), (-15.25, -32.25), (-17.6, -32.25)], S - 0.4, S + 1.1, clear=True)
     # lights: long lines along the curve, straight ones by the studios [P 32]
     for d in (1.6, 3.4, 5.2):
@@ -206,7 +207,7 @@ def studios(B):
             for u in (u0 + 3.5, u1 - 3.5):
                 B.prop("rc_fan", u, (v0 + v1) / 2, TOP)
             for i in range(6):
-                B.prop("rc_hex", u1 - 0.6, v0 + 2.0 + 0.75 * i, S, tint="#8b9094" if i % 2 else "#35a9b5")
+                B.prop("rc_hex", u1 - 0.6, v0 + 2.0 + 0.75 * i, S, yaw=180, tint="#8b9094" if i % 2 else "#35a9b5")
         else:
             for i in range(2):
                 B.prop("rc_bags", u0 + 2.7 + 4.6 * i, v0 + 4.4, yaw=0)

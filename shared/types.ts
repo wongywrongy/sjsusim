@@ -293,6 +293,21 @@ export interface DoorLink {
 /** Terraces, outside stairs, bridges, raised walks. World meters. Written per landmark in blender/landmarks/<name>/structure.json. */
 export interface StructuresFile {
   structures: Structure[];
+  /**
+   * Where the ground was reshaped to fit a building (pool beds, sunken entrances), in the order they apply: a later one
+   * wins. terrain.bin already has them; whoever smooths the terrain has to put them back afterwards.
+   */
+  terrain?: TerrainPatch[];
+}
+
+export interface TerrainPatch {
+  name: string;
+  /** Landmark folder it comes from. */
+  from: string;
+  ring: XZ[];
+  y?: number;
+  /** As in Structure.floors. */
+  slope?: [number, number, number, number, number, number];
 }
 
 export interface Structure {

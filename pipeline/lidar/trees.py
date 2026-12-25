@@ -19,6 +19,12 @@ Method
   6. City of San José street-tree inventory (when data/raw/sanjose_street_trees.geojson exists):
      gives the species of street trees, and splits a lidar crown that covers several inventory
      trees into those trees.
+  7. Narrow trees (find_columns): a columnar cypress is so dense that the survey left its returns
+     unclassified, and a thin palm has a crown under 3 m2, so steps 1 to 4 see neither. A second
+     search takes unclassified and vegetation returns together, outside buildings and outside the
+     crowns already found, and keeps tall narrow bodies whose returns are spread like a tree's:
+     all the way up (cypress) or in a tuft on a bare trunk (palm). Poles are too thin and hold too
+     few returns; wires, wall edges and crane arms are long, not round.
 """
 import json
 import math
@@ -46,6 +52,16 @@ DATE_MID_MAX = 0.04       # date palm: the same, stricter (see shape_species)
 DATE_TOP_MIN = 0.72
 REDWOOD_MID_MIN = 0.45    # foliage all the way down
 REDWOOD_TOP_MAX = 0.22    # ... and little of it at the pointed top
+# narrow trees (find_columns)
+COLUMN_FLOOR = 4.0        # m; cells this high form the body of a candidate
+COLUMN_MIN_H = 8.0        # m; lower narrow things are shrubs, signs and vehicles
+COLUMN_MAX_H = 36.0       # m; the tallest fan palms here are 32 m, a crane mast is taller
+COLUMN_MAX_BODY = 60.0    # m2; a wider body is a structure or a whole grove
+COLUMN_MIN_AREA = 2.0     # m2 above half the height: a pole or a lamp head is one or two cells
+COLUMN_MAX_AREA = 30.0
+COLUMN_MAX_ELONG = 2.2    # longer than this is a wire, a wall edge or a sign
+COLUMN_MIN_RETURNS = 40   # returns above 2 m
+COLUMN_MIN_FILLED = 7     # cypress: of the 8 tenths of its height above 20%, this many hold returns
 CITY_FILE = common.ROOT / "data" / "raw" / "sanjose_street_trees.geojson"
 FT = 0.3048
 
@@ -190,8 +206,11 @@ def _ring_mean(a, iz, ix, radius_m, cell):
     return acc / nang
 
 
-def vertical_profiles(points, grid, lab, ground, H, shift):
-    """Second pass over the points: per tree, vegetation returns above 2 m in NBINS bins of height / tree height."""
+def vertical_profiles(points, grid, lab, ground, H, shift, unclassified=False):
+    """Second pass over the points: per tree, vegetation returns above 2 m in NBINS bins of height / tree height.
+
+    `unclassified`: count unclassified returns (class 1) as well.
+    """
     n = H.size
     hist = np.zeros(n * NBINS, dtype=np.int64)
     flat_lab = lab.ravel()
@@ -199,6 +218,8 @@ def vertical_profiles(points, grid, lab, ground, H, shift):
     for s in points.slices():
         c = s["c"]
         m = (c >= 3) & (c <= 5)
+        if unclassified:
+            m |= c == 1
         if not m.any():
             continue
         ix, iz, ok = grid.index(s["x"][m] + np.float32(shift[0]), s["z"][m] + np.float32(shift[1]))
@@ -234,6 +255,110 @@ def shape_species(H, radius, drop2, prof):
             and top <= REDWOOD_TOP_MAX):
         return "redwood", feats
     return rules.broadleaf_key(H), feats
+
+
+def find_columns(points, grid, R, ground, blocked, lab, shift, log=print):
+    """Tall narrow trees that the crown search cannot see -> (list of tree dicts, report dict). See step 7 above."""
+    cell = grid.cell
+    h_oth = np.where(R["n_oth"] > 0, R["z_oth"].astype(np.float64) - ground, 0.0)
+    h_veg = np.where(R["n_veg"] > 0, R["z_veg"].astype(np.float64) - ground, 0.0)
+    hm = np.maximum(h_oth, h_veg)
+    hm[hm < 0] = 0.0
+    hm[blocked] = 0.0
+    hm[ndimage.binary_dilation(lab > 0, iterations=2)] = 0.0          # crowns already found, grown by 1 m
+    body = hm >= COLUMN_FLOOR
+    comp, n = ndimage.label(body, structure=np.ones((3, 3)))
+    rep = {"bodies": int(n), "tallAndSmall": 0, "kept": 0, "rejected": {}, "method": {
+        "minHeight": COLUMN_MIN_H, "maxHeight": COLUMN_MAX_H, "areaAboveHalfHeight": [COLUMN_MIN_AREA, COLUMN_MAX_AREA],
+        "maxElongation": COLUMN_MAX_ELONG, "minReturns": COLUMN_MIN_RETURNS, "minFilledTenths": COLUMN_MIN_FILLED}}
+    if n == 0:
+        return [], rep
+    idx = np.arange(1, n + 1)
+    peak = ndimage.maximum(hm, comp, idx)
+    size = ndimage.sum(body, comp, idx) * cell * cell
+    objs = ndimage.find_objects(comp)
+    zb = np.where(R["n_bld"] > 0, R["z_bld"].astype(np.float64) - ground, 0.0)
+    near_wall = ndimage.binary_dilation(blocked, iterations=3)
+    returns = R["n_oth"].astype(np.int64) + R["n_veg"]
+    cands = []
+    for k in np.nonzero((peak >= COLUMN_MIN_H) & (size <= COLUMN_MAX_BODY))[0]:
+        sl = objs[k]
+        m = comp[sl] == k + 1
+        h = hm[sl][m]
+        top = np.sort(h)[-2] if h.size >= 4 else float(h.max())        # one stray high return is not the top
+        half = m & (hm[sl] >= 0.5 * top)
+        zz, xx = np.nonzero(half)
+        area = zz.size * cell * cell
+        x = grid.min_x + (sl[1].start + xx) * cell
+        z = grid.min_z + (sl[0].start + zz) * cell
+        w = np.maximum(hm[sl][half] - 0.75 * top, 0.0)
+        if w.sum() <= 0:
+            w = np.ones(zz.size)
+        px, pz = float((w * x).sum() / w.sum()), float((w * z).sum() / w.sum())
+        dx, dz = x - x.mean(), z - z.mean()
+        sxx, szz, sxz = float((dx * dx).mean()), float((dz * dz).mean()), float((dx * dz).mean())
+        tr, det = sxx + szz, sxx * szz - sxz * sxz
+        disc = math.sqrt(max(tr * tr / 4.0 - det, 0.0))
+        elong = math.sqrt((tr / 2.0 + disc) / max(tr / 2.0 - disc, 0.02))
+        # a building within 2 m: the body has to stand clear above it, or it is the edge of that building
+        z0, z1 = max(sl[0].start - 4, 0), sl[0].stop + 4
+        x0, x1 = max(sl[1].start - 4, 0), sl[1].stop + 4
+        cands.append({"k": int(k), "x": px, "z": pz, "H": float(top), "area": area, "elong": elong, "body": float(size[k]),
+                      "wall": float(near_wall[sl][m].mean()), "building": float(zb[z0:z1, x0:x1].max()),
+                      "returns": int(returns[sl][m].sum())})
+    rep["tallAndSmall"] = len(cands)
+    if not cands:
+        return [], rep
+    clab = np.zeros(comp.shape, dtype=np.int32)
+    new_id = np.zeros(n + 1, dtype=np.int32)
+    new_id[[c["k"] + 1 for c in cands]] = np.arange(1, len(cands) + 1)
+    clab = new_id[comp]
+    prof = vertical_profiles(points, grid, clab, ground, np.array([c["H"] for c in cands]), shift, unclassified=True)
+    out = []
+    for c, pr in zip(cands, prof):
+        total = float(pr.sum())
+        share = pr / max(total, 1.0)
+        c["filled"] = int((share[2:] >= 0.03).sum())
+        c["mid"], c["top"] = round(float(share[:6].sum()), 3), round(float(share[8:].sum()), 3)
+        c["points"] = int(total)
+        radius = math.sqrt(c["area"] / math.pi)
+        why = None
+        if c["H"] > COLUMN_MAX_H:
+            why = "taller than %.0f m" % COLUMN_MAX_H
+        elif c["area"] < COLUMN_MIN_AREA:
+            why = "under %.0f m2 above half its height (pole, lamp)" % COLUMN_MIN_AREA
+        elif c["area"] > COLUMN_MAX_AREA:
+            why = "wider than a narrow tree"
+        elif c["elong"] > COLUMN_MAX_ELONG:
+            why = "long, not round (wire, wall edge, sign)"
+        elif c["wall"] > 0.3 and c["H"] < c["building"] + 3.0:
+            why = "at a wall and no higher than the building"
+        elif total < COLUMN_MIN_RETURNS:
+            why = "fewer than %d returns" % COLUMN_MIN_RETURNS
+        elif c["mid"] <= PALM_MID_MAX and c["top"] >= PALM_TOP_MIN and c["H"] >= 9.0 and radius <= 3.3:
+            c["species"] = "palm_fan"
+        elif c["filled"] >= COLUMN_MIN_FILLED and radius <= max(1.6, 0.14 * c["H"]) and c["H"] <= 30.0:
+            c["species"] = "cypress"
+        else:
+            why = "returns not spread like a cypress or a palm"
+        c["why"] = why
+        if why:
+            rep["rejected"][why] = rep["rejected"].get(why, 0) + 1
+            continue
+        out.append({"x": c["x"], "z": c["z"], "height": c["H"], "crownRadius": max(0.8, radius), "species": c["species"],
+                    "shape": c["species"], "source": "lidar", "area": c["area"], "label": 0, "mid": c["mid"], "top": c["top"],
+                    "drop2": 0.0, "added": "narrow"})
+    rep["kept"] = len(out)
+    rep["bySpecies"] = _count(t["species"] for t in out)
+    rep["list"] = [{"x": common.r(t["x"], 1), "z": common.r(t["z"], 1), "height": common.r(t["height"], 1),
+                    "crownRadius": common.r(t["crownRadius"], 1), "species": t["species"]}
+                   for t in sorted(out, key=lambda t: (t["x"], t["z"]))]
+    # every candidate with its measures and the reason it was dropped, for a look by eye
+    common.write_json(common.SCRATCH / "narrow_tree_candidates.json",
+                      [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in c.items()} for c in sorted(cands, key=lambda c: -c["H"])])
+    log("  narrow trees: %d bodies, %d tall and small, %d kept %s; rejected %s"
+        % (n, len(cands), len(out), rep["bySpecies"], rep["rejected"]))
+    return out, rep
 
 
 def lamp_points():
@@ -317,6 +442,8 @@ def detect(points, grid, R, ground, labels, buildings, campus, shift, log=print)
         trees, report["city"] = merge_city(trees, city, lab, chm, chm_s, grid, log)
     else:
         report["city"] = None
+    columns, report["narrow"] = find_columns(points, grid, R, ground, blocked, lab, shift, log=log)
+    trees = trees + columns
 
     campus_poly = shapely.Polygon(campus["outer"], campus.get("holes") or None)
     xs = np.array([t["x"] for t in trees])
@@ -494,12 +621,19 @@ def _pct(v):
 
 
 def write(path, trees):
-    """One tree per line, sorted; only the fields build.py needs."""
+    """One tree per line, sorted; only the fields build.py needs.
+
+    The narrow trees of the second pass carry "added" and come last, so the trees before them keep
+    their place in the file (the game numbers trees by position in trees.json).
+    """
     rows = []
     for t in trees:
-        rows.append({"x": common.r(t["x"], 2), "z": common.r(t["z"], 2), "height": common.r(t["height"], 1),
-                     "crownRadius": common.r(t["crownRadius"], 1), "species": t["species"], "source": t["source"]})
-    rows.sort(key=lambda t: (t["x"], t["z"], t["height"], t["species"]))
+        row = {"x": common.r(t["x"], 2), "z": common.r(t["z"], 2), "height": common.r(t["height"], 1),
+               "crownRadius": common.r(t["crownRadius"], 1), "species": t["species"], "source": t["source"]}
+        if t.get("added"):
+            row["added"] = t["added"]
+        rows.append(row)
+    rows.sort(key=lambda t: ("added" in t, t["x"], t["z"], t["height"], t["species"]))
     path.parent.mkdir(parents=True, exist_ok=True)
     body = ",\n".join(json.dumps(t, sort_keys=True, separators=(",", ":")) for t in rows)
     with open(path, "w", encoding="utf-8", newline="\n") as f:

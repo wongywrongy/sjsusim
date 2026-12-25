@@ -1,7 +1,8 @@
 /**
  * DOES GLASS CAST A SHADOW? Yes, unless the building's interior is loaded. The buildings are hollow: without anything
  * behind the windows a low sun would shine in at the front, out at the back, and leave bright patches in the shadow of
- * the building. With its rooms in place, the sun should come in.
+ * the building. With its rooms in place, the sun should come in, but only there: so everything else of the building then
+ * casts from both sides, or the sun would pass through roofs that have no underside.
  *
  *   import { setGlassCasts } from '../stream/shadow';
  *   setGlassCasts('w25774831', false);   // the rooms can be seen

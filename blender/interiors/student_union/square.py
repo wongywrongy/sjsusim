@@ -55,8 +55,8 @@ def square(B):
     counters(B)
     nook(B)
     # restroom block seen from the hall
-    wall(B, (WC[1][0], 12.30), (WC[1][0], -2.10), H, CEIL, NAVY, base=BASE)
-    m.picture("map", (WC[1][0] + 0.02, 5.2), (WC[1][0] + 0.02, 4.0), H + 0.85, H + 2.45)
+    wall(B, (WC[1][0], -2.10), (WC[1][0], 12.30), H, CEIL, NAVY, base=BASE)
+    m.picture("map", (WC[1][0] + 0.02, 4.0), (WC[1][0] + 0.02, 5.2), H + 0.85, H + 2.45)
     # columns, pendants, seats
     cols = [(-64.4, -1.5), (-54.65, -2.4), (-44.9, -3.6), (-35.15, -5.4), (-64.4, 8.2), (-54.65, 8.2), (-44.9, 8.2), (-35.15, 8.2), (-25.4, 2.6)]
     for u, v in cols:
@@ -180,7 +180,7 @@ def nook(B):
     m.box(u0 + 0.02, 17.3, H, u0 + 0.65, 23.6, H + 0.95, ("laminate", "#8a4a2c"), skip="BW")
     m.box(u0 + 0.12, 19.3, H + 0.95, u0 + 0.60, 20.6, H + 1.42, ("steel", "#c3c6c7"), skip="B")
     B.block(rect(u0, 17.3, u0 + 0.65, 23.6), H, H + 1.2)
-    m.picture("coffee", (u0 + 0.02, 22.2), (u0 + 0.02, 18.6), CEIL - 0.62, CEIL - 0.12)
+    m.picture("coffee", (u0 + 0.02, 18.6), (u0 + 0.02, 22.2), CEIL - 0.62, CEIL - 0.12)
     m.picture("market", (-72.6, v1 - 0.02), (-68.4, v1 - 0.02), CEIL - 0.78, CEIL - 0.18)
     till = len(B.props["counter_plain"]) - 2
     for i in range(1, 5):

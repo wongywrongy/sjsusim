@@ -167,6 +167,25 @@ def door_shut(B, id, a, b, h, height, room, frm=None, name=None, surf="oak", fra
     B.stop(P(0), P(L), h, h + height)
 
 
+def door_open(B, id, a, b, h, height, room, frm=None, name=None, surf="oak", frame=("satin", "#7d8283"), t=0.15, kick="steel"):
+    """A doorway inside the building that stays open: its frame, and the leaves standing in the room behind, at right angles."""
+    m = B.m
+    d, n, L = along(a, b)
+    P = lambda s, o=0.0: (a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o)
+    f = 0.05
+    for s0, s1, z0, z1 in ((0, f, h, h + height), (L - f, L, h, h + height), (f, L - f, h + height - f, h + height)):
+        frame_bar(m, P, s0, s1, z0, z1, -0.015, t + 0.015, frame)
+    w = (L - 2 * f) / 2
+    for s in (f, L - f - 0.045):
+        o0, o1 = t + 0.02, t + 0.02 + w
+        frame_bar(m, P, s, s + 0.045, h + 0.008, h + height - f - 0.004, o0, o1, surf)
+        for q in ((s - 0.004, s), (s + 0.045, s + 0.049)):
+            frame_bar(m, P, *q, h + 0.01, h + 0.25, o0 + 0.02, o1 - 0.02, kick)
+            frame_bar(m, P, q[0] - 0.02, q[1] + 0.02, h + 1.0, h + 1.03, o1 - 0.75, o1 - 0.08, "steel")
+        B.stop(P(s + 0.022, o0 - 0.02), P(s + 0.022, o1), h, h + height)
+    B.door(id, "open", a, b, h, height, (n[0], n[1]), room, frm, name=name)
+
+
 # --------------------------------------------------------------------------------------------------------- railings
 def railing(B, path, top=1.07, step=1.25, glass=True, inner=None, r=0.024, foot=0.0, start=True, end=True, lo=None, stop=True, rail="steel", post_r=0.021, floor_gap=0.09, wood=None, skip_posts=()):
     """Steel posts, a round handrail and glass panels along a 3D base line [(u, v, h), ...]: level on landings, sloped on

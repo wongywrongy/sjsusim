@@ -116,7 +116,14 @@ def steps(B):
             m.upright((a, v), (b, v), G, h, C.WHITE)
         B.block(rect(u1 - 0.95, v0, u1, v1), G - 0.3, h)
         for i in range(10):
-            B.spot("bench.%d.%d" % (k + 1, i + 1), "seat", u1 - 0.55, v0 + 1.4 + 2.4 * i, 0, "gym", h=h - 0.45, seat=0.45)
+            B.spot("bench.%d.%d" % (k + 1, i + 1), "seat", u1 + 0.42, v0 + 1.4 + 2.4 * i, 0, "gym", h=h - 0.45, seat=0.45)
+        B.walk("bench.%d" % (k + 1), rect(u1 - 0.95, v0, u1 + 0.02, v1), h, feel="wood")
+        for i, v in enumerate((v0 + 7.4, v0 + 17.0)):               # half steps, so that the upper rows can be climbed
+            q = rect(u1, v - 0.75, u1 + 0.42, v + 0.75)
+            m.box(u1, v - 0.75, h - 0.45, u1 + 0.42, v + 0.75, h - 0.225, C.WOOD, skip="BW")
+            m.upright((u1 + 0.423, v - 0.75), (u1 + 0.423, v + 0.75), h - 0.275, h - 0.235, C.GOLD)
+            B.walk("bench.%d.half_%d" % (k + 1, i + 1), q, h - 0.225, feel="wood")
+            B.block(q, h - 0.8, h - 0.225)
     top = G + 2.75
     m.upright((W + 0.15, v0), (W + 0.15, v1), G, top, C.WHITE)
     m.upright((W, v1), (W, v0), G, top, C.WHITE)
@@ -201,7 +208,7 @@ def upper(B):
         m.box(x - 0.05, -2.3, z, x, v, z + 0.05, C.BAR, skip="ENS")
     B.window((E - 0.5, 0.8, 7.4), (-1, 0, 0), 6.0, 3.0, 0.5)
     m.flat(rect(54.0, -2.4, E, -0.7), S, C.RUB2)
-    B.walk("gym.southeast", rect(54.0, -2.4, E, -0.7), S)
+    B.walk("gym.southeast", rect(53.8, -2.4, E, -0.5), S)
     # rowing machines on the balcony [P 32]
     for i in range(6):
         B.prop("rc_rower", 56.9, 8.4 + 1.35 * i, yaw=180)

@@ -279,7 +279,9 @@ class StreamSystem implements GameSystem {
   private firstPicture(): Promise<void> {
     const { planner, s } = this;
     const within = (it: Item): boolean => it.distance <= s.first[isRegion(it) ? 1 : 0];
-    planner.only = (it, level) => within(it) && level >= it.want;
+    // A model starts with its light version if it has one: the full one is often several MB, and comes while walking.
+    const light = (it: Item): boolean => it.pool === MODEL_POOL && it.state[1] !== 'absent' && it.failures[1] < 2;
+    planner.only = (it, level) => within(it) && level >= it.want && !(level === 0 && light(it));
     return new Promise((resolve) => {
       const done = (): void => {
         clearTimeout(timer);
@@ -298,7 +300,6 @@ class StreamSystem implements GameSystem {
         const dead = (it: Item, l: Fine): boolean => it.state[l] === 'absent' || it.failures[l] >= 2;
         const open = planner.items.some((it) => {
           if (it.want === 2 || !within(it)) return false;
-          // A model may start with its light version: the full one is often several MB.
           if (it.pool === MODEL_POOL) return !landed(it, 1) && !landed(it, 0) && !(dead(it, 1) && dead(it, 0));
           return !landed(it, it.want as Fine) && !dead(it, it.want as Fine);
         });

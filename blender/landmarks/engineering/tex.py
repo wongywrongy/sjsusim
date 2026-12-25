@@ -25,9 +25,9 @@ PAL = {
     "door":      ("#6d7170", 0.50, 0.1),
     "doorw":     ("#d9d6cc", 0.50, 0.0),
     "blind":     ("#a9ada6", 0.30, 0.0),    # roller blinds behind glass
-    "curtain":   ("#6fa39b", 0.22, 0.0),    # drawn curtains behind the green glass
-    "spandrel":  ("#5f7f88", 0.16, 0.25),   # solid glazing rows
-    "letter":    ("#c9cac8", 0.35, 0.5),
+    "curtain":   ("#568a83", 0.20, 0.0),    # drawn curtains behind the green glass
+    "spandrel":  ("#6a8a8c", 0.16, 0.20),   # solid glazing rows
+    "letter":    ("#a5a8a8", 0.35, 0.4),
     "letterw":   ("#e9e7e1", 0.50, 0.0),
     "lamp":      ("#f3ead2", 0.40, 0.0),
     # stand-ins for the textured surfaces in the far model
@@ -39,7 +39,7 @@ PAL = {
     "maroon":    ("#4e2730", 0.90, 0.0),
     "roof":      ("#a5a29a", 0.95, 0.0),
     "glass":     ("#1d2a30", 0.08, 0.85),
-    "teal":      ("#2f5c60", 0.08, 0.80),
+    "teal":      ("#4f7573", 0.07, 0.72),
 }
 CELLS = 6
 INDEX = {k: i for i, k in enumerate(PAL)}
@@ -57,8 +57,8 @@ def cell_uv(name):
 
 def _tile(size=1024):
     """Glazed 0.2 m wall tiles with pale grout; a wider pale joint every 2.2 m up and every 4.4 m along (joint at z = 1.3 + 2.2 k)."""
-    ts = T.tiles(size, 22, 22, tile=(0.194, 0.194), joint=0.006, colors=("#cdbfb1", "#c8baac", "#d1c4b6", "#cabdb0"), grout="#d9d0c3",
-                 seed=41, bevel=0.003, relief=0.0016, roughness=0.42, tone=0.018, speckle=0.35)
+    ts = T.tiles(size, 22, 22, tile=(0.191, 0.191), joint=0.009, colors=("#c6b9af", "#c4b7ad", "#c8bbb1"), grout="#e4ddd3",
+                 seed=41, bevel=0.003, relief=0.0016, roughness=0.42, tone=0.008, speckle=0.12)
     U, V = T.grid(size)
     x, z = U * TILE_M, V * TILE_M
     px = TILE_M / size
@@ -68,9 +68,9 @@ def _tile(size=1024):
 
     zz = np.abs((z - 1.3 + 1.1) % 2.2 - 1.1)
     xx = np.minimum(x, TILE_M - x)
-    m = np.maximum(line(zz, 0.022), line(xx, 0.018))
-    base = ts.base * (1.0 - m[..., None]) + np.array(T.rgb("#e2dacd")) * m[..., None]
-    shade = np.exp(-np.abs(zz - 0.02) / 0.012) * 0.10 * (1.0 - m)
+    m = np.maximum(line(zz, 0.038), line(xx, 0.030))
+    base = ts.base * (1.0 - m[..., None]) + np.array(T.rgb("#ebe4da")) * m[..., None]
+    shade = np.exp(-np.abs(zz - 0.03) / 0.014) * 0.16 * (1.0 - m)
     base *= 1.0 - shade[..., None]
     height = ts.height * (1.0 - m) - 0.0012 * m
     rough = np.where(m > 0.5, 0.85, ts.rough)
@@ -115,7 +115,7 @@ def materials(files, far=False):
     if far:
         return out
     s = files["stucco"]
-    out["tile"] = mats.pbr("eng_tile", base=files["tile"]["base"], normal=files["tile"]["normal"], tint="#e4dfd9", roughness=0.50)
+    out["tile"] = mats.pbr("eng_tile", base=files["tile"]["base"], normal=files["tile"]["normal"], tint="#e6e2df", roughness=0.50)
     out["tilelt"] = mats.pbr("eng_tile_light", base=files["tile"]["base"], normal=files["tile"]["normal"], roughness=0.55)
     out["brick"] = mats.pbr("eng_brick", base=files["brick"]["base"], normal=files["brick"]["normal"], roughness=0.9)
     for k in ("cream", "taupe", "maroon"):

@@ -18,6 +18,15 @@ def sign(m, fr, n, width, y, gap):
     return h
 
 
+def washed(m, fr, a0, a1, z0, z1):
+    """A dark wall of the recess with the light of its lamps on it."""
+    if m.lod:
+        m.quad(fr, a0, a1, z0, z1, "matte", K.SLATE)
+        return
+    with m.obj("lamps"):
+        m.poly([fr.P(a, z) for a, z in rect(a0, a1, z0, z1)], "inside", fr.n3(), uv=[tex.inside_uv("dark", *q) for q in rect(0, 1, 0, 1)], col=(0.62, 0.62, 0.66))
+
+
 def build(m, reg):
     lod = m.lod
     ft = P.N_FOLD
@@ -61,14 +70,18 @@ def build(m, reg):
     m.wall(FN(P.N_BASE), [(-37.5, 3.1), (-34.6, 3.1), (-34.6, 4.62), (P.W_BOX, 4.62), (P.W_BOX, top), (-37.5, top)], "stone", st)
     m.flat([(-37.5, 23.9), (P.W_BOX, 23.9), (P.W_BOX, 33.85), (-37.5, 33.85)], top, "satin", K.SLATE)
     D0, D1 = (-34.45, 25.47), (-30.10, 29.70)
-    m.flat([(-37.5, 26.2), (-35.43, 25.38), D0, D1, (-34.6, 32.8), (-34.6, 33.85), (-37.5, 33.85)], 3.1, "matte", K.SLATE_D, up=False)
-    slate = K.SLATE
-    m.quad(FW(-34.6), 32.8, 33.85, G, 3.1, "matte", slate)
+    head = [(-37.5, 26.2), (-35.43, 25.38), D0, D1, (-34.6, 32.8), (-34.6, 33.85), (-37.5, 33.85)]
+    if lod:
+        m.flat(head, 3.1, "matte", K.SLATE_D, up=False)
+    else:
+        with m.obj("lamps"):
+            m.poly([(u, v, 3.1) for u, v in head], "inside", (0, 0, -1), uv=[tex.inside_uv("dark", 0.02, 0.4)] * len(head), col=(0.6, 0.6, 0.64))
+    washed(m, FW(-34.6), 32.8, 33.85, G, 3.1)
     a = AB(D1, (-34.6, 32.8), left=True)
-    m.quad(a, 0, a.L, G, 3.1, "matte", slate)
+    washed(m, a, 0, a.L, G, 3.1)
     for p, q in (((-37.5, 26.2), (-35.43, 25.38)), ((-35.43, 25.38), D0)):
         a = AB(p, q, left=True)
-        m.quad(a, 0, a.L, G, 3.1, "matte", slate)
+        washed(m, a, 0, a.L, G, 3.1)
     for u, v in ((-36.6, 32.4), (-35.0, 31.0), (-33.4, 29.8), (-36.6, 29.4), (-35.2, 28.0), (-36.4, 27.2)):
         glow(m, [(u - .09, v - .09, 3.092), (u + .09, v - .09, 3.092), (u + .09, v + .09, 3.092), (u - .09, v + .09, 3.092)], (0, 0, -1))
     # floor of the recess: a ramp from the paving in front up to the level of the doors (RAMP, also in structure.json)

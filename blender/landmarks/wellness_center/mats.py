@@ -12,7 +12,7 @@ FLAT = {
     "door_metal":  ("#c0c5c8", 0.38, 0.35, 1.0),
     "cap":         ("#4a5054", 0.45, 0.40, 1.0),     # dark roof edge
     "steel":       ("#c9ced0", 0.30, 0.60, 1.0),
-    "crimson_f":   ("#8e2433", 0.42, 0.05, 1.0),
+    "crimson_f":   ("#7a1f2c", 0.42, 0.05, 1.0),
     "joint":       ("#e4dccb", 0.85, 0.0, 1.0),      # light reveals in the cream wall
     "roof":        ("#cfcfcc", 0.85, 0.0, 1.0),
     "unit":        ("#b9bcbc", 0.55, 0.10, 1.0),
@@ -22,21 +22,22 @@ FLAT = {
     "lamp":        ("#fff6e4", 0.60, 0.0, 1.0),
     "glass_solid": ("#4d666e", 0.06, 0.80, 1.0),
     "dark":        ("#23282b", 0.80, 0.0, 1.0),
-    "column":      ("#a3a9b0", 0.60, 0.0, 1.0),
+    "column":      ("#989ea5", 0.60, 0.0, 1.0),
+    "fin":         ("#63666e", 0.55, 0.05, 1.0),
     # rooms behind the glass
     "in_wall":     ("#cfc9bd", 0.85, 0.0, 1.0),
     "in_floor":    ("#857c70", 0.70, 0.0, 1.0),
     "in_ceiling":  ("#dcdcd6", 0.90, 0.0, 1.0),
-    "in_accent":   ("#8e2433", 0.70, 0.0, 1.0),
+    "in_accent":   ("#7a1f2c", 0.70, 0.0, 1.0),
     "in_wood":     ("#8a5a35", 0.65, 0.0, 1.0),
     "in_seat":     ("#8d8577", 0.80, 0.0, 1.0),
     "in_light":    ("#ffffff", 0.90, 0.0, 1.0),
     "in_blind":    ("#d9dcd8", 0.90, 0.0, 1.0),
     # average colours of the textured surfaces (far model)
-    "grey":        ("#a3a9b0", 0.60, 0.0, 1.0),
+    "grey":        ("#989ea5", 0.60, 0.0, 1.0),
     "slate":       ("#5a626c", 0.65, 0.0, 1.0),
-    "crimson":     ("#8e2433", 0.45, 0.0, 1.0),
-    "cream":       ("#cdc2b1", 0.85, 0.0, 1.0),
+    "crimson":     ("#7a1f2c", 0.45, 0.0, 1.0),
+    "cream":       ("#c6b9a5", 0.85, 0.0, 1.0),
     "cream_d":     ("#b3ab9b", 0.85, 0.0, 1.0),
     "pave":        ("#b3afa6", 0.88, 0.0, 1.0),
     # see-through

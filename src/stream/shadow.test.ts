@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, type Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
+import { BoxGeometry, DoubleSide, Group, type Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Placement } from '../app/placements';
 import { Fader } from './fade';
@@ -45,25 +45,27 @@ describe('the shadow of glass', () => {
   it('comes and goes on a landmark that is on screen, and holds for one that is loaded later', async () => {
     const glb = (): Object3D => new Group().add(mesh('wall', std({ name: 'brick' })), mesh('panes', std({ name: 'cv_glass', transparent: true })));
     const layer = new ObjectLayer(new Fader(0.3), {} as WebGLRenderer, new Scene(), new PerspectiveCamera());
-    const enter = async (id: string): Promise<{ casts: () => boolean[] }> => {
+    const enter = async (id: string): Promise<{ casts: () => boolean[]; side: () => number | null }> => {
       const item = layer.addModel(placement(id), () => 1000);
       const root = await item.load[0]!({ glb: async () => glb() } as unknown as ZoneFiles);
       item.levels[0] = inspect(root);
       item.state[0] = 'ready';
       layer.show(item, 0, true);
-      return { casts: () => root.children.map((o) => o.castShadow) };
+      return { casts: () => root.children.map((o) => o.castShadow), side: () => ((root.children[0] as Mesh).material as Material).shadowSide };
     };
     const first = await enter('w1');
     expect(first.casts()).toEqual([true, true]);
     setGlassCasts('w1', false);
     layer.shade('w1');
     expect(first.casts()).toEqual([true, false]);
+    expect(first.side()).toBe(DoubleSide); // no sun through a roof without an underside
     setGlassCasts('w2', false); // before the model is there
     const second = await enter('w2');
     expect(second.casts()).toEqual([true, false]);
     setGlassCasts('w1', true);
     layer.shade('w1');
     expect(first.casts()).toEqual([true, true]);
+    expect([first.side(), second.side()]).toEqual([null, DoubleSide]);
     expect(second.casts()).toEqual([true, false]);
   });
 
