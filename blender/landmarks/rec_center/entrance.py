@@ -24,7 +24,7 @@ def washed(m, fr, a0, a1, z0, z1):
         m.quad(fr, a0, a1, z0, z1, "matte", K.SLATE)
         return
     with m.obj("lamps"):
-        m.poly([fr.P(a, z) for a, z in rect(a0, a1, z0, z1)], "inside", fr.n3(), uv=[tex.inside_uv("dark", *q) for q in rect(0, 1, 0, 1)], col=(0.62, 0.62, 0.66))
+        m.poly([fr.P(a, z) for a, z in rect(a0, a1, z0, z1)], "inside", fr.n3(), uv=[tex.inside_uv("dark", *q) for q in rect(0, 1, 0, 1)], col=(1.0, 1.0, 1.0))
 
 
 def build(m, reg):
@@ -75,7 +75,7 @@ def build(m, reg):
         m.flat(head, 3.1, "matte", K.SLATE_D, up=False)
     else:
         with m.obj("lamps"):
-            m.poly([(u, v, 3.1) for u, v in head], "inside", (0, 0, -1), uv=[tex.inside_uv("dark", 0.02, 0.4)] * len(head), col=(0.6, 0.6, 0.64))
+            m.poly([(u, v, 3.1) for u, v in head], "inside", (0, 0, -1), uv=[tex.inside_uv("dark", 0.02, 0.4)] * len(head), col=(1.0, 1.0, 1.0))
     washed(m, FW(-34.6), 32.8, 33.85, G, 3.1)
     a = AB(D1, (-34.6, 32.8), left=True)
     washed(m, a, 0, a.L, G, 3.1)

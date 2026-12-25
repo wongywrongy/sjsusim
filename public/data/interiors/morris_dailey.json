@@ -906,7 +906,7 @@
   }
  ],
  "zones": [
-  {"id": "lobby", "path": "models/interiors/morris_dailey/lobby.glb", "sees": ["lobby", "hall"], "first": true, "bytes": 93768},
+  {"id": "lobby", "path": "models/interiors/morris_dailey/lobby.glb", "sees": ["lobby", "hall"], "first": true, "bytes": 93764},
   {"id": "hall", "path": "models/interiors/morris_dailey/hall.glb", "sees": ["hall", "lobby"], "bytes": 477516}
  ],
  "lights": [

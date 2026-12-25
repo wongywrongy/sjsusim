@@ -4,6 +4,7 @@
  * Layout (shared/types.ts TerrainMeta): sample (ix, iz) sits at world x = minX + ix * cell, z = minZ + iz * cell,
  * stored at index iz * width + ix. Heights between samples are bilinear. Outside the grid the edge value continues.
  */
+import { readTerrain } from '../../pipeline/terrain16';
 import type { TerrainMeta } from '../../shared/types';
 
 export class Heightfield {
@@ -35,16 +36,15 @@ export class Heightfield {
     return new Heightfield({ minX: box.minX, minZ: box.minZ, cell, width, depth, minY: 0, maxY: 0, source: 'flat' }, new Float32Array(width * depth));
   }
 
-  /** From the two files Geodata writes. Throws with a clear message if they don't match each other. */
+  /**
+   * From the two files Geodata writes: terrain.json and either terrain16.bin (small: 16-bit steps, differences, deflate)
+   * or terrain.bin (Float32). Geodata's reader tells them apart. Throws with a clear message if they don't match each other.
+   */
   static fromFiles(meta: TerrainMeta, bin: ArrayBuffer): Heightfield {
     for (const k of ['minX', 'minZ', 'cell', 'width', 'depth'] as const) {
       if (typeof meta?.[k] !== 'number' || !Number.isFinite(meta[k])) throw new Error(`terrain.json: "${k}" is missing or not a number`);
     }
-    if (bin.byteLength !== meta.width * meta.depth * 4) {
-      throw new Error(`terrain.bin is ${bin.byteLength} bytes, expected width * depth * 4 = ${meta.width * meta.depth * 4}`);
-    }
-    // Float32 little-endian. Every platform we run on is little-endian; copy so the array owns aligned memory.
-    return new Heightfield(meta, new Float32Array(bin.slice(0)));
+    return new Heightfield(meta, readTerrain(bin, meta));
   }
 
   /** Ground height at a world point. */

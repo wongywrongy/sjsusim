@@ -22,6 +22,7 @@ const { browser } = await launchChrome();
 let failed = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.routeWebSocket(/.*/, () => {}); // many agents save files at once: no live reload in the middle of a run
   page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/favicon/.test(m.location()?.url ?? '')) { console.log(`[${m.type()}]`, m.text().slice(0, 400), m.location()?.url ?? ''); if (m.type() === 'error') failed = 1; } });
   page.on('response', (r) => { if (r.status() >= 400) console.log(`[${r.status()}]`, r.url()); });
   page.on('pageerror', (e) => { failed = 1; console.log('[page]', e.message); });

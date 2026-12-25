@@ -18,6 +18,7 @@ WOOD = ("oak", "#e2b580")
 TURQ = ("satin", "#35a9b5")
 NAVY = ("satin", "#1d2f5e")
 ORANGE = ("satin", "#ee6a26")
+HEX = ["#f2b41b", "#8b9094", "#35a9b5"]                             # colours of the six-sided seats
 
 
 def slant(m, a, b, w, t, surf, up=(0, 0, 1)):
@@ -47,7 +48,7 @@ def treadmill():
     far.box(0.72, -0.40, 0.98, 0.88, 0.40, 1.46, GREY)
     for s in (-1, 1):
         far.box(0.70, s * 0.37 - 0.03, 0.2, 0.82, s * 0.37 + 0.03, 1.0, GREY, skip="TB")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.9, 0.86, 1.46], lod=11, solid=[[-0.98, -0.42, 0.90, 0.42, 0, 1.46]], spots=[dict(kind="stand", p=[-1.35, 0], yawDeg=0)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.9, 0.86, 1.46], lod=28, solid=[[-0.98, -0.42, 0.90, 0.42, 0, 1.46]], spots=[dict(kind="stand", p=[-1.35, 0], yawDeg=0)])
 
 
 def elliptical():
@@ -68,7 +69,7 @@ def elliptical():
     far.box(-0.95, -0.22, 0.02, 0.35, 0.22, 0.30, GREY, skip="B")
     far.box(0.30, -0.10, 0.02, 0.88, 0.10, 0.72, BLACK, skip="B")
     far.box(0.36, -0.20, 0.70, 0.48, 0.20, 1.62, GREY, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.85, 0.7, 1.65], lod=11, solid=[[-0.95, -0.33, 0.90, 0.33, 0, 1.6]], spots=[dict(kind="stand", p=[-0.9, 0.75], yawDeg=0)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.85, 0.7, 1.65], lod=28, solid=[[-0.95, -0.33, 0.90, 0.33, 0, 1.6]], spots=[dict(kind="stand", p=[-0.9, 0.75], yawDeg=0)])
 
 
 def stepper():
@@ -88,7 +89,7 @@ def stepper():
         far.face([(-0.62, s * 0.36, 0.0), (0.62, s * 0.36, 0.0), (0.62, s * 0.36, 1.35), (0.30, s * 0.36, 1.35)][::-s], GREY)
     far.face([(-0.62, -0.36, 0.05), (0.30, -0.36, 1.2), (0.30, 0.36, 1.2), (-0.62, 0.36, 0.05)][::-1], BELT)
     far.box(0.40, -0.33, 0.0, 0.62, 0.33, 1.95, BLACK, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.25, 0.74, 1.95], lod=11, solid=[[-0.62, -0.38, 0.62, 0.38, 0, 1.9]], spots=[dict(kind="stand", p=[-1.0, 0], yawDeg=0)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.25, 0.74, 1.95], lod=28, solid=[[-0.62, -0.38, 0.62, 0.38, 0, 1.9]], spots=[dict(kind="stand", p=[-1.0, 0], yawDeg=0)])
 
 
 def bike():
@@ -109,7 +110,7 @@ def bike():
     far.box(-0.40, -0.05, 0.05, 0.52, 0.05, 0.55, GREY, skip="B")
     far.box(-0.38, -0.08, 0.55, -0.14, 0.08, 1.05, BLACK, skip="B")
     far.box(0.30, -0.16, 0.55, 0.48, 0.16, 1.18, BLACK, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.1, 0.52, 1.24], lod=10, solid=[[-0.46, -0.26, 0.56, 0.26, 0, 1.2]], spots=[dict(kind="seat", p=[-0.2, 0.6], yawDeg=0, seat=1.0)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.1, 0.52, 1.24], lod=28, solid=[[-0.46, -0.26, 0.56, 0.26, 0, 1.2]], spots=[dict(kind="seat", p=[-0.2, 0.6], yawDeg=0, seat=1.0)])
 
 
 def rower():
@@ -129,7 +130,7 @@ def rower():
     far.box(-1.25, -0.05, 0.28, 0.75, 0.05, 0.38, SILVER)
     far.box(0.60, -0.14, 0.0, 1.16, 0.14, 0.70, BLACK, skip="B")
     far.box(-0.62, -0.16, 0.0, -0.34, 0.16, 0.43, PADB, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[2.4, 0.6, 1.14], lod=10, solid=[[-1.25, -0.28, 1.17, 0.28, 0, 1.0]], spots=[dict(kind="seat", p=[-0.48, 0.6], yawDeg=0, seat=0.43)])
+    return dict(mesh={"": m, "_lod1": far}, size=[2.4, 0.6, 1.14], lod=28, solid=[[-1.25, -0.28, 1.17, 0.28, 0, 1.0]], spots=[dict(kind="seat", p=[-0.48, 0.6], yawDeg=0, seat=0.43)])
 
 
 def plates(m, c, y0, sg, sizes, n=12):
@@ -170,7 +171,7 @@ def rack():
     for s in (-1, 1):
         far.box(0.58, s * 0.76 - 0.05, 1.04, 0.98, s * 0.76 + 0.05, 1.44, GREY)
     far.box(-0.10, -0.15, 0.10, 1.10, 0.15, 0.47, PADC, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[2.4, 2.44, 2.42], lod=13, solid=[[-0.60, -0.85, 1.10, 0.85, 0, 2.4]], spots=[dict(kind="stand", p=[1.5, 0], yawDeg=180)])
+    return dict(mesh={"": m, "_lod1": far}, size=[2.4, 2.44, 2.42], lod=28, solid=[[-0.60, -0.85, 1.10, 0.85, 0, 2.4]], spots=[dict(kind="stand", p=[1.5, 0], yawDeg=180)])
 
 
 def bench():
@@ -208,7 +209,7 @@ def dumbbells():
         far.box(x - 0.14, -1.06, z, x + 0.14, 1.06, z + 0.14, BLACK)
     for s in (-1, 1):
         far.box(-0.25, s * 1.08 - 0.03, 0.0, 0.15, s * 1.08 + 0.03, 1.0, BLACK, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[0.56, 2.22, 1.15], lod=9, solid=[[-0.28, -1.11, 0.26, 1.11, 0, 1.15]], spots=[dict(kind="stand", p=[0.75, 0], yawDeg=180)])
+    return dict(mesh={"": m, "_lod1": far}, size=[0.56, 2.22, 1.15], lod=28, solid=[[-0.28, -1.11, 0.26, 1.11, 0, 1.15]], spots=[dict(kind="stand", p=[0.75, 0], yawDeg=180)])
 
 
 def tower(m, x, y, h=1.95, w=0.34, d=0.2):
@@ -247,7 +248,7 @@ def select():
     far.box(-0.30, -0.17, 0.52, -0.14, 0.17, 1.28, PADB, skip="B")
     for s in (-1, 1):
         far.box(-0.55, s * 0.40 - 0.03, 1.0, 0.12, s * 0.40 + 0.03, 1.62, GREY, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.4, 1.0, 2.02], lod=11, solid=[[-0.76, -0.48, 0.42, 0.48, 0, 1.95]], spots=[dict(kind="seat", p=[0.75, 0], yawDeg=0, seat=0.52)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.4, 1.0, 2.02], lod=28, solid=[[-0.76, -0.48, 0.42, 0.48, 0, 1.95]], spots=[dict(kind="seat", p=[0.75, 0], yawDeg=0, seat=0.52)])
 
 
 def press():
@@ -275,7 +276,7 @@ def press():
         far.box(-0.50, s * 0.44 - 0.03, 1.06, 0.24, s * 0.44 + 0.03, 1.14, GREY)
     far.box(-0.20, -0.19, 0.0, 0.26, 0.19, 0.50, PADC, skip="B")
     far.box(-0.40, -0.16, 0.50, -0.22, 0.16, 1.26, PADC, skip="B")
-    return dict(mesh={"": m, "_lod1": far}, size=[1.5, 1.2, 1.6], lod=11, solid=[[-0.80, -0.58, 0.40, 0.58, 0, 1.6]], spots=[dict(kind="seat", p=[0.75, 0], yawDeg=0, seat=0.5)])
+    return dict(mesh={"": m, "_lod1": far}, size=[1.5, 1.2, 1.6], lod=28, solid=[[-0.80, -0.58, 0.40, 0.58, 0, 1.6]], spots=[dict(kind="seat", p=[0.75, 0], yawDeg=0, seat=0.5)])
 
 
 def cable():
@@ -295,7 +296,7 @@ def cable():
     for s in (-1, 1):
         far.box(-0.30, s * 1.25 - 0.18, 0.0, 0.12, s * 1.25 + 0.18, 2.15, GREY, skip="B")
     far.box(-0.06, -1.40, 2.13, 0.10, 1.40, 2.25, GREY)
-    return dict(mesh={"": m, "_lod1": far}, size=[0.8, 2.9, 2.25], lod=12, solid=[[-0.45, 1.02, 0.32, 1.48, 0, 2.2], [-0.45, -1.48, 0.32, -1.02, 0, 2.2]],
+    return dict(mesh={"": m, "_lod1": far}, size=[0.8, 2.9, 2.25], lod=28, solid=[[-0.45, 1.02, 0.32, 1.48, 0, 2.2], [-0.45, -1.48, 0.32, -1.02, 0, 2.2]],
                 spots=[dict(kind="stand", p=[1.0, 0.6], yawDeg=180), dict(kind="stand", p=[1.0, -0.6], yawDeg=180)])
 
 
@@ -325,7 +326,7 @@ def hoop():
     far.quad((0, -0.91, b0), (0, 0.91, b0), (0, 0.91, b1), (0, -0.91, b1), "glass_frost")
     far.box(-0.02, -0.91, b0, 0.01, 0.91, b0 + 0.05, white)
     far.box(0.0, -0.23, 3.02, 0.6, 0.23, 3.06, ORANGE)
-    return dict(mesh={"": m, "_lod1": far}, size=[1.0, 2.7, 10.5], lod=26)
+    return dict(mesh={"": m, "_lod1": far}, size=[1.0, 2.7, 10.5], lod=45)
 
 
 def gate():
@@ -374,7 +375,7 @@ def cubby():
     far = Mesh()
     far.box(-0.28, -1.55, 0.42, 0.28, 1.55, 0.47, WOOD, grain=(0, 1, 0))
     far.box(-0.25, -1.52, 0.0, 0.25, 1.52, 0.42, ("satin", "#24737c"), skip="TB")
-    return dict(mesh={"": m, "_lod1": far}, size=[0.56, 3.1, 0.47], lod=14, solid=[[-0.28, -1.55, 0.28, 1.55, 0, 0.47]], spots=[dict(kind="seat", p=[0.55, y], yawDeg=0, seat=0.47) for y in (-1.0, 0.0, 1.0)])
+    return dict(mesh={"": m, "_lod1": far}, size=[0.56, 3.1, 0.47], lod=30, solid=[[-0.28, -1.55, 0.28, 1.55, 0, 0.47]], spots=[dict(kind="seat", p=[0.55, y], yawDeg=0, seat=0.47) for y in (-1.0, 0.0, 1.0)])
 
 
 def hexseat():
@@ -387,7 +388,7 @@ def hexseat():
         a, b, d, e = q[k], q[(k + 1) % 6], r[(k + 1) % 6], r[k]
         m.face([(*a, 0.02), (*b, 0.02), (*d, 0.44), (*e, 0.44)], c)
     m.flat(r, 0.44, c)
-    return dict(mesh={"": m}, size=[0.54, 0.5, 0.44], solid=[[-0.24, -0.22, 0.24, 0.22, 0, 0.44]], spots=[dict(kind="seat", p=[0.5, 0], yawDeg=0, seat=0.44)], tints=["#f2b41b", "#8b9094", "#35a9b5"])
+    return dict(mesh={"": m}, size=[0.54, 0.5, 0.44], solid=[[-0.24, -0.22, 0.24, 0.22, 0, 0.44]], spots=[dict(kind="seat", p=[0.5, 0], yawDeg=0, seat=0.44)], tints=HEX)
 
 
 def tripendant():

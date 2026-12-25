@@ -20,7 +20,7 @@ BW, BE = 3.30, 34.24                   # bridge: half width, where it meets Joe 
 DOORS = []                             # name, u, v, compass, width, floor z, head z
 GUESSED = ["which bays are glass and which are brick", "the public doors at the head of the 8th Street stair and the lettering over them",
            "all of the lower floor (windows, service doors)", "north, west and south sides follow the one corner seen in a photo",
-           "roof equipment: places from lidar, shapes simple"]
+           "roof equipment: places from lidar and the 2026 city photo, shapes simple", "the door under the white south roof"]
 
 S = WF((-CU, -CV), (CU, -CV))
 E = WF((CU, -CV), (CU, CV))
@@ -128,11 +128,11 @@ def lower_floor(m):
         for a, b in spans:
             m.glazing(wf, a, b, 2.35, 3.35, 1.5, out=0.03, d=0.08)
     g = {"e": -0.75, "s": 0.12, "n": 0.05}
-    for wf, x, z, name in ((e, 24.0, g["e"], "service door, Joe West side"), (e, 38.6, g["e"], None), (s, 18.0, g["s"], None), (n, 16.0, g["n"], None)):
+    for wf, x, z, name in ((e, 24.0, g["e"], "service door, Joe West side"), (e, 38.6, g["e"], None), (s, LU - 14.45, 0.14, "side door under the white roof"), (n, 16.0, g["n"], None)):
         m.door_pair(wf, x, z, 2.1, 0.92, out=0.02, glass=False)
         if name and not m.lod:
             p = wf.P(x, 0)
-            DOORS.append((name, p[0], p[1], 59, 1.84, z, z + 2.1))
+            DOORS.append((name, p[0], p[1], 59 if wf is e else 149, 1.84, z, z + 2.1))
     d0, d1 = LV + 7.4, LV + 10.6                                            # dock: raised slab 1 m above the yard
     m.wbox(e, d0, d1, 0.0, 9.6, BOT, 0.42, "grey", skip="KB")
     m.wbox(e, d0 + 0.2, d1 - 0.2, 0.0, 0.06, 0.42, 3.3, "door_metal", skip="KB")
@@ -142,6 +142,23 @@ def lower_floor(m):
         q = lambda x, o: (*e.P(x, 0, o)[:2], z)  # noqa: E731
         m.rail(q(d0 + 0.08, 3.4), q(d0 + 0.08, 9.5), bars=2)
         m.rail(q(d1 - 0.08, 0.2), q(d1 - 0.08, 9.5), bars=2)
+
+
+def south_canopy(m):
+    """White ribbed roof over the way in at the south-west (city photo 2026; lidar 2.6 m at the wall, 3.0 m outside)."""
+    u0, u1, v0, v1 = -15.8, -13.1, -33.2, -LV
+    zt = lambda v: 2.62 + (v1 - v) / (v1 - v0) * 0.42  # noqa: E731
+    top = [(u0, v0, zt(v0)), (u1, v0, zt(v0)), (u1, v1, zt(v1)), (u0, v1, zt(v1))]
+    m.poly(top, "white", (0, 0, 1))
+    m.poly([(p[0], p[1], p[2] - 0.12) for p in top], "white", (0, 0, -1))
+    for i in (0, 1, 3):
+        p, q = top[i], top[(i + 1) % 4]
+        m.poly([(*p[:2], p[2] - 0.12), (*q[:2], q[2] - 0.12), q, p], "white", ((0, -1, 0), (1, 0, 0), None, (-1, 0, 0))[i])
+    for v in () if m.lod else frange(v0, v1, 0.4)[1:-1]:
+        m.beam((u0 + 0.02, v, zt(v) + 0.02), (u1 - 0.02, v, zt(v) + 0.02), 0.05, 0.05, "white", caps=False)
+    for u in (u0 + 0.1, u1 - 0.1):
+        for v in (v0 + 0.15, v0 + 2.7):
+            m.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, -0.8, zt(v) - 0.1, "steel", skip="TB")
 
 
 def stair(m):
@@ -185,12 +202,13 @@ def build(m):
     balcony(m)
     roof(m)
     lower_floor(m)
+    south_canopy(m)
     stair(m)
     sign(m)
 
 
 def bridge(m, u0, dz):
-    """Covered walk to Joe West Hall: open deck, thin rails, a narrower canopy on paired posts. Own GLB, origin at its own anchor."""
+    """Covered walk to Joe West Hall: open deck, thin rails, a narrower blue vaulted roof on paired posts. Own GLB, origin at its own anchor."""
     a, b = PU - u0, BE - u0
     z = lambda q: q + dz  # noqa: E731
     m.box(a, b, -BW, BW, z(SLAB), z(DECK), "tan", skip="TBW")
@@ -198,11 +216,18 @@ def bridge(m, u0, dz):
     m.poly([(a, -BW, z(SLAB)), (b, -BW, z(SLAB)), (b, BW, z(SLAB)), (a, BW, z(SLAB))], "soffit", (0, 0, -1))
     for u in (25.2 - u0, 30.2 - u0):
         m.box(u - 0.3, u + 0.3, -1.9, 1.9, z(BOT), z(SLAB) + 0.01, "tan", skip="TB")
-    m.box(a, b, -1.95, 1.55, z(6.78), z(6.96), "tan")
-    m.box(a - 0.0, b, -2.0, 1.6, z(6.96), z(7.02), "cap", skip="B")
+    n = 4 if m.lod else 10                                                  # shallow blue vault (city photo 2026, lidar 6.8 to 7.0 m)
+    arc = [(-1.95 + 3.5 * i / n, z(6.72) + 0.30 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for (v0, z0), (v1, z1) in zip(arc, arc[1:]):
+        m.poly([(a, v0, z0), (b, v0, z0), (b, v1, z1), (a, v1, z1)], "vault", (0, 0, 1))
+        m.poly([(a, v0, z0 - 0.05), (b, v0, z0 - 0.05), (b, v1, z1 - 0.05), (a, v1, z1 - 0.05)], "vault", (0, 0, -1))
+    for v in (-1.95, 1.55):
+        m.box(a, b, v - 0.06, v + 0.06, z(6.60), z(6.74), "steel")
+    for u in () if m.lod else (22.2, 25.2, 28.2, 31.2, 33.7):
+        m.box(u - u0 - 0.05, u - u0 + 0.05, -1.95, 1.55, z(6.60), z(6.70), "steel", skip="SN")
     for u in (22.2, 25.2, 28.2, 31.2, 33.7):
         for v in (-1.8, 1.4):
-            m.box(u - u0 - 0.06, u - u0 + 0.06, v - 0.06, v + 0.06, z(DECK) - 0.01, z(6.79), "steel", skip="TB")
+            m.box(u - u0 - 0.06, u - u0 + 0.06, v - 0.06, v + 0.06, z(DECK) - 0.01, z(6.62), "steel", skip="TB")
     for v in (-BW + 0.08, BW - 0.08):
         m.rail((a + 0.05, v, z(DECK)), (b - 0.05, v, z(DECK)), 1.05, 1.6, pickets=0.13)
 

@@ -26,7 +26,7 @@ export const VIEWS: Record<string, View> = {
   'photo-07': { eye: [259.1, 1.91, -164.0], look: [199.75, -0.7], lens: { w: 1410, h: 1410, f: 845, cx: 887, cy: 573 } },
   'photo-vertical': { eye: [256.2, 1.7, -163.2], look: [149.35, 2.1], lens: { w: 1280, h: 1707, f: 1460, cx: 594, cy: 842 } },
   atrium: su(43.2, -14.5, G, 118, -4),
-  'atrium-low': su(37.6, -12.6, LO, 105, 8),
+  'atrium-low': su(31.4, 1.0, LO, -62, 6),
   'atrium-low-n': su(33.2, 3.9, LO, -70, 8),
   'atrium-up': su(42.6, 5.2, UP, -125, -12),
   'atrium-bridge': su(26.9, -9, G, 12, -2),
@@ -55,4 +55,21 @@ export const VIEWS: Record<string, View> = {
   'east-lobby': su(72.6, -18.2, G, 4, 0),
   'east-in': su(98.2, -19.4, G, 178, 0),
   'upper-s': su(7.0, -19.4, UP, 0, 0),
+  // lower level
+  bowling: su(14.4, -28.4, LO, 90, 0),
+  lanes: su(9.6, -19.6, LO, 84, -3),
+  'bowling-aisle': su(24.6, -3.0, LO, -105, 0),
+  billiards: su(29.6, -24.6, LO, -3, -4),
+  coffee: su(45.2, -5.6, LO, -40, 0),
+  'coffee-in': su(42.4, -5.6, LO, -8, 0),
+  // ballroom side of the upper level
+  foyer: su(-22.5, -10.6, UP, 172, 0),
+  'foyer-w': su(-94.5, -4.0, UP, -6, 0),
+  ballroom: su(-30.0, 8.0, UP, 178, 2),
+  'ballroom-w': su(-66.0, 9.6, UP, 0, 2),
+  'ballroom-seats': su(-49.0, 1.4, UP, 155, 0),
+  'ballroom-in': su(-50.5, -8.6, UP, 90, 2),
+  meeting: su(6.9, 1.4, UP, -35, 0),
+  // up the open stair and along the foyer from the link
+  'link-west': su(-13.4, -11.0, UP, 176, 0),
 };

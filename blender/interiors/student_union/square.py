@@ -5,7 +5,7 @@ lime-green doorway come from the photos of the link that look in here."""
 import math
 
 from ..kit.mesh import rect
-from ..kit.parts import Gap, door_shut, railing, strip_light, wall
+from ..kit.parts import Gap, door_shut, downlight, railing, strip_light, wall
 from . import facts as F
 from .common import *
 from .link import CEIL as LINK_CEIL, DROP, glass_line
@@ -92,6 +92,10 @@ def square(B):
         strip_light(B, (u - 2.6, 17.4, CEIL - 0.03), (u + 2.6, 17.4, CEIL - 0.03), r=0.05, lm=2600, k=3500)
     spots_grid(B, -70.5, -4.0, -32.0, 15.8, CEIL, 4.4, 4.4, lm=1500, skip=[(-70.5, -12, -66, -3)])
     spots_grid(B, -30.0, -12.0, -21.0, 9.5, CEIL, 4.2, 4.2, lm=1500)
+    for i in range(12):                                      # along the glass
+        u = -69.5 + 3.7 * i
+        for o in (1.7, 5.4) if F.arc_w(u) < -9.0 else (1.7,):
+            downlight(B, u, F.arc_w(u) + o, CEIL, 0.15, 1700, 3400, square=False)
     for u in (-48.3, -61.7, -32.0):
         B.prop("bin_grey", u, 16.0, H, 270)
         B.prop("bin_grey", u + 0.62, 16.0, H, 270)

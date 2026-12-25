@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import socket
@@ -29,8 +30,8 @@ GPU_JOBS = 3
 RAM_JOB = 6 * GB             # set aside per job
 CPUS_PER_JOB = 3             # sizes the CPU slots; jobs share the allowed cores
 MAX_CPU_JOBS = 6
-MAX_JOB_BYTES = 6 * GB
-MAX_STORE = 10 * GB
+MAX_JOB_BYTES = 2 * GB       # nine jobs, the store and the programs stay under 30 GB together
+MAX_STORE = 8 * GB
 
 out_lock = threading.Lock()
 inbox = queue.Queue()
@@ -257,7 +258,7 @@ def wait_for_slot(kind, job):
             if why != told:
                 told = why
                 send({"t": "busy", "why": why})
-            m = receive(1.0)
+            m = receive(0.4)
             if m and m["t"] == "bye":
                 raise Gone()
     finally:
@@ -334,7 +335,7 @@ def sweep():
         if not os.path.exists("jobs/" + d) and now - os.lstat(p).st_mtime > 60:
             shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else unlink(p)
     stamp = "cache/locks/store-checked"
-    if not os.path.exists(stamp) or now - os.stat(stamp).st_mtime > 600:
+    if not os.path.exists(stamp) or now - os.stat(stamp).st_mtime > 120:
         open(stamp, "w").close()
         files = []
         for a, _, names in os.walk("cache/store"):
@@ -346,7 +347,7 @@ def sweep():
                     pass
         size = sum(f[1] for f in files)
         for mtime, n, p in sorted(files):
-            if size < MAX_STORE or now - mtime < 3600:
+            if size < MAX_STORE or now - mtime < 600:
                 break
             unlink(p)
             size -= n
@@ -436,6 +437,7 @@ class Job:
         os.mkdir(self.tree)
         os.mkdir(self.tmp)
         self.base = {}             # path -> (size, mtime) as placed
+        self.pc_root = None        # the project folder of the PC and a path after it, with /, \\ or \\\\ between the names
         self.proc = None
         self.blocked = None
         self.asks = queue.Queue()
@@ -446,6 +448,13 @@ class Job:
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.utime(store(sha))       # last use, for the clean-up
         shutil.copyfile(store(sha), dst)
+        if self.pc_root and rel.endswith((".py", ".mjs", ".json")) and os.path.getsize(dst) < 4e6:
+            with open(dst, "rb") as f:                           # scripts and job files that name the project folder of the PC
+                text = f.read()
+            new = self.pc_root.sub(lambda m: b"/proc/self/cwd" + re.sub(rb"\\+", b"/", m[1]), text)
+            if new != text:
+                with open(dst, "wb") as f:
+                    f.write(new)
         os.utime(dst, (mtime, mtime))
         s = os.stat(dst)
         self.base[rel] = (s.st_size, s.st_mtime_ns)
@@ -571,7 +580,7 @@ class Job:
                     limit = "it needed %.0f GB of RAM" % (rss / GB)
                 elif self.kind == "gpu" and gpu()[1] < VRAM_FREE_MB:
                     limit = "less than 4 GB of VRAM was left (%d MB)" % gpu()[1]
-            if n % 100 == 0 and tree_bytes(self.dir) > MAX_JOB_BYTES:
+            if n % 100 == 0 and tree_bytes(self.dir) + tree_bytes(self.tmp) > MAX_JOB_BYTES:
                 limit = "its files passed %d GB" % (MAX_JOB_BYTES // GB)
             if limit or self.blocked:
                 self.stop()
@@ -693,6 +702,8 @@ def main():
         if go["t"] != "go":
             return
         j = Job(job, kind)
+        sep = rb"(?:/|\\{1,2})"
+        j.pc_root = re.compile(sep.join(re.escape(p.encode()) for p in go["root"].split("/")) + rb"((?:" + sep + rb"[\w.\- ]+)*)", re.I)
         modules = modules_for(go["lockSha"], go["package"])
         j.bring(go["files"])
         for d in go["dirs"]:

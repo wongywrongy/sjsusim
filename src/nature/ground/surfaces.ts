@@ -109,8 +109,11 @@ const look = (layer: number, tile: number, color: RGB, flags = 0, yOffset = 0, j
   walkable: true,
 });
 
-/** Mown, watered lawn seen from standing height. The grass blades take their colour from this too. */
-export const LAWN_COLOR: RGB = [0.068, 0.132, 0.028];
+/**
+ * Mown, watered lawn seen from standing height. The grass blades take their colour from this too.
+ * Darker and greyer than a first guess: under the Light track's sun the earlier (0.068, 0.132, 0.028) glowed.
+ */
+export const LAWN_COLOR: RGB = [0.056, 0.094, 0.03];
 /** Earth at a lawn's cut edge and between thin blades. */
 export const LAWN_SOIL_COLOR: RGB = [0.105, 0.078, 0.05];
 

@@ -17,10 +17,10 @@ RUB = ("rubber", "#b0aa9f")                                          # pale fiel
 RUB2 = ("rubber", "#96928b")
 RUB3 = ("rubber", "#75736f")
 BLACKRUB = ("rubber", "#26282a")
-TRACK = ("rubber", "#2a5a93")
+TRACK = ("rubber", "#26507f")
 LINE = ("satin", "#f3f4f2")
 MAPLE = ("laminate", "#d8bd8f")
-MAPLES = [("laminate", c) for c in ("#dcc296", "#d3b685", "#dfc69c", "#cfb17f")]
+MAPLES = [("laminate", c) for c in ("#dac092", "#d5b98a", "#ddc497", "#d2b685")]
 WOOD = ("laminate", "#cda878")
 WOODS = [("laminate", c) for c in ("#d2ae80", "#c7a16f", "#d6b488", "#c19a68")]
 PLY = ("laminate", "#d3b78b")
@@ -140,7 +140,7 @@ def patches(m, ring, h, surfs, size=3.2, holes=(), seed=3):
         u += size
 
 
-def boards(m, ring, h, base, tones, w=0.45, L=3.8, share=0.72, seed=7):
+def boards(m, ring, h, base, tones, w=0.34, L=3.4, share=0.72, seed=7):
     """A pale wood floor [P 35, 38]: groups of boards along u in close tones. The kit's wood pictures are too red for it."""
     m.flat(ring, h, base)
     import random
@@ -291,6 +291,16 @@ def line_light(B, path, h, w=0.12, lm=1500, k=4000, surf="lamp", drop=0.0, close
             m.upright(q[0], q[1], h - drop - 0.006, h - drop + 0.06, TRUSS)
             m.upright(q[2], q[3], h - drop - 0.006, h - drop + 0.06, TRUSS)
         B.light("strip", (a[0], a[1], h - 0.07 - drop), lm * L, k, (b[0], b[1], h - 0.07 - drop))
+
+
+def bounce(B, ring, h, lm=2600, step=6.2, k=4000):
+    """What a pale floor and the lines of light throw back at a low ceiling: soft light from below, one source every few metres [P 24]."""
+    us, vs = [p[0] for p in ring], [p[1] for p in ring]
+    for i in range(int((max(us) - min(us)) / step) + 1):
+        for j in range(int((max(vs) - min(vs)) / step) + 1):
+            p = (min(us) + step * (i + 0.5), min(vs) + step * (j + 0.5))
+            if inside(ring, p):
+                B.light("up", (*p, h), lm, k)
 
 
 def cove(B, u0, v0, u1, v1, h, depth=0.35, lm=700, k=3000, surf=TRAY):

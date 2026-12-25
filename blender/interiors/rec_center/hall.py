@@ -91,7 +91,7 @@ def ground(B):
     far = [(p[0] - (1.5 if i % 4 == 2 else 0.0), p[1]) for i, p in enumerate(far)]
     for i in range(14):
         q = [(*OV[i], CEIL - 0.006), (*OV[i + 1], CEIL - 0.006), (*far[i + 1], CEIL - 0.006), (*far[i], CEIL - 0.006)]
-        m.face(q, ("paint", ("#2a8cab", "#2a8cab", "#4aaec4", "#2f97b6", "#86c7d3")[i % 5]))
+        m.face(q[::-1], ("paint", ("#2a8cab", "#2a8cab", "#4aaec4", "#2f97b6", "#86c7d3")[i % 5]))
     for d, lm in ((1.1, 1300), (2.2, 1300)):
         C.line_light(B, C.west(C.track(d), F.SPLIT), CEIL, lm=lm)
     big = C.arc(TOPSTEP, 8.0, 9.4, 9.6, 0, 90, 10)
@@ -99,6 +99,8 @@ def ground(B):
     C.line_light(B, C.arc(TOPSTEP, 8.0, 5.4, 5.6, 0, 90, 8) + [(-26.0, 13.6)], CEIL, lm=1500)
     C.line_light(B, [(-46.0, 17.6), (-38.2, 17.6), (-34.0, 14.0), (-34.0, 1.0)], CEIL, lm=1300, k=3500)
     C.line_light(B, [(-31.6, 1.0), (-31.6, 18.0)], CEIL, lm=1100, k=3500)
+    C.bounce(B, [(-28.0, -0.6), (F.SPLIT, -0.6), (F.SPLIT, 15.5), (-28.0, 15.5)], G + 2.3)
+    C.bounce(B, [(-36.5, -0.6), (-28.0, -0.6), (-28.0, 20.0), (-36.5, 20.0)], G + 2.3, 1900)
     # columns on a 6.1 m rhythm
     for u, v in ((-26.0, 2.6), (-19.8, 2.6), (-13.6, 2.6), (-7.4, 2.6), (-7.4, 30.1), (-13.6, 30.1), (-19.8, 30.1), (-30.3, 14.0), (-30.3, 7.8), (-14.0, 9.8), (-7.6, 9.6), (-22.0, 9.8)):
         C.column(B, u, v, G, CEIL)
@@ -208,21 +210,19 @@ def lobby(B):
         m.upright(a, b, G, CEIL, C.WHITE)
         B.stop(a, b, G - 1, CEIL)
         P = lambda s, o=0.012: (a[0] + d[0] * s - n[0] * o, a[1] + d[1] * s - n[1] * o)
-        tall = 4.2 - 1.9 * i / len(cu)                              # the field of triangles is highest at the entrance [P 22]
-        z = G + 0.55
-        if L < 0.6:
-            continue
-        row = 0
-        while z < G + tall:
-            w = 0.34 + 0.18 * rng.random()
-            if rng.random() < 0.72:
-                c = L * (0.3 if row % 2 else 0.68) + 0.08 * (rng.random() - 0.5)
-                h = w * 0.9
-                q = [(c - w / 2, z), (c + w / 2, z), (c, z + h)] if rng.random() < 0.5 else [(c - w / 2, z + h), (c, z), (c + w / 2, z + h)]
-                if min(x for x, _ in q) > 0.04 and max(x for x, _ in q) < L - 0.04 and z + h < CEIL - 0.1:
-                    m.face([(*P(x), y) for x, y in q], ("lamp_soft", "#a9d4f2"))
-            z += 0.42
-            row += 1
+        w = 0.36                                                    # a lattice of triangles, dense beside the doors, thinning out along the wall [P 22]
+        n_ = int((L - 0.06) / (w / 2)) - 1
+        for row in range(11):
+            z = G + 0.35 + 0.345 * row
+            for k in range(max(0, n_)):
+                t = (i + k / max(1, n_)) / len(cu)
+                rise = 0.14 + 0.5 * row / 10                        # it fills the upper corner first
+                if rng.random() > max(0.05, min(0.96, 1.35 - 2.4 * t + 0.8 * (rise - 0.4))):
+                    continue
+                c = 0.03 + w / 2 * (k + 1)
+                h, g = 0.31, 0.022
+                q = [(c - w / 2 + g, z), (c + w / 2 - g, z), (c, z + h)] if (k + row) % 2 else [(c - w / 2 + g, z + h), (c, z), (c + w / 2 - g, z + h)]
+                m.face([(*P(x), y) for x, y in q], ("lamp_soft", "#8fc2f4"))
     mid = cu[4]
     B.light("panel", (mid[0] + 0.6, mid[1] - 1.0, 2.6), 900, 6500)
     # gates: a row of cabinets with open lanes between them [P 22]
@@ -450,6 +450,9 @@ def roofs(B):
     for t in trays:
         C.cove(B, *t, TOP, lm=1500)
     m.flat(deck(), TOP, C.CEILING, up=False)
+    C.line_light(B, [(-34.8, 12.0), (-34.8, 0.4)], TOP, lm=1500)
+    C.line_light(B, [(-27.0, 13.6), (-27.0, 4.0)], TOP, lm=1300)
+    C.bounce(B, deck(), S + 2.0, 2200)
     for path in (C.arc(TOPSTEP, 8.0, 9.2, 9.4, 0, 90, 10), C.arc(TOPSTEP, 8.0, 6.4, 6.6, 0, 90, 8), C.arc(TOPSTEP, 8.0, 3.4, 3.6, 0, 90, 6)):
         C.line_light(B, path + [(-27.4, path[-1][1])], TOP, lm=1700)
     # up to the high roof

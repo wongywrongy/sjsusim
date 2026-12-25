@@ -1,0 +1,97 @@
+{
+ "id": "w26174501",
+ "baseY": 0.17,
+ "doors": [
+  {
+   "name": "restaurant, plaza side",
+   "x": -310.667,
+   "z": 164.006,
+   "bearingDeg": 239,
+   "width": 1.84,
+   "floorY": 0.29,
+   "topY": 2.54
+  },
+  {
+   "name": "shop on the parking lot",
+   "x": -304.333,
+   "z": 146.894,
+   "bearingDeg": 329,
+   "width": 1.84,
+   "floorY": 0.05,
+   "topY": 2.3
+  },
+  {
+   "name": "lobby doors, plaza",
+   "x": -296.785,
+   "z": 189.008,
+   "bearingDeg": 239,
+   "width": 1.84,
+   "floorY": 0.62,
+   "topY": 2.97
+  },
+  {
+   "name": "lobby doors, plaza",
+   "x": -296.089,
+   "z": 191.095,
+   "bearingDeg": 239,
+   "width": 1.84,
+   "floorY": 0.62,
+   "topY": 2.97
+  },
+  {
+   "name": "lobby doors, paseo",
+   "x": -288.358,
+   "z": 193.104,
+   "bearingDeg": 149,
+   "width": 1.84,
+   "floorY": 0.62,
+   "topY": 2.57
+  },
+  {
+   "name": "3rd Street doors",
+   "x": -254.772,
+   "z": 170.444,
+   "bearingDeg": 149,
+   "width": 1.84,
+   "floorY": 0.7,
+   "topY": 2.95
+  },
+  {
+   "name": "roll-up loading door",
+   "x": -265.014,
+   "z": 142.593,
+   "bearingDeg": 59,
+   "width": 5.8,
+   "floorY": -0.25,
+   "topY": 4.17
+  },
+  {
+   "name": "shop on 3rd Street",
+   "x": -269.857,
+   "z": 134.653,
+   "bearingDeg": 59,
+   "width": 1.84,
+   "floorY": -0.15,
+   "topY": 2.1
+  }
+ ],
+ "guessed": [
+  "3rd Street wall: exact places of doors and windows (within about 2 m)",
+  "glass and box office wall under the south flank",
+  "machines behind the 3rd Street screen",
+  "sizes of the small windows in the south flank",
+  "restaurant window divisions"
+ ],
+ "budgets": {
+  "hammer_theatre": {
+   "triangles": 9265,
+   "drawCalls": 6,
+   "MB": 0.29
+  },
+  "hammer_theatre_lod1": {
+   "triangles": 777,
+   "drawCalls": 2,
+   "MB": 0.03
+  }
+ }
+}

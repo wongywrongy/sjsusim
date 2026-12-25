@@ -144,7 +144,7 @@
     "size of the rooftop plant (lidar gives plan and height only)"
   ],
   "budgets": {
-    "near": {"file": "public/models/landmarks/dwight_bentel_hall.glb", "MB": 3.11, "triangles": 56440, "drawCalls": 10, "textureMemoryMB": 40},
-    "far": {"file": "public/models/landmarks/dwight_bentel_hall_lod1.glb", "MB": 0.2, "triangles": 2360, "drawCalls": 3, "textureMemoryMB": 7.3}
+    "near": {"file": "public/models/landmarks/dwight_bentel_hall.glb", "MB": 3.11, "triangles": 56448, "drawCalls": 10, "textureMemoryMB": 40},
+    "far": {"file": "public/models/landmarks/dwight_bentel_hall_lod1.glb", "MB": 0.2, "triangles": 2362, "drawCalls": 3, "textureMemoryMB": 7.3}
   }
 }

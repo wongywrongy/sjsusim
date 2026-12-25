@@ -18,8 +18,8 @@ from site_ import STEPS, area, deck_ring, rounded
 
 GUARD = 1.10                       # height of the invisible edge round the pools
 NOTE = ("written by blender/landmarks/rec_center/build.py; do not edit by hand. World meters. The rows of `walls` from index `poolEdges[0]` to `poolEdges[1]` of this file (`npm run data` sorts them) are not real: they "
-        "keep players out of the water until somebody builds swimming. The pool beds are already there as floors. The last block is the gate of the deck: leave it out to let "
-        "people walk in from the service lane.")
+        "keep players out of the water until somebody builds swimming. The pool beds are already there as floors. The block with hi 3.30 is the gate of the deck (last one here; `npm run data` sorts "
+        "blocks too): leave it out to let people walk in from the service lane.")
 
 
 def pools():
@@ -90,7 +90,7 @@ def write(folder, frame):
         if hi:
             blocks.append({"ring": ring(q), "lo": lo, "hi": hi})
     big = lambda q, d: ring_offset(q, -d)
-    around = [(-15.4, -48.9), (59.0, -48.9), (59.0, -42.4), (98.2, -42.4), (98.2, 20.3), (64.3, 20.3), (64.3, 33.0), (60.3, 33.0)] + deck_ring()[7:]
+    around = [(-15.4, -48.9), (59.0, -48.9), (59.0, -42.4), (97.0, -42.4), (97.0, 20.3), (64.3, 20.3), (64.3, 33.0), (60.3, 33.0)] + deck_ring()[7:]
     terrain = [
         {"name": "under the pool deck", "ring": ring(around), "y": round(P.DECK - 0.05, 3)},
         {"name": "under the recreation pool", "ring": ring(big(rec, 1.45)), "y": round(P.BED_REC - 0.15, 3)},

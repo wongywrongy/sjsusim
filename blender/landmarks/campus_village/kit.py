@@ -218,7 +218,7 @@ class Kit:
 
     def lightmap(self):
         """Shelf-pack every chart into one square at the finest density that fits. Returns (positions, texels per meter)."""
-        wh = np.array(self.charts)
+        wh = np.round(np.array(self.charts) + 1.3e-6, 4)             # so the last digits of a float can't reorder equal charts
         order = np.lexsort((np.arange(len(wh)), -wh[:, 0], -np.round(wh[:, 1], 3)))
 
         def place(d, out=None):

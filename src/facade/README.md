@@ -147,8 +147,10 @@ of solid wall between the bays. Any number per wall. With no driveway among the 
 kind `garage` are used the same way; with neither, the middle bay of the street side is the way in. Stair towers
 keep clear of driveways.
 
-On the current data (217 records, 137 of them on generated buildings) 134 are placed, at a mean of 0.06 m from where
-the file has them. Not placed: three doors of Dwight Bentel Hall that lie more than 3 m inside the outline.
+The data changes often, so measure rather than trust a number here: `facadeDoorsDetailed(entry, opts).unplaced`
+lists every record that found no wall, with the reason. When this was written, every record on a generated building
+was placed, at a mean of 3 cm from where the file has it; the largest error, 1.85 m, is a garage record that sits
+exactly on a wall corner. A record more than 3 m from the outline is reported and not placed.
 
 ## Style keys
 

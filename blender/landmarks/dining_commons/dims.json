@@ -46,6 +46,15 @@
    "width": 1.84,
    "floorY": -1.37,
    "topY": 0.73
+  },
+  {
+   "name": "side door under the white roof",
+   "x": 420.274,
+   "z": 159.128,
+   "bearingDeg": 149,
+   "width": 1.84,
+   "floorY": -0.48,
+   "topY": 1.62
   }
  ],
  "guessed": [
@@ -53,26 +62,27 @@
   "the public doors at the head of the 8th Street stair and the lettering over them",
   "all of the lower floor (windows, service doors)",
   "north, west and south sides follow the one corner seen in a photo",
-  "roof equipment: places from lidar, shapes simple"
+  "roof equipment: places from lidar and the 2026 city photo, shapes simple",
+  "the door under the white south roof"
  ],
  "budgets": {
   "dining_commons": {
-   "triangles": 4434,
+   "triangles": 4620,
    "drawCalls": 6,
    "MB": 0.25
   },
   "bridge": {
-   "triangles": 1912,
+   "triangles": 1994,
    "drawCalls": 3,
    "MB": 0.09
   },
   "dining_commons_lod1": {
-   "triangles": 936,
+   "triangles": 978,
    "drawCalls": 2,
    "MB": 0.03
   },
   "bridge_lod1": {
-   "triangles": 128,
+   "triangles": 146,
    "drawCalls": 1,
    "MB": 0.01
   }

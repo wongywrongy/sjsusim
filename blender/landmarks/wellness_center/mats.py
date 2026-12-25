@@ -41,8 +41,8 @@ FLAT = {
     "cream_d":     ("#b3ab9b", 0.85, 0.0, 1.0),
     "pave":        ("#b3afa6", 0.88, 0.0, 1.0),
     # see-through
-    "glass":       ("#6f929b", 0.04, 0.80, 0.50),
-    "glass_clear": ("#a9c4c1", 0.05, 0.55, 0.22),
+    "glass":       ("#5a7a84", 0.04, 0.80, 0.60),
+    "glass_clear": ("#6a878a", 0.05, 0.60, 0.46),
 }
 CELLS = 8
 CELL_OF = {n: i for i, n in enumerate(FLAT)}

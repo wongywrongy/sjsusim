@@ -38,6 +38,7 @@ import osm  # noqa: E402
 import rules  # noqa: E402
 import specs  # noqa: E402
 import structures  # noqa: E402
+import terrain16  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 DERIVED = ROOT / "data" / "derived"
@@ -70,6 +71,8 @@ STATUE_PROP_REACH = 3.0
 
 #: terrain cell size in meters
 TERRAIN_CELL = 1.0
+TERRAIN_STEPS = 100       # height steps per meter: the terrain that ships is in whole centimeters (terrain16.py)
+NARROW_TREES = False      # trees of the lidar stage marked "added": False leaves them out
 #: margin in meters added around (frame bbox U building footprints) to get the world box
 WORLD_MARGIN = 10.0
 
@@ -241,8 +244,22 @@ class Terrain:
         bot = h[i + w] * (1.0 - tx) + h[i + w + 1] * tx
         return top * (1.0 - tz) + bot * tz
 
+    def quantize(self, per_meter=TERRAIN_STEPS):
+        """Round every height to a whole step (a centimeter). -> the heights in steps.
+
+        Done once the ground has its final shape and before anything takes a height from it, so
+        points and trees stand on exactly the ground that ships. Doing it twice changes nothing.
+        """
+        if self.h is None:
+            return [0] * (self.width * self.depth)
+        q = [int(round(v * per_meter)) for v in self.h]
+        self.h = array("f", [v / per_meter for v in q])
+        return q
+
     def write(self, out_dir):
+        """terrain.json, terrain.bin (Float32) and terrain16.bin (the same heights, a twelfth of the size)."""
         n = self.width * self.depth
+        q = self.quantize()
         a = self.h if self.h is not None else array("f", bytes(4 * n))
         lo = min(a) if n else 0.0
         hi = max(a) if n else 0.0
@@ -251,6 +268,9 @@ class Terrain:
             b.byteswap()
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "terrain.bin").write_bytes(b.tobytes())
+        packed = terrain16.pack(q, self.width, self.depth, TERRAIN_STEPS)
+        (out_dir / "terrain16.bin").write_bytes(packed)
+        self.packed_bytes = len(packed)
         meta = {
             "minX": coords.r(self.min_x, 3), "minZ": coords.r(self.min_z, 3), "cell": coords.r(self.cell, 3),
             "width": self.width, "depth": self.depth,
@@ -1111,11 +1131,16 @@ def build_trees(points, terrain, derived_dir, messages, entries=()):
     out = []
     p = derived_dir / "trees.json"
     lidar_trees = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+    if not NARROW_TREES:
+        lidar_trees = [t for t in lidar_trees if not t.get("added")]
+    late = set()
     for t in lidar_trees:
         rec = {"x": rxz(t["x"]), "y": ry(terrain.at(t["x"], t["z"])), "z": rxz(t["z"]),
                "height": ry(t["height"]), "crownRadius": ry(t["crownRadius"]), "source": t.get("source", "lidar")}
         if t.get("species"):
             rec["species"] = t["species"]
+        if t.get("added"):
+            late.add(id(rec))
         out.append(rec)
     kept = 0
     for o in osm_trees:
@@ -1145,8 +1170,10 @@ def build_trees(points, terrain, derived_dir, messages, entries=()):
     if dropped:
         messages.append("%d trees dropped, trunk inside a building outline: %s%s"
                         % (len(dropped), "; ".join(dropped[:8]), " ..." if len(dropped) > 8 else ""))
+    # A tree is known by its place in the list. Trees that a later pass of the lidar stage added go
+    # after all the others, so the others keep their place.
     out = outside
-    out.sort(key=lambda t: (t["x"], t["z"], t["height"]))
+    out.sort(key=lambda t: (id(t) in late, t["x"], t["z"], t["height"]))
     return out, len(osm_trees), kept
 
 
@@ -1542,8 +1569,9 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     # so a model's patches never move its own anchor.
     structs, patches, struct_problems = structures.load(LANDMARKS_DIR)
     messages.extend(struct_problems)
-    structures.write(out_dir / "structures.json", structs)
+    structures.write(out_dir / "structures.json", structs, patches)
     patched = structures.apply_patches(terrain, patches)
+    terrain.quantize()
     if patches and terrain.h is None:
         messages.append("%d terrain patches not applied: the terrain is flat" % len(patches))
     else:
@@ -1612,6 +1640,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "treesInCampus": sum(1 for t in trees if geom.point_in_polygon(t["x"], t["z"], campus_poly)),
         "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept,
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
+        "terrainFiles": {"terrain.bin": 4 * tmeta["width"] * tmeta["depth"], "terrain16.bin": terrain.packed_bytes, "stepsPerMeter": TERRAIN_STEPS},
         "structures": {"buildings": len(structs), "floors": sum(len(q["floors"]) for q in structs),
                        "walls": sum(len(q["walls"]) for q in structs), "blocks": sum(len(q["blocks"]) for q in structs),
                        "patches": len(patched), "patchedNodes": sum(q["nodes"] for q in patched)},

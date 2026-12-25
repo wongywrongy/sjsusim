@@ -1,0 +1,4 @@
+{"box": [-121.8892, 37.3304, -121.8728, 37.3413], "crs": "EPSG:4269", "source": "https://geo.sanjoseca.gov/server/rest/services/OPN/OPN_OpenDataService/MapServer/511", "records": [
+{"COMMONNAME":"Deodar Cedar","DIAMETER":"14","FACILITYID":"210","FILENUMBER":"HT-03-001","LASTUPDATE":"2026-12-14","LOCATIONONSITE":"Adjacent to Snake sculpture","QUANTITY":1,"SCIENTIFICNAME":"Cedrus deodara","at":[-121.8889321,37.3314361],"id":210},
+{"COMMONNAME":"Pecan","DIAMETER":"30","FACILITYID":"214","FILENUMBER":"HT-03-007","LASTUPDATE":"2026-12-14","LOCATIONONSITE":"Street tree","QUANTITY":1,"SCIENTIFICNAME":"Carya illinoinensis","at":[-121.8801363,37.3313718],"id":214}
+]}

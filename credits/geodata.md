@@ -12,7 +12,7 @@ Every dataset the data pipeline reads. Nothing here comes from Google Maps, Stre
 The game must show the attribution "© OpenStreetMap contributors" (ODbL). The generated files are a derived
 database of OpenStreetMap data and stay under ODbL:
 
-- `public/data/*.json`, `public/data/terrain.bin`: made by `npm run data` from the data sets above. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Heights, terrain and trees in them come from the USGS lidar (public domain); tree species from the City of San José street-tree data (CC BY).
+- `public/data/*.json`, `public/data/terrain.bin`, `public/data/terrain16.bin`: made by `npm run data` from the data sets above. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Heights, terrain and trees in them come from the USGS lidar (public domain); tree species from the City of San José street-tree data (CC BY).
 
 The street-tree data is CC BY, so the game's credits must name it: "Street tree data: City of San José Open Data
 (Street Tree), CC BY". Changes made to it: clipped to the world box; positions moved by 2.03 m west and 0.17 m north

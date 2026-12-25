@@ -6,8 +6,8 @@ from ..kit.mesh import Mesh
 from .half import disc, turn
 from .look import *
 
-SEAT = ("plastic", "#1d4bd0")
-SEAT_D = ("plastic", "#183fb0")
+SEAT = ("plastic", "#1450c4")
+SEAT_D = ("plastic", "#1143a6")
 FRAME = ("powder", "#141517")
 CLOTH = ("fabric", "#17181c")
 WOOD = ("laminate", "#5a3b2a")
@@ -214,6 +214,6 @@ def leaf():
 
 
 ITEMS = {
-    "ec_seat": seat, "ec_bay": lambda: _bay(0.30, 26000, 0.0), "ec_bay_s": lambda: _bay(0.24, 15000, 0.0), "ec_flood": flood, "ec_spot": spot, "ec_speaker": speaker,
+    "ec_seat": seat, "ec_bay": lambda: _bay(0.30, 34000, 0.0), "ec_bay_s": lambda: _bay(0.24, 28000, 0.0), "ec_flood": flood, "ec_spot": spot, "ec_speaker": speaker,
     "ec_banner": banner, "ec_hoop": hoop, "ec_gate": gate, "ec_table": table, "ec_scorer": scorer, "ec_chair": chair, "ec_drink": drink, "ec_leaf": leaf,
 }

@@ -563,16 +563,17 @@ def drum(m):
     rs = D.R_SPAN
     ar = K.span(-90, 90, 3.0 if m.lod == 0 else 12.0)
     K.arcwall(m, ar, [q0, q1], rs + 0.05, "white")
-    K.arcwall(m, ar, [q1, q2], rs - 0.06, "teal")
+    K.panes(m, K.span(-90, 90, 12.0), q1, q2, rs - 0.008, "teal")
     K.arcwall(m, ar, [q2, zb], rs + 0.05, "tile")
     K.arcring(m, ar, rs, R, zb, "tile", False)
     K.arcring(m, ar, D.R_LOBBY - 0.1, rs + 0.05, q0, "white2", False)
     if m.lod == 0:
         K.arcring(m, ar, rs - 0.06, rs + 0.05, q1, "white", True)
         K.arcring(m, ar, rs - 0.06, rs + 0.05, q2, "tile", False)
-        for a in range(-84, 90, 6):
-            if m.rng.random() < 0.4:
-                K.arcwall(m, [a - 6, a - 3, a], [q1 + (0.0 if m.rng.random() < 0.6 else 0.9), q2], rs - 0.05, "curtain")
+        for a in range(-90, 90, 12):
+            for f in (0.0, 0.5):
+                if m.rng.random() < 0.4:
+                    K.panes(m, [a, a + 12], q1 + (0.0 if m.rng.random() < 0.6 else 0.9), q2, rs - 0.008, "curtain", f, f + 0.5, out=0.012)
     for a in range(-90, 91, 12):
         if a % 36 != 18:
             K.post(m, a, rs - 0.06, rs + 0.03, 0.08, q1, q2, "frame")
@@ -584,7 +585,7 @@ def drum(m):
     rl = D.R_LOBBY
     al = K.span(-90, 90, 4.0 if m.lod == 0 else 12.0)
     K.arcwall(m, al, [ZB, 0.16], rl + 0.05, "tile")
-    K.arcwall(m, al, [0.16, q0], rl - 0.05, "glass")
+    K.panes(m, K.span(-90, 90, 12.0), 0.16, q0, rl - 0.008, "glass")
     if m.lod == 0:
         K.arcring(m, al, rl - 0.05, rl + 0.05, 0.16, "frame", True)
     doors = (0, 36)

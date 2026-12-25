@@ -17,6 +17,22 @@ sys.path.insert(0, paths.landmark(A[0]))
 import views as VW  # noqa: E402
 
 
+def patched(h, X, Z):
+    """Ground patches of the landmark's structure.json, as the data pipeline applies them."""
+    f = os.path.join(paths.landmark(A[0]), "structure.json")
+    if os.path.exists(f):
+        with open(f, encoding="utf-8") as g:
+            data = json.load(g)
+        for s in data if isinstance(data, list) else [data]:
+            for t in s.get("terrain", []):
+                inside = np.zeros(h.shape, bool)
+                for (x0, z0), (x1, z1) in zip(t["ring"], t["ring"][1:] + t["ring"][:1]):
+                    if z0 != z1:
+                        inside ^= ((z0 > Z) != (z1 > Z)) & (X < (x1 - x0) * (Z - z0) / (z1 - z0) + x0)
+                h[inside] = t["y"]
+    return h
+
+
 def terrain(fr, base, r=120.0):
     with open(os.path.join(paths.PUBLIC, "data", "terrain.json"), encoding="utf-8") as f:
         t = json.load(f)
@@ -26,6 +42,7 @@ def terrain(fr, base, r=120.0):
     iz0, iz1 = max(0, int((fr.az - r - t["minZ"]) / c)), min(t["depth"] - 1, int((fr.az + r - t["minZ"]) / c))
     X, Z = np.meshgrid(t["minX"] + np.arange(ix0, ix1 + 1) * c, t["minZ"] + np.arange(iz0, iz1 + 1) * c)
     sub = h[iz0:iz1 + 1, ix0:ix1 + 1]
+    sub = patched(sub.copy(), X, Z)
     nz, nx = sub.shape
     co = np.stack([X - fr.ax, -(Z - fr.az), sub - base], -1).reshape(-1, 3)
     i = np.arange((nz - 1) * nx).reshape(nz - 1, nx)[:, :-1].ravel()

@@ -1,5 +1,5 @@
 {
-  "about": "written by blender/landmarks/rec_center/build.py; do not edit by hand. World meters. The rows of `walls` from index `poolEdges[0]` to `poolEdges[1]` of this file (`npm run data` sorts them) are not real: they keep players out of the water until somebody builds swimming. The pool beds are already there as floors. The last block is the gate of the deck: leave it out to let people walk in from the service lane.",
+  "about": "written by blender/landmarks/rec_center/build.py; do not edit by hand. World meters. The rows of `walls` from index `poolEdges[0]` to `poolEdges[1]` of this file (`npm run data` sorts them) are not real: they keep players out of the water until somebody builds swimming. The pool beds are already there as floors. The block with hi 3.30 is the gate of the deck (last one here; `npm run data` sorts blocks too): leave it out to let people walk in from the service lane.",
   "poolEdges": [6, 155],
   "building": "w1078136775",
   "floors": [
@@ -232,7 +232,7 @@
   "terrain": [
     {
       "name": "under the pool deck",
-      "ring": [[313.097, 137.665], [377.091, 99.715], [373.775, 94.124], [407.492, 74.129], [375.509, 20.199], [346.351, 37.491], [339.873, 26.567], [336.433, 28.608], [336.298, 29.85], [353.896, 59.525], [355.315, 58.683], [364.063, 73.434], [348.495, 82.667], [348.877, 83.312], [315.332, 103.205], [314.099, 103.967], [312.906, 104.697], [311.673, 105.46], [310.457, 106.247], [309.315, 107.056], [308.18, 107.957], [306.734, 109.189], [305.574, 110.215], [304.468, 111.227], [303.323, 112.27], [302.223, 113.29], [301.262, 114.439], [300.413, 115.734], [299.799, 117.099], [299.466, 118.608], [299.518, 120.102], [299.843, 121.616], [300.4, 123.43], [301.138, 125.342], [304.579, 123.301]],
+      "ring": [[313.097, 137.665], [377.091, 99.715], [373.775, 94.124], [406.46, 74.741], [374.477, 20.811], [346.351, 37.491], [339.873, 26.567], [336.433, 28.608], [336.298, 29.85], [353.896, 59.525], [355.315, 58.683], [364.063, 73.434], [348.495, 82.667], [348.877, 83.312], [315.332, 103.205], [314.099, 103.967], [312.906, 104.697], [311.673, 105.46], [310.457, 106.247], [309.315, 107.056], [308.18, 107.957], [306.734, 109.189], [305.574, 110.215], [304.468, 111.227], [303.323, 112.27], [302.223, 113.29], [301.262, 114.439], [300.413, 115.734], [299.799, 117.099], [299.466, 118.608], [299.518, 120.102], [299.843, 121.616], [300.4, 123.43], [301.138, 125.342], [304.579, 123.301]],
       "y": 0.12
     },
     {

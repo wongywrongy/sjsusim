@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rules  # noqa: E402
 import specs  # noqa: E402
 import structures  # noqa: E402
+import terrain16  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 RAW = ROOT / "data" / "raw"
@@ -515,6 +516,22 @@ def validate():
                     info["terrain"] = "%dx%d %s Y %.2f..%.2f" % (tm["width"], tm["depth"], tm["source"], lo, hi)
                     if all(is_num(tm[k]) for k in ("minX", "minZ", "cell")) and tm["cell"] > 0:
                         ground = (tm, vals)
+                    # terrain16.bin is the same ground, packed: it has to unpack to these very numbers
+                    pp = PUBLIC / "terrain16.bin"
+                    if not pp.exists():
+                        rep.err("terrain16.bin", "missing")
+                    else:
+                        try:
+                            pw, pd, per, q = terrain16.unpack(pp.read_bytes())
+                        except ValueError as exc:
+                            rep.err("terrain16.bin", str(exc))
+                        else:
+                            if (pw, pd) != (tm["width"], tm["depth"]):
+                                rep.err("terrain16.bin", "is %d x %d nodes, terrain.json says %d x %d" % (pw, pd, tm["width"], tm["depth"]))
+                            elif struct.pack("<%df" % n, *[v / per for v in q]) != raw_b:
+                                rep.err("terrain16.bin", "does not unpack to the heights of terrain.bin")
+                            else:
+                                info["terrain"] += ", terrain16.bin %d bytes" % pp.stat().st_size
 
     # ---- paths ----
     paths = load(rep, "paths.json")
@@ -629,9 +646,32 @@ def validate():
     st = load(rep, "structures.json")
     good_structs = []
     if st is not None:
-        if not (isinstance(st, dict) and set(st) == {"structures"} and isinstance(st["structures"], list)):
-            rep.err("structures.json", 'must be {"structures": [...]}')
+        if not (isinstance(st, dict) and set(st) == {"structures", "terrain"} and isinstance(st["structures"], list)
+                and isinstance(st["terrain"], list)):
+            rep.err("structures.json", 'must be {"structures": [...], "terrain": [...]}')
         else:
+            # terrain patches: well formed, and the terrain has them (applied in this order, a later one wins)
+            want = {}
+            for i, q in enumerate(st["terrain"]):
+                w = "structures.terrain[%s]" % (q.get("name", i) if isinstance(q, dict) else i)
+                if not check_keys(rep, w, q, set(structures.PATCH_KEYS), {"name", "from", "ring"}):
+                    continue
+                try:
+                    if not (isinstance(q["name"], str) and isinstance(q["from"], str) and q["name"] and q["from"]):
+                        raise ValueError("%s: name and from must be text" % w)
+                    lvl = dict(q, ring=structures.ring_of(q["ring"], w), **structures.level_of(q, w))
+                except ValueError as exc:
+                    rep.err(w, str(exc))
+                    continue
+                if ground:
+                    gm = ground[0]
+                    for j, y in structures.patch_nodes(gm["minX"], gm["minZ"], gm["cell"], gm["width"], gm["depth"], lvl):
+                        want[j] = (y, w)
+            off = sorted((abs(ground[1][j] - y), w) for j, (y, w) in want.items() if abs(ground[1][j] - y) > 0.006) if ground else []
+            if off:
+                rep.err(off[-1][1], "the terrain does not have this patch: %d of its nodes differ, by up to %.3f m (%d nodes over all patches)"
+                        % (sum(1 for d, w in off if w == off[-1][1]), off[-1][0], len(off)))
+            info["terrainPatches"] = "%d, %d terrain nodes" % (len(st["terrain"]), len(want))
             known = prop_ids | ({e.get("id") for e in man["buildings"] if isinstance(e, dict)}
                                 if isinstance(man, dict) and isinstance(man.get("buildings"), list) else set())
             names = [q.get("building") for q in st["structures"] if isinstance(q, dict)]

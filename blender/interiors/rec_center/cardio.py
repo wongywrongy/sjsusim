@@ -48,6 +48,7 @@ def upper(B):
         C.column(B, u, -11.6, S, TOP, 0.42)
     for v in (-20.2, -17.0, -13.4, -9.4, -5.6, -2.8):
         C.line_light(B, [(5.0, v), (42.2, v)], TOP, lm=1050)
+    C.bounce(B, ring, S + 2.0, 2100)
     # two rows of cardio machines at the glass, weight machines behind them [P 32]
     for i in range(18):
         B.prop("rc_treadmill", 6.0 + 1.25 * i, -20.3, yaw=270)
@@ -88,7 +89,8 @@ def multi(B):
         v = v1 - 2.0 - 3.0 * i
         m.upright((u1 - 0.02, v), (u1 - 0.02, v - 2.94), G + 0.3, G + 2.5, C.MIRROR)
     for v in (-16.2, -12.0, -7.8, -4.4):
-        C.line_light(B, [(u0 + 1.0, v), (u1 - 1.0, v)], CEIL, lm=1100)
+        C.line_light(B, [(u0 + 1.0, v), (u1 - 1.0, v)], CEIL, lm=2300)
+    C.bounce(B, r, G + 2.2, 4200, step=3.8)
     for i in range(6):
         B.prop("rc_hex", u0 + 0.6, -14.0 + 1.6 * i, yaw=15 * i, tint="#f2b41b" if i % 2 else "#35a9b5")
     B.room("multipurpose", "studio", r, G - 0.2, CEIL + 0.3, "Multipurpose room")

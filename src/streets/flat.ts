@@ -1,11 +1,11 @@
 /** The street markings in the scene: laid out from the nav data, draped on the drawn ground, one mesh per 220 m square. */
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
-import type { AreaFeature, GameContext } from '../../shared/types';
+import type { AreaFeature, GameContext, PathFeature, RoadGraph, WalkGraph, XZ } from '../../shared/types';
 import { currentGround } from '../nature/ground/current';
 import { loadAreas, loadPaths, loadRoads, loadWalk } from './data';
 import { drape } from './drape';
-import { INK, paintStreets } from './paint';
-import { MEASURED, curbLines, streetSurface } from './surface';
+import { INK, type PaintShape, paintStreets } from './paint';
+import { type CurbLines, MEASURED, type StreetSurface, curbLines, streetSurface } from './surface';
 
 export interface FlatStats {
   shapes: number;
@@ -28,15 +28,33 @@ const FAR = 650;
 
 const rest = (): Promise<void> => new Promise((r) => setTimeout(r));
 
-export async function createFlat(ctx: GameContext): Promise<Flat | null> {
-  const ground = currentGround();
-  if (!ground) return null; // no drawn ground to paint on (?without=nature)
+/** Everything worked out from the data, before anything is drawn. */
+export interface Plan {
+  roads: RoadGraph;
+  walk: WalkGraph;
+  paths: PathFeature[];
+  curbs: CurbLines;
+  surface: StreetSurface;
+  shapes: PaintShape[];
+  /** Middle lines of the buffers beside bike tracks. */
+  buffers: XZ[][];
+}
+
+export async function planStreets(ctx: GameContext): Promise<Plan> {
   const [roads, walk, paths, areas] = await Promise.all([loadRoads(ctx), loadWalk(ctx), loadPaths(ctx), loadAreas(ctx)]);
   const surface = streetSurface(roads, paths, MEASURED);
   await rest();
-  let spent = 0;
-  const shapes = paintStreets({ roads, walk, paths, curbs: curbLines(roads, paths, MEASURED), surface, schools: schools(areas), plain: ctx.quality === 'low' });
+  const curbs = curbLines(roads, paths, MEASURED);
+  const buffers: XZ[][] = [];
+  const shapes = paintStreets({ roads, walk, paths, curbs, surface, schools: schools(areas), plain: ctx.quality === 'low', buffers });
   await rest();
+  return { roads, walk, paths, curbs, surface, shapes, buffers };
+}
+
+export async function createFlat({ shapes }: Plan): Promise<Flat | null> {
+  const ground = currentGround();
+  if (!ground) return null; // no drawn ground to paint on (?without=nature)
+  let spent = 0;
   // a few milliseconds at a time: the player may already be walking
   let since = performance.now();
   const laid = await drape(shapes, ground, async () => {

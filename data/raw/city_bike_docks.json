@@ -1,0 +1,16 @@
+{"box": [-121.8892, 37.3304, -121.8728, 37.3413], "crs": "EPSG:4269", "source": "https://geo.sanjoseca.gov/server/rest/services/OPN/OPN_OpenDataService/MapServer/0", "records": [
+{"DOCKS":15,"FACILITYID":"5","LASTUPDATE":"2020-07-28","NAME":"Market at San Carlos","STATUS":"Existing","YEAR":"2013","at":[-121.8886159,37.3307582],"id":5},
+{"DOCKS":19,"FACILITYID":"6","LASTUPDATE":"2020-07-28","NAME":"1st at San Carlos","STATUS":"Existing","YEAR":"2013","at":[-121.886738,37.3310303],"id":6},
+{"DOCKS":23,"FACILITYID":"7","LASTUPDATE":"2020-07-28","NAME":"4th at San Carlos","STATUS":"Existing","YEAR":"2013","at":[-121.8838364,37.3328735],"id":7},
+{"DOCKS":23,"FACILITYID":"8","LASTUPDATE":"2020-07-28","NAME":"Martin Luther King, Jr., Library","STATUS":"Existing","YEAR":"2013","at":[-121.8858374,37.3359332],"id":8},
+{"DOCKS":23,"FACILITYID":"9","LASTUPDATE":"2020-07-28","NAME":"San Jose City Hall","STATUS":"Existing","YEAR":"2013","at":[-121.8871439,37.3373169],"id":9},
+{"DOCKS":19,"FACILITYID":"10","LASTUPDATE":"2020-07-28","NAME":"9th at San Salvador","STATUS":"Existing","YEAR":"2013","at":[-121.8774267,37.3339379],"id":10},
+{"DOCKS":19,"FACILITYID":"13","LASTUPDATE":"2020-07-28","NAME":"Paseo de San Antonio at 2nd","STATUS":"Existing","YEAR":"2013","at":[-121.8867285,37.3334497],"id":13},
+{"DOCKS":19,"FACILITYID":"16","LASTUPDATE":"2020-07-28","NAME":"5th at San Salvador","STATUS":"Existing","YEAR":"2016","at":[-121.8817577,37.3320527],"id":16},
+{"DOCKS":19,"FACILITYID":"18","LASTUPDATE":"2020-07-28","NAME":"9th at San Fernando","STATUS":"Existing","YEAR":"2017","at":[-121.8807237,37.338345],"id":18},
+{"DOCKS":23,"FACILITYID":"19","LASTUPDATE":"2020-07-28","NAME":"7th at San Fernando","STATUS":"Existing","YEAR":"2017","at":[-121.8828134,37.3373242],"id":19},
+{"DOCKS":15,"FACILITYID":"20","LASTUPDATE":"2020-07-28","NAME":"7th at Santa Clara","STATUS":"Existing","YEAR":"2017","at":[-121.8841909,37.3391922],"id":20},
+{"DOCKS":15,"FACILITYID":"53","LASTUPDATE":"2020-07-28","NAME":"Fountain Alley at 2nd","STATUS":"Existing","YEAR":"2018","at":[-121.8891819,37.3362227],"id":53},
+{"DOCKS":19,"FACILITYID":"55","LASTUPDATE":"2020-07-28","NAME":"San Carlos at 11th","STATUS":"Existing","YEAR":"2017","at":[-121.8764777,37.3364904],"id":55},
+{"DOCKS":23,"FACILITYID":"62","LASTUPDATE":"2020-07-28","NAME":"William at 10th","STATUS":"Existing","YEAR":"2017","at":[-121.8753815,37.3331016],"id":62}
+]}

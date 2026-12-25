@@ -346,7 +346,11 @@ def main():
         marks = {"zz_good": good, "aa_broken": b'{"building": "w1", "floors": [', "bb_two_levels": {"building": "w25774723", "floors": [{"id": "f", "ring": sq(0, 0, 2), "y": 1, "slope": [0, 0, 0, 1, 0, 1]}]},
                  "cc_unknown": {"structures": [{"building": "w424242", "floors": [{"id": "f", "ring": sq(0, 0, 2), "y": 1}]}]}}
         stats, man, points, props_out, rep, case = run_case("structures", landmarks=marks)
-        st = json.loads((case / "public" / "structures.json").read_text(encoding="utf-8"))["structures"]
+        sf = json.loads((case / "public" / "structures.json").read_text(encoding="utf-8"))
+        st = sf["structures"]
+        c.ok([(q["from"], q["name"]) for q in sf["terrain"]] == [("zz_good", "pit"), ("zz_good", "ramp"), ("zz_good", "sliver")]
+             and set(sf["terrain"][0]) == {"name", "from", "ring", "y"} and sf["terrain"][1]["slope"] == [202, 0, -3.0, 204, 0, -1.0],
+             "structures.json lists the terrain patches in the order they apply, with the folder they come from")
         c.ok([q["building"] for q in st] == ["w25774628", "w25774831", "w424242"] and [f["id"] for f in st[1]["floors"]] == ["a", "b"]
              and set(st[1]) == {"building", "floors", "walls", "blocks"}, "structures are merged, sorted by building, floors by id, other keys dropped")
         c.ok(st[1]["floors"][1]["y"] == 1.235 and len(st[1]["floors"][0]["ring"]) == 4 and st[1]["floors"][0]["riser"] == 0.15
@@ -475,7 +479,7 @@ def main():
             build.build(out_dir=WORK / "public_without_npy", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_npy")
             names = sorted(f.name for f in (base_case / "public").iterdir() if f.is_file())
             same = [n for n in names if (WORK / "public_without_npy" / n).read_bytes() == (base_case / "public" / n).read_bytes()]
-            c.ok(len(names) == 9 and same == names, "without the .npy rasters the build writes the same 9 files (%s differ)" % sorted(set(names) - set(same)))
+            c.ok(len(names) == 10 and same == names, "without the .npy rasters the build writes the same 10 files (%s differ)" % sorted(set(names) - set(same)))
             (clone / "ground_1m.f32").unlink()
             try:
                 build.build(out_dir=WORK / "public_without_ground", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_ground")

@@ -131,7 +131,7 @@ def entrance(B):
         w.quad(x0, x1, LO, LO + 0.62, d, 0.02)
         C.panel(w, x0 + 0.06, x1 - 0.06, LO + 0.12, LO + 0.54, d, 0.02)
         w.bar(x0, x1, LO + 0.62, LO + 0.68, 0.0, 0.05, d, skip="LRB")
-        w.quad(x0, x1, LO + 0.68, t, "glass", 0.035)
+        w.quad(x0, x1, LO + 0.68, t, "glass_door", 0.035)
         B.stop(w.p(x0 - 0.1), w.p(x1 + 0.1), LO - 0.2, t, clear=True)
     x = math.sqrt(fr ** 2 - (t + 0.12 - spring) ** 2)
     w.bar(c - math.sqrt(fr ** 2 - (t - spring) ** 2), c + math.sqrt(fr ** 2 - (t - spring) ** 2), t, t + 0.12, -0.03, 0.10, d, skip="LR")
@@ -139,7 +139,7 @@ def entrance(B):
     arc = [(c + fr * math.cos(a0 + (math.pi - 2 * a0) * i / 12), spring + fr * math.sin(a0 + (math.pi - 2 * a0) * i / 12)) for i in range(13)]
     for i in range(6):                                      # the pane of the fan
         p, q, q2, p2 = arc[i], arc[i + 1], arc[11 - i], arc[12 - i]
-        w.poly([p2, p, q] + ([q2] if q2 != q else []), "glass", 0.035)
+        w.poly([p2, p, q] + ([q2] if q2 != q else []), "glass_door", 0.035)
     for deg in (30, 60, 90, 120, 150):
         e = (math.cos(math.radians(deg)), math.sin(math.radians(deg)))
         z = t + 0.12 - spring

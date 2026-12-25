@@ -20,7 +20,7 @@ import { switchVehicle } from '../../ride/vehicle';
 import { type Field, RIDER } from '../field';
 import { dist, nearestNode, polylineLength, segmentClear } from '../graph';
 import { type Body, type Run, type RunEvent, TUNE, burn, createRun, stepRun } from '../rules';
-import { type Plan, way } from './planner';
+import { type LampWays, type Plan, lights, way } from './planner';
 
 export type RiderId = 'good' | 'lazy' | 'newcomer' | 'walker' | 'wander';
 export const ME = 'me';
@@ -56,7 +56,7 @@ class Follower {
     }
     // Circling a point it can't hit: call it hit.
     this.still = this.i === i0 && this.i < this.line.length - 1 && (this.t - t0) * this.seg(this.i).len < 0.01 ? this.still + dt : 0;
-    if (this.still > 1.6 && this.i < this.line.length - 2) {
+    if (this.still > 4 && this.i < this.line.length - 2) {
       this.i++;
       this.t = this.still = 0;
     }
@@ -79,6 +79,12 @@ class Follower {
     let l = 0;
     for (let i = this.i; i < this.line.length - 1; i++) l += this.seg(i).len * (i === this.i ? 1 - this.t : 1);
     return l;
+  }
+  /** What is still ahead, from the marker on. */
+  rest(): XZ[] {
+    if (this.i >= this.line.length - 1) return this.line.slice(-1);
+    const g = this.seg(this.i);
+    return [[g.ax + g.ex * this.t, g.az + g.ez * this.t], ...this.line.slice(this.i + 1)];
   }
   /** Highest speed from which every corner ahead can still be made with the brakes and the grip the bike has. */
   private limit(speed: number, care: number): number {
@@ -111,7 +117,7 @@ export interface Rider {
   command(s: PlayerState, run: Run, dt: number): PlayerCommand;
 }
 
-export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): Rider {
+export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1, plan?: Plan): Rider {
   const f = new Follower();
   const rnd = random(seed * 7919 + 13);
   const { lamps, graph: g, collision: col } = field;
@@ -141,6 +147,7 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
   const open = (run: Run, i: number) => (avoid.get(i) ?? -1) <= run.time;
   let stuck = 0;
   let hadLight = true;
+  let wasDark = false;
   let want = -2;
   let homeward = false;
   // hands
@@ -154,20 +161,19 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
   let from = -1;
   let at = -1;
 
-  /** The nearest by the way there, not as the crow flies: the closest few are measured. */
-  const nearestWay = (s: PlayerState, ok: (i: number) => boolean): number => {
-    const near = lamps.map((l, i) => ({ i, d: Math.hypot(l.x - s.x, l.z - s.z) })).filter((c) => ok(c.i)).sort((a, b) => a.d - b.d).slice(0, 7);
+  /** Next lamp on the way to the nearest one that is wanted, going from lamp to lamp. */
+  const along = (s: PlayerState, ok: (i: number) => boolean): number => {
+    const start = nearest(s, (i) => segmentClear(col, here(s), lamps[i]!.pass, RIDER * 0.8));
+    const at = start >= 0 ? start : nearest(s, () => true);
+    const { dist: d } = ways.from(at);
     let best = -1;
-    let bestD = Infinity;
-    for (const c of near) {
-      if (c.d >= bestD) break;
-      const d = polylineLength(way(field, here(s), lamps[c.i]!.pass));
-      if (d < bestD) {
-        bestD = d;
-        best = c.i;
-      }
-    }
-    return best;
+    lamps.forEach((_, i) => {
+      if (ok(i) && (best < 0 || d[i]! < d[best]!)) best = i;
+    });
+    if (best < 0) return -1;
+    const row = ways.between(at, best);
+    // Lamps already beside the rider are behind them.
+    return row.find((i) => Math.hypot(lamps[i]!.x - s.x, lamps[i]!.z - s.z) > TUNE.reach) ?? best;
   };
   const go = (s: PlayerState, to: XZ) => f.set(way(field, here(s), to, RIDER, noise()));
   const beside = (i: number): XZ => {
@@ -184,7 +190,7 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
   function choose(s: PlayerState, run: Run, light: number): void {
     homeward = false;
     if (light <= 0) {
-      want = nearestWay(s, (i) => lit(run, i));
+      want = nearest(s, (i) => lit(run, i));
       if (want >= 0) go(s, lamps[want]!.pass);
       return;
     }
@@ -210,15 +216,31 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
       if (want < 0) {
         // Nothing in sight: stop, look at the map, make for the nearest quarter that is still dark.
         pause = 0.4 + rnd() * 1.2;
-        want = nearestWay(s, (i) => asleep(run, i) && open(run, i) && rnd() < 0.7);
+        want = along(s, (i) => asleep(run, i) && rnd() < 0.7);
       }
-    } else want = nearestWay(s, (i) => asleep(run, i) && open(run, i));
-    if (want < 0) want = nearest(s, (i) => asleep(run, i));
+    } else want = along(s, (i) => asleep(run, i));
     go(s, want >= 0 ? beside(want) : goal);
   }
 
   if (plan) f.set(plan.line);
   let planned = plan !== undefined;
+  /** What was left of the plan when the light went out. */
+  let later: XZ[] | null = null;
+  /** Meters of line from here to the next lamp's reach. The good rider knows where the lamps are. */
+  let spans: [number, number][] = [];
+  let spansOf: XZ[] | null = null;
+  let whole = 0;
+  const toLamp = (): number => {
+    if (spansOf !== f.line) {
+      spansOf = f.line;
+      spans = lights(field, f.line).spans;
+      whole = polylineLength(f.line);
+    }
+    const at = whole - f.left();
+    let best = 200;
+    for (const [a, b] of spans) if (b > at) best = Math.min(best, Math.max(0, a - at));
+    return best;
+  };
   return {
     id,
     command(s, run, dt) {
@@ -245,12 +267,24 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
           stuck = 0;
         }
       } else if (planned) {
-        // The plan holds until the light is lost, the rider is stuck or the line is ridden.
-        if (lost || stuck > 2.5 || f.left() < 2) planned = false;
+        // The plan holds until the line is ridden. If the light is lost: fetch it, come back, ride on.
+        if (lost) {
+          later = f.rest();
+          choose(s, run, 0);
+        } else if (later && me.light > 0) {
+          f.set([...way(field, here(s), later[0]!), ...later.slice(1)]);
+          later = null;
+        } else if (stuck > 2.5) {
+          const rest = f.rest();
+          f.set([...way(field, here(s), rest[1] ?? rest[0]!), ...rest.slice(2)]);
+          stuck = 0;
+        } else if (f.left() < 2) planned = false;
       }
       if (id !== 'wander' && !planned) {
-        const reached = want >= 0 && (me.light > 0 ? lit(run, want) : false);
-        if (want === -2 || lost || reached || stuck > 2.5 || f.left() < 1.5 || (run.called && !homeward) || (me.light > 0 && want >= 0 && lit(run, want))) {
+        const beside = want >= 0 && Math.hypot(lamps[want]!.x - s.x, lamps[want]!.z - s.z) < TUNE.reach && (me.light <= 0 || lit(run, want));
+        const relit = me.light > 0 && wasDark;
+        wasDark = me.light <= 0;
+        if (want === -2 || lost || relit || beside || stuck > 2.5 || f.left() < 1.5 || (run.called && !homeward)) {
           if (stuck > 2.5 && want >= 0) avoid.set(want, run.time + 40);
           stuck = 0;
           choose(s, run, me.light);
@@ -280,8 +314,7 @@ export function createRider(id: RiderId, field: Field, seed = 1, plan?: Plan): R
       if (id === 'walker') cmd.run = true;
       else if (id === 'good') {
         // Sprint where the light in hand reaches the next lamp on the line even at full speed.
-        const room = me.light - 0.12 - burn(RIDE.sprint.to) * 2.6;
-        cmd.run = safe > RIDE.cruise.to + 1 && (run.called || room > 0);
+        cmd.run = safe > RIDE.cruise.to + 1 && (run.called || me.light - 0.12 > (burn(RIDE.sprint.to) * toLamp()) / RIDE.sprint.to);
       } else if (clumsy) cmd.run = whim && me.light > 0.35;
       return cmd;
     },
@@ -301,14 +334,14 @@ export interface Outcome {
 }
 
 /** One whole ride. `limit` in seconds of the simulation. */
-export function play(id: RiderId, seed: number, field: Field, world: PlayerWorld, limit: number, plan?: Plan): Outcome {
+export function play(id: RiderId, seed: number, field: Field, world: PlayerWorld, ways: LampWays, limit: number, plan?: Plan): Outcome {
   const [x, z] = field.lamps[field.home]!.pass;
   const next = plan?.line[1] ?? field.goal.door;
   const s = createPlayerState({ x, z, y: world.groundAt(x, z), yaw: bearing(next[0] - x, next[1] - z) });
   const wheels = id !== 'walker';
   if (wheels) switchVehicle(s, world, 'ride');
   const run = createRun(field, ME, bodyOf(s));
-  const rider = createRider(id, field, seed, id === 'good' ? plan : undefined);
+  const rider = createRider(id, field, ways, seed, id === 'good' ? plan : undefined);
   const out: Outcome = { run, state: s, events: [], joins: [], outs: [], bumps: [], offs: 0, track: [] };
   let heard = s.ride?.events.at(-1)?.n ?? 0;
   let foot = 0;

@@ -1,0 +1,3 @@
+{"box": [-121.8892, 37.3304, -121.8728, 37.3413], "crs": "EPSG:4269", "source": "https://geo.sanjoseca.gov/server/rest/services/OPN/OPN_OpenDataService/MapServer/360", "records": [
+{"FACILITYID":"4146","LANDCOVER":"Urban - Suburban","LASTUPDATE":"2013-06-28","NATURALCOVER":"Developed","VEGTYPE":"43","id":4192}
+]}

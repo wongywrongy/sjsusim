@@ -15,7 +15,7 @@ export const VIEWS: Record<string, View> = {
   entry: at(-31.5, -16.2, UP, 8, 1),
   foyer: at(-25, -9, UP, 90, 1),
   bowl: at(-21.4, -3.6, UP, 6, 2),
-  bowl2: at(-23.2, 0.9, UP, -14, 3),
+  reveal: at(-24.6, -3.6, UP, 4, 1),
   aisle: at(21.39, -26.6, UP, 90, -4),
   row: at(9, -19, 3.2, 58, 2),
   court: at(-1, 0.85, 0.05, 0, 9),

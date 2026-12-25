@@ -86,6 +86,7 @@ def ground(B):
         C.line_light(B, C.shift(line[1::2], d), CEIL, lm=1700)
     for v in (-3.2, -8.0, -12.8):
         C.line_light(B, [(-26.6, v), (2.6, v)], CEIL, lm=1100)
+    C.bounce(B, ring, G + 2.3, 2300)
     for u, v in COLUMNS:
         C.column(B, u, v, G, CEIL)
 
@@ -168,6 +169,7 @@ def upper(B):
     C.line_light(B, [(-27.0, -2.5), (4.0, -2.5)], TOP, lm=1300)
     for v in (-17.0, -20.4, -23.8):
         C.line_light(B, [(-26.8, v), (-21.5, v)], TOP, lm=1300)
+    C.bounce(B, ring, S + 2.0, 2100)
     # benches with turquoise cubby fronts between the columns, along the track [P 32]
     for i in range(5):
         u = -26.0 + 6.1 * i

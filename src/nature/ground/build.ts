@@ -2,8 +2,8 @@
  * One call from data to ground meshes. Pure (no three.js): used by the game system, by a worker
  * if the app wants one, by the tests and by the report tool.
  */
-import type { Terrain } from '../terrain';
-import { classify, DEFAULT_GROUND_OPTIONS, type Classified, type GroundInput, type GroundOptions } from './classify';
+import type { KeepRegion, Terrain } from '../terrain';
+import { classify, DEFAULT_GROUND_OPTIONS, type Bounds, type Classified, type GroundInput, type GroundOptions } from './classify';
 import { DEFAULT_DRAPE, groundCells, type DrapeOptions } from './drape';
 import { buildGroundMesh, DEFAULT_MESH_OPTIONS, type GroundMesh } from './mesh';
 import { partition, type Partition } from './partition';
@@ -27,6 +27,38 @@ export interface BuildOptions {
   minStepRise?: number;
   /** Blur the terrain to about this many meters before draping (see Terrain.smoothed). 0 keeps it as given. */
   smooth?: number;
+  /**
+   * Ground that is not blurred and is draped finely: the terrain patches of structures.json (pool beds,
+   * sunken entrances) and the surroundings of hero props (the lawn at a statue's foot).
+   */
+  keep?: KeepRegion[];
+}
+
+/** How closely kept ground is followed: within 4 cm, with cells down to 1 m. */
+const KEEP_DRAPE = { tolerance: 0.04, minCell: 1, margin: 2 };
+
+function keepBoxes(keep: KeepRegion[]): Bounds[] {
+  const boxes: Bounds[] = [];
+  for (const k of keep) {
+    const b: Bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
+    if (k.ring) {
+      for (const [x, z] of k.ring) {
+        b.minX = Math.min(b.minX, x);
+        b.maxX = Math.max(b.maxX, x);
+        b.minZ = Math.min(b.minZ, z);
+        b.maxZ = Math.max(b.maxZ, z);
+      }
+    } else if (k.x !== undefined && k.z !== undefined && k.radius !== undefined) {
+      b.minX = k.x - k.radius;
+      b.maxX = k.x + k.radius;
+      b.minZ = k.z - k.radius;
+      b.maxZ = k.z + k.radius;
+    }
+    if (b.minX > b.maxX) continue;
+    const m = k.ring ? KEEP_DRAPE.margin : 0;
+    boxes.push({ minX: b.minX - m, minZ: b.minZ - m, maxX: b.maxX + m, maxZ: b.maxZ + m });
+  }
+  return boxes;
 }
 
 /**
@@ -38,9 +70,11 @@ export const DEFAULT_SMOOTH = 3.5;
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function buildGround(input: GroundInput, given: Terrain, options: BuildOptions = {}): GroundBuild {
+  const keep = options.keep ?? [];
   const drape = { ...DEFAULT_DRAPE, ...options.drape };
+  if (keep.length && !drape.fine) drape.fine = { boxes: keepBoxes(keep), tolerance: KEEP_DRAPE.tolerance, minCell: KEEP_DRAPE.minCell };
   const t0 = now();
-  const terrain = given.smoothed(options.smooth ?? DEFAULT_SMOOTH);
+  const terrain = given.smoothed(options.smooth ?? DEFAULT_SMOOTH, keep);
   const classified = classify(input, { ...DEFAULT_GROUND_OPTIONS, ...options.ground });
   const t1 = now();
   const { cells, tolerance } = groundCells(terrain, input.bounds, drape);

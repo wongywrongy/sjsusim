@@ -92,6 +92,8 @@ def bowling(B):
             strip_light(B, (u - 1.8, v, top - 0.64), (u + 1.8, v, top - 0.64), r=0.05, lm=2600, k=3300)
     for v in (-15.5, -8.0, -1.5):
         downlight(B, 24.5, v, DROPPED, 0.16, 1500, 3200, square=False)
+    for k in range(6):                                       # over the approach, one per pair
+        downlight(B, PAIRS[k] + PITCH / 2, APPROACH + 1.9, DROPPED, 0.16, 2400, 3300, square=False)
     exit_sign(B, 24.6, v + 0.0, DROPPED, 90)
     B.room("bowling", "bowling", ring, h, top, "Bowling and billiards", level="lower", seats=60)
 
@@ -129,9 +131,10 @@ def lanes(B):
             m.picture(s, (x - 0.71, FOUL - 0.353), (x + 0.71, FOUL - 0.353), DROPPED - 0.44, DROPPED - 0.08, surf="screen")
         # seats round a table
         B.prop("lane_bench", c - 0.62, APPROACH - 2.75, h, 90, k % 3)
-        B.prop("lane_bench", c - 1.30, APPROACH - 1.35, h, 0, k % 3)
-        B.prop("table_cafe", c + 0.15, APPROACH - 1.30, h, 15 * k)
-        B.prop("chair_shell", c + 1.12, APPROACH - 1.25, h, 180 + 9 * (k % 3), 3 if k % 2 else 0)
+        near = abs(c - 1.30 - F.U[1]) < 0.8                  # a column stands there
+        B.prop("lane_bench", c - (0.72 if near else 1.30), APPROACH - 1.35, h, 0, k % 3)
+        B.prop("table_cafe", c + (0.45 if near else 0.15), APPROACH - 1.30, h, 15 * k)
+        B.prop("chair_shell", c + (1.36 if near else 1.12), APPROACH - 1.25, h, 180 + 9 * (k % 3), 3 if k % 2 else 0)
     for x in PAIRS[:-1] + [PAIRS[-1] - 0.04]:
         m.box(max(W0, x - 0.04), FOUL, h - 0.075, x + 0.04, deck, h + 0.012, ("satin", "#23303a"), skip="B")
     # pits: black boxes with a light over the pins, and the mask in front of the machines

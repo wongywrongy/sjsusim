@@ -9,7 +9,7 @@ import kit
 import lawn
 import paseo
 import silva
-from dims import ARCH_POS, LAWN_POS, PASEO_POS, SILVA_POS
+from dims import ARCH_POS, LAWN_POS, LAWN_R, PASEO_POS, SILVA_POS
 
 P = "models/landmarks/campus_props/"
 
@@ -107,6 +107,9 @@ class Site:
         return not (walks and any(seg_dist(p, a, b) < h + 0.25 for a, b, h in self.walks))
 
 
+ARCH_V = -ARCH_POS[0] * math.sin(math.radians(31)) + ARCH_POS[1] * math.cos(math.radians(31))      # north on the campus grid
+
+
 def grid(u, v):
     """Campus-grid metres from the Tower Hall origin -> game (x, z)."""
     x, y = kit.FRAME.grid_to_blender(u, v)
@@ -135,6 +138,8 @@ def furniture(hero_props):
         for i in range(16):
             v = 135.0 - 20.0 * i + (10.0 if side == "e" else 0.0)
             if side == "w" and v > 100.0:                                                       # a car park there
+                continue
+            if side == "e" and abs(v - ARCH_V) < 9.0:                                           # keep the view of the arch open; globe lamps stand here
                 continue
             if put(("mall_lamp", "mall_lamp_blue")[k % 2], "chavez_%s_%02d" % (side, i + 1), *grid(u, v), b, est, walks=False, slide=ax_v):
                 k += 1
@@ -202,9 +207,17 @@ def furniture(hero_props):
         side = (p["x"] - a[0]) * -t[1] + (p["z"] - a[1]) * t[0]
         nx, nz = (t[1], -t[0]) if side > 0 else (-t[1], t[0])             # toward the walk
         bearing = round(math.degrees(math.atan2(nx, -nz)) % 360, 1)
-        out.append({"id": p["id"], "kind": "precast_bin", "x": p["x"], "z": p["z"], "bearing": bearing,
-                    "source": "OSM " + p["id"] + " (stands in for the waste_bin the game draws there)"})
-        out.append({"id": p["id"] + "_blue", "kind": "recycling_bin", "x": round(p["x"] + t[0] * 0.75, 2), "z": round(p["z"] + t[1] * 0.75, 2),
+        x, z, moved = p["x"], p["z"], ""
+        cx, cz = LAWN_POS[0], -LAWN_POS[1]
+        r = math.hypot(x - cx, z - cz)
+        if r < LAWN_R + 0.75:                                             # mapped on the fountain's paving: just off it, facing it
+            nx, nz = (cx - x) / r, (cz - z) / r
+            moved = ", moved %.1f m off the fountain's paving" % (LAWN_R + 0.75 - r)
+            x, z, t = cx - nx * (LAWN_R + 0.75), cz - nz * (LAWN_R + 0.75), (-nz, nx)
+            bearing = round(math.degrees(math.atan2(nx, -nz)) % 360, 1)
+        out.append({"id": p["id"], "kind": "precast_bin", "x": round(x, 2), "z": round(z, 2), "bearing": bearing,
+                    "source": "OSM " + p["id"] + " (stands in for the waste_bin the game draws there)" + moved})
+        out.append({"id": p["id"] + "_blue", "kind": "recycling_bin", "x": round(x + t[0] * 0.75, 2), "z": round(z + t[1] * 0.75, 2),
                     "bearing": bearing, "source": "beside OSM " + p["id"] + "; the pair is seen in photos"})
     return out, left_out
 

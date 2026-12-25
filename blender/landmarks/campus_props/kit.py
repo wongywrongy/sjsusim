@@ -149,6 +149,43 @@ class Mesh(geo.Mesh):
     def disc(self, c, r, z, mat, n=24, uv=None):
         self.poly([(c[0] + r * math.cos(TAU * i / n), c[1] + r * math.sin(TAU * i / n), z) for i in range(n)], mat, (0, 0, 1))
 
+    def close_seams(self):
+        """Where a corner of one face lies in the middle of another face's edge, give that edge the corner too. Without
+        it the two round differently on screen and the sky shines through as a line of dots."""
+        pts = np.unique(np.round(np.array(self.verts), 6), axis=0)
+        added = 0
+        for f, idx in enumerate(self.faces):
+            ring, uv, isl, changed = [], [], [], False
+            fuv, fisl = self.fuv[f], self.fisl[f]
+            flat = fisl[1] if isinstance(fisl, tuple) else None
+            mix = lambda a, b, t: tuple(x + (y - x) * t for x, y in zip(a, b))      # noqa: E731
+            for i, a in enumerate(idx):
+                j = (i + 1) % len(idx)
+                pa, pb = np.array(self.verts[a]), np.array(self.verts[idx[j]])
+                d = pb - pa
+                ll = float(d @ d)
+                ring.append(a)
+                uv.append(fuv[i] if fuv else None)
+                isl.append(flat[i] if flat else None)
+                if ll < 1e-6:
+                    continue
+                t = ((pts - pa) @ d) / ll
+                edge = 5e-4 / math.sqrt(ll)
+                on = (t > edge) & (t < 1 - edge)
+                near = pts[on][np.linalg.norm(pts[on] - pa - t[on][:, None] * d, axis=1) < 1e-4]
+                for q in sorted(near.tolist(), key=lambda q: float((np.array(q) - pa) @ d)):
+                    k = float((np.array(q) - pa) @ d) / ll
+                    ring.append(self.vert(q))
+                    uv.append(mix(fuv[i], fuv[j], k) if fuv else None)
+                    isl.append(mix(flat[i], flat[j], k) if flat else None)
+                    changed = True
+                    added += 1
+            if changed:
+                self.faces[f] = tuple(ring)
+                self.fuv[f] = uv if fuv else None
+                self.fisl[f] = (fisl[0], isl) if flat else fisl
+        return added
+
 
 # ------------------------------------------------------------------------------------------------------------ terrain
 class Ground:
@@ -214,6 +251,7 @@ def emit(name, build, lib, frame=FRAME, marks=None, max_tris=15000, max_bytes=60
     keep = None
     for lod in (0, 1):
         m = build(lod)
+        m.close_seams()
         coll = scene.collection("%s_lod%d" % (name, lod))
         main = m.to_object(frame, lib.materials, coll, tex_scale=lib.tex_scale)
         objs = list(m.objects)

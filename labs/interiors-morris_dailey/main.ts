@@ -57,14 +57,16 @@ async function show(v: View, time?: number): Promise<void> {
   const [x, y, z] = v.eye;
   await interiors.hold(ID);
   camera = null;
-  await game.goto(`pos=${x},${z}&look=${v.look.join()}&time=${time ?? 13}`);
+  // With the game's own systems some task always stays open, so never wait for idle for more than a few seconds.
+  const idle = game.goto(`pos=${x},${z}&look=${v.look.join()}&time=${time ?? 13}`);
+  await Promise.race([idle, new Promise((r) => setTimeout(r, q.has('full') ? 2500 : 60_000))]);
   const s = game.controller.state as unknown as Record<string, unknown>;
   Object.assign(s, { x, y: y - 1.65, z, vx: 0, vy: 0, vz: 0, mode: 'walk', grounded: true });
   game.controller.setView((v.look[0] * Math.PI) / 180, (v.look[1] * Math.PI) / 180);
   camera = v.free ? v : null;
   await new Promise<void>((done) => {
     let n = 0;
-    const wait = () => (!game.busy() && ++n > 14 ? done() : requestAnimationFrame(wait));
+    const wait = () => (++n > 14 && (!game.busy() || (q.has('full') && n > 90)) ? done() : requestAnimationFrame(wait));
     wait();
   });
 }

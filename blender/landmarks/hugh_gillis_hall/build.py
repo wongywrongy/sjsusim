@@ -29,7 +29,7 @@ DOOR_E = (42.6, 44.5)                         # along the east wall, counted fro
 
 DOORS = [("street front", (sum(DOOR_N) / 2, 30.65), (0, 1), 1.9, FLOOR, "photo"), ("south-east block, lawn side", (21.85 + sum(SLOT) / 2, -31.2), (0, -1), 1.9, FLOOR, "photo"),
          ("lawn side", (-23.58 + sum(DOOR_S) / 2, -27.8), (0, -1), 1.9, FLOOR, "campus map"), ("east side", (31.37, -27.8 + sum(DOOR_E) / 2), (1, 0), 1.9, 0.05, "campus map"),
-         ("recess on the street", (-19.6, 28.0), (0, 1), 1.9, -0.42, "guess"), ("stage door, west", (-41.2, -19.9), (-1, 0), 1.8, -0.05, "campus map"), ("stage door, south", (-29.1, -22.28), (0, -1), 1.0, 0.0, "campus map"), ("loading door", (-34.0, -22.28), (0, -1), 3.4, 0.0, "guess")]
+         ("recess on the street", (-19.6, 28.0), (0, 1), 1.9, -0.42, "guess"), ("stage door, west", (-41.2, -19.9), (-1, 0), 1.8, -0.05, "campus map"), ("stage door, south", (-29.1, -22.28), (0, -1), 1.0, 0.19, "campus map"), ("loading door", (-34.0, -22.28), (0, -1), 3.4, 0.0, "guess")]
 GUESSED = ["window layout of the east side (hood, sills and heads are lidar)", "west side: glazing inside the lidar frame", "doors on the east, in the recess and at the loading yard", "red-brown colour of the two southern blocks (white in 1960, the street blocks are red-brown today)", "lettering", "landing at the street door"]
 COLLISION = [[(-26.66, -31.23), (-23.58, -31.23), S0, S1, (21.85, -31.2), (30.74, -31.2), (30.74, -27.8), (31.45, -27.8), (31.45, -17.6), (32.63, -17.6), (32.63, 2.7), (31.37, 2.7), (31.37, 22.16), (34.88, 22.16),
               (34.88, 31.4), (31.34, 31.4), (31.34, 30.65), (RECESS[1], 30.65), (RECESS[1], RECESS[2]), (RECESS[0], RECESS[2]), (RECESS[0], 30.65), (-22.91, 30.65), (-22.91, 31.46), (-26.64, 31.46), (-26.64, 22.26), (-23.4, 22.26),
@@ -210,7 +210,7 @@ def build(lod):
     m.door(ws, d, -.12, 2, solid=True, reveal="stucco")
     m.lamp(ws, 1.6, 2.6)
     a = f((-41.2, -22.28), (-26.66, -22.28))
-    d1, d2 = Hole(5.5, 8.9, .0, 3.3), Hole(11.6, 12.6, .0, 2.13)
+    d1, d2 = Hole(5.5, 8.9, .0, 3.3), Hole(11.6, 12.6, .19, 2.32)
     m.wall(a, Z0, 4.5, "stucco", [d1, d2])
     m.reveal(a, d1, 0, -.2, "stucco")
     m.quad(a, d1.s0, d1.s1, d1.z0, d1.z1, -.2, "unit")

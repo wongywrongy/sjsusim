@@ -322,6 +322,11 @@ def porch(m, wf, c, r, half, o0, o1, zf, zc, mat, floor, dw, dz, ztop, name):
         hint = add(mul(wf.d3(), c - (s0 + s1) / 2), mul(wf.n3(), 0.2))
         m.poly([wf.P(s0, zf, a), wf.P(s1, zf, b), wf.P(s1, zc, b), wf.P(s0, zc, a)], mat, hint)
     m.wallgrid(wf, zf, zc, mat, [Hole(c - half, c + half, zf, zc)], c - half, c + half, out=o1)
+    # a second skin behind the room: it only stops the sun, which otherwise leaks in as bright lines along the corners
+    k = 0.35
+    m.quad(wf, c - r - k, c + r + k, zf - k, zc + k, o1 - k, "dark")
+    for sg in (-1, 1):
+        m.poly([wf.P(c + sg * (r + k), z, o) for z, o in ((zf - k, o0), (zf - k, o1 - k), (zc + k, o1 - k), (zc + k, o0))], "dark", mul(wf.d3(), -sg))
     # above the crown of the arch the front of the room is the back of the wall
     hole = Hole(c - dw / 2 - 0.08, c + dw / 2 + 0.08, zf, ztop)
     m.wallgrid(wf, zf, zc, mat, [hole], c - half, c + half, out=o1)
@@ -543,7 +548,7 @@ def corner_buttress(m, cu, cv, su, sv, wu, wv):
         a = [(cu + su * p, cv + sv * q), (cu - su * wu, cv + sv * q), (cu - su * wu, cv - sv * wv), (cu + su * p, cv - sv * wv)]
         if su * sv < 0:
             a = a[::-1]
-        return [(x, y, z) for x, y in a][::-1]
+        return [(x, y, z) for x, y in a]                # counter-clockwise from above: the loft faces out
     lv = [(0.50, 0.42, SILL_T), (0.27, 0.25, 6.05), (0.02, 0.02, 7.15)]
     m.loft([ring(p, q, z) for p, q, z in lv], "stucco")
     b0, b1 = ring(0.60, 0.52, BOTTOM), ring(0.60, 0.52, BASE_T)
@@ -741,7 +746,7 @@ def hall(m):
     for i in (H2E, H2J):
         w = wall(i)
         m.tag = "walls"
-        m.wallgrid(w, SILL_T, 9.7 if i == H2E else 8.7, "stucco")
+        m.wallgrid(w, SILL_T, 7.3 if i == H2E else 8.7, "stucco")     # H2E: the piece above it follows the roof, see roofs()
         base(m, i, "A")
     w = wall(GAP_W)
     ss = (2.2, 4.5, 6.8, 9.1)
@@ -920,36 +925,37 @@ def roofs(m):
         m.poly(pts, mat, n)
     ze = lambda v: Z_E + SL * (13.85 - v)                                      # noqa: E731
     tri([(4.6, 13.5, 8.0), (4.6, 13.5, zw), (4.6, 13.5 - RW, zw + SL * RW), (4.6, 13.5 - RW, 9.0)], (1, 0, 0))
+    tri([(4.58, 13.5, 8.0), (4.58, 13.5, zw - DROP), (4.58, 12.35, zw - DROP), (4.58, 12.35, 8.47)], (-1, 0, 0))   # its back, seen below the soffit
     tri([(4.6, 13.5 - RW, 9.7), (4.6, 13.5 - RW, zw + SL * RW), (4.6, 10.2, DECK_W + 0.04), (4.6, 10.2, 10.1)], (1, 0, 0))
     k2 = RH + 0.95
     for u, sg in ((-12.05, -1), (-1.45, 1)):
         tri([(u, -12.30, Z_S2 - 0.17), (u, -12.30, Z_S2), (u, -12.30 + k2, Z_S2 + SLH * k2), (u, -12.30 + k2, Z_S2 + SLH * k2 - 0.35)], (sg, 0, 0), "soffit")
         tri([(u, -12.30, Z_S2 - DROP), (u, -12.30 + k2, Z_S2 + SLH * k2 - 0.35), (u - sg * 1.2, -12.30 + k2, Z_S2 + SLH * k2 - 0.35), (u - sg * 1.2, -12.30, Z_S2 - DROP)], (0, -0.5, -1), "soffit")
     tri([(-2.6, -11.1, 7.3), (-2.6, -11.1, 8.3), (-2.6, -12.30 + k2, 10.4), (-2.6, -12.30 + k2, 7.3)], (1, 0, 0))
-    tri([(-3.2, -8.9, 8.6), (-0.55, -8.9, 8.6), (-0.55, -8.9, zw), (-3.05, -8.9, zw + SL * 2.5)], (0, -1, 0))
+    tri([(-2.4, -8.9, 8.6), (-0.55, -8.9, 8.6), (-0.55, -8.9, zw), (-2.4, -8.9, zw + SL * 1.85)], (0, -1, 0))   # stops under the hall roof
     # ---- hips and crests
     if True:
         cr = "tile"
         inE = offset_path(PE, -RE)
-        zc = z + SL * RE + 0.03
+        zc = z + SL * RE - 0.08                             # the open lower edges sink into the tiles, or the sky shows below them
         h = lambda p, zz: (p[0], p[1], zz)                                     # noqa: E731
         for i in (0, 2, 3, 6, 7):
-            m.ridge_tiles(h(PE[i], z + 0.05), h(inE[i], zc), cr, r=0.13)
+            m.ridge_tiles(h(PE[i], z - 0.03), h(inE[i], zc), cr, r=0.13)
         ring = [inE[0], (inE[1][0], inE[0][1]), (inE[1][0], 7.2)]
         ring = [(4.45, inE[0][1]), inE[0], inE[7], inE[6], inE[5], inE[4], inE[3], inE[2], (inE[2][0], 7.2)]
         for a, b in zip(ring[:-1], ring[1:]):
             m.ridge_tiles(h(a, zc), h(b, zc), cr, r=0.12)
-        zt = zw + SL * RW + 0.03
+        zt = zw + SL * RW - 0.08
         Wp = [(-35.45, 13.5), (-42.85, 7.9), (-42.85, -7.15)]
         Wi = [(-35.45 + RW, 13.5 - RW), (-42.85 + RW, 7.9 - RW), (-42.85 + RW, -7.15 + RW)]
         for a, b in zip(Wp, Wi):
-            m.ridge_tiles(h(a, zw + 0.05), h(b, zt), cr, r=0.13)
+            m.ridge_tiles(h(a, zw - 0.03), h(b, zt), cr, r=0.13)
         for a, b in (((4.6, 13.5 - RW), Wi[0]), (Wi[0], (Wi[0][0], 7.9 - RW)), ((Wi[0][0], 7.9 - RW), Wi[1]), (Wi[1], Wi[2]), (Wi[2], (-33.0, Wi[2][1]))):
             m.ridge_tiles(h(a, zt), h(b, zt), cr, r=0.12)
-        zh = Z_S1 + SLH * RH + 0.03
+        zh = Z_S1 + SLH * RH - 0.09
         m.ridge_tiles((-25.9, -8.15, zh), (-1.45, -8.15, zh), cr, r=0.12)
-        m.ridge_tiles((-3.05, -8.15, zw + SL * 2.5 + 0.03), (-3.05, 5.3, zw + SL * 2.5 + 0.03), cr, r=0.12)
-        m.ridge_tiles((-3.05, 6.9, 10.32), (8.55, 6.9, 10.32), cr, r=0.12)
+        m.ridge_tiles((-3.05, -8.15, zw + SL * 2.5 - 0.08), (-3.05, 5.3, zw + SL * 2.5 - 0.08), cr, r=0.12)
+        m.ridge_tiles((-3.05, 6.9, 10.21), (8.55, 6.9, 10.21), cr, r=0.12)
     # ---- decks behind the tile skirts. LIDAR
     m.tag = "decks"
     D = "deck"

@@ -20,7 +20,7 @@ from lib import footprint, paths, scene  # noqa: E402
 FLATS = {
     "frame": ("#4b4540", 0.45, 0.30), "door_metal": ("#6d675f", 0.45, 0.30), "steel": ("#5a5c5c", 0.40, 0.55), "joint": ("#5e5347", 0.9, 0.0),
     "soffit": ("#a89984", 0.9, 0.0), "cap": ("#2c2a28", 0.6, 0.1), "roof": ("#9ba09d", 0.92, 0.0), "screen": ("#6f756f", 0.6, 0.2),
-    "unit": ("#a9adab", 0.55, 0.2), "sign": ("#ece8df", 0.5, 0.0),
+    "unit": ("#a9adab", 0.55, 0.2), "sign": ("#ece8df", 0.5, 0.0), "vault": ("#5c87a8", 0.45, 0.1), "white": ("#d6d6d0", 0.5, 0.1),
 }
 TEXTURED = {
     "tan": (("campus_props", "precast_base.png"), None, 2.6, "#f3e1d2", 0.88, "#bda995"),

@@ -56,7 +56,9 @@ def ground(B):
     ceiling(B, rect(-20.0, -3.40, -11.90, 10.70), CEIL)
     # the shop at the corner: windows only, its own door is outside
     bay_wall(B, (FACE, -22.20), (1.15, -22.20), G, CEIL, [(0, 0.6, "column"), (0.6, 4.1, "store", dict(step=1.7, head=3.0, depth=3.0, room_paint="#c9b58e")), (4.1, None, "white")], id="ls")
-    spots_grid(B, -19.0, -11.8, -11.8, 10.0, CEIL, 3.4, 3.6)
+    spots_grid(B, -19.0, -11.8, -11.8, 10.0, CEIL, 3.4, 3.6, lm=1700)
+    for v in (-16.4, -13.6, -10.8, -8.0, -5.2, -2.5, 0.6):   # under the west walkway, between the globes
+        downlight(B, -10.4, v, CEIL, 0.15, 1700, 3400, square=False)
     spots_grid(B, -8.0, -21.4, 5.2, -18.2, CEIL, 3.2, 3.0)
     spots_grid(B, -7.8, 2.6, 1.6, 7.8, CEIL, 3.2, 2.8)
     # inside of the metal tower beside the south glass

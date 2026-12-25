@@ -157,35 +157,56 @@ def load(landmarks_dir):
     return out, patches, problems
 
 
+def patch_nodes(min_x, min_z, cell, width, depth, p):
+    """The terrain nodes inside the ring of a patch -> [(index, height)], index = iz * width + ix."""
+    out = []
+    x0, z0, x1, z1 = geom.bbox(p["ring"])
+    ix0 = max(0, int(math.ceil((x0 - min_x) / cell)))
+    ix1 = min(width - 1, int(math.floor((x1 - min_x) / cell)))
+    iz0 = max(0, int(math.ceil((z0 - min_z) / cell)))
+    iz1 = min(depth - 1, int(math.floor((z1 - min_z) / cell)))
+    for iz in range(iz0, iz1 + 1):
+        z = min_z + iz * cell
+        for ix in range(ix0, ix1 + 1):
+            x = min_x + ix * cell
+            if geom.point_in_ring(x, z, p["ring"]):
+                out.append((iz * width + ix, round(height_at(p, x, z), 3)))
+    return out
+
+
 def apply_patches(terrain, patches):
     """Set every terrain node inside a patch ring to its height, in order, so a later patch wins.
 
-    -> [{"from", "name", "nodes"}]. Heights are rounded to the millimeter like the rest of the terrain.
+    -> [{"from", "name", "nodes"}].
     """
     done = []
     for p in patches:
         n = 0
         if terrain.h is not None:
-            x0, z0, x1, z1 = geom.bbox(p["ring"])
-            ix0 = max(0, int(math.ceil((x0 - terrain.min_x) / terrain.cell)))
-            ix1 = min(terrain.width - 1, int(math.floor((x1 - terrain.min_x) / terrain.cell)))
-            iz0 = max(0, int(math.ceil((z0 - terrain.min_z) / terrain.cell)))
-            iz1 = min(terrain.depth - 1, int(math.floor((z1 - terrain.min_z) / terrain.cell)))
-            for iz in range(iz0, iz1 + 1):
-                z = terrain.min_z + iz * terrain.cell
-                for ix in range(ix0, ix1 + 1):
-                    x = terrain.min_x + ix * terrain.cell
-                    if geom.point_in_ring(x, z, p["ring"]):
-                        terrain.h[iz * terrain.width + ix] = round(height_at(p, x, z), 3)
-                        n += 1
+            for i, y in patch_nodes(terrain.min_x, terrain.min_z, terrain.cell, terrain.width, terrain.depth, p):
+                terrain.h[i] = y
+                n += 1
         done.append({"from": p["from"], "name": p["name"], "nodes": n})
     return done
 
 
-def write(path, structures):
-    """{"structures": [...]}, one structure per line, keys sorted."""
-    rows = [json.dumps(s, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")) for s in structures]
-    text = '{"structures":[\n' + ",\n".join(rows) + "\n]}\n" if rows else '{"structures":[]}\n'
+PATCH_KEYS = ("name", "from", "ring", "y", "slope")
+
+
+def patch_out(p):
+    """A patch as it stands in structures.json: TerrainPatch in shared/types.ts."""
+    return {k: p[k] for k in PATCH_KEYS if k in p}
+
+
+def write(path, structures, patches=()):
+    """{"structures": [...], "terrain": [...]}, one structure and one patch per line, keys sorted.
+
+    The structures are sorted by building. The patches stay in the order they were applied to the
+    terrain: a later one wins.
+    """
+    dumps = lambda v: json.dumps(v, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))      # noqa: E731
+    block = lambda rows: "[\n" + ",\n".join(rows) + "\n]" if rows else "[]"      # noqa: E731
+    text = '{"structures":' + block([dumps(s) for s in structures]) + ',"terrain":' + block([dumps(patch_out(p)) for p in patches]) + "}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

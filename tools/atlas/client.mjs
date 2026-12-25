@@ -67,6 +67,17 @@ function walk(rel, keep, out) {
   }
 }
 
+/** Output folders that exist here must exist there too, empty: scripts write into them without creating them. */
+function folders(rel, depth, out) {
+  for (const e of readdirSync(abs(rel), { withFileTypes: true })) {
+    const p = `${rel}/${e.name}`;
+    if (!e.isDirectory() || junk(e.name) || secret(p)) continue;
+    out.push(p);
+    if (depth > 1) folders(p, depth - 1, out);
+  }
+  return out;
+}
+
 /** The agent's own folder under blender/: landmarks/<name>, interiors, nature, ride, ... */
 function ownFolder(script) {
   const p = script.split('/');
@@ -185,7 +196,7 @@ async function runThere(r, job) {
   const t0 = Date.now();
   // Absolute paths of this PC become paths of the job folder. /proc/self/cwd is that folder without the home folder's name in
   // it, because Blender writes its paths into .blend files.
-  const files = [], dirs = [];
+  const files = [], dirs = [...folders('.tmp', 2, []), ...folders('public', 4, []), ...folders('data', 2, [])];
   const map = (a) => {
     const [, key, val] = /^([\w-]+=)?(.*)$/s.exec(a);
     const slash = val.replaceAll('\\', '/');
@@ -205,7 +216,7 @@ async function runThere(r, job) {
   const sent = new Map(list.map(([p, sha]) => [p, sha]));
   const bySha = new Map(list.map(([p, sha]) => [sha, p]));
   const lockText = readFileSync(join(root, 'package-lock.json'));
-  await r.send({ t: 'go', files: list, dirs, args, lockSha: sha256(lockText),
+  await r.send({ t: 'go', root: resolve(root).replaceAll('\\', '/'), files: list, dirs, args, lockSha: sha256(lockText),
     package: { 'package.json': readFileSync(join(root, 'package.json'), 'utf8'), 'package-lock.json': lockText.toString('utf8') } });
   saveHashes();
 
@@ -266,7 +277,7 @@ async function runThere(r, job) {
   try {
     for (const [rel, sha] of done.changed) {
       if (done.code !== 0 && !rel.startsWith('.tmp/')) { failed.push(rel); continue; }
-      const ok = mayWrite(rel, script);
+      const ok = mayWrite(rel, script) && !process.env.SJSU_HOLD;  // SJSU_HOLD=1: a trial run, results only to .tmp/atlas/held/
       const here = stat(abs(rel));
       if (ok && here?.isFile() && here.size < 200e6 && entry(rel)[1] === sha) { utimesSync(abs(rel), new Date(), new Date()); continue; }
       await r.send({ t: 'fetch', path: rel });

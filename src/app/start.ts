@@ -104,7 +104,7 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
 }
 
 async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
-  const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };
+  const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: assets.has('data/terrain16.bin') ? 'data/terrain16.bin' : 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };
   const haveManifest = assets.has(files.manifest);
   const haveTerrain = assets.has(files.terrainMeta) && assets.has(files.terrainBin);
   const haveProps = assets.has(files.props);

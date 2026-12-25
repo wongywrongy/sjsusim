@@ -151,6 +151,7 @@ def ballroom(B):
     h, mid = UP, 9.00
     r = rect(BU0, BV0, BU1, BV1)
     m.flat(r, h, WOOD, grain=(1, 0, 0))
+    B.walk("ballroom", r, h, feel="wood")
     # south side: three ways to the foyer, the yellow band, windows above
     s = lambda u: BU1 - u
     wall(B, (BU1, BV0), (BU0, BV0), h, mid, SEA, gaps=[Gap(s(b), s(a), h, HEAD) for a, b in WAYS], base=SKIRT)
@@ -174,7 +175,8 @@ def ballroom(B):
         door_shut(B, "ballroom.n%d" % (i + 1), (a, BV1), (b, BV1), h, 2.3, "service", "ballroom", "Service", surf=("satin", "#3b5652"), frame=("satin", "#33494a"))
         if i % 2:
             exit_sign(B, (a + b) / 2, BV1 - 0.25, h + 3.05, 90)
-    for a, b in niches:
+    for i, (a, b) in enumerate(niches):
+        B.room("ballroom.niche.%d" % i, "ballroom", rect(a, BV1, b, BV1 + 0.9), h, h + 3.0, level="upper")
         q = [(a, BV1), (a, BV1 + 0.9), (b, BV1 + 0.9), (b, BV1)]
         wall(B, q[0], q[1], h, h + 3.0, SEA, base=SKIRT)
         wall(B, q[1], q[2], h, h + 3.0, ("fabric", "#7b776d"), base=SKIRT)
@@ -182,7 +184,7 @@ def ballroom(B):
         m.flat(rect(a, BV1, b, BV1 + 0.9), h, WOOD, grain=(1, 0, 0))
         m.flat(rect(a, BV1, b, BV1 + 0.9), h + 3.0, SEA, up=False)
         slot_light(B, (a + 0.2, BV1 + 0.7, h + 3.0), (b - 0.2, BV1 + 0.7, h + 3.0), 0.08, 1500, 3000)
-        B.walk("ballroom.niche.%d" % len([w for w in B.surfaces if w["id"].startswith("ballroom.niche")]), rect(a, BV1 - 0.05, b, BV1 + 0.9), h, feel="wood")
+        B.walk("ballroom.niche.%d" % i, rect(a, BV1 - 0.05, b, BV1 + 0.9), h, feel="wood")
         strip_light(B, (a - 2.0, BV1 - 0.10, h + 3.62), (b + 2.0, BV1 - 0.10, h + 3.62), r=0.035, lm=1700, k=4000)
         for x, y in ((b - 0.7, 0), (b - 1.35, 0)):
             B.prop("bin_grey", x, BV1 + 0.62, h, 270)
@@ -207,8 +209,8 @@ def ballroom(B):
     roof(B)
     stage(B)
     # audience in the west half, the floor free in the east
-    for i in range(11):
-        u = -63.6 + 0.98 * i
+    for i in range(10):
+        u = -63.4 + 1.22 * i
         for j in range(18):
             v = 3.9 + 0.58 * j + (1.7 if j > 8 else 0.0)
             B.prop("chair_sled", u, v, h, 180, 0)
@@ -219,7 +221,7 @@ def ballroom(B):
         B.prop("table_high", u, v, h, 0)
         for a in (30, 150, 270):
             B.prop("stool_high", u + 0.74 * math.cos(math.radians(a)), v + 0.74 * math.sin(math.radians(a)), h, a + 180)
-    B.room("ballroom", "ballroom", rect(BU0, BV0, BU1, BV1), h, BCEIL, "Ballroom", level="upper", seats=198)
+    B.room("ballroom", "ballroom", rect(BU0, BV0, BU1, BV1), h, BCEIL, "Ballroom", level="upper", seats=180)
     B.spot("speaker", "serve", -70.4, 13.0, 0, "ballroom", h + 0.6)
 
 
@@ -349,11 +351,11 @@ def meeting(B):
     m.upright((u1 - 0.052, c + 1.36), (u1 - 0.052, c - 1.36), h + 1.14, h + 2.70, ("satin", "#f1f2f0"))
     m.box(10.6, c - 0.18, top - 0.30, 10.95, c + 0.18, top - 0.16, ("plastic", "#e4e4e0"))                  # projector
     m.box(10.76, c - 0.015, top - 0.16, 10.79, c + 0.015, top, ("powder", "#d9d8d2"), skip="TB")
-    for i in range(6):
+    for i in range(5):
         for j in range(9):
-            B.prop("chair_shell", 7.9 + 0.95 * i, v0 + 1.25 + 0.60 * j + (0.9 if j > 4 else 0.0), h, 0, 5)
+            B.prop("chair_shell", 7.9 + 1.24 * i, v0 + 1.25 + 0.60 * j + (0.9 if j > 4 else 0.0), h, 0, 5)
     B.prop("table_study", 14.6, c, h, 90)
     for u in (8.0, 11.0, 14.0):
         for v in (v0 + 1.9, c, v1 - 1.9):
             strip_light(B, (u - 0.6, v, top - 0.01), (u + 0.6, v, top - 0.01), r=0.05, lm=2700, k=3700)
-    B.room("meeting3", "meeting", r, h, top, "Meeting Room 3", level="upper", seats=54)
+    B.room("meeting3", "meeting", r, h, top, "Meeting Room 3", level="upper", seats=45)

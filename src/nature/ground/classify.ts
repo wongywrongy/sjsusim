@@ -29,9 +29,22 @@ export interface TreeSpot {
   crownRadius: number;
 }
 
+/**
+ * Where the asphalt is, from the Streets track (src/streets/surface.ts StreetSurface): carriageway outlines
+ * measured curb to curb, which take the place of the buffered centre lines of the ways they list.
+ */
+export interface StreetOutlines {
+  /** Carriageway outlines in world meters. */
+  roads: Polygon[];
+  /** Ids in paths.json that `roads` covers; their own width is not used. */
+  ways: string[];
+}
+
 export interface GroundInput {
   areas: AreaFeature[];
   paths: PathFeature[];
+  /** Without it every street is its centre line buffered by the width in paths.json. */
+  streets?: StreetOutlines;
   /** Building footprints from the manifest. The ground under them becomes a plain slab. */
   footprints?: Polygon[];
   /** Tree trunks. Each one gets a mulch well where it stands in paving or lawn. */
@@ -62,6 +75,8 @@ export interface GroundOptions {
   /** Width in meters of the concrete coping laid around pools and fountain basins. */
   coping: number;
   overrides: Record<string, PathOverride>;
+  /** Round paved places the map does not have. Flush with what lies around them. */
+  discs: { x: number; z: number; radius: number; surface: 'pavers' | 'concrete' | 'plates' }[];
 }
 
 export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
@@ -75,6 +90,8 @@ export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
     w25774633: { surface: 'pavers' },
     w1203334340: { surface: 'pavers' },
   },
+  // The ring of red brick set flush in the lawn around the podium of the Victory Salute statue (props.json).
+  discs: [{ x: 61.8, z: -28.2, radius: 4.1, surface: 'pavers' }],
 };
 
 export interface Layer {
@@ -296,6 +313,13 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   const campusU = union(campus, FillRule.NonZero);
 
   // ---- paths ----
+  const outlined = new Set(input.streets?.ways ?? []);
+  for (const poly of input.streets?.roads ?? []) {
+    const paths = polygonToPaths(poly);
+    add(SURF.road, paths);
+    for (const q of paths) streets.push(q);
+  }
+  for (const d of opts.discs) add(SURF[d.surface], [ngon(d.x, d.z, d.radius, 48, 0)]);
   for (const p of input.paths) {
     const why = pathOnGround(p);
     if (why) {
@@ -312,6 +336,7 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
       continue;
     }
     if (STREET.has(p.kind)) {
+      if (outlined.has(p.id)) continue; // drawn from the measured outline instead
       const poly = buffer(p.points, half, EndType.Round);
       add(SURF.road, poly);
       for (const q of poly) streets.push(q);

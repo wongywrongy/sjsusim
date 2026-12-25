@@ -2,43 +2,43 @@
  "version": 1,
  "model": "models/interiors/rec_center_kit.glb",
  "items": {
-  "rc_treadmill": {"size": [1.9, 0.86, 1.46], "lod": 11, "solid": [[-0.98, -0.42, 0.9, 0.42, 0, 1.46]], "spots": [{"kind": "stand", "p": [-1.35, 0], "yawDeg": 0}]},
-  "rc_elliptical": {"size": [1.85, 0.7, 1.65], "lod": 11, "solid": [[-0.95, -0.33, 0.9, 0.33, 0, 1.6]], "spots": [{"kind": "stand", "p": [-0.9, 0.75], "yawDeg": 0}]},
-  "rc_stepper": {"size": [1.25, 0.74, 1.95], "lod": 11, "solid": [[-0.62, -0.38, 0.62, 0.38, 0, 1.9]], "spots": [{"kind": "stand", "p": [-1, 0], "yawDeg": 0}]},
+  "rc_treadmill": {"size": [1.9, 0.86, 1.46], "lod": 28, "solid": [[-0.98, -0.42, 0.9, 0.42, 0, 1.46]], "spots": [{"kind": "stand", "p": [-1.35, 0], "yawDeg": 0}]},
+  "rc_elliptical": {"size": [1.85, 0.7, 1.65], "lod": 28, "solid": [[-0.95, -0.33, 0.9, 0.33, 0, 1.6]], "spots": [{"kind": "stand", "p": [-0.9, 0.75], "yawDeg": 0}]},
+  "rc_stepper": {"size": [1.25, 0.74, 1.95], "lod": 28, "solid": [[-0.62, -0.38, 0.62, 0.38, 0, 1.9]], "spots": [{"kind": "stand", "p": [-1, 0], "yawDeg": 0}]},
   "rc_bike": {
    "size": [1.1, 0.52, 1.24],
-   "lod": 10,
+   "lod": 28,
    "solid": [[-0.46, -0.26, 0.56, 0.26, 0, 1.2]],
    "spots": [{"kind": "seat", "p": [-0.2, 0.6], "yawDeg": 0, "seat": 1}]
   },
   "rc_rower": {
    "size": [2.4, 0.6, 1.14],
-   "lod": 10,
+   "lod": 28,
    "solid": [[-1.25, -0.28, 1.17, 0.28, 0, 1]],
    "spots": [{"kind": "seat", "p": [-0.48, 0.6], "yawDeg": 0, "seat": 0.43}]
   },
-  "rc_rack": {"size": [2.4, 2.44, 2.42], "lod": 13, "solid": [[-0.6, -0.85, 1.1, 0.85, 0, 2.4]], "spots": [{"kind": "stand", "p": [1.5, 0], "yawDeg": 180}]},
+  "rc_rack": {"size": [2.4, 2.44, 2.42], "lod": 28, "solid": [[-0.6, -0.85, 1.1, 0.85, 0, 2.4]], "spots": [{"kind": "stand", "p": [1.5, 0], "yawDeg": 180}]},
   "rc_bench": {"size": [1.25, 0.5, 0.6], "solid": [[-0.62, -0.24, 0.62, 0.24, 0, 0.6]], "spots": [{"kind": "seat", "p": [-0.3, 0.6], "yawDeg": 0, "seat": 0.45}]},
-  "rc_dumbbells": {"size": [0.56, 2.22, 1.15], "lod": 9, "solid": [[-0.28, -1.11, 0.26, 1.11, 0, 1.15]], "spots": [{"kind": "stand", "p": [0.75, 0], "yawDeg": 180}]},
+  "rc_dumbbells": {"size": [0.56, 2.22, 1.15], "lod": 28, "solid": [[-0.28, -1.11, 0.26, 1.11, 0, 1.15]], "spots": [{"kind": "stand", "p": [0.75, 0], "yawDeg": 180}]},
   "rc_select": {
    "size": [1.4, 1, 2.02],
-   "lod": 11,
+   "lod": 28,
    "solid": [[-0.76, -0.48, 0.42, 0.48, 0, 1.95]],
    "spots": [{"kind": "seat", "p": [0.75, 0], "yawDeg": 0, "seat": 0.52}]
   },
   "rc_press": {
    "size": [1.5, 1.2, 1.6],
-   "lod": 11,
+   "lod": 28,
    "solid": [[-0.8, -0.58, 0.4, 0.58, 0, 1.6]],
    "spots": [{"kind": "seat", "p": [0.75, 0], "yawDeg": 0, "seat": 0.5}]
   },
   "rc_cable": {
    "size": [0.8, 2.9, 2.25],
-   "lod": 12,
+   "lod": 28,
    "solid": [[-0.45, 1.02, 0.32, 1.48, 0, 2.2], [-0.45, -1.48, 0.32, -1.02, 0, 2.2]],
    "spots": [{"kind": "stand", "p": [1, 0.6], "yawDeg": 180}, {"kind": "stand", "p": [1, -0.6], "yawDeg": 180}]
   },
-  "rc_hoop": {"size": [1, 2.7, 10.5], "lod": 26},
+  "rc_hoop": {"size": [1, 2.7, 10.5], "lod": 45},
   "rc_gate": {"size": [1.4, 0.26, 1], "solid": [[-0.7, -0.11, 0.7, 0.11, 0, 1]]},
   "rc_desk": {
    "size": [0.9, 5.4, 1.2],
@@ -52,7 +52,7 @@
   },
   "rc_cubby": {
    "size": [0.56, 3.1, 0.47],
-   "lod": 14,
+   "lod": 30,
    "solid": [[-0.28, -1.55, 0.28, 1.55, 0, 0.47]],
    "spots": [
     {"kind": "seat", "p": [0.55, -1], "yawDeg": 0, "seat": 0.47},

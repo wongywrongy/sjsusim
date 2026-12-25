@@ -25,6 +25,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 
 WALL, GROUND = 0.35, 0.20
+CARD = os.environ.get("SJSU_GPU_NAME") or "RTX 4090"     # the second machine names its own
 WINDOW = 0.11            # radiance of see-through glass after dark, lit and dark rooms together (src/light, lcRooms)
 TILE = 1024              # samples per bake: TILE x TILE
 
@@ -303,7 +304,7 @@ def run(work, gpu, samples):
         r["lamps"] = np.zeros_like(r["sky"])
     np.savez(os.path.join(work, "light.npz"), samples=samples, **r)
     print("[trace] %s: %d points x %d rays on the %s, %.1f s; sky %.2f, bounce %.2f, buried %.1f %%, lamps up to %.2f" % (
-        os.path.basename(work), len(r["sky"]), samples, "4090" if gpu else "CPU", time.time() - t0, r["sky"].mean(), r["bounce"].mean(), (r["back"] > 0.5).mean() * 100, r["lamps"].max()))
+        os.path.basename(work), len(r["sky"]), samples, CARD if gpu else "CPU", time.time() - t0, r["sky"].mean(), r["bounce"].mean(), (r["back"] > 0.5).mean() * 100, r["lamps"].max()))
 
 
 if __name__ == "__main__":

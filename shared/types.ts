@@ -283,6 +283,8 @@ export interface DoorLink {
   /** Middle of the doorway, and the bearing you face when you walk out. */
   x: number;
   z: number;
+  /** Floor height in the doorway, where known. */
+  y?: number;
   bearingDeg: number;
   width: number;
   source: 'map' | 'model' | 'photo' | 'guess';

@@ -33,6 +33,11 @@ export interface DrapeOptions {
    * relaxed in steps until it fits: a noisy height map must not turn into a million triangles.
    */
   maxCells: number;
+  /**
+   * Places that are followed more closely than the rest (reshaped ground, the foot of a statue): any cell
+   * that touches one of the boxes uses this tolerance and may split down to this cell size.
+   */
+  fine?: { boxes: Bounds[]; tolerance: number; minCell: number };
 }
 
 /**
@@ -85,10 +90,21 @@ function cellsAt(terrain: Terrain, bounds: Bounds, opts: DrapeOptions, tolerance
   const flat = terrain.isFlat;
   const cells: Cell[] = [];
   let over = false;
+  const fine = opts.fine && opts.fine.boxes.length ? opts.fine : null;
   const split = (ix: number, iz: number, x0: number, z0: number, x1: number, z1: number): void => {
     if (over) return;
     const size = Math.max(x1 - x0, z1 - z0);
-    if (flat || size / 2 < opts.minCell || planar(terrain, x0, z0, x1, z1, tolerance)) {
+    let tol = tolerance;
+    let minCell = opts.minCell;
+    if (fine) {
+      for (const b of fine.boxes) {
+        if (x1 <= b.minX || x0 >= b.maxX || z1 <= b.minZ || z0 >= b.maxZ) continue;
+        tol = Math.min(tol, fine.tolerance);
+        minCell = Math.min(minCell, fine.minCell);
+        break;
+      }
+    }
+    if (flat || size / 2 < minCell || planar(terrain, x0, z0, x1, z1, tol)) {
       cells.push({ ix, iz, minX: x0, minZ: z0, maxX: x1, maxZ: z1 });
       if (cells.length > opts.maxCells) over = true;
       return;

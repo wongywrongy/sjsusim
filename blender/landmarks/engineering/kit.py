@@ -304,6 +304,15 @@ def arcwall(m, angs, zs, r, mat, hole=None, inward=False):
             m.face(q, k, True, [(x / su, y / sv) for x, y in xy], (key, xy))
 
 
+def panes(m, angs, z0, z1, r, mat, f0=0.0, f1=1.0, out=0.0):
+    """Flat panes between uprights on the curve. The game places lit rooms by the wall's normal, so curved shading would tear them."""
+    for a, b in zip(angs[:-1], angs[1:]):
+        p, q, t = polar(a, r), polar(b, r), math.radians((a + b) / 2)
+        n = (math.sin(t), -math.cos(t))
+        g, h = [(p[0] + (q[0] - p[0]) * f + n[0] * out, p[1] + (q[1] - p[1]) * f + n[1] * out) for f in (f0, f1)]
+        m.poly([(*g, z0), (*h, z0), (*h, z1), (*g, z1)], mat, (*n, 0))
+
+
 def arcring(m, angs, r0, r1, z, mat, up):
     """Flat ring segment between two radii."""
     for a, b in zip(angs[:-1], angs[1:]):

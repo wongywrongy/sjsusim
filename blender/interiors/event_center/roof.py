@@ -96,7 +96,7 @@ def build(B):
             if not u0 < u < u1:
                 continue
             for v in (-7.4, -1.9, 3.6, 9.1):
-                B.prop("ec_bay", u, v, 11.4, 0)
+                B.prop("ec_bay_s" if u < -9 else "ec_bay", u, v, 13.4 if u < -9 else 11.4, 0)
             if u > -9:
                 for v in (-20.4, -14.6):
                     B.prop("ec_bay_s", u, v, 13.6, 0)
@@ -114,6 +114,12 @@ def build(B):
             if u0 < u < u1:
                 B.prop("ec_speaker", u, -11.2, 12.3, 90)
                 B.prop("ec_speaker", u, N(-11.2), 12.3, -90)
+    # what lamps, banks of floodlights and bright floors throw up under the roof and onto the end walls
+    for u in (-17.0, -7.0, 3.0, 13.0, 23.0, 33.0, 43.0):
+        for v, h in ((F.AXIS, 14.0), (-17.5, 12.6), (N(-17.5), 12.6)):
+            if u > F.S_U0 or v == F.AXIS:
+                B.zone("bowl_w" if u < F.CUT else "bowl_e")
+                B.light("globe", (u, v, h), 24000, 4600)
     # hangings without lettering
     B.zone("bowl_e")
     for i in range(5):

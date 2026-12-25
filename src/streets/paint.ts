@@ -32,6 +32,8 @@ export interface PaintInput {
   schools?: XZ[];
   /** Leave out the wear and the gutters (low quality). */
   plain?: boolean;
+  /** Filled if given: the middle of every painted buffer beside a bike track, where the plastic posts stand. */
+  buffers?: XZ[][];
 }
 
 const LINE = 0.1;
@@ -41,6 +43,8 @@ const GUTTER_WIDTH = 0.45;
 const DASH = 2.13;
 const GAP = 5.18;
 const SCHOOL_REACH = 170;
+/** Half the length of a parking space at the curb. */
+const STALL = 3.35;
 
 /** Capital letters of STOP as strokes in a 1 x 1 box: x to the right, y up. */
 const GLYPHS: Record<string, [number, number, number, number][]> = {
@@ -163,12 +167,15 @@ export function paintStreets(input: PaintInput): PaintShape[] {
   };
 
   // ---- which crossings are painted, and how ----
-  const walks: { line: XZ[]; style: 'lines' | 'bars' }[] = [];
+  const walks: { line: XZ[] }[] = [];
   for (const e of walk.edges) {
     if (e.kind !== 'crossing' || lengthOf(e.points) < 3) continue;
     const tags = paths.get(e.id.split('.')[0]!)?.tags ?? {};
-    const style = crosswalkStyle(e.guessed?.includes('kind') ?? false, tags, e.junction ? junctions.get(e.junction)?.control : undefined);
-    if (style !== 'none') walks.push({ line: e.points, style });
+    const j = e.junction ? junctions.get(e.junction) : undefined;
+    // people may walk diagonally at 7th and San Salvador, but nothing is painted there
+    if (j && lengthOf(e.points) > 16 && distanceTo(e.points, j.x, j.z) < 3) continue;
+    const style = crosswalkStyle(e.guessed?.includes('kind') ?? false, tags, j?.control);
+    if (style !== 'none') walks.push({ line: e.points });
   }
 
   // ---- lanes ----
@@ -211,7 +218,7 @@ export function paintStreets(input: PaintInput): PaintShape[] {
         const m = at(line, len / 2);
         if (m.dx + m.dz * 0.1 > 0) for (const d of [-0.09, 0.09]) strip(INK.yellow, line, -half - gap / 2 + d, LINE);
       } else if (against.length && gap < 6) for (const d of [-0.09, 0.09]) strip(INK.yellow, line, -half - 0.1 + d, LINE);
-      else if (!against.length && room(l, -1) > 1.7) strip(INK.yellow, line, -half, LINE);
+      else if (!against.length && room(l, -1) > 1.7) strip(INK.white, line, -half, LINE); // one-way: white against the parked cars, as on 4th and 10th
     }
     // a bike track behind the parked cars or a buffer draws its own line here
     if (!right && room(l, 1) > 1.7 && !besideTrack(l, line)) strip(INK.white, line, half, LINE);
@@ -358,6 +365,7 @@ export function paintStreets(input: PaintInput): PaintShape[] {
       strip(INK.white, run, side * half, LINE);
       if (n > 12) {
         strip(INK.white, part(run, 2, n - 2), side * (half + 0.75), LINE);
+        input.buffers?.push(Array.from({ length: Math.ceil(n / 4) + 1 }, (_, i) => place(at(run, Math.min(n, i * 4)), side * (half + 0.38), 0)));
         for (let s = 3; s < n - 3.6; s += 4) stroke(INK.white, at(run, s), side * half, 0, side * (half + 0.75), 0.75, LINE);
       }
       if (stops) box(INK.white, at(run, n), -half + 0.05, -0.3, half - 0.05, 0);
@@ -370,22 +378,42 @@ export function paintStreets(input: PaintInput): PaintShape[] {
     if (a?.use !== 'bike' || t.kind !== 'straight' || junctions.get(t.junction)?.control !== 'signal') continue;
     const len = lengthOf(t.points);
     if (len < 8) continue;
-    dashes(INK.green, t.points, 0, a.width - 0.3, 0.6, 0.9, 4, len - 4);
-    for (const e of [-1, 1]) dashes(INK.white, t.points, (e * a.width) / 2, LINE, 0.6, 0.9, 4, len - 4);
+    for (let d = 1.5; d < len - 2; d += 1.5) {
+      const m = at(t.points, d + 0.3);
+      if (walks.some((w) => distanceTo(w.line, m.x, m.z) < 2.1)) continue; // the crosswalk comes first
+      const bit = part(t.points, d, d + 0.6);
+      strip(INK.green, bit, 0, a.width - 0.3);
+      for (const e of [-1, 1]) strip(INK.white, bit, (e * a.width) / 2, LINE);
+    }
   }
 
   // ---- crosswalks ----
-  for (const { line, style } of walks) {
+  for (const { line } of walks) {
     const len = lengthOf(line);
     const m = at(line, len / 2);
     const ink = (input.schools ?? []).some(([x, z]) => Math.hypot(x - m.x, z - m.z) < SCHOOL_REACH) ? INK.yellow : INK.white;
     const half = 1.55;
-    if (style === 'lines') {
-      for (const side of [-1, 1]) strip(ink, line, side * half, 0.3);
-    } else {
-      const n = Math.max(1, Math.floor((len - 0.8) / 1.2));
-      const s0 = (len - (n * 1.2 - 0.6)) / 2;
-      for (let i = 0; i < n; i++) box(ink, at(line, s0 + i * 1.2), -half, 0, half, 0.6);
+    const n = Math.max(1, Math.floor((len - 0.8) / 1.2));
+    const s0 = (len - (n * 1.2 - 0.6)) / 2;
+    for (let i = 0; i < n; i++) box(ink, at(line, s0 + i * 1.2), -half, 0, half, 0.6);
+  }
+
+  // ---- the small T between two parking spaces at the curb, on streets that have lines at all ----
+  const ticks = new Set<string>();
+  for (const p of roads.parking) {
+    const way = p.id.split('.')[0]!;
+    const street = paths.get(way);
+    if (p.kind !== 'curb' || !street || !marked(way)) continue;
+    const f = stall(p);
+    const c = nearestOn(street.points, p.x, p.z);
+    const side = (c[0] - p.x) * -f.dz + (c[1] - p.z) * f.dx > 0 ? 1 : -1; // where the traffic is
+    for (const e of [-1, 1]) {
+      const m = place(f, side * 1.1, e * STALL);
+      const key = `${Math.round(m[0])},${Math.round(m[1])}`;
+      if (ticks.has(key) || ticks.has(`${Math.round(m[0]) + 1},${Math.round(m[1])}`) || ticks.has(`${Math.round(m[0]) - 1},${Math.round(m[1])}`)) continue;
+      ticks.add(key);
+      stroke(INK.white, f, side * 1.1, e * STALL, side * 0.45, e * STALL, LINE);
+      stroke(INK.white, f, side * 1.1, e * STALL - 0.35, side * 1.1, e * STALL + 0.35, LINE);
     }
   }
 
@@ -437,15 +465,15 @@ export function paintStreets(input: PaintInput): PaintShape[] {
   return out;
 }
 
-/** What the map says about a crossing, with San José's usual answer where it is silent. */
-export function crosswalkStyle(guessed: boolean, tags: Record<string, string>, control: string | undefined): 'none' | 'lines' | 'bars' {
+/**
+ * How a crossing is painted. The city repainted its marked crosswalks with bars: all of those looked at in the 2026
+ * photos have them, also where the map still says two lines.
+ */
+export function crosswalkStyle(guessed: boolean, tags: Record<string, string>, control: string | undefined): 'none' | 'bars' {
   const m = tags['crossing:markings'];
   if (m === 'no' || tags['crossing'] === 'unmarked') return 'none';
-  if (m === 'zebra' || m === 'ladder') return 'bars';
-  if (m) return 'lines';
-  if (guessed) return control === 'signal' ? 'lines' : 'none';
-  if (control === 'signal') return 'lines';
-  return tags['crossing'] === 'marked' || tags['crossing'] === 'uncontrolled' ? 'lines' : 'none';
+  if (m || control === 'signal') return 'bars';
+  return !guessed && (tags['crossing'] === 'marked' || tags['crossing'] === 'uncontrolled') ? 'bars' : 'none';
 }
 
 /** The middle of a parking space and the way the car faces. */
@@ -529,14 +557,24 @@ const sideDistance = (l: RoadLane, o: RoadLane): number => {
 };
 
 export function insideOf(s: StreetSurface): (x: number, z: number) => boolean {
-  const hit = (ring: XZ[], x: number, z: number): boolean => {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, az] = ring[i]!;
-      const [bx, bz] = ring[j]!;
-      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c;
+  // edges by 2 m bands of z: a question looks at a handful of them instead of all 4,900
+  const BAND = 2;
+  const bands = new Map<number, number[]>();
+  for (const r of s.roads) {
+    for (const ring of [r.outer, ...(r.holes ?? [])]) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, az] = ring[i]!;
+        const [bx, bz] = ring[j]!;
+        if (az === bz) continue;
+        for (let k = Math.floor(Math.min(az, bz) / BAND); k <= Math.floor(Math.max(az, bz) / BAND); k++) (bands.get(k) ?? bands.set(k, []).get(k)!).push(ax, az, bx, bz);
+      }
     }
-    return c;
+  }
+  // the outlines do not overlap and holes lie inside them, so odd means on the street
+  return (x, z) => {
+    const e = bands.get(Math.floor(z / BAND));
+    let odd = false;
+    if (e) for (let i = 0; i < e.length; i += 4) if (e[i + 1]! > z !== e[i + 3]! > z && x < ((e[i + 2]! - e[i]!) * (z - e[i + 1]!)) / (e[i + 3]! - e[i + 1]!) + e[i]!) odd = !odd;
+    return odd;
   };
-  return (x, z) => s.roads.some((r) => hit(r.outer, x, z) && !(r.holes ?? []).some((h) => hit(h, x, z)));
 }

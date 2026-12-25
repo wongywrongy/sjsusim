@@ -19,8 +19,8 @@ try {
   const context = await browser.newContext({ viewport: { width, height } });
   await noReloads(context);
   const page = await context.newPage();
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { if (m.type() === 'error') errors++; console.log(`[${m.type()}]`, m.text().slice(0, 300)); } });
-  page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { if (m.type() === 'error') errors++; console.log(`[${m.type()}]`, m.text().slice(0, 300), m.location().url); } });
+  context.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   page.on('pageerror', (e) => { errors++; console.log('[page error]', e.message); });
   const t = Date.now();
   await page.goto(`http://127.0.0.1:5170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });

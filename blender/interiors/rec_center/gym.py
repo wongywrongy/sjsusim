@@ -68,6 +68,7 @@ def ground(B):
             m.upright(a, b, 0.3, 2.1, C.PAD)
     for u in range(2, 58, 5):                                       # lamps under the track
         C.bay(B, u + 0.6, 31.8, CEIL - 0.1, 4200, size=(1.2, 0.2))
+    C.bounce(B, rect(50.0, 6.0, E, N), G + 2.3, 2600, step=4.6)
     for u, v in ((55.6, 27.0), (55.6, 20.0), (55.6, 13.0), (55.6, 6.0)):
         C.bay(B, u, v, CEIL - 0.1, 4200, size=(0.2, 1.2))
 
@@ -184,8 +185,8 @@ def upper(B):
     C.rods(m, C.places(pts, 6.2, 3.0), S, HIGH)
     # north side: glass as far as u 15, a slanted end, then closed wall [X]
     C.band(B, [(15.0, 34.55), (W, 34.55)], F.ROWS)
-    m.face([(15.0, 34.2, TOP), (20.8, 34.2, S), (E, 34.2, S), (E, 34.2, TOP)], C.WHITE)
-    m.face([(15.0, 34.35, TOP), (15.0, 34.35, S), (20.8, 34.35, S)], C.AQUA)
+    m.face([(15.0, 34.08, TOP), (20.8, 34.08, S), (E, 34.08, S), (E, 34.08, TOP)], C.WHITE)       # the backs of the exterior's fittings reach in to 34.13
+    m.face([(15.0, 34.11, TOP), (15.0, 34.11, S), (20.8, 34.11, S)], C.AQUA)
     B.stop((W, 33.9), (E, 33.9), S - 0.4, TOP, clear=True)
     for i in range(10):
         C.column(B, 2.7 + 6.18 * i, 33.95, S, TOP, 0.42)
@@ -230,7 +231,7 @@ def roofs(B):
     m = B.m
     w3 = C.east(C.track(F.TR["w"]))
     ring = [(W, 34.55), (W, 30.1)] + w3[::-1][1:] + [(W, -0.7), (54.0, -0.7), (54.0, -2.4), (E, -2.4), (E, 34.55)]
-    trays = [(u, 30.7, u + 4.4, 32.9) for u in (-0.2, 6.0, 12.2, 18.4, 24.6, 30.8, 37.0, 43.2)] + [(u, -0.1, u + 4.4, 2.0) for u in (2.0, 9.0, 16.0, 23.0, 30.0, 37.0)] + [(55.2, v, 58.0, v + 4.4) for v in (6.0, 13.0, 20.0)]
+    trays = [(u, 30.7, u + 4.4, 32.9) for u in (-0.2, 6.0, 12.2, 18.4, 24.6, 30.8, 37.0, 43.2, 49.4)] + [(u, -0.1, u + 4.4, 2.0) for u in (2.0, 9.0, 16.0, 23.0, 30.0, 37.0)] + [(55.2, v, 58.0, v + 4.4) for v in (6.0, 13.0, 20.0, 27.4)]
     m.flat(ring, TOP, C.CEILING, up=False, holes=[rect(*t) for t in trays])
     for t in trays:
         C.cove(B, *t, TOP, lm=1500)

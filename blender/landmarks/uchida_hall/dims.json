@@ -153,7 +153,7 @@
     "glass walls of the lobby toward the terrace"
   ],
   "budgets": {
-    "near": {"file": "public/models/landmarks/uchida_hall.glb", "MB": 1.54, "triangles": 17535, "drawCalls": 11, "textureMemoryMB": 34.7},
-    "far": {"file": "public/models/landmarks/uchida_hall_lod1.glb", "MB": 0.11, "triangles": 2495, "drawCalls": 3, "textureMemoryMB": 4.3}
+    "near": {"file": "public/models/landmarks/uchida_hall.glb", "MB": 1.54, "triangles": 17542, "drawCalls": 11, "textureMemoryMB": 34.7},
+    "far": {"file": "public/models/landmarks/uchida_hall_lod1.glb", "MB": 0.11, "triangles": 2496, "drawCalls": 3, "textureMemoryMB": 4.3}
   }
 }

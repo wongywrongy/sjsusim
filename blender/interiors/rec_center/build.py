@@ -16,6 +16,10 @@ interior.TMP = furniture.TMP = TMP       # keep out of the other buildings' scra
 class Center(interior.Interior):
     """The kit's Interior, except that the shared index is left alone and the lab gets an index of its own."""
 
+    def prop(self, item, u, v, h=None, yaw=0.0, tint=None):
+        """A colour may be given as such; the file holds its number in the item's list."""
+        super().prop(item, u, v, h, yaw, items.HEX.index(tint) if isinstance(tint, str) else tint)
+
     def save(self, public=interior.PUBLIC, models=True):
         sizes = {}
         out = os.path.join(public, "models", "interiors", self.slug)

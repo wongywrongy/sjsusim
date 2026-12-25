@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Polygon, TerrainMeta, XZ } from '../../shared/types';
 import { addEntry } from './buildings';
@@ -35,6 +37,20 @@ describe('heightfield', () => {
     expect(() => Heightfield.fromFiles({ ...meta, width: Number.NaN }, new ArrayBuffer(48))).toThrow(/width/);
     const ok = Heightfield.fromFiles(meta, new Float32Array(12).fill(3).buffer);
     expect(ok.heightAt(-7, 22)).toBe(3);
+  });
+
+  it('reads the small terrain file to the same heights as the Float32 one', () => {
+    const at = (name: string): string => fileURLToPath(new URL(`../../public/data/${name}`, import.meta.url));
+    if (!existsSync(at('terrain16.bin')) || !existsSync(at('terrain.bin'))) return; // no data on this machine
+    const real = JSON.parse(readFileSync(at('terrain.json'), 'utf8')) as TerrainMeta;
+    const buffer = (name: string): ArrayBuffer => { const b = readFileSync(at(name)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+    const small = Heightfield.fromFiles(real, buffer('terrain16.bin'));
+    const full = Heightfield.fromFiles(real, buffer('terrain.bin'));
+    expect(small.heights.length).toBe(real.width * real.depth);
+    let differ = 0;
+    for (let i = 0; i < full.heights.length; i++) if (small.heights[i] !== full.heights[i]) differ++;
+    expect(differ).toBe(0);
+    expect(() => Heightfield.fromFiles({ ...real, width: real.width + 1 }, buffer('terrain16.bin'))).toThrow(/terrain16\.bin is/);
   });
 
   it('has a flat fallback', () => {

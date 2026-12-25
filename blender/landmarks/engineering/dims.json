@@ -208,7 +208,7 @@
     "whether the covered walk beside 7th Street goes on into the yard: modelled as closed by a glazed screen"
   ],
   "budgets": {
-    "near": {"file": "public/models/landmarks/engineering.glb", "MB": 1.01, "triangles": 34529, "drawCalls": 10, "textureMemoryMB": 25.4},
+    "near": {"file": "public/models/landmarks/engineering.glb", "MB": 1.01, "triangles": 34361, "drawCalls": 10, "textureMemoryMB": 25.4},
     "far": {"file": "public/models/landmarks/engineering_lod1.glb", "MB": 0.12, "triangles": 6881, "drawCalls": 1, "textureMemoryMB": 0.1}
   }
 }

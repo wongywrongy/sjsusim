@@ -468,7 +468,7 @@ def street_porch(m, lo, s):
     w = P0["d1"] - P0["d0"]
     m.quad(back, 0, 0.35, BOTTOM, P0["top"], 0, "brick")
     m.quad(back, 0.35 + w, back.L, BOTTOM, P0["top"], 0, "brick")
-    doors2(m, back, 0.35 + w / 2, w, P0["z"], 2.28, P0["top"] - 0.02, 0.0, "door_street")
+    doors2(m, back, 0.35 + w / 2, w, P0["z"], 2.28, P0["top"], 0.0, "door_street")
     if m.lod == 0:
         m.cyl((-32.3, -19.6, 2.88), (-32.3, -19.6, 2.76), 0.17, "lamp", n=14, caps=True)
 
@@ -800,10 +800,9 @@ def terrace(m):
     """Round part between the lobby and the annex with a roof garden on it. LIDAR outline and heights."""
     from kit import offset_path
     m.tag = "terrace"
-    P = TERR
+    P = TERR[::-1]                                      # outside on the right, as WF and offset_path expect
     out = offset_path(P, 0.42, closed=False)
     top = [4.42 if p[0] < 19.0 else (4.95 if p[0] < 24.0 else 5.4) for p in P]
-    top[-2] = top[-1] = 5.4
     batter = [0.0 if p[0] < 20 else (0.5 if p[0] < 24 else 1.0) for p in P]
     outw = lambda i, j: add(WF(P[j], P[j + 1]).n3(), (0, 0, 0))                # noqa: E731
     at = lambda i, z: (P[i][0] + (out[i][0] - P[i][0]) * batter[i] * (1 - z / 5.4), P[i][1] + (out[i][1] - P[i][1]) * batter[i] * (1 - z / 5.4), z)          # noqa: E731
@@ -829,7 +828,7 @@ def terrace(m):
         m.poly([(*inn[i], 4.1), (*inn[i + 1], 4.1), (*inn[i + 1], top[i + 1]), (*inn[i], top[i])], "stucco", mul(nn, -1))
     # deck, planted roof, high wall between the roof and the outer slope
     deck = [q for q in inn if q[0] < 19.2]
-    m.poly([(9.5, 13.0, 4.2)] + [(19.2, 13.0, 4.2), (19.2, 30.62, 4.2)] + [(u, v, 4.2) for u, v in deck[::-1]] + [(9.5, 25.6, 4.2)], "roof", (0, 0, 1))
+    m.poly([(9.5, 13.0, 4.2)] + [(19.2, 13.0, 4.2), (19.2, 30.62, 4.2)] + [(u, v, 4.2) for u, v in deck] + [(9.5, 25.6, 4.2)], "roof", (0, 0, 1))
     m.box(19.2, 19.75, 13.0, 30.5, 4.1, 4.62, "white", skip="BS")
     vb, vt, per, h = m.strips["green"]
     g = [(19.75, 13.4), (24.25, 13.4), (24.25, 30.1), (22.0, 30.42), (19.75, 30.55)]

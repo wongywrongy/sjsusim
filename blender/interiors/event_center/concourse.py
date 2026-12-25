@@ -114,7 +114,7 @@ def long_wall(H):
         turn(m, [P(w0, s0), P(w1, s0), P(w1, F.S_BACK), P(w0, F.S_BACK)], (0, 0, -1), DECK)
         for i in range(int((w1 - w0) / 3.1)):
             u = w0 + 1.55 + 3.1 * i
-            H.light("down", (u, v + 0.75, SOFFIT - 0.12), 4200, 3600)
+            H.light("down", (u, v + 0.75, SOFFIT - 0.12), 7500, 3600)
         for u in F.TRUSSES:                                 # blue struts behind the pylons
             if w0 < u < w1 and F.OPEN[0] - 1 < u < F.OPEN[1] + 1:
                 m.bar((u, s0 + 0.2, 9.6), (u, F.S_BACK - 1.1, 12.9), 0.30, 0.35, BLUE, caps=False)
@@ -234,7 +234,7 @@ def floors(H):
         w = 0.58 if u > -24.0 or v < -12 else 0.45
         m.box(u - w - 0.03, v - 0.33, CEIL - 0.02, u + w + 0.03, v + 0.33, CEIL, ("satin", "#f0eee6"), skip="T")
         m.flat(rect(u - w, v - 0.29, u + w, v + 0.29), CEIL - 0.024, "lamp_soft", up=False)
-        H.light("panel", (u, v, CEIL - 0.08), 3300, 3500)
+        H.light("panel", (u, v, CEIL - 0.08), 4600, 3500)
     # rooms
     H.room("@.entry", "lobby", [(F.S_U0 - 0.2, -33.72), *o[6:23], (W_INNER, -12.4), (W_INNER, F.W_V - F.WALL_T), F.STAND[0], F.STAND[1], (F.S_U0 - 0.2, INNER)], UP, CEIL, name="Concourse entrance")
     H.room("@.foyer", "corridor", [(W_INNER, -12.4), *o[22:], (W_INNER, F.AXIS)], UP, CEIL, name="West foyer")
@@ -251,7 +251,7 @@ def floors(H):
     for u, v in ((50.6, -31.8), (53.4, -31.8), (50.6, -29.0), (53.0, -26.4), (55.6, -26.0), (51.0, -23.6), (54.0, -23.2)):
         m.box(u - 0.61, v - 0.33, CEIL - 0.12, u + 0.61, v + 0.33, CEIL - 0.1, ("satin", "#f0eee6"), skip="T")
         m.flat(rect(u - 0.58, v - 0.29, u + 0.58, v + 0.29), CEIL - 0.124, "lamp_soft", up=False)
-        H.light("panel", (u, v, CEIL - 0.18), 3300, 3500)
+        H.light("panel", (u, v, CEIL - 0.18), 4600, 3500)
     H.room("@.arm.e", "corridor", [(F.CUT, -33.72), (54.9, -33.72), *e[4:0:-1], (49.25, -20.6), (49.25, F.S_BACK), (F.CUT, F.S_BACK)], UP, 12.4, name="Concourse")
 
 

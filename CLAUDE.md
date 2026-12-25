@@ -8,6 +8,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 **Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
 - Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
 - Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
+- **Know when to stop.** Done is when a student would recognize it and nothing is visibly broken at eye height. At most two rounds of in-game pictures per building or room. Don't chase errors under 10 cm, identical bytes, seams you only see at 1 m, or faults in another track: send its owner one message and go on. Don't sit and wait for a picture if you can hand over without it.
 - Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to three jobs share it.
 
 ## Shared rules (lead-owned; ask the lead to change them)
@@ -22,7 +23,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 - **Git.** Only the lead runs git. Don't commit, stash, checkout or reset.
 - **npm.** Add packages only with `node tools/lock-run.mjs npm -- npm install <pkg>`.
 - **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to three jobs run on the RTX 4090 at once while 4.5 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
-  `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the OptiX device named "NVIDIA GeForce RTX 4090". Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
+  `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the card named in `SJSU_GPU_NAME`, by default the RTX 4090 (`tools/blender.mjs` sets it on the second machine). Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
 - **Performance.** Never judge frame rate on the 4090. The target is a MacBook Air at 1080p medium and a recent phone. Report draw calls, triangles, texture memory and download bytes instead.
 - **Light baking.** Not until the lead marks a building `shapeFinal`. Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.
 - **Sources.**
@@ -40,7 +41,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
 | Track | Folders |
 |---|---|
-| Lead | `docs/BEFORE_LAUNCH.md`, `docs/DATA_ACCESS.md`, `shared/`, `CLAUDE.md`, `DECISIONS.md`, `CREDITS.md`, `tools/lock-run.mjs`, `tools/blender.mjs`, `data/overrides/` |
+| Lead | `docs/BEFORE_LAUNCH.md`, `docs/DATA_ACCESS.md`, `shared/`, `CLAUDE.md`, `DECISIONS.md`, `CREDITS.md`, `tools/lock-run.mjs`, `tools/blender.mjs`, `tools/atlas/`, `data/overrides/` |
 | Geodata | `pipeline/`, `data/` (not `raw/` edits, not `overrides/`), `public/data/`, `.venv/`, `credits/geodata.md` |
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
 | Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
@@ -88,15 +89,27 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 
 - **Memory is the bottleneck.** The PC has 31 GB and very little is free. One heavy process per agent at a time. Leave nothing running: no servers, browsers or Blender.
 - **Dev server:** http://127.0.0.1:5170 (game at `/`, labs at `/labs/<track>/`) is up only while a job needs it. Everything that runs under the `gpu` lock gets it automatically, `tools/shot.mjs` included. For a browser check without a lock: `node tools/with-server.mjs -- <command>`. Don't leave a server running.
-- **Blender on the CPU** (`node tools/blender.mjs script.py`) waits for a free slot. Use it for builds and for shape previews: Cycles CPU, about 960x540, few samples, denoised. Save the GPU lock for final looks.
+- **Blender runs on the second machine first** (next section), so this PC's memory stays free for browsers. Use the CPU for builds and for shape previews: Cycles CPU, about 960x540, few samples, denoised. Save the GPU lock for final looks.
 - **Screenshots:** take several views per page load where you can. Everyone shares one queue.
 - **Check scripts** should finish in about a minute. Split slow ones into independent parts and run those together if memory allows. Never skip a check to save time.
 - **Type errors:** many agents edit at once, so fix only errors in your own folders. Other tracks' errors are theirs.
+
+## Two machines for Blender
+
+The command stays `node tools/blender.mjs [--gpu] <script.py> [-- args]`. It sends each job to Atlas, a Linux machine with an NVIDIA GPU, reached over SSH. Browser screenshots stay on this PC.
+- **Where a job runs:** Atlas first, up to 6 CPU jobs and 3 GPU jobs at once, fewer when its other services are busy. After 3 minutes without a slot a job also lines up here. It runs here at once if Atlas is away, if the connection drops, or if it needs a file that may not leave this PC.
+- **Force one machine:** `--here` or `--atlas` before the script. Switch Atlas off for everyone: create the file `.tmp/atlas/off`. For one shell: `SJSU_REMOTE=off`.
+- **Inputs** travel by themselves when the script opens them. `refs/` and files in `.tmp/` with `ref` in the name are never sent, so scripts that read them run here.
+- **Outputs** come back only from the script's own folders: its folder under `blender/`, `public/{models,textures,data}/<its kind>/` and `.tmp/`. Anything else lands in `.tmp/atlas/held/` with a note. If a script fails, only its `.tmp/` files come back. `SJSU_HOLD=1` is a trial run: all results go to `.tmp/atlas/held/`.
+- **Write scripts that run on both:** build paths from `__file__` or `lib/paths.py`, use `/` and exact upper and lower case.
+- **Same result:** most files are identical to the byte. Some GLBs differ by one rounding step of their own compression grid.
+- **On Atlas everything lives in `~/code/sjsu-blender`** (`blender/`, `jobs/`, `cache/`). Never write outside it, never use sudo, never touch its other services. Deleting that one folder removes everything. The code is in `tools/atlas/`.
 
 ## Landmark models
 
 - `build.py` is parametric, starts from an empty scene, gives the same result every run, and writes `<name>.blend`, `<name>.glb` (under about 200k triangles and 6 MB) and `<name>_lod1.glb` (under about 15k triangles).
 - Read `docs/modeling/<name>.md`, then study several references yourself before modeling. Footprint and anchor come from the manifest, heights and roof shape from lidar (`data/derived/dsm_height.npy`, see `pipeline/README.md`). Footprint and heights should match within about 0.5 m; list anything estimated.
+- For roofs, ramps, stairs and paving look at the 2026 city photos (6 cm per pixel): `data/cache/city_aerial/campus/`, positions in its `index.json`. Tall buildings lean in them, so walls still come from footprint and lidar.
 - Use `blender/lib/` (start with `__init__.py`). It is still growing and belongs to the Tower Hall agent: don't edit it, put missing helpers in your own folder.
 - Materials are physically based, at real-world scale, with no visible tiling. Leave a clean second UV set for a later lightmap. No baking yet.
 - Done means a student knows it at a glance. Compare previews from at least four sides, plus the entrance at eye height, with the references, and keep fixing until that is true.
@@ -112,7 +125,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 | `npm run data` | Raw data to game files (`python pipeline/run.py`) |
 | `npm run typecheck` / `npm test` | TypeScript and unit tests |
 | `node tools/lock-run.mjs gpu -- <cmd>` | Run a command while holding the GPU lock |
-| `node tools/blender.mjs <script.py> [-- args]` | Blender 5.3 headless. Add `--gpu` to take the GPU lock |
+| `node tools/blender.mjs <script.py> [-- args]` | Blender 5.3 headless, on the second machine or here. Add `--gpu` for a GPU slot, `--here` or `--atlas` to force a machine. `--status` shows the second machine |
 | `node tools/shot.mjs <url> <out.png> [--size 1920x1080] [--wait ms]` | Screenshot on the 4090, under the GPU lock |
 
 ## Checks, every round

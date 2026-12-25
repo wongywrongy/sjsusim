@@ -153,8 +153,8 @@ class Kit(geo.Mesh):
             zs |= {round(h.z0, 5), round(h.z1, 5)}
         if top is not None:
             ss |= {round(b, 5) for b in top.breaks if s0 < b < s1}
-        ss = sorted(x for x in ss if s0 - 1e-6 <= x <= s1 + 1e-6)
-        zs = sorted(x for x in zs if z0 - 1e-6 <= x <= z1 + 1e-6)
+        ss = sorted(x for x in ss if s0 - 2e-5 <= x <= s1 + 2e-5)
+        zs = sorted(x for x in zs if z0 - 2e-5 <= x <= z1 + 2e-5)
         n = wf.n3()
         for i in range(len(ss) - 1):
             a, b = ss[i], ss[i + 1]
