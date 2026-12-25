@@ -41,6 +41,8 @@ export const loadWalk = (ctx: GameContext): Promise<WalkGraph> => json(ctx, 'dat
 export const loadPaths = (ctx: GameContext): Promise<PathFeature[]> => json(ctx, 'data/paths.json');
 
 export const loadPoints = (ctx: GameContext): Promise<{ id: string; kind: string; x: number; z: number }[]> => json(ctx, 'data/points.json');
+export const loadExits = (ctx: GameContext): Promise<{ name: string; side: string; width: number; x: number; z: number }[]> =>
+  json<{ exits?: { name: string; side: string; width: number; x: number; z: number }[] }>(ctx, 'data/backdrop/backdrop.json').then((b) => b.exits ?? []);
 export const loadAreas = (ctx: GameContext): Promise<AreaFeature[]> => json(ctx, 'data/areas.json');
 
 /** Wrap a load so `window.__ready` (and so every screenshot) waits for it. */

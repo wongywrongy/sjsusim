@@ -202,8 +202,9 @@ class StreamSystem implements GameSystem {
     this.syncTime(ctx);
     this.compiler = new Compiler(renderer, scene, camera);
     this.bank = new Bank(this.source, this.fader, renderer, this.compiler);
-    this.tiles = new TileLayer(this.bank, this.fader, new Passes(renderer), this.s);
-    this.objects = new ObjectLayer(this.fader, renderer, this.compiler, this.s);
+    const passes = new Passes(renderer);
+    this.tiles = new TileLayer(this.bank, this.fader, passes, this.s);
+    this.objects = new ObjectLayer(this.fader, renderer, this.compiler, this.s, passes);
     // The app's stats and the QA scripts look things up under these names.
     this.tiles.group.name = PLACEHOLDER.buildings;
     const modelsElsewhere = scene.getObjectByName('models') !== undefined;

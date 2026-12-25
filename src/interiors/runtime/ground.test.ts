@@ -68,3 +68,26 @@ it('takes whole triangles out of an outside model', () => {
   back();
   expect(area(mesh)).toBeCloseTo(400, 6);
 });
+
+it('cuts a doorway through a wall that is two large triangles', () => {
+  const wall = new Mesh(new PlaneGeometry(20, 10), new MeshBasicMaterial()); // upright, at z = 0
+  wall.position.set(0, 5, 0);
+  const front = (m: Mesh) => {
+    let sum = 0;
+    for (const o of [m, ...(m.children as Mesh[])]) {
+      const p = o.geometry.getAttribute('position');
+      const index = o.geometry.index;
+      const n = Math.min(index ? index.count : p.count, o.geometry.drawRange.count);
+      for (let k = 0; k < n; k += 3) {
+        const [a, b, c] = [0, 1, 2].map((q) => (index ? index.getX(k + q) : k + q)) as [number, number, number];
+        sum += ((p.getX(b) - p.getX(a)) * (p.getY(c) - p.getY(a)) - (p.getY(b) - p.getY(a)) * (p.getX(c) - p.getX(a))) / 2;
+      }
+    }
+    return sum;
+  };
+  const back = cutBoxes(wall, [], (x, z) => [x, -z], [[-1, -0.5, 0, 1, 0.5, 2.1]])!;
+  expect(front(wall)).toBeCloseTo(200 - 4.2, 3);
+  back();
+  expect(front(wall)).toBeCloseTo(200, 6);
+  expect(cutBoxes(wall, [], (x, z) => [x, -z], [[-1, 2, 0, 1, 3, 2.1]])).toBeNull();
+});

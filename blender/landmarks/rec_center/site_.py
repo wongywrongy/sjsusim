@@ -351,8 +351,65 @@ def furniture(m, rec, lap):
     m.block(40.6, 42.4, -22.6, -21.2, 0.1, 0.95, "conc", K.WHITEWALL, "B")               # planter
 
 
+def outside(m, fr, a0, a1, top, doors=(), vents=(), lamps=()):
+    """A wall of the north pool building that no photograph shows, in the manner of the south one: white plaster in bays between
+    joints, a dark foot, steel doors and louvres of a plant room, a metal cap. Estimated; nothing stands out more than 9 cm."""
+    white = K.WHITEWALL
+    if m.lod:
+        m.quad(fr, a0, a1, G, top, "conc", white)
+        for d0, d1 in doors:
+            m.quad(fr, d0, d1, 0.17, 2.5, "satin", K.SLATE, o=.02)
+        for d0, d1 in vents:
+            m.quad(fr, d0, d1, 2.75, 3.75, "satin", K.SLATE, o=.02)
+        m.quad(fr, a0, a1, G, 0.62, "conc", tone(white, .55), o=.015)
+        return
+    n = max(2, int(round((a1 - a0) / 3.28)))
+    bays = [a0 + (a1 - a0) * i / n for i in range(1, n)]
+    foot = [d for d in doors]
+    holes = [rect(d0, d1, 0.17, 2.5) for d0, d1 in doors] + [rect(d0, d1, 2.75, 3.75) for d0, d1 in vents]
+    m.wall(fr, rect(a0, a1, G, top), "conc", white, holes, dirt=0.62)
+    edge = a0
+    for d0, d1 in foot + [(a1, a1)]:                                                    # the foot, between the doors
+        m.bar(fr, edge, d0, G, 0.62, 0, .035, "conc", tone(white, .55), "KB")
+        edge = d1
+    clear = lambda a, z0, z1: not any(d0 - .05 < a < d1 + .05 for d0, d1 in (doors if z0 < 2.5 else ())) and not any(d0 - .05 < a < d1 + .05 and z1 > 2.75 for d0, d1 in vents)
+    for a in bays:                                                                      # joints: a dark line between two thin beads
+        for z0, z1 in ((0.62, 2.5), (2.5, 3.9), (3.9, top - .10)):
+            if clear(a, z0, z1):
+                m.quad(fr, a - .012, a + .012, z0, z1, "matte", tone(white, .30), o=.004)
+    edge = a0
+    for d0, d1 in list(vents) + [(a1, a1)]:
+        m.quad(fr, edge, d0, 2.615, 2.64, "matte", tone(white, .30), o=.004)
+        m.quad(fr, edge, d0, 3.90, 3.925, "matte", tone(white, .30), o=.004)
+        if d1 > d0:
+            m.quad(fr, d0, d1, 2.615, 2.64, "matte", tone(white, .30), o=.004)
+            m.quad(fr, d0, d1, 3.90, 3.925, "matte", tone(white, .30), o=.004)
+        edge = d1
+    m.bar(fr, a0, a1, top - .10, top + .012, 0, .07, "satin", K.UNIT, "K")
+    for d0, d1 in doors:                                                                # steel doors, set back
+        m.tunnel(fr, rect(d0, d1, 0.17, 2.5), 0.14, tone(white, .80))
+        m.quad(fr, d0, d1, 0.17, 2.5, "satin", K.SLATE, o=-.14)
+        k = 2 if d1 - d0 > 1.4 else 1
+        for i in range(k):
+            x0, x1 = d0 + (d1 - d0) * i / k + .05, d0 + (d1 - d0) * (i + 1) / k - .05
+            m.bar(fr, x0, x1, 0.19, 2.44, -.14, -.10, "satin", K.SLATE_D, "K")
+            x = x1 - .12 if i == 0 else x0 + .12
+            m.bar(fr, x - .015, x + .015, 1.0, 1.25, -.10, -.05, "metal", K.STEEL, "K")
+            for j in range(7):
+                m.bar(fr, x0 + .15, x1 - .15, 0.42 + .06 * j, 0.445 + .06 * j, -.10, -.085, "satin", K.SLATE, "KLR")
+    for d0, d1 in vents:                                                                # louvres of the pump room
+        m.tunnel(fr, rect(d0, d1, 2.75, 3.75), 0.12, tone(white, .80))
+        m.quad(fr, d0, d1, 2.75, 3.75, "matte", K.SLATE_D, o=-.12)
+        for i in range(10):
+            m.bar(fr, d0, d1, 2.79 + .096 * i, 2.835 + .096 * i, -.11, -.03, "satin", K.SLATE, "KLR")
+        m.quad(fr, (d0 + d1) / 2 - .03, (d0 + d1) / 2 + .03, 2.75, 3.75, "satin", K.SLATE, o=-.025)
+    for a in lamps:
+        m.bar(fr, a - .14, a + .14, 2.86, 3.02, 0, .09, "satin", K.POLE, "K")
+
+
 def service(m):
-    """w1078136777 at the south end of the 50 m pool (photo, lidar) and w1078136776 at its north end (lidar; walls not seen)."""
+    """w1078136777 at the south end of the 50 m pool (photo, lidar) and w1078136776 at its north end (lidar, roof in the city photo
+    of 2026; walls not seen)."""
     lod = m.lod
     white = K.WHITEWALL
     # ---- south building
@@ -397,8 +454,9 @@ def service(m):
         for i, o in enumerate(ops):
             m.tunnel(f, o, 0.12, tone(white, .85))
             m.quad(f, o[0][0], o[1][0], o[0][1], o[2][1], "paint", K.WHITE if i < 2 else K.SLATE, o=-0.12)
-    for fr, a, b in ((FN(v1), u0, u1), (FW(u0), v0, v1), (FE(u1), v0, v1)):
-        m.quad(fr, a, b, G, top, "conc", white)
+    outside(m, FN(v1), u0, u1, top, vents=[(73.7, 76.8), (80.25, 83.35), (90.1, 93.2)], lamps=(71.99, 88.4))      # no doors: a hedge runs along all of it (city photo, 2026)
+    outside(m, FW(u0), v0, v1, top)
+    outside(m, FE(u1), v0, v1, top)
     inner = m.coping([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], roof, top, 0.25, K.UNIT, "satin")
     m.flat(inner, roof, "conc", K.ROOF)
     m.block(P.E_WALL, 70.0, 32.0, 34.4, 5.30, 5.62, "satin", K.SLATE, "W")               # link roof

@@ -20,6 +20,8 @@ MATS = {
     "lens_red": ("#3a0f0d", 0.3, 0.0), "lens_yellow": ("#3a2a0a", 0.3, 0.0), "lens_green": ("#0b2c20", 0.3, 0.0),
     "post": ("#74787a", 0.6, 0.5), "signred": ("#a3161c", 0.5, 0.0), "signback": ("#9a9d9f", 0.5, 0.6),
     "hydrant": ("#c9a227", 0.55, 0.0), "hydrantcap": ("#d9d6c8", 0.55, 0.0), "blue": ("#1d4f8c", 0.5, 0.0),
+    "concrete": ("#a19d94", 0.9, 0.0), "orange": ("#c94f12", 0.55, 0.0), "reflex": ("#dcdcd6", 0.4, 0.0), "screen": ("#1f3329", 0.92, 0.0), "screen2": ("#1b2d24", 0.92, 0.0),
+    "wood": ("#7b6a57", 0.92, 0.0), "wood2": ("#6d5f50", 0.92, 0.0), "wood3": ("#85776a", 0.92, 0.0),
     "white": ("#d9dad6", 0.6, 0.0), "rubber": ("#1b1b1b", 0.9, 0.0), "button": ("#c9b24a", 0.5, 0.2),
 }
 
@@ -178,6 +180,90 @@ def build(far):
     p.tube([(0.04, 0.03), (0.04, 0.9), (0, 0.91)], 4 if far else 8, "white")
     if not far:
         p.tube([(0.11, 0.0), (0.09, 0.035), (0.04, 0.04)], 8, "rubber")
+
+    # ---- roadworks and fences at the end of the world ----
+    p = part("rail")  # concrete barrier, 3 m along X
+    prof = [(-0.30, 0.0), (-0.30, 0.08), (-0.13, 0.33), (-0.08, 0.81), (0.08, 0.81), (0.13, 0.33), (0.30, 0.08), (0.30, 0.0)]
+    for (y0, z0), (y1, z1) in zip(prof, prof[1:]):
+        p.face([(1.485, y0, z0), (1.485, y1, z1), (-1.485, y1, z1), (-1.485, y0, z0)][::-1], "concrete")
+    for x in (-1.485, 1.485):
+        q = [(x, y, z) for y, z in prof]
+        p.face(q[::-1] if x > 0 else q, "concrete")
+
+    p = part("drum")  # orange channelizing drum
+    rings = [(0.285, 0.05), (0.275, 0.20), (0.27, 0.34), (0.262, 0.48), (0.255, 0.62), (0.248, 0.76), (0.235, 0.92), (0.2, 0.96), (0, 0.97)]
+    for i, (a, b) in enumerate(zip(rings, rings[1:])):
+        p.tube([a, b], 6 if far else 14, "reflex" if i in (1, 3) else "orange")
+    if not far:
+        p.tube([(0.36, 0.0), (0.35, 0.05), (0.285, 0.055)], 14, "rubber")
+        p.box(-0.09, 0.09, -0.02, 0.02, 0.95, 1.03, "orange", "u")
+
+    p = part("barricade")  # three striped boards on two posts, 1.83 m wide
+    for z in (0.55, 0.95, 1.35):
+        if far:
+            for k in range(6):
+                x = -0.915 + k * 0.305
+                for y, w in ((-0.02, 1), (0.02, -1)):
+                    q = [(x, y, z), (x + 0.305, y, z), (x + 0.305, y, z + 0.2), (x, y, z + 0.2)]
+                    p.face(q[::w], "orange" if k % 2 else "reflex")
+            continue
+        p.box(-0.915, 0.915, -0.014, 0.014, z, z + 0.2, "reflex")
+        for k in range(-1, 6):
+            q = [(-0.915 + k * 0.305 + a, z + b) for a, b in ((0.1525, 0.0), (0.305, 0.0), (0.505, 0.2), (0.3525, 0.2))]
+            lo, hi = -0.914, 0.914
+            clip = []
+            for (ax, az), (bx, bz) in zip(q, q[1:] + q[:1]):
+                for e in (lo, hi):
+                    if (ax < e) != (bx < e):
+                        t = (e - ax) / (bx - ax)
+                        clip.append((t, (ax, az), (e, az + (bz - az) * t)))
+            pts = []
+            for i, (ax, az) in enumerate(q):
+                if lo <= ax <= hi:
+                    pts.append((ax, az))
+                for t, s, c in sorted(c for c in clip if c[1] == (ax, az)):
+                    pts.append(c)
+            if len(pts) > 2:
+                p.face([(x, -0.0155, zz) for x, zz in pts], "orange")
+                p.face([(x, 0.0155, zz) for x, zz in pts][::-1], "orange")
+    for x in (-0.68, 0.68):
+        p.box(x - 0.025, x + 0.025, 0.016, 0.06, 0.05, 1.6, "post")
+        p.box(x - 0.03, x + 0.03, -0.6, 0.66, 0.0, 0.05, "post", "u")
+        if not far:
+            p.box(x - 0.11, x + 0.11, 0.34, 0.6, 0.05, 0.16, "rubber", "u")
+
+    p = part("panel")  # 3 m of temporary fence with wind screen
+    h = 1.95
+    cols = 3 if far else 12
+    def sway(k, z):
+        x = k / cols
+        return 0.028 * math.sin(x * 9.4 + z * 2.1) * math.sin(math.pi * x) * (0.3 + z * 0.5) if not far else 0.0
+    zs = [0.10, h - 0.04] if far else [0.10, 0.7, 1.35, h - 0.04]
+    for k in range(cols):
+        for i, (z0, z1) in enumerate(zip(zs, zs[1:])):
+            xa, xb = -1.46 + 2.92 * k / cols, -1.46 + 2.92 * (k + 1) / cols
+            q = [(xa, sway(k, z0), z0), (xb, sway(k + 1, z0), z0), (xb, sway(k + 1, z1), z1), (xa, sway(k, z1), z1)]
+            p.face(q, "screen", True)
+            p.face([(a, b + 0.004, c) for a, b, c in q][::-1], "screen2", True)
+    for x in (-1.48, 1.48):
+        p.tube([(0.024, 0.0), (0.024, h + 0.03), (0, h + 0.04)], 4 if far else 7, "steel", at=(x, 0, 0))
+    p.tube([(0.02, -1.48), (0.02, 1.48)], 4 if far else 6, "steel", axis="x", at=(0, 0, h))
+    if not far:
+        p.tube([(0.02, -1.48), (0.02, 1.48)], 5, "steel", axis="x", at=(0, 0, 0.11))
+        p.box(-1.60, -1.36, -0.34, 0.34, 0.0, 0.1, "concrete", "u")
+
+    p = part("board")  # 2.4 m of a weathered board fence
+    if far:
+        for k in range(4):
+            p.box(-1.2 + 0.6 * k, -0.6 + 0.6 * k, -0.02, 0.02, 0.0, 1.83, ("wood", "wood2", "wood3", "wood")[k], "ulr")
+    else:
+        for k in range(16):
+            x = -1.2 + 0.15 * k
+            dz, dy = 0.012 * ((k * 7) % 5 - 2), 0.004 * ((k * 5) % 3 - 1)
+            p.box(x + 0.003, x + 0.147, -0.02 + dy, 0.0 + dy, 0.03, 1.8 + dz, ("wood", "wood2", "wood3", "wood", "wood2")[(k * 3) % 5], "u")
+        for z in (0.35, 1.45):
+            p.box(-1.2, 1.2, 0.004, 0.045, z, z + 0.09, "wood2")
+        p.box(-1.2, -1.11, 0.004, 0.095, 0.0, 1.9, "wood3", "u")
     return out
 
 
@@ -197,7 +283,7 @@ def main():
         x = 0.0
         for o in far:
             o.hide_render = True
-        spots = {"pole": 0, "arm": 0, "head": 1.3, "pedpole": 2.5, "walk": 2.5, "stop": 3.7, "signpost": 4.7, "hydrant": 5.5, "bus": 6.4, "flex": 7.2}
+        spots = {"pole": 0, "arm": 0, "head": 1.3, "pedpole": 2.5, "walk": 2.5, "stop": 3.7, "signpost": 4.7, "hydrant": 5.5, "bus": 6.4, "flex": 7.2, "rail": -2.2, "drum": -4.3, "barricade": -5.6, "panel": -8.4, "board": -11.3}
         for o in near:
             o.location.x = spots[o.name]
         bpy.data.objects["arm"].location.z = 5.9
@@ -206,6 +292,7 @@ def main():
         render.sky(40, 200)
         render.ground(200, "#8c8c88")
         render.still(paths.scratch("streets", "furniture_row.png"), render.camera("c", (3.9, -9.5, 1.7), (3.9, 0, 1.6), 38))
+        render.still(paths.scratch("streets", "roadworks_row.png"), render.camera("e", (-6.4, -8.5, 1.7), (-6.4, 0, 1.0), 26))
         render.still(paths.scratch("streets", "furniture_close.png"), render.camera("d", (3.4, -3.4, 1.7), (1.9, 0, 1.9), 32))
 
 

@@ -245,13 +245,14 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     const { data, frame } = b.space;
     const names = data.hideExterior ?? [];
     const cuts = data.cutExterior ?? [];
+    const open = data.openExterior ?? [];
     const grid = (x: number, z: number) => frame.grid(x, z);
     const own = new Set<Object3D>();
     for (const v of visuals.values()) v.group.traverse((o) => own.add(o));
     app.scene.traverse((o) => {
       if (isGround(o)) {
         if (!b.ground.has(o)) b.ground.set(o, cutGround(o, b.entry.outline));
-      } else if (cuts.length && (o as Mesh).isMesh && !own.has(o) && !b.ground.has(o)) b.ground.set(o, cutBoxes(o as Mesh, cuts, grid));
+      } else if (cuts.length + open.length && (o as Mesh).isMesh && !own.has(o) && !b.ground.has(o)) b.ground.set(o, cutBoxes(o as Mesh, cuts, grid, open));
       if (!o.visible || !o.name || o === b.visual!.group) return;
       if (names.some((n) => o.name.startsWith(n))) {
         o.visible = false;

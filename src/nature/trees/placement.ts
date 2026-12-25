@@ -7,6 +7,7 @@
  */
 import type { TreeRecord, XZ } from '../../../shared/types';
 import { hash2i, seedAt, unit } from '../util/hash';
+import type { Walks, Walls } from './around';
 import { KNOWN_TREES } from './known';
 
 export const KINDS = ['plane', 'elm', 'mulberry', 'oak', 'magnolia', 'crape', 'pistache', 'redwood', 'cedar', 'cypress', 'fan_palm', 'date_palm', 'clump_palm'] as const;
@@ -21,6 +22,8 @@ export interface VariantSize {
   base: number;
   /** How far the leaves reach past the wood that carries them: sideways, upwards. */
   reach: [number, number];
+  /** Its lowest leaves: height of the wood they hang on, and how far they reach below it (negative). */
+  low?: [number, number];
 }
 
 export interface PlacedTree {
@@ -37,6 +40,10 @@ export interface PlacedTree {
   radius: number;
   base: number;
   fit: Fit;
+  /** How far the crown leans away from a wall: x, z in meters at the middle of the crown. */
+  lean: [number, number];
+  /** Branches below this height are gone, as on conifers beside a walk. Meters, 0 = none. */
+  bare: number;
   /** Seeded color: brightness and warmth, -1..1. */
   shade: number;
   warmth: number;
@@ -79,7 +86,10 @@ const SHAPE: Record<Kind, { min: number; max: number }> = {
   fan_palm: { min: 0, max: 9 }, date_palm: { min: 0, max: 9 }, clump_palm: { min: 0, max: 9 },
 };
 /** Palm crowns do not grow with the tree: meters. */
-const PALM_RADIUS: Partial<Record<Kind, [number, number]>> = { fan_palm: [1.7, 2.6], date_palm: [3.4, 5], clump_palm: [1, 2.1] };
+const PALM_RADIUS: Partial<Record<Kind, [number, number]>> = { fan_palm: [1.6, 3.1], date_palm: [3.4, 5], clump_palm: [1, 2.1] };
+
+/** Conifers keep their lowest branches unless people walk there. */
+const CONIFER_CLEAR = 2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -99,6 +109,9 @@ export interface PlacementOptions {
   onCampus?: (x: number, z: number) => boolean;
   /** Drawn ground, if it differs from the records. */
   groundAt?: (x: number, z: number) => number;
+  /** Buildings, which crowns stay out of, and walks, which they stay above. Neither moves a trunk or changes its thickness. */
+  walls?: Walls;
+  walks?: Walks;
 }
 
 /** Records whose species is not named. */
@@ -203,12 +216,12 @@ export function fitTo(v: VariantSize, height: number, radius: number): Fit & { b
   const [side, top] = v.reach;
   if (PALMS.has(v.kind)) {
     // the crown keeps its shape, the trunk takes the height
-    const leaf = clamp(kr, 0.6, 1.5);
+    const leaf = clamp(kr, 0.6, 1.3);
     const trunk = Math.max(0.12, (height - top * leaf) / (v.height - top));
     const girth = clamp(kh ** 0.3, 0.7, 1.25);
     return { side: girth, trunk, crown: trunk, leaf, girth, base: Math.max(0, v.base * trunk) };
   }
-  const leaf = clamp(Math.sqrt(kh * kr), 0.7, 1.4);
+  const leaf = clamp(Math.sqrt(kh * kr), 0.86, 1.15); // leaves have one size, whatever the tree
   const share = v.base / v.height;
   // A wide crown reaches further down, a narrow one starts higher, both within reason.
   const deep = height - ((v.height - v.base) / v.radius) * radius;
@@ -226,6 +239,29 @@ export function fitTo(v: VariantSize, height: number, radius: number): Fit & { b
   };
 }
 
+/** Height of the lowest leaves of a stretched model. */
+export function lowestLeaf(v: VariantSize, f: Fit): number {
+  const [wood, below] = v.low ?? [v.base, 0];
+  return Math.min(wood, v.base) * f.trunk + Math.max(0, wood - v.base) * f.crown + below * f.leaf;
+}
+
+/** The same tree with its crown starting higher, so that the lowest leaves hang at least `clear` meters up, within reason. */
+export function raised<F extends Fit & { base: number }>(v: VariantSize, height: number, fit: F, clear: number): F {
+  if (PALMS.has(v.kind) || lowestLeaf(v, fit) >= clear) return fit;
+  const top = v.reach[1];
+  const woodTop = v.height - top;
+  const at = (base: number): F => ({ ...fit, base, trunk: base / v.base, crown: Math.max(0.1, (height - top * fit.leaf - base) / (woodTop - v.base)) });
+  let lo = fit.base;
+  let hi = Math.max(lo, 0.68 * height);
+  if (lowestLeaf(v, at(hi)) < clear) return at(hi);
+  for (let i = 0; i < 20; i++) {
+    const m = (lo + hi) / 2;
+    if (lowestLeaf(v, at(m)) < clear) lo = m;
+    else hi = m;
+  }
+  return at(hi);
+}
+
 /** How far a model has to be stretched for this tree; 0 = not at all. */
 function strain(v: VariantSize, height: number, radius: number): number {
   const a = Math.log(height / v.height);
@@ -240,6 +276,9 @@ export interface Placement {
   /** Records whose size was outside what the species can have, and trees stretched by more than half or to under 0.6. */
   adjusted: number;
   stretched: number;
+  /** Crowns moved or narrowed for a wall; records inside a building, which are not drawn. */
+  leaning: number;
+  inside: number;
 }
 
 export function placeTrees(records: readonly TreeRecord[], variants: readonly VariantSize[], options: PlacementOptions = {}): Placement {
@@ -260,7 +299,7 @@ export function placeTrees(records: readonly TreeRecord[], variants: readonly Va
   }
   const byKind = new Map<Kind, number[]>();
   variants.forEach((v, i) => byKind.set(v.kind, [...(byKind.get(v.kind) ?? []), i]));
-  const out: Placement = { trees: [], kinds: {}, adjusted: 0, stretched: 0 };
+  const out: Placement = { trees: [], kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 };
   records.forEach((r, i) => {
     if (!Number.isFinite(r.x) || !Number.isFinite(r.z) || !(r.height > 0.5)) return;
     let kind = r.species === 'palm_fan' || guess[i] === 'fan_palm' ? palmKind(r) : (KNOWN[r.species ?? '']?.[0] ?? guess[i] ?? 'elm');
@@ -278,13 +317,42 @@ export function placeTrees(records: readonly TreeRecord[], variants: readonly Va
       }
     }
     const v = variants[best]!;
-    const { base, ...fit } = fitTo(v, height, radius);
-    if (height / v.height > 1.5 || height / v.height < 0.6 || radius / v.radius > 1.5 || radius / v.radius < 0.6) out.stretched++;
     const g = options.groundAt?.(r.x, r.z);
+    const y = g !== undefined && Number.isFinite(g) ? g : r.y;
+    // From here on only the crown changes: which model stands here and how thick its trunk is stays as measured.
+    let sized = fitTo(v, height, radius);
+    const girth = sized.girth;
+    let wide = radius;
+    let lean: [number, number] = [0, 0];
+    let clear = options.walks?.clearance(r.x, r.z, radius) ?? 0;
+    // Conifers have branches to the ground on a lawn; beside a walk somebody has sawn off the lowest ones.
+    const conifer = v.kind === 'redwood' || v.kind === 'cedar' || v.kind === 'cypress';
+    const bare = conifer && v.kind !== 'cypress' && clear > CONIFER_CLEAR ? Math.min(clear, 0.4 * height) : 0;
+    if (conifer) clear = 0;
+    if (options.walls) {
+      const { walls } = options;
+      if (walls.distance(r.x, r.z, y + 2, 4) < -0.2) {
+        out.inside++;
+        return;
+      }
+      // Big trees hang over low roofs; next to a higher wall the crown moves aside, then narrows.
+      const roof = walls.roofUnder(r.x, r.z, radius * 1.1, y + 0.5 * height) - y + 0.4;
+      if (!PALMS.has(v.kind) && !conifer) clear = Math.max(clear, roof);
+      const from = PALMS.has(v.kind) ? sized.base : Math.min(0.5 * height, Math.max(lowestLeaf(v, sized), clear, bare));
+      const room = walls.room(r.x, r.z, radius, y + from, Math.min(2.5, 0.45 * radius));
+      if (room.radius < radius || room.lean[0] !== 0 || room.lean[1] !== 0) {
+        out.leaning++;
+        lean = room.lean;
+        wide = Math.max(room.radius, 0.35);
+        sized = { ...fitTo(v, height, wide), girth };
+      }
+    }
+    const { base, ...fit } = clear > 0 ? raised(v, height, sized, clear) : sized;
+    if (height / v.height > 1.5 || height / v.height < 0.6 || radius / v.radius > 1.5 || radius / v.radius < 0.6) out.stretched++;
     out.trees.push({
-      record: i, variant: best, x: r.x, y: g !== undefined && Number.isFinite(g) ? g : r.y, z: r.z,
+      record: i, variant: best, x: r.x, y, z: r.z,
       yaw: unit(seedAt(r.x, r.z, 1)) * Math.PI * 2,
-      height, radius, base, fit,
+      height, radius: wide, base, fit, lean, bare,
       shade: unit(seedAt(r.x, r.z, 2)) * 2 - 1,
       warmth: unit(seedAt(r.x, r.z, 3)) * 2 - 1,
       phase: unit(seedAt(r.x, r.z, 4)),

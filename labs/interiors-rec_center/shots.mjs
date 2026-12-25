@@ -1,8 +1,8 @@
 // Pictures of the lab page's named places, several from one page load, with the numbers of each.
 //   node labs/interiors-rec_center/shots.mjs [--walk] [--size 1280x720] [--url "?light=stand-in"] lobby gym@21 ...
-// --walk: first runs through the building with the W key, in by the main doors and out by the gym's, nothing loaded beforehand.
-// --game: the main game at / instead of the lab: walks in from the paseo to the lobby, the fitness floor, the climbing hall and the gym and out
-//         again, with a picture (game_<n>_<room>.png) at each stop. Places are left out.
+// --walk: first runs through the building with the W key, along `visit` in route.json, nothing loaded beforehand.
+// --game: the main game at / instead of the lab: at medium (--quality): walks in from the paseo through every stop of `visit` in
+//         route.json and out again, with a picture (game_<n>_<room>.png) at each stop. Places are left out.
 // place@hour. Pictures go to .tmp/interior_rec_center/<place>_<hour>.png. Waits for the lock of the chip it draws on.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ try {
   context.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   page.on('pageerror', (e) => { errors++; console.log('[page error]', e.message); });
   const t = Date.now();
-  await page.goto(o.game ? 'http://127.0.0.1:5170/?pos=254,62&look=150,0&time=13' : `http://127.0.0.1:5170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });
+  await page.goto(o.game ? `http://127.0.0.1:5170/?pos=254,62&look=150,0&time=13&quality=${o.quality ?? 'medium'}` : `http://127.0.0.1:5170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240_000 });
   console.log(`ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   if (o.walk) {

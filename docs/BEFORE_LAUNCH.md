@@ -10,3 +10,4 @@ Nothing here blocks building. One line each: what, where it is used, what is ope
 - **Sound:** nobody has listened to it yet.
 - **MacBook Air, phone, Safari:** not tested on real devices.
 - **Name:** "unofficial student project" has to stay visible.
+- **City of San José layers (CC BY) and Overture building outlines (ODbL, with Esri CC BY 4.0 and Microsoft)** need their credit lines in the game; exact wording in `credits/city-layers.md`.

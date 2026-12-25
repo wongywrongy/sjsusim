@@ -12,7 +12,7 @@
  *   ?ui=0               hide the start overlay and the debug readout (credits stay). This is also what automation
  *                       gets by default (navigator.webdriver, i.e. tools/shot.mjs); ?ui=1 forces the overlay on there.
  *   ?debug=1            show position, heading and render counts; F toggles flight, P prints a view URL
- *   ?without=light,trees   leave parts of the game out: light, nature, stream, trees, backdrop (the slot names in
+ *   ?without=light,trees   leave parts of the game out: light, nature, stream, trees, people, game (the slot names in
  *                       systems.ts). A part with a stand-in runs that instead; the others are simply not there.
  */
 import type { QualityLevel } from '../../shared/types';

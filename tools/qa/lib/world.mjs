@@ -49,6 +49,26 @@ export async function loadWorld(pub = join(root, 'public')) {
   return { pub, world, manifest, dropped: [...dropped, ...checked.dropped, ...structures.dropped], missing, heightfield, paths: opt('paths.json'), areas: opt('areas.json'), points: opt('points.json'), trees: opt('trees.json'), props, structures: structures.file.structures, plants, bodyAt, levelsAt, app, collision, sim, state, extrude, placements, storeys };
 }
 
+/**
+ * The running game's collision world as plain data, and back: `dumpCollision` runs in the page, `restoreCollision` here.
+ * Everything a system added while the game started is in it: cars, masts, furniture, railings, decks.
+ */
+export const dumpCollision = () => {
+  const dump = (c) => ({
+    cell: c.cell, solids: c.solids.map((s) => ({ id: s.id, rings: s.rings, range: s.range })),
+    walls: Array.from({ length: c.seg.length / 4 }, (_, i) => i).filter((i) => c.segSolid[i] === -1).map((i) => [...c.seg.slice(i * 4, i * 4 + 4), c.segRange[i]]),
+    groups: Object.fromEntries([...c.groups].map(([name, g]) => [name, dump(g)])),
+  });
+  return dump(window.__game.ctx.world.collision);
+};
+export function restoreCollision(CollisionWorld, dump) {
+  const c = new CollisionWorld(dump.cell);
+  for (const s of dump.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) }, s.range);
+  for (const [ax, az, bx, bz, range] of dump.walls) c.addWall([ax, az], [bx, bz], range);
+  for (const [name, g] of Object.entries(dump.groups)) c.groups.set(name, restoreCollision(CollisionWorld, g));
+  return c;
+}
+
 // ---------- plane geometry ----------
 
 export const bearing = (dx, dz) => (Math.atan2(dx, -dz) * 180) / Math.PI; // compass degrees: 0 north, 90 east

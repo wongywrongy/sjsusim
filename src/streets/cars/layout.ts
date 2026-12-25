@@ -53,6 +53,8 @@ export interface CarInput {
   hydrants: XZ[];
   busStops: XZ[];
   meters: XZ[];
+  /** The fences that close the world. */
+  closed?: XZ[][];
   /** Painted curbs: color and line. */
   curbPaint: [string, XZ[]][];
   garages: GarageSpots;
@@ -124,6 +126,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
   const point = (p: XZ[]): Near => new Near(p.map((q) => [q]));
   const corners = point(roads.junctions.filter((j) => j.control !== 'none').map((j): XZ => [j.x, j.z]));
   const [wet, stops, meters] = [point(input.hydrants), point(input.busStops), point(input.meters)];
+  const fence = new Near(input.closed ?? []);
   const paint = new Map<string, Near>();
   for (const c of new Set(input.curbPaint.map((p) => p[0]))) paint.set(c, new Near(input.curbPaint.filter((p) => p[0] === c).map((p) => p[1])));
 
@@ -237,6 +240,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
     }
     const ends = [0.5, 0, -0.5].map((u): XZ => [place.x + Math.sin(place.yaw) * L * u, place.z + Math.cos(place.yaw) * L * u]);
     const min = (n: Near, max = 12): number => Math.min(...ends.map((e) => n.within(e[0], e[1], max)));
+    if (min(fence) < 6.5) { no('closed street'); continue; }
     if (min(crossings) < (p.kind === 'curb' ? 3.6 : 2.3)) { no('crossing'); continue; }
     if (p.kind === 'curb') {
       if (min(corners) < 10.5) { no('corner'); continue; }

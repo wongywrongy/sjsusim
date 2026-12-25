@@ -13,7 +13,7 @@
 // --plant: break the world in three places (a building without walls, a patch of ground that is too low, a wall that is
 //          on no map) and expect all three to be found.
 import { join } from 'node:path';
-import { bearing, distToLine, inFootprint, inPolygon, loadWorld, outlineJudge, pathLength, readJson } from './lib/world.mjs';
+import { bearing, distToLine, inFootprint, inPolygon, loadWorld, outlineJudge, pathLength, readJson, restoreCollision } from './lib/world.mjs';
 import { drawMap } from './lib/map.mjs';
 import { partArgs, startPart } from './lib/part.mjs';
 import { reachable } from './lib/reach.mjs';
@@ -26,12 +26,7 @@ const { stepPlayer, placeOnGround } = data.sim;
 const { PLAYER, createPlayerState } = data.state;
 const { CollisionWorld, EPS } = data.collision;
 if (o.walls) {
-  const dump = readJson(o.walls);
-  const c = new CollisionWorld(dump.cell);
-  for (const s of dump.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) }, s.range);
-  c.groups = world.collision.groups; // railings, from structures.json
-  for (const w of dump.extraWalls) c.addWall([w[0], w[1]], [w[2], w[3]]);
-  world.collision = c;
+  world.collision = restoreCollision(CollisionWorld, readJson(o.walls));
 }
 const planted = [];
 if (o.plant) {
@@ -220,9 +215,14 @@ const label = (p) => `${p.name ? `"${p.name}" ` : ''}${p.kind} ${p.id}`;
 
 const nodes = new Map();
 const key = (q) => `${q[0].toFixed(2)},${q[1].toFixed(2)}`;
-const clearSegment = (a, b) => {
-  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
-  for (let i = 0; i <= n; i++) if (!isFree(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false;
+const clearSegment = (a, b) => { // a trunk or a post on the line is walked around; a building or a wall is not
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const n = Math.max(1, Math.ceil(len / 0.25));
+  let run = 0;
+  for (let i = 0; i <= n; i++) {
+    run = isFree(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n) ? 0 : run + len / n;
+    if (run > 2.2) return false;
+  }
   return true;
 };
 for (const p of data.paths) {

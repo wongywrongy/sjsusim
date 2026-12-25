@@ -11,10 +11,11 @@
  *   assets.ts      loading
  */
 import { Frustum, Group, Matrix4, type OrthographicCamera, Vector3 } from 'three';
-import type { AreaFeature, GameContext, GameSystem, QualityLevel, TreeRecord, XZ } from '../../../shared/types';
+import type { AreaFeature, GameContext, GameSystem, Manifest, PathFeature, QualityLevel, TreeRecord, XZ } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
 import { currentGround, whenGround } from '../ground/current';
 import { advanceWind, releaseWind } from '../wind';
+import { Walks, Walls } from './around';
 import { LoadQueue, loadModel, MODELS, PictureLoader, PictureStack, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
 import { Batch, cardShape, treeTexels, variantTexels } from './batches';
 import { readPlanes, sunFinder } from './frame';
@@ -26,20 +27,22 @@ export { KINDS, type Kind, type PlacedTree, type VariantSize } from './placement
 export type { TreeVariant } from './assets';
 
 interface QualityPlan extends LevelSettings {
-  /** Endings of the picture files to load: color of leaves and bark, their light data, distant trees. */
-  files: [color: '' | '_512' | '_256', data: '' | '_256', far: '' | '_512'];
+  /** Endings of the picture files to load: color of leaves and bark, their light data, distant trees, their light data. */
+  files: [color: '' | '_1024' | '_256', data: '' | '_512' | '_256', far: '' | '_1024' | '_512', farData: '' | '_512' | '_256'];
+  /** Which of the three models are the near and the middle one: 0 close, 1 near, 2 middle. */
+  models: [near: 0 | 1, mid: 1 | 2];
   /** Near models kept in memory. */
   keep: number;
 }
 
 /**
- * Limits per picture. Medium: 300,000 triangles for all trees with their shadows, 30 MB of textures, 70 draws, set by
- * the lead. The numbers here leave room for shadows (4 triangles per tree and cascade).
+ * Limits per picture. Medium: 285,000 triangles for all trees. High is for strong graphics cards: the richest models
+ * near the eye, and the near models of medium in the middle distance.
  */
 export const PLANS: Record<QualityLevel, QualityPlan> = {
-  low: { triangles: 62_000, near: 0, mid: 5, midRange: [16, 70], reach: 1500, files: ['_256', '_256', '_512'], keep: 0 },
-  medium: { triangles: 285_000, near: 36, mid: 11, midRange: [45, 200], reach: 3000, files: ['_512', '', ''], keep: 12 },
-  high: { triangles: 850_000, near: 60, mid: 14, midRange: [70, 300], reach: 4000, files: ['', '', ''], keep: 30 },
+  low: { triangles: 62_000, near: 0, mid: 5, midRange: [16, 70], reach: 1500, files: ['_256', '_256', '_512', '_256'], models: [1, 2], keep: 0 },
+  medium: { triangles: 280_000, near: 34, mid: 11, midRange: [45, 200], reach: 3000, files: ['_1024', '_512', '_1024', '_512'], models: [1, 2], keep: 14 },
+  high: { triangles: 2_200_000, near: 48, mid: 11, midRange: [70, 220], reach: 4000, files: ['', '', '', ''], models: [0, 1], keep: 40 },
 };
 
 export interface TreeOptions {
@@ -55,6 +58,9 @@ export interface TreeStats {
   /** Records whose size was brought into the range of their species; trees stretched far from their model. */
   adjusted: number;
   stretched: number;
+  /** Crowns moved or narrowed for a wall, and records inside a building, which are not drawn. */
+  leaning: number;
+  inside: number;
   /** The last picture, shadows included. */
   draws: number;
   triangles: number;
@@ -99,14 +105,14 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
   const root = new Group();
   root.name = 'trees';
   const uniforms: TreeUniforms = {
-    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
+    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uShadeFrom: { value: 0 }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
   };
   let forced: number | null = null;
   let gone = false;
   let run: ((dt: number, ctx: GameContext) => void) | null = null;
   const cleanup: (() => void)[] = [];
   const stats: TreeStats = {
-    trees: 0, kinds: {}, adjusted: 0, stretched: 0, draws: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0, peakDraws: 0, peakTriangles: 0, near: 0, mid: 0, far: 0, scale: 1, textureMB: 0, geometryMB: 0, downloadMB: 0,
+    trees: 0, kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0, draws: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0, peakDraws: 0, peakTriangles: 0, near: 0, mid: 0, far: 0, scale: 1, textureMB: 0, geometryMB: 0, downloadMB: 0,
   };
 
   async function start(app: AppContext): Promise<void> {
@@ -117,7 +123,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       return;
     }
     const manifest = await assets.json<TreeManifest>(`${MODELS}trees.json`);
-    const { trees, ...found } = options.place ? { trees: options.place(manifest.variants, app), kinds: {}, adjusted: 0, stretched: 0 } : await mapped(app, manifest.variants);
+    const { trees, ...found } = options.place ? { trees: options.place(manifest.variants, app), kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 } : await mapped(app, manifest.variants);
     if (gone || trees.length === 0) return;
     Object.assign(stats, found, { trees: trees.length });
 
@@ -127,7 +133,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     const variant = Uint16Array.from(trees, (t) => t.variant);
     const picker = new LevelPicker(
       { count, x: pull((t) => t.x), y: pull((t) => t.y), z: pull((t) => t.z), height: pull((t) => t.height), radius: pull((t) => t.radius), base: pull((t) => t.base), variant },
-      manifest.variants.map((v) => ({ near: v.triangles[0], mid: v.triangles[1] })),
+      manifest.variants.map((v) => ({ near: v.triangles[plan.models[0]], mid: v.triangles[plan.models[1]] })),
       4,
       plan,
     );
@@ -221,7 +227,9 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       data: new PictureStack(layers, { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
       far: new PictureStack(manifest.far.pages, { color: true, repeat: false, anisotropy: 1, name: 'far' }),
       farVis: new PictureStack(manifest.far.pages, { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
+      shade: new PictureStack(manifest.far.pages - manifest.far.levelPages, { color: true, repeat: false, anisotropy: 1, name: 'shade' }),
     };
+    uniforms.uShadeFrom.value = manifest.far.levelPages;
     cleanup.push(() => {
       for (const s of Object.values(stacks)) s.dispose();
     });
@@ -239,7 +247,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       const m = models[level]![v]!;
       m.state = 'loading';
       m.idle = 0;
-      const file = `${MODELS}${manifest.variants[v]!.name}${level === MID ? '_lod1' : ''}.glb`;
+      const file = `${MODELS}${manifest.variants[v]!.name}${['', '_near', '_lod1'][plan.models[level === NEAR ? 0 : 1]]}.glb`;
       return queue
         .add(urgency, () => loadModel(assets, renderer, file))
         .then(({ geometry, bytes, download }) => {
@@ -260,11 +268,13 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
 
     // 1. Pictures of distant trees: with those, every tree is there at once.
     const first: Promise<void>[] = [];
-    for (let p = 0; p < manifest.far.pages; p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis`, stacks.farVis, p));
+    for (let p = 0; p < manifest.far.pages; p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
+    for (let p = manifest.far.levelPages; p < manifest.far.pages; p++) first.push(picture(0.6, `far_${p}${plan.files[2] === '_512' ? '_1024' : ''}`, stacks.shade, p - manifest.far.levelPages));
     let farReady = false;
     const step1 = Promise.all(first).then(() => {
       uniforms.uFar.value = stacks.far.texture;
       uniforms.uFarVis.value = stacks.farVis.texture;
+      uniforms.uShade.value = stacks.shade.texture;
       farReady = true;
     });
     // 2. Leaves and bark, then the middle models of whatever stands closest. The elm and oak leaves are always needed:
@@ -431,18 +441,21 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
 
 /** The mapped trees, on the drawn ground. */
 async function mapped(app: AppContext, variants: readonly TreeVariant[]): Promise<Placement> {
-  const none: Placement = { trees: [], kinds: {}, adjusted: 0, stretched: 0 };
+  const none: Placement = { trees: [], kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 };
   if (!app.assets.has('data/trees.json')) {
     console.warn('[trees] public/data/trees.json is missing: no trees.');
     return none;
   }
-  const [file, areas] = await Promise.all([
+  const maybe = <T>(path: string) => (app.assets.has(path) ? app.assets.json<T>(path).catch(() => null) : Promise.resolve(null));
+  const [file, areas, paths, town] = await Promise.all([
     app.assets.json<TreeRecord[]>('data/trees.json'),
-    app.assets.has('data/areas.json') ? app.assets.json<AreaFeature[]>('data/areas.json').catch(() => null) : null,
+    maybe<AreaFeature[]>('data/areas.json'),
+    maybe<PathFeature[]>('data/paths.json'),
+    maybe<Manifest>('data/manifest.json'),
   ]);
   const records = Array.isArray(file) ? file : [];
   const ring: readonly XZ[] | undefined = areas?.find((a) => a.kind === 'campus')?.polygon.outer;
-  return placeTrees(records, variants, { groundAt: (x, z) => footing(app, x, z), ...(ring && { onCampus: (x: number, z: number) => insideRing(ring, x, z) }) });
+  return placeTrees(records, variants, { walls: new Walls(town?.buildings ?? []), walks: new Walks(areas ?? [], paths ?? []), groundAt: (x, z) => footing(app, x, z), ...(ring && { onCampus: (x: number, z: number) => insideRing(ring, x, z) }) });
 }
 
 /** Height of the drawn ground at a trunk; on a slope, of its lower side. */

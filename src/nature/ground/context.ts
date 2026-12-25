@@ -42,7 +42,7 @@ export const CONTEXT_PLANES: ContextPlane[] = [
 /** The entry in ground.json. Optional there: a ground without it looks as it did before the map existed. */
 export interface ContextIndex {
   file: string;
-  /** Bytes of the file (raw deflate) and of what it inflates to. */
+  /** Bytes of the file (raw deflate) and of what it inflates to: width * height * 4, the texture's pixels. */
   bytes: number;
   raw: number;
   width: number;
@@ -65,43 +65,10 @@ export function contextGrid(b: { minX: number; minZ: number; maxX: number; maxZ:
   return { width: Math.ceil((b.maxX - b.minX) / step), height: Math.ceil((b.maxZ - b.minZ) / step), x0: b.minX, z0: b.minZ, step };
 }
 
-/** Planes one after the other, each byte as the difference to its left neighbour: smooth fields deflate to little. */
-export function packContext(planes: readonly Uint8Array[], g: ContextGrid): Uint8Array {
-  const n = g.width * g.height;
-  const out = new Uint8Array(n * planes.length);
-  planes.forEach((p, k) => {
-    if (p.length !== n) throw new Error(`context plane ${k} has ${p.length} bytes, expected ${n}`);
-    const at = k * n;
-    for (let j = 0; j < g.height; j++) {
-      let prev = 0;
-      for (let i = 0; i < g.width; i++) {
-        const v = p[j * g.width + i]!;
-        out[at + j * g.width + i] = (v - prev) & 255;
-        prev = v;
-      }
-    }
-  });
-  return out;
-}
-
-export function unpackContext(raw: Uint8Array, index: Pick<ContextIndex, 'width' | 'height' | 'planes'>): Uint8Array[] {
-  const n = index.width * index.height;
-  if (raw.length !== n * index.planes.length) throw new Error(`context map holds ${raw.length} bytes, expected ${n * index.planes.length}`);
-  return index.planes.map((_, k) => {
-    const out = new Uint8Array(n);
-    const at = k * n;
-    for (let j = 0; j < index.height; j++) {
-      let prev = 0;
-      for (let i = 0; i < index.width; i++) {
-        prev = (prev + raw[at + j * index.width + i]!) & 255;
-        out[j * index.width + i] = prev;
-      }
-    }
-    return out;
-  });
-}
-
-/** Texture pixels, RGBA: the first three planes in r, g, b. Row 0 is the north edge (smallest z). */
+/**
+ * The file's content before deflate, and the texture as it is uploaded: RGBA pixels, the first three planes
+ * in r, g, b. Row 0 is the north edge (smallest z). Stored ready to use, so the game only inflates it.
+ */
 export function contextPixels(planes: readonly Uint8Array[], index: Pick<ContextIndex, 'width' | 'height'>): Uint8Array {
   const n = index.width * index.height;
   const out = new Uint8Array(n * 4).fill(255);

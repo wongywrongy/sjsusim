@@ -113,7 +113,12 @@ const FRAG_ALBEDO = /* glsl */ `
 	vec3 fkAlb = vFkColor.rgb;
 	float fkAoIn = vFkColor.a;
 	// tone variation: blotches a few meters across, and finer mottling
-	float fkMacro = fkNoise( vFkUv * 0.13 + 17.0 ) * 0.6 + fkNoise( vFkUv * 0.61 ) * 0.4;
+	#ifdef SF_ON
+		// the shared detail layer (src/surfaces) brings its own blotches, streaks and dirt at the foot
+		float fkMacro = 0.5;
+	#else
+		float fkMacro = fkNoise( vFkUv * 0.13 + 17.0 ) * 0.6 + fkNoise( vFkUv * 0.61 ) * 0.4;
+	#endif
 
 	#if defined( FK_TEXTURED )
 		vec3 fkTex = texture2D( map, vMapUv ).rgb;
@@ -168,7 +173,11 @@ const FRAG_ALBEDO = /* glsl */ `
 	#if !defined( FK_GLASS ) && !defined( FK_VOID ) && !defined( FK_PAINT )
 		// grime gathers where the occlusion is: wall bases, under eaves and sills, inside corners
 		float fkStreak = fkNoise( vec2( vFkUv.x * 2.3, vFkUv.y * 0.2 ) );
-		fkAlb *= 1.0 - ( 1.0 - fkAoIn ) * ( 0.25 + 0.3 * fkStreak );
+		#ifdef SF_ON
+			fkAlb *= 1.0 - ( 1.0 - fkAoIn ) * ( 0.08 + 0.3 * fkStreak );
+		#else
+			fkAlb *= 1.0 - ( 1.0 - fkAoIn ) * ( 0.25 + 0.3 * fkStreak );
+		#endif
 	#endif
 	diffuseColor.rgb = fkAlb;
 }

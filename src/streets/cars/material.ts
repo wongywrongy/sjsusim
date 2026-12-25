@@ -15,7 +15,7 @@ const SLOTS: [name: string, r: number, g: number, b: number, rough: number, meta
   ['rim', 0.42, 0.43, 0.44, 0.3, 0.85],
   ['chrome', 0.74, 0.75, 0.76, 0.12, 1],
   ['glass', 0.008, 0.0105, 0.011, 0.03, 0],
-  ['lens', 0.4, 0.42, 0.44, 0.05, 0.2],
+  ['lens', 0.26, 0.275, 0.29, 0.06, 0.45],
   ['tail', 0.24, 0.006, 0.008, 0.07, 0],
   ['amber', 0.4, 0.12, 0.01, 0.15, 0],
   ['bucket', 0.24, 0.25, 0.26, 0.28, 0.75],
@@ -84,10 +84,10 @@ const FRAG = /* glsl */ `
 		float streak = carNoise( vec2( vCarAt.z * 23.0, vCarAt.y * 1.6 ) + vColor.gb * 31.0 );
 		float lying = smoothstep( 0.45, 0.98, vCarUp ) * ( 0.35 + 0.75 * n );
 		float film = smoothstep( 0.78, 0.18, vCarAt.y ) * ( 0.35 + 0.5 * n + 0.35 * streak );
-		float d = clamp( dirt * ( 0.75 * lying + 0.95 * film + 0.12 * n ), 0.0, 0.85 );
+		float d = clamp( dirt * ( 0.42 * lying + 0.8 * film + 0.05 * n ), 0.0, 0.8 );
 		if ( slot == 7 ) d *= 0.6;
 		c = mix( c, vec3( 0.235, 0.205, 0.17 ), d );
-		s = mix( s, vec2( 0.92, 0.0 ), d );
+		s = mix( s, vec2( 0.8, 0.0 ), d );
 		carCoat *= 1.0 - 0.9 * d;
 	}
 	diffuseColor.rgb = c;

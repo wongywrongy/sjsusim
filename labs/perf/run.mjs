@@ -9,6 +9,8 @@
 //   (nothing)   seven seconds of the route, for trying things out
 //   --full      the whole minute: for numbers that get reported
 //   --mbps N    network speed for everything the page loads; 0 = not throttled
+//   --speed N   never faster than N m/s: 7 is a runner. Without it the route goes 14 to 30, faster than any player
+//   --profile   what the main thread did during its longest tasks, by function
 //   --cpu N     slow the main thread N times (Chrome's own emulation)
 //   --holes     every few frames, compare the picture with the manifest: is any building missing? Slows frames down,
 //               so use a separate run for frame times
@@ -27,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { GPUS, argvOf, listen, noReloads, openChrome, parseArgs, rendererOf, root, slowCpu, slowNetwork, underLock } from '../../tools/assets/lib/chrome.mjs';
 import { printReport } from './report.mjs';
 
-const o = parseArgs(argvOf(), ['holes', 'shots', 'memory', 'full']);
+const o = parseArgs(argvOf(), ['holes', 'shots', 'memory', 'full', 'profile']);
 const gpu = '4090';
 await underLock(fileURLToPath(import.meta.url), GPUS[gpu].lock);
 const quality = o.quality ?? 'medium';
@@ -45,6 +47,34 @@ const hard = setTimeout(() => {
   console.error('[run] FAILED: took too long; closing the browser');
   void browser.close().finally(() => process.exit(124));
 }, o.full ? 330_000 : 150_000);
+/** The main thread's longest stretches without a rest: which functions had the time, with everything they called. */
+function printLongest({ nodes, samples, timeDeltas }) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) for (const c of n.children ?? []) byId.get(c).parent = n;
+  const idle = new Set(nodes.filter((n) => n.callFrame.functionName === '(idle)').map((n) => n.id));
+  const tasks = [];
+  let task = null;
+  samples.forEach((id, i) => {
+    const n = byId.get(id);
+    let top = n;
+    while (top.parent?.parent) top = top.parent;
+    // A new task starts after a rest, or when the outermost function changes.
+    if (idle.has(id)) task = null;
+    else {
+      if (!task || (n.callFrame.functionName !== '(program)' && n.callFrame.functionName !== '(garbage collector)' && task.top !== top)) tasks.push((task = { top, us: 0, own: new Map(), all: new Map() }));
+      const us = timeDeltas[i];
+      task.us += us;
+      const name = ({ callFrame: f }) => `${f.functionName || '(anonymous)'} ${f.url.split('/').slice(-2).join('/').split('?')[0]}:${f.lineNumber + 1}`;
+      task.own.set(name(n), (task.own.get(name(n)) ?? 0) + us);
+      const seen = new Set();
+      for (let q = n; q.parent; q = q.parent) seen.add(name(q));
+      for (const s of seen) task.all.set(s, (task.all.get(s) ?? 0) + us);
+    }
+  });
+  const list = (m, k) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([s, us]) => `${(us / 1000).toFixed(0)} ${s}`).join('\n        ');
+  for (const t of tasks.sort((a, b) => b.us - a.us).slice(0, 6)) console.log(`  ${(t.us / 1000).toFixed(0)} ms without a rest\n      by itself:\n        ${list(t.own, 6)}\n      with what it called:\n        ${list(t.all, 14)}`);
+}
+
 try {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await noReloads(context);
@@ -80,7 +110,12 @@ try {
     console.log(`[run] hiding tile ${o.hide} on purpose`);
     await page.evaluate((id) => window.__perf.hideTile(id), o.hide);
   }
-  const running = page.evaluate((options) => window.__perf.run(options), { holes: Boolean(o.holes), full: Boolean(o.full) });
+  if (o.profile) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+    await cdp.send('Profiler.start');
+  }
+  const running = page.evaluate((options) => window.__perf.run(options), { holes: Boolean(o.holes), full: Boolean(o.full), ...(o.speed ? { limit: Number(o.speed) } : {}) });
   let done = false;
   void running.finally(() => (done = true)).catch(() => {});
   for (let i = 1; o.shots && !done; i++) {
@@ -90,6 +125,7 @@ try {
   const report = await running;
   report.setup = { renderer, gpu: GPUS[gpu].label, network: mbps > 0 ? `${mbps} Mbps, ${latency} ms` : 'not throttled', cpu: cpu > 1 ? `main thread slowed ${cpu}x` : 'not slowed' };
   printReport(report);
+  if (o.profile) printLongest((await cdp.send('Profiler.stop')).profile);
   const out = resolve(root, o.out ?? `.tmp/perf/run-${quality}${o.full ? '' : '-short'}${cpu > 1 ? `-cpu${cpu}` : ''}${o.with ? `-${o.with.replace(/[^a-z0-9]+/gi, '')}` : ''}${o.holes ? '-holes' : ''}.json`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(report, null, 2));

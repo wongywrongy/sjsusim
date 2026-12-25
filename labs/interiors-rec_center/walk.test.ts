@@ -24,7 +24,7 @@ describe('the recreation center from inside', () => {
     expect(lib.indoors.roomAt(state!.x, state!.y + 0.9, state!.z)).toBeNull();
   }, 60_000);
 
-  it('can be left through the gym to the paseo', async () => {
+  it('can be visited the short way: gym, weights, pool deck, climbing hall', async () => {
     const lib = await openCenter();
     let state;
     for (const leg of visit) {

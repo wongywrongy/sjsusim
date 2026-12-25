@@ -53,6 +53,7 @@ class Interior:
         self.levels = [dict(id=i, name=n, h=h) for i, n, h in levels]
         self.hide = list(hide)
         self.cuts = []                                       # boxes [u0, v0, h0, u1, v1, h1]: parts of the outside model that stand in a room, see intrude.mjs
+        self.opens = []                                      # the same, but cut along the sides of the box: doorways, whole rooms
         self.surfaces, self.walls, self.blocks, self.doors, self.rooms = [], [], [], [], []
         self.lights, self.windows, self.props, self.spots, self.lifts = [], [], {}, [], []
         self.zones = {}
@@ -152,7 +153,7 @@ class Interior:
         return dict(version=1, id=self.id, name=self.name, kit=self.kit, frame=self.frame, heights="local-y", outline=self.outline, levels=self.levels,
                     surfaces=[clean(s) for s in self.surfaces], walls=self.walls, blocks=self.blocks, doors=[clean(d) for d in self.doors],
                     rooms=[clean(r) for r in self.rooms], zones=[clean(z) for z in zones], lights=[clean(l) for l in self.lights], windows=self.windows,
-                    props={k: self.props[k] for k in sorted(self.props)}, spots=[clean(s) for s in self.spots], lifts=self.lifts or [], hideExterior=self.hide or [], **(dict(cutExterior=self.cuts) if self.cuts else {}))
+                    props={k: self.props[k] for k in sorted(self.props)}, spots=[clean(s) for s in self.spots], lifts=self.lifts or [], hideExterior=self.hide or [], **(dict(cutExterior=self.cuts) if self.cuts else {}), **(dict(openExterior=self.opens) if self.opens else {}))
 
     def save(self, public=PUBLIC, models=True):
         """Writes the zone GLBs (through pack.mjs) and the JSON file."""

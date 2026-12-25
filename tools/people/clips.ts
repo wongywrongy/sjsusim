@@ -92,6 +92,51 @@ function calm(name: string, pose: Pose): void {
   }
 }
 
+/**
+ * The performers move like fighters in a game, with bent knees and the chest forward. People on campus walk upright: the
+ * hips go up until the leg they stand on is nearly straight, the feet stay where they are, and the back comes up.
+ */
+const UPRIGHT = /^(idle|idle_b|listen|talk|phone_talk|arms_folded|lamp|wave|nod|drink|reach|door|walk|walk_f|walk_easy|walk_formal|walk_text|walk_back)$/;
+const KNEE = (8 * Math.PI) / 180;
+const LEAN = (3.5 * Math.PI) / 180;
+function upright(L: Float32Array, hips: Float32Array, frames: number, loop: boolean): void {
+  const r = mannequin;
+  const poses: Pose[] = Array.from({ length: frames }, (_, f) => ({ q: L.subarray(f * COUNT * 4, (f + 1) * COUNT * 4), hips: hips.subarray(f * 3, f * 3 + 3) }));
+  const dist = (a: V3 | number[], b: V3 | number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  const legs = poses.map((p) => {
+    r.solve(p);
+    const neck = r.at('neck_01'), hip = r.at('pelvis');
+    return { lean: Math.atan2(neck[2] - hip[2], neck[1] - hip[1]), feet: (['l', 'r'] as const).map((k) => ({ hip: r.at(`thigh_${k}`), foot: r.at(`foot_${k}`), long: dist(r.at(`thigh_${k}`), r.at(`calf_${k}`)) + dist(r.at(`calf_${k}`), r.at(`foot_${k}`)) })) };
+  });
+  const low = Math.min(...legs.flatMap((l) => l.feet.map((q) => q.foot[1])));
+  // How far up the hips can go before the knee of a leg is this straight.
+  const room = (q: (typeof legs)[0]['feet'][0], bend: number) => {
+    const d = q.long * Math.cos(bend / 2);
+    const flat = Math.hypot(q.hip[0] - q.foot[0], q.hip[2] - q.foot[2]);
+    return Math.sqrt(Math.max(0, d * d - flat * flat)) - (q.hip[1] - q.foot[1]);
+  };
+  const up = legs.map((l) => {
+    const on = l.feet.filter((q) => q.foot[1] < low + 0.03);
+    return Math.max(-0.01, Math.min(...(on.length ? on : l.feet).map((q) => room(q, KNEE))));
+  });
+  const at = (i: number) => (loop ? (i + frames) % frames : Math.max(0, Math.min(frames - 1, i)));
+  const W = [0.4, 0.24, 0.06];
+  const smooth = up.map((_, f) => W.reduce((s, w, k) => s + w * (k ? up[at(f - k)]! + up[at(f + k)]! : up[f]!), 0));
+  const lean = legs.reduce((s, l) => s + l.lean, 0) / frames;
+  const back = Math.max(0, lean - LEAN);
+  poses.forEach((p, f) => {
+    p.hips[1] = p.hips[1]! + smooth[f]! / LEG;
+    const [a, b] = legs[f]!.feet;
+    r.solve(p);
+    r.reach(p, 'foot_l', a!.foot[0], a!.foot[1], a!.foot[2]);
+    r.reach(p, 'foot_r', b!.foot[0], b!.foot[1], b!.foot[2]);
+    if (back > 0) {
+      r.solve(p).turn(p, 'spine_01', [Math.sin(-back / 2), 0, 0, Math.cos(back / 2)]);
+      r.solve(p).turn(p, 'neck_01', [Math.sin(back * 0.3), 0, 0, Math.cos(back * 0.3)]);
+    }
+  });
+}
+
 const header: Record<string, unknown> = {};
 const chunks: Buffer[] = [];
 let at = 0;
@@ -159,6 +204,7 @@ for (const [name, [file, loop, moves]] of Object.entries(CLIPS)) {
     for (const s of ['l', 'r'] as const) feet[s].push(world.get(nodes.get(`ball_${s}`)!)!.p as unknown as V3);
     void p;
   }
+  if (UPRIGHT.test(name)) upright(L, hips, frames, loop);
   // The foot on the ground goes backward as fast as the person goes forward.
   let stride: V3 | undefined;
   let down: { l: number[]; r: number[] } | undefined;

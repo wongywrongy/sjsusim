@@ -22,10 +22,12 @@ export interface TreeVariant extends VariantSize {
   /** Layer of its leaves, and of its bark (counted after all leaf layers). */
   leaf: number;
   bark: number;
+  /** The other bark of a palm: old leaf bases. Same as `bark` for all others. */
+  bark2: number;
   /** Trunk thickness at breast height, meters. */
   dbh: number;
-  /** Near and middle model. */
-  triangles: [number, number];
+  /** Close model (<name>.glb), near (<name>_near.glb) and middle (<name>_lod1.glb). */
+  triangles: [number, number, number];
   /** For each of the three heights a picture was taken from: half width, lowest and highest point in meters. */
   far: [number, number, number][];
   /** Where its pictures are: page, x, y in pixels of a 1024 page. */

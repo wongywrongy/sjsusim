@@ -1,5 +1,5 @@
 /**
- * People: the player's own body, first and third person, and the people on campus. See README.md in this folder.
+ * People: the player's own body, first and third person, and the people on campus.
  *
  *   createPeopleSystem({ ride, interiors })     in src/app/systems.ts, right after the ride, `background: true`
  *
@@ -11,6 +11,7 @@ import type { AppContext } from '../app/context';
 import type { InteriorSystem } from '../interiors';
 import type { RideSystem } from '../ride';
 import { loadMotions, loadPerson } from './assets';
+import { CampusPeople } from './crowd';
 import type { Tints } from './material';
 import { type Around, PlayerBody } from './player';
 
@@ -25,6 +26,8 @@ export interface PeopleSystem extends GameSystem {
   readonly ownsPlayerBody: boolean;
   /** The player's body, for labs and tests. */
   readonly player: PlayerBody | null;
+  /** Everybody else, once they are there. */
+  readonly campus: CampusPeople | null;
 }
 
 /** The player of this screen, until there is a way to choose. */
@@ -33,6 +36,7 @@ const ME = { look: 'alex', tints: { top: 0x3f5a6b, bottom: 0xffffff, shoes: 0xff
 export function createPeopleSystem(options: PeopleOptions = {}): PeopleSystem {
   let ctx: AppContext;
   let player: PlayerBody | null = null;
+  let campus: CampusPeople | null = null;
   let gone = false;
   const around: Around = {
     ride: () => {
@@ -54,14 +58,20 @@ export function createPeopleSystem(options: PeopleOptions = {}): PeopleSystem {
     get player() {
       return player;
     },
+    get campus() {
+      return campus;
+    },
     async init(c) {
       ctx = c as AppContext;
       const [motions, model] = await ctx.track(Promise.all([loadMotions(ctx), loadPerson(ctx, ME.look)]));
       if (gone) return;
       player = new PlayerBody(ctx, motions, model, ME.tints, around);
+      campus = new CampusPeople(ctx);
+      void ctx.track(campus.load(motions)).catch((e: unknown) => console.error('[people] nobody else is on campus:', e));
     },
     step(dt) {
       player?.step(dt);
+      campus?.step(dt);
     },
     update(dt) {
       if (!player) return;
@@ -71,10 +81,12 @@ export function createPeopleSystem(options: PeopleOptions = {}): PeopleSystem {
         shadowOff = ride;
       }
       player.update(dt);
+      campus?.update(dt);
     },
     dispose() {
       gone = true;
       player?.dispose();
+      campus?.dispose();
       player = null;
       shadowOff?.setRiderShadow(true);
     },

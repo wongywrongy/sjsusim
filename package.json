@@ -14,7 +14,7 @@
     "data": "python pipeline/run.py",
     "area": "python pipeline/areas/run.py",
     "postdata": "python blender/nature/plants/place/place.py --if-stale && npm run world",
-    "world": "tsx tools/assets/build-tiles.ts && tsx labs/nature/tools/build-ground.ts && node tools/assets/gpu-models.mjs",
+    "world": "node labs/nature/tools/build-furniture-placements.mjs && tsx tools/assets/build-tiles.ts && tsx labs/nature/tools/build-ground.ts && node tools/assets/gpu-models.mjs",
     "credits": "node tools/build-credits.mjs",
     "shot": "node tools/shot.mjs",
     "gpu": "node tools/lock-run.mjs gpu --",

@@ -227,17 +227,17 @@ def backpack(body, joint, size=(0.29, 0.15, 0.42)):
     parts = [box(size, 0.05, at, 5, 0.12)]
     parts.append(box((size[0] * 0.78, 0.06, size[2] * 0.42), 0.025, (0, back + size[1] + 0.012, zc - size[2] * 0.2), 3, 0.25))
     straps = []
-    zs = top - 0.05
+    zs = top - 0.13
     low = zc - size[2] * 0.16
     for s in (-1, 1):
         rows = []
         # Where the ribbon runs, and from where it is laid on the body: over the shoulder, down the chest, round under the arm.
         stops = []
-        for y in np.linspace(back - 0.012, -0.05, 9):
-            stops.append(((s * 0.092, y, top - 0.16), (0, 0, 1), (1, 0, 0), 0.028, 0.24))
+        for g in np.linspace(-0.9, 1.45, 15):
+            stops.append(((s * 0.093, 0.0, zs), (0, -math.sin(g), math.cos(g)), (1, 0, 0), 0.028, 0.3))
         for t in np.linspace(0.0, 1.0, 14):
             z = zs - (zs - low) * t
-            stops.append(((s * (0.094 + 0.03 * t ** 2), 0.03, z), (0, -1, 0), (1, 0, 0.25 * s * t), 0.028 - 0.012 * t, 0.3))
+            stops.append(((s * (0.093 + 0.03 * t ** 2), 0.0, z), (0, -1, 0), (1, 0, 0.25 * s * t), 0.028 - 0.012 * t, 0.3))
         for a in np.linspace(0.2, 1.0, 8):
             g = a * math.pi / 2 * 1.25
             d = np.array([-s * math.sin(g), math.cos(g), 0])

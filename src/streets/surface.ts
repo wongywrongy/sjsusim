@@ -11,6 +11,7 @@
 import { ClipType, EndType, FillRule, JoinType, PolyTree64, area, booleanOpWithPolyTree, inflatePaths, union, type Path64, type PolyPath64, type Paths64 } from 'clipper2-ts';
 import type { GameContext, PathFeature, Polygon, RoadGraph, XZ } from '../../shared/types';
 import curbs from './curbs.json';
+import islands from './islands.json';
 import { loadRoads, loadWalk } from './data';
 
 export const MEASURED = curbs as unknown as MeasuredCurbs;
@@ -157,7 +158,9 @@ export function streetSurface(graph: RoadGraph, paths: PathFeature[], measured: 
   const grown = inflatePaths(joined, CORNER * SCALE, JoinType.Round, EndType.Polygon, 2, 25);
   const rounded = inflatePaths(grown, -CORNER * SCALE, JoinType.Round, EndType.Polygon, 2, 25);
   const tree = new PolyTree64();
-  booleanOpWithPolyTree(ClipType.Union, rounded, null, tree, FillRule.NonZero);
+  // raised medians are not asphalt
+  const raised = (islands.rings as XZ[][]).map(toPath).map((p) => (area(p) < 0 ? p.reverse() : p));
+  booleanOpWithPolyTree(ClipType.Difference, rounded, raised, tree, FillRule.NonZero);
   const roads: Polygon[] = [];
   const visit = (node: PolyPath64): void => {
     for (let i = 0; i < node.count; i++) {

@@ -1,4 +1,4 @@
-import { BoxGeometry, DoubleSide, Group, type Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
+import { BoxGeometry, DoubleSide, Frustum, Group, Matrix4, OrthographicCamera, type Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Placement } from '../app/placements';
 import { Compiler } from './compile';
@@ -14,8 +14,8 @@ const placement = (id: string): Placement => ({ id, label: id, path: 'a.glb', lo
 
 afterEach(() => ['w1', 'w2'].forEach((id) => setGlassCasts(id, true)));
 
-const objects = (): ObjectLayer => {
-  const renderer = {} as WebGLRenderer;
+const objects = (render = { frame: 0 }): ObjectLayer => {
+  const renderer = { info: { render } } as unknown as WebGLRenderer;
   return new ObjectLayer(new Fader(0.3), renderer, new Compiler(renderer, new Scene(), new PerspectiveCamera()), SETTINGS.medium);
 };
 
@@ -86,5 +86,46 @@ describe('the shadow of glass', () => {
     setGlassCasts('w1', false);
     layer.show(item, 1, true);
     expect(pane.castShadow).toBe(true);
+  });
+});
+
+describe('who casts for a landmark', () => {
+  const sun = (width: number): Frustum => {
+    const c = new OrthographicCamera(-width / 2, width / 2, width / 2, -width / 2, -500, 500);
+    c.updateMatrixWorld();
+    return new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+  };
+
+  it('is the light version in views of all of campus, the full one near the player, and never both', async () => {
+    const render = { frame: 0 };
+    const layer = objects(render);
+    const item = layer.addModel({ ...placement('w1'), lod1Path: 'b.glb' }, () => 1000);
+    const load = async (level: 0 | 1): Promise<Mesh> => {
+      const part = mesh('wall', std());
+      const root = await item.load[level]!({ glb: async () => new Group().add(part) } as unknown as ZoneFiles);
+      const cargo = layer.cargo(item, level, inspect(root));
+      while (cargo.nextBytes() > 0) cargo.next();
+      (part.onAfterRender as () => void)();
+      expect(cargo.done()).toBe(true);
+      item.state[level] = 'ready';
+      return part;
+    };
+    /** Which passes draw it: the camera, the shadow around the player, the shadow of all of campus. */
+    const passes = (m: Mesh): string => {
+      render.frame++;
+      const asked = [sun(100), sun(60), sun(540)].map((f) => m.visible && m.intersectsFrustum(f));
+      return [asked[0], m.castShadow && asked[1], m.castShadow && asked[2]].map(Number).join('');
+    };
+    const full = await load(0);
+    layer.show(item, 0, true);
+    expect(passes(full)).toBe('111'); // no light version yet
+    const light = await load(1);
+    expect([passes(full), passes(light)]).toEqual(['110', '001']);
+    layer.show(item, 1, true);
+    expect([passes(full), passes(light)]).toEqual(['000', '111']);
+    layer.show(item, 0, true);
+    expect([passes(full), passes(light)]).toEqual(['110', '001']);
+    layer.drop(item, 1);
+    expect(passes(full)).toBe('111');
   });
 });

@@ -20,6 +20,9 @@ export interface SignAtlas {
   names: Map<string, Cell>;
   stop: Cell;
   bus: Cell;
+  closed: Cell;
+  /** Plain metal, for backs. */
+  blank: Cell;
   /** The person is one cell to the right of the hand. */
   hand: Cell;
 }
@@ -110,10 +113,23 @@ export function createSignAtlas(texts: string[]): SignAtlas {
   line(walk, [[64, 46], [82, 60], [94, 62]]);
   line(walk, [[62, 46], [44, 56], [38, 72]]);
 
+  // roadworks: black on white, two lines
+  const rx = 644;
+  g.fillStyle = '#9b9e9f';
+  g.fillRect(rx - 4, SYMBOLS, 384, 192);
+  g.fillStyle = '#e9e9e4';
+  g.fillRect(rx, SYMBOLS + 2, 340, 170);
+  g.strokeStyle = g.fillStyle = '#121212';
+  g.lineWidth = 5;
+  g.strokeRect(rx + 8, SYMBOLS + 10, 324, 154);
+  g.font = `700 62px ${face}`;
+  g.fillText('ROAD', rx + 170, SYMBOLS + 53, 290);
+  g.fillText('CLOSED', rx + 170, SYMBOLS + 121, 290);
+
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.anisotropy = 4;
-  return { texture, names, stop: cell(2, SYMBOLS + 2, 188, 188), bus: cell(bx + 2, SYMBOLS + 2, 130, 188), hand: cell(hand, SYMBOLS, 128, 128) };
+  return { texture, names, stop: cell(2, SYMBOLS + 2, 188, 188), bus: cell(bx + 2, SYMBOLS + 2, 130, 188), hand: cell(hand, SYMBOLS, 128, 128), closed: cell(rx, SYMBOLS + 2, 340, 170), blank: cell(rx + 346, SYMBOLS + 10, 20, 10) };
 }

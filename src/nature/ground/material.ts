@@ -26,7 +26,7 @@ import type { GameContext, QualityLevel } from '../../../shared/types';
 import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
 import { hash2i, unit } from '../util/hash';
 import { groundLayer } from './layer';
-import { LAWN_SOIL_COLOR, LOOKS, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
+import { LAWN_SOIL_COLOR, LOOKS, PASEO_7TH, SURF, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
 
 /** Parts of the look that can be switched off one by one (lab: ?gm=<sum>), and that low quality drops. */
 export const FEATURE = { textures: 1, normals: 2, stochastic: 4, joints: 8, lawn: 16, water: 32, macro: 64 } as const;
@@ -97,12 +97,20 @@ uniform vec2 uGRot;                     // cos, sin of the street grid bearing
 uniform vec3 uGSoil;
 uniform vec3 uGSky;
 uniform float uGTime;
+uniform vec4 uGPaseoA;                  // 7th Street paseo: centre x, centre z, cos and sin of its bearing
+uniform vec4 uGPaseoB;                  // its diamond field: half width, half length, width of the band round it, slab side (m)
+uniform vec4 uGPaseoC;                  // where the joints lie (slab sides, both ways), half an inlaid tile (m), 1 = draw it
 flat varying vec3 vGSurf;
 varying float vGEdge;
 varying vec3 vGPos;
 
 float gHash( vec2 p ) {
 	return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+}
+// A tangent-space normal given along two ground axes (world x and z of each), turned to the street grid's frame.
+vec2 gToGrid( vec2 n, vec2 e1, vec2 e2 ) {
+	vec2 w = n.x * e1 - n.y * e2;
+	return vec2( w.x * uGRot.x - w.y * uGRot.y, - w.x * uGRot.y - w.y * uGRot.x );
 }
 // A different place in the texture for each pattern index.
 vec2 gOffset( float i ) {
@@ -137,12 +145,95 @@ vec2 gFw = abs( gDx ) + abs( gDy ) + 1e-6;
 	vec4 gNb = vec4( 0.5 );
 #endif
 
+// Paving layout: which slab this pixel lies on. pvE1 and pvE2 are the slab's two axes on the ground (world x, z),
+// pvM the meters along them, pvSp the slab's size. Plain paving is squares on the street grid. On the 7th Street
+// paseo (the plates surface inside the box of uGPaseo*): zone 1 is the field of slabs set on their corners with a
+// small tile let in at every second crossing, zone 2 the band round it.
+vec2 gWx = dFdx( vGPos.xz );
+vec2 gWy = dFdy( vGPos.xz );
+bool gPave = false;
+vec2 pvE1 = vec2( uGRot.x, - uGRot.y );
+vec2 pvE2 = vec2( uGRot.y, uGRot.x );
+vec2 pvM = gGrid;
+vec2 pvSp = vec2( gS.w );
+vec2 pvCell = vec2( 0.0 );
+vec2 pvFq = vec2( 0.5 );
+float pvZone = 0.0;
+float pvInlay = 0.0;
+float pvInlayRim = 0.0;
+bool pvSwap = false;
+float pvPx = max( abs( gWx.x ) + abs( gWy.x ), abs( gWx.y ) + abs( gWy.y ) ) + 1e-6;   // a pixel on the ground, meters
+#ifdef G_JOINTS
+gPave = ( gFlags & 2 ) != 0 && ! gWall;
+if ( gPave ) {
+	if ( gId == ${SURF.plates} && uGPaseoC.w > 0.5 ) {
+		vec2 pd = vGPos.xz - uGPaseoA.xy;
+		vec2 across = vec2( uGPaseoA.z, uGPaseoA.w );
+		vec2 along = vec2( uGPaseoA.w, - uGPaseoA.z );
+		vec2 uvp = vec2( dot( pd, across ), dot( pd, along ) );
+		vec2 au = abs( uvp );
+		vec2 hs = uGPaseoB.xy;
+		float bw = uGPaseoB.z;
+		float side = uGPaseoB.w;
+		float k2 = 1.41421356 / side;                       // crossings per meter along or across the paseo
+		if ( au.x < hs.x && au.y < hs.y ) {
+			pvZone = 1.0;
+			pvE1 = ( across + along ) * 0.70710678;
+			pvE2 = ( across - along ) * 0.70710678;
+			pvSp = vec2( side );
+			pvM = vec2( uvp.x + uvp.y, uvp.x - uvp.y ) * 0.70710678 + uGPaseoC.xy * side;
+			// the tile at a crossing: square to the paseo, so the joints run into its corners
+			vec2 qn = pvM / side;
+			vec2 nd = floor( qn + 0.5 );
+			vec2 off = ( qn - nd ) * side;
+			vec2 ou = vec2( off.x + off.y, off.x - off.y ) * 0.70710678;
+			float inside = uGPaseoC.z - max( abs( ou.x ), abs( ou.y ) );
+			vec2 odd = abs( mod( nd, 2.0 ) );
+			float big = step( odd.x + odd.y, 0.5 ) * min( 1.0, 2.0 * uGPaseoC.z / pvPx );
+			pvInlay = big * clamp( inside / pvPx + 0.5, 0.0, 1.0 );
+			pvInlayRim = big * clamp( ( 0.006 - abs( inside ) ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 0.012 / pvPx );
+		} else if ( au.x < hs.x + bw && au.y < hs.y + bw ) {
+			// The band: one slab wide, cut across at every crossing on the field's edge.
+			pvZone = 2.0;
+			pvE1 = across;
+			pvE2 = along;
+			if ( au.x >= hs.x ) {
+				float sg = uvp.x < 0.0 ? - 1.0 : 1.0;
+				float nn = floor( sg * hs.x * k2 + uGPaseoC.x + uGPaseoC.y + 0.5 );
+				float tt = ( k2 * uvp.y + uGPaseoC.x - uGPaseoC.y - mod( nn, 2.0 ) ) * 0.5;
+				pvSp = vec2( bw, 2.0 / k2 );
+				pvM = vec2( uvp.x - sg * hs.x, tt * pvSp.y );
+			} else {
+				float sg = uvp.y < 0.0 ? - 1.0 : 1.0;
+				float nn = floor( sg * hs.y * k2 + uGPaseoC.x - uGPaseoC.y + 0.5 );
+				float tt = ( k2 * uvp.x + uGPaseoC.x + uGPaseoC.y - mod( nn, 2.0 ) ) * 0.5;
+				pvSp = vec2( 2.0 / k2, bw );
+				pvM = vec2( tt * pvSp.x, uvp.y - sg * hs.y );
+			}
+		}
+	}
+	vec2 pq = pvM / pvSp;
+	pvCell = floor( pq );
+	pvFq = pq - pvCell;
+	pvCell += pvZone * 41.0;
+	pvSwap = pvZone > 0.5 && pvZone < 1.5 && gHash( pvCell + 5.5 ) > 0.5;   // on the field every slab is brushed its own way
+}
+#endif
+
 #ifdef G_TEX
 {
 	float layer = gS.x;
 	vec2 uv = gGrid * gS.y;
 	vec2 dx = gDx * gS.y;
 	vec2 dy = gDy * gS.y;
+	vec2 tE1 = pvSwap ? pvE2 : pvE1;
+	vec2 tE2 = pvSwap ? pvE1 : pvE2;
+	if ( gPave ) {
+		// each slab starts somewhere else in the texture, so no pattern runs on across a joint
+		uv = ( pvSwap ? pvM.yx : pvM ) * gS.y + vec2( gHash( pvCell + 3.1 ), gHash( pvCell + 7.7 ) );
+		dx = vec2( dot( gWx, tE1 ), dot( gWx, tE2 ) ) * gS.y;
+		dy = vec2( dot( gWy, tE1 ), dot( gWy, tE2 ) ) * gS.y;
+	}
 	vec4 ta;
 	vec4 tn;
 	#ifdef G_STOCH
@@ -164,10 +255,18 @@ vec2 gFw = abs( gDx ) + abs( gDy ) + 1e-6;
 		ta = textureGrad( uGAlbedo, vec3( uv, layer ), dx, dy );
 		tn = textureGrad( uGNrm, vec3( uv, layer ), dx, dy );
 	}
-	gAlbedo *= mix( vec3( 1.0 ), ta.rgb * uGGain[ int( layer + 0.5 ) ], gR.z );
+	vec3 tc = ta.rgb * uGGain[ int( layer + 0.5 ) ];
+	if ( gPave ) {
+		// Laid as small as a broom finish, the photo's own blotches would repeat every 0.6 m: divide them out (the
+		// same place, seen 24 times blurrier) and keep the brush lines. Stains come from the noise further down.
+		vec3 wide = textureGrad( uGAlbedo, vec3( uv, layer ), dx * 24.0, dy * 24.0 ).rgb * uGGain[ int( layer + 0.5 ) ];
+		tc /= max( wide, vec3( 0.25 ) );
+	}
+	gAlbedo *= mix( vec3( 1.0 ), tc, gR.z );
 	gRough = mix( gR.x, gR.y, tn.b );
 	#ifdef G_NORMALS
 		gN = tn.rg * 2.0 - 1.0;
+		if ( gPave ) gN = gToGrid( gN * 0.6, tE1, tE2 );
 	#endif
 }
 #endif
@@ -177,27 +276,39 @@ vec2 gFw = abs( gDx ) + abs( gDy ) + 1e-6;
 #endif
 
 #ifdef G_JOINTS
-if ( ( gFlags & 2 ) != 0 && ! gWall ) {
-	float sp = gS.w;
-	vec2 q = gGrid / sp;
-	vec2 cell = floor( q );
-	vec2 fq = q - cell;
-	vec2 d = min( fq, 1.0 - fq ) * sp;      // meters to the nearest joint, each way
-	const float W = 0.010;                  // a tooled joint is about 10 mm wide
-	vec2 cov = clamp( ( W * 0.5 - d ) / gFw + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), W / gFw );
-	float joint = max( cov.x, cov.y );
-	float seen = clamp( sp / ( max( gFw.x, gFw.y ) * 3.0 ), 0.0, 1.0 );   // slabs smaller than 3 pixels: no tint
-	float h = gHash( cell );
-	float h2 = gHash( cell + 17.3 );
-	gAlbedo *= 1.0 + ( h - 0.5 ) * 0.07 * seen;
-	gAlbedo.r *= 1.0 + ( h2 - 0.5 ) * 0.03 * seen;
-	gAlbedo.b *= 1.0 - ( h2 - 0.5 ) * 0.03 * seen;
-	gAlbedo *= 1.0 - 0.6 * joint;
+if ( gPave ) {
+	// the pixel's size along the slab's two axes, and meters to the nearest joint each way
+	vec2 fwv = abs( vec2( dot( gWx, pvE1 ), dot( gWx, pvE2 ) ) ) + abs( vec2( dot( gWy, pvE1 ), dot( gWy, pvE2 ) ) ) + 1e-6;
+	vec2 d = min( pvFq, 1.0 - pvFq ) * pvSp;
+	const float W = 0.016;                  // an open joint with its dirt is about 16 mm wide
+	vec2 cov = clamp( ( W * 0.5 - d ) / fwv + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), W / fwv );
+	float joint = max( max( cov.x, cov.y ) * ( 1.0 - pvInlay ), pvInlayRim );
+	float seen = clamp( min( pvSp.x, pvSp.y ) / ( pvPx * 3.0 ), 0.0, 1.0 );   // slabs smaller than 3 pixels: no tint
+	// every slab its own tone, poured and worn on its own; one in six is newer and paler
+	float h = gHash( pvCell );
+	float h2 = gHash( pvCell + 17.3 );
+	gAlbedo *= 1.0 + ( ( h - 0.5 ) * 0.16 + step( 0.84, h2 ) * 0.07 ) * seen;
+	gAlbedo.r *= 1.0 + ( h2 - 0.5 ) * 0.04 * seen;
+	gAlbedo.b *= 1.0 - ( h2 - 0.5 ) * 0.04 * seen;
+	// the paseo: a warm field, a paler and greyer band round it, dark blue-grey tiles let in
+	if ( pvZone > 1.5 ) gAlbedo *= vec3( 1.1, 1.1, 1.11 );
+	else if ( pvZone > 0.5 ) gAlbedo *= vec3( 1.0, 0.95, 0.86 );
+	gAlbedo *= mix( vec3( 1.0 ), vec3( 0.58, 0.63, 0.72 ), pvInlay );
+	gRough = mix( gRough, gRough * 0.85, pvInlay );
+	#ifdef G_MACRO
+		// grey stains half a meter and a few meters across; the noise's own mipmaps fade them with distance
+		gAlbedo *= 1.0 - 0.2 * smoothstep( 0.55, 0.85, gNb.r * 0.6 + gNa.a * 0.4 );
+		gAlbedo *= 1.0 - 0.16 * smoothstep( 0.68, 0.9, gNb.b * 0.5 + gNb.a * 0.5 );
+	#endif
+	// dirt gathers along the joints: a hand's width of darker concrete beside each
+	float grime = ( 1.0 - smoothstep( 0.0, 0.12, min( d.x, d.y ) ) ) * ( 0.35 + 0.65 * gNb.g );
+	gAlbedo *= 1.0 - 0.16 * grime * seen * ( 1.0 - pvInlay );
+	gAlbedo *= 1.0 - 0.78 * joint;
 	gRough = mix( gRough, 0.97, joint );
 	#ifdef G_NORMALS
 		// the two walls of the groove lean toward its middle
-		vec2 side = step( 0.5, fq ) * 2.0 - 1.0;
-		gN += vec2( side.x * cov.x, - side.y * cov.y ) * 0.45;
+		vec2 lean = step( 0.5, pvFq ) * 2.0 - 1.0;
+		gN += gToGrid( vec2( lean.x * cov.x, - lean.y * cov.y ) * ( 0.5 * ( 1.0 - pvInlay ) ), pvE1, pvE2 );
 	#endif
 }
 #endif
@@ -384,6 +495,9 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     uGSoil: { value: [...LAWN_SOIL_COLOR] },
     uGSky: { value: [0.33, 0.42, 0.6] },
     uGTime: { value: 0 },
+    uGPaseoA: { value: [PASEO_7TH.center[0], PASEO_7TH.center[1], Math.cos((PASEO_7TH.bearing * Math.PI) / 180), Math.sin((PASEO_7TH.bearing * Math.PI) / 180)] },
+    uGPaseoB: { value: [PASEO_7TH.halfWidth, PASEO_7TH.halfLength, PASEO_7TH.border, PASEO_7TH.pitch] },
+    uGPaseoC: { value: [PASEO_7TH.phase[0], PASEO_7TH.phase[1], PASEO_7TH.inlay / 2, 1] },
   };
 
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });

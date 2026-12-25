@@ -12,8 +12,10 @@ import { createCarMaterial, createContactMaterial, createPaneMaterial } from './
 /** Meters up to which each level of detail is drawn; 0 leaves the level out. */
 const REACH: Record<QualityLevel, [number, number, number, number]> = { low: [0, 5, 15, 90], medium: [0, 9, 28, 200], high: [9, 26, 80, 480] };
 const PATCHES: Record<QualityLevel, [count: number, reach: number]> = { low: [24, 25], medium: [90, 60], high: [260, 130] };
-/** A deck is as high as this; a car on another deck is hidden by it. */
-const STOREY = 3.05;
+/** Feet to eye, and a slope's worth: cars this far below the eye are on its deck. */
+const DECK: [number, number] = [-1.2, 3.3];
+/** How far cars on the player's own deck and between the decks (from the street) are drawn, times REACH's scale. */
+const ON_DECK = 85;
 
 export interface CarStats {
   cars: number;
@@ -116,12 +118,24 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
   shade.count = 0;
   group.add(shade);
 
+  /** Box around each garage's cars: x, z and the roof's height. */
+  const halls = new Map<string, [number, number, number, number, number]>();
+  for (const { garage: g, x, y, z } of cars) {
+    if (!g) continue;
+    const b = halls.get(g.id) ?? [x, x, z, z, y];
+    halls.set(g.id, [Math.min(b[0], x - 4), Math.max(b[1], x + 4), Math.min(b[2], z - 4), Math.max(b[3], z + 4), Math.max(b[4], y)]);
+  }
+
+  // Cars under a deck have no sun to keep off the ground: they stay out of the shadow passes.
+  let roofed: typeof list = [];
   // In the shadow passes the nearest cars are drawn one level simpler: nobody can tell from the shadow.
   let near: typeof list = [];
   const plainPass = body.mesh.onBeforeShadow.bind(body.mesh);
   body.mesh.onBeforeShadow = (...args) => {
     for (const p of near) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![1]!);
+    for (const p of roofed) body.mesh.setVisibleAt(p.id, false);
     plainPass(...args);
+    for (const p of roofed) body.mesh.setVisibleAt(p.id, true);
     for (const p of near) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![0]!);
   };
 
@@ -136,6 +150,7 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
       seen.copy(eye);
       stats.shown = [0, 0, 0, 0];
       near = [];
+      roofed = [];
       const patches: typeof list = [];
       for (const p of list) {
         const { c } = p;
@@ -144,14 +159,17 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
         let far = reach[3];
         if (c.garage) {
           const over = eye.y - c.y;
-          const here = over > 0 && over < STOREY; // the eye is on this deck
-          if (c.garage.roof ? over < 0.3 && c.garage.edge > 7 : !here && c.garage.edge > 7) far = 0;
-          else if (!c.garage.roof && !here) far = Math.min(far, 160); // between two decks, from the street
+          const b = halls.get(c.garage.id)!;
+          const within = eye.x > b[0] && eye.x < b[1] && eye.z > b[2] && eye.z < b[3] && eye.y < b[4] + 14;
+          if (within) far = over > DECK[0] && over < DECK[1] ? Math.min(far, ON_DECK) : 0;
+          else if (c.garage.roof) far = over > 0 || c.garage.edge < 5 ? far : 0;
+          else far = c.garage.edge < 7 ? Math.min(far, ctx.quality === 'high' ? 160 : 95) : 0; // between two decks, from the street
         }
         let level = d > far ? -1 : reach[0] && d < reach[0] * (p.level === 0 ? 1.12 : 1) ? 0 : d < reach[1] * (p.level === 1 ? 1.08 : 1) ? 1 : d < reach[2] * (p.level === 2 ? 1.05 : 1) ? 2 : 3;
         if (level >= 0) {
           stats.shown[level as 0 | 1 | 2 | 3]++;
           if (level === 0) near.push(p);
+          if (c.garage && !c.garage.roof) roofed.push(p);
           if (d < patchReach) patches.push(p);
         }
         if (level === p.level) continue;

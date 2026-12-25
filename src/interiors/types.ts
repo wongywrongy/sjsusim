@@ -85,6 +85,8 @@ export interface InteriorData {
   hideExterior?: string[];
   /** Parts of larger exterior objects that stand in a room: triangles wholly inside one of these boxes are not drawn meanwhile. */
   cutExterior?: CutBox[];
+  /** Cut out of the exterior along the sides of these boxes, through whatever is there: doorways in a wall that is one large surface, rooms. */
+  openExterior?: CutBox[];
 }
 
 export type CutBox = [u0: number, v0: number, h0: number, u1: number, v1: number, h1: number];

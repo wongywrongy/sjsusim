@@ -23,7 +23,7 @@ export const STREETS: { species: string; height: number; radius: number }[] = [
 export function gardenTrees(variants: readonly TreeVariant[]): PlacedTree[] {
   const plots = variants.map((v, i): PlacedTree => {
     const { base, ...fit } = fitTo(v, v.height, v.radius);
-    return { record: i, variant: i, x: PLOT.x + i * PLOT.step, y: 0, z: PLOT.z, yaw: 0.4, height: v.height, radius: v.radius, base, fit, shade: 0, warmth: 0, phase: 0.3 };
+    return { record: i, variant: i, x: PLOT.x + i * PLOT.step, y: 0, z: PLOT.z, yaw: 0.4, height: v.height, radius: v.radius, base, fit, lean: [0, 0], bare: 0, shade: 0, warmth: 0, phase: 0.3 };
   });
   const records: TreeRecord[] = [];
   STREETS.forEach((s, k) => {

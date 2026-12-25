@@ -13,7 +13,9 @@ import { type Cell, type SignAtlas, createSignAtlas } from './signs';
 /** Meters: near shape up to the first, far shape up to the second, nothing beyond. */
 const REACH: Record<ItemKind, [near: number, far: number]> = {
   pole: [45, 650], arm: [70, 650], head: [38, 420], pedpole: [30, 230], walk: [30, 230], stop: [40, 260], signpost: [30, 170], blade: [170, 170], hydrant: [28, 170], bus: [30, 230], flex: [16, 110],
+  rail: [40, 260], drum: [25, 170], barricade: [35, 230], closed: [230, 230], panel: [32, 300], board: [26, 230],
 };
+const STRETCH = new Set<ItemKind>(['arm', 'rail', 'panel', 'board']);
 const SLOT: Record<string, number> = { lens_red: 1, lens_yellow: 2, lens_green: 3 };
 const PRINT = 4;
 const WALK = 5;
@@ -138,6 +140,9 @@ export async function createProps(ctx: GameContext, items: Item[], groundAt: (x:
     shapes.get(`bus${far}`)?.print(box(0.45, 0.65, 2.525), 0.042, atlas.bus, 0, 2.525, 0.45, 0.65, PRINT);
     shapes.get(`walk${far}`)?.print(box(0.38, 0.38), 0.106, atlas.hand, 0, 0, 0.38, 0.38, WALK);
   }
+  shapes.set('closed', new Shape());
+  shapes.get('closed')!.print(box(1.22, 0.61), 0, atlas.closed, 0, 0, 1.22, 0.61, PRINT);
+  shapes.get('closed')!.print(box(1.22, 0.61), -0.01, atlas.blank, 0, 0, 1.22, 0.61, PRINT, true);
   for (const [text, c] of atlas.names) {
     const s = new Shape();
     const w = c.aspect * BLADE;
@@ -169,7 +174,7 @@ export async function createProps(ctx: GameContext, items: Item[], groundAt: (x:
     const near = ids.get(name)!;
     const id = mesh.addInstance(near);
     const size = i.long ?? 1;
-    m.compose(new Vector3(i.x, groundAt(i.foot[0], i.foot[1]) + i.up, i.z), q.setFromAxisAngle(up, i.yaw), i.kind === 'arm' ? new Vector3(size, 1, 1) : new Vector3(size, size, size));
+    m.compose(new Vector3(i.x, groundAt(i.foot[0], i.foot[1]) + i.up, i.z), q.setFromAxisAngle(up, i.yaw), STRETCH.has(i.kind) ? new Vector3(size, 1, 1) : new Vector3(size, size, size));
     mesh.setMatrixAt(id, m);
     mesh.setColorAt(id, dark);
     const [a, b] = REACH[i.kind];

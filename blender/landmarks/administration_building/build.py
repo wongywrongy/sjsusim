@@ -137,7 +137,7 @@ def build(lod):
     m.poly([dw.P(b, DOWN), iw.P(b, DOWN), iw.P(b, S0), dw.P(b, S0)], "stucco", geo.mul(wf.d3(), -1))
     m.c(TRIM).poly([dw.P(a, S0 - 0.01), dw.P(b, S0 - 0.01), iw.P(b, S0 - 0.01), iw.P(a, S0 - 0.01)], "stucco", (0, 0, -1))
     if not lod:
-        m.c("#f0e6d2")
+        m.c("#4a4038")
         kit.letters(m, "A D M I N I S T R A T I O N", dw, (a + b) / 2, 2.5, 0.29, "metal", depth=0.05)
         for s in (a + 1.0, b - 1.0):
             m.poly([dw.P(s - 0.6, S0 - 0.02, 0.9), dw.P(s + 0.6, S0 - 0.02, 0.9), dw.P(s + 0.6, S0 - 0.02, 1.15), dw.P(s - 0.6, S0 - 0.02, 1.15)], "lamp", (0, 0, -1))

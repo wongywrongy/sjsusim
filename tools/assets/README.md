@@ -89,6 +89,7 @@ laptop nobody here has measured yet.
 | `node tools/assets/check.mjs [folder or file]` | every GLB and texture in `public/` against the limits per file. `--all` lists every file, `--json` is for scripts. Exits 1 if something is over |
 | `node tools/assets/gpu-models.mjs` | the KTX2 versions of all models that the game loads, into `public/models/gpu/` (part of `npm run data` and of the build). A changed building takes seconds |
 | `node tools/assets/optimize.mjs in.glb out.glb` | meshopt, smaller pictures, KTX2 or WebP. Without an output file it only says what it would save; `--write` replaces the file |
+| `node tools/assets/measure-sum.mjs` | **the whole game against the limits**: `dist/` at the 12 fixed viewpoints, inside the five interiors and once around campus. One table: draws, triangles, texture and geometry MB, and who draws most. `--build` makes a build of its own first, `--quality high`, `--time 22`, `--only clark_hall`, `--no-tour` |
 | `node tools/assets/measure-load.mjs` | production build behind a 50 Mbps line with the CPU slowed 4x: bytes and seconds until the player can walk. `--tour` adds up the whole campus |
 | `node labs/perf/run.mjs [--full]` | a fast run across campus: draw calls, triangles, memory, main-thread time (`--cpu 4` slows it like a laptop), missing buildings with `--holes` |
 

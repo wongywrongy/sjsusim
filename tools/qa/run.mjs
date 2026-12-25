@@ -5,11 +5,14 @@
 //   node tools/qa/run.mjs --only pictures,views  some parts; the report says which were left out
 //   node tools/qa/run.mjs --skip code            everything but
 //   node tools/qa/run.mjs --site DIR --out DIR   check a finished build instead of making one (the report goes into DIR)
+//   node tools/qa/run.mjs --final                the last checks before a release: `npm run build` into dist/ (or --site DIR), then
+//                                                the four contact sheets, the three browsers, the scripted player in the running
+//                                                game, the map and the models against their sources. Report: .tmp/qa/final/report.md
 //   --jobs N   parts without GPU that may run at once. Default: as many as the free memory allows, at most 4
 //
 // The build comes first and everything is checked on that one copy, so files that other agents save meanwhile change
 // nothing. Then two queues run side by side: parts that need no GPU, several at a time, and those that open a browser on the
-// 4090, one by one. Each takes the GPU lock only while its browser is open. A part that crashes or checks nothing is never a pass.
+// 4090, one by one (--final: all at once). Each takes the GPU lock only while its browser is open. A part that crashes or checks nothing is never a pass.
 // Exit code: 0 nothing failed, 1 something did, 2 usage.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -30,6 +33,7 @@ const PARTS = [
   { id: 'models', title: 'Hand-made models against footprints, lidar and budgets', run: js('check-models.mjs') },
   { id: 'facades', title: 'Generated buildings: loose storeys and walls in the air', run: js('check-facades.mjs') },
   { id: 'pictures', title: 'Fixed viewpoints and picture checks', run: js('check-pictures.mjs'), gpu: true },
+  { id: 'sheets', title: 'The 12 fixed viewpoints: noon, golden hour, night; golden hour at high', run: js('sheets.mjs'), gpu: true, finalOnly: true },
   { id: 'player_browser', title: 'Scripted player in the real browser, compared with Node', run: js('player-browser.mjs'), gpu: true },
   { id: 'browsers', title: 'Production build in Chrome, Edge and Firefox', run: js('browsers.mjs'), gpu: true },
 ];
@@ -37,9 +41,12 @@ const PARTS = [
 // ---------- arguments ----------
 
 const SCRATCH = join(root, '.tmp', 'qa');
-const o = { site: '', out: join(SCRATCH, 'run'), only: '', skip: '', jobs: 0, report: '' };
+const FINAL = ['build', 'sheets', 'player_browser', 'browsers', 'source', 'models'];
 const argv = process.argv.slice(2);
-const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
+const final = argv.includes('--final');
+if (final) argv.splice(argv.indexOf('--final'), 1);
+const o = { site: '', out: join(SCRATCH, final ? 'final/run' : 'run'), only: '', skip: '', jobs: 0, report: '' };
+const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N] [--final]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
   if (!argv[i].startsWith('--') || !(k in o) || argv[i + 1] === undefined) usage(`don't understand "${argv[i]}"`);
@@ -49,9 +56,12 @@ const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 for (const id of [...list(o.only), ...list(o.skip)]) if (!PARTS.some((p) => p.id === id)) usage(`there is no part "${id}"`);
 o.out = resolve(o.out);
 const isDefault = o.out === join(SCRATCH, 'run');
+if (final) o.report ||= join(o.out, '..', 'report.md');
 o.report = resolve(o.report || (isDefault ? join(SCRATCH, 'report.md') : join(o.out, 'report.md')));
 if (o.site) { o.site = resolve(o.site); if (!existsSync(join(o.site, 'index.html'))) usage(`${o.site} is not a finished build: it has no index.html`); }
-const chosen = PARTS.filter((p) => (!o.only || list(o.only).includes(p.id)) && !list(o.skip).includes(p.id));
+const chosen = PARTS.filter((p) => (o.only ? list(o.only).includes(p.id) : final ? FINAL.includes(p.id) : !p.finalOnly) && !list(o.skip).includes(p.id));
+const release = final && !o.site; // the real `npm run build`, into dist/
+if (release) o.site = join(root, 'dist');
 const dist = o.site || join(o.out, 'dist');
 if (!o.site && !chosen.some((p) => p.id === 'build') && chosen.some((p) => p.id !== 'code')) chosen.unshift(PARTS[0]); // the others need it
 
@@ -110,6 +120,12 @@ const jobs = o.jobs || Math.max(1, Math.min(4, Math.floor((freemem() / 2 ** 30 -
 console.log(`[qa] ${chosen.length} parts, up to ${jobs} at once without the GPU (${(freemem() / 2 ** 30).toFixed(1)} GB of memory free). Results: ${o.out}`);
 
 const code = has('code') ? runPart(has('code'), []) : null; // doesn't need the build
+if (release) {
+  const r = await run(process.platform === 'win32' ? 'cmd.exe' : 'sh', process.platform === 'win32' ? ['/d', '/s', '/c', 'npm run build'] : ['-c', 'npm run build'], { timeout: 900_000 });
+  writeFileSync(join(o.out, 'npm-run-build.log'), r.text);
+  if (r.code) { console.error(`[qa] npm run build failed (exit code ${r.code}), nothing was checked:\n${r.text.trim().split('\n').slice(-15).join('\n')}`); process.exit(1); }
+  console.log(`[qa] npm run build: ${secs(r.ms)}`);
+}
 let where = ['--site', dist];
 let site = true;
 if (has('build')) {
@@ -122,10 +138,9 @@ if (has('build')) {
 const queue = chosen.filter((p) => !p.gpu && !['build', 'code'].includes(p.id));
 const cpu = Array.from({ length: jobs }, async () => { for (let p = queue.shift(); p; p = queue.shift()) await runPart(p, where); });
 const browse = async () => {
-  for (const p of chosen.filter((c) => c.gpu)) {
-    if (site) await runPart(p, where);
-    else skipPart(p, 'The production build failed, so there is no game to open.');
-  }
+  const one = (p) => (site ? runPart(p, where) : skipPart(p, 'The production build failed, so there is no game to open.'));
+  if (final) await Promise.all(chosen.filter((c) => c.gpu).map(one)); // the GPU lock lets up to three in
+  else for (const p of chosen.filter((c) => c.gpu)) await one(p);
 };
 await Promise.all([code, ...cpu, browse()]);
 
@@ -155,11 +170,18 @@ const L = [];
 const verdict = failing.length ? `FAIL: ${failing.length} of ${parts.length} parts` : notrun.length ? `INCOMPLETE: ${notrun.length} of ${parts.length} parts did not run` : `PASS: all ${parts.length} parts${warns.length ? `, ${warns.length} warnings` : ''}`;
 L.push(`# QA report: ${verdict}`, '');
 L.push(`${time(started)}. Took ${secs(Date.now() - t0)}, of which ${sum('gpuSeconds').toFixed(0)} s held the GPU${sum('gpuWaitSeconds') > 1 ? ` and ${sum('gpuWaitSeconds').toFixed(0)} s waited for it` : ''}. ` +
-  (o.site ? `Checked: the finished build in \`${relative(root, o.site).replace(/\\/g, '/')}\`.` : site && results.get('build') ? `Checked: a production build of the sources and data as they were at that time (${results.get('build').numbers.files} files, ${results.get('build').numbers.totalMB} MB).` : 'Checked: `public/` and the sources; the build failed or was left out.'), '');
+  (release ? 'Checked: `npm run build` of the state at that time, behind `vite preview`.' : o.site ? `Checked: the finished build in \`${relative(root, o.site).replace(/\\/g, '/')}\`.` : site && results.get('build') ? `Checked: a production build of the sources and data as they were at that time (${results.get('build').numbers.files} files, ${results.get('build').numbers.totalMB} MB).` : 'Checked: `public/` and the sources; the build failed or was left out.'), '');
 L.push('| Part | Result | Checked | Failed | Warnings | Time |', '|---|---|---:|---:|---:|---:|');
 for (const r of parts) L.push(`| ${md(r.title)} (\`${r.id}\`) | ${r.status === 'fail' || r.status === 'notrun' ? `**${WORD[r.status]}**` : WORD[r.status]} | ${r.checked.toLocaleString('en-US')} | ${r.fails} | ${r.warns} | ${r.seconds} s |`);
 for (const p of left) L.push(`| ${md(p.title)} (\`${p.id}\`) | **LEFT OUT** | 0 | | | |`);
 
+const table = results.get('source')?.numbers?.table;
+if (table?.length) {
+  const three = (v) => (v ? v.map((x) => x.toFixed(2)).join(' / ') : '');
+  L.push('', '## Positions and heights against OpenStreetMap and the lidar survey', '', 'In meters: typical / 90% are better than / worst.', '',
+    '| | Buildings | Outline off | Roof shape off | Height off | Height within 1 m |', '|---|---:|---:|---:|---:|---:|');
+  for (const t of table) L.push(`| ${md(t.group)} | ${t.buildings} | ${three(t.outline)} | ${three(t.fit)} | ${three(t.height)} | ${t.within1}% of ${t.measured} |`);
+}
 L.push('', `## Failures, worst first (${fails.length})`, '');
 if (!fails.length) L.push(notrun.length ? 'None in the parts that ran.' : 'None.');
 fails.forEach((f, i) => L.push(`${i + 1}. ${md(f.text)}${pics(f)} (\`${f.part}\`)`));

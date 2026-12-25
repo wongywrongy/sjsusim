@@ -163,6 +163,13 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
   let pause = 0;
   let whim = false;
   let whimIn = 0;
+  // Pushing at a post or a hedge: after a moment anybody steps back and to one side, then to the other.
+  let pushing = 0;
+  /** Ground really covered, m/s: between a post and a hedge a body keeps some speed and gets nowhere. */
+  let pace = 9;
+  let was: XZ | null = null;
+  let aside = 0;
+  let side = 1;
   let from = -1;
   let at = -1;
 
@@ -252,7 +259,9 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
       const cmd = emptyCommand(s.yaw);
       const me = run.carriers[ME]!;
       const speed = Math.hypot(s.vx, s.vz);
-      stuck = speed < 0.7 && pause <= 0 ? stuck + dt : 0;
+      pace += ((was ? Math.hypot(s.x - was[0], s.z - was[1]) / dt : 9) - pace) * Math.min(1, dt * 4);
+      was = here(s);
+      stuck = pace < 0.7 && pause <= 0 ? stuck + dt : 0;
       if (hadLight && me.light <= 0 && want >= 0) avoid.set(want, run.time + 60);
       const lost = hadLight && me.light <= 0;
       hadLight = me.light > 0;
@@ -316,6 +325,18 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
       } else yaw = aim;
       cmd.yaw = yaw;
       pause -= dt;
+      aside -= dt;
+      pushing = pace < 0.7 && pause <= 0 && aside <= 0 ? pushing + dt : 0;
+      if (pushing > 1.6) {
+        aside = 0.9 + 0.5 * rnd();
+        side = -side;
+        pushing = 0;
+      }
+      if (aside > 0) {
+        cmd.yaw = wrapAngle(yaw + side * 2);
+        cmd.moveZ = 1;
+        return cmd;
+      }
       cmd.moveZ = pause > 0 ? 0 : speed > safe + 0.8 ? -1 : speed > safe ? 0 : 1;
       if (id === 'walker') cmd.run = true;
       else if (id === 'good') {

@@ -39,9 +39,35 @@ uniform vec2 size;         // meters
 const VOLUME = /* glsl */ `${HEADER}
 uniform float above;
 uniform float cell;
+/**
+ * Where to stand for this texel, in meters from its middle: always clear of the walls by the same distance. Otherwise a
+ * wall that runs askew to the grid reads texels at every distance from itself, some of them inside the building, and
+ * gets stripes. What is closer to the wall than this is up to the corner shade.
+ */
+vec2 stand( float y ) {
+	const float CLEAR = 1.7;
+	bool solid = textureLod( heights, vUv, 0.0 ).r > y + 0.4;
+	float best = 100.0;
+	vec2 way = vec2( 0.0 );
+	for ( int a = 0; a < 24; a ++ ) {
+		vec2 dir = vec2( cos( float( a ) * 0.26179939 ), sin( float( a ) * 0.26179939 ) );
+		for ( int j = 1; j <= 12; j ++ ) {
+			float r = float( j ) * 0.45;
+			if ( r >= best || ( ! solid && r > CLEAR ) ) break;
+			if ( ( textureLod( heights, vUv + dir * r / size, 0.0 ).r > y + 0.4 ) != solid ) {
+				best = r;
+				way = dir;
+			}
+		}
+	}
+	if ( best > 99.0 ) return vec2( 0.0 );
+	return solid ? way * ( best + CLEAR ) : - way * ( CLEAR - best );
+}
 void main() {
 	vec4 here = textureLod( heights, vUv, 0.0 );
 	float y = here.b + above + 0.15;
+	vec2 from = vUv + stand( y ) / size;
+	here = textureLod( heights, from, 0.0 );
 	vec4 open = vec4( 0.0 );
 	for ( int s = 0; s < 4; s ++ ) {
 		for ( int a = 0; a < RAYS; a ++ ) {
@@ -52,7 +78,7 @@ void main() {
 			float steep = 0.0;
 			float r = 1.2;
 			for ( int j = 0; j < 14; j ++ ) {
-				float h = textureLod( heights, vUv + dir * r / size, max( 0.0, log2( r * 0.2 / cell ) ) ).r;
+				float h = textureLod( heights, from + dir * r / size, max( 0.0, log2( r * 0.2 / cell ) ) ).r;
 				if ( inside && h > y + 0.4 && r < 5.0 ) {
 					r += 1.1;
 					continue;
@@ -104,21 +130,40 @@ uniform highp sampler2D lcLamp;
 uniform sampler2D paint;
 uniform vec3 sunColor;
 void main() {
-	vec4 h = textureLod( heights, vUv, 1.0 );
+	// Walls read this map a step in front of themselves, askew to its grid. So the outer texels of a building repeat the
+	// ground beside it: a sunlit roof would throw stripes on the wall below.
+	vec2 from = vUv;
+	vec4 h = textureLod( heights, from, 1.0 );
+	if ( h.r - h.b > 0.7 ) {
+		float best = 100.0;
+		for ( int a = 0; a < 16; a ++ ) {
+			vec2 dir = vec2( cos( float( a ) * 0.39269908 ), sin( float( a ) * 0.39269908 ) );
+			for ( int j = 1; j <= 6; j ++ ) {
+				float r = float( j ) * 1.2;
+				if ( r >= best ) break;
+				vec4 g = textureLod( heights, vUv + dir * r / size, 0.0 );
+				if ( g.r - g.b < 0.5 ) {
+					best = r;
+					from = vUv + dir * ( r + 1.0 ) / size;
+				}
+			}
+		}
+		h = textureLod( heights, from, 0.0 );
+	}
 	float roof = smoothstep( 1.5, 3.0, h.r - h.b );
 	float y = mix( h.b, h.r, roof );
-	vec4 f = textureLod( lcFar, vUv, 0.0 );
+	vec4 f = textureLod( lcFar, from, 0.0 );
 	float w = 0.6 + 0.5 * lcU[ LC_U_MAP2 ].x * lcU[ LC_U_SUN ].w;
 	float sun = smoothstep( - w, w, y + 0.3 + w - f.r );
 	float layers = lcU[ LC_U_MAP2 ].y;
 	float z = sqrt( clamp( ( y - h.b ) / lcU[ LC_U_MAP2 ].z, 0.0, 1.0 ) );
-	vec4 s = textureLod( lcVis, vec3( vUv, ( z * ( layers - 1.0 ) + 0.5 ) / layers ), 0.0 );
+	vec4 s = textureLod( lcVis, vec3( from, ( z * ( layers - 1.0 ) + 0.5 ) / layers ), 0.0 );
 	vec4 see = ( 1.0 - s * s ) * ( 1.0 - 0.6 * h.a * ( 1.0 - roof ) );
 	vec3 e = sunColor * max( 0.0, lcU[ LC_U_SUN ].y ) * sun;
 	for ( int i = 0; i < 4; i ++ ) e += lcU[ LC_U_UP + i ].rgb * see[ i ] + lcU[ LC_U_BLOCKED + i ].rgb * ( 1.0 - see[ i ] ) * 0.25;
 	// Lamps on the pavement below them, so that lamplight bounces too.
 	if ( lcU[ LC_U_NIGHT ].y > 0.0 ) {
-		vec2 at = vUv * size + lcU[ LC_U_MAP ].xy;
+		vec2 at = from * size + lcU[ LC_U_MAP ].xy;
 		ivec2 c = ivec2( floor( ( at - lcU[ LC_U_LAMPS ].xy ) * lcU[ LC_U_LAMPS ].z ) );
 		int width = textureSize( lcLamp, 0 ).x;
 		if ( c.x >= 0 && c.y >= 0 && c.x < int( lcU[ LC_U_LAMPS ].w ) && c.y < int( lcU[ LC_U_LAMPS2 ].x ) ) {
@@ -137,7 +182,7 @@ void main() {
 			}
 		}
 	}
-	vec3 albedo = mix( texture2D( paint, vUv ).rgb, vec3( 0.3, 0.285, 0.26 ), roof );
+	vec3 albedo = mix( textureLod( paint, from, 0.0 ).rgb, vec3( 0.3, 0.285, 0.26 ), roof );
 	// Walls beside a lawn are hardly green in photographs: the eye, like a camera, takes most of a tint in the shade out.
 	albedo = mix( vec3( dot( albedo, vec3( 0.2126, 0.7152, 0.0722 ) ) ), albedo, 0.38 );
 	gl_FragColor = vec4( e * albedo, h.a * ( 1.0 - roof ) );

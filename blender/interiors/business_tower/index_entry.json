@@ -1,0 +1,61 @@
+{
+ "id": "w25774833",
+ "name": "Business Tower",
+ "data": "data/interiors/business_tower.json",
+ "doors": [
+  {
+   "id": "w25774833:6",
+   "building": "w25774833",
+   "x": 392.99,
+   "z": -193.38,
+   "bearingDeg": 149.3,
+   "width": 1.9,
+   "source": "photo",
+   "y": -1.8,
+   "level": "ground",
+   "room": "lobby",
+   "opens": true,
+   "name": "Main entrance"
+  },
+  {
+   "id": "w25774833:7",
+   "building": "w25774833",
+   "x": 382.38,
+   "z": -206.72,
+   "bearingDeg": 329.3,
+   "width": 1.9,
+   "source": "photo",
+   "y": -1.8,
+   "level": "ground",
+   "room": "closed",
+   "opens": false
+  },
+  {
+   "id": "w25774833:8",
+   "building": "w25774833",
+   "x": 397.14,
+   "z": -198.57,
+   "bearingDeg": 149,
+   "width": 1.9,
+   "source": "photo",
+   "y": -1.8,
+   "level": "ground",
+   "room": "closed",
+   "opens": false
+  },
+  {
+   "id": "w25774833:9",
+   "building": "w25774833",
+   "x": 378.1,
+   "z": -195.69,
+   "bearingDeg": 239.3,
+   "width": 3.6,
+   "source": "photo",
+   "y": -1.8,
+   "level": "ground",
+   "room": "closed",
+   "opens": false
+  }
+ ],
+ "outline": [[380.977, -186.047], [405.277, -200.553], [395.282, -217.296], [370.982, -202.791]]
+}

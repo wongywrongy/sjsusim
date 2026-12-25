@@ -37,7 +37,7 @@ LOOKS = {
     ),
     "priya": dict(
         gender=0.0, age=0.48, muscle=0.45, weight=0.5, tall=1.60, proportions=0.55, race=mix(caucasian=2, african=1, asian=1),
-        skin="callharvey3d_midtoned_female", hair="braid01", brows="eyebrow010", eyes="brown",
+        skin="toigo_light_skin_female_bronze", hair="braid01", brows="eyebrow010", eyes="brown",
         clothes=["toigo_basic_tucked_t-shirt", "toigo_long_full_skirt", "toigo_ballet_flats"], tucked=True, show={TOP: 0xD9D2C2, HAIR: 0x1C1512},
     ),
     "omar": dict(
@@ -58,12 +58,12 @@ LOOKS = {
     "grace": dict(
         gender=0.0, age=0.76, muscle=0.42, weight=0.55, tall=1.62, proportions=0.45, race=CAU,
         skin="old_caucasian_female", hair="toigo_curled_under_bob", brows="eyebrow010", eyes="blue",
-        clothes=["female_elegantsuit01", "toigo_mj_cloth_shoes", "kwnet_at_optical_glasses"], show={HAIR: 0xB9B4AC},
+        clothes=["female_elegantsuit01", "toigo_mj_cloth_shoes"], show={HAIR: 0xB9B4AC},
     ),
     "robert": dict(
         gender=1.0, age=0.74, muscle=0.5, weight=0.62, tall=1.79, proportions=0.5, race=AFR,
         skin="middleage_african_male", hair="short01", brows="eyebrow001", eyes="brown",
-        clothes=["male_casualsuit05:top", "toigo_wool_pants", "shoes01", "frankyaye_glasses_library_male"], show={TOP: 0x6B6455, BOTTOM: 0x3A3C42, HAIR: 0x8D8A86},
+        clothes=["male_casualsuit05:top", "toigo_wool_pants", "shoes01"], show={TOP: 0x6B6455, BOTTOM: 0x3A3C42, HAIR: 0x8D8A86},
     ),
     "chloe": dict(
         gender=0.0, age=0.46, muscle=0.55, weight=0.45, tall=1.70, proportions=0.65, race=CAU,
@@ -73,7 +73,7 @@ LOOKS = {
     "wei": dict(
         gender=1.0, age=0.47, muscle=0.42, weight=0.4, tall=1.73, proportions=0.55, race=ASI,
         skin="young_asian_male", hair="short03", brows="eyebrow001", eyes="brown",
-        clothes=["male_casualsuit02:top", "toigo_wool_pants", "shoes05", "frankyaye_glasses_library_male"], extras=["hoodie"], show={TOP: 0x2E3238, BOTTOM: 0x4A4D52, HAIR: 0x181412},
+        clothes=["male_casualsuit02:top", "toigo_wool_pants", "shoes05"], extras=["hoodie"], show={TOP: 0x2E3238, BOTTOM: 0x4A4D52, HAIR: 0x181412},
     ),
     "nia": dict(
         gender=0.0, age=0.48, muscle=0.5, weight=0.66, tall=1.68, proportions=0.5, race=AFR,

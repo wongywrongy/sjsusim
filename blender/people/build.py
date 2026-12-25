@@ -287,7 +287,7 @@ def four(rows, count):
 def piece(obj, part, bones, **more):
     """The object as it stands, with its masks applied but not its skeleton."""
     for m in obj.modifiers:
-        if m.type == "ARMATURE" or (m.type == "MASK" and BARE and any(k in m.vertex_group for k in BARE)):
+        if m.type == "ARMATURE" or (m.type == "MASK" and BARE and m.vertex_group.lower().startswith("delete")):
             m.show_viewport = False
     dg = bpy.context.evaluated_depsgraph_get()
     ev = obj.evaluated_get(dg)
@@ -560,7 +560,7 @@ def tint_mean(p):
 # ---------- a person ----------
 
 HEAD_BONE = 0
-BARE = ()
+BARE = False
 TARGETS = os.path.join(os.path.dirname(sys.modules["bl_ext.user_default.mpfb"].__file__), "data", "targets")
 CALM_FACE = {"eyebrows-{}-inner-up": 0.22, "eyebrows-{}-up": 0.25, "mouth-corner-puller": 0.32, "eye-{}-opened-up": 0.12}
 # Worn in the colours they come in: patterns, suits, glasses.
@@ -603,7 +603,8 @@ def features(body, name):
 
 def person(name, s):
     global HEAD_BONE, BARE
-    BARE = tuple(c.split(":")[0].split("_", 1)[1] for c in s["clothes"] if "pants" in c) if s.get("cut") else ()
+    # An outfit of which only the shirt is worn would still take the legs away.
+    BARE = bool(s.get("cut"))
     strands()
     t0 = time.time()
     bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)

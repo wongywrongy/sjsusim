@@ -23,6 +23,10 @@ export interface TreeUniforms {
   uData: { value: CompressedArrayTexture | null };
   uFar: { value: CompressedArrayTexture | null };
   uFarVis: { value: CompressedArrayTexture | null };
+  /** The pictures from above once more, always at full size: they cast the shadows. */
+  uShade: { value: CompressedArrayTexture | null };
+  /** Number of the first of those pages. */
+  uShadeFrom: { value: number };
   /** Direction to the light that casts shadows. */
   uSun: { value: Vector3 };
 }
@@ -34,6 +38,10 @@ uniform highp sampler2D uVariants;
 uniform vec3 uSun;
 in uint aTree;
 vec4 trTree( int i, int k ) { return texelFetch( uTrees, ivec2( ( i & 255 ) * 4 + k, i >> 8 ), 0 ); }
+/** Lean of the crown (x, z), packed by batches.ts. */
+vec2 trLean( float c ) { c = mod( c, 1048576.0 ); float a = floor( c / 1024.0 ); return vec2( a, c - a * 1024.0 ) / 64.0 - 8.0; }
+/** Share of the lean at a height: a trunk bends from the foot up to the middle of the crown. */
+float trBend( float y, float mid ) { return pow( clamp( y / mid, 0.0, 1.0 ), 1.5 ); }
 vec4 trModel( float v, int k ) { return texelFetch( uVariants, ivec2( k, int( v + 0.5 ) ), 0 ); }
 `;
 
@@ -58,7 +66,7 @@ TrCard trCard( vec3 d, vec2 c, vec4 A, vec4 B, vec4 C, vec4 D, bool upright ) {
 	int rise = trRise( d.y, D.z - 0.5 );
 	vec4 W = trModel( D.w, 1 + rise );                // half width, lowest and highest point of the picture
 	float er = rise == 0 ? 0.0 : rise == 1 ? 0.6108652 : 1.2217305;
-	float H = C.z, R = C.w, base = C.y * B.y;
+	float H = C.z, R = C.w, base = M.z * B.y;
 	float flatD = max( length( d.xz ), 1e-4 );
 	float ce = flatD, se = d.y;
 	bool plane = upright && rise == 0;                // seen level: a card that really stands on the ground
@@ -75,6 +83,7 @@ TrCard trCard( vec3 d, vec2 c, vec4 A, vec4 B, vec4 C, vec4 D, bool upright ) {
 	o.up = cross( d, o.right );
 	o.at = plane ? A.xyz + o.right * x + vec3( 0.0, yy, 0.0 )
 		: A.xyz + o.right * x + o.up * yy + d * ( 0.5 * ( H + base ) * se );
+	o.at.xz += trLean( C.y ) * ( c.y < 0.5 ? 0.0 : c.y < 1.5 ? trBend( base, 0.5 * ( H + base ) ) : 1.0 );
 	// which two of the eight sides: four pictures, and their mirror images
 	float turn = ( atan( d.x, d.z ) - A.w ) / 0.7853981634;
 	float s = floor( turn );
@@ -130,9 +139,10 @@ const VERTEX_MAIN = /* glsl */ `
 	vTrLook = vec4( trD.x, trD.y, trS.z, trS.w );
 	vec3 objectNormal;
 	vec3 trW;                                         // world position
-	float trH = trC.z;
+	float trH = trC.z, trBase = trModel( trD.w, 0 ).z;
+	vec2 trOff = trLean( trC.y );
 #ifdef TR_FAR
-	vec3 trMid = trA.xyz + vec3( 0.0, 0.5 * ( trH + trC.y * trB.y ), 0.0 );
+	vec3 trMid = trA.xyz + vec3( trOff.x, 0.5 * ( trH + trBase * trB.y ), trOff.y );
 	TrCard k = trCard( normalize( cameraPosition - trMid ), position.xy, trA, trB, trC, trD, true );
 	trW = k.at;
 	objectNormal = k.toward;
@@ -150,9 +160,12 @@ const VERTEX_MAIN = /* glsl */ `
 	vec3 trO = ( position * 32.0 - trQ ) * ( _data.x > 0.5 ? trB.w : trC.x );
 	trQ.y -= step( trQ.y, - 0.1 ) * 0.5;               // the foot reaches well into the ground, also on a slope
 	float cs = cos( trA.w ), sn = sin( trA.w );
-	vec3 trP = vec3( trQ.x * trB.x, min( trQ.y, trC.y ) * trB.y + max( 0.0, trQ.y - trC.y ) * trB.z, trQ.z * trB.x );
+	vec3 trP = vec3( trQ.x * trB.x, min( trQ.y, trBase ) * trB.y + max( 0.0, trQ.y - trBase ) * trB.z, trQ.z * trB.x );
+	float trCut = floor( trC.y / 1048576.0 ) * 0.25;
+	if ( trCut > 0.0 && trP.y < trCut + 0.45 * _data.x && ( _data.x > 0.5 || dot( trQ.xz, trQ.xz ) > 0.16 ) ) { trO = vec3( 0.0 ); trP.xz = vec2( 0.0 ); }  // sawn off
 	#define TR_TURN( v ) vec3( ( v ).x * cs + ( v ).z * sn, ( v ).y, ( v ).z * cs - ( v ).x * sn )
 	vec3 trL = TR_TURN( trP + trO );
+	trL.xz += trOff * trBend( trP.y, 0.5 * ( trH + trBase * trB.y ) );
 	objectNormal = TR_TURN( normal );
 	{
 		// Wind: the trunk leans, limbs swing with their own rhythm, leaves flutter around their stems.
@@ -162,16 +175,16 @@ const VERTEX_MAIN = /* glsl */ `
 		float limb = _data.y * uWindStrength;
 		trL.xz += push * ( 0.016 * trH * top * top + 0.24 * _data.y );
 		trL += vec3( 0.10 * sin( beat ), 0.075 * sin( beat * 1.31 + 1.7 ), 0.10 * cos( beat * 0.83 ) ) * limb;
-		float tip = _data.x * min( length( trO ), 1.0 );
+		float tip = step( 0.5, _data.x ) * min( length( trO ), 1.0 );
 		trL += objectNormal * ( sin( uWindTime * 5.3 + dot( trL, vec3( 3.1, 4.7, 2.3 ) ) ) * 0.028 * tip * uWindStrength );
 	}
 	trW = trA.xyz + trL;
 	vec4 trV = vec4( color.xyz * 2.0 - 1.0, color.w );
 	vTrVis = vec4( TR_TURN( trV.xyz ), trV.w );
 	vTrLeaf = _data.x > 0.5 ? 1.0 : 0.0;
-	vTrUV = _data.x > 0.5 ? vec4( uv, trS.x, _data.w ) : vec4( uv.x * 32.0, - uv.y * 32.0, trS.y, _data.w );
+	vTrUV = _data.x > 0.5 ? vec4( uv, trS.x, _data.w ) : vec4( uv.x * 32.0, - uv.y * 32.0, _data.x > 0.15 ? trModel( trD.w, 7 ).x : trS.y, _data.w );
 #endif
-	vTrFoot = vec4( trW - trA.xyz, 0.5 * ( trH + trC.y * trB.y ) * uSun.y );
+	vTrFoot = vec4( trW - trA.xyz, dot( vec3( trOff.x, 0.5 * ( trH + trBase * trB.y ), trOff.y ), uSun ) );
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -221,10 +234,10 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
 	float back = saturate( ( WRAP - c ) / ( ( 1.0 + WRAP ) * ( 1.0 + WRAP ) ) );
 	float against = pow3( saturate( - dot( geometryViewDir, light.direction ) ) );
 	vec3 leaf = BRDF_Lambert( material.diffuseContribution );
-	vec3 thin = leaf * mix( vec3( 0.45 ), vec3( 1.12, 1.06, 0.50 ), trGreen ) * trThrough;
+	vec3 thin = leaf * mix( vec3( 0.45 ), vec3( 1.02, 1.0, 0.46 ), trGreen ) * trThrough;
 	reflectedLight.directDiffuse += light.color * ( leaf * front + thin * back * ( 0.7 + 1.2 * against ) );
 	// light handed on by the leaves around it
-	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.75, 0.95, 0.35 ) * ( 0.10 * trVis.w );
+	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.80, 0.90, 0.45 ) * ( 0.10 * trVis.w );
 	// Gloss sits on the side we look at. The crown's normals point outwards, so turn them well towards the eye first:
 	// seen edge-on, a mirror-like glint on every leaf would turn sunlit crowns white.
 	vec3 facing = dot( geometryNormal, geometryViewDir ) < 0.0 ? - geometryNormal : geometryNormal;
@@ -289,7 +302,10 @@ const FRAGMENT_COLOR = /* glsl */ `
 		trShade = mix( 0.35, 1.0, trD.z ) * ( 0.84 + 0.32 * vTrUV.w );
 	} else {
 		trGloss = 0.45 + 0.55 * trD.z;
-		trShade = mix( 0.45, 1.0, trD.w );
+		trShade = mix( 0.45, 1.0, trD.w ) * ( 0.5 + vTrUV.w );
+		// splashed soil, damp and shade at the foot, uneven all around
+		float damp = vTrFoot.y - 0.16 * trC.g - 0.10 * sin( vTrFoot.x * 9.0 + vTrFoot.z * 13.0 );
+		trShade *= mix( 0.42, 1.0, smoothstep( -0.12, 0.42, damp ) );
 	}
 	trBump = ( trD.xy * 2.0 - 1.0 ) * vec2( 1.0, - 1.0 );
 	diffuseColor.rgb = trC.rgb;
@@ -409,35 +425,27 @@ export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean): Tr
 ${TREE_GLSL}
 ${CARD_GLSL}
 varying vec4 vUV2;
-varying vec3 vAt;              // meters on the card, 1 = in the crown
 flat varying vec2 vPage;
 void main() {
 	int i = int( aTree & 0x3FFFFu );
 	vec3 l = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
 	vec4 A = trTree( i, 0 ), D = trTree( i, 3 );
 	TrCard k = trCard( l, position.xy, A, trTree( i, 1 ), trTree( i, 2 ), D, false );
-	vAt = vec3( dot( k.at - A.xyz, k.right ) + D.z * 90.0, dot( k.at - A.xyz, k.up ) + D.z * 37.0, position.y < 0.5 ? 0.0 : 1.0 );
 	vUV2 = vec4( k.uv0, k.uv1 );
 	vPage = vec2( k.page, k.blend );
 	gl_Position = projectionMatrix * viewMatrix * vec4( k.at, 1.0 );
 }`,
     fragmentShader: /* glsl */ `
 uniform mediump sampler2DArray uFar;
+uniform mediump sampler2DArray uShade;
+uniform float uShadeFrom;
 varying vec4 vUV2;
-varying vec3 vAt;
 flat varying vec2 vPage;
-float hash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
-float noise( vec2 p ) {
-	vec2 i = floor( p ), f = fract( p );
-	f = f * f * ( 3.0 - 2.0 * f );
-	return mix( mix( hash( i ), hash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash( i + vec2( 0.0, 1.0 ) ), hash( i + 1.0 ), f.x ), f.y );
-}
 void main() {
-	// one side only: a mix of two would blur the gaps that let the sun through
-	float a = texture( uFar, vec3( vPage.y < 0.5 ? vUV2.xy : vUV2.zw, vPage.x ), - 1.0 ).a;
-	// A real crown lets some sun through everywhere. The small picture has lost those gaps: put flecks back.
-	float gap = vAt.z > 0.99 ? noise( vAt.xy * 2.1 ) * 0.55 + noise( vAt.yx * 5.3 + 7.0 ) * 0.45 : 0.0;
-	if ( a < 0.5 + 0.5 * smoothstep( 0.52, 0.66, gap ) ) discard;
+	// The gaps are those of the real crown, seen from the sun. One side only: a mix of two would blur them.
+	vec2 uv = vPage.y < 0.5 ? vUV2.xy : vUV2.zw;
+	float a = vPage.x < uShadeFrom - 0.5 ? texture( uFar, vec3( uv, vPage.x ), - 1.0 ).a : texture( uShade, vec3( uv, vPage.x - uShadeFrom ), - 1.0 ).a;
+	if ( a < 0.6 ) discard;
 	gl_FragColor = vec4( 1.0 );
 }`,
   });

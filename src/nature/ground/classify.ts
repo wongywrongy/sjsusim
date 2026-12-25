@@ -77,6 +77,12 @@ export interface GroundOptions {
   overrides: Record<string, PathOverride>;
   /** Round paved places the map does not have. Flush with what lies around them. */
   discs: { x: number; z: number; radius: number; surface: 'pavers' | 'concrete' | 'plates' }[];
+  /**
+   * Driveways the map lacks: asphalt at carriageway level from a garage opening (x, z) along `bearing`
+   * (degrees, 0 = north) for `length` meters, through bed, sidewalk and curb. `replaces` names mapped
+   * ways that are not drawn any more.
+   */
+  driveways: { x: number; z: number; bearing: number; length: number; width: number; replaces?: string[] }[];
 }
 
 export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
@@ -90,6 +96,19 @@ export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
   overrides: {},
   // The ring of red brick set flush in the lawn around the podium of the Victory Salute statue (props.json).
   discs: [{ x: 61.8, z: -28.2, radius: 4.1, surface: 'pavers' }],
+  // Where the garage models open for cars (blender/landmarks/parking_garages/dims.json, "openings" of kind
+  // "garage") and the map has a bed, a sidewalk or a curb in front. Belongs in the data once it carries them.
+  driveways: [
+    // South Garage, way out to San Salvador Street. The mapped driveway (w764633059) meets the wall 7.4 m east of it.
+    { x: 258.48, z: 262.04, bearing: 149.2, length: 15, width: 7, replaces: ['w764633059'] },
+    // South Garage, way out to 6th Street: onto the mapped drive along the west side
+    { x: 170.99, z: 293.75, bearing: 239.2, length: 3.5, width: 7 },
+    // South Garage, way in from 7th Street under the police building
+    { x: 273.53, z: 207.94, bearing: 59.2, length: 18, width: 7 },
+    // North Garage, way in from San Fernando Street and way out to Elizabeth Street
+    { x: 228.5, z: -373.76, bearing: 149.3, length: 13, width: 7.4 },
+    { x: 170.02, z: -498.37, bearing: 329.3, length: 4, width: 7.4 },
+  ],
 };
 
 export interface Layer {
@@ -330,10 +349,23 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     for (const q of paths) streets.push(q);
   }
   for (const d of opts.discs) add(SURF[d.surface], [ngon(d.x, d.z, d.radius, 48, 0)]);
+  const replaced = new Set<string>();
+  for (const d of opts.driveways) {
+    const b = (d.bearing * Math.PI) / 180;
+    const ux = Math.sin(b);
+    const uz = -Math.cos(b);
+    // one meter back under the building, so no sliver of bed is left at the wall
+    add(SURF.parking, buffer([[d.x - ux, d.z - uz], [d.x + ux * d.length, d.z + uz * d.length]], d.width / 2, EndType.Butt));
+    for (const id of d.replaces ?? []) replaced.add(id);
+  }
   for (const p of input.paths) {
     const why = pathOnGround(p);
     if (why) {
       drop('path ' + why);
+      continue;
+    }
+    if (replaced.has(p.id)) {
+      drop('path replaced by a driveway');
       continue;
     }
     const o = opts.overrides[p.id];

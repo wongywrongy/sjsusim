@@ -6,7 +6,7 @@
  * plus what streaming adds: nearest first, unloading, one texture at a time, and a plain block in a building's place
  * until its first file is there.
  */
-import { type BufferGeometry, DoubleSide, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Side, type Texture, type WebGLRenderer } from 'three';
+import { type BufferGeometry, DoubleSide, type Frustum, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Side, type Texture, type WebGLRenderer } from 'three';
 import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
 import { MeshBuilder, extrudePolygon } from '../app/extrude';
 import type { Placement } from '../app/placements';
@@ -15,6 +15,7 @@ import type { Cargo } from './cargo';
 import type { Compiler } from './compile';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
+import { Passes, shadowWidth } from './mesh';
 import { glassCasts, isGlassMesh } from './shadow';
 import type { StreamSettings } from './settings';
 import type { Zone, ZoneFiles } from './zones';
@@ -22,6 +23,10 @@ import type { Zone, ZoneFiles } from './zones';
 export const MODEL_POOL = 'models';
 /** For models without a light version: full detail at every distance, as the manifest contract says. */
 const EVERYWHERE = 1e9;
+/** Shadow views up to this many meters wide always show the full version: they are the ones around the player. */
+const NARROW = 200;
+/** An object casts in shadow views up to this many times its radius; beyond that its shadow is a few texels. */
+const CASTS_UP_TO = 400;
 
 interface Part {
   mesh: Mesh;
@@ -32,6 +37,8 @@ interface Part {
   glass: boolean;
   /** `shadowSide` of its materials as they came. */
   sides: (Side | null)[];
+  /** The camera may draw it. False for a light version that only throws the shadow of the full one. */
+  seen: boolean;
 }
 
 export interface Loaded {
@@ -42,6 +49,10 @@ export interface Loaded {
   geometryBytes: number;
   textureBytes: number;
   triangles: number;
+  /** All of it is on the GPU. */
+  ready: boolean;
+  /** A light version that casts for the full one in wide shadow views. */
+  standsIn: boolean;
 }
 
 type Load = (files: ZoneFiles) => Promise<Object3D>;
@@ -93,14 +104,14 @@ export function inspect(root: Object3D): Loaded {
     // Lines and points are drawn, and freed, like meshes.
     const mesh = o as Mesh;
     if (!mesh.isMesh && !(o as { isLine?: boolean }).isLine && !(o as { isPoints?: boolean }).isPoints) return;
-    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow, glass: mesh.isMesh && isGlassMesh(mesh), sides: [mesh.material].flat().map((m) => m.shadowSide) });
+    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow, glass: mesh.isMesh && isGlassMesh(mesh), sides: [mesh.material].flat().map((m) => m.shadowSide), seen: true });
     const g = mesh.geometry;
     if (!isShared(g)) bytes += geometryBytes(g, buffers);
     if (mesh.isMesh) triangles += ((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3) * ((mesh as { count?: number }).count ?? 1);
     for (const m of [mesh.material].flat()) for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture && !isShared(v as Texture)) textures.add(v as Texture);
   });
   const list = [...textures];
-  return { root, parts, textures: list, geometryBytes: bytes, textureBytes: list.reduce((s, t) => s + textureBytes(t), 0), triangles: Math.round(triangles) };
+  return { root, parts, textures: list, geometryBytes: bytes, textureBytes: list.reduce((s, t) => s + textureBytes(t), 0), triangles: Math.round(triangles), ready: false, standsIn: false };
 }
 
 export class ObjectLayer {
@@ -111,10 +122,12 @@ export class ObjectLayer {
   private readonly renderer: WebGLRenderer;
   private readonly compiler: Compiler;
 
-  private readonly s: Pick<StreamSettings, 'modelNear' | 'early'>;
+  private readonly s: Pick<StreamSettings, 'modelNear' | 'early' | 'shadowWidth'>;
+  private readonly passes: Passes;
 
-  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler, settings: Pick<StreamSettings, 'modelNear' | 'early'>) {
+  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler, settings: Pick<StreamSettings, 'modelNear' | 'early' | 'shadowWidth'>, passes = new Passes(renderer)) {
     this.s = settings;
+    this.passes = passes;
     this.fader = fader;
     this.renderer = renderer;
     this.compiler = compiler;
@@ -245,6 +258,7 @@ export class ObjectLayer {
     const parts = made.parts.map(({ mesh }) => ({ mesh, range: { ...mesh.geometry.drawRange }, culled: mesh.frustumCulled, after: mesh.onAfterRender, bytes: geometryBytes(mesh.geometry, new Set()), drawn: false, ready: false }));
     const left = [...parts];
     item.levels[level] = made;
+    if (!item.zone) this.choosePasses(item, level, made);
     for (const p of parts) {
       p.mesh.visible = false;
       p.mesh.castShadow = false;
@@ -285,6 +299,8 @@ export class ObjectLayer {
             (t.image as Partial<ImageBitmap> | null)?.close?.();
             if ((t as { isCompressedTexture?: boolean }).isCompressedTexture) t.mipmaps = [];
           }
+          made.ready = true;
+          if (level === 1 && !item.fading) this.standIn(item);
         }
         return true;
       },
@@ -311,7 +327,7 @@ export class ObjectLayer {
   }
 
   private parts(item: ObjectItem, level: Level): Part[] {
-    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true, glass: false, sides: [null] }] : [];
+    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true, glass: false, sides: [null], seen: true }] : [];
     return item.levels[level]?.parts ?? [];
   }
 
@@ -320,6 +336,39 @@ export class ObjectLayer {
     const open = !item.zone && !glassCasts(item.id);
     p.mesh.castShadow = p.casts && !(open && p.glass);
     if (!item.zone && p.mesh !== item.block) [p.solid].flat().forEach((m, i) => (m.shadowSide = open ? DoubleSide : p.sides[i]!));
+  }
+
+  /**
+   * Which pass draws which part. The widest sun-shadow view spans all of campus with texels the size of a window, so
+   * there the light version casts for the full one, as with tiles (`shadowWidth`), and things of a few texels nothing.
+   */
+  private choosePasses(item: ObjectItem, level: Fine, made: Loaded): void {
+    const wide = Math.max(this.s.shadowWidth[0], NARROW);
+    const widest = (item.placement?.radius ?? Infinity) * CASTS_UP_TO;
+    for (const p of made.parts) {
+      const { mesh } = p;
+      if (!mesh.isMesh) continue;
+      mesh.intersectsFrustum = (frustum: Frustum) => {
+        if (this.passes.isCamera(frustum)) return p.seen && frustum.intersectsObject(mesh);
+        const width = shadowWidth(frustum);
+        if (width > widest) return false;
+        if (level === 0 ? width >= wide && item.levels[1]?.standsIn : made.standsIn && width < wide) return false;
+        return frustum.intersectsObject(mesh);
+      };
+    }
+  }
+
+  /** The full version is on screen and the light one in memory: let that cast in the wide views. */
+  private standIn(item: ObjectItem): void {
+    const light = item.levels[1];
+    if (item.zone || item.shown !== 0 || !light?.ready || !light.parts.every((p) => p.mesh.isMesh)) return;
+    light.standsIn = true;
+    for (const p of light.parts) {
+      p.mesh.material = p.solid;
+      p.seen = false;
+      p.mesh.visible = true;
+      this.cast(item, p);
+    }
   }
 
   /** The glass of this building has started or stopped casting. During a fade the end of it sees to that. */
@@ -350,9 +399,12 @@ export class ObjectLayer {
       }
       for (const p of next) {
         p.mesh.material = p.solid;
-        p.mesh.visible = true;
+        p.seen = p.mesh.visible = true;
         this.cast(item, p);
       }
+      const light = item.levels[1];
+      if (light) light.standsIn = false;
+      this.standIn(item);
     };
     if (cut) {
       item.shown = level;
@@ -366,7 +418,7 @@ export class ObjectLayer {
         item.fading = true;
         this.dress(old, lane, 'out');
         this.dress(next, lane, 'in');
-        for (const p of next) p.mesh.visible = true;
+        for (const p of next) p.seen = p.mesh.visible = true;
         tell();
       },
       end: settle,

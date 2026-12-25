@@ -17,18 +17,29 @@
 
 | Slot id (for `replace`) | Name (for `?without=`) | Real system | Left out or failed |
 |---|---|---|---|
+| `ride` | `ride` | `src/ride`: the bike (R) | nothing |
+| `people` | `people` | `src/people`: the player's body, V view, people on campus. Background | nothing |
+| `game` | `game` | `src/game`: Dusk Run. Background | nothing |
 | `light-placeholder` | `light` | `src/light` | stand-in sun, sky, shadows, haze |
+| `photo` | `photo` | `src/nature/photo`: tone from the city's aerial photos in the ground's shader | nothing |
 | `terrain-placeholder` | `nature` | `src/nature`: ground, street furniture, grass | stand-in ground with a painted map |
 | `buildings-placeholder` | `stream` | `src/stream`: buildings with facades, landmark models, props | plain extrusions |
 | `models` | | nothing while streaming runs, because it draws the models | the shell's own model system |
-| `trees` | `trees` | `src/nature/trees` | nothing |
-| `backdrop` | `backdrop` | `src/backdrop` | nothing |
-| `audio` | `audio` | `src/audio` (fetches nothing before the first click) | nothing |
+| `streets` | `streets` | `src/streets`: markings, curbs, signals, signs. Background | nothing |
+| `trees` | `trees` | `src/nature/trees`. Background | nothing |
+| `plants` | `plants` | `src/nature/plants`: hedges, shrubs, beds. Background | nothing |
+| `backdrop` | `backdrop` | `src/backdrop`. Background | nothing |
+| `audio` | `audio` | `src/audio` (fetches nothing before the first click or key). Background | nothing |
+| `interiors` | `interiors` | `src/interiors`: insides of buildings near their doors. Background | nothing |
+
+The table is in list order, which is the order of `step()` and `update()` in every frame.
 
 - The code of a real system is a chunk of its own, fetched while the campus data loads, and only for the slots a page keeps.
 - A real system that fails to import or throws in `init` is cleaned up (`dispose`), reported as a console error, and its stand-in runs. `window.__stats.slots` says what each slot ended up running and why: `"light"`, `"stand-in (?without=light)"`, `"stand-in (light failed: ...)"`, `"nothing (stream draws the models)"`.
 - `?without=light,trees` leaves real systems out by name. `?flat=1`, or a `public/data` with nothing in it, leaves all of them out: the stand-ins draw the empty plane.
 - One exception to "one after the other": streaming starts while the ground is still starting (`early: true` on its slot), because neither needs the other. Everything after them waits for both. A page's own system in either place starts in turn, as before.
+- `background: true` on a slot: the player can walk before it has started. Walking waits for `ride`, `light`, `photo`, `nature`, `stream` and `models` only; the rest starts after that and joins the frame at its own place in the list.
+- A slot without a stand-in that fails is left out with one console error; everything else goes on.
 - To add a track: `createSlot({ id, name, load: async () => (await import('../x')).createX(), standIn?: () => [...] })` and put it in the list.
 
 ## Starting the game from a lab page
@@ -93,7 +104,9 @@ q.isFree(cart);                                        // may a body this size s
 
 - A body that is free and only moves through `move()` stays free, whatever its radius. `playerMover(at)` in `src/player/query.ts` is a body the player's size, and it gets the numbers the player's own step gets, digit for digit.
 - A long move is added up in short pieces, so it ends within a hair of where it was sent (about 1e-13 m), not on the exact number. The answer is always inside `world.bounds`.
-- **Outdoor version.** Walls stand from the ground to the sky and the only floor is the ground, so the radius decides. `y`, `height` and `stepUp` are part of the question and change no answer yet; they will once storeys (`src/interiors/player/`) are in. Steep ground stops nobody.
+- Away from buildings with floors, walls stand from the ground to the sky and the only floor is the ground, so the radius decides. Near terraces, outside stairs and loaded insides (`public/data/structures.json`, `src/interiors`), `y`, `height` and `stepUp` count: walls and blocks have a bottom and a top, and the floor is the highest one the body can step on. Steep ground stops nobody.
+- Tree trunks, hedges and big shrubs are in `world.collision` too (`src/player/plants.ts`, from `trees.json` and the optional `plants_solid.json`). One is left out or made thinner where it would close a walkway or a gap to less than 1.2 m; `window.__stats.world.plants` counts them.
+- A stair with risers taller than the body's `stepUp` can't be climbed, but a body on it walks along it and down. A body that is not free where it stands (the world changed around it) is put on the nearest spot it can stand on at its next move, so `move()` can then return a point farther away than asked.
 - It asks `world.collision`, `world.groundAt` and `world.bounds` on every call, so a wall added later (`world.collision.addWall(a, b)`) counts from the next question on. It needs no model and no renderer.
 - Nothing in it knows about the player. The player's own step is `stepPlayer(state, command, world)` in `src/player/sim.ts`: plain data, so a second player or a server runs the same code.
 
@@ -112,7 +125,7 @@ q.isFree(cart);                                        // may a body this size s
 | `?look=yaw,pitch` | Degrees. Yaw is a compass bearing: 0 north (-Z), 90 east (+X). Pitch 0 is level, -90 straight down. |
 | `?time=13.5` | Local solar time in hours. Default 13.5. Change it later with `setTime(hours)` (above). |
 | `?quality=low\|medium\|high` | Default: medium, or low on a touch device. Fixed for the life of the page. |
-| `?without=light,trees` | Leave real systems out, by slot name: `light`, `nature`, `stream`, `trees`, `backdrop`, `audio`. The stand-in runs instead, where there is one. A name that fits nothing is a console warning. |
+| `?without=light,trees` | Leave real systems out, by slot name: `ride`, `people`, `game`, `light`, `photo`, `nature`, `stream`, `streets`, `trees`, `plants`, `backdrop`, `audio`, `interiors`. The stand-in runs instead, where there is one. A name that fits nothing is a console warning. |
 | `?fly=1` `?flat=1` `?debug=1` `?ui=0\|1` | Free flight; ignore `public/data` (stand-ins on an empty plane); readout plus keys F (fly), P (print the view URL), [ ] (time); hide or force the start overlay. |
 
 Under automation (the screenshot tools) the start overlay is off, so pictures show the world.

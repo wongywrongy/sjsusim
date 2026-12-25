@@ -1,0 +1,47 @@
+{
+ "id": "w25774609",
+ "name": "Art Building",
+ "data": "data/interiors/art_building.json",
+ "doors": [
+  {
+   "id": "w25774609:1",
+   "building": "w25774609",
+   "x": 323.51,
+   "z": -99.28,
+   "bearingDeg": 329.5,
+   "width": 1.9,
+   "source": "photo",
+   "y": 0.12,
+   "level": "ground",
+   "room": "lobby",
+   "opens": true,
+   "name": "Main entrance"
+  },
+  {
+   "id": "w25774609:2",
+   "building": "w25774609",
+   "x": 345.73,
+   "z": -102.69,
+   "bearingDeg": 59.3,
+   "width": 2,
+   "source": "photo",
+   "y": 0.12,
+   "level": "ground",
+   "room": "closed",
+   "opens": false
+  }
+ ],
+ "outline": [
+  [340.44, -90.4],
+  [345.98, -81.08],
+  [355.31, -86.58],
+  [341.36, -110.03],
+  [322.37, -141.96],
+  [306.5, -132.6],
+  [325.59, -100.51],
+  [289.4, -79.18],
+  [270.32, -111.26],
+  [254.29, -101.82],
+  [281.69, -55.75]
+ ]
+}

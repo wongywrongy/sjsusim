@@ -1,6 +1,7 @@
 /**
  * The ground outdoors runs on under every building. Where the inside is loaded it has to go: a lower floor lies below it.
- * Cuts the outline out of the ground meshes, and gives a function that puts everything back.
+ * The outside model has to make way too, where a door opens and where parts of it stand in a room. Cuts them out of the
+ * meshes, and gives a function that puts everything back.
  */
 import { BufferAttribute, BufferGeometry, Mesh, type Object3D, ShapeUtils, Sphere, Vector2, Vector3 } from 'three';
 import type { XZ } from '../../../shared/types';
@@ -9,91 +10,161 @@ import type { CutBox } from '../types';
 /** The ground of the nature track (chunks "ground:1,2") and the app shell's stand-in. */
 export const isGround = (o: Object3D): o is Mesh => (o as Mesh).isMesh === true && (/^ground:/.test(o.name) || o.parent?.name === 'terrain-placeholder');
 
+type Grid = (x: number, z: number) => readonly [number, number];
+
 /** Null when this mesh has nothing under the building. */
 export function cutGround(mesh: Mesh, outline: XZ[]): (() => void) | null {
-  const index = mesh.geometry.index;
-  if (!index || (mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return null;
-  const pieces = convex(outline);
-  const all = box(outline);
-  const xz = plan(mesh);
+  if (!mesh.geometry.index || (mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return null;
   // Ground triangles are up to 36 m long: one that crosses the outline is replaced by the part of it that lies outside.
-  return take(mesh, pieces, (a, b, c) => {
-    const tri = [corner(xz(a), 0), corner(xz(b), 1), corner(xz(c), 2)];
-    if (apart(box(tri), all)) return STAYS;
-    const left = subtract([tri], pieces);
-    if (left.length === 1 && left[0] === tri) return STAYS;
-    return left.length ? CROSSES : GOES;
-  });
+  const pieces = columns(outline);
+  return take(mesh, pieces, sorter(corners(mesh), pieces));
 }
 
-/** A corner of a piece of a triangle: x, z and how much of each of the triangle's own corners is in it. */
-type Corner = [x: number, z: number, a: number, b: number, c: number];
-type Ring = readonly (readonly number[])[];
-type Box = [x0: number, z0: number, x1: number, z1: number];
+/**
+ * Makes room in the outside model, with boxes [u0, v0, h0, u1, v1, h1]. `whole`: triangles that lie wholly inside one are not
+ * drawn, others stay as they are. `exact`: everything inside is cut away along the sides of the box, for a doorway in a wall
+ * that is one large surface. Null when there is nothing to take.
+ */
+export function cutBoxes(mesh: Mesh, whole: readonly CutBox[], grid: Grid, exact: readonly CutBox[] = []): (() => void) | null {
+  const m = mesh as Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean };
+  // Instanced things (trees are a plain Mesh with an instanced geometry) share one shape that lies near the origin.
+  if (!m.geometry.index || m.isInstancedMesh || m.isBatchedMesh || (m.geometry as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry) return null;
+  if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+  m.updateWorldMatrix(true, false);
+  S.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+  const [su, sv] = grid(S.center.x, S.center.z);
+  const near = (b: CutBox) => su > b[0] - S.radius && su < b[3] + S.radius && sv > b[1] - S.radius && sv < b[4] + S.radius && S.center.y > b[2] - S.radius && S.center.y < b[5] + S.radius;
+  const boxes = whole.filter(near);
+  const pieces = exact.filter(near).map((b) => solid(b, grid));
+  if (!boxes.length && !pieces.length) return null;
+  const at = corners(m);
+  const bits = new Uint32Array(at.length / 3); // which boxes each corner is in
+  if (boxes.length)
+    for (let i = 0; i < bits.length; i++) {
+      const [u, v] = grid(at[i * 3]!, at[i * 3 + 2]!);
+      const y = at[i * 3 + 1]!;
+      boxes.forEach((b, k) => {
+        if (u > b[0] && u < b[3] && v > b[1] && v < b[4] && y > b[2] && y < b[5]) bits[i]! |= 1 << k;
+      });
+    }
+  const cut = sorter(at, pieces);
+  return take(m, pieces, (a, b, c) => (bits[a]! & bits[b]! & bits[c]! ? GOES : cut(a, b, c)));
+}
+
+/** A corner of a piece of a triangle: x, y, z and how much of each of the triangle's own corners is in it. */
+type Corner = readonly [x: number, y: number, z: number, a: number, b: number, c: number];
+/** Inside is where x * nx + y * ny + z * nz > d. */
+type Plane = readonly [nx: number, ny: number, nz: number, d: number];
+type Bounds = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 interface Convex {
-  ring: XZ[];
-  box: Box;
+  planes: Plane[];
+  bounds: Bounds;
 }
 
-const corner = ([x, z]: XZ, k: number): Corner => [x, z, k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0];
-const apart = (a: Box, b: Box): boolean => a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1];
+const apart = (a: Bounds, b: Bounds): boolean => a[0] >= b[3] || a[3] <= b[0] || a[1] >= b[4] || a[4] <= b[1] || a[2] >= b[5] || a[5] <= b[2];
 
-function box(ring: Ring): Box {
-  const b: Box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const p of ring) {
-    b[0] = Math.min(b[0], p[0]!);
-    b[1] = Math.min(b[1], p[1]!);
-    b[2] = Math.max(b[2], p[0]!);
-    b[3] = Math.max(b[3], p[1]!);
-  }
+function bounds(points: readonly (readonly number[])[]): Bounds {
+  const b: Bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const p of points)
+    for (let k = 0; k < 3; k++) {
+      if (p[k]! < b[k]!) b[k] = p[k]!;
+      if (p[k]! > b[k + 3]!) b[k + 3] = p[k]!;
+    }
   return b;
 }
 
-/** World x and z of a corner of the mesh. */
-function plan(mesh: Mesh): (i: number) => XZ {
+/** World position of every corner of the mesh. */
+function corners(mesh: Mesh): Float64Array {
   mesh.updateWorldMatrix(true, false);
-  const m = mesh.matrixWorld.elements;
   const pos = mesh.geometry.getAttribute('position');
-  return (i) => {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    return [x * m[0]! + y * m[4]! + z * m[8]! + m[12]!, x * m[2]! + y * m[6]! + z * m[10]! + m[14]!];
+  const out = new Float64Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) P.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).toArray(out, i * 3);
+  return out;
+}
+
+const triangle = (at: Float64Array, a: number, b: number, c: number): Corner[] =>
+  [a, b, c].map((i, k): Corner => [at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!, k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0]);
+
+function sorter(at: Float64Array, pieces: readonly Convex[]): (a: number, b: number, c: number) => number {
+  const all = bounds(pieces.flatMap((p) => [p.bounds.slice(0, 3), p.bounds.slice(3)]));
+  const past = (a: number, b: number, c: number, k: number) => {
+    const p = at[a * 3 + k]!;
+    const q = at[b * 3 + k]!;
+    const r = at[c * 3 + k]!;
+    return (p <= all[k]! && q <= all[k]! && r <= all[k]!) || (p >= all[k + 3]! && q >= all[k + 3]! && r >= all[k + 3]!);
+  };
+  return (a, b, c) => {
+    if (!pieces.length || past(a, b, c, 0) || past(a, b, c, 2) || past(a, b, c, 1)) return STAYS;
+    const tri = triangle(at, a, b, c);
+    const left = subtract([tri], pieces);
+    if (left.length === 1 && left[0] === tri) return STAYS;
+    return left.length ? CROSSES : GOES;
   };
 }
 
-/** The outline as triangles that all turn the same way. */
-function convex(outline: XZ[]): Convex[] {
+/** The outline as three-sided columns without top or bottom. */
+function columns(outline: XZ[]): Convex[] {
   const at = outline.map(([x, z]) => new Vector2(x, z));
   if (at.length > 1 && at[0]!.equals(at[at.length - 1]!)) at.pop();
   const out: Convex[] = [];
   for (const t of ShapeUtils.triangulateShape(at, [])) {
-    const ring = t.map((i): XZ => [at[i]!.x, at[i]!.y]);
-    const [p, q, r] = ring as [XZ, XZ, XZ];
-    const turn = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const ring = t.map((i) => at[i]!);
+    const [p, q, r] = ring as [Vector2, Vector2, Vector2];
+    const turn = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
     if (Math.abs(turn) < 1e-6) continue;
     if (turn < 0) ring.reverse();
-    out.push({ ring, box: box(ring) });
+    const planes = ring.map((c, i): Plane => {
+      const e = ring[(i + 1) % 3]!;
+      const n = c.distanceTo(e);
+      const nx = -(e.y - c.y) / n;
+      const nz = (e.x - c.x) / n;
+      return [nx, 0, nz, nx * c.x + nz * c.y];
+    });
+    const b = bounds(ring.map((c) => [c.x, 0, c.y]));
+    out.push({ planes, bounds: [b[0], -Infinity, b[2], b[3], Infinity, b[5]] });
   }
   return out;
 }
 
-/** What is left of convex pieces outside all of `holes`. A piece that no hole touches comes back as the same object. */
+/** A box in the building's grid. */
+function solid(b: CutBox, grid: Grid): Convex {
+  const [ou, ov] = grid(0, 0);
+  const [xu, xv] = grid(1, 0);
+  const [zu, zv] = grid(0, 1);
+  const u = [xu - ou, zu - ou] as const; // u = ou + x * u[0] + z * u[1]
+  const v = [xv - ov, zv - ov] as const;
+  const world = (p: number, q: number) => [(p - ou) * u[0] + (q - ov) * v[0], (p - ou) * u[1] + (q - ov) * v[1]] as const;
+  const at = [world(b[0], b[1]), world(b[3], b[1]), world(b[3], b[4]), world(b[0], b[4])];
+  return {
+    planes: [
+      [u[0], 0, u[1], b[0] - ou],
+      [-u[0], 0, -u[1], ou - b[3]],
+      [v[0], 0, v[1], b[1] - ov],
+      [-v[0], 0, -v[1], ov - b[4]],
+      [0, 1, 0, b[2]],
+      [0, -1, 0, -b[5]],
+    ],
+    bounds: bounds(at.flatMap(([x, z]) => [[x, b[2], z], [x, b[5], z]])),
+  };
+}
+
+/** What is left of flat convex pieces outside all of `holes`. A piece that no hole touches comes back as the same object. */
 function subtract(from: Corner[][], holes: readonly Convex[]): Corner[][] {
   let left = from;
   for (const hole of holes) {
     const next: Corner[][] = [];
     for (const piece of left) {
-      if (apart(box(piece), hole.box)) {
+      if (apart(bounds(piece), hole.bounds)) {
         next.push(piece);
         continue;
       }
       let rest = piece;
       const outside: Corner[][] = [];
-      for (let i = 0; i < 3 && rest.length; i++) {
-        const [out, inside] = split(rest, hole.ring[i]!, hole.ring[(i + 1) % 3]!);
+      for (const plane of hole.planes) {
+        const [out, inside] = split(rest, plane);
         if (out.length) outside.push(out);
         rest = inside;
+        if (!rest.length) break;
       }
       if (rest.length) next.push(...outside);
       else next.push(piece);
@@ -103,56 +174,53 @@ function subtract(from: Corner[][], holes: readonly Convex[]): Corner[][] {
   return left;
 }
 
-/** Cuts a convex piece along the line p to q: [right of it, left of it]. Points within a tenth of a millimetre lie on the line. */
-function split(piece: Corner[], p: XZ, q: XZ): [Corner[], Corner[]] {
-  const n = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  const dx = (q[0] - p[0]) / n;
-  const dz = (q[1] - p[1]) / n;
-  const d = piece.map(([x, z]) => {
-    const s = dx * (z - p[1]) - dz * (x - p[0]);
+/** Cuts a convex piece along a plane: [outside, inside]. Points within a tenth of a millimetre lie on the plane. */
+function split(piece: Corner[], [nx, ny, nz, off]: Plane): [Corner[], Corner[]] {
+  const d = piece.map(([x, y, z]) => {
+    const s = x * nx + y * ny + z * nz - off;
     return Math.abs(s) < 1e-4 ? 0 : s;
   });
   if (d.every((s) => s <= 0)) return [piece, []];
   if (d.every((s) => s >= 0)) return [[], piece];
-  const right: Corner[] = [];
-  const left: Corner[] = [];
+  const out: Corner[] = [];
+  const inside: Corner[] = [];
   piece.forEach((c, i) => {
     const j = (i + 1) % piece.length;
-    if (d[i]! <= 0) right.push(c);
-    if (d[i]! >= 0) left.push(c);
+    if (d[i]! <= 0) out.push(c);
+    if (d[i]! >= 0) inside.push(c);
     if (d[i]! * d[j]! < 0) {
       const t = d[i]! / (d[i]! - d[j]!);
-      const cut = c.map((v, k) => v + (piece[j]![k]! - v) * t) as Corner;
-      right.push(cut);
-      left.push(cut);
+      const cut = c.map((v, k) => v + (piece[j]![k]! - v) * t) as unknown as Corner;
+      out.push(cut);
+      inside.push(cut);
     }
   });
-  return [right, left];
+  return [out, inside];
 }
 
-/** The parts outside the outlines of the triangles that cross them, as a mesh of its own. Null when there are none. */
+/** What is left of the triangles that are cut through, as a mesh of its own. Null when there are none. */
 function edgeOf(mesh: Mesh, cut: Cut): Mesh | null {
   const g = mesh.geometry;
-  const xz = plan(mesh);
+  const masks = [...cut.masks];
+  if (!masks.some((m) => m.pieces.length)) return null;
+  const world = corners(mesh);
   const names = Object.keys(g.attributes);
   const out = names.map((): number[] => []);
-  const masks = [...cut.masks];
   for (let t = 0; t < cut.before.length / 3; t++) {
     if (!masks.some((m) => m.flags[t] === CROSSES) || masks.some((m) => m.flags[t] === GOES)) continue;
-    const at = [0, 1, 2].map((k) => cut.before[t * 3 + k]!);
+    const at = [0, 1, 2].map((k) => cut.before[t * 3 + k]!) as [number, number, number];
     const holes = masks.filter((m) => m.flags[t] === CROSSES).flatMap((m) => m.pieces);
-    for (const piece of subtract([at.map((i, k) => corner(xz(i), k))], holes)) {
+    for (const piece of subtract([triangle(world, ...at)], holes)) {
       for (let k = 2; k < piece.length; k++) {
         const fan = [piece[0]!, piece[k - 1]!, piece[k]!];
-        // share of the whole triangle, which also holds for upright faces that have no area seen from above
         const [p, q, r] = fan as [Corner, Corner, Corner];
-        if (Math.abs((q[3] - p[3]) * (r[4] - p[4]) - (q[4] - p[4]) * (r[3] - p[3])) < 1e-7) continue;
+        if (Math.abs((q[4] - p[4]) * (r[5] - p[5]) - (q[5] - p[5]) * (r[4] - p[4])) < 1e-7) continue; // share of the whole triangle
         for (const c of fan)
           names.forEach((name, n) => {
             const from = g.getAttribute(name);
             for (let e = 0; e < from.itemSize; e++) {
               const [i, j, l] = at.map((v) => from.getComponent(v, e)) as [number, number, number];
-              out[n]!.push(i === j && j === l ? i : i * c[2] + j * c[3] + l * c[4]); // surface numbers have to stay exact
+              out[n]!.push(i === j && j === l ? i : i * c[3] + j * c[4] + l * c[5]); // surface numbers have to stay exact
             }
           });
       }
@@ -170,35 +238,9 @@ function edgeOf(mesh: Mesh, cut: Cut): Mesh | null {
   return edge;
 }
 
-/**
- * Takes the triangles that lie wholly inside one of the boxes [u0, v0, h0, u1, v1, h1] out of a mesh of the outside model:
- * things that stand in the way indoors and are part of a larger object. Null when there are none.
- */
-export function cutBoxes(mesh: Mesh, boxes: readonly CutBox[], grid: (x: number, z: number) => readonly [number, number]): (() => void) | null {
-  const m = mesh as Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean };
-  // Instanced things (trees are a plain Mesh with an instanced geometry) share one shape that lies near the origin.
-  if (!m.geometry.index || m.isInstancedMesh || m.isBatchedMesh || (m.geometry as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry) return null;
-  if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-  m.updateWorldMatrix(true, false);
-  S.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
-  const [su, sv] = grid(S.center.x, S.center.z);
-  const near = boxes.filter((b) => su > b[0] - S.radius && su < b[3] + S.radius && sv > b[1] - S.radius && sv < b[4] + S.radius && S.center.y > b[2] - S.radius && S.center.y < b[5] + S.radius);
-  if (!near.length) return null;
-  const pos = m.geometry.getAttribute('position');
-  const bits = new Uint32Array(pos.count); // which boxes each corner is in
-  for (let i = 0; i < pos.count; i++) {
-    P.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-    const [u, v] = grid(P.x, P.z);
-    near.forEach((b, k) => {
-      if (u > b[0] && u < b[3] && v > b[1] && v < b[4] && P.y > b[2] && P.y < b[5]) bits[i]! |= 1 << k;
-    });
-  }
-  return take(m, [], (a, b, c) => (bits[a]! & bits[b]! & bits[c]! ? GOES : STAYS));
-}
-
 const STAYS = 0;
 const GOES = 1;
-/** Partly under the building: gone from the mesh, and what lies outside is in the edge mesh. */
+/** Cut through: gone from the mesh, and what is left of it is in the edge mesh. */
 const CROSSES = 2;
 
 /** What one interior takes away. Neighbours can be loaded at the same time, so a mesh can have several. */

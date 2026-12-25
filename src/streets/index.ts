@@ -12,7 +12,7 @@
 import type { GameContext, GameSystem, XZ } from '../../shared/types';
 import { type ParkedCar, carHeight, carOutline } from './cars/layout';
 import type { Cars } from './cars/draw';
-import { hasFile, loadPoints, track } from './data';
+import { hasFile, loadExits, loadPoints, track } from './data';
 import type { Flat } from './flat';
 import type { Item } from './furniture';
 import type { Props } from './props';
@@ -29,6 +29,7 @@ export const currentCars = (): readonly ParkedCar[] => standing;
 interface Walls {
   addRing?(id: string, ring: XZ[], range?: { lo: number; hi: number } | null): void;
   isFree?(x: number, z: number, r: number): boolean;
+  solidAt?(x: number, z: number): string | null;
   group?(name: string): Walls;
 }
 interface Shell {
@@ -72,6 +73,11 @@ export function createStreetsSystem(): GameSystem {
       const r = SOLID[i.kind];
       if (r) collision?.addRing?.(`streets:${i.id}`, Array.from({ length: 6 }, (_, k): XZ => [i.x + r * Math.cos((k * Math.PI) / 3), i.z + r * Math.sin((k * Math.PI) / 3)]));
     }
+    // where the streets leave the map
+    const { closedEnds } = await import('./ends');
+    const ends = closedEnds({ exits: await loadExits(ctx).catch(() => []), paths: plan.paths, inside: insideOf(plan.surface), solid: (x, z) => !!collision?.solidAt?.(x, z) });
+    items.push(...ends.items);
+    for (const w of ends.walls) collision?.addRing?.(`streets:${w.id}`, w.ring);
     const posts = await createProps(ctx, items, ctx.groundAt, signals);
     if (gone) return posts.dispose();
     props = posts;
@@ -87,7 +93,7 @@ export function createStreetsSystem(): GameSystem {
     const parked = parkedCars({
       roads: plan.roads, walk: plan.walk, inside: insideOf(plan.surface), heightAt: ctx.groundAt, free: (x, z, r) => collision?.isFree?.(x, z, r) ?? true,
       hydrants: spots('hydrant'), busStops: spots('bus'), meters: points.filter((p) => p.kind === 'parking_meter').map((p): XZ => [p.x, p.z]),
-      curbPaint: curbPaint as [string, XZ[]][], garages: garages as Record<string, number[][]>,
+      closed: ends.lines, curbPaint: curbPaint as [string, XZ[]][], garages: garages as Record<string, number[][]>,
     });
     // cars on a deck stop only who stands there; the building around them is somebody else's outline
     const decks = collision?.group?.('streets:garages');

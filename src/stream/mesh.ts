@@ -30,7 +30,7 @@ export class Passes {
 }
 
 /** Width in meters of a sun shadow's view. 0 for lamps: their views narrow to a point, and they are always close. */
-function shadowWidth(frustum: Frustum): number {
+export function shadowWidth(frustum: Frustum): number {
   const [a, b] = frustum.planes;
   return a!.normal.dot(b!.normal) < -0.999 ? a!.constant + b!.constant : 0;
 }

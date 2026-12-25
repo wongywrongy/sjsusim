@@ -122,8 +122,8 @@ if (process.argv.includes('--route')) {
     ['lobby again', at(-27.6, 26, G)],
     ['the paseo again', START],
   ];
-  // a short visit for the browser: in by the main doors, past the climbing wall, out by the gym's doors to the paseo
-  const visit: [string, Place][] = [['the paseo', START], ['lobby', at(-27.6, 26, G)], ['climbing hall', at(-46, 16, G)], ['fitness floor', at(-14, 8, G)], ['gym', at(10.6, 16, G)], ['out by the gym doors', ground(1, 42)]];
+  // the visit for the browser: street, door, lobby, gym, weights, pool deck, climbing hall and out again by the main doors
+  const visit: [string, Place][] = [['the paseo', START], ['lobby', at(-27.6, 26, G)], ['gym', at(10.6, 16, G)], ['weights', at(-14, 8, G)], ['pool deck', at(6, -27, G)], ['climbing hall', at(-46, 16, G)], ['out again', START]];
   const lost: string[] = [];
   type Leg = { name: string; path: [number, number, number][] };
   const walkTo = (stops: [string, Place][]): Leg[] => {

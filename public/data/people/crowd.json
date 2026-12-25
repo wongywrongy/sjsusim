@@ -1,0 +1,27 @@
+{
+  "about": "Who is out on campus, when, and in what clothes. Read by src/people/crowd. Colours are 0xrrggbb as text, tints over the grey pictures of public/models/people. population is the same on every device; shown is how many of them are drawn at once.",
+  "population": 640,
+  "standing": 1.4,
+  "day": [[0, 0.02], [5, 0.01], [6.5, 0.05], [8, 0.35], [9, 0.55], [12, 0.85], [14, 0.8], [16, 0.65], [18, 0.42], [20, 0.25], [22, 0.12], [24, 0.02]],
+  "rush": [{ "at": 8.9, "minutes": 14, "more": 0.2 }, { "at": 10.35, "minutes": 14, "more": 0.25 }, { "at": 11.85, "minutes": 14, "more": 0.2 }, { "at": 13.35, "minutes": 14, "more": 0.2 }, { "at": 14.85, "minutes": 14, "more": 0.2 }, { "at": 16.35, "minutes": 14, "more": 0.15 }],
+  "quiet": [{ "x": 61.8, "z": -28.2, "r": 9 }],
+  "shown": {
+    "low": { "people": 22, "far": 70, "levels": [0, 7, 20], "shadow": 0 },
+    "medium": { "people": 64, "far": 110, "levels": [2.6, 12, 32], "shadow": 26 },
+    "high": { "people": 200, "far": 220, "levels": [7, 26, 70], "shadow": 60 }
+  },
+  "looks": [
+    { "id": "maya", "share": 1.2, "walk": "walk_f", "top": ["c9c2b4", "e4e1da", "8a3f45", "4f6b7a", "2e3238", "b7a3c4"], "bottom": ["3b4f6b", "2b3344", "202327"], "shoes": ["ffffff", "d8d0c4", "3a3d42"], "hair": ["1e1816", "2e211b", "4a2f20"], "plain": ["7a5b46", "30343b", "5b6b52", "8a3f45"], "under": ["d8d5cc"] },
+    { "id": "jordan", "share": 1, "walk": "walk_easy", "top": ["9a3b32", "e4e1da", "2e4a3d", "33363c", "c98a3a", "5b6f86"], "bottom": ["3b4f6b", "24282e", "56616e"], "shoes": ["ffffff", "33363c", "b23a34"], "hair": ["17120f"], "plain": ["33363c"], "under": ["55585e", "e6e4df", "2a2c30"] },
+    { "id": "priya", "share": 0.9, "walk": "walk_f", "top": ["d9d2c2", "a8505a", "3e6a6b", "e8c87a"], "bottom": ["ffffff"], "shoes": ["ffffff", "a08060"], "hair": ["1c1512", "2a1d17"], "plain": ["ffffff"], "under": ["d8d5cc"] },
+    { "id": "omar", "share": 0.7, "walk": "walk", "top": ["8fa0ae", "e4e1da", "5f7a5a", "41566b"], "bottom": ["6f6450", "3c4048", "8b7b5e"], "shoes": ["ffffff"], "hair": ["1a1411"], "plain": ["33363c", "4a5a46"], "under": ["24476b", "8a2f2a", "26282c", "c77a2e"] },
+    { "id": "leila", "share": 0.8, "walk": "walk_f", "top": ["a08c78", "5f6b7a", "7a4a52", "c9c2b4"], "bottom": ["33363d", "4a4038"], "shoes": ["ffffff"], "hair": ["1a1411"], "plain": ["33363c"], "under": ["6e7f78", "8e5d63", "38404e", "c2b59f"] },
+    { "id": "diego", "share": 1, "walk": "walk_easy", "top": ["e2ded4", "33363c", "5b7f8c", "a34a3a"], "bottom": ["8b7b5e", "4a4d4a", "39435a"], "shoes": ["ffffff", "4a4d52"], "hair": ["1a1411"], "plain": ["30343b", "6a4a38"], "under": ["2c3440", "8a2f2a", "d8d5cc", "4a5a46"] },
+    { "id": "grace", "share": 0.4, "walk": "walk_formal", "top": ["ffffff"], "bottom": ["ffffff"], "shoes": ["ffffff"], "hair": ["b9b4ac", "8a8078", "6b5544"], "plain": ["ffffff"], "under": ["d8d5cc"] },
+    { "id": "robert", "share": 0.4, "walk": "walk_formal", "top": ["6b6455", "4a5260", "7a6a58"], "bottom": ["3a3c42", "5a5248"], "shoes": ["ffffff", "8a7a70"], "hair": ["8d8a86", "4a4744"], "plain": ["ffffff"], "under": ["d8d5cc"] },
+    { "id": "chloe", "share": 1, "walk": "walk_f", "top": ["5e7f6b", "e4e1da", "c46a5a", "33363c", "8aa4c0"], "bottom": ["4a6284", "2b3344"], "shoes": ["ffffff", "e8d8c8"], "hair": ["b07a48", "5a3a24", "d0a870", "8a3f22"], "plain": ["30343b", "7a5b46", "3f5a6b"], "under": ["d8d5cc"] },
+    { "id": "wei", "share": 1, "walk": "walk", "top": ["2e3238", "6c7480", "4a5a46", "7a2f33", "c9c2b4"], "bottom": ["4a4d52", "2b2e34"], "shoes": ["ffffff", "33363c"], "hair": ["181412"], "plain": ["26282c"], "under": ["d8d5cc"] },
+    { "id": "nia", "share": 1, "walk": "walk_f", "top": ["d8a23a", "e4e1da", "7a4a6a", "2f5a5a", "c4574a"], "bottom": ["3b4f6b", "202327"], "shoes": ["ffffff", "d8c8b0"], "hair": ["1a1210", "3a241a"], "plain": ["2f4f4a", "30343b", "7a5b46"], "under": ["d8d5cc"] },
+    { "id": "sam", "share": 0.6, "walk": "walk", "top": ["41566b", "5f7a5a", "c9c2b4", "6a2f33"], "bottom": ["7c705a", "3c4048"], "shoes": ["ffffff", "8a7a70"], "hair": ["7a7068", "4a3a2c"], "plain": ["33363c"], "under": ["d8d5cc"] }
+  ]
+}

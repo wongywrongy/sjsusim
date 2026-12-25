@@ -37,6 +37,8 @@ builds those in a worker. That costs time on the player's machine, so a release 
 
 The kit gets each building's real doors (`data/nav/doors.json`) and the ground around it (`site.ts`), so doors sit where
 they are and walls follow the slope. Buildings made in the browser get the doors and one ground height.
+`wallColors` (`src/facade/`) picks a wall for blocks that would look like their neighbor; it comes from the whole manifest, so
+one changed building can change the tile of the next.
 
 The world has no edges. Tiles are 96 m cells of an endless grid, grouped in regions of 8 x 8. A building far away makes
 new files and one more line in `index.json`; no existing file changes. Regions beyond reach are not in memory.
@@ -94,6 +96,9 @@ a model; nothing for an interior). A level is worth `detail it adds / distance`,
 the distance taken along the way the player is moving. The most valuable missing level loads first. When memory is
 full, the least valuable one goes. A building on screen never does; a hand-made model on screen goes down to its light
 version first.
+
+Full detail starts loading before it is shown: `early` meters sooner (`settings.ts`; 100 m for models at medium, 200 m at
+high), then waits undrawn. At the start walking waits for models within `firstFull` (60 m, 120 m); the rest follow, nearest first.
 
 A building can't be missing: the far level of the surroundings is loaded before the player can walk, and an item
 only stops showing it once something better is on the GPU.

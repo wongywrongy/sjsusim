@@ -12,7 +12,7 @@ import { distanceTo } from './paint';
 import type { CurbLines, StreetSurface } from './surface';
 import { STREET_KINDS, offStreet } from './surface';
 
-export type ItemKind = 'pole' | 'arm' | 'head' | 'pedpole' | 'walk' | 'stop' | 'signpost' | 'blade' | 'hydrant' | 'bus' | 'flex';
+export type ItemKind = 'pole' | 'arm' | 'head' | 'pedpole' | 'walk' | 'stop' | 'signpost' | 'blade' | 'hydrant' | 'bus' | 'flex' | 'rail' | 'drum' | 'barricade' | 'closed' | 'panel' | 'board';
 
 export interface Item {
   id: string;
@@ -25,7 +25,7 @@ export interface Item {
   foot: XZ;
   /** Turn about the vertical, radians. The front looks along (sin yaw, cos yaw). */
   yaw: number;
-  /** Stretch along the item's x: the length of an arm in meters. */
+  /** Stretch along the item's x: the length of an arm in meters, or by how much a rail or fence panel is longer than usual. */
   long?: number;
   /** Signal head or walk signal: whose lights it shows. */
   signal?: { junction: string; phase: number };

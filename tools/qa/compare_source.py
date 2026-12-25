@@ -74,8 +74,14 @@ for e in load(RAW / "building_relations.json")["elements"]:
         raw["r%d" % e["id"]] = rings
         raw_tags["r%d" % e["id"]] = e.get("tags", {})
 
-missing = [i for i in raw if i not in entries]
+# What was changed on purpose: buildings left out or added, ways and areas corrected on the city's aerial photos of 2026.
+OV = load(ROOT / "data" / "overrides" / "buildings.json")
+FIXED = load(ROOT / "data" / "overrides" / "ground.json")
+left_out = [i for i in raw if i not in entries and (OV.get(i) or {}).get("skip")]
+missing = [i for i in raw if i not in entries and i not in left_out]
 unknown = [i for i in entries if i not in raw]
+if left_out:
+    part.add("pass", "ids:left-out", "%d OpenStreetMap outlines are left out on purpose (data/overrides/buildings.json), because another model covers them: %s" % (len(left_out), ", ".join("%s %s" % (i, raw_tags[i].get("name", "")) for i in left_out)))
 if missing:
     part.add("fail", "ids:missing", "%d buildings from OpenStreetMap are not in the manifest: %s" % (len(missing), ", ".join("%s %s" % (i, raw_tags[i].get("name", "")) for i in missing[:6])), rank=90)
 if unknown:
@@ -375,6 +381,8 @@ if not twice:
 
 # ---------- 7. paths, areas, points, terrain, trees ----------
 
+SURVEYED = {"street_lamp", "street_light", "parking_meter", "bike_rack", "bicycle_parking", "traffic_signals", "fire_hydrant"}  # pipeline/city_layers/place.py
+NUDGED = {"bench", "waste_basket", "post_box", "bike_rack", "information", "recycling"}  # moved off the walking line by pipeline/city_layers/merge.py, up to 1.5 m
 for name, kind in (("ways", "paths"), ("areas", "areas"), ("points", "points")):
     f = a.pub / "data" / (kind + ".json")
     if not f.exists():
@@ -386,7 +394,7 @@ for name, kind in (("ways", "paths"), ("areas", "areas"), ("points", "points")):
             src["n%d" % e["id"]] = [coords.to_local(e["lat"], e["lon"])]
         elif e.get("geometry"):
             src["%s%d" % (e["type"][0], e["id"])] = local(e["geometry"])
-    worst, n, absent = (0.0, "", None), 0, 0
+    worst, n, absent, moved = (0.0, "", None), 0, 0, []
     for q in load(f):
         s = src.get(q["id"].split(":")[0].split("/")[0])
         if s is None:
@@ -396,10 +404,15 @@ for name, kind in (("ways", "paths"), ("areas", "areas"), ("points", "points")):
         line = Point(s[0]) if len(s) == 1 else LineString(s)
         d = max(line.distance(Point(p)) for p in pts)
         n += 1
-        if d > worst[0]:
+        if d > 0.1 and (q["id"] in FIXED.get(kind, {}) or (kind == "points" and (q["kind"] in SURVEYED or (q["kind"] in NUDGED and d < 1.5)))):
+            moved.append(d)
+        elif d > worst[0]:
             worst = (d, q["id"], pts[0])
     part.numbers["%sCompared" % kind] = n
     part.numbers["%sMaxErrorM" % kind] = round(worst[0], 3)
+    part.numbers["%sMovedOnPurpose" % kind] = len(moved)
+    if moved:
+        part.add("pass", "moved:%s" % kind, "%d %s stand elsewhere than in OpenStreetMap on purpose (%s), up to %.1f m" % (len(moved), kind, "the city's own survey of lamps, meters and racks; furniture moved off the walking line" if kind == "points" else "aerial photos of 2026, data/overrides/ground.json", max(moved)))
     if n == 0:
         part.add("fail", "layer:%s" % kind, "none of the %s could be matched to OpenStreetMap by id" % kind, rank=50)
     elif worst[0] > 0.1:
@@ -417,13 +430,26 @@ if tm["source"] != "lidar":
     part.add("warn", "terrain", "the shipped ground is flat, although lidar ground is available (it varies by %.1f m over the map)" % float(np.ptp(np.asarray(ground[::20, ::20]))), rank=45)
 else:
     diff = np.abs(T - (np.asarray(ground)[np.ix_(jj, ii)] - y0))
+    # Where the ground was given by hand (sunken courts, podiums, steps: `terrain` in structures.json) the lidar is no judge.
+    structures = a.pub / "data" / "structures.json"
+    patches = [Polygon(t["ring"]).buffer(3) for t in (load(structures).get("terrain") or [])] if structures.exists() else []
+    by_hand = np.zeros(diff.shape, bool)
+    for q in patches:
+        x0, z0, x1, z1 = q.bounds
+        i0, i1 = np.searchsorted(xs, [x0, x1])
+        j0, j1 = np.searchsorted(zs, [z0, z1])
+        for v in range(max(0, j0 - 1), min(len(zs), j1 + 1)):
+            for u in range(max(0, i0 - 1), min(len(xs), i1 + 1)):
+                by_hand[v, u] |= q.contains(Point(xs[u], zs[v]))
+    part.numbers["terrainByHandM2"] = int(by_hand.sum() * tm["cell"] ** 2)
+    diff = np.where(by_hand, 0, diff)
     j, k = np.unravel_index(int(diff.argmax()), diff.shape)
     p99 = float(np.percentile(diff, 99))
     part.numbers.update(terrainErrorM_median_p99_max=[round(float(np.median(diff)), 3), round(p99, 3), round(float(diff.max()), 3)])
     if p99 > 0.25:
         part.add("fail", "terrain", "the shipped ground is up to %.2f m off the lidar ground at %s (99%% within %.2f m)" % (diff.max(), at(xs[k], zs[j]), p99), rank=50)
     else:
-        part.add("pass", "terrain", "shipped ground follows the lidar: median %.3f m, 99%% within %.2f m, worst %.2f m at %s" % (np.median(diff), p99, diff.max(), at(xs[k], zs[j])))
+        part.add("pass", "terrain", "outside of %d patches set by hand the shipped ground follows the lidar: median %.3f m, 99%% within %.2f m, worst %.2f m at %s" % (len(patches), np.median(diff), p99, diff.max(), at(xs[k], zs[j])))
 
 tf = a.pub / "data" / "trees.json"
 trees = load(tf) if tf.exists() else []
@@ -465,6 +491,25 @@ if trees and not (in_building or on_road or off_ground or tall):
     part.add("pass", "trees", "%d trees: none in a building, on a road or off the ground" % len(trees))
 if len(trees) < 200:
     part.add("warn", "trees:few", "only %d trees are shipped" % len(trees), rank=40)
+
+# ---------- one table ----------
+
+off_by_id = {e[1]: e[0] for e in errors}
+fit_by_id = {o[1]: o[0] for o in sure}
+
+
+def line(name, group):
+    ids_ = [i for i in entries if group(entries[i])]
+    top = [r["top_m"] - r["top_l"] for r in rows if r["id"] in ids_]
+    return dict(group=name, buildings=len(ids_), outline=stats([off_by_id[i] for i in ids_ if i in off_by_id]), fit=stats([fit_by_id[i] for i in ids_ if i in fit_by_id]), height=stats(top), measured=len(top), within1=round(100 * float(np.mean(np.abs(top) <= 1.0))) if top else None)
+
+
+has_model = lambda b: bool((b.get("model") or {}).get("path"))
+part.numbers["table"] = [
+    line("Hand-made models, heights as in the manifest", has_model),
+    line("Other campus buildings", lambda b: b["campus"] and not has_model(b)),
+    line("City around the campus", lambda b: not b["campus"] and not has_model(b)),
+]
 
 # ---------- a map of the height errors ----------
 

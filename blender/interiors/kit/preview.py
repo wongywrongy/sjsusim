@@ -17,7 +17,10 @@ def collect(slug, out):
 
     import numpy as np
     sys.path.insert(0, os.path.join(ROOT, "blender"))
-    B = importlib.import_module("interiors.%s.build" % slug).make()
+    if os.path.exists(os.path.join(HERE, "..", slug, "build.py")):
+        B = importlib.import_module("interiors.%s.build" % slug).make()
+    else:                                                    # one of the generated buildings
+        B = importlib.import_module("interiors.academic.build").one(slug)
     from interiors.kit import furniture
     from interiors.kit.surfaces import NAMES, T
     items = dict(furniture.ITEMS)

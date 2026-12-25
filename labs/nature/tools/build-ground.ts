@@ -21,6 +21,8 @@ import { deflateSync, inflateSync } from 'three/addons/libs/fflate.module.js';
 import type { AreaFeature, Manifest, PathFeature, RoadGraph, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
 import { buildGround } from '../../../src/nature/ground/build';
 import type { StreetOutlines } from '../../../src/nature/ground/classify';
+import { CONTEXT_FILE, CONTEXT_PLANES, contextPixels } from '../../../src/nature/ground/context';
+import { bakeContext } from '../../../src/nature/ground/contextBake';
 import { GROUND_FILES, groundPlan } from '../../../src/nature/ground/input';
 import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packChunk, packFrame, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from '../../../src/nature/ground/pack';
 import { GroundQuery } from '../../../src/nature/ground/query';
@@ -53,12 +55,13 @@ if (existsSync(join(pub, GROUND_FILES.roads))) {
   const s = streetSurface(json<RoadGraph>(GROUND_FILES.roads), paths, MEASURED);
   streets = { roads: s.roads, ways: s.ways };
 } else console.warn('[ground] no nav/roads.json: streets come from the widths in paths.json');
+const trees = list<TreeRecord>(GROUND_FILES.trees, 'trees');
 const structures = existsSync(join(pub, GROUND_FILES.structures)) ? json<StructuresFile>(GROUND_FILES.structures) : null;
 const plan = groundPlan({
   areas: list<AreaFeature>(GROUND_FILES.areas, 'areas'),
   paths,
   footprints: json<Manifest>('data/manifest.json').buildings.flatMap((b) => b.footprint),
-  trees: list<TreeRecord>(GROUND_FILES.trees, 'trees'),
+  trees,
   bounds: { minX: meta.minX, minZ: meta.minZ, maxX: terrain.maxX, maxZ: terrain.maxZ },
   streets,
   patches: structures?.terrain ?? [],
@@ -110,13 +113,26 @@ for (const c of chunks) {
   hash.update(packed);
   index.chunks.push(info);
 }
+// The context map: distances to planted ground and to buildings, and tree cover, as one texture (context.ts).
+const tc = performance.now();
+{
+  const { grid, planes } = bakeContext(built.classified, trees, plan.input.bounds);
+  const pixels = contextPixels(planes, grid);
+  const packed = deflateSync(pixels, { level: 9, mem: 9 });
+  if (!same(inflateSync(packed), pixels)) throw new Error('the context map does not survive packing');
+  index.context = { file: CONTEXT_FILE, bytes: packed.byteLength, raw: pixels.byteLength, width: grid.width, height: grid.height, x0: grid.x0, z0: grid.z0, step: grid.step, planes: CONTEXT_PLANES };
+  files.set(CONTEXT_FILE, packed);
+  hash.update(packed);
+}
+const contextMs = performance.now() - tc;
 index.source = hash.update(JSON.stringify({ ...index, source: '' })).digest('hex');
 const indexText = `${JSON.stringify(index)}\n`;
 const t3 = performance.now();
 
-const total = [...files.values()].reduce((s, f) => s + f.byteLength, 0);
+const total = [...files].reduce((s, [name, f]) => s + (name === CONTEXT_FILE ? 0 : f.byteLength), 0);
 console.log(`[ground] ${mesh.triangles} triangles, ${mesh.vertices} vertices in ${chunks.length} chunks; ${built.cells} drape cells at ${built.tolerance} m; unrestored ${mesh.unrestored}`);
 console.log(`[ground] read ${(t1 - t0).toFixed(0)} ms, build ${(t2 - t1).toFixed(0)} ms, pack ${(t3 - t2).toFixed(0)} ms; ${(total / 1024).toFixed(0)} kB in chunks + ${(indexText.length / 1024).toFixed(1)} kB index (${index.source.slice(0, 12)})`);
+console.log(`[ground] context map ${index.context!.width} x ${index.context!.height} at ${index.context!.step} m: ${contextMs.toFixed(0)} ms, ${(index.context!.bytes / 1024).toFixed(0)} kB (${(index.context!.raw / 1e6).toFixed(1)} MB as a texture)`);
 
 const out = join(pub, GROUND_DIR);
 if (check) {

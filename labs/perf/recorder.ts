@@ -58,6 +58,8 @@ export interface RunReport {
 export interface RunOptions {
   /** The whole minute, for numbers that get reported. Otherwise seven seconds. */
   full?: boolean;
+  /** Never faster than this many m/s. The route is faster than any player on purpose; 7 is a runner. */
+  limit?: number;
   /** Compare the picture with the manifest every few frames. This slows frames down, so time them in another run. */
   holes?: boolean;
   /** Meters around the player for the hole check. */
@@ -151,7 +153,8 @@ async function countOwn(game: Game, runner: Runner, place: (t: number) => void, 
 
 export async function runRoute(game: Game, stream: StreamHandle, route: Route, options: RunOptions = {}): Promise<RunReport> {
   const { ctx, controller } = game;
-  const runner = new Runner(route);
+  const { limit = Infinity } = options;
+  const runner = new Runner({ ...route, steps: route.steps.map((s) => ('to' in s ? { ...s, speed: Math.min(s.speed, limit) } : s)) });
   const place = (t: number): void => {
     const p = runner.pose(t);
     controller.flyTo(p.x, ctx.groundAt(p.x, p.z) + EYE, p.z);

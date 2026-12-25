@@ -88,19 +88,19 @@ FLAME = [(0, 0.55), (0.10, 0.85), (0.35, 1.0), (0.65, 0.88), (0.85, 0.55), (1, 0
 CONIFER = {
     # Coast redwood: tall cone on a straight red trunk, thin drooping branches with flat sprays
     "redwood": dict(sheet="redwood", bark="redwood", variants=[
-        dict(H=20.0, R=3.5, base=1.6, dbh=0.72, branches=118, cards=3300),
-        dict(H=27.0, R=4.3, base=3.0, dbh=1.05, branches=140, cards=3700),
-        dict(H=12.5, R=2.7, base=0.8, dbh=0.42, branches=88, cards=2500),
+        dict(H=20.0, R=3.5, base=1.6, dbh=0.72, branches=150, cards=6400),
+        dict(H=27.0, R=4.3, base=3.0, dbh=1.05, branches=176, cards=7600),
+        dict(H=12.5, R=2.7, base=0.8, dbh=0.42, branches=112, cards=4600),
     ], profile=CONE, rise=(-0.18, 0.05, 0.75), sag=0.52, lift=0.26, tilt=-0.42, tilt_vary=0.24, fan=50, flare=0.45, roots=7, card_scale=1.22, mid_cut=0.8, mid_area=1.15, vary=(0.62, 1.15)),
     # Deodar and Atlas cedar: long level branches in layers, grey-green, drooping tips, nodding top
     "cedar": dict(sheet="cedar", bark="pine", variants=[
-        dict(H=17.0, R=5.4, base=1.8, dbh=0.75, branches=82, tiers=12, cards=3500, nod=0.9),
-        dict(H=11.5, R=3.9, base=1.0, dbh=0.42, branches=66, tiers=10, cards=2800, nod=0.7),
+        dict(H=17.0, R=5.4, base=1.8, dbh=0.75, branches=104, tiers=12, cards=6600, nod=0.9),
+        dict(H=11.5, R=3.9, base=1.0, dbh=0.42, branches=84, tiers=10, cards=5000, nod=0.7),
     ], profile=TIERED, rise=(-0.02, 0.18, 0.70), sag=0.30, lift=-0.10, tilt=-0.24, tilt_vary=0.30, fan=50, layered=0.50, vary=(0.60, 1.14), flare=0.35, card_scale=1.25, branch=0.020, ruffle=0.45, mid_area=1.1),
     # Italian cypress: a dark column
     "cypress": dict(sheet="cypress", bark="cypress", column=True, variants=[
-        dict(H=15.5, R=1.15, base=0.25, dbh=0.36, cards=1900),
-        dict(H=9.0, R=0.85, base=0.2, dbh=0.22, cards=1200),
+        dict(H=15.5, R=1.15, base=0.25, dbh=0.36, cards=3000),
+        dict(H=9.0, R=0.85, base=0.2, dbh=0.22, cards=2000),
     ], profile=FLAME, flare=0.2, card_scale=1.15, mid_area=1.05),
 }
 
@@ -113,10 +113,10 @@ PALM = {
         dict(H=25.0, trunk=23.8, girth=[(0, 0.27), (0.08, 0.20), (0.5, 0.155), (1, 0.14)], bow=0.020, fronds=36, stalk=0.92, fan=1.18, dead=44, skirt=0.9, skirt_wide=(0.80, 0.50, 0.22), dead_length=1.05),
         dict(H=18.5, trunk=17.2, girth=[(0, 0.29), (0.1, 0.22), (0.6, 0.17), (1, 0.16)], bow=0.014, fronds=38, stalk=1.0, fan=1.24, dead=70, skirt=1.7, skirt_wide=(0.85, 0.60, 0.25), dead_length=1.15),
         dict(H=30.0, trunk=29.0, girth=[(0, 0.30), (0.06, 0.21), (0.5, 0.15), (1, 0.13)], bow=0.026, fronds=32, stalk=0.82, fan=1.08, dead=26, skirt=0.6, skirt_wide=(0.70, 0.45, 0.20), dead_length=0.95),
-        dict(H=12.0, trunk=10.6, second="boots", bark="foot", booted=3.1, girth=[(0, 0.33), (0.10, 0.28), (0.30, 0.255), (1, 0.25)], bow=0.008, fronds=34, stalk=1.25, fan=1.55, dead=74, skirt=1.3, skirt_wide=(1.05, 0.80, 0.42), dead_length=1.35),
-        dict(H=9.8, trunk=8.4, second="boots", bark="foot", booted=2.6, girth=[(0, 0.35), (0.12, 0.30), (0.33, 0.27), (1, 0.265)], bow=0.012, fronds=36, stalk=1.30, fan=1.60, dead=92, skirt=1.9, skirt_wide=(1.10, 0.85, 0.42), dead_length=1.45),
-        dict(H=9.0, trunk=7.7, second="boots", bark="foot", booted=2.9, girth=[(0, 0.34), (0.12, 0.28), (0.38, 0.25), (1, 0.25)], bow=0.018, fronds=30, stalk=1.15, fan=1.45, dead=56, skirt=0.9, skirt_wide=(1.0, 0.75, 0.40), dead_length=1.25),
-        dict(H=14.5, trunk=13.2, second="boots", bark="foot", booted=8.2, girth=[(0, 0.33), (0.10, 0.26), (0.50, 0.225), (1, 0.225)], bow=0.012, fronds=36, stalk=1.10, fan=1.40, dead=80, skirt=1.6, skirt_wide=(0.95, 0.70, 0.35), dead_length=1.3),
+        dict(H=12.0, trunk=10.6, second="boots", bark="foot", booted=3.1, girth=[(0, 0.33), (0.10, 0.28), (0.30, 0.255), (1, 0.25)], bow=0.008, fronds=44, stalk=1.25, fan=1.55, dead=74, skirt=1.3, skirt_wide=(1.05, 0.80, 0.42), dead_length=1.35),
+        dict(H=9.8, trunk=8.4, second="boots", bark="foot", booted=2.6, girth=[(0, 0.35), (0.12, 0.30), (0.33, 0.27), (1, 0.265)], bow=0.012, fronds=46, stalk=1.30, fan=1.60, dead=92, skirt=1.9, skirt_wide=(1.10, 0.85, 0.42), dead_length=1.45),
+        dict(H=9.0, trunk=7.7, second="boots", bark="foot", booted=2.9, girth=[(0, 0.34), (0.12, 0.28), (0.38, 0.25), (1, 0.25)], bow=0.018, fronds=40, stalk=1.15, fan=1.45, dead=56, skirt=0.9, skirt_wide=(1.0, 0.75, 0.40), dead_length=1.25),
+        dict(H=14.5, trunk=13.2, second="boots", bark="foot", booted=8.2, girth=[(0, 0.33), (0.10, 0.26), (0.50, 0.225), (1, 0.225)], bow=0.012, fronds=44, stalk=1.10, fan=1.40, dead=80, skirt=1.6, skirt_wide=(0.95, 0.70, 0.35), dead_length=1.3),
     ]),
     "date_palm": dict(sheet="feather", bark="date", make="date", variants=[
         dict(H=11.5, R=4.2, trunk=8.4, girth=[(0, 0.46), (0.15, 0.39), (0.8, 0.38), (1, 0.42)], bulb=0.20, fronds=128, frond=4.7, dead=5, rough=0.02),

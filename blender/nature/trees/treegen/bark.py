@@ -16,7 +16,7 @@ ORDER = ["sycamore", "fissured", "zelkova", "oak", "smooth", "redwood", "cypress
 
 # file, wanted average color (sRGB 0..255), contrast, saturation
 BARK = {
-    "sycamore": ("japanese_sycamore", (158, 152, 134), 1.0, 1.1),
+    "sycamore": ("japanese_sycamore", (126, 120, 104), 1.0, 1.0),
     "fissured": ("bark_willow_02", (112, 100, 86), 0.95, 0.9),
     "zelkova": ("japanese_zelkova_bark", (128, 110, 92), 1.0, 0.8),
     "oak": ("jolcham_oak_bark_01", (92, 86, 76), 0.8, 0.55),
@@ -24,11 +24,11 @@ BARK = {
     "redwood": ("metasequoia_bark", (118, 82, 62), 0.9, 0.85),
     "cypress": ("chinese_cedar_bark", (104, 86, 70), 0.9, 0.8),
     "pine": ("knotted_pine_bark", (106, 98, 88), 0.9, 0.6),
-    "palm": ("palm_tree_bark", (112, 94, 78), 1.0, 0.8),
+    "palm": ("palm_tree_bark", (102, 90, 78), 1.0, 0.8),
     "date": ("palm_bark", (108, 92, 74), 0.9, 0.8),
     # Paseo de Cesar Chavez: the smooth dark lower trunk, and the leaf bases above it
     "foot": ("palm_bark", (88, 70, 58), 1.25, 1.0),
-    "boots": ("palm_bark", (122, 92, 66), 0.9, 1.0),
+    "boots": ("palm_bark", (108, 88, 70), 0.9, 1.0),
 }
 
 

@@ -360,7 +360,7 @@ class Body:
         c = self.c
         U = self.stations(rows)
         rings, along = [], []
-        R0, R1 = c.get("nose", (0.17, 0.15)), c.get("tail", (0.13, 0.12))
+        R0, R1 = c.get("nose", (0.17, 0.15)), c.get("tail", (0.24, 0.15))
         caps = [0.0, 0.3, 0.6, 0.82, 0.94] if rows > 34 else [0.0, 0.6, 0.94] if rows > 20 else [0.0, 0.9]
         def ring(u, k):
             q = self.section(u, cols)
@@ -382,7 +382,7 @@ class Body:
         x, z = q[..., 0].copy(), q[..., 1]
         # corners of the bumpers lie back, the face leans
         f0, f1 = np.clip(1 - u / 0.95, 0, 1) ** 1.6, np.clip(1 - (self.L - u) / 0.8, 0, 1) ** 1.6
-        b0, b1 = c.get("bow", (0.30, 0.15))
+        b0, b1 = c.get("bow", (0.30, 0.24))
         l0, l1 = c.get("rake", (0.16, 0.10))
         over = lambda d: 0.5 * (d + np.sqrt(d * d + 0.0016))
         nose = lambda x, z: b0 * (np.abs(x) / self.W) ** 2.6 + l0 * over(z - 0.50) + 0.10 * over(0.36 - z)
@@ -588,7 +588,7 @@ def shell(b, lod):
 def wheel(c, a, lod, L):
     """One wheel at the left side, axle at (a, R)."""
     R, w = c["wheel"], c.get("tire", 0.215)
-    x = c["width"] / 2 - w / 2 - 0.028
+    x = c["width"] / 2 - w / 2 - (0.012 if a < L / 2 else 0.004)
     rr = R - c.get("sidewall", 0.115)
     h = w / 2
     at = dict(x=x, y=a - L / 2, z=R)
@@ -943,7 +943,7 @@ def indexed(s, ao):
 
 
 # ---- preview ----
-LOOK = {"paint": ("#6d1a1c", 0.28, 0.35), "trim": ("#1a1b1c", 0.62, 0), "gloss": ("#08090a", 0.15, 0), "gap": ("#040404", 0.9, 0), "rubber": ("#17171a", 0.85, 0),
+LOOK = {"paint": ("#c9cbcc", 0.28, 0.1), "trim": ("#1a1b1c", 0.62, 0), "gloss": ("#08090a", 0.15, 0), "gap": ("#040404", 0.9, 0), "rubber": ("#17171a", 0.85, 0),
         "rim": ("#9a9da1", 0.32, 0.9), "chrome": ("#d5d8da", 0.12, 1), "glass": ("#0b1012", 0.05, 0), "lens": ("#cfd6da", 0.05, 0), "tail": ("#8d0a0d", 0.08, 0), "amber": ("#b85a10", 0.2, 0),
         "bucket": ("#54585c", 0.3, 0.8), "cloth": ("#2a2a2c", 0.9, 0), "liner": ("#8d8a84", 0.95, 0), "plate": ("#d8dade", 0.5, 0), "under": ("#0b0b0b", 0.95, 0), "disc": ("#7b7d80", 0.4, 0.9), "led": ("#ff6a5a", 0.15, 0)}
 

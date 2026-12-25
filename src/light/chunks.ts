@@ -336,10 +336,10 @@ const vec4 LC_NEAR = vec4( ${NEAR.map((x) => x.toFixed(1)).join(', ')} );
 vec3 lcPlace( int i, float ndl, float r ) {
 	int a = LC_U_CASCADES + i * 4;
 	vec4 info = lcU[ a + 3 ];
-	float m = ( r + 1.3 ) * info.x;
+	// As far as a tap reaches: the filter and one texel's diagonal. Where the sun only grazes a surface, off the surface too.
+	float m = ( ${o.taps === 4 ? '1.1' : '1.42'} * r + 1.5 ) * info.x;
 	float tan2 = sqrt( max( 0.0, 1.0 - ndl * ndl ) ) / max( ndl, 0.04 );
-	float push = m * min( tan2, 1.6 );
-	vec4 w = vec4( lcP + lcU[ LC_U_SUN ].xyz * push + lcG * ( max( 0.0, m * tan2 - push ) * ndl + 0.2 * info.x ), 1.0 );
+	vec4 w = vec4( lcP + lcU[ LC_U_SUN ].xyz * m * min( tan2, 1.6 ) + lcG * m * ( 0.1 + 1.1 * smoothstep( 1.2, 3.0, tan2 ) ), 1.0 );
 	return vec3( dot( lcU[ a ], w ), dot( lcU[ a + 1 ], w ), dot( lcU[ a + 2 ], w ) );
 }
 /** Share of the sun that gets past what lies around \`c\`, within \`r\` (atlas units), as seen from the depths \`z\`. */
@@ -420,7 +420,11 @@ const SHADOW_CALL = /* glsl */ `#if defined( LC_CASCADED ) && UNROLLED_LOOP_INDE
 			#ifndef DOUBLE_SIDED
 			if ( dot( geometryNormal, directLight.direction ) > 0.0 )
 			#endif
-			directLight.color *= lcSunShadow( directionalShadowMap[ i ], saturate( dot( lcG, lcU[ LC_U_SUN ].xyz ) ) );
+			{
+				// A surface that only just faces the sun shades itself with its own grain.
+				float lcGraze = saturate( dot( lcG, lcU[ LC_U_SUN ].xyz ) );
+				directLight.color *= lcSunShadow( directionalShadowMap[ i ], lcGraze ) * mix( smoothstep( 0.0, 0.1, lcGraze ), 1.0, lcLeafy );
+			}
 		}
 		#elif defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )`;
 

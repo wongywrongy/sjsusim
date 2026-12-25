@@ -19,6 +19,7 @@
  *   triangles x 3 x 3   indices: zigzag differences, low, middle and high bytes
  *   triangles           surface id per triangle (255: a face nobody stands on)
  */
+import type { ContextIndex } from './context';
 import type { StepsSpec } from './classify';
 import type { Bounds } from './classify';
 import type { GroundChunk, GroundMesh } from './mesh';
@@ -63,6 +64,8 @@ export interface GroundIndex {
   unrestored: number;
   flights: StepsSpec[];
   chunks: GroundIndexChunk[];
+  /** The context map (context.ts), when one was baked. A ground without it looks as before. */
+  context?: ContextIndex;
 }
 
 export interface PackGrid {
