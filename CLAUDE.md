@@ -45,6 +45,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
 | Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
 | Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md` |
+| Nav (roads, walkways, doors as data) | `tools/nav/`, `public/data/nav/`, `data/raw/nav_*`, `labs/nav/`, `credits/nav.md` |
 | Game prototypes, one agent each | `labs/game-<name>/` |
 | QA | `tools/qa/`, `tests/` |
 | Facade kit | `src/facade/`, `labs/facade/`, `public/textures/facade/`, `credits/facade.md` |
@@ -55,6 +56,19 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 Scratch files go in `.tmp/<track>/` (ignored by git).
 
 **The build is being recorded.** Images written to `.tmp/<track>/` are archived automatically for a behind-the-scenes piece, so name them for what they show and don't worry about overwriting them. Put `ref` in the file name of any picture that contains a reference photo, so it stays out of the record.
+
+## Built to grow
+
+The owner may turn this into a full game: a grounded, realistic open world with interiors, people, traffic and drivable vehicles. Version 1 stays what the brief says. Don't build people or traffic yet, but don't build anything that blocks them.
+
+- **State is plain data with a stable id**, kept apart from the object that draws it. It survives JSON.
+- **Anything that moves or decides runs in `step()`**, the fixed 60 Hz tick. It is seeded and never reads the camera, the wall clock or `Math.random()`. `update()` only draws.
+- **Never assume there is one player, or that the player is the one asking.** Floors, walls and doors answer for any body size through `ctx.query`, indoors and out.
+- **The world exists without its models.** Floors, walls, doors, rooms and routes are data that loads and answers without a GLB.
+- **Content is data.** A new building, interior, street, person or car is a file, not a code change. Lanes, signals, walkways and doors come from `public/data/nav/`; don't invent your own.
+- **Nothing assumes the campus box.** The size of the world comes from the data.
+- **Keep headroom.** Stay inside your share in `tools/assets/budgets.json`. Part of the budget is held back for people and cars.
+- **Still true for people and cars:** no real makes, plates, transit branding or recognizable people.
 
 ## Working in a big swarm
 

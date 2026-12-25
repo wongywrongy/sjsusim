@@ -186,6 +186,131 @@ export interface TreeRecord {
   source: 'lidar' | 'osm' | 'city';
 }
 
+// ---------- public/data/nav/ (Nav track writes; map, sound, ground markings, later cars and people read) ----------
+// Ids stay the same across rebuilds. `guessed` names the fields that are defaults, not map data.
+
+/** roads.json: one entry per lane and direction. */
+export interface RoadGraph {
+  version: 1;
+  lanes: RoadLane[];
+  turns: LaneTurn[];
+  junctions: RoadJunction[];
+  parking: ParkingSpot[];
+}
+
+export interface RoadLane {
+  id: string;
+  /** OSM way id and highway=* value: "w8928130", "secondary". */
+  way: string;
+  kind: string;
+  name?: string;
+  use: 'car' | 'bike';
+  /** Middle of the lane, in the direction of travel. */
+  points: XZ[];
+  width: number;
+  /** Meters per second. */
+  speed: number;
+  /** Lanes beside it going the same way. */
+  left?: string;
+  right?: string;
+  /** Junctions at its start and end. */
+  from?: string;
+  to?: string;
+  guessed?: string[];
+}
+
+/** The way through a junction from the end of one lane to the start of another. */
+export interface LaneTurn {
+  id: string;
+  junction: string;
+  from: string;
+  to: string;
+  kind: 'straight' | 'left' | 'right' | 'uturn';
+  points: XZ[];
+  /** Ids of the walk graph crossings it drives over. */
+  crosses?: string[];
+  /** Index into the junction's phases that gives it green. */
+  phase?: number;
+}
+
+export interface RoadJunction {
+  id: string;
+  x: number;
+  z: number;
+  control: 'signal' | 'stop' | 'yield' | 'none';
+  /** Lanes that have to stop or yield here. */
+  stops?: string[];
+  /** Signal timing in seconds. */
+  phases?: { green: number; yellow: number; allRed: number }[];
+  guessed?: string[];
+}
+
+export interface ParkingSpot {
+  id: string;
+  x: number;
+  z: number;
+  /** Bearing the parked car faces: 0 = north, 90 = east. */
+  bearingDeg: number;
+  kind: 'curb' | 'lot';
+  guessed?: string[];
+}
+
+/** walk.json: where people walk outdoors. Door nodes join it to the floors inside a building. */
+export interface WalkGraph {
+  version: 1;
+  nodes: { id: string; x: number; z: number; door?: string }[];
+  edges: WalkEdge[];
+}
+
+export interface WalkEdge {
+  id: string;
+  a: string;
+  b: string;
+  kind: 'sidewalk' | 'path' | 'crossing' | 'steps' | 'ramp' | 'open';
+  points: XZ[];
+  width: number;
+  /** Crossings: the junction whose signal they obey and the phase in which people walk. */
+  junction?: string;
+  phase?: number;
+  guessed?: string[];
+}
+
+/** doors.json: every way into a building. An interior uses the same door id on its side. */
+export interface DoorLink {
+  /** "<building id>:<n>". */
+  id: string;
+  building: string;
+  /** Middle of the doorway, and the bearing you face when you walk out. */
+  x: number;
+  z: number;
+  bearingDeg: number;
+  width: number;
+  source: 'map' | 'model' | 'photo' | 'guess';
+}
+
+// ---------- world questions for any body (App shell provides) ----------
+
+/** Whoever is asking: the player, later a person, a cart, a car. Never assume it is the player. Meters. */
+export interface Mover {
+  x: number;
+  /** Feet or wheel height. */
+  y: number;
+  z: number;
+  radius: number;
+  height: number;
+  /** Tallest step it can climb. */
+  stepUp: number;
+}
+
+/** Plain data in and out, no three.js, and it works with no GLB loaded. */
+export interface WorldQuery {
+  /** Height of the floor or ground under the mover: the highest one it could stand on from where it is. */
+  floorAt(m: Mover): number;
+  /** Slide the mover by (dx, dz) along the walls and closed doors that cross its body. */
+  move(m: Mover, dx: number, dz: number): { x: number; z: number; hit: boolean };
+  isFree(m: Mover): boolean;
+}
+
 // ---------- app systems (App shell provides, visual tracks plug in) ----------
 
 export type QualityLevel = 'low' | 'medium' | 'high';
@@ -202,12 +327,17 @@ export interface GameContext {
   player: { position: Vector3; velocity: Vector3 };
   /** Local solar time in hours [0, 24) and how dark it is (0 day, 1 night). */
   time: { hours: number; night: number; sunDir: Vector3 };
+  /** Floors and walls for anything with a body, indoors or out. Use this, not groundAt, for new code that moves things. */
+  query?: WorldQuery;
 }
 
 /** A track's entry point. The app shell awaits init(), then calls update() each frame. */
 export interface GameSystem {
   id: string;
   init(ctx: GameContext): void | Promise<void>;
+  /** Fixed 60 Hz tick on the player's clock, before update(). Everything that moves or decides runs here. */
+  step?(dt: number, ctx: GameContext): void;
+  /** Once per drawn frame. Drawing only. */
   update?(dt: number, ctx: GameContext): void;
   dispose?(): void;
 }
