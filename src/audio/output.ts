@@ -7,6 +7,8 @@ import { Mixer } from './mixer';
 import { GROUPS, type SoundGroup } from './types';
 
 export type Volumes = Record<SoundGroup | 'master', number>;
+/** Every slider at the top. */
+export const FULL: Readonly<Volumes> = { master: 1, ambience: 1, places: 1, steps: 1, ride: 1, ui: 1 };
 
 /**
  * Events that may start sound. Which of them counts differs by browser and by finger, mouse or pen, so all of them are
@@ -17,7 +19,7 @@ const GESTURES = ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchend', 
 export class Output {
   ctx: AudioContext | null = null;
   mixer: Mixer | null = null;
-  readonly volumes: Volumes = { master: 1, ambience: 1, places: 1, steps: 1, ride: 1, ui: 1 };
+  readonly volumes: Volumes = { ...FULL };
   muted = false;
   /** Suspended by us (hidden tab, mute), so it is ours to resume. */
   private resting = false;

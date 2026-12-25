@@ -129,14 +129,33 @@ export function renderCue(id: CueId, sampleRate: number): Float32Array<ArrayBuff
     const wood = n.wood ?? 0.5;
     const len = Math.min(out.length - from, Math.ceil(n.ring * 5.5 * sampleRate));
     for (const [ratio, strength, faster] of BAR) {
-      const g = n.gain * (ratio === 1 ? 1 : strength * wood);
       if (n.hz * ratio > sampleRate * 0.4) continue;
+      const g = n.gain * (ratio === 1 ? 1 : strength * wood);
+      // High partials die sooner: no need to work out their silence.
+      const count = Math.min(len, Math.ceil((len / faster) * 1.6));
+      const fade = Math.exp(-faster / (n.ring * sampleRate));
+      let turn = (2 * Math.PI * n.hz * ratio) / sampleRate;
+      const slide = n.to ? ((2 * Math.PI * (n.to - n.hz) * ratio) / sampleRate) / (n.ring * sampleRate) : 0;
+      const sliding = slide ? n.ring * sampleRate : 0;
       let phase = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / sampleRate;
-        const hz = n.to ? n.hz + (n.to - n.hz) * Math.min(1, t / n.ring) : n.hz;
-        phase += (2 * Math.PI * hz * ratio) / sampleRate;
-        out[from + i]! += g * Math.exp((-t * faster) / n.ring) * Math.min(1, t / ATTACK) * Math.sin(phase);
+      let level = g;
+      // A sine from its last two values: two multiplications instead of a call. Not for a gliding pitch.
+      const k = 2 * Math.cos(turn);
+      let [y1, y2] = [0, -Math.sin(turn)];
+      for (let i = 0; i < count; i++) {
+        let y: number;
+        if (slide) {
+          if (i < sliding) turn += slide;
+          phase += turn;
+          y = Math.sin(phase);
+        } else {
+          y = k * y1 - y2;
+          y2 = y1;
+          y1 = y;
+        }
+        const attack = i / sampleRate / ATTACK;
+        out[from + i]! += level * (attack < 1 ? attack : 1) * y;
+        level *= fade;
       }
     }
     // The knock of the mallet: 5 ms of dull noise.
@@ -162,7 +181,7 @@ export const SYNTH_RATE: Readonly<Record<SynthId, number>> = { gust: 8000, rub: 
 
 function normalize(x: Float32Array, rms: number): void {
   let sum = 0;
-  for (const v of x) sum += v * v;
+  for (let i = 0; i < x.length; i++) sum += x[i]! * x[i]!;
   const g = rms / Math.sqrt(sum / x.length || 1);
   for (let i = 0; i < x.length; i++) x[i]! *= g;
 }
@@ -182,7 +201,11 @@ function band(x: Float32Array, sampleRate: number, lo: number, hi: number): void
   }
 }
 
-const noise = (rng: Rng, n: number): Float32Array<ArrayBuffer> => Float32Array.from({ length: n }, () => rng() * 2 - 1);
+function noise(rng: Rng, n: number): Float32Array<ArrayBuffer> {
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = rng() * 2 - 1;
+  return x;
+}
 
 /** The speed the "bricks" texture is made for; play it faster or slower in proportion. */
 export const BRICK_SPEED = 5;
@@ -195,8 +218,9 @@ export function renderSynth(id: SynthId, sampleRate: number): Float32Array<Array
     band(x, sampleRate, 40, 420);
     let flutter = 0;
     let target = 0;
+    const often = Math.round(sampleRate / 9);
     for (let i = 0; i < x.length; i++) {
-      if (i % Math.round(sampleRate / 9) === 0) target = between(rng, -1, 1);
+      if (i % often === 0) target = between(rng, -1, 1);
       flutter += (target - flutter) * (12 / sampleRate);
       x[i]! *= 1 + 0.55 * flutter;
     }
@@ -208,8 +232,9 @@ export function renderSynth(id: SynthId, sampleRate: number): Float32Array<Array
     const x = noise(rng, Math.round(4 * sampleRate));
     band(x, sampleRate, 1400, 4200);
     let wobble = 1;
+    const often = Math.round(sampleRate / 40);
     for (let i = 0; i < x.length; i++) {
-      if (i % Math.round(sampleRate / 40) === 0) wobble = between(rng, 0.7, 1.3);
+      if (i % often === 0) wobble = between(rng, 0.7, 1.3);
       x[i]! *= wobble;
     }
     band(x, sampleRate, 900, 6000);

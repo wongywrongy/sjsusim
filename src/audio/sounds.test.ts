@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { onsetShift } from './bank';
+import { cueData, makeAll, synthData } from './made';
 import { safetyCurve, sliderGain } from './mixer';
 import { SOUNDS, type SoundId } from './sounds.gen';
 import { CUE_IDS, CUE_USE, SYNTH_RATE, type SynthId, renderCue, renderSynth } from './synth';
@@ -94,5 +95,14 @@ describe('the last stage', () => {
     expect(peak(curve)).toBeLessThan(1);
     for (let i = 1; i < curve.length; i++) expect(curve[i]!).toBeGreaterThanOrEqual(curve[i - 1]!);
     expect([sliderGain(0), sliderGain(1), sliderGain(7)]).toEqual([0, 1, 1]);
+  });
+});
+
+describe('making them ahead', () => {
+  it('covers everything the game may ask for, under the names it asks with', () => {
+    const made = new Map([...makeAll(48000)].map((m) => [m.key, m.data]));
+    expect(made.size).toBe(CUE_IDS.length + Object.keys(SYNTH_RATE).length);
+    for (const id of CUE_IDS) expect(cueData(id, 48000)).toBe(made.get(`${id} 48000`));
+    for (const id of Object.keys(SYNTH_RATE) as SynthId[]) expect(synthData(id)).toBe(made.get(id));
   });
 });

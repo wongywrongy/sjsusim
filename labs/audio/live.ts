@@ -3,7 +3,7 @@ import { WebBank } from '../../src/audio/bank';
 import { SoundEngine } from '../../src/audio/engine';
 import { gustAt } from '../../src/audio/mix';
 import { Mixer } from '../../src/audio/mixer';
-import { MoverList } from '../../src/audio/movers';
+import { MoverList } from '../../src/audio/mover-list';
 import { output } from '../../src/audio/output';
 import type { Places } from '../../src/audio/places';
 import { LAYERS, type LayerId, type SoundEvent, emptyFrame } from '../../src/audio/types';

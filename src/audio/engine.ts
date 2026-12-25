@@ -9,17 +9,19 @@ import type { Bank } from './bank';
 import { Bed } from './bed';
 import { Birds } from './birds';
 import { Fixtures } from './fixtures';
+import { synthData } from './made';
 import { clamp, dbToGain } from './math';
 import type { Mixer } from './mixer';
 import { ambienceMix, emptyMix } from './mix';
-import { type MoverList, Movers } from './movers';
+import type { MoverList } from './mover-list';
+import { Movers } from './movers';
 import { type Places, emptyPlace } from './places';
 import { Planes } from './planes';
 import { type RideLike, RideSound } from './ride';
 import { type Rng, createRng } from './rng';
 import type { SoundId } from './sounds.gen';
 import { Footsteps, STEP_SOUND } from './steps';
-import { SYNTH_RATE, type SynthId, renderSynth } from './synth';
+import { SYNTH_RATE, type SynthId } from './synth';
 import { Traffic } from './traffic';
 import type { Frame, LayerId, SoundLog, Surface } from './types';
 
@@ -170,7 +172,7 @@ export class SoundEngine {
     let buffer = this.synths.get(id);
     if (!buffer) {
       const { ctx } = this.options;
-      const data = renderSynth(id, SYNTH_RATE[id]);
+      const data = synthData(id);
       buffer = ctx.createBuffer(1, data.length, SYNTH_RATE[id]);
       buffer.copyToChannel(data, 0);
       this.synths.set(id, buffer);

@@ -6,7 +6,8 @@
 //   node labs/audio/tools/render.mjs loop- --out .tmp/audio/renders-long     sustained layers alone, three minutes each
 //   node labs/audio/tools/render.mjs layer-ride --seconds 20 --seed 5
 //
-// Uses the shared dev server (http://127.0.0.1:5170, or LAB_URL) and one headless Chrome with the GPU off: there is
+// Put `node tools/with-server.mjs -- ` in front: it brings up the dev server (http://127.0.0.1:5170) and takes it down
+// again, and commands that overlap share it. LAB_URL names another page. One headless Chrome with the GPU off: there is
 // nothing to draw. Writes <id>.wav and <id>.json (peak before the safety stage, update() times, every scheduled sound).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -55,6 +56,7 @@ try {
 } catch (e) {
   failed++;
   console.error(e.message);
+  if (/ERR_CONNECTION_REFUSED/.test(e.message)) console.error('No dev server. Start this with: node tools/with-server.mjs -- node labs/audio/tools/render.mjs');
 } finally {
   await browser?.close();
 }

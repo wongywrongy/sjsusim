@@ -120,9 +120,15 @@ const REACH = 260;
 const SAMPLE = 14;
 /** What is left of a sound that has to go around or over a building: -10 dB. */
 const BEHIND = 0.1;
-/** Energy at the kerb of 4th Street, 5 m from the middle, in its busiest hour (see `kerbEnergy` in the test). */
+/** Energy at the kerb of 4th Street, 5 m from the middle, in its busiest hour, by the same sum. */
 const KERB = 0.33;
 const FIELDS = 11;
+
+function streetsOf(data: PlaceData): Street[] {
+  const lanes = data.roads?.lanes.length ? streetsFromRoads(data.roads) : [];
+  return lanes.length ? lanes : streetsFromPaths(data.paths);
+}
+const wallsOf = (data: PlaceData): Walls => new Walls(data.manifest.buildings.filter((b) => b.height > 3.5 && b.kind !== 'roof').flatMap((b) => b.footprint));
 
 export class Places {
   readonly streets: Street[];
@@ -140,11 +146,21 @@ export class Places {
     return this.cells.size;
   }
 
-  constructor(data: PlaceData) {
-    const lanes = data.roads?.lanes.length ? streetsFromRoads(data.roads) : [];
-    this.streets = lanes.length ? lanes : streetsFromPaths(data.paths);
-    this.surface = new SurfaceMap(data.paths, data.areas);
-    this.walls = new Walls(data.manifest.buildings.filter((b) => b.height > 3.5 && b.kind !== 'roof').flatMap((b) => b.footprint));
+  /** The same as the constructor, with a pause after each costly part, so that no frame has to wait for all of it. */
+  static async spread(data: PlaceData, pause: () => Promise<void>): Promise<Places> {
+    const streets = streetsOf(data);
+    await pause();
+    const surface = new SurfaceMap(data.paths, data.areas);
+    await pause();
+    const walls = wallsOf(data);
+    await pause();
+    return new Places(data, { streets, surface, walls });
+  }
+
+  constructor(data: PlaceData, parts?: { streets: Street[]; surface: SurfaceMap; walls: Walls }) {
+    this.streets = parts?.streets ?? streetsOf(data);
+    this.surface = parts?.surface ?? new SurfaceMap(data.paths, data.areas);
+    this.walls = parts?.walls ?? wallsOf(data);
     this.gatherings = buildGatherings(data);
     this.fixtures = buildFixtures(data);
     this.campus = data.areas.find((a) => a.kind === 'campus')?.polygon ?? null;

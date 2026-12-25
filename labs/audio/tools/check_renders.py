@@ -1,7 +1,8 @@
 """Measure the offline renders against thresholds.json. Nobody has to listen for this; it does not replace listening.
 
-    node labs/audio/tools/render.mjs                                      the renders (about half a minute)
-    node labs/audio/tools/render.mjs loop- --out .tmp/audio/renders-long  sustained layers alone, three minutes each
+    node tools/with-server.mjs -- node labs/audio/tools/render.mjs         the renders (about half a minute)
+    node tools/with-server.mjs -- node labs/audio/tools/render.mjs loop- --out .tmp/audio/renders-long
+                                                                          sustained layers alone, three minutes each
     python labs/audio/tools/check_renders.py                              all checks, exit code 1 if one fails
     python labs/audio/tools/check_renders.py --pictures                   also spectrograms into .tmp/audio/spectrograms/
 
@@ -176,7 +177,7 @@ def main():
     a = ap.parse_args()
     files = sorted(RENDERS.glob("*.wav"))
     if not files:
-        sys.exit("no renders: run node labs/audio/tools/render.mjs first")
+        sys.exit("no renders: run node tools/with-server.mjs -- node labs/audio/tools/render.mjs first")
     newest = max(f.stat().st_mtime for f in [*AUDIO.glob("*.mp3"), *(ROOT / "src" / "audio").glob("*.ts")])
     old = [f.stem for f in files if f.stat().st_mtime < newest]
     if old:

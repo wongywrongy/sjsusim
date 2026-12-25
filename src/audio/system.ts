@@ -7,9 +7,10 @@ import type { PlayerState } from '../player/state';
 import type { SettingsStore } from '../ui/settings';
 import type { WebBank } from './bank';
 import type { SoundEngine } from './engine';
+import { makeAhead } from './made';
 import { gustAt } from './mix';
-import { MoverList } from './movers';
-import { output } from './output';
+import { MoverList } from './mover-list';
+import { FULL, output } from './output';
 import type { PlaceData } from './places';
 import { surfaceFromGround } from './surface';
 import { type SoundLog, type Surface, emptyFrame } from './types';
@@ -37,21 +38,32 @@ function drawnSurface(x: number, z: number): Surface | null {
 /** The player's full state, if the app shell's script handle is there. It knows about the bike and about flying. */
 const playerState = (): PlayerState | undefined => (window as { __game?: { controller?: { state?: PlayerState } } }).__game?.controller?.state;
 
+/** Lets a frame or two be drawn. */
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
+
 async function loadPlaceData(ctx: GameContext): Promise<PlaceData> {
   const assets = (ctx as Partial<AppContext>).assets;
-  const list = async <T>(name: string): Promise<T[]> => {
+  /** A missing file is normal, a broken one is reported; either way the rest is still heard. */
+  const load = async <T>(name: string, empty: T): Promise<T> => {
     const path = `data/${name}.json`;
-    if (assets) return assets.has(path) ? assets.json<T[]>(path) : [];
-    const res = await fetch(`${import.meta.env.BASE_URL}${path}`);
-    return res.ok ? ((await res.json()) as T[]) : [];
+    if (assets && !assets.has(path)) return empty;
+    try {
+      if (assets) return await assets.json<T>(path);
+      const res = await fetch(`${import.meta.env.BASE_URL}${path}`);
+      return res.ok ? ((await res.json()) as T) : empty;
+    } catch (e) {
+      console.warn(`[audio] ${path} could not be used: ${(e as Error).message}`);
+      return empty;
+    }
   };
   // One after the other: parsing them all at once would be felt as a hitch.
-  const paths = await list<PlaceData['paths'][number]>('paths');
-  const areas = await list<PlaceData['areas'][number]>('areas');
-  const points = await list<PlaceData['points'][number]>('points');
-  const trees = await list<PlaceData['trees'][number]>('trees');
-  // Lanes and signals from the shared road data, as soon as there is any.
-  const roads = assets?.has('data/nav/roads.json') ? await assets.json<NonNullable<PlaceData['roads']>>('data/nav/roads.json') : null;
+  const paths = await load<PlaceData['paths']>('paths', []);
+  const areas = await load<PlaceData['areas']>('areas', []);
+  const points = await load<PlaceData['points']>('points', []);
+  const trees = await load<PlaceData['trees']>('trees', []);
+  // The road graph adds lanes and signals but is the largest file. Phones do with the streets in paths.json, which sound
+  // nearly the same (places.test.ts).
+  const roads = ctx.quality === 'low' ? null : await load<PlaceData['roads']>('nav/roads', null);
   return { paths, areas, points, trees, manifest: ctx.manifest, roads };
 }
 
@@ -67,8 +79,9 @@ export function createAudioSystem(options: AudioSystemOptions = {}): GameSystem 
   /** After the first click and the first frame: the engine, the map data, then the recordings as they are needed. */
   async function start(ctx: GameContext): Promise<void> {
     const audio = output.ctx!;
+    makeAhead(audio.sampleRate);
     const [{ SoundEngine: Engine }, { WebBank: Loader }, { Places }] = await Promise.all([import('./engine'), import('./bank'), import('./places')]);
-    const places = new Places(await loadPlaceData(ctx));
+    const places = await Places.spread(await loadPlaceData(ctx), breathe);
     if (gone) return;
     bank = new Loader({ baseUrl: import.meta.env.BASE_URL, sampleRate: audio.sampleRate, budget: ctx.quality === 'low' ? 30e6 : 60e6, onError: (id, e) => console.warn(`[audio] ${id} could not be loaded, going on without it: ${e.message}`) });
     engine = new Engine({ ctx: audio, mixer: output.mixer!, bank, places, seed: options.seed ?? 1, light: ctx.quality === 'low', surfaceAt: drawnSurface, movers: told.movers, log: options.log });
@@ -88,7 +101,8 @@ export function createAudioSystem(options: AudioSystemOptions = {}): GameSystem 
       // The menus keep the volumes (src/ui/settings.ts). Without them everything plays at full.
       void import('../ui/settings').then(
         ({ settings }: { settings: SettingsStore }) => {
-          if (!gone) stopListening = settings.on('volumes', (v) => output.setVolumes(v));
+          // A slider that is not listed stands at full: that is how the menus say "back to the default".
+          if (!gone) stopListening = settings.on('volumes', (v) => output.setVolumes({ ...FULL, ...v }));
         },
         () => {},
       );

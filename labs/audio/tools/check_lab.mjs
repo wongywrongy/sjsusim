@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Click through the sound lab in a real browser: does every sound play, does each walk make sound, are there errors?
 //
-//   node labs/audio/tools/check_lab.mjs
+//   node tools/with-server.mjs -- node labs/audio/tools/check_lab.mjs
 //
-// Shared dev server (http://127.0.0.1:5170, or LAB_URL), one headless Chrome, GPU off, speakers muted.
+// with-server.mjs brings up the dev server (http://127.0.0.1:5170) and takes it down again; commands that overlap share
+// it. LAB_URL names another page. One headless Chrome, GPU off, speakers muted.
 import { chromium } from 'playwright-core';
 
 const url = process.env.LAB_URL ?? 'http://127.0.0.1:5170/labs/audio/';
@@ -112,6 +113,7 @@ try {
   check(contexts.length === 0, `console clean${contexts.length ? `: ${contexts.slice(0, 5).join(' | ')}` : ''}`);
 } catch (e) {
   check(false, e.message);
+  if (/ERR_CONNECTION_REFUSED/.test(e.message)) console.error('No dev server. Start this with: node tools/with-server.mjs -- node labs/audio/tools/check_lab.mjs');
 } finally {
   await browser?.close();
 }

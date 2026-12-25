@@ -1,6 +1,6 @@
 /** The map of the lab: buildings, streets, what makes a sound, and the listener. North is up. */
 import type { Manifest } from '../../shared/types';
-import type { MoverList } from '../../src/audio/movers';
+import type { MoverList } from '../../src/audio/mover-list';
 import type { Places } from '../../src/audio/places';
 import type { Pose, Scenario } from './scenarios';
 

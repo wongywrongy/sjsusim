@@ -23,8 +23,12 @@ const NEAR = 6;
 interface Lane {
   street: Street;
   point: StreetPoint;
-  next: number;
+  /** Vehicles still to be expected until the next one: counted down at the present rate, so it keeps up with the signals. */
+  wait: number;
+  /** Not before this: two cars in one lane keep their distance. */
+  hold: number;
   phase: number;
+  cycle: number;
 }
 
 interface Pass {
@@ -51,6 +55,22 @@ export function platoon(t: number, phase: number, cycle = 80, green = 0.45): num
   return u < green ? (1 - lull * (1 - green)) / green : lull;
 }
 
+/**
+ * Where a street is in the signal cycle, as a share of it. Streets that cross take turns: while 4th Street waits, San
+ * Fernando goes, so a corner is never quiet from both sides at once. Pure.
+ */
+export function signalPhase(s: Pick<Street, 'segments'>): number {
+  let [x, z] = [0, 0];
+  for (let i = 0; i < s.segments.length; i += 4) {
+    x += Math.abs(s.segments[i + 2]! - s.segments[i]!);
+    z += Math.abs(s.segments[i + 3]! - s.segments[i + 1]!);
+  }
+  return x > z ? 0.5 : 0;
+}
+
+/** Signals downtown run on one shared cycle; tens of seconds keep crossing streets in step. */
+const sharedCycle = (seconds: number): number => Math.max(40, Math.round(seconds / 10) * 10);
+
 /** Loudness of a vehicle `d` meters away, relative to the recording. */
 export const distanceGain = (d: number): number => (NEAR * 1.6) / (NEAR * 0.6 + Math.max(d, 2));
 
@@ -65,6 +85,7 @@ export class Traffic {
   private readonly lanes: Lane[];
   private readonly passes: Pass[] = [];
   private readonly picker: Picker;
+  private last = -1;
   /** Only streets at least this far away get vehicles from here. 0 = all of them, Infinity = none. */
   from = 0;
 
@@ -78,7 +99,8 @@ export class Traffic {
     private readonly log?: SoundLog,
   ) {
     this.picker = new Picker(rng, 4);
-    this.lanes = places.streets.filter((s) => s.flow >= 20).map((street) => ({ street, point: emptyStreetPoint(), next: -1, phase: rng() }));
+    const start = rng();
+    this.lanes = places.streets.filter((s) => s.flow >= 20).map((street) => ({ street, point: emptyStreetPoint(), wait: waitFor(rng, 1), hold: 0, phase: start + signalPhase(street), cycle: sharedCycle(street.cycle) }));
   }
 
   get voices(): number {
@@ -88,18 +110,17 @@ export class Traffic {
   /** A few times a second. `share` is the hour's part of the busiest hour's traffic. */
   update(f: Frame, share: number): void {
     const now = this.ctx.currentTime;
+    // After a stall the traffic goes on from here; nobody catches up.
+    const passed = this.last < 0 ? 0 : Math.min(now - this.last, 0.5);
+    this.last = now;
     for (const lane of this.lanes) {
       const p = nearestOnStreet(lane.street, f.x, f.z, lane.point);
-      if (p.distance > HEARING || p.distance < this.from) {
-        lane.next = -1;
-        continue;
-      }
-      const rate = (lane.street.flow / 3600) * share * platoon(now, lane.phase, lane.street.cycle, lane.street.green);
-      // First time in earshot, or time was lost: draw a new wait instead of catching up.
-      if (lane.next < now - 0.5) lane.next = now + waitFor(this.rng, rate);
-      if (now < lane.next) continue;
+      if (p.distance > HEARING || p.distance < this.from) continue;
+      lane.wait -= (lane.street.flow / 3600) * share * platoon(now, lane.phase, lane.cycle, lane.street.green) * passed;
+      if (lane.wait > 0 || now < lane.hold) continue;
       this.send(lane, f, now);
-      lane.next = now + Math.max(0.9, waitFor(this.rng, rate));
+      lane.wait = waitFor(this.rng, 1);
+      lane.hold = now + 0.9;
     }
     for (let i = this.passes.length - 1; i >= 0; i--) {
       if (now > this.passes[i]!.shot.end) this.passes.splice(i, 1);

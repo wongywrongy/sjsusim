@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { SoundEngine } from './engine';
 import { Fixtures, chooseLoudest, fixtureLevel } from './fixtures';
 import { Mixer } from './mixer';
-import { type MoverKind, MoverList, moverLevel } from './movers';
+import { type MoverKind, MoverList } from './mover-list';
+import { moverLevel } from './movers';
 import { type PlaceData, Places } from './places';
 import { createRng } from './rng';
 import { FakeBank, FakeContext } from './test-context';
-import { distanceGain, passDistance, platoon } from './traffic';
+import { distanceGain, passDistance, platoon, signalPhase } from './traffic';
 import { type LayerId, type SoundEvent, emptyFrame } from './types';
 
 const read = <T>(name: string): T => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8')) as T;
@@ -124,6 +125,17 @@ describe('single vehicles', () => {
     expect(passDistance(0, 100, 0, 1)).toBeCloseTo(85);
     expect(distanceGain(6)).toBeCloseTo(1, 1);
     expect(distanceGain(60)).toBeLessThan(0.2);
+  });
+
+  it('take turns at a crossing, so the corner is never quiet for long in the busy hour', () => {
+    const street = (name: string) => places.streets.find((s) => s.name === name)!;
+    expect(Math.abs(signalPhase(street('South 4th Street')) - signalPhase(street('East San Fernando Street')))).toBe(0.5);
+    const r = rig(['passby']);
+    r.frame.hours = 17;
+    stand(r, -234, -62);
+    r.run(600);
+    const starts = r.events.map((e) => e.start);
+    expect(Math.max(...starts.slice(1).map((t, i) => t - starts[i]!))).toBeLessThan(20);
   });
 
   it('come in groups that add up to the average', () => {

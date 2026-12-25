@@ -17,13 +17,14 @@
  */
 import { panTo } from './math';
 import { type Volumes, output } from './output';
-import { type CueId, CUE_IDS, renderCue } from './synth';
-import type { MoverKind, MoverState } from './movers';
+import { cueData } from './made';
+import { type CueId, CUE_IDS } from './synth';
+import type { MoverKind, MoverState } from './mover-list';
 import { createAudioSystem, ears, told } from './system';
 import type { SoundGroup } from './types';
 
 export { createAudioSystem, type AudioSystemOptions } from './system';
-export type { MoverKind, MoverState } from './movers';
+export type { MoverKind, MoverState } from './mover-list';
 export { type CueId, CUE_IDS } from './synth';
 export { GROUPS, type SoundGroup, type Surface } from './types';
 export type { Volumes } from './output';
@@ -72,7 +73,7 @@ export const sound = {
         console.warn(`[audio] there is no cue "${String(cue)}". Cues: ${CUE_IDS.join(', ')}`);
         return;
       }
-      const data = renderCue(cue, ctx.sampleRate);
+      const data = cueData(cue, ctx.sampleRate);
       buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
       buffer.copyToChannel(data, 0);
       cues.set(cue, buffer);

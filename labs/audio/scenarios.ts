@@ -2,7 +2,7 @@
  * What the checks render and the lab can play: scripted minutes on campus and every layer on its own. A scenario is
  * plain data; `poseAt` turns it into where the listener is at a given second. No audio, no DOM.
  */
-import type { MoverKind, MoverList } from '../../src/audio/movers';
+import type { MoverKind, MoverList } from '../../src/audio/mover-list';
 import type { RideEventLike, RideLike } from '../../src/audio/ride';
 import type { LayerId, Surface } from '../../src/audio/types';
 
