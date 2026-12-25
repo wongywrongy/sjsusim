@@ -4,6 +4,7 @@ node_modules/
 dist/
 
 # added by the lead
+/making-of/
 data/cache/
 data/build/
 .venv/

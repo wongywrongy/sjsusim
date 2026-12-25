@@ -11,3 +11,4 @@ One line each. Newest last.
 - The GPU is shared through `tools/lock-run.mjs gpu`; frame rate is never judged on the 4090.
 - Baked light holds only occlusion and sky visibility, plus a night-lamp layer; sun and sky stay live.
 - Credits are written per track in `credits/` and assembled into `CREDITS.md`.
+- A recorder agent archives the whole build (images, depth and height maps, lidar, source history) in `making-of/`. It stays local, out of the public repo, until the owner decides to publish it.

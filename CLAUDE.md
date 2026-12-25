@@ -38,8 +38,11 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Facade kit | `src/facade/`, `labs/facade/`, `public/textures/facade/`, `credits/facade.md` |
 | Nature and ground | `src/nature/`, `labs/nature/`, `blender/nature/`, `public/models/nature/`, `public/textures/nature/`, `credits/nature.md` |
 | References | `docs/modeling/`, `refs/`, `tools/fetch_refs.py` |
+| Recorder | `making-of/` (local only, ignored by git), `tools/making-of/`, `labs/making-of/` |
 
 Scratch files go in `.tmp/<track>/` (ignored by git).
+
+**The build is being recorded.** Images written to `.tmp/<track>/` are archived automatically for a behind-the-scenes piece, so name them for what they show and don't worry about overwriting them. Put `ref` in the file name of any picture that contains a reference photo, so it stays out of the record.
 
 ## Commands
 
