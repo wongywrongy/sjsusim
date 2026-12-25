@@ -5,7 +5,7 @@ floor come from photos. Where the floor drops to Union Square was not seen: the 
 import math
 
 from ..kit.mesh import rect
-from ..kit.parts import Gap, door_shut, downlight, flight, frame_bar, plate, railing, slot_light, wall
+from ..kit.parts import Gap, door_open, door_shut, downlight, flight, frame_bar, plate, railing, slot_light, wall
 from . import facts as F
 from .common import *
 
@@ -36,7 +36,7 @@ UPPER = glass_line(-20.0, -12.9) + [(-8.45, -21.80), (-8.35, -21.90), (1.15, -21
 
 
 def build(B):
-    B.zone("link", sees=["corridor", "north", "square", "upper", "atrium"], first=True)
+    B.zone("link", sees=["corridor", "north", "square", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"], first=True)
     ground(B)
     information(B)
     drop(B)
@@ -255,10 +255,7 @@ def upper(B):
     B.stop((u, a), (u, b), UP - 0.3, zt)
     # walls
     top = TOP
-    wall(B, (-20.0, -17.95), (-20.0, -3.40), UP, top, WHITE, gaps=[Gap(5.4, 7.4, UP, UP + 2.2), Gap(8.4, 10.4, UP, UP + 2.2)], base=BASE)
-    for i, s in enumerate((5.4, 8.4)):
-        door_shut(B, "ballroom.%d" % (i + 1), (-20.0, -17.95 + s), (-20.0, -17.95 + s + 2.0), UP, 2.2, "ballroom.lobby", "link.u", "Ballroom", surf="mahogany")
-    m.picture("ballroom", (-19.985, -12.0), (-19.985, -8.2), UP + 2.5, UP + 3.0)
+    # west: open to the foyer of the ballroom
     wall(B, (-20.0, -3.40), (-11.90, -3.40), UP, top, WHITE, gaps=[Gap(1.6, 2.6, UP, UP + 2.14), Gap(4.4, 5.4, UP, UP + 2.14)], base=BASE)
     for i, s in enumerate((1.6, 4.4)):
         door_shut(B, "wc.lu%d" % (i + 1), (-20.0 + s, -3.40), (-19.0 + s, -3.40), UP, 2.14, "wc.link", "link.u", "Restroom")
@@ -269,7 +266,10 @@ def upper(B):
     door_shut(B, "meeting4", (UFACE, 13.30), (UFACE, 11.40), UP, 2.14, "meeting4", "link.u", "Meeting room", vision=(0.14, 0.9, 1.9))
     wall(B, (UFACE, 2.80), (UFACE, -17.00), UP, top, WHITE, gaps=[Gap(4.0, 5.9, UP, UP + 2.14), Gap(13.4, 15.3, UP, UP + 2.14)], base=BASE)
     for i, s in enumerate((4.0, 13.4)):
-        door_shut(B, "meeting%d.w" % (3 - i), (UFACE, 2.80 - s), (UFACE, 0.90 - s), UP, 2.14, "meeting%d" % (3 - i), "link.u", "Meeting room", vision=(0.14, 0.9, 1.9))
+        if i == 0:
+            door_open(B, "meeting3.w", (UFACE, 2.80 - s), (UFACE, 0.90 - s), UP, 2.14, "meeting3", "link.u", "Meeting Room 3")
+        else:
+            door_shut(B, "meeting2.w", (UFACE, 2.80 - s), (UFACE, 0.90 - s), UP, 2.14, "meeting2", "link.u", "Meeting room", vision=(0.14, 0.9, 1.9))
         B.prop("plate_room", UFACE - 0.01, 0.55 - s, UP + 1.5, 180)
     for v0, v1 in ((6.95, 2.80), (-17.0, -21.70)):          # over the openings to the two corridors
         wall(B, (UFACE, v0), (UFACE, v1), UP + 2.9, top, NAVY, back=NAVY)

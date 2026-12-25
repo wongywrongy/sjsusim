@@ -11,7 +11,7 @@ const SETS = {
     along_4th: 'pos=-222,-28&look=150,-5&time=15',
     above_4th_san_fernando: 'pos=-246,55,-64&look=0,-89&time=13',
     along_san_fernando: 'pos=60,-241&look=60,-6&time=15',
-    crosswalk_close: 'pos=-244,-86&look=70,-28&time=15',
+    crosswalk_close: 'pos=-250,-74&look=60,-28&time=15',
     night_corner: 'pos=-262,-83&look=128,-7&time=22',
   },
 };
@@ -22,22 +22,32 @@ const { browser } = await launchChrome();
 let failed = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { console.log(`[${m.type()}]`, m.text().slice(0, 400)); if (m.type() === 'error') failed = 1; } });
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/favicon/.test(m.location()?.url ?? '')) { console.log(`[${m.type()}]`, m.text().slice(0, 400), m.location()?.url ?? ''); if (m.type() === 'error') failed = 1; } });
   page.on('response', (r) => { if (r.status() >= 400) console.log(`[${r.status()}]`, r.url()); });
   page.on('pageerror', (e) => { failed = 1; console.log('[page]', e.message); });
   const first = Object.values(views)[0];
-  await page.goto(`${DEV_SERVER}/labs/streets/?${first}${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 120000 });
+  await page.goto(`${DEV_SERVER}/${process.env.PAGE ?? 'labs/streets/'}?${first}${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
   console.log(await webglRenderer(page));
   for (const [name, v] of Object.entries(views)) {
     await page.evaluate((q) => window.__game.goto(q), v);
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `.tmp/streets/${set in SETS ? `${set}_` : ''}${name}.png` });
-    const s = await page.evaluate(() => {
-      const g = window.__game.ctx.scene.getObjectByName('streets:flat');
-      return { calls: window.__stats.calls, triangles: window.__stats.triangles, flat: g?.userData, slots: window.__stats.systems };
+    await page.screenshot({ path: `.tmp/streets/${process.env.TAG ? `${process.env.TAG}_` : ''}${set in SETS ? `${set}_` : ''}${name}.png` });
+    // what the streets cost here: the same frame with and without them
+    const s = await page.evaluate(async () => {
+      const frames = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+      const mine = window.__game.ctx.scene.children.filter((o) => o.name.startsWith('streets:'));
+      const read = () => ({ calls: window.__stats.calls, triangles: window.__stats.triangles });
+      await frames(3);
+      const all = read();
+      for (const g of mine) g.visible = false;
+      await frames(3);
+      const none = read();
+      for (const g of mine) g.visible = true;
+      await frames(2);
+      return { all, streets: { calls: all.calls - none.calls, triangles: all.triangles - none.triangles }, parts: mine.map((g) => [g.name, g.userData]), slots: window.__stats.systems };
     });
-    console.log(name, JSON.stringify({ calls: s.calls, triangles: s.triangles, flat: s.flat }));
+    console.log(name, JSON.stringify({ all: s.all, streets: s.streets, parts: s.parts }));
     if (name === Object.keys(views)[0]) console.log(JSON.stringify(s.slots));
   }
 } finally {

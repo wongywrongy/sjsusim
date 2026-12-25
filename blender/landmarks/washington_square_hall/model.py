@@ -62,7 +62,7 @@ class Model(Kit):
     swatches = tex.swatch_uvs()
     strips = tex.strips()
     pictures = tex.pictures()
-    far = {"brick": "brickred", "concrete": "deck"}
+    far = {"brick": "brickfar", "brickred": "brickfar", "concrete": "deck"}
 
 
 def wall(i):
@@ -536,10 +536,14 @@ def front_steps(m, wf, c):
     gw = WF(wf.P(0, 0, O_L1)[:2], wf.P(wf.L, 0, O_L1)[:2])
     m.stairs(gw, a, b, Z_WALK, Z_LAND, 4, TREAD, "concrete", down_to=BOTTOM)
     foot = O_L1 + 3 * TREAD
+    n = wf.n3()
     for s0, s1 in ((a - 0.32, a), (b, b + 0.32)):                                                      # curbs
         m.wbox(wf, s0, s1, 0.9, O_L1, BOTTOM, Z_LAND + 0.32, "concrete", skip="KB")
         m.wprofile(wf, [(O_L1, BOTTOM), (foot + 0.5, BOTTOM), (foot + 0.5, Z_WALK + 0.22), (O_L1, Z_LAND + 0.32)], s0, s1, "concrete")
         m.wbox(wf, s0, s1, foot + 0.5, foot + 2.3, BOTTOM, Z_WALK + 0.16, "concrete", skip="KB")
+    za = lambda o: Z_WALK - 0.21 * (o - foot) / 4.5                            # noqa: E731  (the paved walk in front of them)
+    m.poly([wf.P(a, Z_WALK, foot), wf.P(b, Z_WALK, foot), wf.P(b, za(foot + 2.3), foot + 2.3), wf.P(a, za(foot + 2.3), foot + 2.3)], "concrete", (0, 0, 1))
+    m.poly([wf.P(a, BOTTOM, foot + 2.3), wf.P(b, BOTTOM, foot + 2.3), wf.P(b, za(foot + 2.3), foot + 2.3), wf.P(a, za(foot + 2.3), foot + 2.3)], "concrete", n)
     if m.lod:
         return
     m.tag = "rails"
@@ -795,7 +799,7 @@ def structure():
     # the 1 m ground climbs 0.3 m through the lower steps; the walk in front of them is level
     d = 0.06
     ground = [{"name": "entrance steps", "ring": rect(BAY, c - GREY_W - 0.3, c + GREY_W + 0.3, 0.0, foot + 0.2), "y": Z_WALK - d},
-              {"name": "entrance walk", "ring": rect(BAY, c - GREY_W - 0.3, c + GREY_W + 0.3, foot + 0.2, foot + 4.5), "slope": (Q(BAY, c, foot + 0.2), Z_WALK - 0.02, Q(BAY, c, foot + 4.5), -0.70)}]
+              {"name": "entrance walk", "ring": rect(BAY, c - GREY_W - 0.3, c + GREY_W + 0.3, foot + 0.2, foot + 4.5), "slope": (Q(BAY, c, foot + 0.2), Z_WALK - 0.04, Q(BAY, c, foot + 4.5), Z_WALK - 0.24)}]
     return {"floors": fl, "walls": walls, "blocks": blocks, "terrain": ground}
 
 

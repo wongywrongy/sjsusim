@@ -210,6 +210,8 @@ def walls(m):
     for u, v, h in ((8.5, -49.3, 15.7), (38.0, -49.3, 15.7), (97.0, -22.5, 15.6), (97.0, 2.6, 15.6)):
         m.tube([(u, v, G), (u, v, 7.0), (u, v, h)], 0.10, "metal", 8, K.STEEL, caps=False)
         s = 1 if v < -40 else 0
+        x, y = (.30, .11) if s else (.11, .30)
+        m.block(u - x, u + x, v - y, v + y, h - .10, h + .06, "satin", K.POLE)              # arm that carries the two lights
         for k in (-0.55, 0.55):
             if s:
                 m.block(u + k - .32, u + k + .32, v - .05, v + .35, h - .25, h + .22, "satin", K.POLE)

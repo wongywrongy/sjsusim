@@ -4,9 +4,10 @@
  */
 import type { XZ } from '../../../shared/types';
 import { type Field, RIDER, lampDistances } from '../field';
-import { dist, nearestNode, polylineLength, route, segmentClear, straighten } from '../graph';
-import { TUNE } from '../rules';
+import { dist, nearestNode, polylineLength, reach, route, segmentClear, straighten } from '../graph';
+import { TUNE, carries } from '../rules';
 import { random } from '../../ride/testing';
+import { RIDE } from '../../ride/tuning';
 
 export interface Plan {
   /** Lamps aimed at, in order. */
@@ -14,6 +15,9 @@ export interface Plan {
   /** The way through them, home to goal. */
   line: XZ[];
   length: number;
+  /** Longest dark stretch on it, m, and lamps it leaves to be found on the way. */
+  gap: number;
+  missing: number;
 }
 
 /** A ridable way between two points: straight where there is room, along the walks where there isn't. */
@@ -28,18 +32,34 @@ export function way(field: Field, a: XZ, b: XZ, room = RIDER, cost?: (node: numb
   return straighten(col, [a, ...r, b], room);
 }
 
-/** Lamps a rider lights on this line. */
-function lights(field: Field, line: XZ[]): Set<number> {
-  const got = new Set([field.home]);
+/** Lamps a rider lights on this line, and the longest way on it from one lamp's reach to the next one's, m. */
+function lights(field: Field, line: XZ[]): { got: Set<number>; gap: number } {
+  const got = new Set<number>();
+  const spans: [number, number][] = [];
   field.lamps.forEach((l, i) => {
-    for (let k = 1; k < line.length && !got.has(i); k++) {
+    let along = 0;
+    for (let k = 1; k < line.length; k++) {
       const [a, b] = [line[k - 1]!, line[k]!];
       const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9;
       const t = Math.max(0, Math.min(1, ((l.x - a[0]) * (b[0] - a[0]) + (l.z - a[1]) * (b[1] - a[1])) / len2));
-      if (Math.hypot(a[0] + (b[0] - a[0]) * t - l.x, a[1] + (b[1] - a[1]) * t - l.z) < TUNE.reach - 0.8) got.add(i);
+      const len = Math.sqrt(len2);
+      const d = Math.hypot(a[0] + (b[0] - a[0]) * t - l.x, a[1] + (b[1] - a[1]) * t - l.z);
+      const most = TUNE.reach - 0.8;
+      if (d < most) {
+        got.add(i);
+        const half = Math.sqrt(most * most - d * d);
+        spans.push([along + t * len - half, along + t * len + half]);
+      }
+      along += len;
     }
   });
-  return got;
+  let gap = 0;
+  let to = 0;
+  for (const [a, b] of spans.sort((p, q) => p[0] - q[0])) {
+    gap = Math.max(gap, a - to);
+    to = Math.max(to, b);
+  }
+  return { got, gap: Math.max(gap, polylineLength(line) - to) };
 }
 
 export function planLine(field: Field, tries = 400): Plan {
@@ -47,18 +67,26 @@ export function planLine(field: Field, tries = 400): Plan {
   const { quarters, quartersOf, home } = field;
   const goal = field.goal.door;
   const goalNode = nearestNode(field.graph, goal[0], goal[1]);
-  const last = field.lamps.map((l) => {
-    const r = route(field.graph, l.node, goalNode);
-    return r ? polylineLength(r) : Infinity;
-  });
-  const ways = new Map<number, { line: XZ[]; on: Set<number> }>();
+  const home2 = reach(field.graph, goalNode).dist;
+  const last = field.lamps.map((l) => home2[l.node]!);
+  const ways = new Map<number, { line: XZ[]; on: Set<number>; gap: number }>();
+  const trees: { prev: Int32Array }[] = [];
   const N = field.lamps.length + 1;
   const leg = (a: number, b: number) => {
     const k = a * N + b + 1;
     let w = ways.get(k);
     if (!w) {
-      const line = way(field, field.lamps[a]!.pass, b < 0 ? goal : field.lamps[b]!.pass);
-      ways.set(k, (w = { line, on: lights(field, line) }));
+      const to = b < 0 ? goal : field.lamps[b]!.pass;
+      const from = field.lamps[a]!.pass;
+      let line: XZ[] = [from, to];
+      if (dist(from, to) > 45 || !segmentClear(field.collision, from, to, RIDER)) {
+        const { prev } = trees[a] ?? (trees[a] = reach(field.graph, field.lamps[a]!.node));
+        const back: XZ[] = [];
+        for (let i = b < 0 ? goalNode : field.lamps[b]!.node; i >= 0; i = prev[i]!) back.push([field.graph.x[i]!, field.graph.z[i]!]);
+        line = straighten(field.collision, [from, ...back.reverse(), to], RIDER);
+      }
+      const { got, gap } = lights(field, line);
+      ways.set(k, (w = { line, on: got, gap }));
     }
     return w;
   };
@@ -108,7 +136,10 @@ export function planLine(field: Field, tries = 400): Plan {
   // Then small changes, kept when the line gets shorter and still joins everything. Turns cost time, so fewer aims win ties.
   const rnd = random(5);
   const pick = (n: number) => Math.floor(rnd() * n);
-  const value = (o: number[]) => cost(o) + o.length * 2 + missing(o) * 60;
+  // A dark stretch longer than the light carries comfortably is no way for somebody who knows the place.
+  const safe = carries(0.75, RIDE.cruise.to);
+  const dark = (o: number[]) => [...o, -1].reduce((s, b, k) => s + Math.max(0, leg(k ? o[k - 1]! : home, b).gap - safe), 0);
+  const value = (o: number[]) => cost(o) + o.length * 2 + missing(o) * 250 + dark(o) * 8;
   let now = value(order);
   for (let k = 0; k < tries * 10; k++) {
     const next = [...order];
@@ -140,5 +171,5 @@ export function planLine(field: Field, tries = 400): Plan {
     line.push(...leg(at, b).line.slice(1));
     at = b;
   }
-  return { order, line, length: polylineLength(line) };
+  return { order, line, length: polylineLength(line), gap: lights(field, line).gap, missing: missing(order) };
 }

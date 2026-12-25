@@ -213,8 +213,18 @@ export function paintStreets(input: PaintInput): PaintShape[] {
       } else if (against.length && gap < 6) for (const d of [-0.09, 0.09]) strip(INK.yellow, line, -half - 0.1 + d, LINE);
       else if (!against.length && room(l, -1) > 1.7) strip(INK.yellow, line, -half, LINE);
     }
-    if (!right && room(l, 1) > 1.7) strip(INK.white, line, half, LINE);
+    // a bike track behind the parked cars or a buffer draws its own line here
+    if (!right && room(l, 1) > 1.7 && !besideTrack(l, line)) strip(INK.white, line, half, LINE);
   };
+  /** Is there a bike track within reach on the right, so that its buffer line does the work of the edge line? */
+  const tracks = roads.lanes.filter((l) => l.use === 'bike' && !isStreet(l));
+  function besideTrack(l: RoadLane, line: XZ[]): boolean {
+    const m = place(at(line, lengthOf(line) / 2), l.width / 2, 0);
+    return tracks.some((t) => {
+      const d = distanceTo(t.points, m[0], m[1]);
+      return d < t.width / 2 + 1.3;
+    });
+  }
 
   for (const l of roads.lanes) {
     if (!isStreet(l)) continue;

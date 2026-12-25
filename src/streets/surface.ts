@@ -181,3 +181,39 @@ export function streetSurface(graph: RoadGraph, paths: PathFeature[], measured: 
 export async function loadStreetSurface(ctx: GameContext, paths: PathFeature[]): Promise<StreetSurface> {
   return streetSurface(await loadRoads(ctx), paths, MEASURED);
 }
+
+/**
+ * For whatever must not stand in the road (lamp posts, tree trunks): where it goes instead, `gap` meters behind the
+ * nearest curb. Null when it stands clear already.
+ */
+export function offStreet(s: { roads: Polygon[] }, gap = 0.75): (x: number, z: number) => XZ | null {
+  const rings = s.roads.flatMap((r) => [r.outer, ...(r.holes ?? [])]).map((ring) => {
+    const xs = ring.map((p) => p[0]);
+    const zs = ring.map((p) => p[1]);
+    return { ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  });
+  return (x, z) => {
+    let inside = false;
+    let d = Infinity;
+    let best: XZ = [x, z];
+    for (const { ring, minX, maxX, minZ, maxZ } of rings) {
+      if (Math.max(minX - x, x - maxX, minZ - z, z - maxZ) > 30) continue;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, az] = ring[j]!;
+        const [bx, bz] = ring[i]!;
+        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+        const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2)) : 0;
+        const q: XZ = [ax + (bx - ax) * t, az + (bz - az) * t];
+        const e = Math.hypot(q[0] - x, q[1] - z);
+        if (e < d) {
+          d = e;
+          best = q;
+        }
+      }
+    }
+    if (!inside || d === Infinity) return null;
+    const k = d > 1e-6 ? (d + gap) / d : 1;
+    return [x + (best[0] - x) * k, z + (best[1] - z) * k];
+  };
+}

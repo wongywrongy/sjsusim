@@ -11,7 +11,7 @@
 // Two things the app relies on that this file provides, in dev and in the build:
 //   /asset-index.json   { "data/manifest.json": 123456, ... }  every file under public/ with its size in bytes.
 //                       The app reads it to learn what exists, so a missing data file or GLB never causes a 404.
-//   <!--app-shell-->    in an HTML page is replaced by src/app/shell.html (canvas, loading screen, credits), so the
+//   <!--app-shell-->    in an HTML page is replaced by src/ui/shell.html (canvas, loading screen, credits), so the
 //                       loading screen is in the page before any script arrives. Pages without it get it from script.
 // Draco and Basis (KTX2) decoders need nothing here: three's loaders carry their own file URLs and Vite follows them.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -93,7 +93,7 @@ function appShell(): Plugin {
     name: 'sjsu:app-shell',
     transformIndexHtml: {
       order: 'pre',
-      handler: (html) => (html.includes(SHELL_MARK) ? html.replace(SHELL_MARK, readFileSync(join(root, 'src/app/shell.html'), 'utf8')) : html),
+      handler: (html) => (html.includes(SHELL_MARK) ? html.replace(SHELL_MARK, readFileSync(join(root, 'src/ui/shell.html'), 'utf8')) : html),
     },
   };
 }

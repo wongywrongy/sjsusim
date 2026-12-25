@@ -199,7 +199,7 @@ def portico(m):
     for w in (WF((FRONT, -PV), (-22.1, -PV)), WF((-22.1, PV), (FRONT, PV))):
         c = 2.9 if w.d[0] > 0 else w.L - 2.9
         m.wallgrid(w, LOW, top, "khaki", [(c - 0.65, c + 0.65, 6.0, 7.7)])
-        m.quad(w, c - 0.65, c + 0.65, 6.0, 7.7, -0.1 if m.lod == 0 else 0.0, "void")
+        m.quad(w, c - 0.65, c + 0.65, 6.0, 7.7, 0.0 if m.lod else -0.1, "khaki_far" if m.lod else "void")
         m.reveal(w, c - 0.65, c + 0.65, 6.0, 7.7, 0.0, -0.1, "cream")
         for k in range(12):
             z = 6.03 + 0.14 * k

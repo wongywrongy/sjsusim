@@ -54,6 +54,8 @@ export interface Slot extends DefaultSlot {
   readonly background: boolean;
   /** True once the real system has started. Other slots may depend on it (models: only when streaming does not run). */
   real: boolean;
+  /** What runs here now: the real system, or its stand-ins. Empty before init() and for a slot with nothing in it. */
+  readonly running: readonly GameSystem[];
   /** Start downloading the real system's code now, ahead of init(). Does nothing for a slot that was left out. */
   prepare(): void;
   /** Don't load the real system; run the stand-in. `why` ends up in the report ("?without=light"). */
@@ -90,6 +92,9 @@ export function createSlot(options: SlotOptions): Slot {
     background: options.background === true,
     ran: 'not started',
     real: false,
+    get running() {
+      return running;
+    },
 
     prepare() {
       if (left === null) void load();

@@ -13,7 +13,7 @@ import fifties as K  # noqa: E402
 from fifties import WF, Hole, Kit  # noqa: E402
 
 NAME, OSM_ID = "dudley_moorhead_hall", 25774770
-SPEC = {"ochre": ("stucco", "#a47c42"), "ochreb": ("block", "#a47c42"), "brown": ("block", "#6e533f"), "cream": ("stucco", "#c3b8a6"), "trim": ("smooth", "#d9d0be"),
+SPEC = {"ochre": ("stucco", "#a58560"), "ochreb": ("block", "#a58560"), "brown": ("block", "#6f5847"), "cream": ("stucco", "#c3b8a6"), "trim": ("smooth", "#d9d0be"),
         "roof": ("smooth", "#a6a8a3"), "concrete": ("smooth", "#a9a396"), "atlas": ("atlas", None)}
 FAR = {"ochre": "ochreS", "ochreb": "ochreS", "brown": "signbrown", "cream": "creamS", "trim": "creamS", "roof": "roofS", "concrete": "soffit"}
 Z0, FLOOR, TOP, T = -1.0, 0.10, 10.7, 0.22

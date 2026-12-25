@@ -1,6 +1,7 @@
 /** The facade kit's materials, with their shader programs compiled before anything needs them. */
-import { BufferAttribute, BufferGeometry, Group, type Material, Mesh, type MeshStandardMaterial, type PerspectiveCamera, type Scene, type Texture, type Vector3, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, Group, type Material, Mesh, type MeshStandardMaterial, type Texture, type Vector3, type WebGLRenderer } from 'three';
 import type { Family } from '../facade/core/palette';
+import type { Compiler } from './compile';
 import type { Fader } from './fade';
 
 /** What tiles need from the facade kit; `FacadeMaterials` in facade/materials.ts fits. */
@@ -18,17 +19,15 @@ export class Bank {
   private readonly source: FamilyMaterials;
   private readonly fader: Fader;
   private readonly renderer: WebGLRenderer;
-  private readonly scene: Scene;
-  private readonly camera: PerspectiveCamera;
+  private readonly compiler: Compiler;
   /** Families whose fade programs are compiled: without them a change of level is a cut, not a stall. */
   readonly canFade = new Set<Family>();
 
-  constructor(source: FamilyMaterials, fader: Fader, renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  constructor(source: FamilyMaterials, fader: Fader, renderer: WebGLRenderer, compiler: Compiler) {
     this.source = source;
     this.fader = fader;
     this.renderer = renderer;
-    this.scene = scene;
-    this.camera = camera;
+    this.compiler = compiler;
     for (const [name, size] of [['position', 3], ['normal', 4], ['uv', 2], ['fkColor', 4], ['fkAux', 4]] as const) this.geometry.setAttribute(name, new BufferAttribute(new Float32Array(size * 3), size));
   }
 
@@ -75,7 +74,7 @@ export class Bank {
     const group = new Group();
     for (const m of materials) group.add(new Mesh(this.geometry, m));
     try {
-      await this.renderer.compileAsync(group, this.camera, this.scene);
+      await this.compiler.ahead(group);
     } catch (e) {
       console.warn('[stream] could not compile ahead of time:', e);
     }

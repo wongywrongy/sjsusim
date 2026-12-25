@@ -28,7 +28,7 @@ SWATCHES = {
     "glass": ("#33403f", 0.06, 0.90), "blind": ("#c4c5b9", 0.60, 0.0), "brickred": ("#7d3d2e", 0.90, 0.0), "stone": ("#c6b79d", 0.88, 0.0), "stoned": ("#a3937a", 0.90, 0.0),
     "rail": ("#1d1c1b", 0.45, 0.5), "iron": ("#7c8a80", 0.60, 0.3), "bronze": ("#41382c", 0.45, 0.8), "lamp": ("#e8d9ae", 0.35, 0.0), "deck": ("#a8a39a", 0.93, 0.0),
     "dark": ("#121110", 1.0, 0.0), "blue": ("#1a2f4e", 0.45, 0.2), "plaster": ("#b9b0a0", 0.90, 0.0), "paver": ("#84402f", 0.78, 0.0), "paverd": ("#6d3428", 0.80, 0.0),
-    "terracotta": ("#8a4a37", 0.85, 0.0), "verdigris": ("#4f7a66", 0.75, 0.1), "tiledark": ("#1f3a3c", 0.30, 0.0), "white": ("#dfd9ce", 0.90, 0.0), "unit": ("#a9a9a4", 0.70, 0.1)}
+    "terracotta": ("#8a4a37", 0.85, 0.0), "verdigris": ("#4f7a66", 0.75, 0.1), "tiledark": ("#1f3a3c", 0.30, 0.0), "white": ("#dfd9ce", 0.90, 0.0), "unit": ("#a9a9a4", 0.70, 0.1), "brickfar": ("#7e4a3b", 0.90, 0.0)}
 
 
 def uv(x, y):
@@ -157,7 +157,7 @@ def window_pic():
     x0, y0, x1, y1 = WIN
     c = Canvas(x1 - x0, y1 - y0, 1.7, 2.65, 5, "#33403f")
     c.rough[:] = 0.2
-    c.put(np.clip((c.y - 1.2) / c.px, 0, 1) * 0.7, "#c4c5b9")
+    c.put(np.clip((c.y - 1.2) / c.px, 0, 1) * 0.28, "#c4c5b9")
     b = lambda v, at, t: tg.cover(np.abs(v - at) - t / 2, c.px)               # noqa: E731
     bars = np.maximum.reduce([b(c.x, 0.85, 0.12), b(c.x, 0.45, 0.035), b(c.x, 1.25, 0.035), b(c.y, 0.9, 0.035), b(c.y, 1.75, 0.035),
                               b(c.x, 0, 0.16), b(c.x, 1.7, 0.16), b(c.y, 0, 0.16), b(c.y, 2.65, 0.16)])

@@ -13,13 +13,13 @@ Two views. **Roofs drawn**: a part with a pitched `roof` rises to the building's
 
 | group | buildings | within, roofs drawn | error (m) | within, flat boxes | error (m) |
 |---|---|---|---|---|---|
-| campus and landmark buildings | 49 | 96% | 0.33 | 96% | 0.34 |
-| all buildings with a lidar height | 829 | 94% | 0.44 | 94% | 0.44 |
-| buildings whose parts replace the footprint | 55 | 92% | 0.68 | 92% | 0.70 |
+| campus and landmark buildings | 46 | 96% | 0.33 | 96% | 0.34 |
+| all buildings with a lidar height | 825 | 94% | 0.44 | 94% | 0.45 |
+| buildings whose parts replace the footprint | 53 | 92% | 0.70 | 92% | 0.72 |
 
 Shares and errors are weighted by footprint area.
 
-## Campus and landmark buildings (49), worst first
+## Campus and landmark buildings (46), worst first
 
 | id | name | roof | stored as | area (m2) | parts | `height` | within | too low | too high | error (m) | within, flat boxes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -42,7 +42,6 @@ Shares and errors are weighted by footprint area.
 | w411545037 | Student Wellness Center | flat | parts | 1733 | 11 | 13.8 | 95% | 1% | 3% | 0.35 | 95% |
 | w25774831 | Diaz Compean Student Union | flat | parts | 9629 | 21 | 9.2 | 96% | 2% | 2% | 0.38 | 96% |
 | w25775903 | University Technology Services | flat | one box | 622 | 0 | 8.4 | 96% | 0% | 4% | 0.30 | 96% |
-| w1078136775 | Spartan Recreation and Aquatic Center | flat | parts | 7119 | 7 | 12.8 | 97% | 1% | 3% | 0.31 | 97% |
 | w25774628 | Tower Hall | complex | parts | 1472 | 5 | 9.7 | 97% | 2% | 2% | 0.23 | 80% |
 | w25774724 | Student Health Center | flat | parts | 917 | 3 | 15.0 | 97% | 2% | 1% | 0.27 | 97% |
 | w25774678 | MacQuarrie Hall | flat | parts | 1670 | 3 | 20.2 | 97% | 3% | 0% | 0.19 | 97% |
@@ -59,11 +58,9 @@ Shares and errors are weighted by footprint area.
 | w25774737 | Industrial Studies Building | flat | parts | 5543 | 8 | 8.3 | 99% | 0% | 0% | 0.14 | 99% |
 | w25790948 | Corporation Yard A | flat | parts | 818 | 3 | 7.1 | 99% | 1% | 0% | 0.16 | 99% |
 | w25774762 | South Parking Garage | flat | parts | 11570 | 11 | 12.5 | 99% | 1% | 0% | 0.42 | 99% |
-| w1078136776 | (university) | flat | one box | 444 | 0 | 4.3 | 99% | 1% | 0% | 0.21 | 99% |
 | w25774609 | Art Building | flat | parts | 2785 | 6 | 12.0 | 99% | 0% | 0% | 0.27 | 99% |
 | r10631685 | Washburn Hall | flat | parts | 1572 | 3 | 8.9 | 99% | 0% | 0% | 0.05 | 99% |
 | w25774691 | Boccardo Business Center | flat | parts | 1932 | 3 | 17.2 | 100% | 0% | 0% | 0.12 | 100% |
-| w1078136777 | (university) | flat | one box | 314 | 0 | 4.2 | 100% | 0% | 0% | 0.15 | 100% |
 | w25774770 | Dudley Moorhead Hall | flat | parts | 2695 | 3 | 10.7 | 100% | 0% | 0% | 0.04 | 100% |
 | w25774768 | Washington Square Hall | hipped | one pitched roof | 2277 | 0 | 9.9 | 100% | 0% | 0% | 0.01 | 100% |
 | w25774647 | Dwight Bentel Hall | hipped | one pitched roof | 1962 | 0 | 8.5 | 100% | 0% | 0% | 0.02 | 100% |
@@ -107,14 +104,16 @@ Shares and errors are weighted by footprint area.
 
 Their parts carry a pitched `roof` and stand at the eave. A reader that ignores `parts[].roof` sees them too low: w25774628 Tower Hall (80% against 97%), w39020128 John XXIII Center (80% against 98%).
 
-## Heights set by an override (5), not in the totals above
+## Heights set by an override (7), not in the totals above
 
 `data/overrides/buildings.json` gives these a `height`. An override that sets `height` without `parts` drops the lidar roof levels (see pipeline/README.md), so such a building is one box here.
 
 | id | name | roof | stored as | area (m2) | parts | `height` | within | too low | too high | error (m) | within, flat boxes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| w936575130 | Miro East Tower | flat | parts | 1586 | 2 | 90.8 | 7% | 3% | 90% | 29.05 | 7% |
 | w25774742 | Campus Village B | complex | parts | 4174 | 34 | 48.8 | 93% | 6% | 1% | 1.06 | 77% |
 | w25774796 | Doctor Martin Luther King Junior Library | flat | parts | 5304 | 34 | 39.1 | 94% | 4% | 2% | 1.03 | 89% |
 | w25774723 | Provident Credit Union Event Center | complex | parts | 8890 | 36 | 19.4 | 95% | 3% | 3% | 0.70 | 95% |
+| w1078136775 | Spartan Recreation and Aquatic Center | complex | parts | 7119 | 7 | 13.8 | 96% | 1% | 3% | 0.76 | 96% |
 | w25774741 | Campus Village A | hipped | parts | 1504 | 8 | 25.6 | 98% | 1% | 1% | 0.33 | 48% |
 | w25774740 | Campus Village C | hipped | parts | 2037 | 3 | 22.8 | 100% | 0% | 0% | 0.06 | 42% |

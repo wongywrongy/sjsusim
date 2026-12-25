@@ -31,7 +31,7 @@ export const PLACES: Places = {
     { id: 'dwight-bentel', name: 'Dwight Bentel Hall', buildings: ['w25774674', 'w25774647', 'w25774806'] },
   ],
   reach: 30,
-  share: 0.5,
+  share: 0.35,
   // Tower Lawn, where a new player starts (DEFAULT_SPAWN), and the lawn front of the tower.
   home: [-22, 56],
   goal: { building: 'w25774628', name: 'Tower Hall', front: [-34, 2] },

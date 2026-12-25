@@ -55,7 +55,8 @@ def square(B):
     counters(B)
     nook(B)
     # restroom block seen from the hall
-    wall(B, (WC[1][0], -2.10), (WC[1][0], 12.30), H, CEIL, NAVY, base=BASE)
+    wall(B, (WC[1][0], -2.10), (WC[1][0], 12.30), H, CEIL, ("satin", "#4d6b80"), base=BASE)
+    slot_light(B, (WC[1][0] + 0.5, -1.9, CEIL), (WC[1][0] + 0.5, 12.1, CEIL), 0.08, 1900, 3500)
     m.picture("map", (WC[1][0] + 0.02, 4.0), (WC[1][0] + 0.02, 5.2), H + 0.85, H + 2.45)
     # columns, pendants, seats
     cols = [(-64.4, -1.5), (-54.65, -2.4), (-44.9, -3.6), (-35.15, -5.4), (-64.4, 8.2), (-54.65, 8.2), (-44.9, 8.2), (-35.15, 8.2), (-25.4, 2.6)]
@@ -196,7 +197,7 @@ def nook(B):
 
 def west(B):
     """The west doors on the paseo, the lift alcove and the ramped way up to Union Square."""
-    B.zone("west", sees=["square"], first=True)
+    B.zone("west", sees=["square", "foyer_w", "foyer"], first=True)
     B.on("ground")
     m = B.m
     slope = lambda u, v: W if u <= FLAT else H if u >= SPLIT else W + (H - W) * (u - FLAT) / (SPLIT - FLAT)

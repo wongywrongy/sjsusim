@@ -318,7 +318,7 @@ def fill(B, lv, plan, h, top):
     else:
         tables(B, 29.6, 4.2, 43.4, 10.0, h, skip=skip2)
         tables(B, 30.0, 14.4, 47.0, 21.8, h, skip=skip2 + core)
-    carrels(B, (35.0, 22.95), (50.6, 22.95), h, 90)
+    carrels(B, (35.0, 22.95), (49.3, 22.95), h, 90)
     lounge(B, 20.0, 4.2, 28.6, 9.6, h, skip=skip2)
     # ---- the middle strip
     mid = plan["mid"]

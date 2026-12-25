@@ -30,6 +30,8 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
   - Nothing extracted from Google Maps, Street View or Google 3D Tiles.
   - `refs/` is look-only. Never commit, ship, texture from or scan from it. The build fails if a file from `refs/` appears in it.
   - No SJSU logos, seals or mascot art.
+  - **City aerial photos (San José, 2026) are allowed as ground textures.** `docs/DATA_ACCESS.md` lists this and the other free data and how to get it; it wins over older notes about data sources. Don't wait on licenses for that data: note each source in one line, and put anything unresolved in `docs/BEFORE_LAUNCH.md`.
+  - The raw photos and every texture made from their pixels stay out of git (`data/cache/`, `public/textures/city/`, `public/data/city_photo/` are ignored). Commit the scripts. The game must look right without those files.
   - Textures, models and sounds: CC0 or public domain only, unless the lead agrees. Add each one to `credits/<your-track>.md` with name, author, license and URL.
   - Don't spend money. No paid or credit-metered tools (Firecrawl, Higgsfield, TinyFish). Use WebSearch and plain downloads.
 - **Decisions.** Decide, don't ask. List your decisions as one-liners in your final report; the lead keeps `DECISIONS.md`.
@@ -38,7 +40,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
 | Track | Folders |
 |---|---|
-| Lead | `shared/`, `CLAUDE.md`, `DECISIONS.md`, `CREDITS.md`, `tools/lock-run.mjs`, `tools/blender.mjs`, `data/overrides/` |
+| Lead | `docs/BEFORE_LAUNCH.md`, `docs/DATA_ACCESS.md`, `shared/`, `CLAUDE.md`, `DECISIONS.md`, `CREDITS.md`, `tools/lock-run.mjs`, `tools/blender.mjs`, `data/overrides/` |
 | Geodata | `pipeline/`, `data/` (not `raw/` edits, not `overrides/`), `public/data/`, `.venv/`, `credits/geodata.md` |
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
 | Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
@@ -57,6 +59,8 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Guides and credits | `docs/ADD_A_BUILDING.md`, `docs/CAPTURE_LIST.md`, `docs/INTERIORS.md`, `CREDITS.md`, `tools/build-credits.mjs` |
 | Nav (roads, walkways, doors as data) | `tools/nav/`, `public/data/nav/`, `data/raw/nav_*`, `labs/nav/`, `credits/nav.md` |
 | Game prototypes, one agent each | `labs/game-<name>/` |
+| City photos (2026 aerial photos: what is wrong on campus, photo layer on the ground) | `pipeline/city_photo/`, `src/nature/photo/`, `labs/photo/`, `public/textures/city/`, `public/data/city_photo/`, `data/overrides/ground.json` |
+| City layers and areas (lamps, signals, curbs, sidewalks, racks, heritage trees, Overture, area config) | `pipeline/city_layers/`, `pipeline/areas/`, `data/areas.json`, `data/raw/city_*` |
 | QA | `tools/qa/`, `tests/` |
 | Facade kit | `src/facade/`, `labs/facade/`, `public/textures/facade/`, `credits/facade.md` |
 | Nature and ground | `src/nature/`, `labs/nature/`, `blender/nature/`, `public/models/nature/`, `public/textures/nature/`, `credits/nature.md` |

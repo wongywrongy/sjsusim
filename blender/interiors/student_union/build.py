@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 import interiors.student_union as pkg  # noqa: E402
 from interiors.kit.interior import Interior  # noqa: E402
 from interiors.kit import furniture  # noqa: E402
-from interiors.student_union import atrium, corridors, doors, facts as F, furniture as own, link, lower, square  # noqa: E402
+from interiors.student_union import atrium, ballroom, corridors, doors, facts as F, furniture as own, link, lower, square  # noqa: E402
 
 
 def make():
@@ -19,6 +19,7 @@ def make():
     corridors.build(B)
     square.build(B)
     lower.build(B)
+    ballroom.build(B)
     doors.outside(B)
     return B
 

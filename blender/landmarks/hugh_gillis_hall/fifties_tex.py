@@ -19,10 +19,10 @@ PICS = ["dark1", "dark2", "light1", "vblind", "vopen", "hblind", "hhalf", "shade
 #            colour     rough  metal
 SWATCHES = {
     "white": ("#dfe2e1", 0.60, 0.0), "alu": ("#a9adac", 0.42, 0.35), "steel": ("#8f9593", 0.40, 0.6), "redframe": ("#66382e", 0.55, 0.0), "reddoor": ("#7e3a2c", 0.50, 0.0),
-    "greydoor": ("#8f9596", 0.50, 0.1), "kick": ("#6f7576", 0.45, 0.3), "bronze": ("#4b4133", 0.45, 0.7), "letter": ("#b4b7b6", 0.35, 0.7), "dark": ("#100f0e", 1.0, 0.0),
+    "greydoor": ("#8f9596", 0.50, 0.1), "kick": ("#6f7576", 0.45, 0.3), "bronze": ("#4b4133", 0.45, 0.7), "letter": ("#cfd1cf", 0.45, 0.15), "dark": ("#100f0e", 1.0, 0.0),
     "coping": ("#6b6c69", 0.65, 0.2), "lamp": ("#e8dfc6", 0.35, 0.0), "lampbody": ("#4a463d", 0.6, 0.2), "rail": ("#4d4742", 0.45, 0.6), "terrazzo": ("#a08a80", 0.75, 0.0),
     "signbrown": ("#6b523d", 0.55, 0.2), "grille": ("#7d7467", 0.7, 0.1), "unit": ("#b9b5a8", 0.6, 0.1), "soffit": ("#bdb5a6", 0.9, 0.0), "redwall": ("#5a3a36", 0.7, 0.0),
-    "ochreS": ("#98733b", 0.95, 0.0), "blueplate": ("#2b5fa6", 0.5, 0.0), "roofS": ("#c9c9c5", 0.9, 0.0), "whitewall": ("#dcdfdd", 0.9, 0.0), "creamS": ("#cbc3b2", 0.9, 0.0)}
+    "ochreS": ("#997b58", 0.95, 0.0), "blueplate": ("#2b5fa6", 0.5, 0.0), "roofS": ("#c9c9c5", 0.9, 0.0), "whitewall": ("#dcdfdd", 0.9, 0.0), "creamS": ("#cbc3b2", 0.9, 0.0)}
 SX, SY, SN, SS = 966, 0, 1, 40
 
 

@@ -512,6 +512,7 @@ class Job:
         base = os.getcwd()
         with open(self.dir + "/prelude.py", "w") as f:
             f.write(PRELUDE)
+        os.mkdir(self.tree + "/.home")
         server = socket.socket(socket.AF_UNIX)
         server.bind(self.dir + "/ask")
         server.listen(4)
@@ -521,7 +522,8 @@ class Job:
         env = {k: os.environ[k] for k in ("USER", "LOGNAME", "SHELL") if k in os.environ}
         env.update(
             PATH="%s/cache/node/bin:/usr/local/bin:/usr/bin:/bin" % base, LANG="C.UTF-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
-            HOME=base + "/cache/home", TMPDIR=self.tmp, BLENDER_USER_RESOURCES=base + "/cache/blender-user",
+            HOME="/proc/self/cwd/.home", TMPDIR=self.tmp,       # Blender saves HOME into .blend files, so it must not name the user
+            BLENDER_USER_RESOURCES=base + "/cache/blender-user",
             XDG_CACHE_HOME=base + "/cache/xdg-cache", XDG_CONFIG_HOME=base + "/cache/xdg-config",
             OPTIX_CACHE_PATH=base + "/cache/optix", CUDA_CACHE_PATH=base + "/cache/cuda",
             SJSU_JOB=self.id, SJSU_MACHINE="atlas")
@@ -580,7 +582,7 @@ class Job:
     def changed(self):
         out = []
         for a, dirs, names in os.walk(self.tree):
-            dirs[:] = [d for d in dirs if d not in ("node_modules", "__pycache__")]
+            dirs[:] = [d for d in dirs if d not in ("node_modules", "__pycache__", ".home")]
             for n in names:
                 p = os.path.join(a, n)
                 rel = os.path.relpath(p, self.tree)

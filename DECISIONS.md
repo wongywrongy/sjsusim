@@ -29,3 +29,5 @@ One line each. Newest last.
 - Game: Dusk Run is the main loop of version 1 (free ride at dusk, light the lamps, big finale). It needs no interiors and shows off the whole campus. Overlay becomes the history layer afterwards; the class schedule from Passing Period comes back once classrooms and people exist.
 - Statue stands at the place and angle measured from raw lidar, facing Clark Hall. Not climbable, including the empty second step.
 - NVIDIA cards only: up to three jobs share the RTX 4090, and Atlas takes Blender jobs. The AMD chip is not used for pictures or for measuring, so frame rate is judged by draw calls, triangles, texture memory and CPU time until somebody tests on a MacBook Air.
+- City aerial photos (2026) are used as ground textures and to correct the map. They stay out of git, form one swappable layer, and the game looks right without them.
+- Every area of the world is one entry in `data/areas.json` with one command to download and build it. Only campus is built until campus is done; then one test block next to it.

@@ -10,6 +10,7 @@ import os
 import sys
 
 import numpy as np
+import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
@@ -169,43 +170,43 @@ def terrain_mesh(meta, h, anchor, lo, hi):
     return v, np.concatenate([np.stack([i, i + w, i + 1], 1), np.stack([i + 1, i + w, i + w + 1], 1)])
 
 
-def ear_clip(ring):
-    """Triangles of a simple polygon (list of [x, z]); good enough for flat building tops."""
-    pts = [tuple(q) for q in ring]
-    if len(pts) > 1 and pts[0] == pts[-1]:
-        pts.pop()
-    idx = list(range(len(pts)))
-    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    if sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in idx) < 0:
-        idx.reverse()
-    out, spin = [], 0
-    while len(idx) > 3 and spin < len(idx):
-        a, b, c = idx[0], idx[1], idx[2]
-        A, B, C = pts[a], pts[b], pts[c]
-        ear = cross(A, B, C) > 0 and not any(cross(A, B, pts[q]) >= 0 and cross(B, C, pts[q]) >= 0 and cross(C, A, pts[q]) >= 0 for q in idx[3:])
-        if ear:
-            out.append((a, b, c))
-            idx.pop(1)
-            spin = 0
-        else:
-            idx.append(idx.pop(0))
-            spin += 1
-    return pts, out + ([tuple(idx)] if len(idx) == 3 else [])
+def extrude(polygon, y0, y1):
+    """Walls and top of an outline with its courtyards."""
+    shape = shapely.make_valid(shapely.Polygon(polygon["outer"], [h for h in polygon.get("holes") or [] if len(h) > 2]))
+    vs, fs, n = [], [], 0
+    for one in shapely.get_parts(shape):
+        if one.geom_type != "Polygon" or one.area < 0.5:
+            continue
+        tri = np.array([t.exterior.coords[:3] for t in shapely.get_parts(shapely.constrained_delaunay_triangles(one))])
+        if abs(sum(shapely.area(shapely.polygons(tri))) - one.area) > 0.01 * one.area:
+            raise SystemExit("[charts] an outline next door could not be triangulated")
+        vs.append(np.stack([tri[..., 0], np.full(tri.shape[:2], y1), tri[..., 1]], -1).reshape(-1, 3))
+        fs.append(np.arange(len(tri) * 3).reshape(-1, 3) + n)
+        n += len(tri) * 3
+        for ring in [one.exterior, *one.interiors]:
+            p = np.array(ring.coords)[:-1]
+            k = len(p)
+            i, j = np.arange(k), (np.arange(k) + 1) % k
+            vs.append(np.concatenate([np.stack([p[:, 0], np.full(k, y), p[:, 1]], 1) for y in (y0, y1)]))
+            fs.append(np.concatenate([np.stack([i, j, j + k], 1), np.stack([i, j + k, i + k], 1)]) + n)
+            n += 2 * k
+    return (np.concatenate(vs), np.concatenate(fs)) if vs else (np.zeros((0, 3)), np.zeros((0, 3), int))
 
 
-def extrude(ring, y0, y1):
-    pts, top = ear_clip(ring)
-    n = len(pts)
-    v = np.array([[x, y0, z] for x, z in pts] + [[x, y1, z] for x, z in pts], float)
-    f = [(a + n, b + n, c + n) for a, b, c in top]
-    for i in range(n):
-        j = (i + 1) % n
-        f += [(i, j, j + n), (i, j + n, i + n)]
-    return v, np.array(f, int).reshape(-1, 3)
+def volumes(b):
+    """What the game draws for an entry without a model (entryVolumes in src/app/extrude.ts): its outline, or its parts
+    where they cover most of it."""
+    area = lambda q: shapely.Polygon(q["outer"], q.get("holes") or []).area
+    base, parts = b["baseY"], [q for q in b.get("parts") or [] if q["height"] > q["minHeight"] + 0.05]
+    out = []
+    if sum(area(q["footprint"]) for q in parts if q["minHeight"] < 0.5) < 0.8 * sum(area(q) for q in b["footprint"]) or not parts:
+        top = max(3, min(q["height"] for q in parts)) if parts and b.get("heightSource") == "building:part" else b["height"]
+        out += [(q, base - 1.5, base + top) for q in b["footprint"]]
+    return out + [(q["footprint"], base + q["minHeight"] if q["minHeight"] > 0.05 else base - 1.5, base + q["height"]) for q in parts]
 
 
 def neighbors(manifest, me, lo, hi, models):
-    """Buildings around: other hand-made models as their far version, everything else as its extruded outline."""
+    """Buildings around: other hand-made models as their far version, everything else as the boxes the game draws."""
     ax = np.array(me["anchor"], float)
     vs, fs, n, names = [], [], 0, []
     for b in manifest["buildings"]:
@@ -221,10 +222,7 @@ def neighbors(manifest, me, lo, hi, models):
             _, p, _ = load_model(models[b["id"]])
             parts.append((p.reshape(-1, 3) + np.array(b["anchor"], float), np.arange(len(p) * 3).reshape(-1, 3)))
         else:
-            for r in rings:
-                parts.append(extrude(r, b["baseY"] - 1.0, b["baseY"] + b["height"]))
-            for q in b.get("parts") or []:
-                parts.append(extrude(q["footprint"]["outer"], b["baseY"] + q["minHeight"], b["baseY"] + q["height"]))
+            parts += [extrude(*q) for q in volumes(b)]
         for v, f in parts:
             vs.append(v - ax)
             fs.append(f + n)

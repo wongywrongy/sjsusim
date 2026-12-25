@@ -30,6 +30,15 @@ def strips(B, ring, h, pattern, start):
         x, i = x + w, i + 1
 
 
+def lines(B, u0, u1, v, every=4.9, h=None):
+    """Fluorescent lines along a corridor, hung just below the ribs."""
+    n = max(1, round((u1 - u0) / every))
+    z = (CEIL_G if h is None else h) - 0.50
+    for i in range(n):
+        u = u0 + (u1 - u0) * (i + 0.5) / n
+        strip_light(B, (u - 1.8, v, z), (u + 1.8, v, z), r=0.05, lm=2600, k=3400)
+
+
 def build(B):
     main(B)
     north(B)
@@ -83,6 +92,7 @@ def main(B):
     exit_sign(B, 9.0, -19.6, CEIL_G - 0.42, 0)
     exit_sign(B, 24.0, -19.6, CEIL_G - 0.42, 0)
     B.window((40.25, S3 + 0.1, G + 1.2), (0, 1, 0), 2.0, 2.1, 0.35)
+    lines(B, FACE, E_G, (S1 + V0) / 2 + 0.3)
     B.room("corridor", "corridor", MAIN, G, CEIL_G, "Main corridor", level="ground")
 
 
@@ -145,6 +155,7 @@ def north(B):
     B.prop("lounge_round", 20.4, 2.4, G, 90, 0)
     B.prop("lounge_round", 18.9, 2.4, G, 90, 0)
     exit_sign(B, 3.3, 4.0, CEIL_G - 0.42, 0)
+    lines(B, 2.1, W_G, 3.9)
     B.room("study", "study", STUDY, G, CEIL_G, "Study space", level="ground", seats=36)
     B.room("study.way", "corridor", rect(FACE + 4.4, V0, FACE + 6.3, -16.85), G, G + 2.62, level="ground")
     B.room("north", "corridor", [(1.95, 2.70), (2.10, 2.70), (2.10, 1.70), (W_G, 1.70), (W_G, N_G), (2.10, N_G), (2.10, 5.0), (1.95, 5.0)], G, CEIL_G, "North corridor", level="ground")
@@ -241,6 +252,7 @@ def east(B):
     B.prop("bin_grey", 74.6, ES + 0.9, G, 90)
     B.prop("sofa_low", 50.2, S4 + 0.5, G, 90, 0)
     exit_sign(B, 97.8, -19.4, 3.9, 0)
+    lines(B, E_G, 66.4, (S4 + V0) / 2)
     exit_sign(B, 66.0, -19.0, CEIL_G - 0.42, 0)
     for i in range(4):
         u = 77.0 + 6.0 * i

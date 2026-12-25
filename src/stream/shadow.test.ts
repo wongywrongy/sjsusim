@@ -1,6 +1,7 @@
 import { BoxGeometry, DoubleSide, Group, type Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Placement } from '../app/placements';
+import { Compiler } from './compile';
 import { Fader } from './fade';
 import { ObjectLayer, inspect } from './objects';
 import { castsShadow, glassCasts, isGlassMesh, setGlassCasts, watchGlass } from './shadow';
@@ -11,6 +12,11 @@ const std = (o: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): Mes
 const placement = (id: string): Placement => ({ id, label: id, path: 'a.glb', lod1Path: null, lod1Distance: 120, x: 0, y: 0, z: 0, rotationY: 0, scale: 1, radius: 10, entry: null, outline: null });
 
 afterEach(() => ['w1', 'w2'].forEach((id) => setGlassCasts(id, true)));
+
+const objects = (): ObjectLayer => {
+  const renderer = {} as WebGLRenderer;
+  return new ObjectLayer(new Fader(0.3), renderer, new Compiler(renderer, new Scene(), new PerspectiveCamera()));
+};
 
 describe('the shadow of glass', () => {
   it('knows glass by its material or its name', () => {
@@ -44,7 +50,7 @@ describe('the shadow of glass', () => {
 
   it('comes and goes on a landmark that is on screen, and holds for one that is loaded later', async () => {
     const glb = (): Object3D => new Group().add(mesh('wall', std({ name: 'brick' })), mesh('panes', std({ name: 'cv_glass', transparent: true })));
-    const layer = new ObjectLayer(new Fader(0.3), {} as WebGLRenderer, new Scene(), new PerspectiveCamera());
+    const layer = objects();
     const enter = async (id: string): Promise<{ casts: () => boolean[]; side: () => number | null }> => {
       const item = layer.addModel(placement(id), () => 1000);
       const root = await item.load[0]!({ glb: async () => glb() } as unknown as ZoneFiles);
@@ -70,7 +76,7 @@ describe('the shadow of glass', () => {
   });
 
   it('leaves zones alone', () => {
-    const layer = new ObjectLayer(new Fader(0.3), {} as WebGLRenderer, new Scene(), new PerspectiveCamera());
+    const layer = objects();
     const item = layer.addZone({ id: 'w1', box: [0, 0, 0, 1, 1, 1], within: 40, bytes: 1, load: async () => new Group() });
     const pane = mesh('glass', std());
     pane.castShadow = true;

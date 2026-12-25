@@ -16,6 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const work = join(root, '.tmp', 'atlas');
 const HOST = process.env.SJSU_REMOTE ?? 'atlas';            // an alias from ~/.ssh/config; empty or "off" = this PC only
 const FOLDER = process.env.SJSU_REMOTE_DIR ?? '~/code/sjsu-blender';
+const HERE_AFTER = Number(process.env.SJSU_HERE_AFTER ?? 180) * 1000; // how long a job waits there before it also lines up here
 const DOWN = join(tmpdir(), 'sjsu-remote-down');
 const say = (...a) => console.error('[atlas]', ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -315,11 +316,19 @@ async function put(from, to) {
   }
 }
 
+/** A compressed .blend is many zstd frames with a table of their sizes at the end. */
+function frames(b) {
+  if (b.readUInt32LE(b.length - 4) !== 0x8f92eab1) return [b];
+  const n = b.readUInt32LE(b.length - 9), step = b[b.length - 5] & 0x80 ? 12 : 8, table = b.length - 9 - n * step;
+  const out = [];
+  for (let i = 0, at = 0; i < n; i++) { const size = b.readUInt32LE(table + i * step); out.push(b.subarray(at, at + size)); at += size; }
+  return out;
+}
+
 function namesTheServer(body) {
   let b = body;
   if (b.length > 4 && b.readUInt32LE(0) === 0xfd2fb528) {
-    const max = 2 ** 30;
-    try { b = zlib.zstdDecompressSync(b, { maxOutputLength: max }); } catch { return false; }
+    try { b = Buffer.concat(frames(b).map((f) => zlib.zstdDecompressSync(f))); } catch (e) { say('could not look into a compressed file:', e.message); return true; }
   }
   const text = b.toString('latin1');
   return /\/home\/[^/\s"]+\/code\//.test(text) || text.includes('sjsu-blender/jobs');
@@ -357,14 +366,19 @@ export async function run(job, here) {
 
   let local = null;
   if (m.t === 'busy') {
-    // Wait in both queues. Whoever creates the claim folder first gets the job.
+    // Wait over there first: this PC is short of memory. After a while wait in both queues; whoever creates the claim folder
+    // first gets the job.
+    const since = Date.now();
     const claim = join(tmpdir(), `sjsu-claim-${job.id}`);
-    say(`busy there (${m.why}), waiting ${only ? 'for a slot' : 'in both queues'}`);
-    if (!only) local = here(claim);
+    say(`busy there (${m.why}), waiting for a slot`);
     let code = null;
-    local?.done.then((c) => { code = c; });
     try {
       for (;;) {
+        if (!only && !local && Date.now() - since > HERE_AFTER) {
+          say('still busy there, also waiting for a slot on this PC');
+          local = here(claim);
+          local.done.then((c) => { code = c; });
+        }
         if (local && existsSync(claim)) { r.bye(); return await local.done; }
         if (code !== null && code !== 75) { r.bye(); return code; }
         m = await r.next(300);
@@ -376,7 +390,8 @@ export async function run(job, here) {
         if (r.closed || m?.t === 'error') {
           if (only) { say(m?.why ?? r.errors.trim()); return 1; }
           if (code === 75) return 75;
-          return await local.done;
+          say(`gone (${m?.why ?? (r.errors.trim().split('\n').at(-1) || 'no answer')}), running on this PC`);
+          return await (local ? local.done : plain());
         }
       }
     } finally {

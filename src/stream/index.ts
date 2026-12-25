@@ -17,6 +17,7 @@ import { placementsFrom } from '../app/placements';
 import { FacadeMaterials } from '../facade/materials';
 import { Bank, type FamilyMaterials } from './bank';
 import type { Cargo } from './cargo';
+import { Compiler } from './compile';
 import type { DecodeRequest } from './decode.worker';
 import { Fader } from './fade';
 import { FORMAT_VERSION, type GpuTile, decodeTile, openFile } from './format';
@@ -132,6 +133,7 @@ class StreamSystem implements GameSystem {
   private s!: StreamSettings;
   private source!: FamilyMaterials;
   private bank!: Bank;
+  private compiler!: Compiler;
   private fader!: Fader;
   private tiles!: TileLayer;
   private objects!: ObjectLayer;
@@ -191,9 +193,10 @@ class StreamSystem implements GameSystem {
       this.options.materials ??
       new FacadeMaterials({ quality: ctx.quality, textures: app.assets.list('textures/facade/').length > 0, basePath: app.assets.url('textures/facade/'), anisotropy: app.settings.anisotropy });
     this.syncTime(ctx);
-    this.bank = new Bank(this.source, this.fader, renderer, scene, camera);
+    this.compiler = new Compiler(renderer, scene, camera);
+    this.bank = new Bank(this.source, this.fader, renderer, this.compiler);
     this.tiles = new TileLayer(this.bank, this.fader, new Passes(renderer), this.s);
-    this.objects = new ObjectLayer(this.fader, renderer, scene, camera);
+    this.objects = new ObjectLayer(this.fader, renderer, this.compiler);
     // The app's stats and the QA scripts look things up under these names.
     this.tiles.group.name = PLACEHOLDER.buildings;
     const modelsElsewhere = scene.getObjectByName('models') !== undefined;
@@ -241,7 +244,7 @@ class StreamSystem implements GameSystem {
     // One frame under the loading screen puts all of it on the GPU, shadow programs included. That frame draws what the
     // systems before this one have made as well, so wait for their programs first: drawing would block on them.
     for (const a of this.arrivals) while (a.cargo.nextBytes() > 0) a.cargo.next();
-    await renderer.compileAsync(scene, camera).catch((e: unknown) => console.warn('[stream] could not compile ahead of time:', e));
+    await this.compiler.ahead(scene).catch((e: unknown) => console.warn('[stream] could not compile ahead of time:', e));
     if (this.stopped) return;
     renderer.render(scene, camera);
     this.land();
@@ -717,6 +720,7 @@ class StreamSystem implements GameSystem {
     this.objects?.dispose();
     this.fader?.dispose();
     this.bank?.dispose();
+    this.compiler?.dispose();
     if (!this.options.materials) this.source?.dispose?.();
     this.release?.();
     delete window.__stream;

@@ -208,7 +208,8 @@ def stairs(B):
         B.room("stair.%s" % a, "stairs", rect(u0, v0 + w, u1, v1), lo - (0.3 if i == 0 else 0), hi, "Stairs")
         for z, (u, v, nu, nv) in ((r["h1"] + 2.5, (u1 - 0.05, v1 - 0.9, -1, 0)), (r["h2"] + 2.5, (u0 + 0.05, v1 - 0.9, 1, 0))):
             m.box(u - 0.04, v - 0.35, z - 0.09, u + 0.04, v + 0.35, z + 0.09, "lamp_soft")
-            B.light("globe", (u + nu * 0.35, v, z), 5200, 3300)
+            B.light("globe", (u + nu * 0.9, v, z), 9500, 3300)
+        B.light("globe", ((u0 + u1) / 2, (v0 + w + v1) / 2, (lo + hi) / 2 + 1.2), 9000, 3400)
         # guard of the well where the floor meets it
         well0, well1 = u0 + w + 0.06, u1 - w - 0.06
         C.guard(B, [(well1, v0 + w - 0.06), (well0, v0 + w - 0.06)], lo)

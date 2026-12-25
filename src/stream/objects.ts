@@ -6,11 +6,12 @@
  * plus what streaming adds: nearest first, unloading, one texture at a time, and a plain block in a building's place
  * until its first file is there.
  */
-import { type BufferGeometry, DoubleSide, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type Side, type Texture, type WebGLRenderer } from 'three';
+import { type BufferGeometry, DoubleSide, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Side, type Texture, type WebGLRenderer } from 'three';
 import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
 import { MeshBuilder, extrudePolygon } from '../app/extrude';
 import type { Placement } from '../app/placements';
 import type { Cargo } from './cargo';
+import type { Compiler } from './compile';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
 import { glassCasts, isGlassMesh } from './shadow';
@@ -106,14 +107,12 @@ export class ObjectLayer {
   private blockMaterial: ReturnType<typeof placeholderMaterial> | null = null;
   private readonly fader: Fader;
   private readonly renderer: WebGLRenderer;
-  private readonly scene: Scene;
-  private readonly camera: PerspectiveCamera;
+  private readonly compiler: Compiler;
 
-  constructor(fader: Fader, renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler) {
     this.fader = fader;
     this.renderer = renderer;
-    this.scene = scene;
-    this.camera = camera;
+    this.compiler = compiler;
   }
 
   /** A GLB, or two. `sizeOf` = download size of a file, from the asset index. */
@@ -224,9 +223,9 @@ export class ObjectLayer {
     // What it will be drawn with, then the fade versions. A second lane would use the same programs.
     const lane = this.fader.lanes[0]!;
     try {
-      await this.renderer.compileAsync(root, this.camera, this.scene);
+      await this.compiler.ahead(root);
       this.dress(made.parts, lane, 'in');
-      await this.renderer.compileAsync(root, this.camera, this.scene);
+      await this.compiler.ahead(root);
     } catch (e) {
       console.warn(`[stream] ${item.label}: could not compile ahead of time:`, e);
     }

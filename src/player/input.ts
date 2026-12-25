@@ -2,10 +2,12 @@
  * Devices to intent. Keyboard + mouse (pointer lock), gamepad and touch all end up as one PlayerCommand per frame.
  * This is the only player file that touches the DOM; the simulation never sees an event.
  *
- *   Keyboard   WASD or arrows move, Shift runs, Space jumps (flying: Space/E up, Q/C down)
+ *   Keyboard   WASD moves; the up and down arrows walk too, left and right turn, so the keys alone are enough.
+ *              Shift runs, Space jumps (flying: Space/E up, Q/C down)
  *   Mouse      look while the pointer is locked; drag to look when it is not
  *   Gamepad    left stick moves, right stick looks, A jumps, B / right trigger / left-stick click runs
- *   Touch      left half of the screen is a stick (push it to the edge to run), right half drags the view
+ *   Touch      left half of the screen is a stick (push it to the edge to run), right half drags the view; a short tap
+ *              there jumps
  */
 import { PLAYER, type PlayerCommand, wrapAngle } from './state';
 
@@ -15,6 +17,10 @@ const STICK_LOOK_YAW = 2.8; // radians per second at full tilt
 const STICK_LOOK_PITCH = 2.0;
 const STICK_RADIUS = 56; // pixels of thumb travel for full speed
 const DEADZONE = 0.16;
+const KEY_TURN = 2.2; // radians per second with an arrow key held
+const TAP_MS = 220; // a touch on the look side that is shorter than this, and hardly moves, is a jump
+const TAP_PIXELS = 14;
+const JUMP_HOLD_MS = 120; // long enough that a 60 Hz step sees it on a slow frame
 
 export interface TouchStick {
   active: boolean;
@@ -31,6 +37,9 @@ export class PlayerInput {
   /** View angles in radians, see state.ts. Look input changes them the moment it arrives, not on the sim tick. */
   yaw = 0;
   pitch = 0;
+  /** From the player's settings: 1 is the speed the numbers above were tuned at. */
+  lookSpeed = 1;
+  invertY = false;
   /** When false every device is ignored (start overlay, paused). */
   enabled = false;
   locked = false;
@@ -46,6 +55,10 @@ export class PlayerInput {
   private stickPointer = -1;
   private lookPointer = -1;
   private lookX = 0;
+  private tapX = 0;
+  private tapY = 0;
+  private tapAt = 0;
+  private jumpUntil = 0;
   private lookY = 0;
   private dragLook = false;
   private readonly off: (() => void)[] = [];
@@ -97,8 +110,9 @@ export class PlayerInput {
         this.stick.originY = this.stick.y = e.clientY;
       } else if (this.lookPointer < 0) {
         this.lookPointer = e.pointerId;
-        this.lookX = e.clientX;
-        this.lookY = e.clientY;
+        this.lookX = this.tapX = e.clientX;
+        this.lookY = this.tapY = e.clientY;
+        this.tapAt = performance.now();
       }
     });
     on(el, 'pointermove', (e: PointerEvent) => {
@@ -118,6 +132,8 @@ export class PlayerInput {
         this.stick.active = false;
       } else if (e.pointerId === this.lookPointer) {
         this.lookPointer = -1;
+        const tapped = e.type === 'pointerup' && performance.now() - this.tapAt < TAP_MS && Math.hypot(e.clientX - this.tapX, e.clientY - this.tapY) < TAP_PIXELS;
+        if (tapped && this.enabled) this.jumpUntil = performance.now() + JUMP_HOLD_MS;
       }
     };
     on(el, 'pointerup', end);
@@ -156,12 +172,14 @@ export class PlayerInput {
     const k = this.keys;
     if (k.has('KeyW') || k.has('ArrowUp')) cmd.moveZ += 1;
     if (k.has('KeyS') || k.has('ArrowDown')) cmd.moveZ -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) cmd.moveX += 1;
-    if (k.has('KeyA') || k.has('ArrowLeft')) cmd.moveX -= 1;
+    if (k.has('KeyD')) cmd.moveX += 1;
+    if (k.has('KeyA')) cmd.moveX -= 1;
+    const turn = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
+    if (turn) this.look(turn * KEY_TURN * dt, 0);
     if (k.has('KeyE')) cmd.moveY += 1;
     if (k.has('KeyQ') || k.has('KeyC')) cmd.moveY -= 1;
     cmd.run = k.has('ShiftLeft') || k.has('ShiftRight');
-    cmd.jump = k.has('Space');
+    cmd.jump = k.has('Space') || performance.now() < this.jumpUntil;
 
     if (this.stick.active) {
       const dx = (this.stick.x - this.stick.originX) / STICK_RADIUS;
@@ -202,7 +220,7 @@ export class PlayerInput {
   /** Turn right by `dYaw` and look down by `dPitch` (screen-space signs: mouse right, mouse down). */
   private look(dYaw: number, dPitch: number): void {
     if (!Number.isFinite(dYaw + dPitch) || Math.abs(dYaw) > 1.5 || Math.abs(dPitch) > 1.5) return; // a bogus jump on lock
-    this.setView(this.yaw + dYaw, this.pitch - dPitch);
+    this.setView(this.yaw + dYaw * this.lookSpeed, this.pitch - dPitch * this.lookSpeed * (this.invertY ? -1 : 1));
   }
 
   private release(): void {

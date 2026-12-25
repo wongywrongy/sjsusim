@@ -17,3 +17,8 @@ shots/
 *.log
 .DS_Store
 Thumbs.db
+
+# City aerial photos and everything made from their pixels: never in the public repo (scripts only)
+/public/textures/city/
+/public/data/city_photo/
+/data/cache/city_aerial/

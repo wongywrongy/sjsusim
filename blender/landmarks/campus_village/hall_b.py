@@ -1057,6 +1057,7 @@ def walkway(k, W, G):
     k.box(u1 - 0.001, u1, v0 + t, v1 - t, LOW, z(u1), C["concrete"], "panel", skip="nswbt")
     for vv in ((v0, v0 + t), (v1 - t, v1)):                              # wall ends at the street
         k.box(u1 - 0.001, u1, vv[0], vv[1], LOW, z(u1) + h, STONE, "panel", skip="nswbt")
+    k.stand("entry_recess", [(-0.50, -0.50), (u0, -0.50), (u0, 4.10), (-0.50, 4.10)], y=F0)
     k.stand("walkway", [(u0, v0 + t), (u1, v0 + t), (u1, v1 - t), (u0, v1 - t)], slope=(u0, v0, z(u0), u1, v0, z(u1)))
     if k.lod:
         return

@@ -101,11 +101,11 @@ const FRAG = /* glsl */ `
 		// worn paint: chips the size of a hand, more of them in some stretches than others, and the stones showing through
 		float age = smoothstep( 0.25, 0.85, big.b * 0.6 + big.r * 0.4 );
 		float n = mid.b * 0.45 + fine.g * 0.35 + fine.a * 0.2;
-		float t = mix( 0.1, 0.37, age );
-		float cover = smoothstep( t, t + 0.2, n );
+		float t = mix( 0.06, 0.31, age );
+		float cover = smoothstep( t, t + 0.27, n );
 		c *= 0.74 + 0.22 * mid.g + 0.12 * fine.r;
 		c = mix( c, vec3( 0.09, 0.088, 0.085 ), 0.16 + 0.14 * big.g );   // road film
-		a = mix( 0.1, 0.95, cover );
+		a = mix( 0.2, 0.94, cover );
 		stRough = 0.62;
 	}
 	diffuseColor = vec4( c, a );

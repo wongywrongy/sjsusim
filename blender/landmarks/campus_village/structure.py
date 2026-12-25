@@ -41,7 +41,7 @@ def solids():
     """Closed ground-floor plans, without the raised floors."""
     a, b, c = params.A, params.B, params.C
     A = [override.ring(a), R(-12.7, -7.6, -21.6, -18.3), R(15.10, 17.55, -22.6, -19.4)]
-    B = [override.ring(b), R(-31.80, -26.9, -13.2, 17.0), R(-15.2, -0.2, -11.15, 14.84)]
+    B = [override.ring(b), R(-31.80, -26.9, -13.2, 17.0), R(-15.2, -0.2, -11.15, 14.84).difference(R(-0.47, 0.0, -0.5, 4.1))]
     C = override.solids()["c"][:2] + [R(-21.44, -13.25, 20.6, 22.4)]
     Q = override.solids()["2"][0]                                    # brick plinths close the bays with a raised floor
     return {"a": A, "b": B, "c": C, "2": [Q]}
@@ -160,6 +160,8 @@ def edges(s, ground):
                 q = Point(2 * e.interpolate(d).x - q.x, 2 * e.interpolate(d).y - q.y)
             c = e.interpolate(d)
             y = at(f, c.x, c.y)
+            if any(y + 0.01 < at(g, c.x, c.y) <= y + STEP for r, g in F if r.buffer(0.01).contains(c)):
+                continue                                               # a higher floor starts here
             low = max([ground(q.x, q.y)] + [h for r, g in F if r.contains(q) for h in [at(g, q.x, q.y)] if h <= y + STEP])
             if y - low > STEP and not any(lo < y + TALL and hi > y + STEP and r.distance(c) < RADIUS for r, lo, hi in B):
                 out[f["id"]] = out.get(f["id"], 0) + 0.1

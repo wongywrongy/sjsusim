@@ -424,7 +424,7 @@
  "trees": {
   "bySource": {
    "city": 643,
-   "lidar": 4069
+   "lidar": 4132
   },
   "bySpecies": {
    "ash": 74,
@@ -435,7 +435,7 @@
    "camphor": 17,
    "conifer": 3,
    "crape_myrtle": 179,
-   "cypress": 7,
+   "cypress": 21,
    "elm": 85,
    "eucalyptus": 19,
    "ginkgo": 36,
@@ -445,7 +445,7 @@
    "oak": 19,
    "olive": 1,
    "palm_date": 20,
-   "palm_fan": 364,
+   "palm_fan": 413,
    "pear": 31,
    "pistache": 52,
    "plane": 794,
@@ -460,10 +460,11 @@
    "broadleaf_small": 220,
    "camphor": 4,
    "crape_myrtle": 3,
+   "cypress": 1,
    "elm": 1,
    "ginkgo": 4,
    "palm_date": 7,
-   "palm_fan": 131,
+   "palm_fan": 135,
    "plane": 41,
    "redwood": 15
   },
@@ -570,9 +571,9 @@
    "max": 47.0,
    "p10": 5.2,
    "p50": 11.5,
-   "p90": 19.6
+   "p90": 19.5
   },
-  "inCampus": 886,
+  "inCampus": 891,
   "lidarTrees": 4356,
   "method": {
    "crownCut": 0.35,
@@ -580,6 +581,478 @@
    "minHeight": 3.0,
    "smoothingSigmaM": 0.6,
    "topWindowM": 1.5
+  },
+  "narrow": {
+   "bodies": 7346,
+   "bySpecies": {
+    "cypress": 14,
+    "palm_fan": 49
+   },
+   "kept": 63,
+   "list": [
+    {
+     "crownRadius": 1.0,
+     "height": 10.1,
+     "species": "cypress",
+     "x": -416.4,
+     "z": 313.3
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 11.7,
+     "species": "palm_fan",
+     "x": -402.6,
+     "z": -523.7
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 13.4,
+     "species": "palm_fan",
+     "x": -394.2,
+     "z": -511.4
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 9.1,
+     "species": "palm_fan",
+     "x": -389.0,
+     "z": -261.7
+    },
+    {
+     "crownRadius": 0.9,
+     "height": 11.1,
+     "species": "cypress",
+     "x": -363.6,
+     "z": -552.8
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 10.4,
+     "species": "palm_fan",
+     "x": -356.0,
+     "z": 155.2
+    },
+    {
+     "crownRadius": 1.8,
+     "height": 13.3,
+     "species": "cypress",
+     "x": -351.9,
+     "z": -291.2
+    },
+    {
+     "crownRadius": 1.5,
+     "height": 9.7,
+     "species": "palm_fan",
+     "x": -332.0,
+     "z": 209.4
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 10.7,
+     "species": "cypress",
+     "x": -313.4,
+     "z": -285.6
+    },
+    {
+     "crownRadius": 1.7,
+     "height": 13.5,
+     "species": "palm_fan",
+     "x": -299.4,
+     "z": -373.7
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 9.7,
+     "species": "palm_fan",
+     "x": -264.5,
+     "z": 314.3
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 13.8,
+     "species": "palm_fan",
+     "x": -259.7,
+     "z": 109.1
+    },
+    {
+     "crownRadius": 0.9,
+     "height": 9.5,
+     "species": "palm_fan",
+     "x": -241.4,
+     "z": 188.8
+    },
+    {
+     "crownRadius": 1.6,
+     "height": 9.7,
+     "species": "palm_fan",
+     "x": -229.2,
+     "z": -87.6
+    },
+    {
+     "crownRadius": 1.7,
+     "height": 14.3,
+     "species": "cypress",
+     "x": -161.4,
+     "z": -388.2
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 14.3,
+     "species": "palm_fan",
+     "x": -123.4,
+     "z": 352.7
+    },
+    {
+     "crownRadius": 0.8,
+     "height": 9.9,
+     "species": "palm_fan",
+     "x": -56.9,
+     "z": -169.0
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 12.9,
+     "species": "palm_fan",
+     "x": -42.0,
+     "z": -563.7
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 10.9,
+     "species": "palm_fan",
+     "x": -37.4,
+     "z": -176.2
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 13.4,
+     "species": "palm_fan",
+     "x": -29.1,
+     "z": -540.4
+    },
+    {
+     "crownRadius": 1.4,
+     "height": 18.5,
+     "species": "cypress",
+     "x": -8.7,
+     "z": 22.8
+    },
+    {
+     "crownRadius": 2.1,
+     "height": 9.8,
+     "species": "palm_fan",
+     "x": 54.0,
+     "z": -7.9
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 13.2,
+     "species": "palm_fan",
+     "x": 90.1,
+     "z": -278.9
+    },
+    {
+     "crownRadius": 1.5,
+     "height": 14.7,
+     "species": "palm_fan",
+     "x": 93.9,
+     "z": 386.8
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 16.1,
+     "species": "palm_fan",
+     "x": 103.8,
+     "z": -314.2
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 12.8,
+     "species": "palm_fan",
+     "x": 174.1,
+     "z": -411.3
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 13.2,
+     "species": "palm_fan",
+     "x": 183.2,
+     "z": -332.7
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 12.8,
+     "species": "palm_fan",
+     "x": 213.7,
+     "z": -538.2
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 12.5,
+     "species": "palm_fan",
+     "x": 261.8,
+     "z": -478.8
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 13.2,
+     "species": "palm_fan",
+     "x": 276.7,
+     "z": 276.9
+    },
+    {
+     "crownRadius": 1.5,
+     "height": 14.8,
+     "species": "palm_fan",
+     "x": 301.2,
+     "z": 262.3
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 13.3,
+     "species": "palm_fan",
+     "x": 320.0,
+     "z": 470.1
+    },
+    {
+     "crownRadius": 2.1,
+     "height": 9.9,
+     "species": "palm_fan",
+     "x": 332.9,
+     "z": -423.6
+    },
+    {
+     "crownRadius": 2.4,
+     "height": 14.3,
+     "species": "palm_fan",
+     "x": 341.8,
+     "z": -145.8
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 13.6,
+     "species": "cypress",
+     "x": 348.5,
+     "z": 321.8
+    },
+    {
+     "crownRadius": 2.5,
+     "height": 31.0,
+     "species": "palm_fan",
+     "x": 357.3,
+     "z": -559.4
+    },
+    {
+     "crownRadius": 0.8,
+     "height": 13.1,
+     "species": "palm_fan",
+     "x": 387.5,
+     "z": 427.8
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 10.1,
+     "species": "palm_fan",
+     "x": 442.9,
+     "z": -220.8
+    },
+    {
+     "crownRadius": 0.8,
+     "height": 12.0,
+     "species": "palm_fan",
+     "x": 454.7,
+     "z": -577.0
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 11.9,
+     "species": "palm_fan",
+     "x": 470.2,
+     "z": 297.5
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 10.5,
+     "species": "palm_fan",
+     "x": 474.7,
+     "z": -112.5
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 10.3,
+     "species": "palm_fan",
+     "x": 495.8,
+     "z": -105.8
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 9.2,
+     "species": "cypress",
+     "x": 497.3,
+     "z": -215.5
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 14.1,
+     "species": "palm_fan",
+     "x": 506.8,
+     "z": 359.6
+    },
+    {
+     "crownRadius": 0.9,
+     "height": 13.0,
+     "species": "palm_fan",
+     "x": 508.9,
+     "z": -105.4
+    },
+    {
+     "crownRadius": 1.6,
+     "height": 13.5,
+     "species": "palm_fan",
+     "x": 524.6,
+     "z": 144.9
+    },
+    {
+     "crownRadius": 1.2,
+     "height": 8.6,
+     "species": "cypress",
+     "x": 541.3,
+     "z": -217.2
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 11.9,
+     "species": "palm_fan",
+     "x": 548.6,
+     "z": 428.2
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 13.2,
+     "species": "palm_fan",
+     "x": 550.6,
+     "z": -319.3
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 16.8,
+     "species": "cypress",
+     "x": 566.6,
+     "z": -547.3
+    },
+    {
+     "crownRadius": 1.4,
+     "height": 9.7,
+     "species": "cypress",
+     "x": 612.2,
+     "z": -466.0
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 10.2,
+     "species": "palm_fan",
+     "x": 615.8,
+     "z": -363.7
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 12.9,
+     "species": "palm_fan",
+     "x": 616.5,
+     "z": 138.5
+    },
+    {
+     "crownRadius": 2.1,
+     "height": 10.3,
+     "species": "palm_fan",
+     "x": 622.2,
+     "z": 110.7
+    },
+    {
+     "crownRadius": 1.4,
+     "height": 11.2,
+     "species": "palm_fan",
+     "x": 652.0,
+     "z": -396.0
+    },
+    {
+     "crownRadius": 1.3,
+     "height": 23.8,
+     "species": "cypress",
+     "x": 691.6,
+     "z": 33.4
+    },
+    {
+     "crownRadius": 1.4,
+     "height": 15.0,
+     "species": "palm_fan",
+     "x": 716.0,
+     "z": 465.9
+    },
+    {
+     "crownRadius": 0.9,
+     "height": 13.3,
+     "species": "palm_fan",
+     "x": 725.2,
+     "z": 3.9
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 11.9,
+     "species": "palm_fan",
+     "x": 728.1,
+     "z": -207.6
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 9.4,
+     "species": "palm_fan",
+     "x": 739.1,
+     "z": -269.5
+    },
+    {
+     "crownRadius": 1.4,
+     "height": 13.0,
+     "species": "palm_fan",
+     "x": 745.6,
+     "z": 214.7
+    },
+    {
+     "crownRadius": 1.0,
+     "height": 10.2,
+     "species": "cypress",
+     "x": 777.7,
+     "z": -163.6
+    },
+    {
+     "crownRadius": 1.1,
+     "height": 10.5,
+     "species": "cypress",
+     "x": 832.9,
+     "z": -44.3
+    }
+   ],
+   "method": {
+    "areaAboveHalfHeight": [
+     2.0,
+     30.0
+    ],
+    "maxElongation": 2.2,
+    "maxHeight": 36.0,
+    "minFilledTenths": 7,
+    "minHeight": 8.0,
+    "minReturns": 40
+   },
+   "rejected": {
+    "at a wall and no higher than the building": 50,
+    "fewer than 40 returns": 21,
+    "long, not round (wire, wall edge, sign)": 391,
+    "returns not spread like a cypress or a palm": 175,
+    "taller than 36 m": 50,
+    "under 2 m2 above half its height (pole, lamp)": 2486,
+    "wider than a narrow tree": 46
+   },
+   "tallAndSmall": 3282
   },
   "rejected": {
    "crown under 3 m2 (pole, stray returns)": 435,
@@ -591,7 +1064,7 @@
   },
   "topsAfterMerging": 4863,
   "topsFound": 5757,
-  "trees": 4712
+  "trees": 4775
  },
  "worldBox": {
   "cell": 0.5,

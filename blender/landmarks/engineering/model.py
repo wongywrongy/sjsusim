@@ -722,6 +722,8 @@ def collision():
            ("canopy post", square((32.15, 61.2), 0.08)), ("screen under the link", [(-47.5, -29.2), (-47.3, -29.2), (-47.3, -26.76), (-47.5, -26.76)])]
     out += [("column %.1f" % u, square((u, D.S_COL), 0.3)) for u in D.COLS_S if u > -17.38 or u < -42.43]
     out += [("drum support %d" % a, square(K.polar(a, D.R - 0.55), 0.62, a)) for a in D.PILLARS]
+    arc = K.span(-78, -52, 13.0)
+    out.append(("handrail by the lobby", [K.polar(a, D.R_LOBBY + 0.79) for a in arc] + [K.polar(a, D.R_LOBBY + 0.91) for a in reversed(arc)]))
     return out
 
 

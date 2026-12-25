@@ -18,6 +18,7 @@ import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
 import { createWorldQuery } from '../player/query';
 import { checkStructures } from '../player/structures';
+import { modelTextures } from './textures';
 import { FIXED_DT, PLAYER } from '../player/state';
 import { Assets } from './assets';
 import { type Composition, composeSystems } from './compose';
@@ -30,7 +31,7 @@ import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from './sun';
 import { systems as defaultSystems } from './systems';
-import { UI } from './ui';
+import { UI } from '../ui/ui';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
 
 export interface StartOptions extends Composition {
@@ -173,8 +174,11 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
 
 /** `params` is the URL on top of the `view` option; `home` is that option alone, which goto() falls back to as well. */
 async function boot(options: StartOptions, params: ViewParams, home: ViewParams | null, ui: UI): Promise<Game> {
-  const level: QualityLevel = params.quality ?? (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium');
-  const settings = QUALITY[level];
+  // The URL, else what the player chose last time, else what suits the device.
+  const level: QualityLevel = ui.startQuality(params.quality);
+  // A copy: the player can change the quality in the menu while the game runs.
+  const settings = { ...QUALITY[level] };
+  modelTextures.anisotropy = level === 'low' ? 4 : 8;
 
   let renderer: WebGLRenderer;
   try {
@@ -317,10 +321,30 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     Object.assign(systemReport, ms);
     for (const sys of composed.list) if (isDefaultSlot(sys)) slotReport[sys.id] = sys.ran;
   };
-  noteStart((await startSystems(needed, ctx, { ...startOptions, progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\u2026') })).ms);
+  noteStart((await startSystems(needed, ctx, { ...startOptions, progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\u2026', needed[i]!.id) })).ms);
 
   // ---------- UI wiring ----------
   ui.progress(1, '');
+  // Hand the running game to the menus: settings take effect now and with every change.
+  ui.connect({
+    ctx,
+    input,
+    setQuality: (q) => {
+      Object.assign(settings, QUALITY[q]);
+      ctx.quality = q;
+      camera.far = Math.max(camera.far, settings.viewDistance); // the backdrop chose how to draw the hills when it started
+      resize();
+    },
+    // For whoever knows about days: today that is the light (src/light/index.ts, setDate).
+    setDate: (d) => {
+      for (const sys of composed.list.flatMap((s) => (isSlot(s) ? s.running : [s]))) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
+    },
+  });
+  // A menu is up: the player's keys and the mouse are the menu's.
+  ui.onPause = () => {
+    input.enabled = false;
+    input.exitLock();
+  };
   ui.loaded();
   // Milliseconds since the page was opened. From here on the player can press start and walk.
   const walkableMs = Math.round(performance.now());

@@ -54,8 +54,9 @@ T = {
     "glass_yellow": ("plain", 3, 0.05, 0, 0.0, 0, 0.8, 0.0, "#c9b22c"),
     "glass_frost": ("plain", 3, 0.45, 0, 0.0, 0, 0.72, 0.0, "#cfd8d6"),
     "glass_sky": ("plain", 3, 0.05, 0, 0.0, 0, 0.12, 0.0, "#cfe0e8"),
+    "glass_door": ("plain", 3, 0.06, 0, 0.0, 0, 0.42, 0.0, "#46625e"),     # as dark as the glass of the outer walls
 }
-SEE_THROUGH = {"glass", "glass_edge", "glass_teal", "glass_yellow", "glass_frost", "glass_sky"}
+SEE_THROUGH = {"glass", "glass_edge", "glass_teal", "glass_yellow", "glass_frost", "glass_sky", "glass_door"}
 NAMES = list(T)
 INDEX = {n: i for i, n in enumerate(NAMES)}
 TINT = {n: v[8] for n, v in T.items()}

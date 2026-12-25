@@ -57,9 +57,10 @@ export function audit(space: Space, q: WorldQuery, body: Omit<Mover, 'x' | 'y' |
     const [i, k, y] = list[n]!;
     const [u, v] = [i * STEP, k * STEP];
     const [wx, wz] = f.point(u, v);
-    const inside = inRing(world, wx, wz);
+    const found = space.roomAt(wx, y + 0.5, wz);
+    const inside = found !== null || inRing(world, wx, wz); // a lower level may reach beyond the outline on the ground
     if (inside) {
-      const room = space.roomAt(wx, y + 0.5, wz)?.id ?? '';
+      const room = found?.id ?? '';
       out.area[room] = (out.area[room] ?? 0) + STEP * STEP;
       const floor = space.floors.floorAt(wx, wz, y + 0.05);
       // Report the first step onto it and go no further: from there the whole ground under the building is open.

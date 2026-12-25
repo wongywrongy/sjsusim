@@ -159,6 +159,7 @@ def storefront(m, wf, s0, s1, z0, z1, seed, doors=(), sill=0.75):
     rng = np.random.default_rng(seed)
     n = max(1, round((s1 - s0) / 1.35))
     w = (s1 - s0) / n
+    quad(m, wf, s0, s1, LOW, z0, "white")                 # footing, the ground is lower outside
     for i in range(n):
         a, b = s0 + w * i, s0 + w * (i + 1)
         quad(m, wf, a, b, z0, z0 + sill, "white")

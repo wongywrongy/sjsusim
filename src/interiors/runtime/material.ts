@@ -14,7 +14,7 @@ import {
 import type { LightField } from '../light/field';
 import type { SurfaceTable } from '../types';
 
-export const MAX_ZONES = 14;
+export const MAX_ZONES = 18;
 
 export interface InteriorLook {
   /** Fine relief and slow tone changes. Off on phones. */
@@ -277,6 +277,9 @@ iRw = normalize( mix( iRw, geometryNormal, pow4( material.roughness ) ) );
 iW = mat3( iGrid ) * ( iRw * mat3( viewMatrix ) );
 vec3 iR = vec3( iW.x, - iW.z, iW.y );
 radiance = ( iLampC * iFrom( iLampS, iR, material.roughness ) + iDayC * iFrom( iDayS, iR, material.roughness ) ) * iOpen;
+#ifdef I_GLASS
+radiance = min( radiance, 0.5 * iDayC + 0.4 * iLampC ); // a pane right beside a window mirrors it no brighter than it is
+#endif
 #ifdef I_MIRROR
 {
 	float on = iMirrorA.y * smoothstep( 0.03, 0.01, abs( vI.y - iMirrorA.x ) ) * smoothstep( 0.55, 0.3, material.roughness );
@@ -320,6 +323,7 @@ export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: 
   const defines: Record<string, string> = {};
   if (look.detail) defines.I_DETAIL = '';
   if (look.mirror && !glass) defines.I_MIRROR = '';
+  if (glass) defines.I_GLASS = '';
   m.defines = { ...m.defines, ...defines };
   m.customProgramCacheKey = () => `interior:${glass ? 'g' : 's'}:${Object.keys(defines).join()}`;
   const own = { iZone: { value: zone } };
