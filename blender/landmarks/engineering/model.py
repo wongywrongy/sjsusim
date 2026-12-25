@@ -57,7 +57,7 @@ def drive_through(m):
             door(m, wf, wf.L * 0.5, 1.0, 2.15, 0.06, leaves=1, mat="door", solid=True)
             m.wbox(wf, 0.3, wf.L - 0.3, 0.12, 0.22, 3.55, 3.65, "alu", skip="")
             m.wbox(wf, 2.0, 2.4, -0.01, 0.12, 1.2, 1.8, "door", skip="K")
-    flat(m, u0, u1, D.N_YARD, D.N_FACE, D.DRIVE_TOP, "cream", up=False)
+    flat(m, u0, u1, D.N_YARD + D.DEPTH62, D.N_FACE - D.DEPTH62, D.DRIVE_TOP, "cream", up=False)
     if m.lod == 0:
         for k in range(1, 5):
             v = D.N_YARD + (D.N_FACE - D.N_YARD) * k / 5
@@ -100,7 +100,7 @@ def tower(m):
     # letters: north-facing, so they read from the east end of the face
     n = WF((u1, vf), (u0, vf))
     for k, w in enumerate(D.LETTERS):
-        K.text(m, n, 1.35, 3.78 - 0.52 * k, w, 0.33, "letterw", 0.0, 0.05)
+        K.text(m, n, 1.35, 3.78 - 0.47 * k, w, 0.265, "letterw", 0.0, 0.05)
 
 
 def entrance(m):
@@ -249,7 +249,7 @@ def south_front(m):
     quad(m, b, 0, L, 5.2, 7.0, "glass", -0.08)
     if m.lod == 0:
         for i in range(n):
-            if m.rng.random() < 0.4:
+            if m.rng.random() < 0.22:
                 quad(m, b, i * pitch, (i + 1) * pitch, 5.2 if m.rng.random() < 0.4 else 6.0, 7.0, "curtain", -0.068)
         m.poly([b.P(0, 5.2, 0), b.P(L, 5.2, 0), b.P(L, 5.2, -0.08), b.P(0, 5.2, -0.08)], "white", (0, 0, 1))
         for i in range(n + 1):
@@ -316,6 +316,7 @@ def south_wing_rest(m):
     # yard side
     f = WF((51.5, D.S_YARD), (-57.75, D.S_YARD))
     S = lambda u: 51.5 - u  # noqa: E731
+    quad(m, f, 0, 0.6, ZB, D.E_ROOF - 0.1, "tile")                                      # the step in the east side
     quad(m, f, 0, S(20.0), D.E_ROOF - 0.1, top, "tile")
     a, b = S(19.4), S(-44.5)
     z0, z1 = 4.0, 12.3
@@ -546,7 +547,7 @@ def drum(m):
     walls(m, back, 18.3, 19.5, "tile")
     walls(m, back, 19.5, zt, "tilelt")
     walls(m, [(36.05, D.C[1]), (36.05, D.GAP_V)], ZB, 18.3, "tile")
-    ring = [K.polar(a, R) for a in angs if a < n0 - 1e-6] + [(ua, va), (ua, -62.1), (ub, -62.1), (ub, vb)] + [K.polar(a, R) for a in angs if a > n1 + 1e-6] + back[1:-1]
+    ring = [K.polar(a, R) for a in angs if a < n0 - 3.2] + [(ua, va), (ua, -62.1), (ub, -62.1), (ub, vb)] + [K.polar(a, R) for a in angs if a > n1 + 3.2] + back[1:-1]
     roof(m, ring, D.DRUM_ROOF, zt, 0.28, inner="tilelt", cap="white2")
     m.box(24.5, 29.5, -52.0, -42.0, D.DRUM_ROOF - 0.05, 25.0, "cream", skip="B", top="roof")
     # two polished exhaust pipes beside the drum [P]
@@ -586,12 +587,9 @@ def drum(m):
     K.arcwall(m, al, [0.16, q0], rl - 0.05, "glass")
     if m.lod == 0:
         K.arcring(m, al, rl - 0.05, rl + 0.05, 0.16, "frame", True)
-        for a in (-72, -48, -24, 24, 60, 72):
-            K.arcwall(m, [a - 6, a - 2, a + 2, a + 6], [2.35, q0], rl - 0.04, "blind")
     doors = (0, 36)
     for a in range(-90, 91, 12):
-        for x in ((a - 6),) if a > -90 else ():
-            K.post(m, x, rl - 0.05, rl + 0.05, 0.08, 0.16, q0, "sash")
+        K.post(m, a, rl - 0.05, rl + 0.05, 0.08, 0.16, q0, "sash")
     for z in (0.18, 0.98, 2.32, q0 - 0.08):
         seg = al if z in (0.18, q0 - 0.08) else al
         K.arcbar(m, seg, rl - 0.05, rl + 0.04, z, z + 0.07, "sash")
@@ -635,7 +633,7 @@ def stair_block(m):
     walls(m, [(u0, v1), (u0, v0)], ZB, zp, "tile")
     roof(m, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], zr, zp, 0.3, inner="tile", cap="white2")
     for k, w in enumerate(D.LETTERS):
-        K.text(m, f, 1.02, 3.92 - 0.46 * k, w, 0.29, "letter", 0.0, 0.05)
+        K.text(m, f, 1.02, 3.92 - 0.44 * k, w, 0.26, "letter", 0.0, 0.05)
     # glass strip between the drum and the stair
     g = WF((36.05, D.GAP_V), (u0, D.GAP_V))
     curtain(m, g, 0, g.L, 2.95, 16.6, 2, "vsvvvvsvvvvsvvvs", heavy=2, drapes=0.15)

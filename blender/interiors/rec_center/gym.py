@@ -27,7 +27,7 @@ def ground(B):
     m = B.m
     B.on("ground")
     B.walk("gym.floor", rect(W, FRONT, E, N), G, feel="wood")
-    m.flat(rect(W, FRONT, E, N), G, C.MAPLE, grain=(1, 0))
+    C.boards(m, rect(W, FRONT, E, N), G, C.MAPLE, C.MAPLES)
     # north wall under the track: pads, low grilles, end of the long window, two pairs of doors to the paseo [P 35, X]
     s = lambda u: u - W
     wall(B, (W, N), (E, N), G, CEIL, C.WHITE, [Gap(0, s(-1.10), 0.52, 3.0), Gap(s(-0.80), s(4.20), G, 3.0)], base=C.BASE, t=0.2, stop=False)
@@ -211,7 +211,7 @@ def upper(B):
     B.walk("gym.southeast", rect(53.8, -2.4, E, -0.5), S)
     # rowing machines on the balcony [P 32]
     for i in range(6):
-        B.prop("rc_rower", 56.9, 8.4 + 1.35 * i, yaw=180)
+        B.prop("rc_rower", 56.9, 8.0 + 1.65 * i, yaw=180)
     for i in range(4):
         B.prop("rc_bike", 57.0, 19.0 + 1.5 * i, yaw=180)
 
@@ -242,7 +242,7 @@ def roofs(B):
         m.bar((W, v, 10.7), (50.6, v, 10.7), 0.08, 0.08, C.TRUSS, caps=False)
     for i in range(6):
         for v in (6.0, 13.0, 20.2, 27.2):
-            C.bay(B, 4.4 + 8.4 * i, v, 9.6, 30000, size=(1.3, 0.6))
+            C.bay(B, 4.4 + 8.4 * i, v, 9.6, 30000, size=(1.3, 0.6), up=0.5)
 
 
 def rooms(B):

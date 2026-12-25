@@ -12,7 +12,6 @@ import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
 import { standIns } from '../../src/app/systems';
 import { createInteriorSystem } from '../../src/interiors';
-import { cutGround } from '../interiors/ground-hole';
 import type { View } from '../interiors/views';
 import { VIEWS } from './views';
 
@@ -56,7 +55,6 @@ add.push(interiors);
 
 const game = await startApp({ systems: standIns(), replace, add, view: 'pos=-213,-52&look=100,3&time=13' });
 const app = game.ctx as AppContext;
-if (!wanted.has('nature')) cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
 
 /**
  * The exterior is one-sided, and one-sided walls cast shadows with their backs only: the sun would shine through the roof

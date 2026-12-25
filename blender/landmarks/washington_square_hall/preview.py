@@ -1,11 +1,8 @@
-"""Preview pictures of the hall, standing on the measured ground.
-
-    node tools/blender.mjs --open blender/landmarks/<name>/<name>.blend blender/landmarks/<name>/preview.py -- [views | all] [options]
-    node tools/blender.mjs --gpu --open ... preview.py -- all --gpu        final set on the 4090
-
-Options: --samples 24, --size 960x540, --tag x, --far (the far model), --clay. Views are in views.py, in the grid frame of the building.
-Pictures go to .tmp/wellness_washington/. Nothing here ships.
-"""
+"""CPU pictures of the exported GLB on the game's terrain (with the patches of structure.json).
+    node tools/blender.mjs blender/landmarks/washington_square_hall/preview.py -- front,south [--lod1] [--size 960x540] [--tag x] [--gpu]
+Views: views.py (eye, target in the building grid, height above baseY, lens in mm, sun compass and height). Output: .tmp/wellness_washington/."""
+import json
+import math
 import os
 import sys
 
@@ -13,98 +10,65 @@ import bpy
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p in (os.path.abspath(os.path.join(HERE, "..", "..")), HERE):
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-import model as M  # noqa: E402
-from lib import footprint, lidar, mats, paths, render as R  # noqa: E402
-import views  # noqa: E402
-from views import VIEWS, REVIEW, PATCHES  # noqa: E402
-
-YZERO = 26.33                       # NAVD88 height of world Y = 0
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..")))
+sys.path.insert(0, HERE)
+from lib import footprint, paths, render as R, scene  # noqa: E402
+from views import EXPOSURE, NAME, OSM_ID, VIEWS  # noqa: E402
 
 
-def terrain(fr, base, half=95.0, step=1.0):
-    _, _, G = lidar.sample_grid(fr, -half, half, -half, half, step, "ground")
-    n = G.shape[0]
-    U = np.linspace(-half, half, G.shape[1])
-    V = np.linspace(-half, half, n)
-    H = np.nan_to_num(G - YZERO - base, nan=0.0) - 0.02
-    P = [(*fr.grid_to_blender(u, v), float(H[j, i])) for j, v in enumerate(V) for i, u in enumerate(U)]
-    w = len(U)
-    F = [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(n - 1) for i in range(w - 1)]
-    me = bpy.data.meshes.new("preview_terrain")
-    me.from_pydata(P, [], F)
-    ml = [mats.flat("preview_grass", "#5c6b3c", 1.0), mats.flat("preview_paving", "#a59c8e", 0.95)]
-    for m in ml:
-        me.materials.append(m)
-    idx = np.zeros(len(F), dtype=np.int32)
-    k = 0
-    for j in range(n - 1):
-        for i in range(w - 1):
-            u, v = U[i] + step / 2, V[j] + step / 2
-            if any(a <= u <= b and c <= v <= d for a, b, c, d in PATCHES):
-                idx[k] = 1
-            k += 1
-    me.polygons.foreach_set("material_index", idx)
-    me.polygons.foreach_set("use_smooth", np.ones(len(F), dtype=bool))
-    ob = bpy.data.objects.new("preview_terrain", me)
+def terrain(fr, base, r=110.0):
+    with open(os.path.join(paths.PUBLIC, "data", "terrain.json"), encoding="utf-8") as f:
+        t = json.load(f)
+    h = np.fromfile(os.path.join(paths.PUBLIC, "data", "terrain.bin"), dtype="<f4").reshape(t["depth"], t["width"])
+    c = t["cell"]
+    ix0, ix1 = int((fr.ax - r - t["minX"]) / c), int((fr.ax + r - t["minX"]) / c)
+    iz0, iz1 = int((fr.az - r - t["minZ"]) / c), int((fr.az + r - t["minZ"]) / c)
+    sub = h[iz0:iz1 + 1, ix0:ix1 + 1].copy()
+    X, Z = np.meshgrid(t["minX"] + np.arange(ix0, ix1 + 1) * c, t["minZ"] + np.arange(iz0, iz1 + 1) * c)
+    path = os.path.join(HERE, "structure.json")
+    for p in (json.load(open(path, encoding="utf-8")).get("terrain", []) if os.path.exists(path) else []):
+        for j, i in np.ndindex(sub.shape):
+            if footprint.point_in_ring(X[j, i], Z[j, i], p["ring"]):
+                if "y" in p:
+                    sub[j, i] = p["y"]
+                else:
+                    x0, z0, y0, x1, z1, y1 = p["slope"]
+                    k = ((X[j, i] - x0) * (x1 - x0) + (Z[j, i] - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2)
+                    sub[j, i] = y0 + (y1 - y0) * min(1, max(0, k))
+    nz, nx = sub.shape
+    co = np.stack([X - fr.ax, -(Z - fr.az), sub - base], -1).reshape(-1, 3)
+    i = np.arange((nz - 1) * nx).reshape(nz - 1, nx)[:, :-1].ravel()
+    me = bpy.data.meshes.new("terrain")
+    me.from_pydata(co.tolist(), [], np.stack([i + nx, i + nx + 1, i + 1, i], 1).tolist())
+    ob = bpy.data.objects.new("terrain", me)
     bpy.context.scene.collection.objects.link(ob)
-    R.ground(1600.0, z=-1.2)
-    return H, U, V
+    mt = bpy.data.materials.new("ground")
+    b = next(n for n in mt.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (0.30, 0.285, 0.26, 1)
+    b.inputs["Roughness"].default_value = 0.9
+    me.materials.append(mt)
 
 
-def render(names, samples=24, size=(960, 540), tag="", mode="cpu", far=False, clay=False):
-    b = footprint.building(M.OSM_ID)
+def main():
+    a = paths.script_args()
+    opt = lambda n, d: a[a.index(n) + 1] if n in a else d  # noqa: E731
+    names = list(VIEWS) if a[0] == "all" else a[0].split(",")
+    size = tuple(int(x) for x in opt("--size", "960x540").split("x"))
+    tag, lod, gpu = opt("--tag", ""), "--lod1" in a, "--gpu-final" in a
+    scene.reset()
+    b = footprint.building(OSM_ID)
     fr, base = b["frame"], b["manifest"]["baseY"]
-    for o in bpy.data.objects:
-        if o.type == "MESH":
-            o.hide_render = ("_lod1" in o.users_collection[0].name) != far
+    bpy.ops.import_scene.gltf(filepath=os.path.join(paths.MODELS_LANDMARKS, NAME + ("_lod1.glb" if lod else ".glb")))
     terrain(fr, base)
-    if clay:
-        bpy.context.view_layer.material_override = mats.flat("preview_clay", "#c9c6bf", 0.9)
-    out = os.path.join(paths.REPO, ".tmp", "wellness_washington")
-    os.makedirs(out, exist_ok=True)
-    done = []
+    R.ground(1600.0, z=-2.0)
     for n in names:
         eye, tgt, lens, sun = VIEWS[n]
         R.sky(sun_elevation=sun[1], sun_azimuth=sun[0])
         w = lambda q: (*fr.grid_to_blender(q[0], q[1]), q[2])  # noqa: E731
         cam = R.camera("cam_" + n, w(eye), w(tgt), lens=lens)
-        f = os.path.join(out, "%s_%s%s.png" % (M.NAME, n, tag))
-        R.still(f, cam, mode=mode, size=size, samples=samples, exposure=getattr(views, "EXPOSURE", -3.15), look="AgX - Medium High Contrast", threads=12)
-        done.append(f)
-    return done
+        f = paths.scratch("wellness_washington", "%s_%s%s%s.png" % (NAME, n, "_far" if lod else "", "_" + tag if tag else ""))
+        R.still(f, cam, mode="gpu" if gpu else "cpu", size=size, samples=96 if gpu else int(opt("--samples", "20")), exposure=EXPOSURE, look="AgX - Medium High Contrast")
+        print("[preview]", f)
 
 
-def parse(argv):
-    o = dict(names=[], samples=24, size=(960, 540), tag="", mode="cpu", far=False, clay=False)
-    i = 0
-    while i < len(argv):
-        a = argv[i]
-        if a == "--samples":
-            i += 1
-            o["samples"] = int(argv[i])
-        elif a == "--size":
-            i += 1
-            o["size"] = tuple(int(q) for q in argv[i].split("x"))
-        elif a == "--tag":
-            i += 1
-            o["tag"] = "_" + argv[i]
-        elif a == "--gpu":
-            o.update(mode="gpu", size=(1600, 900), samples=96)
-        elif a == "--far":
-            o.update(far=True, tag=o["tag"] or "_far")
-        elif a == "--clay":
-            o["clay"] = True
-        elif a == "all":
-            o["names"] += REVIEW
-        else:
-            o["names"].append(a)
-        i += 1
-    return o
-
-
-if __name__ == "__main__":
-    render(**parse(paths.script_args()))
+main()

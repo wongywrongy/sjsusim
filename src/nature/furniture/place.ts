@@ -393,6 +393,7 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
     // A bench, bin or table that would stand in the road, in a basin or on a curb: the nearest free place around it,
     // nearest ring first and clockwise from north.
     if (surfaceAt && kind !== 'bike_rack' && kind !== 'bollard' && !lamp && !fits(x, z, -fz, fx, box.maxX, box.maxZ)) {
+      let rescued = false;
       search: for (let r = RESCUE_STEP; r <= RESCUE_RANGE + 1e-9; r += RESCUE_STEP) {
         for (let k = 0; k < 16; k++) {
           const [dx, dz] = directionOf(k * 22.5);
@@ -401,10 +402,11 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
           z += dz * r;
           across = null;
           ({ facing, alongLine } = turn());
-          note(report.adjusted, `${kind}: moved off water, a road or a curb`);
+          rescued = true;
           break search;
         }
       }
+      note(report.adjusted, rescued ? `${kind}: moved off water, a road or a curb` : `${kind}: left on water, a road or a curb (no free ground within ${RESCUE_RANGE} m)`);
     }
 
     if (kind === 'bike_rack') {

@@ -88,10 +88,10 @@ laptop nobody here has measured yet.
 | `node tools/assets/check.mjs [folder or file]` | every GLB and texture in `public/` against the limits per file. `--all` lists every file, `--json` is for scripts. Exits 1 if something is over |
 | `node tools/assets/optimize.mjs in.glb out.glb` | meshopt, smaller pictures, KTX2 or WebP. Without an output file it only says what it would save; `--write` replaces the file |
 | `node tools/assets/measure-load.mjs` | production build behind a 50 Mbps line with the CPU slowed 4x: bytes and seconds until the player can walk. `--tour` adds up the whole campus |
-| `node tools/assets/measure-amd.mjs` | frame times at six places on the PC's integrated GPU |
-| `node labs/perf/run.mjs [--full]` | a fast run across campus: frame times, draw calls, triangles, memory, missing buildings |
+| `node labs/perf/run.mjs [--full]` | a fast run across campus: draw calls, triangles, memory, main-thread time (`--cpu 4` slows it like a laptop), missing buildings with `--holes` |
 
-The last three open Chrome on the AMD chip under the lock `igpu`, so they don't hold up the queue for the RTX 4090.
+The last two open Chrome under the `gpu` lock. They report no frame rate, because it would be the RTX 4090's. Nobody has
+measured a real MacBook Air yet.
 
 ### The optimizer
 
@@ -99,10 +99,3 @@ The last three open Chrome on the AMD chip under the lock `igpu`, so they don't 
 Node names, empty nodes, custom properties and second UV sets stay. Nodes named `door_...` keep their hinge; name others
 that turn with `--pivots "door_|lid_"`. It compares the result with the original (names, triangles, bounds) and writes
 nothing if they differ. It does not make `_lod1` files.
-
-### What the AMD numbers mean
-
-They are always labeled "AMD integrated GPU, stand-in, not a MacBook Air". Chrome is told to draw on that chip by its
-number in Windows (`--use-adapter-luid`), and every script stops if WebGL reports another one. On paper the chip (two
-compute units) has about a quarter of an M1's arithmetic, and it shares the PC's memory. Use it to compare one version
-with another. Nobody has measured a real MacBook Air yet.

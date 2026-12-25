@@ -29,9 +29,9 @@ EDGES_W[-1] = N_WEST
 EDGES_E = [32.43 + (N_EAST - 32.43) * k / 3 for k in range(4)]
 DRIVE = (EDGES_W[6], EDGES_W[5])                # covered drive-through to the yard, u -10.38..-4.30 [L] both ends, [O]
 DRIVE_TOP = 4.40
-CANOPY = (31.9, 38.85, 56.0, 61.8, 2.72, 3.12)  # u0, u1, v0, v1, z0, z1 [L]
+CANOPY = (31.9, 38.85, 56.0, 61.8, 2.62, 3.12)  # u0, u1, v0, v1, z0, z1 [L]
 VEST = (32.43, 35.25, 59.75)                    # glazed vestibule: u0, u1, front v [P]
-GARDEN_WALL = (38.45, 43.9, 60.75, 61.1, 2.72)  # brick wall that carries the east end of the canopy [P]
+GARDEN_WALL = (38.45, 43.9, 60.75, 61.1, 2.64)  # brick wall that carries the east end of the canopy [P]
 PENT = (-47.1, -10.0, 33.0, 43.9, 16.8)
 
 # ---- 1988 wing [L] levels and planes, [P] pattern

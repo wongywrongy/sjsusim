@@ -303,3 +303,30 @@ describe('starting the systems', () => {
     expect(n).toBe(1);
   });
 });
+
+describe('systems that start after the player can walk', () => {
+  it('join the frame when they are up, at their own place in the list', async () => {
+    const log: string[] = [];
+    const sys = (id: string): GameSystem => ({ id, init() {}, step: () => void log.push(`${id}.step`), update: () => void log.push(`${id}.update`) });
+    const list = [sys('ride'), sys('ground'), sys('trees'), sys('sound')];
+    const up = new Set<GameSystem>();
+    const runner = new SystemRunner(list, {} as GameContext, undefined, up);
+    await startSystems([list[0]!, list[1]!], {} as GameContext, { onUp: (s) => void up.add(s) });
+    runner.step(1 / 60);
+    runner.update(1 / 60);
+    expect(log).toEqual(['ride.step', 'ground.step', 'ride.update', 'ground.update']);
+    log.length = 0;
+    await startSystems([list[3]!, list[2]!], {} as GameContext, { onUp: (s) => void up.add(s) }); // whichever order they come up in
+    runner.step(1 / 60);
+    expect(log).toEqual(['ride.step', 'ground.step', 'trees.step', 'sound.step']);
+  });
+
+  it('never run one that failed to start', async () => {
+    const log: string[] = [];
+    const bad: GameSystem = { id: 'bad', init: () => Promise.reject(new Error('no')), update: () => void log.push('bad') };
+    const up = new Set<GameSystem>();
+    await startSystems([bad], {} as GameContext, { onUp: (s) => void up.add(s), report: () => {} });
+    new SystemRunner([bad], {} as GameContext, undefined, up).update(0.016);
+    expect(log).toEqual([]);
+  });
+});

@@ -1,13 +1,13 @@
 // Pictures of the lab page's named places, several from one page load, with the numbers of each.
-//   node labs/interiors-king_library/shots.mjs [--gpu amd|4090] [--size 1280x720] [--url "?light=stand-in"] atrium spine@22 reading8 ...
-// place@hour. Pictures go to .tmp/interior_king_library/<place>_<hour>.png. Waits for the lock of the chip it draws on.
+//   node labs/interiors-king_library/shots.mjs [--size 1280x720] [--url "?light=stand-in"] atrium spine@22 reading8 ...
+// place@hour. Pictures go to .tmp/interior_king_library/<place>_<hour>.png. Draws on the RTX 4090 and waits for its lock.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GPUS, argvOf, noReloads, openChrome, parseArgs, root, underLock } from '../../tools/assets/lib/chrome.mjs';
 
 const o = parseArgs(argvOf());
-const gpu = o.gpu ?? 'amd';
+const gpu = '4090';
 await underLock(fileURLToPath(import.meta.url), GPUS[gpu].lock);
 const [width, height] = (o.size ?? '1280x720').split('x').map(Number);
 const out = join(root, '.tmp', 'interior_king_library');

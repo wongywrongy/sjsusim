@@ -160,8 +160,7 @@ def inside(size=512):
         m &= (U * 2 % 1.0 > 0.06) & (U * 2 % 1.0 < 0.94)
         c = np.where(m[:, :, None], np.array([1.0, 0.985, 0.94]), c)
     put("ceiling", c)
-    d = np.exp(-((U * 3 % 1.0 - 0.5) / 0.23) ** 2) * np.clip(V * 1.1, 0, 1) ** 1.6      # walls of the recess at the main doors, washed by three lamps
-    put("dark", np.array(tg.rgb("#4a4a4d"))[None, None] + np.array([0.33, 0.29, 0.22])[None, None] * d[:, :, None])
+    put("dark", np.array(tg.rgb("#49494c"))[None, None] + np.array([0.13, 0.11, 0.075])[None, None] * (V ** 1.5)[:, :, None])      # walls of the recess at the main doors, brighter near its lamps
     return img
 
 

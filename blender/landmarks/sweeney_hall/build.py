@@ -403,10 +403,10 @@ def court(m):
 def roof(m):
     u0, u1, v0, v1 = COURT
     z = ROOF
-    for r in ((NW, NE, v1, NP + .1), (NE, 24.41, v1, 30.99), (24.41, 27.11, EV1, 25.81), (NW, u0, v0, v1), (u1, EU - .05, EV0, EV1), (24.41, 27.11, v1, EV1),
-              (NE, 24.41, 14.58, 14.59), (-28.9, EU - 1.25, -14.35, v0), (-32.9, 32.18, -26.89, -14.0), (NW, u1, SP, -26.8)):
-        if r[1] > r[0] and r[3] > r[2] + 0.02:
-            m.poly([(r[0], r[2], z), (r[1], r[2], z), (r[1], r[3], z), (r[0], r[3], z)], "roof", (0, 0, 1))
+    # rectangles meet edge to edge: two faces in one plane render black in Cycles
+    for r in ((NW, NE, v1, NP + .1), (NE, u1, v1, 30.99), (u1, 24.41, EV1, 30.99), (24.41, 27.11, EV1, 25.81), (NW, u0, v0, v1), (u1, EU - .05, EV0, EV1),
+              (-28.9, u1, -14.0, v0), (-32.9, u1, -26.89, -14.0), (u1, 32.18, -26.89, EV0)):
+        m.poly([(r[0], r[2], z), (r[1], r[2], z), (r[1], r[3], z), (r[0], r[3], z)], "roof", (0, 0, 1))
     for wf in (WF((NE, NP), (NW, NP)), WF((NW, NP), (NW, GV0))):         # low upstand above the slab edges
         quad(m, wf, 0, wf.L, 15.4, z, "white", 0.0)
     quad(m, WF((SU0, SP), (SU1, SP)), 0, SU1 - SU0, 15.0, z, "white")

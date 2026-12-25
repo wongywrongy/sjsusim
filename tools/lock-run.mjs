@@ -20,7 +20,7 @@ if (!name || sep !== '--' || cmd.length === 0) {
   process.exit(2);
 }
 const slots = Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 3 : slotText ?? 1));
-const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 3 : 2)) * 2 ** 30 : 0;
+const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 4.5 : 2)) * 2 ** 30 : 0;
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
 const base = join(tmpdir(), `sjsu-campus-${name}`);
 const queue = `${base}.queue`;
@@ -51,7 +51,7 @@ function take() {
   if (minFree) {
     const running = lockDirs.map(owner).filter((o) => o && alive(o.pid));
     if (running.length > 0 && freemem() < minFree) return null;
-    if (running.some((o) => Date.now() - Date.parse(o.since) < 5000)) return null; // let the last one show its RAM use
+    if (running.some((o) => Date.now() - Date.parse(o.since) < (name === 'gpu' ? 20_000 : 5000))) return null; // let the last one show its RAM use
   }
   for (const dir of lockDirs) {
     try {

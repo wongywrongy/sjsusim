@@ -115,27 +115,6 @@
    "slope": [-15.5, -32, -0.104, 58.5, -32, 0.123],
    "feel": "stone"
   },
-  {
-   "id": "s.porch",
-   "ring": [
-    [-38.5, -33.8],
-    [-23.68, -33.8],
-    [-23.68, -28.95],
-    [-23.68, -25.49],
-    [-26.11, -25.49],
-    [-26.11, -23.06],
-    [-28.54, -23.06],
-    [-28.54, -20.63],
-    [-30.97, -20.63],
-    [-30.97, -18.2],
-    [-33.4, -18.2],
-    [-33.4, -15.77],
-    [-36.61, -15.77],
-    [-38.5, -15.9]
-   ],
-   "h": 6.25,
-   "feel": "stone"
-  },
   {"id": "s.hall", "ring": [[-20.55, -15.15], [-20.55, -24.5], [-9.4, -24.5], [-9.4, -17], [-13, -15.15]], "h": 0.05, "feel": "stone"},
   {
    "id": "n.stair.w",
@@ -206,27 +185,6 @@
    "id": "n.under",
    "ring": [[-19.2, 30.6], [60.5, 30.6], [60.5, 38.2], [-19.2, 38.2]],
    "slope": [-15.5, 33.7, -0.166, 58.5, 33.7, 0.03],
-   "feel": "stone"
-  },
-  {
-   "id": "n.porch",
-   "ring": [
-    [-38.5, 17.6],
-    [-36.61, 17.47],
-    [-33.4, 17.47],
-    [-33.4, 19.9],
-    [-30.97, 19.9],
-    [-30.97, 22.33],
-    [-28.54, 22.33],
-    [-28.54, 24.76],
-    [-26.11, 24.76],
-    [-26.11, 27.19],
-    [-23.68, 27.19],
-    [-23.68, 30.65],
-    [-23.68, 35.5],
-    [-38.5, 35.5]
-   ],
-   "h": 6.25,
    "feel": "stone"
   },
   {"id": "n.hall", "ring": [[-13, 16.85], [-9.4, 18.7], [-9.4, 26.2], [-20.55, 26.2], [-20.55, 16.85]], "h": 0.05, "feel": "stone"},
@@ -1102,7 +1060,9 @@
   [-33.4, 17.72, -33.4, 19.65, 8.35, 11],
   [-33.4, 17.47, -35.83, 17.47, -1.1, 18.7],
   [-35.83, 17.47, -36.61, 17.47, -1.1, 18.7],
-  [-36.61, 17.47, -36.61, -15.77, -1.1, 18.7],
+  [-36.61, -15.77, -36.61, 11.3, -1.1, 18.7],
+  [-36.61, 11.3, -36.61, 16.9, 3, 18.7],
+  [-36.61, 16.9, -36.61, 17.47, -1.1, 18.7],
   [-36.61, -15.77, -35.83, -15.77, -1.1, 18.7],
   [-35.83, -15.77, -33.4, -15.77, -1.1, 18.7],
   [-33.4, -18.2, -33.4, -17.95, -1.1, 11],
@@ -1712,7 +1672,7 @@
    "name": "Arena floor",
    "level": "ground",
    "use": "arena",
-   "ring": [[-5.62, -4.4], [-3.4, -5.8], [0.4, -9.3], [0.7, -10.98], [15.4, -10.98], [15.4, 0.85], [-5.62, 0.85]],
+   "ring": [[-5.62, -7.85], [-3.4, -5.8], [0.4, -9.3], [-1.5, -10.98], [15.4, -10.98], [15.4, 0.85], [-5.62, 0.85]],
    "lo": 0.05,
    "hi": 18.2,
    "zone": "bowl_w"
@@ -2036,7 +1996,7 @@
    "name": "Arena floor",
    "level": "ground",
    "use": "arena",
-   "ring": [[-5.62, 0.85], [15.4, 0.85], [15.4, 12.68], [0.7, 12.68], [0.4, 11], [-3.4, 7.5], [-5.62, 6.1]],
+   "ring": [[-5.62, 0.85], [15.4, 0.85], [15.4, 12.68], [-1.5, 12.68], [0.4, 11], [-3.4, 7.5], [-5.62, 9.55]],
    "lo": 0.05,
    "hi": 18.2,
    "zone": "bowl_w"
@@ -2231,36 +2191,48 @@
    "id": "bowl_w",
    "path": "models/interiors/event_center/bowl_w.glb",
    "sees": ["bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_se", "conc_ne", "lower"],
-   "first": true
+   "first": true,
+   "bytes": 239784
   },
   {
    "id": "bowl_e",
    "path": "models/interiors/event_center/bowl_e.glb",
-   "sees": ["bowl_e", "bowl_w", "conc_sw", "conc_nw", "conc_se", "conc_ne", "lower"]
+   "sees": ["bowl_e", "bowl_w", "conc_sw", "conc_nw", "conc_se", "conc_ne", "lower"],
+   "bytes": 283548
   },
   {
    "id": "conc_sw",
    "path": "models/interiors/event_center/conc_sw.glb",
    "sees": ["conc_sw", "bowl_w", "bowl_e", "conc_nw", "conc_se", "conc_ne", "lower"],
-   "first": true
+   "first": true,
+   "bytes": 59472
   },
   {
    "id": "conc_nw",
    "path": "models/interiors/event_center/conc_nw.glb",
    "sees": ["conc_nw", "bowl_w", "bowl_e", "conc_sw", "conc_se", "conc_ne", "lower"],
-   "first": true
+   "first": true,
+   "bytes": 59520
   },
   {
    "id": "conc_se",
    "path": "models/interiors/event_center/conc_se.glb",
-   "sees": ["conc_se", "bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_ne", "lower"]
+   "sees": ["conc_se", "bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_ne", "lower"],
+   "bytes": 31636
   },
   {
    "id": "conc_ne",
    "path": "models/interiors/event_center/conc_ne.glb",
-   "sees": ["conc_ne", "bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_se", "lower"]
+   "sees": ["conc_ne", "bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_se", "lower"],
+   "bytes": 33164
   },
-  {"id": "lower", "path": "models/interiors/event_center/lower.glb", "sees": ["lower", "bowl_w", "bowl_e", "conc_ne", "conc_se"], "first": true}
+  {
+   "id": "lower",
+   "path": "models/interiors/event_center/lower.glb",
+   "sees": ["lower", "bowl_w", "bowl_e", "conc_ne", "conc_se"],
+   "first": true,
+   "bytes": 42320
+  }
  ],
  "lights": [
   {"kind": "panel", "p": [-29.6, -15.2, 9.27], "lm": 3300, "k": 3500},
@@ -6710,7 +6682,7 @@
    [43.8, 5.9, 9.93, 270],
    [44.2, 8.9, 9.93, 270]
   ],
-  "ec_table": [[-26.8, -18.3, 6.25, 45], [-21.8, -23.2, 6.25, 45], [-26.8, 20, 6.25, 315], [-21.8, 24.9, 6.25, 315], [-41.7, 8.6, 0.17, 180]],
+  "ec_table": [[-26.8, -18.3, 6.25, 45], [-21.8, -23.2, 6.25, 45], [-26.8, 20, 6.25, 315], [-21.8, 24.9, 6.25, 315], [-42.4, 8.6, 0.17, 180]],
   "exit_sign": [
    [-22.317, -3.6, 8.87, 0],
    [-22.317, -11.025, 8.87, 0],

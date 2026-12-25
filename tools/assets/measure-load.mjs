@@ -8,8 +8,8 @@
 //   --no-build    measure the build that is in .tmp/perf/dist already
 //   --with X      more of the page's own options: --with "without=trees,backdrop"
 //
-// Graphics: the AMD integrated GPU of this PC, a stand-in, not a MacBook Air. It is under the lock "igpu".
-// Not covered: the CPU slowdown is Chrome's and holds for the main thread only; workers, picture decoding and the
+// What counts here is the network and the main thread. Graphics run on the RTX 4090, much faster than a laptop, so a
+// laptop needs longer than this. Not covered either: the CPU slowdown is Chrome's and holds for the main thread only; workers, picture decoding and the
 // graphics driver run at full speed. The server speaks HTTP/1.1 (six requests at a time) and compresses text with gzip.
 // Exit code 1: over a limit, slower than 10 s, or an error in the console.
 import { spawnSync } from 'node:child_process';
@@ -43,7 +43,7 @@ if (!existsSync(join(dist, 'index.html'))) {
   console.error('[load] there is no build in .tmp/perf/dist: run without --no-build');
   process.exit(2);
 }
-await underLock(fileURLToPath(import.meta.url), GPUS.amd.lock);
+await underLock(fileURLToPath(import.meta.url), GPUS[4090].lock);
 
 const SHARES = [
   [/^data\/tiles\//, 'buildings'], [/^(models|data)\/(landmarks|interiors)\//, 'landmarks'], [/^textures\/nature\/ground\//, 'ground'], [/^(textures|models|data)\/nature\//, 'nature'],
@@ -55,7 +55,7 @@ const mb = (v) => (v / 1e6).toFixed(2);
 
 const line = { mbps, latency };
 const server = await slowServer(dist, line);
-const browser = await openChrome('amd');
+const browser = await openChrome('4090');
 const hard = setTimeout(() => {
   console.error('[load] FAILED: took too long; closing the browser');
   void browser.close().finally(() => process.exit(124));
@@ -110,7 +110,7 @@ try {
   const limit = limits.beforeWalkMB[quality];
   const share = limits.beforeWalkMB.share[quality];
   console.log(`\nLoading the production build, ${quality}, ${width} x ${height}`);
-  console.log(`  graphics  ${GPUS.amd.label}  [${r.renderer}]`);
+  console.log(`  graphics  ${GPUS[4090].label}  [${r.renderer}]`);
   console.log(`  network   ${mbps} Mbps for everything together, ${latency} ms before each answer; busiest second ${r.line.toFixed(1)} Mbps`);
   console.log(`  CPU       main thread slowed ${cpu}x\n`);
   console.log(`  first picture (loading screen)  ${s(r.t.paint)} s`);
@@ -129,7 +129,7 @@ try {
   if (r.walk.sum / 1e6 > limit) failed = !!console.error(`[load] over the limit: ${mb(r.walk.sum)} MB before walking, ${limit} MB allowed`) || true;
   if (r.line > mbps * 1.05) failed = !!console.error('[load] the line was faster than it should be, so these times are too good') || true;
 
-  const report = { quality, size: `${width}x${height}`, mbps, latency, cpu, gpu: GPUS.amd.label, renderer: r.renderer, paintMs: r.t.paint, walkMs: r.t.walk, settledMs: r.t.settled, own: r.t.own, beforeWalkMB: r.walk.sum / 1e6, settledMB: r.settled.sum / 1e6, shares: Object.fromEntries(Object.entries(r.walk.by).map(([k, v]) => [k, v / 1e6])), slots: r.t.slots, runs: runs.map((x) => x.t.walk) };
+  const report = { quality, size: `${width}x${height}`, mbps, latency, cpu, gpu: GPUS[4090].label, renderer: r.renderer, paintMs: r.t.paint, walkMs: r.t.walk, settledMs: r.t.settled, own: r.t.own, beforeWalkMB: r.walk.sum / 1e6, settledMB: r.settled.sum / 1e6, shares: Object.fromEntries(Object.entries(r.walk.by).map(([k, v]) => [k, v / 1e6])), slots: r.t.slots, runs: runs.map((x) => x.t.walk) };
 
   if (o.tour) {
     line.mbps = 0;

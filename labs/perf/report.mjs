@@ -1,4 +1,4 @@
-/** A run report as text. Shared by run.mjs and tools/assets/measure-amd.mjs. */
+/** A run report as text. No frame rate: it would be the RTX 4090's. */
 const n = (v) => v.toLocaleString('en-US');
 
 export function printReport(r) {
@@ -8,7 +8,6 @@ export function printReport(r) {
   console.log(`  network   ${r.setup.network}`);
   console.log(`  CPU       ${r.setup.cpu}`);
   console.log(`\n  ${''.padEnd(34)}${['median', 'p95', 'p99', 'longest'].map((h) => h.padStart(11)).join('')}`);
-  row('frame to frame', r.interval, 'ms');
   row('main thread per frame', r.main, 'ms');
   row('  of that, streaming', r.streaming, 'ms');
   row('draw calls, all passes', r.calls);

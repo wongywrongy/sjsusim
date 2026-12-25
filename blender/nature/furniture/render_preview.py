@@ -31,7 +31,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 MODEL_DIR = os.path.join(ROOT, "public", "models", "nature", "furniture")
 OUT_DIR = os.path.join(ROOT, ".tmp", "nature", "furniture")
 
-GPU_NAME = "NVIDIA GeForce RTX 4090"
+GPU_NAME = os.environ.get("SJSU_GPU_NAME") or "NVIDIA GeForce RTX 4090"
 SAMPLES = 48
 SUN_ELEVATION = math.radians(42.0)
 SUN_AZIMUTH = math.radians(-55.0)     # from the front (-Y) towards -X: light comes from the front left

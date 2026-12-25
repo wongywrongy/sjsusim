@@ -10,22 +10,24 @@ WHITE = ("paint", "#eef0ef")
 WARM = ("paint", "#e3e1da")
 CEILING = ("gypsum", "#f1f2f0")
 TRAY = ("gypsum", "#e4e6e4")
-STONE = ("terrazzo", "#d6d3ca")
-STONE2 = ("terrazzo", "#cac7bd")
+STONE = ("terrazzo", "#c4beb3")
+STONE2 = ("terrazzo", "#b8b2a7")
 JOINT = ("rubber", "#8f8d86")
-RUB = ("rubber", "#55585a")
-RUB2 = ("rubber", "#6b6f71")
-RUB3 = ("rubber", "#44484b")
+RUB = ("rubber", "#b0aa9f")                                          # pale fields with grey triangles [P 24, 32]
+RUB2 = ("rubber", "#96928b")
+RUB3 = ("rubber", "#75736f")
 BLACKRUB = ("rubber", "#26282a")
-TRACK = ("rubber", "#2f73ad")
+TRACK = ("rubber", "#2a5a93")
 LINE = ("satin", "#f3f4f2")
-MAPLE = ("plank", "#efd2a4")
-WOOD = ("oak", "#e2b580")
-PLY = ("oak", "#e9cfa2")
-TAUPE = ("rubber", "#a89f90")
-TURQ = ("satin", "#35a9b5")
-TURQ2 = ("satin", "#6cc3c9")
-TURQ3 = ("satin", "#1f7f92")
+MAPLE = ("laminate", "#d8bd8f")
+MAPLES = [("laminate", c) for c in ("#dcc296", "#d3b685", "#dfc69c", "#cfb17f")]
+WOOD = ("laminate", "#cda878")
+WOODS = [("laminate", c) for c in ("#d2ae80", "#c7a16f", "#d6b488", "#c19a68")]
+PLY = ("laminate", "#d3b78b")
+TAUPE = ("rubber", "#91897d")
+TURQ = ("satin", "#4aaec4")
+TURQ2 = ("satin", "#86c7d3")
+TURQ3 = ("satin", "#2a8cab")
 YELLOW = ("satin", "#f2b41b")
 NAVY = ("satin", "#1d2f5e")
 GOLD = ("satin", "#e6a81e")
@@ -136,6 +138,23 @@ def patches(m, ring, h, surfs, size=3.2, holes=(), seed=3):
                     m.flat(t, h + 0.004, surfs[1 + rng.randrange(len(surfs) - 1)])
             v += size
         u += size
+
+
+def boards(m, ring, h, base, tones, w=0.45, L=3.8, share=0.72, seed=7):
+    """A pale wood floor [P 35, 38]: groups of boards along u in close tones. The kit's wood pictures are too red for it."""
+    m.flat(ring, h, base)
+    import random
+    rng = random.Random(seed)
+    u0, u1 = min(p[0] for p in ring), max(p[0] for p in ring)
+    v0, v1 = min(p[1] for p in ring), max(p[1] for p in ring)
+    for j in range(int((v1 - v0) / w)):
+        v = v0 + j * w
+        u = u0 + 0.01 - L * rng.random()
+        while u < u1:
+            a, b = max(u, u0 + 0.01), min(u + L, u1 - 0.01)
+            if b - a > 0.2 and rng.random() < share and all(inside(ring, p) for p in ((a, v + 0.02), (b, v + 0.02), (b, v + w - 0.02), (a, v + w - 0.02), ((a + b) / 2, v + w / 2))):
+                m.flat([(a, v), (b, v), (b, v + w), (a, v + w)], h + 0.003, tones[rng.randrange(len(tones))])
+            u += L
 
 
 def mid(a, b):
@@ -286,7 +305,7 @@ def cove(B, u0, v0, u1, v1, h, depth=0.35, lm=700, k=3000, surf=TRAY):
         B.light("strip", (a[0], a[1] + s, h - 0.02), lm * math.dist(a, b), k, (b[0], b[1] + s, h - 0.02))
 
 
-def bay(B, u, v, h, lm=22000, k=4500, size=(1.2, 0.5), glow="lamp"):
+def bay(B, u, v, h, lm=22000, k=4500, size=(1.2, 0.5), glow="lamp", up=0.0):
     """A flat LED high-bay lamp under a high roof."""
     m = B.m
     a, b = size[0] / 2, size[1] / 2
@@ -294,6 +313,8 @@ def bay(B, u, v, h, lm=22000, k=4500, size=(1.2, 0.5), glow="lamp"):
     m.flat(rect(u - a + 0.04, v - b + 0.04, u + a - 0.04, v + b - 0.04), h - 0.002, glow, up=False)
     m.flat(rect(u - a, v - b, u + a, v + b), h, TRUSS, up=False)
     B.light("panel", (u, v, h - 0.08), lm, k)
+    if up:                                                          # what the pale floor throws back at the roof, and the trusses' own uplight [P 35]
+        B.light("up", (u, v, h + 0.14), lm * up, k)
 
 
 def truss(m, a, b, lo, hi, n=8, w=0.10, surf=TRUSS):

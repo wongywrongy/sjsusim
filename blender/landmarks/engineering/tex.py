@@ -24,19 +24,19 @@ PAL = {
     "dark":      ("#17191a", 0.85, 0.0),
     "door":      ("#6d7170", 0.50, 0.1),
     "doorw":     ("#d9d6cc", 0.50, 0.0),
-    "blind":     ("#a9ada6", 0.30, 0.0),    # roller blinds behind glass
+    "blind":     ("#979b95", 0.30, 0.0),    # roller blinds behind glass
     "curtain":   ("#568a83", 0.20, 0.0),    # drawn curtains behind the green glass
     "spandrel":  ("#6a8a8c", 0.16, 0.20),   # solid glazing rows
     "letter":    ("#a5a8a8", 0.35, 0.4),
     "letterw":   ("#e9e7e1", 0.50, 0.0),
     "lamp":      ("#f3ead2", 0.40, 0.0),
     # stand-ins for the textured surfaces in the far model
-    "tile":      ("#b3a598", 0.60, 0.0),
-    "tilelt":    ("#c5b8aa", 0.60, 0.0),
-    "brick":     ("#8a4c3e", 0.88, 0.0),
+    "tile":      ("#a99d93", 0.60, 0.0),
+    "tilelt":    ("#c0b4a9", 0.60, 0.0),
+    "brick":     ("#884636", 0.88, 0.0),
     "cream":     ("#d2c9b9", 0.90, 0.0),
     "taupe":     ("#847b6c", 0.90, 0.0),
-    "maroon":    ("#4e2730", 0.90, 0.0),
+    "maroon":    ("#47232c", 0.90, 0.0),
     "roof":      ("#a5a29a", 0.95, 0.0),
     "glass":     ("#1d2a30", 0.08, 0.85),
     "teal":      ("#4f7573", 0.07, 0.72),
@@ -59,6 +59,8 @@ def _tile(size=1024):
     """Glazed 0.2 m wall tiles with pale grout; a wider pale joint every 2.2 m up and every 4.4 m along (joint at z = 1.3 + 2.2 k)."""
     ts = T.tiles(size, 22, 22, tile=(0.191, 0.191), joint=0.009, colors=("#c6b9af", "#c4b7ad", "#c8bbb1"), grout="#e4ddd3",
                  seed=41, bevel=0.003, relief=0.0016, roughness=0.42, tone=0.008, speckle=0.12)
+    k = int(round(0.1 / TILE_M * size))                         # half a tile, so that the wide joints fall on a course
+    ts.base, ts.height, ts.rough = (np.roll(a, k, axis=0) for a in (ts.base, ts.height, ts.rough))
     U, V = T.grid(size)
     x, z = U * TILE_M, V * TILE_M
     px = TILE_M / size
@@ -68,7 +70,7 @@ def _tile(size=1024):
 
     zz = np.abs((z - 1.3 + 1.1) % 2.2 - 1.1)
     xx = np.minimum(x, TILE_M - x)
-    m = np.maximum(line(zz, 0.038), line(xx, 0.030))
+    m = np.maximum(line(zz, 0.045), line(xx, 0.034))
     base = ts.base * (1.0 - m[..., None]) + np.array(T.rgb("#ebe4da")) * m[..., None]
     shade = np.exp(-np.abs(zz - 0.03) / 0.014) * 0.16 * (1.0 - m)
     base *= 1.0 - shade[..., None]
@@ -94,7 +96,7 @@ def make(folder, keep=False):
     p = lambda *a: os.path.join(folder, "_".join(a) + ".png")  # noqa: E731
     if not keep or not os.path.exists(p("palette", "base")):
         T.save_set(_tile(), folder, "tile")
-        T.save_set(T.brick(1024, 10, 30, brick=(0.292, 0.066), joint=0.012, colors=("#99523f", "#8c4838", "#a35c47", "#80402f", "#9a5a48"), mortar="#c3b6a6",
+        T.save_set(T.brick(1024, 10, 30, brick=(0.292, 0.066), joint=0.012, colors=("#87402f", "#7b3829", "#924936", "#6d3125", "#8b4836"), mortar="#d3c6b4",
                            seed=42, tone=0.07), folder, "brick")
         T.save_set(T.stucco(512, 3.0, "#ffffff", 43, grain=1.0, dash=0.25, mottle=0.035, relief=0.0014), folder, "stucco")
         T.save_set(T.gravel(512, 4.0, "#aaa79f", 44, stone=0.03, tone=0.10), folder, "roof", normal=False)
@@ -115,8 +117,8 @@ def materials(files, far=False):
     if far:
         return out
     s = files["stucco"]
-    out["tile"] = mats.pbr("eng_tile", base=files["tile"]["base"], normal=files["tile"]["normal"], tint="#e6e2df", roughness=0.50)
-    out["tilelt"] = mats.pbr("eng_tile_light", base=files["tile"]["base"], normal=files["tile"]["normal"], roughness=0.55)
+    out["tile"] = mats.pbr("eng_tile", base=files["tile"]["base"], normal=files["tile"]["normal"], tint="#d8d2ce", roughness=0.50, normal_strength=0.6)
+    out["tilelt"] = mats.pbr("eng_tile_light", base=files["tile"]["base"], normal=files["tile"]["normal"], tint="#f3f0ed", roughness=0.55, normal_strength=0.6)
     out["brick"] = mats.pbr("eng_brick", base=files["brick"]["base"], normal=files["brick"]["normal"], roughness=0.9)
     for k in ("cream", "taupe", "maroon"):
         out[k] = mats.pbr("eng_" + k, base=s["base"], normal=s["normal"], tint=PAL[k][0], roughness=0.9)

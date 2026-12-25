@@ -36,8 +36,10 @@ say(`places for people nobody can reach (of ${spots.length})`, spots.flatMap((s)
   return e.near({ u, v, y: s.y }, 1.1) < 0 ? [`${s.id}(${u.toFixed(1)},${v.toFixed(1)},${s.y.toFixed(1)})`] : [];
 }));
 say('places for people outside every room', spots.filter((s) => !s.room).map((s) => `${s.id}(${F.grid(s.x, s.z).map((n) => n.toFixed(1)).join()})`));
-say('holes in floors', e.drops.filter((d) => d.y - d.to > 0.6).map((d) => `(${d.u.toFixed(1)},${d.v.toFixed(1)}) ${d.y.toFixed(2)}->${d.to.toFixed(2)}`));
 const out = space.data.outline as P[];
+const pool = e.drops.filter((d) => d.y - d.to > 0.6 && !inRing(out, d.u, d.v) && d.y < 0.2);
+if (pool.length) console.log(`note ${pool.length} steps down outdoors at the pool deck's edge: the game does not load data/structures.json yet`);
+say('holes in floors', e.drops.filter((d) => d.y - d.to > 0.6 && !pool.includes(d)).map((d) => `(${d.u.toFixed(1)},${d.v.toFixed(1)}) ${d.y.toFixed(2)}->${d.to.toFixed(2)}`));
 // inside the walls, but reached only through one: nobody may stand between the storeys or on a roof
 const HEIGHTS = [G, S];
 say('odd heights inside', e.nodes.filter((n) => inRing(out, n.u, n.v) && !HEIGHTS.some((h) => Math.abs(n.y - h) < 0.05) && !(n.u > -25.5 && n.u < -13 && n.v > 14 && n.v < 21) && !(n.u > -1.7 && n.u < 2 && n.v > 4.7 && n.v < 29.4)).map((n) => `(${n.u.toFixed(1)},${n.v.toFixed(1)}) ${n.y.toFixed(2)}`));

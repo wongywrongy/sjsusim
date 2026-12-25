@@ -109,7 +109,10 @@ class Remote {
     this.closed = false;
     this.errors = '';
     this.child.on('error', (e) => { this.errors += e.message; this.end(); });
-    this.child.on('close', () => this.end());
+    this.drained = [];
+    const flow = () => { for (const f of this.drained.splice(0)) f(); };
+    this.child.stdin.on('drain', flow);
+    this.child.on('close', () => { this.end(); flow(); });
     this.child.stdin.on('error', () => {});
     this.child.stderr.on('data', (d) => { this.errors = (this.errors + d).slice(-2000); });
     let parts = [], have = 0, head = null;
@@ -144,7 +147,7 @@ class Remote {
     const len = Buffer.alloc(4);
     len.writeUInt32BE(head.length);
     const ok = this.child.stdin.write(body ? Buffer.concat([len, head, body]) : Buffer.concat([len, head]));
-    return ok ? Promise.resolve() : new Promise((r) => { this.child.stdin.once('drain', r); this.child.once('close', r); });
+    return ok ? Promise.resolve() : new Promise((r) => { this.drained.push(r); });
   }
   /** The next message, or null when the connection is gone (or after `ms`). */
   async next(ms) {
@@ -196,7 +199,7 @@ async function runThere(r, job) {
     return (key ?? '') + (isAbsolute(val) ? `/proc/self/cwd/${rel}` : slash);
   };
   const args = ['--background', '--factory-startup', ...blend.map((b) => `/proc/self/cwd/${inRepo(b)}`), '--python-exit-code', '1',
-    '--python', '/proc/self/cwd/../prelude.py', '--python', `/proc/self/cwd/${script}`, ...rest.map(map)];
+    '--python', '@prelude', '--python', `/proc/self/cwd/${script}`, ...rest.map(map)];
   const list = inputs(script, [...files, ...blend.map(inRepo)]).map(entry);
   const sent = new Map(list.map(([p, sha]) => [p, sha]));
   const bySha = new Map(list.map(([p, sha]) => [sha, p]));

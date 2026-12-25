@@ -152,7 +152,7 @@ def curtain(m, wf, s0, s1, z0, z1, nx, kinds, heavy=3, out=0.0, depth=0.10, glas
         bar_h(m, wf, s0, s1, min(max(z, z0 + w / 2), z1 - w / 2), w, g, out - 0.006, frame)
 
 
-def window62(m, wf, s0, s1, z0, z1, out, n=4, blinds=0.55, frame="sash"):
+def window62(m, wf, s0, s1, z0, z1, out, n=4, blinds=0.42, frame="sash"):
     """Steel windows of 1962: n lights with a low sash at the bottom and a narrow one at the top, some with blinds down."""
     g = out - 0.075
     quad(m, wf, s0, s1, z0, z1, "glass", g)

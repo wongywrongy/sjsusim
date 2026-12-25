@@ -10,7 +10,7 @@
 Two modes (`mode=`):
     "cpu"   Cycles on the CPU, 960x540, 24 samples, OpenImageDenoise. For shape checks. Start the script with
             `node tools/blender.mjs script.py` (it waits for a free CPU slot).
-    "gpu"   Cycles on the OptiX device "NVIDIA GeForce RTX 4090" only, 1600x900, 96 samples, denoised. For final
+    "gpu"   Cycles on the OptiX device "NVIDIA GeForce RTX 4090" only (or the one named by SJSU_GPU_NAME), 1600x900, 96 samples, denoised. For final
             looks. The script MUST be started with `node tools/blender.mjs --gpu script.py` (the GPU lock);
             gpu.enable_optix() refuses to run without it and prints which device renders.
 

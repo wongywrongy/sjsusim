@@ -33,6 +33,7 @@ TU0, TU1, TV0, TV1 = -10.28, -4.3, 29.36, 34.65         # tower
 NDOOR = 2.6                                             # round-headed door in the north end (centre of the end wall)
 EDOOR = 26.84                                           # palm walk door
 LAND = 0.05                                             # its landing, above baseY
+PORCH = 0.12                                            # floor of the deep arch at the foot of the tower
 ROOFTEX = (1.92, 1.98)
 
 
@@ -290,7 +291,7 @@ def balcony(m, wf, c, z):
 def tower(m):
     west = WF((TU0, TV1), (TU0, TV0))
     c = west.L / 2
-    door = Op(c, 2.5, LOW + 0.9, 3.75, "arch", fill="none", depth=1.1)
+    door = Op(c, 2.5, PORCH, 3.75, "arch", fill="none", depth=1.1)
     win = Op(c, 1.5, 5.75, 6.95, depth=0.17, bars=(3, 1), frame=0.07)
     # door and window share the wall's centre line, so the wall is cut in two at z = 5
     m.wall(west, LOW, 5.0, "stucco", [door], name="tower_low")
@@ -299,7 +300,7 @@ def tower(m):
     back = -1.1 if m.lod == 0 else 0.02
     seg = m.arc_seg
     spring = 3.75 - 1.25
-    loop = [(c - 1.25, 0.0), (c + 1.25, 0.0)] + [(c + 1.25 * math.cos(math.pi * k / seg), spring + 1.25 * math.sin(math.pi * k / seg)) for k in range(seg + 1)]
+    loop = [(c - 1.25, PORCH), (c + 1.25, PORCH)] + [(c + 1.25 * math.cos(math.pi * k / seg), spring + 1.25 * math.sin(math.pi * k / seg)) for k in range(seg + 1)]
     m.poly([west.P(s, z, back) for s, z in loop], "frame", west.n3())
     if m.lod == 0:
         for i in (-1, 1):                               # two glazed leaves and a fan light
@@ -312,7 +313,7 @@ def tower(m):
         m.poly([west.P(s, z, back + 0.02) for s, z in fan], "glass", west.n3())
         for s in (-0.55, 0.0, 0.55):
             m.wbox(west, c + s - 0.02, c + s + 0.02, back + 0.01, back + 0.04, 2.5, 2.5 + math.sqrt(1.21 - s * s), "frame", skip="KTB")
-        m.wbox(west, c - 1.24, c + 1.24, -1.12, 0.12, LOW + 0.5, 0.0, "stucco", skip="KB")
+        m.wbox(west, c - 1.24, c + 1.24, 0.0, 0.12, LOW + 0.5, PORCH, "stucco", skip="KB")
         pic(m, west, c - 0.32, c + 0.32, 9.45, 10.3, 0.03, "panel")
     south = WF((TU0, TV0), (TU1, TV0))
     small = Op(2.2, 0.75, 5.6, 6.7, depth=0.17, bars=(1, 1), frame=0.07)
@@ -434,7 +435,7 @@ def hall(m):
     ops = [sash(s + d, 1.45, 4.25, 0.66, (1, 4)) for s in (2.6, 6.9, 11.2) for d in (-0.55, 0.55)]
     m.wall(north, LOW, 5.7, "stucco", ops, name="hall_north")
     sills(m, north, ops)
-    south = WF((HU, HV), (TU0, HV))
+    south = WF((HU, HV), (TU0 + 0.2, HV))
     ops = [sash(s + d, 1.45, 4.25, 0.66, (1, 4)) for s in (2.8, 7.2) for d in (-0.55, 0.55)]
     m.wall(south, LOW, 5.7, "stucco", ops, name="hall_south")
     sills(m, south, ops)
@@ -532,7 +533,7 @@ GROUND_E = -0.24
 
 def landing(m):
     u0, u1, vr, v0, v1 = RAMP
-    m.box(u0 - 0.95, u1, v0, v1, LOW, LAND, "stucco", skip="WB")
+    m.box(u0, u1, v0, v1, LOW, LAND, "stucco", skip="WB")
     q = [(u0, vr, GROUND_E - 0.02), (u1, vr, GROUND_E - 0.02), (u1, v0, LAND), (u0, v0, LAND)]
     m.poly(q, "stucco", (0, 0, 1))
     m.poly([(u1, vr, LOW), (u1, v0, LOW), q[2], q[1]], "stucco", (1, 0, 0))
@@ -562,6 +563,30 @@ def build(lod):
 
 def world(u, v):
     return footprint.building(OSM)["frame"].grid_to_game(u, v)
+
+
+def notch(ring, at, n, width, depth):
+    """Cut a doorway recess into a collision outline. at, n: middle of the opening and outward direction, grid."""
+    (cx, cz), (nx, nz), (ox, oz) = world(*at), world(*n), world(0, 0)
+    d = (nx - ox, nz - oz)
+    def bend(i):                                        # distance of a point from the line through its neighbours
+        (ax, az), (px, pz), (bx, bz) = ring[i - 1], ring[i], ring[(i + 1) % len(ring)]
+        return abs((bx - ax) * (pz - az) - (bz - az) * (px - ax)) / math.hypot(bx - ax, bz - az)
+
+    ring = [p for i, p in enumerate(ring) if bend(i) > 0.05]
+    out = []
+    for i, p in enumerate(ring):
+        q = ring[(i + 1) % len(ring)]
+        out.append(p)
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        ex, ez = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+        s, off = (cx - p[0]) * ex + (cz - p[1]) * ez, (cx - p[0]) * ez - (cz - p[1]) * ex
+        if abs(off) < 0.2 and width / 2 < s < L - width / 2:
+            for k, deep in ((-1, 0), (-1, 1), (1, 1), (1, 0)):
+                w = k * width / 2
+                out.append([round(p[0] + (s + w) * ex - d[0] * depth * deep, 2), round(p[1] + (s + w) * ez - d[1] * depth * deep, 2)])
+    assert len(out) == len(ring) + 4, "no edge at the door"
+    return out
 
 
 def views():
@@ -597,19 +622,22 @@ def main():
         o.hide_render = True
     scene.save_blend(paths.landmark(NAME, NAME + ".blend"))
     ring = [[round(x, 2), round(z, 2)] for x, z in b["ring"]]
+    tv = (TV0 + TV1) / 2
+    ring = notch(notch(ring, (TU0, tv), (-1, 0), 2.4, 1.0), (U1, EDOOR), (1, 0), 1.9, 0.8)
     kit.write_json(HERE, "override.json", {"w%d" % OSM: kit.override(base, NAME, [ring])})
     u0, u1, vr, v0, v1 = RAMP
     y = lambda h: round(base + h, 2)  # noqa: E731
     (x0, z0), (x1, z1), (p0, q0), (p1, q1), (e0, f0), (e1, f1) = kit.game(fr, [(12.9, vr), (12.9, v0), (u1 - 0.06, vr), (u1 - 0.06, v0), (u1 - 0.06, v0), (u1 - 0.06, v1)])
     kit.write_json(HERE, "structure.json", {"building": "w%d" % OSM, "floors": [
-        {"id": "palm walk landing", "ring": kit.game(fr, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]), "y": y(LAND)},
+        {"id": "tower porch", "ring": kit.game(fr, [(TU0 - 0.12, tv - 1.25), (TU0 + 1.1, tv - 1.25), (TU0 + 1.1, tv + 1.25), (TU0 - 0.12, tv + 1.25)]), "y": y(PORCH)},
+        {"id": "palm walk landing", "ring": kit.game(fr, [(u0 - 0.9, v0), (u1, v0), (u1, v1), (u0 - 0.9, v1)]), "y": y(LAND)},
         {"id": "palm walk ramp", "ring": kit.game(fr, [(u0, vr), (u1, vr), (u1, v0), (u0, v0)]), "slope": [x0, z0, y(GROUND_E), x1, z1, y(LAND)]}],
         "walls": [[p0, q0, p1, q1, y(GROUND_E), y(LAND + 1.0)], [e0, f0, e1, f1, y(LAND), y(LAND + 1.0)]], "blocks": []})
     def door(name, u, v, n, w, z, src):
         a, c = fr.grid_to_blender(*n)
         return {"name": name, "at": kit.game(fr, [(u, v)])[0], "floorY": y(z), "bearingDeg": round(math.degrees(math.atan2(a, c)) % 360, 1), "width": w, "source": src}
 
-    dd = [door("tower, main door", TU0, (TV0 + TV1) / 2, (-1, 0), 2.2, 0.0, "photo"), door("palm walk", U1, EDOOR, (1, 0), 1.8, LAND, "photo"),
+    dd = [door("tower, main door", TU0, (TV0 + TV1) / 2, (-1, 0), 2.2, PORCH, "photo"), door("palm walk", U1, EDOOR, (1, 0), 1.8, LAND, "photo"),
           door("north end", NDOOR, V1, (0, 1), 1.1, -0.1, "photo"), door("south end", 2.84, -45.35, (0, -1), 1.8, 0.15, "2024 map, look estimated"),
           door("lean-to by the west wing", U0 - 1.9, -7.29, (0, 1), 1.0, 0.05, "estimated"), door("lean-to of the south part", -10.67, -32.43, (-1, 0), 1.0, 0.25, "estimated")]
     kit.write_json(HERE, "dims.json", {"budgets": budgets, "doors": dd})

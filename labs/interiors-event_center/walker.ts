@@ -1,62 +1,35 @@
 /**
- * Walks the Event Center without a renderer: the real campus data, the real floors and walls, the terraces and stairs outside
- * from structures.json, no GLB.
+ * Walks the Event Center without a renderer: the real campus data, the real floors and walls, terraces and stairs, no GLB.
  *   openArena  the world with this building in it
  *   Explorer   where a body can get to, starting outdoors (a flood over a grid)
  *   follow     the game's own walk mode along a path the explorer found
  */
 import { existsSync, readFileSync } from 'node:fs';
-import type { Mover, StructuresFile, XZ } from '../../shared/types';
+import type { Mover } from '../../shared/types';
 import { Heightfield } from '../../src/app/heightfield';
 import { buildWorld, checkManifest } from '../../src/app/world';
 import { checkIndex, checkKit } from '../../src/interiors/data';
-import { type Floor, FloorSet } from '../../src/interiors/floors';
 import { Indoors } from '../../src/interiors/indoors';
 import { createWorldQuery } from '../../src/player/query';
 import { type PlayerWorld, walk } from '../../src/player/sim';
 import { PLAYER, type PlayerState, createPlayerState, emptyCommand } from '../../src/player/state';
-import { type FloorSource, playerView } from '../../src/player/storeys';
+import { playerView } from '../../src/player/storeys';
+import { checkStructures } from '../../src/player/structures';
 
 export const ID = 'w25774723';
 const file = (path: string) => new URL(`../../public/${path}`, import.meta.url);
 const json = (path: string): unknown => JSON.parse(readFileSync(file(path), 'utf8'));
 
-/** The outdoor stairs and terraces as one more source of floors, in case the app shell does not add them yet. */
-function terraces(): { floors: FloorSource; walls: [number, number, number, number, number, number][]; blocks: { ring: XZ[]; lo: number; hi: number }[] } | null {
-  if (!existsSync(file('data/structures.json'))) return null;
-  const s = (json('data/structures.json') as StructuresFile).structures.find((b) => b.building === ID);
-  if (!s) return null;
-  const set = new FloorSet();
-  for (const f of s.floors) {
-    const [x0, z0, y0, x1, z1, y1] = f.slope ?? [0, 0, f.y ?? 0, 1, 0, f.y ?? 0];
-    const g = (y1 - y0) / ((x1 - x0) ** 2 + (z1 - z0) ** 2);
-    const floor: Floor = { id: f.id, ring: f.ring, holes: [], x0, z0, h0: y0, gx: (x1 - x0) * g, gz: (z1 - z0) * g, lo: Math.min(y0, y1), hi: Math.max(y0, y1), riser: f.riser ?? 0, feel: 'stone' };
-    set.add(floor);
-  }
-  const at = (x: number, z: number, top: number): number | null => {
-    const h = set.floorAt(x, z, top);
-    return h !== null && h <= top ? h : null;
-  };
-  return { floors: { near: () => true, floorAt: at, riserAt: (x, z, top) => set.riserAt(x, z, top) }, walls: s.walls, blocks: s.blocks };
-}
-
 export async function openArena() {
   const { manifest } = checkManifest(json('data/manifest.json'));
   const bin = readFileSync(file('data/terrain.bin'));
   const terrain = Heightfield.fromFiles(json('data/terrain.json') as never, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
-  const world = buildWorld(manifest, terrain);
+  const { file: structures } = checkStructures(json('data/structures.json'));
+  const world = buildWorld(manifest, terrain, [], structures);
   const index = checkIndex(json('data/interiors/event_center_index.json'));
   const kit = existsSync(file(index.kit)) ? checkKit(json(index.kit)) : null;
   const indoors = new Indoors(index, kit, world.collision as never, world.groundAt, async (path) => json(path));
   world.floors.add(indoors);
-  const out = terraces();
-  if (out) {
-    world.floors.add(out.floors);
-    const g = world.collision.group('terraces');
-    for (const [x0, z0, x1, z1, lo, hi] of out.walls) g.addWall([x0, z0], [x1, z1], { lo, hi });
-    // the first two are the closed building, which the interior replaces
-    out.blocks.slice(2).forEach((b, i) => g.addRing(`terraces:${i}`, b.ring, { lo: b.lo, hi: b.hi }));
-  }
   const space = await indoors.enter(ID, 'walker');
   return { world, indoors, space, index, query: createWorldQuery(world as never) };
 }

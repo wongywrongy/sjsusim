@@ -9,7 +9,7 @@ import os
 
 import bpy
 
-DEVICE_NAME = "NVIDIA GeForce RTX 4090"
+DEVICE_NAME = os.environ.get("SJSU_GPU_NAME") or "NVIDIA GeForce RTX 4090"   # tools/atlas sets it on the second machine
 
 
 def enable_optix(scene=None, name=DEVICE_NAME, require_lock=True):

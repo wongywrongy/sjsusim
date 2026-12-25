@@ -25,10 +25,10 @@ SW_X, SW_Y, SW_N, SW_S = 760, 648, 5, 48
 #            colour     rough  metal
 SWATCHES = {
     "sage": ("#93a69a", 0.55, 0.0), "soffit": ("#4a433b", 0.85, 0.0), "gutter": ("#33302d", 0.55, 0.3), "copper": ("#6e4637", 0.55, 0.3), "door": ("#2e2723", 0.45, 0.2),
-    "glass": ("#33403f", 0.06, 0.90), "blind": ("#c4c5b9", 0.60, 0.0), "brickred": ("#8d4a3a", 0.90, 0.0), "stone": ("#c6b79d", 0.88, 0.0), "stoned": ("#a3937a", 0.90, 0.0),
+    "glass": ("#33403f", 0.06, 0.90), "blind": ("#c4c5b9", 0.60, 0.0), "brickred": ("#7d3d2e", 0.90, 0.0), "stone": ("#c6b79d", 0.88, 0.0), "stoned": ("#a3937a", 0.90, 0.0),
     "rail": ("#1d1c1b", 0.45, 0.5), "iron": ("#7c8a80", 0.60, 0.3), "bronze": ("#41382c", 0.45, 0.8), "lamp": ("#e8d9ae", 0.35, 0.0), "deck": ("#a8a39a", 0.93, 0.0),
-    "dark": ("#121110", 1.0, 0.0), "blue": ("#1f3a5f", 0.45, 0.2), "plaster": ("#b9b0a0", 0.90, 0.0), "paver": ("#93493a", 0.78, 0.0), "paverd": ("#7c3b30", 0.80, 0.0),
-    "terracotta": ("#8a4a37", 0.85, 0.0), "verdigris": ("#4f7a66", 0.75, 0.1), "tiledark": ("#1f3a3c", 0.30, 0.0), "white": ("#e6e1d8", 0.90, 0.0), "unit": ("#a9a9a4", 0.70, 0.1)}
+    "dark": ("#121110", 1.0, 0.0), "blue": ("#1a2f4e", 0.45, 0.2), "plaster": ("#b9b0a0", 0.90, 0.0), "paver": ("#84402f", 0.78, 0.0), "paverd": ("#6d3428", 0.80, 0.0),
+    "terracotta": ("#8a4a37", 0.85, 0.0), "verdigris": ("#4f7a66", 0.75, 0.1), "tiledark": ("#1f3a3c", 0.30, 0.0), "white": ("#dfd9ce", 0.90, 0.0), "unit": ("#a9a9a4", 0.70, 0.1)}
 
 
 def uv(x, y):
@@ -135,7 +135,7 @@ def gable_tiles(seed=63):
     pick = lambda pal: np.array(pal)[(rnd * len(pal)).astype(np.int64) % len(pal)]                    # noqa: E731
     col = i % 6                                     # two teal columns, one gold, two teal, one with orange arches
     base = np.where((col == 2)[:, :, None], pick(gold), np.where((col == 5)[:, :, None], pick(gold), pick(teal)))
-    c.put(tg.cover(face, c.px), base, 0.004, 0.22)
+    c.put(tg.cover(face, c.px), base, 0.004, 0.34)
     flip = np.where((col == 0) | (col == 3), 1.0, -1.0)                       # quarter rounds, mirrored in each pair
     qx, qy = x - flip * t / 2, y + t / 2
     r = np.hypot(qx, qy)
@@ -201,11 +201,11 @@ def make(folder):
     tg.write_png(p("atlas_orm.png"), half(o))
     tg.write_png(p("atlas_base_s.png"), half(b))
     tg.write_png(p("atlas_orm_s.png"), half(o, 4))
-    st = tg.stucco(size=1024, meters=4.6, color="#e6e0d6", seed=71, dash=0.0, grain=0.5, mottle=0.035, relief=0.010, roughness=0.93)
+    st = tg.stucco(size=1024, meters=4.6, color="#ddd6ca", seed=71, dash=0.0, grain=0.5, mottle=0.035, relief=0.010, roughness=0.93)
     tg.save_set(st, folder, "stucco")
     tg.write_png(p("stucco_base_s.png"), half(st.base, 4))
-    tg.save_set(tg.brick(size=(512, 512), across=8, courses=24, colors=("#9a5241", "#8c4838", "#a65c48", "#82402f", "#96503d"), mortar="#a89a86", seed=73, relief=0.005, tone=0.08), folder, "brick")
-    cols = ("#b5573c", "#a84f38", "#c0674a", "#9c4832", "#c37355", "#ab583f")
+    tg.save_set(tg.brick(size=(512, 512), across=8, courses=24, colors=("#84402f", "#783a2b", "#8f4a37", "#6d3326", "#803d2c"), mortar="#94846f", seed=73, relief=0.005, tone=0.08), folder, "brick")
+    cols = ("#a34b33", "#974530", "#ae5940", "#8b3f2b", "#b2654a", "#9a4d37")
     tg.save_set(tg.barrel_tile(size=(512, 512), cols=8, rows=6, profile=0, colors=cols, seed=75, weather=0.12), folder, "tile")
     tg.save_set(tg.barrel_tile(size=(512, 512), cols=8, rows=6, profile=1, colors=cols, seed=75, weather=0.12), folder, "tile_flat")
     tg.save_set(tg.concrete(size=(512, 512), meters=3.0, color="#b0aba0", seed=77, mottle=0.07), folder, "concrete")

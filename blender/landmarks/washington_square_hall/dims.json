@@ -1,0 +1,65 @@
+{
+  "about": "Written by blender/landmarks/washington_square_hall/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. raisedFloors are outdoor steps and landings (also in structure.json, whose blocks replace the solid polygons of override.json once merged): y is one height, or [top, bottom] for steps and ramps.",
+  "id": "w25774768",
+  "frame": {"x": -79.47, "z": 109.5, "uAxisBearingDeg": 59.2, "vAxisBearingDeg": 329.2},
+  "model": {"baseY": 0.31, "note": "model y = world Y - baseY"},
+  "doors": [
+    {
+      "id": "w25774768:1",
+      "name": "main",
+      "x": -98.36,
+      "z": 128.1,
+      "bearingDeg": 239.2,
+      "width": 2.1,
+      "floorY": 1.21,
+      "topY": 3.36,
+      "main": true,
+      "nodes": [],
+      "source": "photo",
+      "note": "behind the arch on 4th Street, 9 steps up; the arch itself is 2.44 m wide at u -28.35"
+    },
+    {
+      "id": "w25774768:2",
+      "name": "court",
+      "x": -93.21,
+      "z": 95.94,
+      "bearingDeg": 59.2,
+      "width": 1.9,
+      "floorY": 1.21,
+      "topY": 3.36,
+      "main": false,
+      "nodes": [],
+      "source": "2024 campus map",
+      "note": "step-free entrance; door, ramp and floor height guessed"
+    }
+  ],
+  "collisionPolygons": [
+    {"index": 0, "name": "walls", "solidUntilFloorsExist": false},
+    {"index": 1, "name": "planter", "solidUntilFloorsExist": false},
+    {"index": 2, "name": "entrance steps", "solidUntilFloorsExist": true},
+    {"index": 3, "name": "court ramp", "solidUntilFloorsExist": true}
+  ],
+  "raisedFloors": [
+    {"name": "entrance red steps", "y": [1.21, 0.43], "outline": [[-102.936, 128.787], [-101.145, 131.795], [-99.976, 131.099], [-101.767, 128.092]]},
+    {"name": "entrance landing", "y": 0.43, "outline": [[-105.047, 129.346], [-102.642, 133.385], [-100.838, 132.31], [-103.243, 128.272]]},
+    {
+      "name": "entrance grey steps",
+      "y": [0.43, -0.18],
+      "outline": [[-105.923, 129.868], [-103.518, 133.907], [-102.642, 133.385], [-105.047, 129.346]]
+    },
+    {"name": "court ramp", "y": [1.21, 0.41], "outline": [[-86.234, 104.24], [-90.839, 96.507], [-92.291, 97.372], [-87.686, 105.105]]}
+  ],
+  "estimated": [
+    "courtyard side (329, and 59 of the north wing): windows in the rhythm of the front, door and ramp at the spot of the 2024 map",
+    "149 side right of the south wing, gable wall of the south wing: windows",
+    "north part of the 59 end and the upper floor there",
+    "window count left of the entrance (the pepper trees hide most of it)",
+    "back wall and doors inside the entrance arch",
+    "loading ramp in front of the basement openings left out: the ground stays level",
+    "rooftop box (lidar gives plan and height only)"
+  ],
+  "budgets": {
+    "near": {"file": "public/models/landmarks/washington_square_hall.glb", "MB": 1.41, "triangles": 52286, "drawCalls": 5, "textureMemoryMB": 30.7},
+    "far": {"file": "public/models/landmarks/washington_square_hall_lod1.glb", "MB": 0.12, "triangles": 1519, "drawCalls": 3, "textureMemoryMB": 4.7}
+  }
+}

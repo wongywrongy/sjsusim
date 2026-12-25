@@ -2,6 +2,7 @@
  * Morris Dailey Auditorium in the real campus. Everything the game's URL understands works here, plus:
  *   ?at=<place>    start at a named place (views.ts): outside, portal, lobby, hall, balcony, stage, windows, ...
  *   ?time=21       house lights
+ *   ?full          with the game's own systems (streaming, ground, trees, ...) instead of the light stand-ins
  */
 import { DoubleSide, type Mesh, type MeshStandardMaterial } from 'three';
 import type { GameSystem } from '../../shared/types';
@@ -37,7 +38,7 @@ const first: GameSystem = {
   },
 };
 
-const game = await startApp({ systems: standIns(), replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
+const game = await startApp({ ...(q.has('full') ? {} : { systems: standIns() }), replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
 
 /**
  * The sun must stop at the roof and pass the windows. The exterior is a single-sided shell, and three.js draws only the far

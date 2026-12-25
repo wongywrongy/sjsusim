@@ -42,15 +42,19 @@ const stream = createSlot({ id: 'buildings-placeholder', name: 'stream', early: 
 // Streaming draws the hand-made models too. Whenever it does not run here, the shell's own model system comes back.
 const models = createSpareSlot('models', () => (stream.real ? 'stream draws the models' : null), createModelSystem);
 
-// No stand-ins from here on: left out or failed, they are simply not there.
-const trees = createSlot({ id: 'trees', name: 'trees', load: async () => (await import('../nature/trees')).createTreeSystem() });
-const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', load: async () => (await import('../backdrop')).createBackdropSystem() });
+// No stand-ins from here on: left out or failed, they are simply not there. `background`: the player can walk before
+// these have started. Ground, walls and the buildings close by are enough to begin; the rest joins when it is up.
+const trees = createSlot({ id: 'trees', name: 'trees', background: true, load: async () => (await import('../nature/trees')).createTreeSystem() });
+const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', background: true, load: async () => (await import('../backdrop')).createBackdropSystem() });
 
 // Sound. Starting it costs nothing: it fetches its engine and its recordings only after the first click, tap or key,
 // so the campus comes first (src/audio/README.md). `sound.bell()` from the same module is for the ride's `onBell`.
-const audio = createSlot({ id: 'audio', name: 'audio', load: async () => (await import('../audio')).default });
+const audio = createSlot({ id: 'audio', name: 'audio', background: true, load: async () => (await import('../audio')).default });
 
-export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, backdrop, audio];
+// Insides of buildings: floors, walls and doors as data near each door, and what you see behind them.
+const interiors = createSlot({ id: 'interiors', name: 'interiors', background: true, load: async () => (await import('../interiors')).createInteriorSystem() });
+
+export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, backdrop, audio, interiors];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

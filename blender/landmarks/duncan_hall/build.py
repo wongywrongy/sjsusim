@@ -76,8 +76,8 @@ def ribbed(size, meters, lines, light, dark):
 def specs():
     white = T.concrete(1024, 4.0, "#dfddd5", 4, mottle=0.05, pits=0.25)
     panel = T.concrete(1024, (6.0, 4.08), "#d6d3c9", 11, mottle=0.05, pits=0.2, joints=(1.5, 0.68), joint_width=0.012)
-    pave = T.tiles(1024, 10, 20, (0.295, 0.145), 0.005, ("#76645b", "#7d6a60", "#6e5d55", "#826f65"), "#6d6259", 5, offset=0.5, tone=0.05)
-    step = T.concrete(1024, 3.0, "#a9a59a", 9, mottle=0.09, pits=0.4, joints=(1.5, 3.0), joint_width=0.012)
+    pave = T.tiles(512, 10, 20, (0.295, 0.145), 0.005, ("#76645b", "#7d6a60", "#6e5d55", "#826f65"), "#6d6259", 5, offset=0.5, tone=0.05)
+    step = T.concrete(512, 3.0, "#a9a59a", 9, mottle=0.09, pits=0.4, joints=(1.5, 3.0), joint_width=0.012)
     inner = T.concrete(512, 4.0, "#978f80", 14, mottle=0.05, pits=0.1, joints=(1.33, 2.0), joint_width=0.012)
     return {
         "white": dict(tex=white, rough=0.86, normal=1.0),
@@ -441,7 +441,7 @@ def views(fr):
     def v(eu, ev, h, tu, tv, th, lens, az=225, el=40):
         return (*g(eu, ev), h, *g(tu, tv), th, lens, az, el)
     return {
-        "postcard_SW": v(-70, -84, 4, -14, -20, 10, 25),
+        "postcard_SW": v(-60, -80, 3, -14, -24, 9, 26),
         "north_from_NW_high": v(-75, 92, 20, -2, 30, 11, 32, 300, 25),
         "paseo_steps_eye": v(-37, 53, 0.7, -14, 36, 5.0, 22, 300, 45),
         "lawn_San_Salvador": v(62, -52, 1.1, -10, -34, 9, 30, 200, 45),

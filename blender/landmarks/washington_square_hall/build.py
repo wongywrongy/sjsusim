@@ -8,7 +8,7 @@ writes  blender/landmarks/<name>/<name>.blend, textures/*.png
         override.json (manifest lines for the lead), dims.json (doors, raised floors, budgets)
 
 All shapes and numbers are in model.py, the textures in tex.py. Options: --keep-tex (reuse textures/), --lod0 (skip the
-far model), --preview <views...> (CPU pictures straight after building, see preview.py).
+far model).
 """
 import json
 import math
@@ -179,10 +179,6 @@ def main():
             o.hide_render = True
     write_json(fr, b["manifest"]["baseY"], budgets)
     print("[build] done in %.1f s" % (time.time() - t0))
-    if "--preview" in args:
-        import preview
-
-        preview.render(**preview.parse(args[args.index("--preview") + 1:]))
 
 
 if __name__ == "__main__":

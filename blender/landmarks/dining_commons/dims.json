@@ -1,0 +1,80 @@
+{
+ "id": "w25774754",
+ "baseY": -0.62,
+ "doors": [
+  {
+   "name": "8th Street doors",
+   "x": 403.475,
+   "z": 138.107,
+   "bearingDeg": 239,
+   "width": 1.84,
+   "floorY": 3.38,
+   "topY": 5.66
+  },
+  {
+   "name": "8th Street doors",
+   "x": 404.562,
+   "z": 139.928,
+   "bearingDeg": 239,
+   "width": 1.84,
+   "floorY": 3.38,
+   "topY": 5.66
+  },
+  {
+   "name": "bridge doors",
+   "x": 435.645,
+   "z": 121.373,
+   "bearingDeg": 59,
+   "width": 1.84,
+   "floorY": 3.38,
+   "topY": 5.66
+  },
+  {
+   "name": "bridge doors",
+   "x": 434.558,
+   "z": 119.552,
+   "bearingDeg": 59,
+   "width": 1.84,
+   "floorY": 3.38,
+   "topY": 5.66
+  },
+  {
+   "name": "service door, Joe West side",
+   "x": 436.437,
+   "z": 121.529,
+   "bearingDeg": 59,
+   "width": 1.84,
+   "floorY": -1.37,
+   "topY": 0.73
+  }
+ ],
+ "guessed": [
+  "which bays are glass and which are brick",
+  "the public doors at the head of the 8th Street stair and the lettering over them",
+  "all of the lower floor (windows, service doors)",
+  "north, west and south sides follow the one corner seen in a photo",
+  "roof equipment: places from lidar, shapes simple"
+ ],
+ "budgets": {
+  "dining_commons": {
+   "triangles": 4434,
+   "drawCalls": 6,
+   "MB": 0.25
+  },
+  "bridge": {
+   "triangles": 1912,
+   "drawCalls": 3,
+   "MB": 0.09
+  },
+  "dining_commons_lod1": {
+   "triangles": 936,
+   "drawCalls": 2,
+   "MB": 0.03
+  },
+  "bridge_lod1": {
+   "triangles": 128,
+   "drawCalls": 1,
+   "MB": 0.01
+  }
+ }
+}

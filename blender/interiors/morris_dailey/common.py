@@ -20,7 +20,7 @@ def over(layer, target):
 
 
 # read off the three photos by eye, in daylight
-WALL = ("paint", "#e9ddb6")
+WALL = ("paint", "#e8ddbd")
 PLASTER = ("paint", "#ece6d2")
 CEILING = ("gypsum", "#eee8d6")
 RELIEF = ("gypsum", "#e9e4d4")

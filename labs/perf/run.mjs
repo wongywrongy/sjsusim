@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// The scripted run across campus, in Chrome on the shared dev server, with what every frame cost.
+// The scripted run across campus, in Chrome on the shared dev server: draw calls, triangles, memory and main-thread
+// time of every frame. It runs on the RTX 4090, so it reports no frame rate.
 //
 //   node labs/perf/run.mjs [--full] [--quality low|medium|high] [--holes] [--cpu 4] [--mbps 50] [--latency 30]
-//                          [--memory] [--with "models=1"] [--gpu amd|4090] [--size 1920x1080] [--shots]
+//                          [--memory] [--with "models=1"] [--size 1920x1080] [--shots]
 //                          [--url http://127.0.0.1:5170/labs/perf/] [--out .tmp/perf/run-medium.json]
 //
 //   (nothing)   seven seconds of the route, for trying things out
 //   --full      the whole minute: for numbers that get reported
-//   --gpu       amd (default): the integrated GPU, with a lock of its own, so nobody waits for the RTX 4090.
-//               4090: through the GPU lock everybody shares. Nothing here needs it; keep it short
 //   --mbps N    network speed for everything the page loads; 0 = not throttled
 //   --cpu N     slow the main thread N times (Chrome's own emulation)
 //   --holes     every few frames, compare the picture with the manifest: is any building missing? Slows frames down,
@@ -21,7 +20,7 @@
 //   --with X    options of the lab page, as in its address: --with "models=1&ceiling=20" (see main.ts)
 //
 // What carries over to other machines: draw calls, triangles, memory, bytes, whether buildings are there in time, and,
-// with the CPU's speed in mind, main-thread milliseconds. Frame times on the AMD chip: tools/assets/measure-amd.mjs.
+// with --cpu 4, roughly the main-thread milliseconds.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,11 +28,7 @@ import { GPUS, argvOf, listen, noReloads, openChrome, parseArgs, rendererOf, roo
 import { printReport } from './report.mjs';
 
 const o = parseArgs(argvOf(), ['holes', 'shots', 'memory', 'full']);
-const gpu = o.gpu ?? 'amd';
-if (!GPUS[gpu]) {
-  console.error('--gpu is amd or 4090');
-  process.exit(2);
-}
+const gpu = '4090';
 await underLock(fileURLToPath(import.meta.url), GPUS[gpu].lock);
 const quality = o.quality ?? 'medium';
 const [width, height] = (o.size ?? '1920x1080').split('x').map(Number);
@@ -95,7 +90,7 @@ try {
   const report = await running;
   report.setup = { renderer, gpu: GPUS[gpu].label, network: mbps > 0 ? `${mbps} Mbps, ${latency} ms` : 'not throttled', cpu: cpu > 1 ? `main thread slowed ${cpu}x` : 'not slowed' };
   printReport(report);
-  const out = resolve(root, o.out ?? `.tmp/perf/run-${quality}-${gpu}${o.full ? '' : '-short'}${cpu > 1 ? `-cpu${cpu}` : ''}${o.with ? `-${o.with.replace(/[^a-z0-9]+/gi, '')}` : ''}${o.holes ? '-holes' : ''}.json`);
+  const out = resolve(root, o.out ?? `.tmp/perf/run-${quality}${o.full ? '' : '-short'}${cpu > 1 ? `-cpu${cpu}` : ''}${o.with ? `-${o.with.replace(/[^a-z0-9]+/gi, '')}` : ''}${o.holes ? '-holes' : ''}.json`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(report, null, 2));
   console.log(`[run] wrote ${out}`);

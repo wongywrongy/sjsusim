@@ -189,7 +189,10 @@ def studios(B):
     B.on("second")
     v0, v1 = SV
     for k, (id, u0, u1) in enumerate(STUDIOS):
-        m.flat(rect(u0, v0, u1, v1), S + 0.008, C.MAPLE if k == 0 else C.BLACKRUB, grain=(1, 0))
+        if k == 0:
+            C.boards(m, rect(u0, v0, u1, v1), S + 0.008, C.MAPLE, C.MAPLES)
+        else:
+            m.flat(rect(u0, v0, u1, v1), S + 0.008, C.RUB3)
         back = C.PLY if k else C.WHITE
         wall(B, (u1, v0), (u0, v0), S, TOP, back, t=0.15, back=C.WHITE, base=C.BASE)
         wall(B, (u0, v0), (u0, v1), S, TOP, C.WHITE, t=0.15, back=C.WHITE, base=C.BASE)

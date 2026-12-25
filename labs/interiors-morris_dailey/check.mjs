@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Morris Dailey Auditorium in a real browser on the AMD chip: walks through it with the W key, and takes quick pictures
-// for judging shapes (final pictures: tools/shot.mjs).
-//   node labs/interiors-morris_dailey/check.mjs [--walk] [--views hall,lobby,hall@21] [--out .tmp/interior_morris_dailey/amd] [--size 960x540] [--query sun=plain]
+// Morris Dailey Auditorium in a real browser on the RTX 4090: walks through it with the W key, and takes
+// pictures, all in one page load.
+//   node labs/interiors-morris_dailey/check.mjs [--walk] [--views hall,lobby,hall@21] [--out .tmp/interior_morris_dailey] [--size 960x540] [--query full]
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { argvOf, noReloads, openChrome, parseArgs, underLock } from '../../tools/assets/lib/chrome.mjs';
 
-await underLock(fileURLToPath(import.meta.url), 'igpu');
+await underLock(fileURLToPath(import.meta.url), 'gpu');
 const o = parseArgs(argvOf(), ['walk']);
 const out = resolve(o.out ?? '.tmp/interior_morris_dailey');
 const [width, height] = (o.size ?? '960x540').split('x').map(Number);
@@ -16,7 +16,7 @@ const AX = -0.89;
 const ROUTE = [[-26, AX], [-20.4, AX], [-17, AX], [-11, AX], [-11, 4.96], [-8.6, 4.96], [14.6, 4.96], [15.1, AX], [14.6, -6.74], [-8.6, -6.74], [-11, -6.74], [-11.1, -5.4], [-15.9, -5.4], [-16.2, -7.1],
   [-15.4, -7.1], [-10.9, -7.1], [-10.9, -6.74], [-8.7, -6.74], [-2.6, -6.74], [-2.55, AX], [-2.6, 4.96], [-8.7, 4.96], [-10.9, 4.96], [-10.9, 5.3], [-15.4, 5.3], [-16.2, 3.7], [-11.1, 3.7], [-11, AX], [-17, AX], [-24.6, AX]];
 
-const browser = await openChrome('amd');
+const browser = await openChrome('4090');
 let code = 0;
 try {
   const context = await browser.newContext({ viewport: { width, height } });
@@ -35,7 +35,7 @@ try {
     const [at, time] = v.split('@');
     await page.evaluate(([at, time]) => window.__shot(time ? { at, time } : { at }), [at, time]);
     await page.waitForTimeout(350);
-    await page.screenshot({ path: join(out, `amd_${at}${time ? `_${time}h` : ''}.png`) });
+    await page.screenshot({ path: join(out, `${o.name ?? 'view'}_${at}${time ? `_${time}h` : ''}.png`) });
   }
   if (o.walk) {
     await page.evaluate(() => window.__shot({ pos: '-24,23.5', look: '59,0' }));

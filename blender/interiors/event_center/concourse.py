@@ -6,6 +6,7 @@ from ..kit.parts import Gap, along, door_shut, frame_bar, wall
 from . import facts as F
 from .half import turn
 from .bowl import number
+from .lower import WAY
 from .look import *
 
 UP, CEIL = F.UP, F.CEIL
@@ -276,12 +277,10 @@ def furnish(H):
 
 
 def outside(H):
-    """What the building does to somebody outdoors: its walls down to the ground, the ground under the overhanging arms, the terrace before the doors."""
+    """What the building does to somebody outdoors: its walls down to the ground, the ground under the overhanging arms. The terraces are in structures.json."""
     base = [F.ground(u, v if not H.north else 1.7 - v) for u, v in ((-15.5, -32.5), (-15.5, -30.5), (0, -32), (20, -32), (40, -32), (58.5, -32.5), (58.5, -30.5))]
     w, e = sum(base[:2]) / 2, sum(base[5:]) / 2
     H.walk("@.under", [(-16.3 if not H.north else -19.2, -36.5), (60.5, -36.5), (60.5, -28.9), (-16.3 if not H.north else -19.2, -28.9)], slope=(-15.5, -32, w, 58.5, -32, e))
-    c = F.CORNER_S
-    H.walk("@.porch", [(-38.5, -15.9), (-36.61, -15.77), *c[1:], (-23.68, -33.8), (-38.5, -33.8)], UP)
 
 
 def shell(B):
@@ -291,6 +290,11 @@ def shell(B):
     for a, b in zip(ring, ring[1:] + ring[:1]):
         low = all(p[0] > -19.2 and p[0] < 59.4 and (p[1] < -28 or p[1] > 28) for p in (a, b))
         d = next((d for d in open_ if a[0] == b[0] == d["a"][0] and min(a[1], b[1]) < (d["a"][1] + d["b"][1]) / 2 < max(a[1], b[1])), None)
+        if d is None and a[0] == b[0] == -36.61:                 # the passage from the lobby goes through below
+            v0, v1 = sorted((a[1], b[1]))
+            for p, q, lo in ((v0, WAY[0], -1.1), (*WAY, 3.0), (WAY[1], v1, -1.1)):
+                B.stop((a[0], p), (a[0], q), lo, 18.7)
+            continue
         if d is None:
             B.stop(a, b, -1.1, 5.9 if low else 18.7)
             continue

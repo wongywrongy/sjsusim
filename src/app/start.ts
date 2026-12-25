@@ -302,14 +302,22 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   });
   for (const message of composed.warnings) console.warn(`[app] ${message}`);
 
-  const started = await startSystems(composed.list, ctx, {
+  /** The systems that have started. The frame runs these, in list order. */
+  const up = new Set<GameSystem>();
+  // Walking waits for the ground, the walls and what stands close by. Slots marked `background` start after that.
+  const inBackground = (sys: GameSystem): boolean => isSlot(sys) && sys.background;
+  const needed = composed.list.filter((sys) => !inBackground(sys));
+  const rest = composed.list.filter(inBackground);
+  const startOptions = {
     // Only two neighbours of the default list that say so start together; a page's own systems never do.
-    together: (sys, before) => isSlot(sys) && sys.early && isSlot(before),
-    progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\u2026'),
-  });
-  Object.assign(systemReport, started.ms);
-  for (const sys of composed.list) if (isDefaultSlot(sys)) slotReport[sys.id] = sys.ran;
-  const running = started.running;
+    together: (sys: GameSystem, before: GameSystem) => isSlot(sys) && sys.early && isSlot(before),
+    onUp: (sys: GameSystem) => void up.add(sys),
+  };
+  const noteStart = (ms: Record<string, number | string>): void => {
+    Object.assign(systemReport, ms);
+    for (const sys of composed.list) if (isDefaultSlot(sys)) slotReport[sys.id] = sys.ran;
+  };
+  noteStart((await startSystems(needed, ctx, { ...startOptions, progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\u2026') })).ms);
 
   // ---------- UI wiring ----------
   ui.progress(1, '');
@@ -353,6 +361,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     terrain: { source: world.heightfield.meta.source, width: world.heightfield.meta.width, depth: world.heightfield.meta.depth, cell: world.heightfield.meta.cell, ...scene.getObjectByName(PLACEHOLDER.terrain)?.userData },
     buildings: { inManifest: world.manifest.buildings.length, walls: world.collision.wallCount, generated: scene.getObjectByName(PLACEHOLDER.buildings)?.userData ?? null },
     props: world.props.length,
+    structures: world.structures,
     models: { ...scene.getObjectByName('models')?.userData },
   });
 
@@ -369,7 +378,9 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   const game: Game = {
     ctx,
     controller,
-    systems: running.map((s) => s.id),
+    get systems() {
+      return composed.list.filter((s) => up.has(s)).map((s) => s.id);
+    },
     teleport: (x, z) => void controller.teleport(x, z),
     look: (yawDeg, pitchDeg = 0) => controller.setView(yawDeg * DEG, pitchDeg * DEG),
     setTime,
@@ -389,7 +400,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   // ---------- the loop ----------
   // The order is in loop.ts. Each 60 Hz step: the player, then every system's step(). Then every update(), then the picture.
-  const runner = new SystemRunner(running, ctx);
+  const runner = new SystemRunner(composed.list, ctx, undefined, up);
   connectSteps(controller, runner, () => {
     // In step() the player is exactly where the simulation has it; update() gets the smoothed position below.
     const s = controller.state;
@@ -441,5 +452,8 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     }
   };
   requestAnimationFrame(tick);
+
+  // The rest starts while the player can already walk. window.__ready and startApp() still wait for all of it.
+  await ctx.track(startSystems(rest, ctx, startOptions).then((r) => noteStart(r.ms)));
   return game;
 }

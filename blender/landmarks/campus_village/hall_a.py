@@ -333,10 +333,12 @@ def terrace(k, q):
     for a, b, m in gaps + [(None, s, 0)]:                                # wall runs from north to south, broken at the steps
         end = b if a is not None else s
         planter(k, [(u, v0), (u, end)], th, z + 0.30, None)
+        cap(k, (u, v0), (u, end), th, z + 0.30)
         v0 = a
     ring = [(u + th, s)] + corner
     for i, (a, b) in enumerate(zip(ring, ring[1:])):
         planter(k, [a, b], th, z + 0.28 - 0.02 * i, None)
+        cap(k, a, b, th, z + 0.28 - 0.02 * i)
     run = 0.30
     # paving: strips between the flights, so the steps are cut out of it
     v0, notch = n, []
@@ -368,6 +370,13 @@ def terrace(k, q):
     k.box(u + th, ub, n - 0.02, n, GROUND, z, T, "panel", skip="bstew")
     k.stand("terrace", [(u, n)] + notch + [(u, s)] + corner + [(corner[2][0], -18.31), (ub, -18.31), (ub, n)], y=z)
     k.stand("terrace_step", [(u, n + 0.32), (u, n), (ub, n), (ub, n + 0.32)], y=z - 0.16)
+
+
+def cap(k, a, b, th, y):
+    """The top of the terrace wall is low enough to step on, so it is a floor of its own."""
+    L = math.dist(a, b)
+    n = ((a[1] - b[1]) / L * th, (b[0] - a[0]) / L * th)               # towards the terrace, on the left of the line
+    k.stand("terrace_wall_%d" % sum(f["id"].startswith("terrace_wall") for f in k.floors), [a, b, (b[0] + n[0], b[1] + n[1]), (a[0] + n[0], a[1] + n[1])], y=y)
 
 
 def foot(a, b):

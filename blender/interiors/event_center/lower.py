@@ -87,7 +87,7 @@ def lobby(B):
     wall(B, (east, v[0]), (east, v[3]), SILL, top, CREAM_L, [Gap(0.0, v[0] - WAY[0], SILL, top)], t=0.15, base=BASE, reveal=False)
     for p, q in ((-43.2, 8.4), (-43.2, 12.0), (-46.0, 12.0), (-43.2, 15.2), (-46.6, 15.2)):
         panel(B, p, q, top, False)
-    B.prop("ec_table", -41.7, 8.6, SILL, 180)
+    B.prop("ec_table", -42.4, 8.6, SILL, 180)
     B.prop("bin_grey", -41.35, 10.4, SILL, 180)
     B.prop("poster_stand", -44.6, 7.3, SILL, 60)
     # the passage

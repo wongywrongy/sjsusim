@@ -22,9 +22,14 @@ const ground = (u: number, v: number, y = 1): Place => {
   return { u, v, y: query.floorAt({ x, y, z, ...body }) };
 };
 
-const a = audit(space, query);
-const seat = (id: string) => id.startsWith('ec_seat');
-console.log('audit: rooms', JSON.stringify(Object.fromEntries(Object.entries(a.area).filter(([id]) => !/west|long/.test(id)))));
+// The file's outline is the footprint on the ground, which also cuts the terrain; upstairs the arms of the concourse stand out over it.
+const west = space.data.outline.filter(([u, v]) => u < -23 && v > -28 && v < 29.5);
+const turn = west.findIndex(([, v], i) => i > 0 && v > 20 && west[i - 1]![1] < 0);
+west.splice(turn, 0, [-23.7, -28.9], [-19, -34.9], [60.4, -34.9], [60.4, 36.6], [-19, 36.6], [-23.7, 29.7]);
+const wide = Object.assign(Object.create(space), { data: { ...space.data, outline: west } }) as typeof space;
+const a = audit(wide, query);
+const seat = (id: string) => id.includes(':ec_seat');
+console.log('audit: rooms', JSON.stringify(Object.fromEntries(Object.entries(a.area).filter(([id]) => !/west\.|long/.test(id)))));
 const open = space.data.doors.filter((d) => d.outside && d.kind !== 'shut').map((d) => d.id);
 say('audit: outside doors that let nobody in', open.filter((d) => !a.entered.includes(d)));
 say('audit: drops', a.drops.map(([u, v, y, to]) => `(${f(u)},${f(v)}) ${y.toFixed(2)}->${to.toFixed(2)}`));

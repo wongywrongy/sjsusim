@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Pictures of the streets lab on the AMD chip, several views from one page load.
-//   node tools/lock-run.mjs igpu -- node labs/streets/tools/shots.mjs [set] [page query]        pictures: .tmp/streets/<set>_<name>.png
+// Pictures of the streets lab on the RTX 4090, several views from one page load.
+//   node tools/lock-run.mjs gpu -- node labs/streets/tools/shots.mjs [set] [page query]        pictures: .tmp/streets/<set>_<name>.png
 import { mkdirSync } from 'node:fs';
 import { DEV_SERVER, launchChrome, webglRenderer } from '../../../tools/qa/lib/gpu.mjs';
 
@@ -18,11 +18,12 @@ const SETS = {
 const [set = 'paint', query = ''] = process.argv.slice(2);
 const views = SETS[set] ?? Object.fromEntries([[set.replace(/\W+/g, '_'), set]]);
 mkdirSync('.tmp/streets', { recursive: true });
-const { browser } = await launchChrome({ adapter: 'amd' });
+const { browser } = await launchChrome();
 let failed = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { console.log(`[${m.type()}]`, m.text().slice(0, 400)); if (m.type() === 'error') failed = 1; } });
+  page.on('response', (r) => { if (r.status() >= 400) console.log(`[${r.status()}]`, r.url()); });
   page.on('pageerror', (e) => { failed = 1; console.log('[page]', e.message); });
   const first = Object.values(views)[0];
   await page.goto(`${DEV_SERVER}/labs/streets/?${first}${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 120000 });

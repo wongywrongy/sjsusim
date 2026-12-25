@@ -1,8 +1,8 @@
-{"format":1,"tileSize":96,"regionTiles":8,"kit":"29019260ed48f6f6","regions":[
-{"id":"x-1z-1","box":[-429.4,-6.7,-553.4,14.5,86.4,-3.6],"buildings":88,"info":{"file":"regions/x-1z-1.json","hash":"fe0a2267","bytes":10321},"far":{"file":"far/x-1z-1.bin","hash":"2784b423","bytes":149218,"gpu":999062,"vertices":28183,"triangles":16201,"draws":22}},
-{"id":"x-1z0","box":[-416.3,-5.3,-43.8,12.7,87.5,461.5],"buildings":43,"info":{"file":"regions/x-1z0.json","hash":"a4e2a530","bytes":6636},"far":{"file":"far/x-1z0.bin","hash":"2014d3b7","bytes":132915,"gpu":937812,"vertices":26406,"triangles":15470,"draws":16}},
+{"format":1,"tileSize":96,"regionTiles":8,"kit":"f258ecd6f4cea5b9","regions":[
+{"id":"x-1z-1","box":[-429.4,-6.7,-553.4,14.5,90.8,-3.6],"buildings":86,"info":{"file":"regions/x-1z-1.json","hash":"e2be7485","bytes":10229},"far":{"file":"far/x-1z-1.bin","hash":"ad05cdb3","bytes":137284,"gpu":925020,"vertices":26073,"triangles":15114,"draws":22}},
+{"id":"x-1z0","box":[-416.3,-5.3,-43.8,12.7,87.5,461.5],"buildings":42,"info":{"file":"regions/x-1z0.json","hash":"bbceaaf8","bytes":6593},"far":{"file":"far/x-1z0.bin","hash":"3bc02705","bytes":128904,"gpu":906100,"vertices":25532,"triangles":14846,"draws":16}},
 {"id":"x0z-1","box":[-17.5,-6.4,-586.3,781.5,41.6,8.8],"buildings":412,"info":{"file":"regions/x0z-1.json","hash":"cfe27d58","bytes":29492},"far":{"file":"far/x0z-1.bin","hash":"9817123a","bytes":534059,"gpu":3349884,"vertices":95049,"triangles":51386,"draws":45}},
-{"id":"x0z0","box":[-35.7,-5.7,-11.7,778.2,42.5,441.9],"buildings":276,"info":{"file":"regions/x0z0.json","hash":"c072e3ca","bytes":22018},"far":{"file":"far/x0z0.bin","hash":"5d5320bb","bytes":339149,"gpu":2165728,"vertices":61478,"triangles":33072,"draws":37}},
+{"id":"x0z0","box":[-35.7,-5.7,-11.7,778.2,40.1,441.9],"buildings":270,"info":{"file":"regions/x0z0.json","hash":"5673da26","bytes":20863},"far":{"file":"far/x0z0.bin","hash":"3f9f6300","bytes":324866,"gpu":2069160,"vertices":58758,"triangles":31484,"draws":34}},
 {"id":"x1z-1","box":[757.6,-4.2,-520.7,799.8,11.4,3.5],"buildings":19,"info":{"file":"regions/x1z-1.json","hash":"70cc9806","bytes":2589},"far":{"file":"far/x1z-1.bin","hash":"2df7522e","bytes":26566,"gpu":155954,"vertices":4441,"triangles":2307,"draws":6}},
 {"id":"x1z0","box":[755.2,-4.4,-2.2,822.2,12.2,343],"buildings":8,"info":{"file":"regions/x1z0.json","hash":"aba2cecd","bytes":1239},"far":{"file":"far/x1z0.bin","hash":"4fbcd3b2","bytes":10431,"gpu":63670,"vertices":1805,"triangles":985,"draws":3}}
 ]}

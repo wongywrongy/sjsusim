@@ -29,7 +29,7 @@ def build(B):
         C.truss(m, (U0, v), (U1, v), 10.7, 12.2, 8)
     for v in (-28.0, -21.6, -15.2, -8.8, -3.8):
         for u in (-46.0, -39.2, -32.4):
-            C.bay(B, u, v, 9.6, 24000, size=(1.3, 0.6))
+            C.bay(B, u, v, 9.6, 21000, size=(1.3, 0.6), up=0.5)
     B.room("court", "gym", r, G - 0.2, HIGH + 0.1, "Multi-activity court")
     for i, (u, v) in enumerate(((-39.2, -9.0), (-44.0, -14.0), (-34.0, -20.0), (-39.0, -26.0))):
         B.spot("activity.%d" % (i + 1), "stand", u, v, 270 if v > -16 else 90, "court")
@@ -82,10 +82,23 @@ def walls(B):
         m.box(u - 0.04, V0 + 0.03, 10.2, u + 0.04, V0 + 0.10, 11.9, C.BAR, skip="STB")
     B.window(((U0 + U1) / 2, V0 + 0.5, 11.0), (0, 1, 0), 18.0, 1.6, 0.8)
     # slanted blue band above the boards [P 36]
-    y = V0 + 0.012
-    m.face([(U1, y, 3.4), (GOAL[1] + 3.5, y, 3.4), (U0, y, 5.6), (U0, y, 6.2), (GOAL[1] + 3.5, y, 4.4), (U1, y, 4.4)], C.BLUE)
-    x = U1 - 0.012
-    m.face([(x, V1, 4.0), (x, V0, 3.4), (x, V0, 4.4), (x, V1, 5.6)], C.BLUE)
+    y, x, x2 = V0 + 0.012, U1 - 0.012, U0 + 0.012
+    band(m, lambda t: (U1 - (U1 - U0) * t, y), lambda t: 3.2, lambda t: 4.7, 14)
+    band(m, lambda t: (x, V1 - (V1 - V0) * t), lambda t: 3.9 - 0.7 * t, lambda t: 5.9 - 1.2 * t, 20)
+    band(m, lambda t: (x2, V0 + (V1 - V0) * t), lambda t: 3.2 - 0.3 * t, lambda t: 4.32, 20)
+
+
+def band(m, at, lo, hi, n, skew=0.05):
+    """The band above the boards: slanted stripes in four shades of turquoise [P 36]."""
+    c = (C.TURQ3, C.TURQ, C.TURQ2, ("satin", "#b4d6dc"), C.TURQ, C.TURQ2)
+    one = lambda t: min(1.0, max(0.0, t))
+    for i in range(-1, n):
+        t0, t1 = one(i / n), one((i + 1) / n)
+        s0, s1 = one(i / n + skew), one((i + 1) / n + skew)
+        q = [(*at(t0), lo(t0)), (*at(t1), lo(t1)), (*at(s1), hi(s1)), (*at(s0), hi(s0))]
+        q = [p for k, p in enumerate(q) if math.dist(p, q[k - 1]) > 1e-6]
+        if len(q) > 2:
+            m.face(q, c[i % 6])
 
 
 def boards(B):

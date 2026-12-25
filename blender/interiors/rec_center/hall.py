@@ -49,6 +49,7 @@ def build(B):
     ground(B)
     lobby(B)
     climbing(B)
+    strength(B)
     stair(B)
     upper(B)
     roofs(B)
@@ -76,7 +77,7 @@ def ground(B):
     pad = [(-50.07, 2.05), (-36.9, 8.45), (-36.9, 12.4), (-50.07, 6.0)]
     m.flat(pad, G, C.BLACKRUB)
     lounge = [(-50.07, 6.0), (-36.9, 12.4), (-36.9, -1.2), (-28.2, -1.2), (-28.2, 19.0), (-44.0, 19.0), (-44.0, 20.05), (-50.07, 20.05)]
-    m.flat(lounge, G, C.WOOD, grain=(1, 0))
+    C.boards(m, lounge, G, C.WOOD, C.WOODS)
     m.flat([(-28.2, -1.2), (-28.0, -1.2), (-28.0, -0.7), (-28.2, -0.7)], G, C.WOOD)
     fit = [(-24.9, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5), (-23.5, 33.5), corner]
     C.patches(m, fit, G, [C.RUB, C.RUB2, C.RUB3], 3.3)
@@ -86,6 +87,11 @@ def ground(B):
     m.flat(o[:2] + [(-36.3, 15.8), (-50.1, 15.8), (-50.1, 13.3), (-36.6, 13.3)] + o[o.index((-36.6, 13.3)) + 1:], CEIL, C.CEILING, up=False)
     m.flat([(-50.1, 15.8), (-36.3, 15.8), (-36.3, 23.0), (-50.1, 21.5)], CEIL, C.CEILING, up=False)
     C.between(m, C.west(C.track()), C.west(C.track(F.TR["w"])), CEIL, C.CEILING, up=False)
+    far = C.arc(OVAL[0], OVAL[1], OVAL[2] + 3.4, OVAL[3] + 0.6, 270, 90, 14)                 # a turquoise field on the ceiling along the oval, in flat facets [P 22, 24]
+    far = [(p[0] - (1.5 if i % 4 == 2 else 0.0), p[1]) for i, p in enumerate(far)]
+    for i in range(14):
+        q = [(*OV[i], CEIL - 0.006), (*OV[i + 1], CEIL - 0.006), (*far[i + 1], CEIL - 0.006), (*far[i], CEIL - 0.006)]
+        m.face(q, ("paint", ("#2a8cab", "#2a8cab", "#4aaec4", "#2f97b6", "#86c7d3")[i % 5]))
     for d, lm in ((1.1, 1300), (2.2, 1300)):
         C.line_light(B, C.west(C.track(d), F.SPLIT), CEIL, lm=lm)
     big = C.arc(TOPSTEP, 8.0, 9.4, 9.6, 0, 90, 10)
@@ -172,6 +178,24 @@ def walls(B):
     m.upright((-28.8, -1.35), (-32.2, -1.35), 1.1, 3.0, "glass")
     B.stop((-28.8, -1.35), (-32.2, -1.35), 1.0, 3.0, clear=True)
     B.door("court_door", "swing", (-35.4, -1.37), (-33.4, -1.37), G, 2.33, (0, -1), "court", "lounge", name="Multi-activity court", leaf="leaf_glass", zone="court", level="ground")
+
+
+def strength(B):
+    """Racks back to back on the open floor by the gym, benches and dumbbells behind them, machines towards the stair [P 24, 30]."""
+    B.on("ground")
+    for i in range(9):
+        v = 5.4 + 2.62 * i
+        B.prop("rc_rack", -6.5, v, yaw=0)
+        if abs(v - 9.6) > 1.4:
+            B.prop("rc_rack", -8.75, v, yaw=180)
+    for i in range(8):
+        B.prop("rc_bench", -3.85, 6.0 + 2.6 * i, yaw=90)
+    kinds = ("rc_press", "rc_cable", "rc_select", "rc_press", "rc_select")
+    k = 0
+    for u in (-12.9, -16.9, -20.9):
+        for v in (5.6, 12.9, 22.2, 26.6):
+            B.prop(kinds[k % 5], u, v, yaw=180 if k % 2 else 0)
+            k += 1
 
 
 def lobby(B):
@@ -317,8 +341,15 @@ def stair(B):
     u1 = u0 + run
     plate(B, "stair.landing", rect(u1, v0 - s["w"] / 2, u1 + s["landing"], v0 + s["w"] / 2), mid, 0.34, ("terrazzo", "#cfcdc6"), side)
     u2 = u1 + s["landing"]
-    f2 = flight(B, "stair.2", (u2, v0), (1, 0), s["w"], mid, s["n"], r, s["tread"], under=G, ends=(False, True), **kw)
+    f2 = flight(B, "stair.2", (u2, v0), (1, 0), s["w"], mid, s["n"], r, s["tread"], ends=(False, True), **kw)
     assert abs(u2 + run - TOPSTEP) < 0.02, u2 + run
+    k = r / s["tread"]                                              # closed in below as far as one can't stand under it
+    e = (2.0 + 0.34) / k
+    for sg in (1, -1):
+        v = v0 + sg * (s["w"] / 2 - 0.02)
+        q = [(u0 + 0.6, v, G), (u0 + e, v, G), (u0 + e, v, G + e * k - 0.33), (u0 + 0.6, v, G + 0.6 * k - 0.33 + 0.02)]
+        m.face(q if sg < 0 else q[::-1], C.WHITE)
+    m.upright((u0 + e, v0 - s["w"] / 2 + 0.02), (u0 + e, v0 + s["w"] / 2 - 0.02), G, G + e * k - 0.33, C.WHITE)
     for o in (-s["w"] / 2 + 0.05, s["w"] / 2 - 0.05):
         for f in (f1, f2):
             a, b = f["line"](o)
@@ -428,12 +459,12 @@ def roofs(B):
     for u in (-19.6, -13.4, -7.2):
         C.truss(m, (u, 19.4 if u > TOPSTEP else 16.3), (u, 29.9), 10.6, 12.1, 6)
     for u, v in ((-23.6, 26.6), (-23.6, 20.2), (-16.6, 26.8), (-16.6, 20.6), (-10.2, 26.8), (-10.2, 20.6), (-4.4, 26.8), (-4.4, 20.6), (-4.0, 13.6)):
-        C.bay(B, u, v, 10.3, 15000)
+        C.bay(B, u, v, 10.3, 17000, up=0.5)
     C.line_light(B, C.arc(OVAL[0], OVAL[1], 5.2, 6.0, 90, 270, 12), HIGH, lm=1800)
     m.flat([(-50.6, 1.75), (-36.6, 8.5), (-36.6, 15.8), (-50.6, 15.8)], 10.16, C.CEILING, up=False)
     m.upright((-36.6, 15.8), (-36.6, 8.5), TOP, 10.16, C.WHITE)
     for u, v in ((-48.0, 6.6), (-44.2, 8.6), (-40.4, 10.6), (-48.0, 11.4), (-44.2, 12.6), (-40.0, 13.8)):
-        C.bay(B, u, v, 10.0, 11000, size=(0.9, 0.4))
+        C.bay(B, u, v, 9.7, 11000, size=(0.9, 0.4), up=0.3)
 
 
 def rooms(B):

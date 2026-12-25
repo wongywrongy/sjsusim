@@ -236,6 +236,11 @@ describe('placing furniture on ground it knows', () => {
     expect(report.adjusted).toEqual({ 'waste_bin: moved off water, a road or a curb': 1 });
     expect(report.moved).toBe(1);
     expect(placeFurniture(input)).toEqual([b]);
+    // nowhere to go within reach: it stays, and that is said
+    const sea = emptyReport();
+    expect(one(placeFurniture({ ...input, surfaceAt: () => SURF.water }, sea), 'n1')).toMatchObject({ x: 58, z: -70 });
+    expect(sea.adjusted).toEqual({ [`waste_bin: left on water, a road or a curb (no free ground within ${RESCUE_RANGE} m)`]: 1 });
+    expect(sea.moved).toBe(0);
     // a lamp post in the same place stays: lamps are never moved
     expect(one(placeFurniture({ ...input, points: [point('n2', 'street_lamp', 58, -70)] }), 'n2')).toMatchObject({ x: 58, z: -70 });
     // and bollards block roads on purpose

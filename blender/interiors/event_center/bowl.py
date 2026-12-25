@@ -477,7 +477,7 @@ def build(H):
     floor(H, "bowl_w")
     air(H, wt, "@.west", "bowl_w", F.AXIS)
     air(H, st, "@.long.w", "bowl_w", CUT)
-    H.room("@.court.w", "arena", [(F.W_FRONT, -4.4), F.WALL_A[1], F.WALL_B[1], F.FOOT2[1], (CUT, F.S_FRONT), (CUT, F.AXIS), (F.W_FRONT, F.AXIS)], F.COURT, F.DECK - 0.1, name="Arena floor", zone="bowl_w")
+    H.room("@.court.w", "arena", [(F.W_FRONT, -7.85), F.WALL_A[1], F.WALL_B[1], (-1.5, F.S_FRONT), (CUT, F.S_FRONT), (CUT, F.AXIS), (F.W_FRONT, F.AXIS)], F.COURT, F.DECK - 0.1, name="Arena floor", zone="bowl_w")
     for no, u in F.PYLONS.items():
         if u < CUT:
             pylon(H, no, u)

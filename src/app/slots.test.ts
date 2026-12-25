@@ -262,9 +262,11 @@ describe('slots in a page\'s list', () => {
 describe('the default list', () => {
   const list = systems as GameSystem[];
 
-  it('is the real game: the ride, light, ground, buildings, models, trees, backdrop, sound, under the ids labs replace', () => {
-    expect(list.map((s) => s.id)).toEqual(['ride', 'light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio']);
-    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['ride', 'light', 'nature', 'stream', 'trees', 'backdrop', 'audio']);
+  it('is the real game: the ride, light, ground, buildings, models, trees, backdrop, sound, interiors, under the ids labs replace', () => {
+    expect(list.map((s) => s.id)).toEqual(['ride', 'light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio', 'interiors']);
+    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['ride', 'light', 'nature', 'stream', 'trees', 'backdrop', 'audio', 'interiors']);
+    // Walking waits for the ride, the light, the ground and the buildings close by; nothing else.
+    expect(list.filter((s) => isSlot(s) && s.background).map((s) => s.id)).toEqual(['trees', 'backdrop', 'audio', 'interiors']);
     expect(list.every(isDefaultSlot)).toBe(true);
   });
 

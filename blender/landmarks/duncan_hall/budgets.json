@@ -2,13 +2,13 @@
  "duncan_hall": {
   "triangles": 52654,
   "drawCalls": 12,
-  "MB": 1.49,
-  "textureMemoryMB": 48
+  "MB": 1.44,
+  "textureMemoryMB": 32
  },
  "duncan_hall_lod1": {
   "triangles": 4456,
   "drawCalls": 4,
   "MB": 0.13,
-  "textureMemoryMB": 4.3
+  "textureMemoryMB": 3.3
  }
 }

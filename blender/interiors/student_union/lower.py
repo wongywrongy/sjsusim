@@ -60,8 +60,8 @@ def bowling(B):
     ribs(B, W0, S0, E1, APPROACH, top, 0.55, 1.22, "v")
     ribs(B, E0, APPROACH, E1, N1, top, 0.55, 1.22, "v")
     m.flat(rect(W0, APPROACH, E0, N0), DROPPED, ("satin", "#1b252c"), up=False)
-    m.upright((E0, APPROACH), (W0, APPROACH), DROPPED, top, DEEP)
-    m.picture("bowling", (15.6, APPROACH - 0.004), (9.6, APPROACH - 0.004), DROPPED + 0.16, DROPPED + 0.86)
+    m.upright((W0, APPROACH), (E0, APPROACH), DROPPED, top, DEEP)
+    m.picture("bowling", (9.6, APPROACH - 0.004), (15.6, APPROACH - 0.004), DROPPED + 0.16, DROPPED + 0.86)
     # walls: west, over the pins, east side of the aisle, billiards, south
     wall(B, (W0, S0), (W0, N0), h, top, WHITE, base=BASE)
     m.upright((W0 + 0.01, APPROACH - 4.6), (W0 + 0.01, FOUL), h + 0.12, h + 2.62, TEAL)
@@ -72,14 +72,13 @@ def bowling(B):
     wall(B, (E0, N0), (E0, N1), h, top, WHITE, gaps=[Gap(N0 - v - 0.95, N0 - v + 0.95, h, h + 2.14)], base=BASE, reveal=False)
     m.upright((E0 - 0.01, v - 1.5), (E0 - 0.01, v - 7.3), h + 0.12, h + 2.62, TEAL)
     m.upright((E0 - 0.011, v - 3.4), (E0 - 0.011, v - 4.1), h + 0.12, h + 2.62, YELLOW)
-    s = lambda u: E1 - u                                     # the north wall of the strip runs west
     door0, door1 = W_L + 0.9 + 0.3, W_L + 3.4 - 0.3
     bay_wall(B, (E1, N1), (door1 + 0.3, N1), h, top, [
-        (0, 5.8, "white"), (5.8, 7.1, "column"), (7.1, 15.6, "teal", dict(yellow=(3.4, 4.3))), (15.6, 16.9, "column"), (16.9, 24.0, "white"), (24.0, 25.3, "column"), (25.3, None, "white")], id="bn")
-    wall(B, (door1 + 0.3, N1), (E0, N1), h, top, WHITE, gaps=[Gap(0.3, 0.3 + door1 - door0, h, h + 2.14)], base=BASE, reveal=False)
-    m.picture("billiards", (44.6, N1 - 0.16), (39.4, N1 - 0.16), h + 3.0, h + 3.55)
-    wall(B, (E1, S1), (E1, N1), h, top, WHITE, gaps=[Gap(3.2, 5.1, h, h + 2.14)], base=BASE)
-    door_shut(B, "bowling.e", (E1, S1 + 3.2), (E1, S1 + 5.1), h, 2.14, "lower.e", "bowling", "Restrooms", vision=(0.14, 0.9, 1.9))
+        (0, 5.8, "white"), (5.8, 7.1, "column"), (7.1, 15.6, "teal", dict(yellow=(3.4, 4.3))), (15.6, 16.9, "column"), (16.9, 24.0, "white"), (24.0, 25.3, "column"), (25.3, None, "white")], id="bn", left=True)
+    wall(B, (E0, N1), (door1 + 0.3, N1), h, top, WHITE, gaps=[Gap(door0 - E0, door1 - E0, h, h + 2.14)], base=BASE, reveal=False)
+    m.picture("billiards", (38.4, N1 + 0.094), (43.6, N1 + 0.094), h + 2.95, h + 3.5)
+    wall(B, (E1, N1), (E1, S1), h, top, WHITE, gaps=[Gap(N1 - S1 - 5.1, N1 - S1 - 3.2, h, h + 2.14)], base=BASE)
+    door_shut(B, "bowling.e", (E1, S1 + 5.1), (E1, S1 + 3.2), h, 2.14, "lower.e", "bowling", "Restrooms", vision=(0.14, 0.9, 1.9))
     B.prop("plate_wc", E1 - 0.01, S1 + 5.6, h + 1.6, 180)
     exit_sign(B, E1 - 0.4, S1 + 4.15, h + 2.85, 180)
     bay_wall(B, (26.70, S1), (E1, S1), h, top, [(0, 7.6, "white"), (7.6, 8.9, "column"), (8.9, 17.3, "white"), (17.3, 18.6, "column"), (18.6, 27.1, "white"), (27.1, 28.4, "column"), (28.4, None, "white")], id="bs", left=True)

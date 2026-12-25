@@ -19,6 +19,8 @@ export interface StartOptions {
    * are known not to need each other (slots.ts, `early`); a page's own systems always start one after the other.
    */
   together?: (sys: GameSystem, before: GameSystem) => boolean;
+  /** Called for each system the moment it has started: from then on it takes part in the frame. */
+  onUp?: (sys: GameSystem) => void;
   /** Called as each system begins to start, with its place in the list. */
   progress?: (index: number, of: number) => void;
   report?: (message: string, error: unknown) => void;
@@ -46,6 +48,7 @@ export async function startSystems(list: readonly GameSystem[], ctx: GameContext
     try {
       await sys.init(ctx);
       started.add(sys);
+      options.onUp?.(sys);
       ms[sys.id] = Math.round(now() - t0);
     } catch (e) {
       // One broken track must not take the game down; it does show up as a console error.
@@ -75,10 +78,15 @@ export async function startSystems(list: readonly GameSystem[], ctx: GameContext
 export class SystemRunner {
   private readonly off = new Set<string>();
 
+  /**
+   * `up`: when given, only the systems in it run. The shell adds each one as it finishes starting, so a system that
+   * starts after the player can already walk joins the frame later, at its own place in the list.
+   */
   constructor(
     readonly systems: readonly GameSystem[],
     private readonly ctx: GameContext,
     private readonly report: (message: string, error: unknown) => void = (message, error) => console.error(message, error),
+    private readonly up: ReadonlySet<GameSystem> | null = null,
   ) {}
 
   /** One fixed tick. */
@@ -99,7 +107,7 @@ export class SystemRunner {
   private each(phase: 'step' | 'update', dt: number): void {
     for (const sys of this.systems) {
       const run = sys[phase];
-      if (!run || this.off.has(sys.id)) continue;
+      if (!run || this.off.has(sys.id) || (this.up && !this.up.has(sys))) continue;
       try {
         run.call(sys, dt, this.ctx);
       } catch (e) {

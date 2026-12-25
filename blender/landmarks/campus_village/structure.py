@@ -2,8 +2,8 @@
 
     PYTHONUTF8=1 .venv/Scripts/python.exe blender/landmarks/campus_village/structure.py
 
-Format: a list of `Structure` (shared/types.ts), one per building, world meters. No `terrain` patches: no floor
-lies below the 1 m ground (checked here). Floors are noted by the model scripts themselves (kit.Kit.stand), so they are the surfaces you see.
+Format: a list of `Structure` (shared/types.ts), one per building, world meters. An entry can also have `terrain`
+patches, where the 1 m ground buries something. They are fixed numbers, because the game's terrain already contains them. Floors are noted by the model scripts themselves (kit.Kit.stand), so they are the surfaces you see.
 Blocks have heights: the building, railings and low walls (from the model's upright faces), and the solid underside of
 every raised floor, in slices that rise with the steps, so nobody walks into a stoop from the side.
 Afterwards a walker (radius 0.35 m, 1.8 m tall, steps up 0.4 m) is let loose around each hall: it must reach every floor.
@@ -32,6 +32,9 @@ import params  # noqa: E402
 R = override.R
 LOW = -2.0
 RADIUS, TALL, STEP = 0.35, 1.8, 0.4
+# name, outline in the grid frame, level. Campus Village 2: the glass of the open south-western bays starts at 1.45, the ground
+# there was 1.48 to 1.74.
+PATCH = {"2": [("campus_village_2_bays", (-15.45, -11.30, -28.70, -19.60), 1.42)]}
 
 
 def solids():
@@ -105,7 +108,10 @@ def blocks(n, k, frame, ground):
     # low things: group what touches, then cut long sloping ones into lengths so each keeps its own height
     tree = shapely.STRtree([q[0] for q in low]) if low else None
     group = close(unary_union([q[0] for q in low]).difference(body), 0.09) if low else Polygon()
+    hug = body.buffer(0.18)                                           # sills, frames and pipes on the walls stop nobody
     for q in parts(group):
+        if hug.contains(q):
+            continue
         u0, v0, u1, v1 = q.bounds
         m, w = max(1, round((u1 - u0) / 3)), max(1, round((v1 - v0) / 3))
         cells = [q.intersection(box(u0 + (u1 - u0) * i / m, v0 + (v1 - v0) * j / w, u0 + (u1 - u0) * (i + 1) / m, v0 + (v1 - v0) * (j + 1) / w)) for i in range(m) for j in range(w)]
@@ -131,6 +137,35 @@ def plain(p):
 
 
 # ---------------------------------------------------------------------------------------------------- walking test
+def edges(s, ground):
+    """Where can somebody on a floor walk off an edge higher than a step? Returns {floor id: open length in meters}."""
+    F = [(Polygon(f["ring"]), f) for f in s["floors"]]
+    B = [(Polygon(b["ring"]).buffer(0), b["lo"], b["hi"]) for b in s["blocks"]]
+
+    def at(f, x, z):
+        if "y" in f:
+            return f["y"]
+        x0, z0, y0, x1, z1, y1 = f["slope"]
+        t = ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2)
+        return y0 + (y1 - y0) * min(1.0, max(0.0, t))
+    out = {}
+    for p, f in F:
+        e = p.exterior
+        for d in np.arange(0.05, e.length, 0.1):
+            a, b = e.interpolate(d - 0.04), e.interpolate(d + 0.04)
+            nx, nz = b.y - a.y, a.x - b.x
+            m = math.hypot(nx, nz)
+            q = Point(e.interpolate(d).x + nx / m * 0.1, e.interpolate(d).y + nz / m * 0.1)
+            if p.contains(q):
+                q = Point(2 * e.interpolate(d).x - q.x, 2 * e.interpolate(d).y - q.y)
+            c = e.interpolate(d)
+            y = at(f, c.x, c.y)
+            low = max([ground(q.x, q.y)] + [h for r, g in F if r.contains(q) for h in [at(g, q.x, q.y)] if h <= y + STEP])
+            if y - low > STEP and not any(lo < y + TALL and hi > y + STEP and r.distance(c) < RADIUS for r, lo, hi in B):
+                out[f["id"]] = out.get(f["id"], 0) + 0.1
+    return out
+
+
 def walk(s, ground, start, cell=0.15):
     """Flood fill from the street: which floors can the walker reach? Returns {floor id: cells} and how far it got into blocks."""
     B = [(Polygon(b["ring"]).buffer(0), b["lo"], b["hi"]) for b in s["blocks"]]
@@ -215,11 +250,16 @@ def main():
         for p, lo, hi in blocks(n, k, fr, ground):
             for q in plain(p):
                 s["blocks"].append({"ring": game(list(q.exterior.coords)[:-1]), "lo": round(lo, 2), "hi": round(hi, 2)})
+        if n in PATCH:
+            s["terrain"] = [{"name": a, "ring": game([(q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3])]), "y": y} for a, q, y in PATCH[n]]
+        drop = edges(s, ground)
         reach, area = walk(s, ground, fr.grid_to_game(*START[n]))
         missed = [f["id"] for f in s["floors"] if f["id"] not in reach]
         fails += ["%s cannot reach %s" % (n, m) for m in missed]
         print("%s  %d floors, %d blocks, %d points; walker covers %.0f m2, reaches %s%s" % (params.NAME[n], len(s["floors"]), len(s["blocks"]), sum(len(b["ring"]) for b in s["blocks"]),
               area, ", ".join("%s %.1f m2" % (a, c * 0.0225) for a, c in reach.items()), "; NOT " + ", ".join(missed) if missed else ""))
+        print("   open edges higher than a step: " + (", ".join("%s %.1f m" % q for q in drop.items()) or "none"))
+        fails += ["%s open edge at %s" % (n, a) for a, L in drop.items() if L > 0.3 and not a.startswith("terrace_wall")]
         out.append(s)
     with open(os.path.join(HERE, "structure.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write("[\n" + ",\n".join(json.dumps(s, separators=(",", ":"), sort_keys=True) for s in out) + "\n]\n")

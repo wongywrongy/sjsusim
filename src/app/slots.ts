@@ -28,6 +28,11 @@ export interface SlotOptions {
    * them together takes seconds off the wait before the player can walk.
    */
   early?: boolean;
+  /**
+   * Not needed to start walking: the shell starts it after the player can already move, and it joins the frame when it
+   * is up. For everything but the ground, the walls and what stands close by.
+   */
+  background?: boolean;
   /** Where failures go. Default: console.error, so a fallback is never silent. */
   report?: (message: string, error: unknown) => void;
 }
@@ -45,6 +50,8 @@ export interface Slot extends DefaultSlot {
   readonly name: string;
   /** See SlotOptions.early. */
   readonly early: boolean;
+  /** See SlotOptions.background. */
+  readonly background: boolean;
   /** True once the real system has started. Other slots may depend on it (models: only when streaming does not run). */
   real: boolean;
   /** Start downloading the real system's code now, ahead of init(). Does nothing for a slot that was left out. */
@@ -80,6 +87,7 @@ export function createSlot(options: SlotOptions): Slot {
     slot: true,
     name: options.name,
     early: options.early === true,
+    background: options.background === true,
     ran: 'not started',
     real: false,
 
