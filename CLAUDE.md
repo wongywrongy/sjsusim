@@ -3,6 +3,13 @@
 The brief is `SWARM_PROMPT.md`. Read it. This file holds the shared rules, the commands and the checks.
 Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
+## Priorities right now (from the owner)
+
+**Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
+- Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
+- Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
+- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and take working pictures on the AMD chip (`igpu` lock). The RTX 4090 queue is for one final set per piece of work.
+
 ## Shared rules (lead-owned; ask the lead to change them)
 
 - **Coordinates.** Meters. Origin at Tower Hall (37.3352426, -121.8832480). +X east, +Y up, -Z north.
@@ -35,7 +42,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Geodata | `pipeline/`, `data/` (not `raw/` edits, not `overrides/`), `public/data/`, `.venv/`, `credits/geodata.md` |
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
 | Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
-| Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall`, `rec_center`, `campus_props`, `dwight_bentel_hall`, `uchida_hall`, `engineering`, `city_hall`, `central_classroom`, `science_building` |
+| Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall`, `rec_center`, `campus_props`, `dwight_bentel_hall`, `uchida_hall`, `engineering`, `city_hall`, `central_classroom`, `science_building`, `business_tower`, `joe_west`, `wellness_center`, `washington_square_hall`, `hugh_gillis_hall`, `dudley_moorhead_hall` |
 | Light baking | `blender/bake/`, `tools/bake/`, `labs/bake/`, `credits/bake.md` |
 | Building specs | `data/building-specs/`, `docs/modeling/campus/` |
 | Light | `src/light/`, `labs/light/`, `public/textures/light/`, `credits/light.md` |
