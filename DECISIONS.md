@@ -1,0 +1,13 @@
+# Decisions
+
+One line each. Newest last.
+
+- Repo root is this folder (the one holding `SWARM_PROMPT.md`); remote is `wongywrongy/sjsusim`. Only the lead runs git.
+- Engine: three.js 0.188 on WebGL2, TypeScript, Vite. Widest browser support and the best-known path to 60 fps on a laptop.
+- Data pipeline in Python; regular buildings generated in TypeScript; landmarks, hero props and bakes in headless Blender 5.3.
+- World frame is a flat tangent plane at Tower Hall (`shared/coords.py`); error under 5 cm inside the project box.
+- Building IDs are OSM IDs with a type prefix (`w...`, `r...`) because way and relation numbers can collide.
+- Collision is 2.5D: footprint polygons plus ground height. No physics engine.
+- The GPU is shared through `tools/lock-run.mjs gpu`; frame rate is never judged on the 4090.
+- Baked light holds only occlusion and sky visibility, plus a night-lamp layer; sun and sky stay live.
+- Credits are written per track in `credits/` and assembled into `CREDITS.md`.

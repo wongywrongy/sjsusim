@@ -1,0 +1,13 @@
+{
+  "comment": "The one world frame. Lead-owned and frozen. Python reads it through shared/coords.py; nothing else converts lat/lon.",
+  "origin": { "name": "Tower Hall", "lat": 37.3352426, "lon": -121.883248 },
+  "axes": "+X east, +Y up, -Z north",
+  "units": "meters",
+  "ellipsoid": { "name": "WGS84", "a": 6378137.0, "e2": 0.0066943799901413165 },
+  "bbox": { "minLat": 37.3315, "minLon": -121.887, "maxLat": 37.34, "maxLon": -121.8745 },
+  "y0": {
+    "comment": "Local Y = elevation in meters minus this. Geodata fills navd88Meters with the lidar ground elevation beside Tower Hall and reports it; until then 0 means 'flat world'.",
+    "navd88Meters": 0.0,
+    "source": "unset"
+  }
+}
