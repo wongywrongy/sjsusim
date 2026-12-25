@@ -173,7 +173,7 @@ export function paintStreets(input: PaintInput): PaintShape[] {
     const tags = paths.get(e.id.split('.')[0]!)?.tags ?? {};
     const j = e.junction ? junctions.get(e.junction) : undefined;
     // people may walk diagonally at 7th and San Salvador, but nothing is painted there
-    if (j && lengthOf(e.points) > 16 && distanceTo(e.points, j.x, j.z) < 3) continue;
+    if (j && distanceTo(e.points, j.x, j.z) < 3) continue;
     const style = crosswalkStyle(e.guessed?.includes('kind') ?? false, tags, j?.control);
     if (style !== 'none') walks.push({ line: e.points });
   }

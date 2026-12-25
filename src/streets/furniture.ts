@@ -8,6 +8,7 @@
  */
 import type { PathFeature, RoadGraph, RoadLane, WalkGraph, XZ } from '../../shared/types';
 import { at, lengthOf, place, seeded, type Spot } from './line';
+import { distanceTo } from './paint';
 import type { CurbLines, StreetSurface } from './surface';
 import { STREET_KINDS, offStreet } from './surface';
 
@@ -211,7 +212,7 @@ export function streetFurniture(input: FurnitureInput): Item[] {
     const j = junctions.get(e.junction);
     if (j?.control !== 'signal' || !j.phases?.length) continue;
     const len = lengthOf(e.points);
-    if (len < 5 || (len > 16 && Math.hypot(at(e.points, len / 2).x - j.x, at(e.points, len / 2).z - j.z) < 3)) continue;
+    if (len < 5 || distanceTo(e.points, j.x, j.z) < 3) continue; // not the diagonals of a scramble
     for (const [n, s] of [at(e.points, 0), at(e.points, len)].entries()) {
       const over = n === 0 ? 1 : -1; // the way to the other side
       const away = (s.x - j.x) * -s.dz + (s.z - j.z) * s.dx > 0 ? 1 : -1;

@@ -24,13 +24,11 @@ if (!o.site) {
   if (b.code) { part.add('fail', 'build', `the production build failed: ${b.text.trim().split('\n').slice(-3).join(' ')}`, { rank: 100 }); process.exit(part.finish({ checked: 1 })); }
 }
 
-// Chrome and Edge run on the integrated chip, which is closer to a visitor's laptop and has a lock of its own. Firefox
-// can't be told to: it takes the 4090, so it waits for that lock and holds it for a few seconds.
 const BROWSERS = [
-  { id: 'chrome', name: 'Chrome', channel: 'chrome', lock: 'igpu', adapter: /AMD|Radeon/ },
-  { id: 'edge', name: 'Edge', channel: 'msedge', lock: 'igpu', adapter: /AMD|Radeon/ },
+  { id: 'chrome', name: 'Chrome', channel: 'chrome', adapter: /RTX 4090/ },
+  { id: 'edge', name: 'Edge', channel: 'msedge', adapter: /RTX 4090/ },
   // The installed Firefox, driven over WebDriver BiDi. It hides the exact model ("NVIDIA ... or similar").
-  { id: 'firefox', name: 'Firefox', channel: 'moz-firefox', lock: 'gpu', adapter: /NVIDIA/ },
+  { id: 'firefox', name: 'Firefox', channel: 'moz-firefox', adapter: /NVIDIA/ },
 ].filter((b) => !o.only || o.only.split(',').includes(b.id));
 
 const fixed = readJson(join(root, 'tools/qa/views.json')).views;
@@ -48,21 +46,15 @@ const seen = [];
 let open = null;
 let gpu = null;
 let relax = () => {};
-const time = { gpu: 0, igpu: 0, wait: 0 };
-const letGo = async () => { relax(); if (gpu) { time[gpu.name] += gpu.heldMs(); await gpu.release(); } gpu = null; };
 try {
   const pw = await import('playwright-core');
+  gpu = await takeGpu(`qa: production build in ${BROWSERS.map((b) => b.name).join(', ')}`);
+  relax = hardLimit(150_000, part.id, () => open?.close());
   for (const b of BROWSERS) {
     const r = { ...b, version: '', errors: [], warnings: [], renderer: null, readyMs: 0, walked: null, looked: null, pictures: {}, stats: null, requests: [] };
     seen.push(r);
-    if (gpu?.name !== b.lock) {
-      await letGo();
-      gpu = { ...(await takeGpu(`qa: production build in ${BROWSERS.filter((x) => x.lock === b.lock).map((x) => x.name).join(' and ')}`, b.lock)), name: b.lock };
-      time.wait += gpu.waitedMs;
-      relax = hardLimit(150_000, part.id, () => open?.close());
-    }
     try {
-      open = b.lock === 'igpu' ? (await launchChrome({ channel: b.channel, adapter: 'amd' })).browser : await pw.firefox.launch({ channel: b.channel, headless: true });
+      open = b.id !== 'firefox' ? (await launchChrome({ channel: b.channel })).browser : await pw.firefox.launch({ channel: b.channel, headless: true });
       r.version = open.version();
       const context = await open.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       const page = await context.newPage();
@@ -99,8 +91,9 @@ try {
     open = null;
   }
 } finally {
-  await letGo();
-  Object.assign(part.numbers, { gpuSeconds: Math.round(time.gpu / 100) / 10, integratedGpuSeconds: Math.round(time.igpu / 100) / 10, gpuWaitSeconds: Math.round(time.wait / 100) / 10 });
+  relax();
+  if (gpu) Object.assign(part.numbers, { gpuSeconds: Math.round(gpu.heldMs() / 100) / 10, gpuWaitSeconds: Math.round(gpu.waitedMs / 100) / 10 });
+  await gpu?.release();
   await site.close();
 }
 
@@ -119,7 +112,7 @@ for (const r of seen) {
   const errors = [...new Set(r.errors)];
   for (const e of errors) part.add('fail', `error:${r.id}:${e.slice(0, 60)}`, `${who}: ${e.slice(0, 280)}`, { rank: 98 });
   for (const w of new Set(r.warnings.map((t) => t.slice(0, 200)))) if (!/GPU stall due to ReadPixels/.test(w)) part.add('warn', `warning:${r.id}:${w.slice(0, 60)}`, `${who}, warning: ${w}`, { rank: 6 });
-  if (!errors.length) part.add('pass', `start:${r.id}`, `${who}: no console errors, no failed requests, ready after ${(r.readyMs / 1000).toFixed(1)} s on this machine's ${r.lock === 'igpu' ? 'integrated chip' : 'RTX 4090'}`);
+  if (!errors.length) part.add('pass', `start:${r.id}`, `${who}: no console errors, no failed requests, ready after ${(r.readyMs / 1000).toFixed(1)} s on this machine's RTX 4090`);
   if (r.renderer && !r.adapter.test(r.renderer)) part.add('fail', `adapter:${r.id}`, `${who} drew on "${r.renderer}", which is not the adapter it should use here`, { rank: 60 });
   if (r.walked !== null) {
     if (r.walked < 1.2) part.add('fail', `keys:${r.id}`, `${who}: the W key held for a second moved the player ${r.walked.toFixed(2)} m; about 2.2 m expected`, { rank: 85 });

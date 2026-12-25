@@ -34,8 +34,14 @@ def _axes(extent, px):
     return x, z
 
 
+def shift_of(area="campus", year=2026):
+    """(dx, dz) in meters to add to a position read from the photos to get the game position. align.py measures it."""
+    path = CACHE / area / f"align_{year}.json"
+    return tuple(json.loads(path.read_text(encoding="utf-8"))["shift"]) if path.exists() else (0.0, 0.0)
+
+
 class Photos:
-    """The photos of one area and one year."""
+    """The photos of one area and one year. Every position in and out is a game position: the shift is applied here."""
 
     def __init__(self, area="campus", year=2026):
         self.dir = CACHE / area
@@ -49,7 +55,24 @@ class Photos:
             half = (x[1] - x[0]) / 2
             self.tiles.append({"path": path, "x": x, "z": z,
                                "box": (x[0] - half, z[0] - half, x[-1] + half, z[-1] + half)})
+        self.shift = shift_of(area, year)
         self._open = None
+
+    def to_pixel(self, x, z):
+        """Game position -> (tile file name, column, row), pixel centers at whole numbers; None where no photo is."""
+        x, z = x - self.shift[0], z - self.shift[1]
+        for t in self.tiles:
+            b = t["box"]
+            if b[0] <= x < b[2] and b[1] <= z < b[3]:
+                i = np.arange(self.px)
+                return t["path"].name, float(np.interp(x, t["x"], i)), float(np.interp(z, t["z"], i))
+        return None
+
+    def to_world(self, name, col, row):
+        """(tile file name, column, row) -> game position (x, z)."""
+        t = next(t for t in self.tiles if t["path"].name == name)
+        i = np.arange(self.px)
+        return float(np.interp(col, i, t["x"])) + self.shift[0], float(np.interp(row, i, t["z"])) + self.shift[1]
 
     def _pixels(self, tile):
         if self._open is None or self._open[0] != tile["path"]:
@@ -57,12 +80,13 @@ class Photos:
                 self._open = (tile["path"], np.asarray(im.convert("RGB")))
         return self._open[1]
 
-    def crop(self, min_x, min_z, max_x, max_z, m_per_px, shift=(0.0, 0.0)):
+    def crop(self, min_x, min_z, max_x, max_z, m_per_px, shift=None):
         """RGB uint8 picture of the box, north up, and a mask of the pixels a photo covers.
 
-        `shift` moves the photo in the world by (dx, dz) meters. Each output pixel is the mean of the photo pixels in it
+        `shift` replaces the measured one (align.py needs that). Each output pixel is the mean of the photo pixels in it
         when the output is coarser than the photo, else the nearest one.
         """
+        shift = self.shift if shift is None else shift
         w = max(1, round((max_x - min_x) / m_per_px))
         h = max(1, round((max_z - min_z) / m_per_px))
         out = np.zeros((h, w, 3), np.uint8)

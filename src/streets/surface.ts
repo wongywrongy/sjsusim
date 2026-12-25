@@ -11,7 +11,7 @@
 import { ClipType, EndType, FillRule, JoinType, PolyTree64, area, booleanOpWithPolyTree, inflatePaths, union, type Path64, type PolyPath64, type Paths64 } from 'clipper2-ts';
 import type { GameContext, PathFeature, Polygon, RoadGraph, XZ } from '../../shared/types';
 import curbs from './curbs.json';
-import { loadRoads } from './data';
+import { loadRoads, loadWalk } from './data';
 
 export const MEASURED = curbs as unknown as MeasuredCurbs;
 
@@ -179,7 +179,10 @@ export function streetSurface(graph: RoadGraph, paths: PathFeature[], measured: 
 
 /** For the ground system: call it with the paths it has already loaded. Rejects when the lanes can't be read. */
 export async function loadStreetSurface(ctx: GameContext, paths: PathFeature[]): Promise<StreetSurface> {
-  return streetSurface(await loadRoads(ctx), paths, MEASURED);
+  const [roads, walk, { curbRamps }] = await Promise.all([loadRoads(ctx), loadWalk(ctx), import('./ramps')]);
+  const s = streetSurface(roads, paths, MEASURED);
+  s.ramps = curbRamps(s, roads, walk);
+  return s;
 }
 
 /**

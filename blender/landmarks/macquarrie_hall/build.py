@@ -21,7 +21,7 @@ import kit  # noqa: E402
 from kit import WF, h01  # noqa: E402
 from lib import texgen as T  # noqa: E402
 
-LOW, ROOF, PLANT = -0.7, 20.2, 24.2
+LOW, ROOF, PLANT, SLOT = -0.7, 20.2, 24.2, 19.1
 FACE = 15.45                                    # outer face of the columns
 STOREY, TOP, SILL = 3.95, 19.15, 4.7            # top of the highest screen, bottom of the lowest glass
 BAND = 3.5                                      # underside of the cream band over the ground floor
@@ -79,7 +79,7 @@ def screen_tex():
     k = 30
     a, b = (U * k + V * k) % 1, (U * k - V * k) % 1
     mesh = np.maximum(T.smoothstep(0.62, 0.8, a), T.smoothstep(0.62, 0.8, b))
-    img = np.array(T.rgb("#2f3a35")) * (1 - mesh[..., None]) + np.array(T.rgb("#6f7f75")) * mesh[..., None]
+    img = np.array(T.rgb("#2f3a35")) * (1 - mesh[..., None]) + np.array(T.rgb("#6b7771")) * mesh[..., None]
     img = img * (0.94 + 0.12 * T.fbm(n, 3, 3, 8))[..., None]
     T.paint(img, "#5f8a79", T.cover(np.minimum(U, 1 - U) * 1.2 - 0.022, 1.2 / n))
     return T.TexSet(img, 0.003 * mesh, 0.6, (1.2, 1.2))
@@ -89,8 +89,8 @@ SWATCH = {
     "white": ("#dcdcd6", 0.45, 0.0), "spandrel": ("#64727d", 0.25, 0.1), "spandrel2": ("#5a6873", 0.25, 0.1), "blind": ("#b4b8a8", 0.8, 0.0), "green": ("#5b8d7a", 0.5, 0.1),
     "shelf": ("#59675f", 0.7, 0.1), "red": ("#c2452c", 0.5, 0.0), "shade": ("#a39a8a", 0.95, 0.0), "void": ("#17181a", 0.9, 0.0), "brown": ("#4a3c35", 0.7, 0.0),
     "sign": ("#4c4944", 0.5, 0.3), "metal": ("#8e9294", 0.35, 0.8), "grille": ("#b5afa2", 0.8, 0.0), "soffit": ("#c9c6bc", 0.9, 0.0), "warm": ("#d9c79a", 0.8, 0.0),
-    "cream_s": ("#e2dace", 0.88, 0.0), "tan_s": ("#b98b6a", 0.88, 0.0), "salmon_s": ("#cfa492", 0.88, 0.0), "grey_s": ("#a9aa9b", 0.9, 0.0), "screen_s": ("#526058", 0.7, 0.1), "block_s": ("#3a302a", 0.9, 0.0),
-    "canopy_s": ("#aeb3ad", 0.5, 0.2), "roof_s": ("#a3a49e", 0.95, 0.0),
+    "cream_s": ("#e2dace", 0.88, 0.0), "tan_s": ("#c09d86", 0.88, 0.0), "salmon_s": ("#ceaa9b", 0.88, 0.0), "grey_s": ("#a9aa9b", 0.9, 0.0), "screen_s": ("#526058", 0.7, 0.1), "block_s": ("#3a302a", 0.9, 0.0),
+    "canopy_s": ("#b9b9ad", 0.5, 0.2), "roof_s": ("#a4a292", 0.95, 0.0),
 }
 FAR = {"cream": "cream_s", "tan": "tan_s", "salmon": "salmon_s", "greywall": "grey_s", "screen": "screen_s", "block": "block_s", "canopy": "canopy_s", "roofing": "roof_s"}
 
@@ -100,14 +100,14 @@ def specs():
         "panel": dict(tex=panel_tex(), normal=1.0, rough=0.88),
         "plaster": dict(tex=T.stucco(512, 3.0, "#f4f2ee", 2, dash=0.1, mottle=0.03), normal=0.8),
         "cream": dict(like="plaster", tint="#e6ddd0", rough=0.9),
-        "tan": dict(like="plaster", tint="#c1916f", rough=0.9),
-        "salmon": dict(like="plaster", tint="#d8ab98", rough=0.9),
+        "tan": dict(like="plaster", tint="#c6a48e", rough=0.9),
+        "salmon": dict(like="plaster", tint="#d6b1a3", rough=0.9),
         "greywall": dict(like="plaster", tint="#b0b1a2", rough=0.9),
         "glass": dict(color="#2c3a3f", rough=0.08, metal=0.85),
         "screen": dict(tex=screen_tex(), rough=0.6, metal=0.1),
         "block": dict(tex=block_tex(), normal=1.0, rough=0.9),
-        "canopy": dict(tex=T.metal(512, (2.4, 2.4), "#b4b8b2", 7, seams=8), normal=1.0, rough=0.45, metal=0.3),
-        "roofing": dict(tex=T.gravel(512, 3.0, "#a3a6a0", 8, stone=0.03), rough=0.95),
+        "canopy": dict(tex=T.metal(512, (2.4, 2.4), "#bfbfb3", 7, seams=8), normal=1.0, rough=0.45, metal=0.3),
+        "roofing": dict(tex=T.gravel(512, 3.0, "#a5a393", 8, stone=0.03), rough=0.95),
     }
 
 
@@ -220,12 +220,12 @@ def side(m, wf, z0, z1, seed):
 
 
 # ---------------------------------------------------------------------------------------------- end walls
-def recess(m, wf, s0, s1):
-    """Open stair landings stacked in a tall slot."""
+def recess(m, wf, s0, s1, cap=(19.6, ROOF + 0.02)):
+    """Open stair landings stacked in a tall slot; cap: under and upper side of its roof."""
     back = -2.4
-    m.quad(wf, s0, s1, LOW, ROOF, back, "shade")
+    m.quad(wf, s0, s1, LOW, cap[1], back, "shade")
     m.wbox(wf, s0, s1, back, 0.0, LOW, 5.6, "cream", skip="KLRB")
-    m.wbox(wf, s0, s1, back, 0.0, 19.6, ROOF + 0.02, "cream", skip="KLR")
+    m.wbox(wf, s0, s1, back, 0.0, *cap, "cream", skip="KLR")
     for z in (8.2, 12.15, 16.1):
         m.wbox(wf, s0, s1, back, 0.0, z - 0.36, z, "cream", skip="KLR")
         if m.lod == 0:
@@ -244,8 +244,12 @@ def ends(m):
     m.box(-14.26, -9.59, 24.0, 26.88, LOW, top, pan, skip="BS", top="roofing")
     m.box(5.36, 14.19, 24.0, 26.82, LOW, top, pan, skip="BS", top="roofing")
     m.box(-7.26, 3.03, 17.5, 28.09, LOW, PLANT, pan, skip="B", top="roofing")
-    recess(m, WF((-7.26, 26.47), (-9.59, 26.47)), 0.0, 2.33)
-    recess(m, WF((5.36, 26.43), (3.03, 26.43)), 0.0, 2.33)
+    recess(m, WF((-7.26, 26.47), (-9.59, 26.47)), 0.0, 2.33, (18.7, SLOT + 0.15))
+    recess(m, WF((5.36, 26.43), (3.03, 26.43)), 0.0, 2.33, (18.7, SLOT + 0.15))
+    for u0, u1, side in ((-9.59, -7.26, WF((-9.59, 22.0), (-9.59, 24.1))), (3.03, 5.36, WF((5.36, 24.1), (5.36, 22.0)))):   # their lower roofs
+        m.poly([(u0, 22.0, SLOT), (u1, 22.0, SLOT), (u1, 26.45, SLOT), (u0, 26.45, SLOT)], "roofing", (0, 0, 1))
+        m.quad(WF((u1, 22.0), (u0, 22.0)), 0, u1 - u0, SLOT, ROOF, 0, pan)
+        m.quad(side, 0, side.L, SLOT, ROOF, 0, pan)
     n = WF((-7.26, 26.88), (-14.36, 26.88))
     kit.letters(m, n, 4.67, 4.2, "MAC QUARRIE HALL", 0.3, "sign")
     # pierced block screen at the foot, with a barred gate round the corner
@@ -268,14 +272,17 @@ def ends(m):
     recess(m, WF((-9.95, -26.16), (-7.17, -26.16)), 0.0, 2.78)
     recess(m, WF((2.79, -26.83), (5.41, -26.83)), 0.0, 2.62)
     m.box(1.5, 6.5, -30.1, -27.3, LOW, 3.1, "block", skip="BNT")
-    m.box(1.42, 6.58, -30.18, -27.3, 3.1, 3.28, "brown", skip="N", top="roofing")
+    m.box(1.42, 6.58, -30.18, -27.3, 3.1, 3.28, "brown", skip="N", top="canopy")
 
 
 def roof(m):
-    m.poly([(-14.6, -26.0, ROOF), (14.6, -26.0, ROOF), (14.6, 26.0, ROOF), (-14.6, 26.0, ROOF)], "roofing", (0, 0, 1))
+    for a, b, c, d in ((-14.6, 14.6, -26.0, 22.0), (-14.6, -9.59, 22.0, 26.0), (-7.26, 3.03, 22.0, 26.0), (5.36, 14.6, 22.0, 26.0)):
+        m.poly([(a, c, ROOF), (b, c, ROOF), (b, d, ROOF), (a, d, ROOF)], "roofing", (0, 0, 1))
+    for v in (20.0, 7.3, 2.0, -6.0, -11.6, -13.2, -18.8):           # vents on the plant room, from the 2026 aerial
+        m.box(-2.7, -1.8, v - 0.45, v + 0.45, PLANT, PLANT + 0.9, "canopy_s", skip="B")
     pan = "panel"
     m.box(-7.25, 3.05, -20.6, 11.0, ROOF - 0.1, PLANT, pan, skip="B", top="roofing")
-    m.box(-7.25, -6.4, 11.0, 17.5, ROOF - 0.1, PLANT, pan, skip="BNS", top="roofing")
+    m.box(-7.25, -6.8, 11.0, 17.5, ROOF - 0.1, PLANT, pan, skip="BNS", top="roofing")
     m.box(2.2, 3.05, 11.0, 17.5, ROOF - 0.1, PLANT, pan, skip="BNS", top="roofing")
     for wf in (WF((-7.25, 28.0), (-7.25, -20.6)), WF((3.05, -20.6), (3.05, 28.0))):
         for s in (5.0, 21.0, 38.0):

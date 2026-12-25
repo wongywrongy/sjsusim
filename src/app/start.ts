@@ -31,6 +31,7 @@ import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from './sun';
 import { systems as defaultSystems } from './systems';
+import { settings as playerSettings } from '../ui/settings';
 import { UI } from '../ui/ui';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
 
@@ -326,6 +327,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   // ---------- UI wiring ----------
   ui.progress(1, '');
   // Hand the running game to the menus: settings take effect now and with every change.
+  const inside = (): GameSystem[] => composed.list.flatMap((s) => (isSlot(s) ? s.running : [s]));
   ui.connect({
     ctx,
     input,
@@ -337,8 +339,12 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     },
     // For whoever knows about days: today that is the light (src/light/index.ts, setDate).
     setDate: (d) => {
-      for (const sys of composed.list.flatMap((s) => (isSlot(s) ? s.running : [s]))) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
+      for (const sys of inside()) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
     },
+  });
+  // "Camera sway" belongs to whoever sways the camera: today that is the ride (src/ride/index.ts, setSway).
+  playerSettings.on('cameraSway', (on) => {
+    for (const sys of inside()) (sys as { setSway?(amount: number): void }).setSway?.(on ? 1 : 0);
   });
   // A menu is up: the player's keys and the mouse are the menu's.
   ui.onPause = () => {

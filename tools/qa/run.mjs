@@ -8,9 +8,8 @@
 //   --jobs N   parts without GPU that may run at once. Default: as many as the free memory allows, at most 4
 //
 // The build comes first and everything is checked on that one copy, so files that other agents save meanwhile change
-// nothing. Then three queues run side by side: parts that need no GPU, several at a time; the pictures on the 4090; and
-// what only has to run in a browser, one by one, on the integrated chip (only Firefox borrows the 4090 for a moment). Each
-// takes its GPU lock only while its browser is open. A part that crashes or checks nothing is never a pass.
+// nothing. Then two queues run side by side: parts that need no GPU, several at a time, and those that open a browser on the
+// 4090, one by one. Each takes the GPU lock only while its browser is open. A part that crashes or checks nothing is never a pass.
 // Exit code: 0 nothing failed, 1 something did, 2 usage.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -30,9 +29,9 @@ const PARTS = [
   { id: 'source', title: 'Shipped map against OpenStreetMap and the lidar survey', run: [python, [join(here, 'compare_source.py')]] },
   { id: 'models', title: 'Hand-made models against footprints, lidar and budgets', run: js('check-models.mjs') },
   { id: 'facades', title: 'Generated buildings: loose storeys and walls in the air', run: js('check-facades.mjs') },
-  { id: 'pictures', title: 'Fixed viewpoints and picture checks', run: js('check-pictures.mjs'), gpu: 'gpu' },
-  { id: 'player_browser', title: 'Scripted player in the real browser, compared with Node', run: js('player-browser.mjs'), gpu: 'igpu' },
-  { id: 'browsers', title: 'Production build in Chrome, Edge and Firefox', run: js('browsers.mjs'), gpu: 'igpu' },
+  { id: 'pictures', title: 'Fixed viewpoints and picture checks', run: js('check-pictures.mjs'), gpu: true },
+  { id: 'player_browser', title: 'Scripted player in the real browser, compared with Node', run: js('player-browser.mjs'), gpu: true },
+  { id: 'browsers', title: 'Production build in Chrome, Edge and Firefox', run: js('browsers.mjs'), gpu: true },
 ];
 
 // ---------- arguments ----------
@@ -122,16 +121,13 @@ if (has('build')) {
 }
 const queue = chosen.filter((p) => !p.gpu && !['build', 'code'].includes(p.id));
 const cpu = Array.from({ length: jobs }, async () => { for (let p = queue.shift(); p; p = queue.shift()) await runPart(p, where); });
-const browse = async (list) => {
-  for (const p of list) {
+const browse = async () => {
+  for (const p of chosen.filter((c) => c.gpu)) {
     if (site) await runPart(p, where);
     else skipPart(p, 'The production build failed, so there is no game to open.');
   }
 };
-const onGpu = (name) => chosen.filter((p) => p.gpu === name);
-// Two browsers at once need a few gigabytes.
-const browsers = freemem() > 5 * 2 ** 30 ? [browse(onGpu('gpu')), browse(onGpu('igpu'))] : [browse([...onGpu('gpu'), ...onGpu('igpu')])];
-await Promise.all([code, ...cpu, ...browsers]);
+await Promise.all([code, ...cpu, browse()]);
 
 // A part may have started another one (player_browser does, when the game has walls the files don't know).
 for (const f of readdirSync(o.out).filter((f) => /^[a-z_]+\.json$/.test(f))) {

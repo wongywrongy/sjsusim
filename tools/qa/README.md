@@ -39,8 +39,8 @@ since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.j
 | `models` | `check-models.mjs` | each GLB against its footprint, the lidar, the collision outline and `tools/assets/budgets.json`; loose parts that hang in the air | |
 | `facades` | `check-facades.mjs` | every generated building, built by the facade kit in Node: loose storeys and rails, walls that end above the ground | |
 | `pictures` | `check-pictures.mjs` | 36 pictures; floating, sunk and hanging things, flicker, missing textures, black or blown-out areas, budgets | yes |
-| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | integrated chip |
-| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | Firefox only |
+| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | yes |
+| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | yes |
 
 Each part also works alone, with the same options: `--site DIR` (a finished build, which it serves itself), or `--url BASE`
 and `--pub DIR` (default: the shared dev server, which the GPU lock starts by itself, and `public/`), and `--out DIR`. It prints its findings and writes

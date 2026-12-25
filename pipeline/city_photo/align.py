@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
-from .photos import CACHE, ROOT, Photos
+from .photos import CACHE, ROOT, Photos, shift_of  # noqa: F401
 
 sys.path.insert(0, str(ROOT / "pipeline"))
 CELL = 0.25
@@ -71,7 +71,8 @@ def _edges(img, valid):
     return np.where(valid, np.clip(fine / spread, -3, 3), 0.0)
 
 
-def measure(area="campus", year=2026, log=print):
+def measure(area="campus", year=2026, log=print, already=(0.0, 0.0)):
+    """`already` is a shift applied before measuring, so a second run shows what is left over."""
     inten, info = ground_intensity(log)
     photos = Photos(area, year)
     chm = np.load(ROOT / "data" / "derived" / "dsm_height.npy", mmap_mode="r")
@@ -88,7 +89,7 @@ def measure(area="campus", year=2026, log=print):
             valid = np.isfinite(lid) & ~tall[:n, :n]
             if valid.mean() < 0.25:
                 continue
-            rgb, have = photos.crop(x0 - REACH, z0 - REACH, x0 + BLOCK + REACH, z0 + BLOCK + REACH, CELL)
+            rgb, have = photos.crop(x0 - REACH, z0 - REACH, x0 + BLOCK + REACH, z0 + BLOCK + REACH, CELL, already)
             if not have.all():
                 continue
             grey = np.log(rgb.astype(np.float32).mean(2) + 8.0)
@@ -118,11 +119,6 @@ def measure(area="campus", year=2026, log=print):
            "scatterMedian": round(float(np.median(off)), 2), "scatter90": round(float(np.percentile(off, 90)), 2),
            "rows": [[round(float(v), 2) for v in q] for q in good]}
     return out
-
-
-def shift_of(area="campus", year=2026):
-    path = CACHE / area / f"align_{year}.json"
-    return tuple(json.loads(path.read_text(encoding="utf-8"))["shift"]) if path.exists() else (0.0, 0.0)
 
 
 def run(area="campus", year=2026, log=print):

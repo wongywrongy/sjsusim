@@ -54,6 +54,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
+| Planting (shrubs, hedges, ground cover, climbers; also takes over Trees) | `src/nature/plants/`, `blender/nature/plants/`, `public/models/nature/plants/`, `public/textures/nature/plants/`, `labs/plants/`, plus the Trees folders |
 | Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
 | Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
 | Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md`. One building each for other agents: `blender/interiors/<name>/`, `public/models/interiors/<name>*`, `public/data/interiors/<name>*`, `labs/interiors-<name>/`, `credits/interior-<name>.md`. Names: `king_library`, `morris_dailey`, `event_center`, `rec_center` |

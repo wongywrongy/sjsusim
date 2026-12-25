@@ -153,4 +153,4 @@ if __name__ == "__main__":
         collect(slug, tmp + ".npz")
         with open(tmp + ".json", "w", encoding="utf-8") as f:
             json.dump(dict(npz=tmp + ".npz", prefix=os.path.abspath(prefix), views=views), f)
-        sys.exit(subprocess.run(["node", os.path.join(ROOT, "tools", "blender.mjs"), os.path.abspath(__file__), "--", tmp + ".json"], cwd=ROOT).returncode)
+        sys.exit(subprocess.run(["node", os.path.join(ROOT, "tools", "blender.mjs"), "--here", os.path.abspath(__file__), "--", tmp + ".json"], cwd=ROOT).returncode)

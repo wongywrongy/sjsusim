@@ -14,6 +14,15 @@ const SETS = {
     crosswalk_close: 'pos=-250,-74&look=60,-28&time=15',
     night_corner: 'pos=-262,-83&look=128,-7&time=22',
   },
+  furniture: {
+    signals_4th: 'pos=-262,-83&look=128,2&time=15',
+    signals_7th: 'pos=316,262&look=40,2&time=15',
+    stop_5th: 'pos=-168,-128&look=170,-4&time=15',
+    names_close: 'pos=-240,-78&look=60,18&time=11',
+    bike_posts: 'pos=60,-241&look=60,-6&time=15',
+    signals_night: 'pos=-262,-83&look=128,2&time=21',
+    above_7th: 'pos=330,30,272&look=0,-45&time=13',
+  },
 };
 const [set = 'paint', query = ''] = process.argv.slice(2);
 const views = SETS[set] ?? Object.fromEntries([[set.replace(/\W+/g, '_'), set]]);
