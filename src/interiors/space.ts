@@ -111,13 +111,13 @@ export class Space {
       });
     }
     for (const d of this.data.doors) if (!this.doors[d.id]) this.closeWall(d);
-    collision.setOpen(this.data.id, true);
+    collision.setOpen(this.data.id, true, this.insides());
   }
 
   leaveWorld(): void {
     const c = this.collision;
     if (!c) return;
-    c.setOpen(this.data.id, false);
+    c.setOpen(this.data.id, false, this.insides());
     c.removeGroup(this.group);
     for (const d of this.data.doors) c.removeGroup(this.doorGroup(d.id));
     this.collision = null;
@@ -195,6 +195,11 @@ export class Space {
 
   private doorGroup(id: string): string {
     return `${this.group}:door:${id}`;
+  }
+
+  /** A point just inside every outside door. */
+  private insides(): XZ[] {
+    return this.data.doors.filter((d) => d.outside).map((d) => this.frame.point((d.a[0] + d.b[0]) / 2 - d.out[0] * 0.6, (d.a[1] + d.b[1]) / 2 - d.out[1] * 0.6));
   }
 
   private closeWall(d: DoorData): void {

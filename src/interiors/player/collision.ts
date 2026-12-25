@@ -154,9 +154,14 @@ export class CollisionWorld {
     this.groups.delete(name);
   }
 
-  /** Let bodies with a known floor walk through this building's outline, because its interior is loaded. */
-  setOpen(id: string, open: boolean): void {
-    for (const s of this.solids) if (s.id === id) s.open = open;
+  /**
+   * Let bodies with a known floor walk through this building's outline, because its interior is loaded. `inside`: points
+   * in its rooms. Only outlines around one of them open; planters and walls outside that share the building's id stay.
+   */
+  setOpen(id: string, open: boolean, inside?: XZ[]): void {
+    const mine = this.solids.filter((s) => s.id === id);
+    const around = inside ? mine.filter((s) => inside.some(([x, z]) => pointInRing(s.rings[0]!, x, z))) : [];
+    for (const s of around.length ? around : mine) s.open = open;
   }
 
   // ---------- queries ----------

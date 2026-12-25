@@ -193,12 +193,18 @@ export function withStoreys(plain: PlainCollision): CollisionWorld {
 }
 
 /**
- * Give a running game storeys. Does nothing but set `world.floors` once the player code knows about it; before that it
+ * Give a running game storeys. Does nothing but add to `world.floors` once the player code knows about it; before that it
  * also swaps `world.collision` for the version that knows heights and wraps the movement modes that exist.
  * Returns the collision world to add interior walls to.
  */
 export function installStoreys(world: PlayerWorld, floors: FloorSource, modes = ['walk', 'fly', 'ride', 'runout']): CollisionWorld {
   const w = world as unknown as StoreyWorld;
+  // floors.patch applied: the world has a stack of floors, interiors are one source among others.
+  const stack = w.floors as { add?: (f: FloorSource) => void } | undefined;
+  if (typeof stack?.add === 'function') {
+    stack.add(floors);
+    return w.collision;
+  }
   w.floors = floors;
   if (typeof (world.collision as unknown as { group?: unknown }).group === 'function') return w.collision;
   w.collision = withStoreys(world.collision);

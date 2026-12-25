@@ -61,38 +61,33 @@ def ground(B):
     B.on("ground")
     B.walk("hall.ground", GROUND, G, feel="stone")
     # floors: stone-look boards in the lobby and along the way in, oak in the lounge, black rubber at the climbing wall, grey rubber fields
-    hard = [(-26.0, 33.5), *[p for p in curve()[::-1] if p[0] < -26.0], D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-43.9, 21.15), (-44.12, 20.05), (-44.0, 20.05), (-44.0, 19.0),
-            (-28.2, 19.0), (-28.2, -0.7), (-24.9, -0.7), (-24.9, 33.5)]
-    hard = [(-24.9, 32.83)] + [p for p in curve()[::-1] if p[0] < -25.0] + hard[hard.index(D1):-1]
+    corner = (-24.9, on_curve(-24.9))
+    hard = [corner] + [p for p in curve()[::-1] if p[0] < -25.0] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-43.9, 21.15), (-44.12, 20.05), (-44.0, 20.05), (-44.0, 19.0),
+                                                                    (-28.2, 19.0), (-28.2, -0.7), (-24.9, -0.7)]
     m.flat(hard, G, C.STONE)
     for k in range(int((33 + 0.7) / 1.2)):                          # joints of the large boards
         v = -0.7 + 1.2 * k
         if v < 19:
             m.flat(rect(-28.2, v - 0.006, -24.9, v + 0.006), G + 0.004, C.JOINT)
     for v in (19.9, 21.1, 22.3, 23.5, 24.7, 25.9, 27.1, 28.3, 29.5):
-        us = [p for p in C_cross(hard, v)]
+        us = crossings(hard, v)
         if len(us) >= 2:
             m.flat(rect(us[0] + 0.02, v - 0.006, us[-1] - 0.02, v + 0.006), G + 0.004, C.JOINT)
-    wall_e = CLIMB_AT(3.4)
-    pad = [F.CLIMB[0], F.CLIMB[1], (-36.9, 11.9), wall_e, (-50.07, 5.6)]
     pad = [(-50.07, 2.05), (-36.9, 8.45), (-36.9, 12.4), (-50.07, 6.0)]
     m.flat(pad, G, C.BLACKRUB)
     lounge = [(-50.07, 6.0), (-36.9, 12.4), (-36.9, -1.2), (-28.2, -1.2), (-28.2, 19.0), (-44.0, 19.0), (-44.0, 20.05), (-50.07, 20.05)]
     m.flat(lounge, G, C.WOOD, grain=(1, 0))
     m.flat([(-28.2, -1.2), (-28.0, -1.2), (-28.0, -0.7), (-28.2, -0.7)], G, C.WOOD)
-    fit = [(-24.9, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5), (-23.5, 33.5), (-24.9, 32.83)]
+    fit = [(-24.9, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5), (-23.5, 33.5), corner]
     C.patches(m, fit, G, [C.RUB, C.RUB2, C.RUB3], 3.3)
     # ceilings under the second floor, with lines of light that follow the curves [P 22, 24]
-    under = [p for p in deck()]
-    m.flat(under, CEIL, C.CEILING, up=False)
+    m.flat(deck(), CEIL, C.CEILING, up=False)
     o = outer(33.6)
-    m.flat([p for p in o if not (p[0] < -36.61)][:2] + [(-36.3, 15.8), (-50.1, 15.8), (-50.1, 13.3), (-36.6, 13.3)] + o[o.index((-36.6, 13.3)) + 1:], CEIL, C.CEILING, up=False)
+    m.flat(o[:2] + [(-36.3, 15.8), (-50.1, 15.8), (-50.1, 13.3), (-36.6, 13.3)] + o[o.index((-36.6, 13.3)) + 1:], CEIL, C.CEILING, up=False)
     m.flat([(-50.1, 15.8), (-36.3, 15.8), (-36.3, 23.0), (-50.1, 21.5)], CEIL, C.CEILING, up=False)
     C.between(m, C.west(C.track()), C.west(C.track(F.TR["w"])), CEIL, C.CEILING, up=False)
     for d, lm in ((1.1, 1300), (2.2, 1300)):
         C.line_light(B, C.west(C.track(d), F.SPLIT), CEIL, lm=lm)
-    for d in (1.2, 2.2):
-        C.line_light(B, [(p[0] - (d if i else 0), p[1]) for i, p in enumerate([])], CEIL) if False else None
     big = C.arc(TOPSTEP, 8.0, 9.4, 9.6, 0, 90, 10)
     C.line_light(B, [(-4.6, 3.2)] + big, CEIL, lm=1500)
     C.line_light(B, C.arc(TOPSTEP, 8.0, 5.4, 5.6, 0, 90, 8) + [(-26.0, 13.6)], CEIL, lm=1500)
@@ -104,13 +99,13 @@ def ground(B):
     walls(B)
 
 
-def CLIMB_AT(d):
-    a, b = F.CLIMB
-    _, n, _ = along(a, b)
-    return (b[0] + n[0] * d, b[1] + n[1] * d)
+def on_curve(u):
+    for a, b in zip(curve(), curve()[1:]):
+        if a[0] <= u <= b[0]:
+            return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0])
 
 
-def C_cross(ring, v):
+def crossings(ring, v):
     out = []
     for i, a in enumerate(ring):
         b = ring[(i + 1) % len(ring)]
@@ -183,13 +178,10 @@ def lobby(B):
     m = B.m
     B.on("ground")
     cu = [D1] + curve()
-    hs = [CEIL] * len(cu)
     rng = random.Random(11)
     for i, (a, b) in enumerate(zip(cu, cu[1:])):
         d, n, L = along(a, b)
-        lean = 0.0
         m.upright(a, b, G, CEIL, C.WHITE)
-        m.upright((a[0] - n[0] * -0.0, a[1]), b, G, G + 0.001, C.WHITE)
         B.stop(a, b, G - 1, CEIL)
         P = lambda s, o=0.012: (a[0] + d[0] * s - n[0] * o, a[1] + d[1] * s - n[1] * o)
         tall = 4.2 - 1.9 * i / len(cu)                              # the field of triangles is highest at the entrance [P 22]
@@ -233,7 +225,6 @@ def lobby(B):
     for u, v in ((-35.6, 24.3), (-31.2, 27.0), (-29.4, 25.4), (-33.0, 24.2), (-28.3, 28.6), (-28.3, 24.0)):
         m.cyl((u, v, CEIL - 0.012), (u, v, CEIL - 0.011), 0.12, "lamp_soft", 8, caps=True)
         B.light("down", (u, v, CEIL - 0.06), 1600, 3800)
-    B.prop("exit_sign", -32.0, 27.3, 3.0, yaw=45) if False else None
 
 
 def climbing(B):
@@ -272,9 +263,8 @@ def climbing(B):
                     c = tuple(t[0][x] * w[0] + t[1][x] * (w[1] - w[0]) + t[2][x] * (1 - w[1]) for x in range(3))
                     hold(m, c, nn, 0.05 + 0.06 * rng.random(), ("plastic", holds[(i * 3 + rng.randrange(3)) % 7]), rng)
     m.flat([(-50.55, 1.8), (-36.6, 8.55), (-36.9, 9.2), (-50.3, 2.8)], top, C.WHITE)
-    m.upright(b and (-36.6, 8.55), (-50.55, 1.8), top, 10.16, C.WHITE)
+    m.upright((-36.6, 8.55), (-50.55, 1.8), top, 10.16, C.WHITE)
     B.stop(a, b, G - 1, 10.2)
-    a2, b2 = P(0, 0.75, 0)[:2], P(L, 0.75, 0)[:2]
     B.stop(P(0.3, 0.55, 0)[:2], P(L - 0.3, 0.55, 0)[:2], G - 0.2, 3.0, clear=True)
     for k in range(9):                                              # ropes from drums at the top
         s = 1.2 + (L - 2.4) * k / 8
@@ -353,14 +343,14 @@ def upper(B):
     C.fascia(m, OV, lo, F.FASCIA, C.TURQ)                                   # the oval
     C.fascia(m, [(-22.0, 16.1), (TOPSTEP, 16.1)][::-1], lo, F.FASCIA, C.TURQ2)
     C.fascia(m, [(TOPSTEP, 16.1), (TOPSTEP, 19.2)][::-1], lo, S, C.YELLOW)
-    C.fascia(m, SWEEP[::-1], lo, F.FASCIA + 0.08, C.YELLOW)
-    C.fascia(m, [(-3.0, 2.6), (-3.0, 8.0)][::-1], lo, F.FASCIA + 0.08, C.YELLOW)
+    C.fascia(m, SWEEP, lo, F.FASCIA + 0.08, C.YELLOW)
+    C.fascia(m, [(-3.0, 2.6), (-3.0, 8.0)], lo, F.FASCIA + 0.08, C.YELLOW)
     n30 = [(-22.0 + (F.SPLIT + 22.0) * i / 4, 30.1) for i in range(5)]
     for i, (a, b) in enumerate(zip(n30, n30[1:])):
         m.upright(a, b, lo, F.FASCIA, (C.TURQ, C.TURQ2, C.TURQ3)[i % 3])
     m.upright((F.SPLIT, 2.6), (-3.0, 2.6), lo, F.FASCIA, C.TURQ2)
-    C.fascia(m, [(-36.6, 13.3), (-36.6, 8.55)][::-1], lo, F.FASCIA + 0.08, C.YELLOW)
-    C.fascia(m, [(-50.55, 13.3), (-36.6, 13.3)][::-1], lo, F.FASCIA + 0.08, C.YELLOW)
+    C.fascia(m, [(-36.6, 13.3), (-36.6, 8.55)], lo, F.FASCIA + 0.08, C.YELLOW)
+    C.fascia(m, [(-50.55, 13.3), (-36.6, 13.3)], lo, F.FASCIA + 0.08, C.YELLOW)
     m.flat([(-50.6, 1.8), (-50.05, 1.8), (-50.05, 13.3), (-50.6, 13.3)], 5.62, C.WHITE)      # sill in front of the high glass
     # rails
     C.rail(B, OV, S)
@@ -405,7 +395,7 @@ def upper(B):
         m.box(u - 0.03, 15.70, S, u + 0.03, 15.80, 9.07, C.BAR, skip="TB")
     m.box(-45.8, 15.70, 8.10, -44.8, 15.80, 8.20, C.BAR, skip="EW")
     B.door("terrace_n", "swing", (-44.8, 15.72), (-45.8, 15.72), S, 2.45, (0, 1), "terrace_n", "second.west", name="North terrace", leaf="leaf_glass", zone="hall", level="second")
-    m.upright((-50.6, 3.66), (-50.6, 1.8), 5.62, 10.16, C.WHITE) if False else m.upright((-50.6, 1.8), (-50.6, 3.66), 5.62, 10.16, C.WHITE)
+    m.upright((-50.6, 1.8), (-50.6, 3.66), 5.62, 10.16, C.WHITE)
     # the terrace itself is the exterior's; people stand on it here
     t = [(-50.40, 15.45), (-36.6, 15.45), (-36.6, 20.38), (-50.40, 20.38)]
     B.walk("terrace_n", t, S, feel="stone")
@@ -431,15 +421,13 @@ def roofs(B):
         C.cove(B, *t, TOP, lm=1500)
     m.flat(deck(), TOP, C.CEILING, up=False)
     for path in (C.arc(TOPSTEP, 8.0, 9.2, 9.4, 0, 90, 10), C.arc(TOPSTEP, 8.0, 6.4, 6.6, 0, 90, 8), C.arc(TOPSTEP, 8.0, 3.4, 3.6, 0, 90, 6)):
-        C.line_light(B, path + [(-27.4, path[-1][1] - 0.6 * 0)], TOP, lm=1700)
+        C.line_light(B, path + [(-27.4, path[-1][1])], TOP, lm=1700)
     # up to the high roof
-    edge = OV + [(TOPSTEP, 16.1)] if False else None
     round_ = [(F.SPLIT, 30.1)] + OV[::-1] + [(TOPSTEP, 16.1)] + SWEEP[::-1] + [(-3.0, 2.6), (F.SPLIT, 2.6)]
     C.fascia(m, round_[::-1], TOP, HIGH, C.TRAY)
     m.flat(ccw(VOID), HIGH, C.CEILING, up=False)
-    for v0, v1, us in ((16.4, 29.9, (-19.6, -13.4, -7.2)),):
-        for u in us:
-            C.truss(m, (u, v0), (u, v1), 10.6, 12.1, 6)
+    for u in (-19.6, -13.4, -7.2):
+        C.truss(m, (u, 19.4 if u > TOPSTEP else 16.3), (u, 29.9), 10.6, 12.1, 6)
     for u, v in ((-23.6, 26.6), (-23.6, 20.2), (-16.6, 26.8), (-16.6, 20.6), (-10.2, 26.8), (-10.2, 20.6), (-4.4, 26.8), (-4.4, 20.6), (-4.0, 13.6)):
         C.bay(B, u, v, 10.3, 15000)
     C.line_light(B, C.arc(OVAL[0], OVAL[1], 5.2, 6.0, 90, 270, 12), HIGH, lm=1800)

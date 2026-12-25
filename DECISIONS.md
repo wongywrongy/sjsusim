@@ -27,3 +27,5 @@ One line each. Newest last.
 - Window glass casts shadows, except in a building whose interior is loaded.
 - Terraces, outside stairs and raised walks are data (`structure.json` per landmark, merged into `public/data/structures.json`), so people and cars can use them later without loading models.
 - Owner's order: fundamentals and assets first. Credits, guides and polish come after. The refs/ and license rules still hold, only the paperwork waits.
+- Game: Dusk Run is the main loop of version 1 (free ride at dusk, light the lamps, big finale). It needs no interiors and shows off the whole campus. Overlay becomes the history layer afterwards; the class schedule from Passing Period comes back once classrooms and people exist.
+- Statue stands at the place and angle measured from raw lidar, facing Clark Hall. Not climbable, including the empty second step.

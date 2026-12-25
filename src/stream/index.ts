@@ -238,8 +238,11 @@ class StreamSystem implements GameSystem {
 
     await Promise.all([this.firstPicture(), textures.then(() => this.bank.uploadTextures(FAMILY_ORDER)), programs]);
     if (this.stopped) return;
-    // One frame under the loading screen puts all of it on the GPU, shadow programs included.
+    // One frame under the loading screen puts all of it on the GPU, shadow programs included. That frame draws what the
+    // systems before this one have made as well, so wait for their programs first: drawing would block on them.
     for (const a of this.arrivals) while (a.cargo.nextBytes() > 0) a.cargo.next();
+    await renderer.compileAsync(scene, camera).catch((e: unknown) => console.warn('[stream] could not compile ahead of time:', e));
+    if (this.stopped) return;
     renderer.render(scene, camera);
     this.land();
     this.switchLevels(true);

@@ -704,6 +704,64 @@ describe('doors', () => {
     expect(Math.hypot((lobby[0] as DoorLink).x - -4, (lobby[0] as DoorLink).z - 10)).toBeLessThan(0.01);
   });
 
+  it('narrows a door of doors.json that stands near the end of its wall, rather than moving or dropping it', () => {
+    // 0.8 m from the corner of the block: two leaves do not fit, one does
+    const rep = facadeDoorsDetailed(block, { doors: [link({ id: 'b1:4', x: 19.2, width: 2 })] });
+    expect(rep.unplaced).toEqual([]);
+    expect(rep.doors.map((d) => d.id)).toEqual(['b1:4']);
+    const d = rep.doors[0] as DoorLink;
+    expect(Math.hypot(d.x - 19.2, d.z - 10)).toBeLessThan(0.01);
+    expect(d.width).toBeLessThan(1.5);
+    expect(d.width).toBeGreaterThan(0.7);
+    expect(inspect(buildFacade(block, { lod: 0, doors: [link({ id: 'b1:4', x: 19.2, width: 2 })] })).problems).toEqual([]);
+  });
+
+  it('gives a parking garage every driveway and door of doors.json, where the file has them', () => {
+    const g = box('g1', 90, 50, 12.6, { kind: 'parking', levels: 4, material: { wall: 'concrete', roof: 'roof_concrete', style: 'parking_garage' } });
+    const at = (n: number, x: number, z: number, bearingDeg: number, width: number): DoorLink => ({ id: `g1:${n}`, building: 'g1', x, z, bearingDeg, width, source: 'map' });
+    // two driveways on the south side and one on the east, a pair of doors on the north and a single door near a corner
+    const doors = [at(1, -20, 25, 180, 6), at(2, 10, 25, 180, 5), at(3, 45, 4, 90, 6), at(4, 0, -25, 0, 1.8), at(5, -42, 25, 180, 0.95)];
+    const rep = facadeDoorsDetailed(g, { doors });
+    expect(rep.unplaced).toEqual([]);
+    expect(rep.doors.map((d) => d.id).sort()).toEqual(doors.map((d) => d.id));
+    for (const want of doors) {
+      const got = rep.doors.find((d) => d.id === want.id) as DoorLink;
+      expect(Math.hypot(got.x - want.x, got.z - want.z), want.id).toBeLessThan(0.01);
+      expect(got.width, want.id).toBeCloseTo(want.width, 2);
+      expect(Math.abs(((got.bearingDeg - want.bearingDeg + 540) % 360) - 180), want.id).toBeLessThan(0.5);
+    }
+    for (const lod of LODS) {
+      const r = buildFacadeDetailed(g, { lod, doors });
+      expect(inspect(r).problems, `lod ${lod}`).toEqual([]);
+      expect(r.triangles).toBeLessThanOrEqual(r.stats.budget);
+    }
+    // the wall is open down to the ground where the cars drive in: nothing in the wall plane covers a point 1 m up
+    const inTri = (t: Tri, x: number, y: number): boolean => {
+      const d1 = (x - t.bx) * (t.ay - t.by) - (t.ax - t.bx) * (y - t.by);
+      const d2 = (x - t.cx) * (t.by - t.cy) - (t.bx - t.cx) * (y - t.cy);
+      const d3 = (x - t.ax) * (t.cy - t.ay) - (t.cx - t.ax) * (y - t.ay);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    };
+    const south = [...trianglesOf(buildFacade(g, { lod: 0, doors }))].filter((t) => t.nz > 0.9 && Math.abs(t.az - 25) < 0.02 && Math.abs(t.bz - 25) < 0.02 && Math.abs(t.cz - 25) < 0.02);
+    expect(south.length).toBeGreaterThan(10);
+    for (const x of [-20, 10, -22.5, 12]) expect(south.filter((t) => inTri(t, x, 1)).length, `driveway at ${x}`).toBe(0);
+    // and closed beside them
+    for (const x of [-24.5, 14.5]) expect(south.filter((t) => inTri(t, x, 0.5)).length, `wall at ${x}`).toBeGreaterThan(0);
+
+    // with no data there is one way in for the cars, and the kit's own ids keep clear of the file's
+    const own = facadeDoors(g);
+    expect(own.filter((d) => d.width > 2.5).length).toBe(1);
+    const mixed = facadeDoors(g, { doors: [at(0, 0, -25, 0, 0.95)] });
+    expect(mixed.length).toBeGreaterThan(1);
+    expect(new Set(mixed.map((d) => d.id)).size).toBe(mixed.length);
+    expect(mixed.filter((d) => d.id === 'g1:0').length).toBe(1);
+    expect(Math.hypot((mixed.find((d) => d.id === 'g1:0') as DoorLink).x, (mixed.find((d) => d.id === 'g1:0') as DoorLink).z + 25)).toBeLessThan(0.01);
+    // a FacadeSpec may list several driveways too
+    const spec: FacadeSpec = { confidence: 'photo', entrances: [{ bearingDeg: 180, along: 0.25, width: 6, kind: 'garage' }, { bearingDeg: 0, along: 0.5, width: 6, kind: 'garage' }] };
+    const fromSpec = facadeDoors({ ...g, facade: spec });
+    expect(fromSpec.filter((d) => d.width > 2.5).length).toBe(2);
+  });
+
   it('reports a door that no wall can take, and never throws on rubbish', () => {
     const away = facadeDoorsDetailed(block, { doors: [link({ id: 'b1:9', x: 300, z: 300 }), link()] });
     expect(away.unplaced.map((u) => u.door.id)).toEqual(['b1:9']);
@@ -978,6 +1036,47 @@ describe('every building of the manifest', () => {
     const ids = b.flatMap((r) => r.doors.map((d) => d.id));
     expect(new Set(ids).size).toBe(ids.length);
     for (const r of b) for (const d of r.doors) expect(d.building).toBe(r.id);
+  });
+
+  it('places the doors of the real doors.json where that file has them', () => {
+    const file = join(ROOT, 'public', 'data', 'nav', 'doors.json');
+    if (!source.real || !existsSync(file)) return;
+    const by = doorsByBuilding(JSON.parse(readFileSync(file, 'utf8')));
+    let given = 0;
+    let placed = 0;
+    const errs: number[] = [];
+    const bad: string[] = [];
+    for (const e of source.entries) {
+      const doors = by.get(e.id);
+      if (!doors || e.model?.path) continue;
+      given += doors.length;
+      const rep = facadeDoorsDetailed(e, { doors });
+      const ids = rep.doors.map((d) => d.id);
+      if (new Set(ids).size !== ids.length) bad.push(`${e.id}: two doors share an id`);
+      if (rep.doors.length + rep.unplaced.length < doors.length) bad.push(`${e.id}: a door is neither placed nor reported`);
+      const rings = ringsOf(e);
+      for (const want of doors) {
+        const got = rep.doors.find((d) => d.id === want.id);
+        if (!got) continue;
+        placed++;
+        const err = Math.hypot(got.x - want.x, got.z - want.z);
+        errs.push(err);
+        // never further than the reach to the wall plus the slide along it
+        if (err > 3.6) bad.push(`${want.id}: ${err.toFixed(2)} m from where the file has it`);
+        if (nearestEdge(rings, got.x, got.z).d > 0.05) bad.push(`${want.id}: off the outline`);
+      }
+      for (const lod of LODS) {
+        const r = buildFacadeDetailed(e, { lod, doors });
+        const f = inspect(r);
+        if (f.problems.length > 0) bad.push(`${e.id} lod ${lod}: ${f.problems[0]}`);
+        if (lod === 0 && r.triangles > r.stats.budget) bad.push(`${e.id}: ${r.triangles} triangles with its doors, budget ${r.stats.budget}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    if (given === 0) return;
+    errs.sort((a, b) => a - b);
+    expect(placed / given).toBeGreaterThan(0.9);
+    expect(errs[Math.floor(errs.length / 2)] as number).toBeLessThan(0.1);
   });
 
   it('builds the five sample buildings', () => {

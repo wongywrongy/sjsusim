@@ -334,7 +334,7 @@ def terrace(k, q):
         end = b if a is not None else s
         planter(k, [(u, v0), (u, end)], th, z + 0.30, None)
         v0 = a
-    ring = [(u, s)] + corner
+    ring = [(u + th, s)] + corner
     for i, (a, b) in enumerate(zip(ring, ring[1:])):
         planter(k, [a, b], th, z + 0.28 - 0.02 * i, None)
     run = 0.30
@@ -365,7 +365,7 @@ def terrace(k, q):
     k.poly([(u + 0.1, s + 0.1), corner[0], corner[1], (corner[2][0], -18.31), (u + 0.1, -18.31)], z, pave)
     # north end: one tread between the paving outside and the terrace
     k.box(u, ub, n, n + 0.32, GROUND, z - 0.16, pave, "panel", skip="bs")
-    k.box(u, ub, n - 0.02, n, GROUND, z, T, "panel", skip="bstew")
+    k.box(u + th, ub, n - 0.02, n, GROUND, z, T, "panel", skip="bstew")
     k.stand("terrace", [(u, n)] + notch + [(u, s)] + corner + [(corner[2][0], -18.31), (ub, -18.31), (ub, n)], y=z)
     k.stand("terrace_step", [(u, n + 0.32), (u, n), (ub, n), (ub, n + 0.32)], y=z - 0.16)
 

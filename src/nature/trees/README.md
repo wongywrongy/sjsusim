@@ -68,7 +68,7 @@ node tools/blender.mjs blender/nature/trees/build.py -- --only oak,plane  only t
 node tools/blender.mjs blender/nature/trees/build.py -- --blend          also saves .tmp/trees/trees.blend to look at
 ```
 
-Same input, same bytes. `species.py` and `palm.py` hold the shape of each species as numbers. To add a species: a leaf
+All randomness is seeded; that two runs give the same bytes has not been checked yet. `species.py` and `palm.py` hold the shape of each species as numbers. To add a species: a leaf
 sheet in `sprites.py`, a shape in `species.py`, its name in `KINDS`, `SHAPE` and `KNOWN` (`placement.ts`). At most 32
 variants fit on the 8 pages of distant pictures; more is another page.
 

@@ -1,0 +1,26 @@
+{
+ "city_hall": {
+  "triangles": 4657,
+  "drawCalls": 6,
+  "MB": 0.16,
+  "textureMemoryMB": 5.3
+ },
+ "city_hall_rotunda": {
+  "triangles": 4054,
+  "drawCalls": 4,
+  "MB": 0.1,
+  "textureMemoryMB": 2.7
+ },
+ "city_hall_lod1": {
+  "triangles": 2643,
+  "drawCalls": 6,
+  "MB": 0.09,
+  "textureMemoryMB": 1
+ },
+ "city_hall_rotunda_lod1": {
+  "triangles": 1184,
+  "drawCalls": 4,
+  "MB": 0.04,
+  "textureMemoryMB": 0.7
+ }
+}

@@ -1,0 +1,699 @@
+--- a/src/player/collision.ts
++++ b/src/player/collision.ts
+@@ -4,6 +4,13 @@
+  *
+  * The one promise: a circle that starts free and only moves through `move()` stays free. "Free" means its centre is
+  * at least `radius - EPS` from every wall and not inside any solid. `move()` never returns a position that isn't.
++ *
++ * STOREYS. Every query takes an optional last argument `body`: the floor it stands on, its height, the step it can climb.
++ *   without a body   outdoors as always: every building outline is solid, interiors do not exist
++ *   with a body      outlines whose interior is open (setOpen) no longer count; the walls of interior groups (group) do,
++ *                    each only if it crosses that body: above its step height and below its head
++ * So code that knows nothing about storeys keeps working unchanged and simply never enters a building. Nothing about
++ * the body is kept between calls: any number of bodies of any size can ask in turn.
+  */
+ import type { Polygon, XZ } from '../../shared/types';
+ 
+@@ -22,8 +29,24 @@
+   blocked: boolean;
+ }
+ 
++/** Whoever asks: feet on the floor at `y`, this tall, able to climb a step this high. Any Mover fits. */
++export interface Body {
++  y: number;
++  height: number;
++  stepUp: number;
++}
++
++/** Bottom and top of a wall, in world Y. Walls without one stand from the ground to the sky. */
++export interface HeightRange {
++  lo: number;
++  hi: number;
++}
++
+ interface Solid {
+   id: string;
++  range: HeightRange | null;
++  /** An outline you can walk into because its interior is loaded. See setOpen(). */
++  open: boolean;
+   /** Outer ring first, then holes. Even-odd fill, so winding doesn't matter. */
+   rings: XZ[][];
+   minX: number;
+@@ -32,17 +55,26 @@
+   maxZ: number;
+ }
+ 
++/** Does something between lo and hi stop this body? Lower is a step, higher is overhead. */
++const crosses = (r: HeightRange, b: Body) => r.lo < b.y + b.height && r.hi > b.y + b.stepUp;
++
+ const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+ 
+ export class CollisionWorld {
+   readonly cell: number;
+   /** Wall endpoints, 4 numbers per wall: ax, az, bx, bz. */
+   private seg: number[] = [];
++  /** Per wall: its height range, and the solid it belongs to (-1 for a free-standing wall). */
++  private segRange: (HeightRange | null)[] = [];
++  private segSolid: number[] = [];
++  /** Walls that only exist for queries that pass a body. One group per loaded interior. */
++  private groups = new Map<string, CollisionWorld>();
+   private segCells = new Map<number, number[]>();
+   private solids: Solid[] = [];
+   private solidCells = new Map<number, number[]>();
+   private stamp = new Uint32Array(1024);
+   private stampId = 0;
++  private readonly near = { d2: 0, cx: 0, cz: 0 };
+ 
+   constructor(cell = 8) {
+     this.cell = cell;
+@@ -59,7 +91,7 @@
+   // ---------- building the world ----------
+ 
+   /** A solid with optional holes. A hole (courtyard) is open ground; its edges are walls too. */
+-  addPolygon(id: string, polygon: Polygon): void {
++  addPolygon(id: string, polygon: Polygon, range: HeightRange | null = null): void {
+     const rings = [polygon.outer, ...(polygon.holes ?? [])].map(cleanRing).filter((r) => r.length >= 3);
+     if (rings.length === 0 || ringArea(rings[0]!) < 1e-6) return;
+     let minX = Infinity;
+@@ -73,21 +105,27 @@
+       if (z > maxZ) maxZ = z;
+     }
+     const index = this.solids.length;
+-    this.solids.push({ id, rings, minX, minZ, maxX, maxZ });
++    this.solids.push({ id, range, open: false, rings, minX, minZ, maxX, maxZ });
+     this.eachCell(minX, minZ, maxX, maxZ, (k) => push(this.solidCells, k, index));
+-    for (const ring of rings) for (let i = 0; i < ring.length; i++) this.addWall(ring[i]!, ring[(i + 1) % ring.length]!);
++    for (const ring of rings) for (let i = 0; i < ring.length; i++) this.pushWall(ring[i]!, ring[(i + 1) % ring.length]!, range, index);
+   }
+ 
+   /** A solid simple polygon (no holes). */
+-  addRing(id: string, ring: XZ[]): void {
+-    this.addPolygon(id, { outer: ring });
++  addRing(id: string, ring: XZ[], range: HeightRange | null = null): void {
++    this.addPolygon(id, { outer: ring }, range);
+   }
+ 
+   /** A free-standing wall with nothing solid behind it: a fence, a railing. */
+-  addWall(a: XZ, b: XZ): void {
++  addWall(a: XZ, b: XZ, range: HeightRange | null = null): void {
++    this.pushWall(a, b, range, -1);
++  }
++
++  private pushWall(a: XZ, b: XZ, range: HeightRange | null, solid: number): void {
+     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) return;
+     const index = this.seg.length / 4;
+     this.seg.push(a[0], a[1], b[0], b[1]);
++    this.segRange.push(range);
++    this.segSolid.push(solid);
+     if (index >= this.stamp.length) {
+       const grown = new Uint32Array(this.stamp.length * 2);
+       grown.set(this.stamp);
+@@ -96,46 +134,86 @@
+     this.eachCell(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), (k) => push(this.segCells, k, index));
+   }
+ 
++  // ---------- interiors ----------
++
++  /** The walls of one loaded interior. Made on first use; fill it with addPolygon / addWall and height ranges. */
++  group(name: string): CollisionWorld {
++    let g = this.groups.get(name);
++    if (!g) {
++      g = new CollisionWorld(4);
++      this.groups.set(name, g);
++    }
++    return g;
++  }
++
++  removeGroup(name: string): void {
++    this.groups.delete(name);
++  }
++
++  /**
++   * Let bodies with a known floor walk through this building's outline, because its interior is loaded. `inside`: points
++   * in its rooms. Only outlines around one of them open; planters and walls outside that share the building's id stay.
++   */
++  setOpen(id: string, open: boolean, inside?: XZ[]): void {
++    const mine = this.solids.filter((s) => s.id === id);
++    const around = inside ? mine.filter((s) => inside.some(([x, z]) => pointInRing(s.rings[0]!, x, z))) : [];
++    for (const s of around.length ? around : mine) s.open = open;
++  }
++
+   // ---------- queries ----------
+ 
+   /** Distance from a point to the nearest wall, or Infinity if none is within `maxDist`. */
+-  distanceToWalls(x: number, z: number, maxDist: number): number {
++  distanceToWalls(x: number, z: number, maxDist: number, body?: Body): number {
+     let best = maxDist * maxDist;
+     let found = false;
+-    this.eachWallNear(x, z, maxDist, (i) => {
+-      const d2 = this.dist2(i, x, z);
+-      if (d2 <= best) {
+-        best = d2;
+-        found = true;
+-      }
+-    });
+-    return found ? Math.sqrt(best) : Infinity;
++    this.eachWallNear(
++      x,
++      z,
++      maxDist,
++      (i) => {
++        const d2 = this.dist2(i, x, z);
++        if (d2 <= best) {
++          best = d2;
++          found = true;
++        }
++      },
++      body,
++    );
++    let d = found ? Math.sqrt(best) : Infinity;
++    if (body) for (const g of this.groups.values()) d = Math.min(d, g.distanceToWalls(x, z, maxDist, body));
++    return d;
+   }
+ 
+   /** Id of the solid that contains the point, or null. Courtyards (holes) are not inside. */
+-  solidAt(x: number, z: number): string | null {
++  solidAt(x: number, z: number, body?: Body): string | null {
+     const list = this.solidCells.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+-    if (!list) return null;
+-    for (const i of list) {
++    for (const i of list ?? []) {
+       const s = this.solids[i]!;
+       if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue;
++      if (body && (s.open || (s.range && !crosses(s.range, body)))) continue;
+       let inside = false;
+       for (const ring of s.rings) if (pointInRing(ring, x, z)) inside = !inside;
+       if (inside) return s.id;
+     }
++    if (body) {
++      for (const g of this.groups.values()) {
++        const id = g.solidAt(x, z, body);
++        if (id !== null) return id;
++      }
++    }
+     return null;
+   }
+ 
+   /** Can a circle of this radius stand here? */
+-  isFree(x: number, z: number, radius: number): boolean {
+-    return this.distanceToWalls(x, z, radius) >= radius - EPS && this.solidAt(x, z) === null;
++  isFree(x: number, z: number, radius: number, body?: Body): boolean {
++    return this.distanceToWalls(x, z, radius, body) >= radius - EPS && this.solidAt(x, z, body) === null;
+   }
+ 
+   /**
+    * Move a circle by (dx, dz), sliding along walls. The start must be free; the result always is.
+    * Long moves are cut into sub-steps shorter than a quarter of the radius, so nothing can be tunnelled through.
+    */
+-  move(x: number, z: number, dx: number, dz: number, radius: number, out: MoveResult = newMoveResult()): MoveResult {
++  move(x: number, z: number, dx: number, dz: number, radius: number, out: MoveResult = newMoveResult(), body?: Body): MoveResult {
+     out.hit = false;
+     out.blocked = false;
+     out.nx = 0;
+@@ -152,17 +230,10 @@
+         z += sz;
+         // Push out of the deepest wall, repeat. Converges in one pass on a flat wall, a few in a corner.
+         for (let iter = 0; iter < 10; iter++) {
+-          let worst = -1;
+-          let worstD2 = radius * radius;
+-          this.eachWallNear(x, z, radius, (i) => {
+-            const d2 = this.dist2(i, x, z);
+-            if (d2 < worstD2) {
+-              worstD2 = d2;
+-              worst = i;
+-            }
+-          });
+-          if (worst < 0) break;
+-          const [cx, cz] = this.closest(worst, x, z);
++          const near = this.near;
++          near.d2 = radius * radius;
++          if (!this.nearest(x, z, radius, near, body)) break;
++          const { cx, cz, d2: worstD2 } = near;
+           let nx = x - cx;
+           let nz = z - cz;
+           let d = Math.hypot(nx, nz);
+@@ -182,7 +253,7 @@
+           out.nx = nx;
+           out.nz = nz;
+         }
+-        if (!this.isFree(x, z, radius)) {
++        if (!this.isFree(x, z, radius, body)) {
+           // A wedge or a gap narrower than the player. Stay at the last good spot.
+           x = px;
+           z = pz;
+@@ -198,21 +269,21 @@
+   }
+ 
+   /** The nearest free spot to a point, for spawns and teleports. Null if none within `maxSearch` meters. */
+-  nearestFree(x: number, z: number, radius: number, maxSearch = 300): { x: number; z: number } | null {
+-    if (this.isFree(x, z, radius)) return { x, z };
++  nearestFree(x: number, z: number, radius: number, maxSearch = 300, body?: Body): { x: number; z: number } | null {
++    if (this.isFree(x, z, radius, body)) return { x, z };
+     for (let r = 0.25; r <= maxSearch; r = r * 1.25 + 0.1) {
+       const n = Math.max(12, Math.min(96, Math.ceil((2 * Math.PI * r) / 0.75)));
+       for (let i = 0; i < n; i++) {
+         const a = (i / n) * 2 * Math.PI;
+         const px = x + Math.sin(a) * r;
+         const pz = z - Math.cos(a) * r;
+-        if (!this.isFree(px, pz, radius)) continue;
++        if (!this.isFree(px, pz, radius, body)) continue;
+         // Walk back toward the wanted point as far as it stays free.
+         let lo = 0;
+         let hi = 1;
+         for (let k = 0; k < 12; k++) {
+           const mid = (lo + hi) / 2;
+-          if (this.isFree(x + (px - x) * mid, z + (pz - z) * mid, radius)) hi = mid;
++          if (this.isFree(x + (px - x) * mid, z + (pz - z) * mid, radius, body)) hi = mid;
+           else lo = mid;
+         }
+         return { x: x + (px - x) * hi, z: z + (pz - z) * hi };
+@@ -222,6 +293,36 @@
+   }
+ 
+   // ---------- internals ----------
++
++  /** The nearest wall closer than sqrt(near.d2), groups included. Fills `near` and returns true if there is one. */
++  private nearest(x: number, z: number, r: number, near: { d2: number; cx: number; cz: number }, body?: Body): boolean {
++    let found = false;
++    this.eachWallNear(
++      x,
++      z,
++      r,
++      (i) => {
++        const [cx, cz] = this.closest(i, x, z);
++        const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
++        if (d2 < near.d2) {
++          near.d2 = d2;
++          near.cx = cx;
++          near.cz = cz;
++          found = true;
++        }
++      },
++      body,
++    );
++    if (body) for (const g of this.groups.values()) if (g.nearest(x, z, r, near, body)) found = true;
++    return found;
++  }
++
++  /** Does wall i exist for this body? */
++  private stands(i: number, body: Body): boolean {
++    const range = this.segRange[i]!;
++    const solid = this.segSolid[i]!;
++    return !(range && !crosses(range, body)) && !(solid >= 0 && this.solids[solid]!.open);
++  }
+ 
+   private eachCell(minX: number, minZ: number, maxX: number, maxZ: number, fn: (k: number) => void): void {
+     const c = this.cell;
+@@ -231,7 +332,7 @@
+   }
+ 
+   /** Each wall whose cell is within `r` of the point, once. Candidates only: the caller measures the distance. */
+-  private eachWallNear(x: number, z: number, r: number, fn: (i: number) => void): void {
++  private eachWallNear(x: number, z: number, r: number, fn: (i: number) => void, body?: Body): void {
+     const c = this.cell;
+     const x0 = Math.floor((x - r) / c);
+     const x1 = Math.floor((x + r) / c);
+@@ -239,7 +340,7 @@
+     const z1 = Math.floor((z + r) / c);
+     if (x0 === x1 && z0 === z1) {
+       const list = this.segCells.get(key(x0, z0));
+-      if (list) for (const i of list) fn(i);
++      if (list) for (const i of list) if (!body || this.stands(i, body)) fn(i);
+       return;
+     }
+     if (++this.stampId === 0xffffffff) {
+@@ -254,7 +355,7 @@
+         for (const i of list) {
+           if (this.stamp[i] === id) continue;
+           this.stamp[i] = id;
+-          fn(i);
++          if (!body || this.stands(i, body)) fn(i);
+         }
+       }
+     }
+--- a/src/player/controller.ts
++++ b/src/player/controller.ts
+@@ -78,10 +78,13 @@
+     camera.updateMatrixWorld();
+   }
+ 
+-  /** Stand on the ground at (x, z), or at the nearest spot that is not inside a wall. Returns how far it had to move. */
+-  teleport(x: number, z: number): number {
++  /**
++   * Stand on the ground at (x, z), or at the nearest spot that is not inside a wall. Returns how far it had to move.
++   * With `y` (feet): on that floor of a loaded building.
++   */
++  teleport(x: number, z: number, y?: number): number {
+     if (this.state.mode !== 'walk') this.state.mode = 'walk';
+-    if (!placeOnGround(this.state, x, z, this.world)) return Number.POSITIVE_INFINITY;
++    if (!placeOnGround(this.state, x, z, this.world, y)) return Number.POSITIVE_INFINITY;
+     this.snap();
+     return Math.hypot(this.state.x - x, this.state.z - z);
+   }
+@@ -90,7 +93,9 @@
+   flyTo(eyeX: number, eyeY: number, eyeZ: number): void {
+     setMode(this.state, 'fly', this.world);
+     this.state.x = eyeX;
+-    this.state.y = Math.max(this.world.groundAt(eyeX, eyeZ), eyeY - PLAYER.eyeHeight);
++    const feet = eyeY - PLAYER.eyeHeight;
++    // Inside a building the ground outdoors means nothing: its lower floor lies below it.
++    this.state.y = this.world.floors?.near(eyeX, eyeZ) ? feet : Math.max(this.world.groundAt(eyeX, eyeZ), feet);
+     this.state.z = eyeZ;
+     this.state.vx = this.state.vy = this.state.vz = 0;
+     this.snap();
+--- a/src/player/query.ts
++++ b/src/player/query.ts
+@@ -9,15 +9,16 @@
+  *
+  * The promise, for any radius: a body that is free and only moves through `move()` stays free.
+  *
+- * OUTDOOR VERSION. Outdoors every wall stands from the ground to the sky and the only floor is the ground, so the
+- * radius decides everything. A mover's `y`, `height` and `stepUp` are part of the question but change no answer yet;
+- * they will with storeys (src/interiors/player), where walls have a bottom and a top and floors lie above the ground.
++ * Outdoors every wall stands from the ground to the sky and the only floor is the ground, so the radius decides
++ * everything. Near `world.floors` (storeys.ts) a mover's `y`, `height` and `stepUp` count as well: walls have a bottom
++ * and a top there, and the floor is the highest one it could step on from where it is.
+  * Ground that is too steep to walk is not an obstacle either: `stepUp` is about steps, and the terrain has none.
+  */
+ import type { Mover, WorldQuery } from '../../shared/types';
+-import { newMoveResult } from './collision';
++import { type Body, newMoveResult } from './collision';
+ import type { PlayerWorld } from './sim';
+ import { PLAYER } from './state';
++import { floorUnder, moveOnStorey } from './storeys';
+ 
+ /** `move()` cuts a move into pieces a quarter of the radius long, so a body needs some size. */
+ const MIN_RADIUS = 0.05;
+@@ -33,8 +34,17 @@
+  */
+ export function createWorldQuery(world: PlayerWorld): WorldQuery {
+   const slide = newMoveResult();
++  // Filled at the start of each question and done with at its end: any number of bodies can take turns.
++  const body: Body = { y: 0, height: 0, stepUp: 0 };
++  const onStorey = (m: Mover): Body | undefined => {
++    if (!world.floors?.near(m.x, m.z)) return undefined;
++    body.y = floorUnder(world, m.x, m.z, m.y, m.stepUp);
++    body.height = m.height;
++    body.stepUp = m.stepUp;
++    return body;
++  };
+   return {
+-    floorAt: (m) => world.groundAt(m.x, m.z),
++    floorAt: (m) => (world.floors?.near(m.x, m.z) ? floorUnder(world, m.x, m.z, m.y, m.stepUp) : world.groundAt(m.x, m.z)),
+ 
+     move(m, dx, dz) {
+       const b = world.bounds;
+@@ -44,7 +54,9 @@
+       // The edge of the world counts as a wall: whoever steers by `hit` turns around there too.
+       const edge = tx !== m.x + dx || tz !== m.z + dz;
+       // The same call the player's own step makes, so a body the player's size gets the player's numbers, digit for digit.
+-      world.collision.move(m.x, m.z, tx - m.x, tz - m.z, radiusOf(m), slide);
++      const at = onStorey(m);
++      if (at) moveOnStorey(world, m.x, m.z, tx - m.x, tz - m.z, radiusOf(m), at, m.y, slide);
++      else world.collision.move(m.x, m.z, tx - m.x, tz - m.z, radiusOf(m), slide);
+       // Walls don't know where the world ends. If one pushed the body over the edge, the way is shut.
+       if (slide.hit && (slide.x < b.minX - DUST || slide.x > b.maxX + DUST || slide.z < b.minZ - DUST || slide.z > b.maxZ + DUST)) return { x: m.x, z: m.z, hit: true };
+       // The clamp only takes off rounding dust at the edge; everywhere else it changes nothing.
+@@ -54,7 +66,7 @@
+     isFree(m) {
+       const b = world.bounds;
+       const inside = m.x >= b.minX - DUST && m.x <= b.maxX + DUST && m.z >= b.minZ - DUST && m.z <= b.maxZ + DUST;
+-      return inside && world.collision.isFree(m.x, m.z, radiusOf(m));
++      return inside && world.collision.isFree(m.x, m.z, radiusOf(m), onStorey(m));
+     },
+   };
+ }
+--- a/src/player/sim.ts
++++ b/src/player/sim.ts
+@@ -13,6 +13,7 @@
+  */
+ import { type CollisionWorld, newMoveResult } from './collision';
+ import { FIXED_DT, PLAYER, type PlayerCommand, type PlayerState, headingXZ } from './state';
++import { type FloorSource, floorUnder, playerView } from './storeys';
+ 
+ export interface PlayerWorld {
+   /** Ground height (Y) at a point. */
+@@ -20,6 +21,8 @@
+   collision: CollisionWorld;
+   /** The player is kept inside this rectangle (the edge of the loaded terrain). */
+   bounds: { minX: number; minZ: number; maxX: number; maxZ: number };
++  /** Floors above or below the ground: interiors, terraces. Movement modes never ask; what they get as `world` knows (storeys.ts). */
++  floors?: FloorSource;
+ }
+ 
+ export interface MovementMode {
+@@ -43,7 +46,7 @@
+ }
+ 
+ export function stepPlayer(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld, dt: number = FIXED_DT): PlayerState {
+-  (modes.get(s.mode) ?? walk).step(s, cmd, world, dt);
++  (modes.get(s.mode) ?? walk).step(s, cmd, playerView(world, s), dt);
+   s.tick++;
+   return s;
+ }
+@@ -53,11 +56,21 @@
+   const mode = modes.get(id);
+   if (!mode) throw new Error(`unknown movement mode "${id}"`);
+   s.mode = id;
+-  mode.enter?.(s, world);
+-}
+-
+-/** Put a walking player on the nearest free ground to (x, z). Returns false if the whole neighbourhood is solid. */
+-export function placeOnGround(s: PlayerState, x: number, z: number, world: PlayerWorld): boolean {
++  mode.enter?.(s, playerView(world, s));
++}
++
++/**
++ * Put a walking player on the nearest free ground to (x, z). Returns false if the whole neighbourhood is solid.
++ * With `y` (feet) it stands on that storey of a loaded building instead, if there is room.
++ */
++export function placeOnGround(s: PlayerState, x: number, z: number, world: PlayerWorld, y?: number): boolean {
++  if (y !== undefined && world.floors?.near(x, z)) {
++    const h = floorUnder(world, x, z, y, PLAYER.stepUp);
++    if (world.collision.isFree(x, z, PLAYER.radius, { y: h, height: PLAYER.height, stepUp: PLAYER.stepUp })) {
++      Object.assign(s, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true });
++      return true;
++    }
++  }
+   const spot = standingSpot(world, x, z);
+   if (!spot) return false;
+   s.x = spot.x;
+--- /dev/null
++++ b/src/player/storeys.ts
+@@ -0,0 +1,162 @@
++/**
++ * Storeys: the whole extension the 2.5D world needs so that anybody can walk into buildings.
++ *
++ * Moving about asks two things: how high is the floor here, and which walls are in the way. In a building both depend on
++ * the body: the floor is the highest one it could step on from where it is, and the walls are the ones that cross it. So
++ * every question carries the body (a Mover: position, radius, height, step), and nothing is remembered between two
++ * questions. The player is one body among many.
++ *
++ *   world.floors          who knows about floors (the interiors). Missing or not near: outdoors, exactly as before.
++ *   createWorldQuery()    ctx.query: floorAt, move, isFree for any Mover
++ *   playerView(world, s)  the world as the player's movement modes know it (groundAt, collision), seen from the storey
++ *                         the player stands on. walk, fly and the ride modes run on it unchanged.
++ *
++ * Pure TypeScript, no three.js.
++ */
++import { type Body, type CollisionWorld, type MoveResult, newMoveResult } from './collision';
++import type { PlayerWorld } from './sim';
++import { PLAYER } from './state';
++
++export interface FloorSource {
++  /** Is there a building with floors at this point or right beside it? Everywhere else the outdoor world answers alone. */
++  near(x: number, z: number): boolean;
++  /** Height of the highest floor at (x, z) that is not above `top`. Null: no floor here, the outdoor ground counts. */
++  floorAt(x: number, z: number, top: number): number | null;
++  /** Height of one step if that floor is a stair, else 0. */
++  riserAt(x: number, z: number, top: number): number;
++}
++
++/**
++ * Several sources as one: `world.floors` is one of these, interiors and outdoor terraces each add their own. The highest
++ * floor within reach counts.
++ */
++export class FloorStack implements FloorSource {
++  private readonly list: FloorSource[] = [];
++
++  add(source: FloorSource): void {
++    if (!this.list.includes(source)) this.list.push(source);
++  }
++
++  remove(source: FloorSource): void {
++    const i = this.list.indexOf(source);
++    if (i >= 0) this.list.splice(i, 1);
++  }
++
++  near(x: number, z: number): boolean {
++    for (const s of this.list) if (s.near(x, z)) return true;
++    return false;
++  }
++
++  floorAt(x: number, z: number, top: number): number | null {
++    let best: number | null = null;
++    for (const s of this.list) {
++      const h = s.near(x, z) ? s.floorAt(x, z, top) : null;
++      if (h !== null && (best === null || h > best)) best = h;
++    }
++    return best;
++  }
++
++  riserAt(x: number, z: number, top: number): number {
++    const h = this.floorAt(x, z, top);
++    if (h !== null) for (const s of this.list) if (s.near(x, z) && s.floorAt(x, z, top) === h) return s.riserAt(x, z, top);
++    return 0;
++  }
++}
++
++/** What the questions below need to know about the world. PlayerWorld has it. */
++export interface StoreyWorld {
++  groundAt(x: number, z: number): number;
++  collision: CollisionWorld;
++  floors?: FloorSource;
++}
++
++/** The highest floor or ground a body could stand on at (x, z) when its feet are at `y`. */
++export function floorUnder(world: StoreyWorld, x: number, z: number, y: number, stepUp: number): number {
++  return world.floors?.floorAt(x, z, y + stepUp) ?? world.groundAt(x, z);
++}
++
++/**
++ * Slide a body along the walls that cross it. `body.y` is the floor it stands on, not its feet: a jump never opens a
++ * gap. One rule for changing height on the way (steps, stairs, ramps): the end must also be free at its own floor and
++ * be a step this body can climb, or it stays where it was. So "free where you stand" holds at every height.
++ */
++export function moveOnStorey(world: StoreyWorld, x: number, z: number, dx: number, dz: number, radius: number, body: Body, feet: number, out: MoveResult): MoveResult {
++  const level = body.y;
++  world.collision.move(x, z, dx, dz, radius, out, body);
++  const next = floorUnder(world, out.x, out.z, feet, body.stepUp);
++  if (next !== level) {
++    body.y = next;
++    if (!world.collision.isFree(out.x, out.z, radius, body) || (world.floors?.riserAt(out.x, out.z, feet + body.stepUp) ?? 0) > body.stepUp) {
++      out.x = x;
++      out.z = z;
++      out.hit = out.blocked = true;
++    }
++    body.y = level;
++  }
++  return out;
++}
++
++// ---------- the player's modes ----------
++
++type Feet = { x: number; y: number; z: number };
++
++/** CollisionWorld's queries for the player on one storey. Each player state has its own, so several can take turns. */
++class PlayerView implements PlayerWorld {
++  readonly collision: CollisionWorld;
++  /** Feet at the start of the step. */
++  feet = 0;
++  readonly body: Body = { y: 0, height: PLAYER.height, stepUp: PLAYER.stepUp };
++  /** Always the world this view was last asked for. */
++  world!: StoreyWorld & Pick<PlayerWorld, 'bounds'>;
++
++  constructor() {
++    this.collision = this as unknown as CollisionWorld;
++  }
++
++  from(world: StoreyWorld & Pick<PlayerWorld, 'bounds'>, s: Feet): this {
++    this.world = world;
++    this.feet = s.y;
++    this.body.y = floorUnder(world, s.x, s.z, s.y, this.body.stepUp);
++    return this;
++  }
++
++  get bounds() {
++    return this.world.bounds;
++  }
++
++  groundAt = (x: number, z: number): number => floorUnder(this.world, x, z, this.feet, this.body.stepUp);
++
++  move(x: number, z: number, dx: number, dz: number, radius: number, out: MoveResult = newMoveResult()): MoveResult {
++    return moveOnStorey(this.world, x, z, dx, dz, radius, this.body, this.feet, out);
++  }
++
++  isFree(x: number, z: number, radius: number): boolean {
++    const level = this.body.y;
++    this.body.y = this.groundAt(x, z);
++    const free = this.world.collision.isFree(x, z, radius, this.body);
++    this.body.y = level;
++    return free;
++  }
++
++  nearestFree(x: number, z: number, radius: number, maxSearch = 300): { x: number; z: number } | null {
++    return this.world.collision.nearestFree(x, z, radius, maxSearch, this.body);
++  }
++
++  distanceToWalls(x: number, z: number, maxDist: number): number {
++    return this.world.collision.distanceToWalls(x, z, maxDist, this.body);
++  }
++
++  solidAt(x: number, z: number): string | null {
++    return this.world.collision.solidAt(x, z, this.body);
++  }
++}
++
++const views = new WeakMap<object, PlayerView>();
++
++/** The world for one step of this player state. Away from every loaded interior that is the outdoor world itself. */
++export function playerView(world: PlayerWorld, s: Feet): PlayerWorld {
++  if (!world.floors?.near(s.x, s.z)) return world;
++  let view = views.get(s);
++  if (!view) views.set(s, (view = new PlayerView()));
++  return view.from(world, s);
++}
+--- a/src/app/slots.test.ts
++++ b/src/app/slots.test.ts
+@@ -263,8 +263,8 @@
+   const list = systems as GameSystem[];
+ 
+   it('is the real game: light first, then ground, buildings, models, trees, backdrop, sound, under the ids labs replace', () => {
+-    expect(list.map((s) => s.id)).toEqual(['light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio']);
+-    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['light', 'nature', 'stream', 'trees', 'backdrop', 'audio']);
++    expect(list.map((s) => s.id)).toEqual(['light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio', 'interiors']);
++    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['light', 'nature', 'stream', 'trees', 'backdrop', 'audio', 'interiors']);
+     expect(list.every(isDefaultSlot)).toBe(true);
+   });
+ 
+--- a/src/app/systems.ts
++++ b/src/app/systems.ts
+@@ -42,7 +42,10 @@
+ // so the campus comes first (src/audio/README.md). `sound.bell()` from the same module is for the ride's `onBell`.
+ const audio = createSlot({ id: 'audio', name: 'audio', load: async () => (await import('../audio')).default });
+ 
+-export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio];
++// Insides of buildings, with floors, walls and doors for any body. Loads a building near its doors, nothing before.
++const interiors = createSlot({ id: 'interiors', name: 'interiors', load: async () => (await import('../interiors')).createInteriorSystem() });
++
++export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio, interiors];
+ 
+ /**
+  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page
+--- a/src/app/world.ts
++++ b/src/app/world.ts
+@@ -5,6 +5,7 @@
+ import type { BuildingEntry, HeroProp, Manifest, TerrainMeta } from '../../shared/types';
+ import { CollisionWorld, collisionFromBuildings } from '../player/collision';
+ import type { PlayerWorld } from '../player/sim';
++import { FloorStack } from '../player/storeys';
+ import { Heightfield } from './heightfield';
+ 
+ /** Where a new player stands and which way they look. */
+@@ -29,6 +30,8 @@
+   props: HeroProp[];
+   heightfield: Heightfield;
+   collision: CollisionWorld;
++  /** Floors that are not the ground. Interiors and terraces add themselves: `world.floors.add(source)`. */
++  floors: FloorStack;
+   /** False on the flat fallback plane with no buildings. */
+   hasData: boolean;
+ }
+@@ -124,6 +127,7 @@
+     props,
+     heightfield: hf,
+     collision,
++    floors: new FloorStack(),
+     groundAt: hf.heightAt,
+     bounds,
+     hasData: manifest !== null || heightfield !== null,

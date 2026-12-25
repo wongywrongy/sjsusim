@@ -33,7 +33,7 @@ const placeLandmarks: GameSystem = {
     }
     const points = await ctx.assets.json('data/points.json') as { id: string; x: number; z: number }[];
     const at = points.find((p) => p.id === 'victory_salute');
-    if (at && !ctx.world.props.some((p) => p.id === 'statue')) ctx.world.props.push({ ...STATUE, x: at.x, z: at.z });
+    if (at && !ctx.world.props.some((p) => p.id === 'victory_salute')) ctx.world.props.push({ ...STATUE, x: at.x, z: at.z });
   },
 };
 

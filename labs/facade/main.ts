@@ -19,6 +19,7 @@
  *   env=1                          build an environment map from the sky (the game's stand-in light has none)
  *   merge=0                        one group per building instead of one merged batch
  *   hints=0                        do not use street hints for the front side
+ *   doors=0                        ignore public/data/nav/doors.json: the kit places every entrance itself
  *   spec=0                         ignore entry.facade (the per-building specs), show the style presets only
  *   hud=0, fig=0, wire=1, gap=14, row=420, ground=-3 (lower the ground plane: what is under the base)
  *
@@ -31,8 +32,8 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import type { BuildingEntry, Manifest, PathFeature } from '../../shared/types';
-import { buildFacadeDetailed, type FacadeBuild, type FacadeStats } from '../../src/facade/index';
+import type { BuildingEntry, DoorLink, Manifest, PathFeature } from '../../shared/types';
+import { buildFacadeDetailed, doorsByBuilding, type FacadeBuild, type FacadeOptions, type FacadeStats } from '../../src/facade/index';
 import { FacadeMaterials, type FacadeQuality } from '../../src/facade/materials';
 import { streetHints } from '../../src/facade/street';
 import { FacadeBatch } from '../../src/facade/three/adapter';
@@ -95,6 +96,11 @@ function loadManifest(): Promise<{ manifest: Manifest; source: string }> {
     return { manifest: fixture, source: 'fixture (src/facade/fixtures/samples.json)' };
   })();
   return manifestOnce;
+}
+let doorsOnce: Promise<Map<string, DoorLink[]>> | null = null;
+function loadDoors(): Promise<Map<string, DoorLink[]>> {
+  doorsOnce ??= loadJson<unknown>(`${import.meta.env.BASE_URL}data/nav/doors.json`).then((file) => doorsByBuilding(file));
+  return doorsOnce;
 }
 let pathsOnce: Promise<PathFeature[] | null> | null = null;
 function loadPaths(): Promise<PathFeature[] | null> {
@@ -192,6 +198,7 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   if (!p.flag('spec', true)) entries = entries.map((e) => ({ ...e, facade: undefined }) as BuildingEntry);
   const paths = p.flag('hints', true) ? await loadPaths() : null;
   const hints = paths ? streetHints(entries, paths) : new Map<string, [number, number]>();
+  const doors = p.flag('doors', true) ? await loadDoors() : new Map<string, DoorLink[]>();
 
   // ---- light: the same numbers as the game's stand-in light at midday, so what is judged here is what the game shows ----
   const sunParam = (p.str('sun') ?? '225,42').split(',').map(Number);
@@ -239,8 +246,12 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   let rowDepth = 0;
   const t0 = performance.now();
   const results: FacadeBuild[] = entries.map((entry) => {
+    const opts: FacadeOptions = { lod };
     const hint = hints.get(entry.id);
-    return buildFacadeDetailed(entry, hint ? { lod, frontDir: hint } : { lod });
+    const links = doors.get(entry.id);
+    if (hint) opts.frontDir = hint;
+    if (links) opts.doors = links;
+    return buildFacadeDetailed(entry, opts);
   });
   const buildMs = performance.now() - t0;
   entries.forEach((entry, i) => {
@@ -439,7 +450,7 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   // ---- report ----
   const total = placed.reduce((s, pl) => s + pl.triangles, 0);
   const lines = [`facade lab   lod ${lod}   ${placed.length} buildings   ${total.toLocaleString('en-US')} triangles   ${draws} draws   ${source}`];
-  if (placed.length <= 8) for (const pl of placed) lines.push(`${pl.entry.id}  ${pl.entry.name ?? '(unnamed)'}  ${pl.stats.style}  ${pl.triangles.toLocaleString('en-US')} tris  detail ${pl.stats.detail}${pl.entry.facade ? '  spec' : ''}`);
+  if (placed.length <= 8) for (const pl of placed) lines.push(`${pl.entry.id}  ${pl.entry.name ?? '(unnamed)'}  ${pl.stats.style}  ${pl.triangles.toLocaleString('en-US')} tris  detail ${pl.stats.detail}${pl.entry.facade ? '  spec' : ''}${doors.has(pl.entry.id) ? `  ${(doors.get(pl.entry.id) as DoorLink[]).length} doors from nav` : ''}`);
   hud.textContent = p.flag('hud', true) ? lines.join('\n') : '';
 
   const cols = views.length <= 1 ? 1 : views.length <= 4 ? 2 : 3;

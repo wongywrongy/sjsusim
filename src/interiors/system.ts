@@ -98,9 +98,10 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
         floorAt: (x, z, top) => self.indoors?.floorAt(x, z, top) ?? null,
         riserAt: (x, z, top) => self.indoors?.riserAt(x, z, top) ?? 0,
       };
+      const native = 'floors' in app.world;
       const collision = installStoreys(app.world, floors);
       self.indoors = new Indoors(index, kit, collision, (x, z) => app.world.groundAt(x, z), (p) => app.assets.json(p));
-      app.query = createWorldQuery(app.world as unknown as Parameters<typeof createWorldQuery>[0]);
+      if (!native) app.query = createWorldQuery(app.world as unknown as Parameters<typeof createWorldQuery>[0]);
       for (const entry of index.buildings) {
         const model = app.manifest.buildings.find((b) => b.id === entry.id)?.model;
         if (!options.always && !model) continue;

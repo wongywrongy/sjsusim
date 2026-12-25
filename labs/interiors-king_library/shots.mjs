@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GPUS, argvOf, openChrome, parseArgs, root, underLock } from '../../tools/assets/lib/chrome.mjs';
+import { GPUS, argvOf, noReloads, openChrome, parseArgs, root, underLock } from '../../tools/assets/lib/chrome.mjs';
 
 const o = parseArgs(argvOf());
 const gpu = o.gpu ?? 'amd';
@@ -16,7 +16,9 @@ const browser = await openChrome(gpu);
 const kill = setTimeout(() => { console.error('gave up after 9 minutes'); void browser.close().finally(() => process.exit(124)); }, 540_000);
 let errors = 0;
 try {
-  const page = await browser.newPage({ viewport: { width, height } });
+  const context = await browser.newContext({ viewport: { width, height } });
+  await noReloads(context);
+  const page = await context.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { if (m.type() === 'error') errors++; console.log(`[${m.type()}]`, m.text().slice(0, 300)); } });
   page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   page.on('pageerror', (e) => { errors++; console.log('[page error]', e.message); });
