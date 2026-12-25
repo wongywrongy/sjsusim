@@ -14,7 +14,8 @@ import { installChunks } from './chunks';
 import { type Daylight, daylightFrom } from './daylight';
 import { type HeightMap, buildGroundColor, buildHeightMap, gridFor } from './heightmap';
 import { LampView, shareLampTable } from './lamp-view';
-import { type Lamp, PATH_LAMP, lampTable, placeLamps } from './lamps';
+import { FLOODS } from './floodlights';
+import { type Door, type Lamp, PATH_LAMP, buildingLamps, lampTable, placeLamps } from './lamps';
 import { LightMaps } from './maps';
 import { Ease, meterView } from './meter';
 import { prepareModels } from './models';
@@ -29,7 +30,7 @@ import { MAX_CASCADES, U, placeholderEnvironment, setU } from './uniforms';
 export type { LightOptions, LightLevel } from './options';
 export type { Lamp } from './lamps';
 export { Picture, type PictureOptions } from './picture';
-export { prepareModels, setBaked, setEvening, setRooms } from './models';
+export { prepareModel, prepareModels, setBaked, setEvening, setRooms } from './models';
 export { sunTimes, skyAtClock, utcFromClock, isDaylightTime, today, DEFAULT_DATE } from './solar';
 
 /** Light lost to haze per meter: a clear day with a little smog, about 25 km of visibility. */
@@ -181,7 +182,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, screenAO: level.hdr });
 
       const nature = import('../nature').then((n) => n.loadLampLights(ctx)).catch(() => null);
-      const [trees, areas, paths, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), nature]);
+      const [trees, areas, paths, doors, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), list<Door>(app, 'data/nav/doors.json'), nature]);
       lap('data');
 
       // The world is as big as its terrain. A larger one gets coarser cells instead of larger textures.
@@ -202,6 +203,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
             return { id: p.id, x: p.x, y: g + PATH_LAMP.height, z: p.z, groundY: g };
           });
       lamps.push(...placeLamps({ mapped, paths, areas, map, groundAt: ctx.groundAt, guess: o.guessLamps !== false }));
+      lamps.push(...buildingLamps(doors, FLOODS, ctx.groundAt));
       const lampsTable = lampTable(lamps, map);
       mostPerCell = lampsTable.most;
       lampBytes = lampsTable.data.byteLength;

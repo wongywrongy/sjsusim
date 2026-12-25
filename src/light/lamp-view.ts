@@ -204,8 +204,9 @@ export class LampView {
     const at = new Float32Array(lamps.length * 4);
     const tint = new Float32Array(lamps.length * 3);
     lamps.forEach((l, i) => {
-      at.set([l.x, l.y, l.z, l.kind === 'path' ? 1.5 : 1.9], i * 4);
-      tint.set(l.color.map((c) => c * (l.kind === 'path' ? 1.0 : 1.25)), i * 3);
+      const [wide, bright] = l.kind === 'path' ? [1.5, 1] : l.kind === 'street' ? [1.9, 1.25] : l.kind === 'door' ? [0.5, 0.7] : [0, 0];
+      at.set([l.x, l.y, l.z, wide], i * 4);
+      tint.set(l.color.map((c) => c * bright), i * 3);
     });
     g.setAttribute('lamp', new InstancedBufferAttribute(at, 4));
     g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
@@ -237,7 +238,7 @@ export class LampView {
     if (Math.hypot(p.x - this.from.x, p.z - this.from.z) < 8) return;
     this.from.copy(p);
     const near = this.lamps
-      .filter((l) => !this.skip.has(l.id))
+      .filter((l) => (l.kind === 'path' || l.kind === 'street') && !this.skip.has(l.id))
       .map((l) => ({ l, d: Math.hypot(l.foot[0] - p.x, l.foot[1] - p.z) * (l.kind === 'street' ? 0.6 : 1) }))
       .filter((q) => q.d < this.options.reach)
       .sort((a, b) => a.d - b.d)

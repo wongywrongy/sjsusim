@@ -1,12 +1,10 @@
-// Shared by every QA tool that opens a browser: the GPU locks, Chrome on a chosen graphics adapter, and error collection.
-// Same safeguards as tools/shot.mjs. Pictures are taken on the RTX 4090 under the lock "gpu". What only has to run, not to
-// look right, uses the integrated AMD chip under the lock "igpu" (as tools/assets/lib/chrome.mjs does), so nobody who
-// needs the 4090 waits for it.
-import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+// Shared by every QA tool that opens a browser: the GPU lock, Chrome on the RTX 4090, and error collection.
+// Same safeguards as tools/shot.mjs. The integrated AMD chip is off limits (owner's order).
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const DEV_SERVER = 'http://127.0.0.1:5170';
@@ -22,44 +20,41 @@ export class QaError extends Error {
 
 // ---------- the lock ----------
 
-const lockOwner = (name) => {
-  try {
-    const o = JSON.parse(readFileSync(join(tmpdir(), `sjsu-campus-${name}.lock`, 'owner.json'), 'utf8'));
-    process.kill(o.pid, 0);
-    return o;
-  } catch {
-    return null;
-  }
-};
-
-function heldByAncestor(owner) {
-  if (process.ppid === owner.pid) return true; // `lock-run.mjs gpu -- node tools/qa/...`, the usual case
-  const parents = new Map();
-  try {
-    const out = process.platform === 'win32'
-      ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'], { encoding: 'utf8', timeout: 20_000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
-      : execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 20_000 });
-    for (const line of out.split(/\r?\n/)) {
-      const [p, pp] = line.trim().split(/\s+/).map(Number);
-      if (p) parents.set(p, pp);
-    }
-  } catch { /* no process list: behave as if not under the lock */ }
-  for (let pid = process.ppid, hops = 0; pid && hops < 16; pid = parents.get(pid), hops++) if (pid === owner.pid) return true;
-  return false;
+/** Who holds the lock now. The 4090 has three slots: sjsu-campus-gpu.lock, -gpu-1.lock and -gpu-2.lock. */
+function lockOwners() {
+  let dirs = [];
+  try { dirs = readdirSync(tmpdir()).filter((d) => /^sjsu-campus-gpu(-\d+)?\.lock$/.test(d)); } catch { /* no temp directory, no locks */ }
+  return dirs.map((d) => {
+    try {
+      const o = JSON.parse(readFileSync(join(tmpdir(), d, 'owner.json'), 'utf8'));
+      process.kill(o.pid, 0);
+      return o.pid;
+    } catch { return null; }
+  }).filter(Boolean);
 }
+export const holdsLock = (pid = process.pid) => lockOwners().includes(pid);
+
+/** Does this process already run under the lock? lock-run.mjs says so to everything it starts. */
+export const underLock = () => process.env.SJSU_GPU_LOCKED === '1' || holdsLock(process.ppid);
 
 /**
- * Wait for a GPU lock ("gpu": the 4090, "igpu": the integrated chip) and hold it until release(). The lock itself is tools/lock-run.mjs, as for everyone; this only
- * keeps it open while the tool works, so parsing, encoding and contact sheets happen before and after, not under it.
- * If this process already runs under the lock, nothing is taken and release() does nothing.
+ * Get in line for the 4090 and run `node <script> <label>` once a slot is ours, then exit with its exit code. While it waits
+ * this is one small process: it does not start tools/lock-run.mjs, it becomes it. So keep the caller free of big imports.
  */
-export async function takeGpu(label = 'qa', name = 'gpu') {
-  const given = name === 'gpu' && process.env.SJSU_GPU_LOCKED === '1';
-  const owner = given ? null : lockOwner(name);
-  if (given || (owner && heldByAncestor(owner))) return { waitedMs: 0, heldMs: () => 0, release: async () => {} };
+export async function runLocked(script, label, env = {}) {
+  const lockRun = join(root, 'tools', 'lock-run.mjs');
+  const args = [lockRun, 'gpu', '--', process.execPath, script, label.replace(/["\r\n]/g, ' ')];
+  Object.assign(process.env, env);
+  process.argv = [process.execPath, ...args];
+  await import(pathToFileURL(lockRun).href); // waits, runs the command and ends the process
+  process.exit(spawnSync(process.execPath, args, { stdio: 'inherit' }).status ?? 1); // only if it ever stops doing that
+}
 
+/** For tools that work in this process: wait for a GPU slot and hold it until release(). Under the lock already: nothing to do. */
+export async function takeGpu(label = 'qa') {
+  if (underLock()) return { waitedMs: 0, heldMs: () => 0, release: async () => {} };
   const t0 = Date.now();
-  const child = spawn(process.execPath, [join(root, 'tools', 'lock-run.mjs'), name, '--', process.execPath, join(root, 'tools', 'qa', 'lib', 'hold.mjs'), label.replace(/["\r\n]/g, ' ')], {
+  const child = spawn(process.execPath, [join(root, 'tools', 'lock-run.mjs'), 'gpu', '--', process.execPath, join(root, 'tools', 'qa', 'lib', 'hold.mjs'), label.replace(/["\r\n]/g, ' ')], {
     stdio: ['pipe', 'pipe', 'inherit'],
     windowsHide: true,
   });
@@ -67,40 +62,31 @@ export async function takeGpu(label = 'qa', name = 'gpu') {
   const exited = new Promise((r) => child.once('exit', r));
   await new Promise((ok, fail) => {
     let text = '';
-    child.stdout.on('data', (d) => {
-      text += d;
-      if (text.includes('LOCKED')) ok();
-    });
+    child.stdout.on('data', (d) => { text += d; if (text.includes('LOCKED')) ok(); });
     child.once('error', fail);
-    child.once('exit', (code) => fail(new QaError(`could not get the lock "${name}" (lock-run exited with ${code})`, code || 1)));
+    child.once('exit', (code) => fail(new QaError(`could not get the GPU lock (lock-run exited with ${code})`, code || 1)));
   });
   const t1 = Date.now();
   let released = null;
-  const release = () => (released ??= (child.stdin.end(), Promise.race([exited, new Promise((r) => setTimeout(r, 5000))])));
   process.once('exit', () => { try { child.stdin.end(); } catch { /* gone */ } });
-  return { waitedMs: t1 - t0, heldMs: () => Date.now() - t1, release };
+  return {
+    waitedMs: t1 - t0,
+    heldMs: () => Date.now() - t1,
+    release: () => (released ??= (child.stdin.end(), Promise.race([exited, new Promise((r) => { setTimeout(r, 5000).unref(); })]))),
+  };
 }
 
 // ---------- the browser ----------
 
-/** Windows' number for the integrated AMD chip. It changes with every restart. */
-function amdLuid() {
-  const list = "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.VendorId -eq 4098 } | ForEach-Object { $_.AdapterLuid }";
-  const id = /\d+/.exec(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', list], { encoding: 'utf8', timeout: 30_000, windowsHide: true }))?.[0];
-  if (!id) throw new QaError('Windows lists no AMD adapter', 3);
-  return `${BigInt(id) >> 32n},${BigInt(id) & 0xffffffffn}`;
-}
-
-/** Headless Chrome or Edge with WebGL proven to run on the 4090, or on the AMD chip. Throws QaError code 3 if it doesn't. */
-export async function launchChrome({ channel = 'chrome', args = [], adapter = '4090' } = {}) {
-  const amd = false; // the integrated AMD chip is off limits (owner's order): everything runs on the 4090
+/** Headless Chrome or Edge with WebGL proven to run on the 4090. Throws QaError code 3 if it doesn't. The AMD chip is off limits. */
+export async function launchChrome({ channel = 'chrome', args = [] } = {}) {
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', amd ? `--use-adapter-luid=${amdLuid()}` : '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu', ...args] });
+  const browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu', ...args] });
   try {
     const page = await browser.newPage();
     const renderer = await webglRenderer(page);
     await page.close();
-    if (amd ? !/AMD|Radeon/i.test(renderer ?? '') : !renderer?.includes(WANT_GPU)) throw new QaError(`WebGL is not on the "${amd ? 'AMD chip' : WANT_GPU}" but on "${renderer ?? 'nothing (no WebGL2)'}".${amd ? '' : ' Pictures must render on the 4090, not the AMD adapter or SwiftShader.'}`, 3);
+    if (!renderer?.includes(WANT_GPU)) throw new QaError(`WebGL is not on the "${WANT_GPU}" but on "${renderer ?? 'nothing (no WebGL2)'}". Pictures must render on the 4090, not the AMD adapter or SwiftShader.`, 3);
     return { browser, renderer };
   } catch (e) {
     await browser.close().catch(() => {});

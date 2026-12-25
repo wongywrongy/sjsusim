@@ -128,6 +128,7 @@ void main() {
 				int t = ( int( id ) - 1 ) * 2;
 				vec4 a = texelFetch( lcLamp, ivec2( t % width, int( lcU[ LC_U_LAMPS2 ].y ) + t / width ), 0 );
 				vec4 b = texelFetch( lcLamp, ivec2( t % width + 1, int( lcU[ LC_U_LAMPS2 ].y ) + t / width ), 0 );
+				if ( b.w < 0.0 ) continue; // floodlights point up
 				vec3 v = a.xyz - vec3( at.x, y, at.y );
 				float d2 = dot( v, v );
 				float end = max( 0.0, 1.0 - d2 * d2 / ( b.w * b.w * b.w * b.w ) );
@@ -137,6 +138,8 @@ void main() {
 		}
 	}
 	vec3 albedo = mix( texture2D( paint, vUv ).rgb, vec3( 0.3, 0.285, 0.26 ), roof );
+	// Walls beside a lawn are hardly green in photographs: the eye, like a camera, takes most of a tint in the shade out.
+	albedo = mix( vec3( dot( albedo, vec3( 0.2126, 0.7152, 0.0722 ) ) ), albedo, 0.38 );
 	gl_FragColor = vec4( e * albedo, h.a * ( 1.0 - roof ) );
 }`;
 

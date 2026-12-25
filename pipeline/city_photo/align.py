@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
-from .photos import CACHE, ROOT, Photos, shift_of  # noqa: F401
+from .photos import CACHE, ROOT, Photos, folder
 
 sys.path.insert(0, str(ROOT / "pipeline"))
 CELL = 0.25
@@ -123,7 +123,7 @@ def measure(area="campus", year=2026, log=print, already=(0.0, 0.0)):
 
 def run(area="campus", year=2026, log=print):
     out = measure(area, year, log)
-    (CACHE / area / f"align_{year}.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    (folder(area, year) / f"align_{year}.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     log(f"{area} {year}: move the photos by dx {out['shift'][0]}, dz {out['shift'][1]} m "
         f"({out['blocks']} blocks; half within {out['scatterMedian']} m, 90% within {out['scatter90']} m)")
     return out

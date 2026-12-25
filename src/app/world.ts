@@ -5,6 +5,7 @@
 import type { BuildingEntry, HeroProp, Manifest, StructuresFile, TerrainMeta } from '../../shared/types';
 import { CollisionWorld, collisionFromBuildings } from '../player/collision';
 import type { PlayerWorld } from '../player/sim';
+import { type PlantData, type PlantReport, addPlants } from '../player/plants';
 import { FloorStack } from '../player/storeys';
 import { type StructureCount, addStructures, replaced } from '../player/structures';
 import { Heightfield } from './heightfield';
@@ -35,6 +36,8 @@ export interface World extends PlayerWorld {
   floors: FloorStack;
   /** What structures.json added: terraces and stairs to stand on, railings, solid blocks. All zero without the file. */
   structures: StructureCount;
+  /** Tree trunks, hedges and shrubs standing in `collision`, and the ones left out so that no way is closed. */
+  plants: PlantReport;
   /** False on the flat fallback plane with no buildings. */
   hasData: boolean;
 }
@@ -115,7 +118,13 @@ function flatUnder(buildings: BuildingEntry[], props: HeroProp[]): Heightfield |
  * The size of the world is the size of its terrain. Without terrain it is whatever the buildings and props cover,
  * and with no data at all the flat square around the origin. Nothing here knows how big the campus is.
  */
-export function buildWorld(manifest: Manifest | null, heightfield: Heightfield | null, props: HeroProp[] = [], structures: StructuresFile | null = null): World {
+export function buildWorld(
+  manifest: Manifest | null,
+  heightfield: Heightfield | null,
+  props: HeroProp[] = [],
+  structures: StructuresFile | null = null,
+  plants: PlantData | null = null,
+): World {
   const mf: WorldManifest = manifest ?? emptyManifest();
   const hf = heightfield ?? flatUnder(mf.buildings, props) ?? Heightfield.flat();
   const margin = Math.min(2, hf.meta.cell);
@@ -125,6 +134,8 @@ export function buildWorld(manifest: Manifest | null, heightfield: Heightfield |
   for (const p of props) if (p.collision && !blocks.has(p.id)) collision.addRing(`prop:${p.id}`, p.collision);
   const floors = new FloorStack();
   const added = structures ? addStructures({ collision, floors }, structures) : { buildings: 0, floors: 0, walls: 0, blocks: 0 };
+  // After everything built: a trunk is measured against the walls around it.
+  const planted = plantsInto(collision, plants, hf.heightAt);
   const bounds = { minX: hf.meta.minX + margin, minZ: hf.meta.minZ + margin, maxX: hf.maxX - margin, maxZ: hf.maxZ - margin };
   const inside = (p: { x: number; z: number }) => p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
   const spawn: Spawn = mf.spawn ?? (inside(DEFAULT_SPAWN) ? { ...DEFAULT_SPAWN } : { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2, yawDeg: 0, pitchDeg: 0 });
@@ -136,10 +147,21 @@ export function buildWorld(manifest: Manifest | null, heightfield: Heightfield |
     collision,
     floors,
     structures: added,
+    plants: planted,
     groundAt: hf.heightAt,
     bounds,
     hasData: manifest !== null || heightfield !== null,
   };
+}
+
+/** Plants are decoration that stops you: a broken file must not cost the world. */
+function plantsInto(collision: CollisionWorld, plants: PlantData | null, groundAt: (x: number, z: number) => number): PlantReport {
+  try {
+    return addPlants(collision, plants ?? {}, groundAt);
+  } catch (e) {
+    console.warn(`[app] trees and hedges could not be made solid (${(e as Error).message}).`);
+    return { trunks: 0, thinned: 0, clumps: 0, skipped: [] };
+  }
 }
 
 export type { TerrainMeta };

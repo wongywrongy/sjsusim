@@ -5,13 +5,24 @@
  * needs a bench to sit on or a rack to park at reads this list, with or without the GLBs loaded.
  */
 
+/** Kinds placed from the map (points.json, areas.json), with models of our own. */
 export const FURNITURE_KINDS = ['bench', 'picnic_table', 'lamp_post', 'bike_rack', 'waste_bin', 'bollard'] as const;
-export type FurnitureKind = (typeof FURNITURE_KINDS)[number];
+/**
+ * Kinds of the campus props track: its models (public/models/landmarks/campus_props/) at the spots it
+ * surveyed (public/models/nature/furniture/campus_props.json). A mapped waste bin is drawn as a `precast_bin`.
+ */
+export const PROP_KINDS = ['mall_lamp', 'mall_lamp_blue', 'plaza_lamp', 'globe_lamp', 'path_bollard_light', 'emergency_phone', 'precast_bin', 'recycling_bin', 'round_planter'] as const;
+export type FurnitureKind = (typeof FURNITURE_KINDS)[number] | (typeof PROP_KINDS)[number];
+export const ALL_FURNITURE_KINDS: readonly FurnitureKind[] = [...FURNITURE_KINDS, ...PROP_KINDS];
+
+/** Tall lamps: they light the ground (lamps.ts) and their shadows are missed when they are gone. */
+export const LAMP_KINDS: ReadonlySet<FurnitureKind> = new Set(['lamp_post', 'mall_lamp', 'mall_lamp_blue', 'plaza_lamp', 'globe_lamp']);
 
 export interface FurnitureItem {
   /**
    * Stable across rebuilds of the data: the id in points.json ("n5681153706"), with ":<n>" added for
-   * the hoops of one bike rack and for the bollards of one mapped row ("w690645211:3").
+   * the hoops of one bike rack and for the bollards of one mapped row ("w690645211:3"); for a surveyed
+   * spot the id the campus props track gave it ("chavez_w_03").
    */
   id: string;
   kind: FurnitureKind;

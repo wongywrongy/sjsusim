@@ -1,0 +1,23 @@
+{
+  "_about": "Trees: what the lidar and the street-tree inventory cannot tell, checked by eye. Read by pipeline/build.py. 'add': trees the crown search does not find (see data/derived/narrow_trees.json for the list to check). They go after all other trees in the order of this list, because a tree is known by its place in public/data/trees.json: only ever append here. x, z, height and crownRadius come from the lidar, species from the photo. 'species': the species of a tree that only says broadleaf; an entry names the nearest such tree within 2.5 m of 'at'. Species keys: TREE_KEYS in pipeline/rules.py. 'note' is for people.",
+  "add": [
+    {"x": -8.71, "z": 22.78, "height": 18.5, "crownRadius": 1.4, "species": "cypress", "note": "Columnar cypress in the bed at the south-west corner of Tower Hall, beside the tall fan palm. Its returns are unclassified in the survey. Reported by the Trees track, seen on the city's 2026 aerial photo."},
+    {"x": 153.02, "z": -57.24, "height": 10.2, "crownRadius": 2.5, "species": "palm_fan", "note": "Fan palm in the east row of the palm plaza, north-west of the fountain. 2026 aerial photo."},
+    {"x": 151.06, "z": -66.6, "height": 10.4, "crownRadius": 2.2, "species": "palm_fan", "note": "Fan palm in the same row, 9 m further north. 2026 aerial photo."},
+    {"x": 328.9, "z": -182.29, "height": 12.0, "crownRadius": 2.5, "species": "palm_date", "note": "Feather palm (looks like a queen palm) at the north-east corner of the Art Building. 2026 aerial photo."},
+    {"x": 357.28, "z": -559.37, "height": 31.0, "crownRadius": 2.5, "species": "palm_fan", "note": "Tall fan palm on a street north of the campus, one of a pair. 2026 aerial photo."}
+  ],
+  "species": [
+    {"at": [-43.1, 34.1], "species": "palm_date", "note": "One of the two Canary Island date palms beside the brick walk to Tower Hall; both 19.3 m high and 4 m wide in the lidar, the same distance from the walk. (From the Trees track, src/nature/trees/known.ts, as are all entries below.)"},
+    {"at": [-50.5, 22.0], "species": "palm_date", "note": "The other one."},
+    {"at": [-21.5, 20.2], "species": "palm_clump", "note": "Mediterranean fan palms south of the portal."},
+    {"at": [-22.4, 17.6], "species": "palm_clump", "note": "The same clump."},
+    {"at": [-26.0, 8.5], "species": "palm_clump", "note": "Mediterranean fan palms north of the portal."},
+    {"at": [-29.5, 10.5], "species": "palm_clump", "note": "The same clump."},
+    {"at": [24.0, 24.5], "species": "cedar", "note": "The big layered cedar at the south end of Tower Hall."},
+    {"at": [28.4, 26.5], "species": "cedar", "note": "Its top, which the lidar split off."},
+    {"at": [-36.0, -23.6], "species": "cedar", "note": "Layered cedar north of the tower."},
+    {"at": [-83.6, 14.5], "species": "cedar", "note": "Cedar on the lawn west of the tower."},
+    {"at": [5.3, 23.0], "species": "cypress", "note": "The dark upright junipers beside the south wing; a cypress comes closest."}
+  ]
+}

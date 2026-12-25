@@ -59,13 +59,14 @@ After the correction the 0.5 m mask search (good to about 0.1 m) finds a residua
 
 ## Trees
 
-- **4775 trees** in the world box, **891 inside the campus outline**. Canopy (vegetation above 2 m) covers 19.4% of the box.
+- **4712 trees** in the world box, **886 inside the campus outline**. Canopy (vegetation above 2 m) covers 19.4% of the box.
 - Tree tops found 5757, after merging tops without a valley between them 4863, kept 4356.
 - Rejected: lower than 3 m: 8; crown under 3 m2 (pole, stray returns): 435; thin line (wire, hedge line, wall edge): 30; small crown hugging a building: 34; small blob on a mapped street lamp: 0; taller than 55 m: 0.
-- Height: 10th / 50th / 90th percentile 5.2 / 11.5 / 19.5 m, tallest 47.0 m. Crown radius: 1.4 / 3.1 / 5.2 m, largest 9.2 m.
-- By source: lidar 4132, city 643.
-- By species key: broadleaf_medium 1163, broadleaf_small 991, plane 794, broadleaf_large 688, palm_fan 413, crape_myrtle 179, elm 85, ash 74, pistache 52, magnolia 46, ginkgo 36, maple 34, pear 31, redwood 31, jacaranda 24, birch 23, cypress 21, palm_date 20, eucalyptus 19, oak 19, camphor 17, sweetgum 11, conifer 3, olive 1.
-- Inside the campus outline: broadleaf_medium 330, broadleaf_small 220, palm_fan 135, broadleaf_large 128, plane 41, redwood 15, palm_date 7, camphor 4, ginkgo 4, crape_myrtle 3, ash 1, birch 1, cypress 1, elm 1.
+- Height: 10th / 50th / 90th percentile 5.2 / 11.5 / 19.6 m, tallest 47.0 m. Crown radius: 1.4 / 3.1 / 5.2 m, largest 9.2 m.
+- By source: lidar 4069, city 643.
+- By species key: broadleaf_medium 1163, broadleaf_small 991, plane 794, broadleaf_large 688, palm_fan 364, crape_myrtle 179, elm 85, ash 74, pistache 52, magnolia 46, ginkgo 36, maple 34, pear 31, redwood 31, jacaranda 24, birch 23, palm_date 20, eucalyptus 19, oak 19, camphor 17, sweetgum 11, cypress 7, conifer 3, olive 1.
+- Inside the campus outline: broadleaf_medium 330, broadleaf_small 220, palm_fan 131, broadleaf_large 128, plane 41, redwood 15, palm_date 7, camphor 4, ginkgo 4, crape_myrtle 3, ash 1, birch 1, elm 1.
+- Tall narrow bodies the crown search does not see (unclassified returns, crowns under 3 m2): 3282, of them 746 that are not a pole, a lamp or a crane are listed in `data/derived/narrow_trees.json`. The shape of the returns says palm or cypress for 63, but a utility pole with crossarms looks the same: checked on the 2026 aerial photos, nine of ten outside the campus are poles. None is added by itself; the ones confirmed by eye are in `data/fixes/trees.json`.
 
 ### City street-tree inventory
 

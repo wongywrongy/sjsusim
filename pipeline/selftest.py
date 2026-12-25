@@ -53,12 +53,12 @@ def write_json(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def run_case(name, specs=None, raw_files=None, props="missing", overrides=None, landmarks=None, no_file=(), area_fixes=()):
+def run_case(name, specs=None, raw_files=None, props="missing", overrides=None, landmarks=None, no_file=(), area_fixes=(), tree_fixes=None):
     """Build with the given fixtures -> (stats, manifest by id, points ids, props list, validator report).
 
     `landmarks`: {"<folder>": structure.json content (object, list or bytes)}. Every model path in the
     result gets an empty stand-in file under <case>/assets, except the ones in `no_file`.
-    `area_fixes`: the correction files for areas, applied in order.
+    `area_fixes`: the correction files for areas, applied in order. `tree_fixes`: the content of the trees file.
     """
     case = WORK / name
     if case.exists():
@@ -93,6 +93,9 @@ def run_case(name, specs=None, raw_files=None, props="missing", overrides=None, 
         fix_files.append(case / ("area-fixes-%d.json" % i))
         write_json(fix_files[-1], data)
     build.AREA_FIXES = tuple(fix_files)
+    build.TREE_FIXES = case / "tree-fixes.json"
+    if tree_fixes is not None:
+        write_json(build.TREE_FIXES, tree_fixes)
     validate.OVERRIDES, validate.LANDMARKS_DIR = over_path, marks
     out = case / "public"
     stats = build.build(out_dir=out, quiet=True, reports_dir=case / "reports")
@@ -117,6 +120,8 @@ def main():
         pass
     saved = (build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES)
     saved_more = (build.LANDMARKS_DIR, validate.LANDMARKS_DIR, validate.ASSETS, build.AREA_FIXES)
+    saved_trees = (build.TREE_FIXES, build.TREE_RULE)
+    build.TREE_FIXES = WORK / "no-tree-fixes.json"
     c = Checks()
     try:
         # ---- 1. nothing to merge: no spec folder, no props file, no overrides ----
@@ -416,7 +421,7 @@ def main():
         fake = WORK / "trees_in_buildings"
         write_json(fake / "trees.json", three)
         msgs = []
-        kept, _, _ = build.build_trees([], build.Terrain.flat((0, 0, 30, 30)), fake, msgs, square)
+        kept, _, _, _ = build.build_trees([], build.Terrain.flat((0, 0, 30, 30)), fake, msgs, square)
         c.ok([(t["x"], t["z"]) for t in kept] == [(5.0, 5.0), (20.0, 1.0)] and any("1 trees dropped" in m for m in msgs),
              "the build drops a trunk inside an outline and says so (%s)" % msgs)
         stats, man, points, props_out, rep, case = run_case("trees_for_validator")
@@ -435,6 +440,53 @@ def main():
         rep, _ = validate.validate()
         c.ok(any("stands inside the outline of building w25774628" in e for e in rep.errors),
              "validator refuses a tree inside Tower Hall (%s)" % rep.errors[:2])
+
+        # ---- trees added by hand go last; the species rule is the Trees track's own, number for number ----
+        tk = build.tree_kinds
+        c.ok([tk.mix32(v) for v in (0, 1, 123456789, -5, 4294967295)] == [0, 1753845952, 2834422664, 2615218520, 1734902346]
+             and tk.hash2i(-3, 7, 14) == 3076157535 and tk.hash2i(100000, -100000, 13) == 3671660492
+             and tk.seed_at(12.3, -45.65, 11) == 494685072 and tk.seed_at(-8.71, 22.78, 12) == 2018434092
+             and tk.seed_at(832.88, -44.3, 1) == 627516473 and tk.unit(tk.seed_at(153.02, -57.24, 11)) == 0.3933117596898228,
+             "tree hashes equal those of src/nature/util/hash.ts")
+        T = lambda x, z, h, r, sp=None: dict({"x": x, "z": z, "height": h, "crownRadius": r}, **({"species": sp} if sp else {}))      # noqa: E731
+        recs = [T(10, 10, 12, 2, "palm_fan"), T(18, 10, 12.5, 2.1, "palm_fan"), T(26, 10, 11.8, 3, "broadleaf_medium"),
+                T(60, 60, 20, 2.2, "broadleaf_large"), T(150, 20, 6, 2.5, "broadleaf_small"), T(152.5, 31.25, 9, 5),
+                T(40, 80, 19, 5, "broadleaf_large"), T(70, 20, 10, 3, "oak"), T(300.4, -200.2, 16, 6, "broadleaf_large"),
+                T(305, -190, 9, 3, "broadleaf_medium")]
+        ring = [[0, 0], [100, 0], [100, 100], [0, 100]]
+        keys, krep = tk.decide(recs, ring)
+        c.ok(keys == ["palm_fan", "palm_fan", "palm_fan", "palm_fan", "elm", "plane", "plane", "oak", "plane", "elm"]
+             and (krep["palmsInRows"], krep["tallThinPalms"], krep["decided"], krep["named"]) == (1, 1, 7, 3),
+             "species rule gives what genericKinds of the Trees track gives for the same ten trees (%s)" % keys)
+        keys, krep = tk.decide(recs, ring, [{"at": [150.5, 20.5], "species": "cedar"}, {"at": [70, 20], "species": "cedar"},
+                                            {"at": [500, 500], "species": "cedar"}])
+        c.ok(keys[4] == "cedar" and keys[7] == "oak" and krep["byEye"] == 1 and len(krep["byEyeNoTree"]) == 2,
+             "a species told by eye goes to the nearest tree of unknown species within 2.5 m, never to a named one")
+        fake = WORK / "trees_added"
+        write_json(fake / "trees.json", three)
+        build.TREE_FIXES = fake / "fixes.json"
+        write_json(build.TREE_FIXES, {"_about": "test", "add": [
+            {"x": 25, "z": 25, "height": 18, "crownRadius": 1.4, "species": "cypress", "note": "kept"},
+            {"x": 2, "z": 2, "height": 9, "crownRadius": 2, "species": "oak", "note": "inside b1"},
+            {"x": 20.5, "z": 1.2, "height": 9, "crownRadius": 2, "species": "oak", "note": "a tree is already there"},
+            {"x": 28, "z": 3, "height": 10, "crownRadius": 2, "species": "banana"},
+            {"x": 3, "z": 25, "height": 7, "crownRadius": 2}, {"x": 4, "z": 26, "height": 0, "crownRadius": 2}],
+            "species": [{"at": [3.4, 25.2], "species": "magnolia"}, {"at": [3, 25], "species": "banana"}, {"at": [3], "species": "oak"}]})
+        msgs = []
+        kept, _, _, trep = build.build_trees([], build.Terrain.flat((0, 0, 30, 30)), fake, msgs, square)
+        c.ok([(t["x"], t["z"], t.get("species")) for t in kept] == [(5.0, 5.0, "oak"), (20.0, 1.0, "oak"), (25, 25, "cypress"), (3, 25, "magnolia")]
+             and trep["added"] == 2 and sum("left out" in m for m in msgs) == 6,
+             "trees of the fixes file go after all others in file order; bad ones, doubles and ones in a building are left out and named (%s)" % msgs)
+        build.TREE_FIXES = WORK / "no-tree-fixes.json"
+        all_named = all(t.get("species") in build.rules.TREE_KEYS and not t["species"].startswith("broadleaf") for t in trees[:-1])
+        build.TREE_RULE = False
+        stats, _, _, _, rep, case2 = run_case("trees_without_rule")
+        build.TREE_RULE = True
+        plain = json.loads((case2 / "public" / "trees.json").read_text(encoding="utf-8"))
+        place = lambda t: (t["x"], t["y"], t["z"], t["height"], t["crownRadius"], t["source"])      # noqa: E731
+        c.ok(all_named and len(plain) == len(trees) - 1 and [place(t) for t in plain] == [place(t) for t in trees[:-1]]
+             and any(t.get("species", "").startswith("broadleaf") for t in plain) and not rep.errors,
+             "with the rule every tree names a species; without it the same trees stand in the same order and some say broadleaf")
 
         # ---- override of baseY: the anchor follows and lidar heights keep their absolute elevation ----
         by_base = [i for i in with_levels if i not in taken and at_height(base[i])][:2]
@@ -492,6 +544,7 @@ def main():
     finally:
         build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES = saved
         build.LANDMARKS_DIR, validate.LANDMARKS_DIR, validate.ASSETS, build.AREA_FIXES = saved_more
+        build.TREE_FIXES, build.TREE_RULE = saved_trees
     print("selftest: %s, %d checks passed, %d failed (fixtures and output in %s)"
           % ("FAILED" if c.failed else "ok", c.passed, c.failed, WORK.relative_to(ROOT).as_posix()))
     return 1 if c.failed else 0

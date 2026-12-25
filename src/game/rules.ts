@@ -11,7 +11,7 @@
  * The rules don't move anybody. They read where the bodies are, so walking about is as free during a run as without one.
  */
 import { RIDE } from '../ride/tuning';
-import { type Field, distToRings } from './field';
+import { type FieldData, distToRings } from './field';
 
 export const TUNE = {
   /** Seconds a full light lasts at cruising speed. */
@@ -65,8 +65,9 @@ export interface Carrier {
   /** Beside a burning lamp right now. */
   safe: boolean;
   distance: number;
-  /** Seconds without light. */
+  /** Seconds without light: in all, and since it last went out. */
   dark: number;
+  lost: number;
 }
 
 export interface Run {
@@ -108,19 +109,19 @@ export function burn(speed: number): number {
 export const carries = (light: number, speed: number): number => (light / burn(speed)) * speed;
 
 /** The light is taken from the home lamp: it burns, everything else is dark. */
-export function createRun(field: Field, by: string, body: Body): Run {
+export function createRun(field: FieldData, by: string, body: Body): Run {
   const home = field.lamps[field.home]!;
   const run: Run = {
     v: 1, time: 0, started: false, lamps: {}, quarters: Object.fromEntries(field.quarters.map((q) => [q.id, { lit: 0, at: -1 }])),
     joined: 0, called: false, done: -1, lines: 1, carriers: {},
   };
-  run.carriers[by] = { x: body.x, z: body.z, light: 1, line: 0, chain: 0, last: home.id, fed: 1, safe: true, distance: 0, dark: 0 };
+  run.carriers[by] = { x: body.x, z: body.z, light: 1, line: 0, chain: 0, last: home.id, fed: 1, safe: true, distance: 0, dark: 0, lost: 0 };
   lightUp(run, field, field.home, by, []);
   return run;
 }
 
 /** Advance one fixed step. `bodies`: where each carrier is now. Returns what happened, for sound and pictures. */
-export function stepRun(run: Run, bodies: Record<string, Body>, field: Field, dt: number): RunEvent[] {
+export function stepRun(run: Run, bodies: Record<string, Body>, field: FieldData, dt: number): RunEvent[] {
   const events: RunEvent[] = [];
   if (run.done >= 0) return events;
   if (run.started) run.time += dt;
@@ -131,7 +132,7 @@ export function stepRun(run: Run, bodies: Record<string, Body>, field: Field, dt
   return events;
 }
 
-function lightUp(run: Run, field: Field, i: number, by: string, events: RunEvent[]): void {
+function lightUp(run: Run, field: FieldData, i: number, by: string, events: RunEvent[]): void {
   run.lamps[field.lamps[i]!.id] = { line: run.carriers[by]!.line, by, at: run.time };
   for (const k of field.quartersOf[i]!) {
     const quarter = field.quarters[k]!;
@@ -147,7 +148,7 @@ function lightUp(run: Run, field: Field, i: number, by: string, events: RunEvent
   }
 }
 
-function carry(run: Run, by: string, c: Carrier, body: Body, field: Field, dt: number, events: RunEvent[]): void {
+function carry(run: Run, by: string, c: Carrier, body: Body, field: FieldData, dt: number, events: RunEvent[]): void {
   const T = TUNE;
   const moved = Math.hypot(body.x - c.x, body.z - c.z);
   if (!run.started && moved > 0.001) run.started = true;
@@ -174,6 +175,7 @@ function carry(run: Run, by: string, c: Carrier, body: Body, field: Field, dt: n
       lightUp(run, field, i, by, events);
     } else if (c.light <= 0) {
       c.light = T.relight;
+      c.lost = 0;
       c.line = run.lines++;
       c.chain = 0;
       c.last = l.id;
@@ -198,7 +200,10 @@ function carry(run: Run, by: string, c: Carrier, body: Body, field: Field, dt: n
       c.last = null;
       events.push({ type: 'out', by });
     }
-  } else c.dark += dt;
+  } else {
+    c.dark += dt;
+    c.lost += dt;
+  }
 
   if (run.called && distToRings(field.goal.rings, c.x, c.z) < T.goalReach) {
     run.done = run.time;

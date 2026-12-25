@@ -6,11 +6,14 @@
 //   node tools/assets/check.mjs --all                   every file with its numbers
 //   node tools/assets/check.mjs --json                  the same for scripts
 //
+// A model that gpu-models.mjs has converted counts with the pictures and the size of the file the game loads.
+//
 // OVER   a limit is broken: too many triangles, too large, no _lod1 file, unknown picture format. Exit code 1.
 // note   allowed, but costs something for nothing: uncompressed geometry, PNG inside, cameras, unused materials.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gpuPath } from './gpu-models.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -73,8 +76,11 @@ function main() {
     console.error(`[assets] there is no ${relative(root, w)}`);
     process.exit(2);
   }
+  const index = join(publicDir, 'models/gpu/index.json');
+  const converted = existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')).files : {};
   const found = [];
   const walk = (p) => {
+    if (p === join(publicDir, 'models/gpu')) return;
     if (statSync(p).isDirectory()) for (const e of readdirSync(p).sort()) walk(join(p, e));
     else if (/\.(glb|gltf|png|jpe?g|webp|ktx2|avif)$/i.test(p)) found.push(p);
   };
@@ -86,6 +92,9 @@ function main() {
       if (/\.gltf$/i.test(path)) return { path, over: ['the game loads .glb only'], notes: [] };
       if (/\.glb$/i.test(path)) {
         const w = weighGlb(file);
+        const made = converted[path];
+        const gpu = join(publicDir, gpuPath(path));
+        if (made?.source === w.bytes && existsSync(gpu)) Object.assign(w, { bytes: made.bytes, textures: weighGlb(gpu).textures });
         const { textures, ...numbers } = w;
         return { path, ...numbers, pictures: textures.length, ...checkModel(path, w, ruleFor(files.models, path), (p) => existsSync(join(publicDir, p))) };
       }

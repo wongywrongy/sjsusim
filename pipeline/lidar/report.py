@@ -160,6 +160,13 @@ def write_all(lidar_meta, lidar_buildings, buildings):
     w("- By source: " + ", ".join("%s %d" % kv for kv in t["bySource"].items()) + ".")
     w("- By species key: " + ", ".join("%s %d" % kv for kv in t["bySpecies"].items()) + ".")
     w("- Inside the campus outline: " + ", ".join("%s %d" % kv for kv in t["bySpeciesInCampus"].items()) + ".")
+    nr = t.get("narrow")
+    if nr:
+        w("- Tall narrow bodies the crown search does not see (unclassified returns, crowns under 3 m2): %d, of them %d that "
+          "are not a pole, a lamp or a crane are listed in `data/derived/narrow_trees.json`. The shape of the returns says palm "
+          "or cypress for %d, but a utility pole with crossarms looks the same: checked on the 2026 aerial photos, nine of ten "
+          "outside the campus are poles. None is added by itself; the ones confirmed by eye are in `data/fixes/trees.json`."
+          % (nr["tallAndSmall"], nr["listed"], nr["kept"]))
     c = t.get("city")
     if c:
         w("")

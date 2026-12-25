@@ -39,6 +39,7 @@ import rules  # noqa: E402
 import specs  # noqa: E402
 import structures  # noqa: E402
 import terrain16  # noqa: E402
+import tree_kinds  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 DERIVED = ROOT / "data" / "derived"
@@ -72,7 +73,9 @@ STATUE_PROP_REACH = 3.0
 #: terrain cell size in meters
 TERRAIN_CELL = 1.0
 TERRAIN_STEPS = 100       # height steps per meter: the terrain that ships is in whole centimeters (terrain16.py)
-NARROW_TREES = False      # trees of the lidar stage marked "added": False leaves them out
+TREE_RULE = True          # False: trees of unknown species keep their "broadleaf" key (tree_kinds.py)
+TREE_FIXES = ROOT / "data" / "fixes" / "trees.json"
+TREE_FIX_GAP = 1.0        # m: an added tree this close to one that is already there is left out
 #: margin in meters added around (frame bbox U building footprints) to get the world box
 WORLD_MARGIN = 10.0
 
@@ -1120,27 +1123,66 @@ def statue_prop(statue, props):
     return best[1] if best else None
 
 
-def build_trees(points, terrain, derived_dir, messages, entries=()):
+def load_tree_fixes(path, messages):
+    """data/fixes/trees.json -> {"add": [tree, ...], "species": [{"at": [x, z], "species": key}, ...]}.
+
+    An entry that is not usable is left out and named in the messages. `note` is for people.
+    """
+    out = {"add": [], "species": []}
+    if not path.exists():
+        return out
+    name = path.relative_to(ROOT).as_posix() if ROOT in path.parents else path.name
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("must be an object")
+    except ValueError as exc:
+        messages.append("%s not used: %s" % (name, exc))
+        return out
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)      # noqa: E731
+    for i, a in enumerate(data.get("add") or []):
+        why = None
+        if not (isinstance(a, dict) and all(num(a.get(k)) for k in ("x", "z", "height", "crownRadius"))):
+            why = "needs x, z, height and crownRadius as numbers"
+        elif not (a["height"] > 0 and a["crownRadius"] > 0):
+            why = "height and crownRadius must be above 0"
+        elif a.get("species") is not None and a["species"] not in rules.TREE_KEYS:
+            why = "species %r is not a key of rules.TREE_KEYS" % (a["species"],)
+        if why:
+            messages.append("%s: add[%d] left out: %s" % (name, i, why))
+        else:
+            out["add"].append({k: a[k] for k in ("x", "z", "height", "crownRadius", "species") if a.get(k) is not None})
+    for i, a in enumerate(data.get("species") or []):
+        at = a.get("at") if isinstance(a, dict) else None
+        if not (isinstance(at, list) and len(at) == 2 and all(num(v) for v in at)):
+            messages.append("%s: species[%d] left out: needs at: [x, z]" % (name, i))
+        elif a.get("species") not in rules.TREE_KEYS:
+            messages.append("%s: species[%d] left out: species %r is not a key of rules.TREE_KEYS" % (name, i, a.get("species")))
+        else:
+            out["species"].append({"at": [float(at[0]), float(at[1])], "species": a["species"]})
+    return out
+
+
+def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=None):
     """Lidar trees when data/derived/trees.json exists; OSM trees that no lidar tree explains are kept.
 
     A trunk inside a building outline is dropped (a courtyard, that is a hole of the outline, is
     outside). The lidar stage already keeps tree tops off the footprints, so this catches the
     rest: inventory and OSM positions, and footprints that changed since the lidar stage ran.
+
+    Then the trees of data/fixes/trees.json, after all the others, and last the species rule
+    (tree_kinds.py), so that every tree names a species.
+    -> (trees, OSM trees, OSM trees kept, report)
     """
     osm_trees = [p for p in points if p["tags"].get("natural") == "tree"]
     out = []
     p = derived_dir / "trees.json"
     lidar_trees = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
-    if not NARROW_TREES:
-        lidar_trees = [t for t in lidar_trees if not t.get("added")]
-    late = set()
     for t in lidar_trees:
         rec = {"x": rxz(t["x"]), "y": ry(terrain.at(t["x"], t["z"])), "z": rxz(t["z"]),
                "height": ry(t["height"]), "crownRadius": ry(t["crownRadius"]), "source": t.get("source", "lidar")}
         if t.get("species"):
             rec["species"] = t["species"]
-        if t.get("added"):
-            late.add(id(rec))
         out.append(rec)
     kept = 0
     for o in osm_trees:
@@ -1158,11 +1200,15 @@ def build_trees(points, terrain, derived_dir, messages, entries=()):
         out.append(rec)
         kept += 1
     boxes = [(geom.polygons_bbox(e["footprint"]), e) for e in entries]
+
+    def building_at(x, z):
+        return next((e["id"] for (x0, z0, x1, z1), e in boxes
+                     if x0 <= x <= x1 and z0 <= z <= z1 and geom.point_in_polygons(x, z, e["footprint"])), None)
+
     outside, dropped = [], []
     for t in out:
         x, z = t["x"], t["z"]
-        hit = next((e["id"] for (x0, z0, x1, z1), e in boxes
-                    if x0 <= x <= x1 and z0 <= z <= z1 and geom.point_in_polygons(x, z, e["footprint"])), None)
+        hit = building_at(x, z)
         if hit is None:
             outside.append(t)
         else:
@@ -1170,11 +1216,35 @@ def build_trees(points, terrain, derived_dir, messages, entries=()):
     if dropped:
         messages.append("%d trees dropped, trunk inside a building outline: %s%s"
                         % (len(dropped), "; ".join(dropped[:8]), " ..." if len(dropped) > 8 else ""))
-    # A tree is known by its place in the list. Trees that a later pass of the lidar stage added go
-    # after all the others, so the others keep their place.
     out = outside
-    out.sort(key=lambda t: (id(t) in late, t["x"], t["z"], t["height"]))
-    return out, len(osm_trees), kept
+    out.sort(key=lambda t: (t["x"], t["z"], t["height"]))
+    # A tree is known by its place in the list. Trees added by hand go after all the others, in the
+    # order of the file, so the others keep their place.
+    fixes = load_tree_fixes(TREE_FIXES, messages)
+    added = 0
+    for a in fixes["add"]:
+        rec = {"x": rxz(a["x"]), "y": ry(terrain.at(a["x"], a["z"])), "z": rxz(a["z"]),
+               "height": ry(a["height"]), "crownRadius": ry(a["crownRadius"]), "source": "lidar"}
+        if a.get("species"):
+            rec["species"] = a["species"]
+        hit = building_at(rec["x"], rec["z"])
+        if hit is None and any(math.hypot(t["x"] - rec["x"], t["z"] - rec["z"]) < TREE_FIX_GAP for t in out):
+            hit = "a tree that is already there"
+        if hit:
+            messages.append("data/fixes/trees.json: tree at (%s, %s) left out: it stands in %s" % (rec["x"], rec["z"], hit))
+            continue
+        out.append(rec)
+        added += 1
+    rep = {"added": added, "species": None}
+    if TREE_RULE:
+        keys, rep["species"] = tree_kinds.decide(out, campus_ring, fixes["species"])
+        for t, k in zip(out, keys):
+            if k:
+                t["species"] = k
+        if rep["species"]["byEyeNoTree"]:
+            messages.append("data/fixes/trees.json: no tree of unknown species within %s m of: %s"
+                            % (tree_kinds.KNOWN_REACH, "; ".join(rep["species"]["byEyeNoTree"])))
+    return out, len(osm_trees), kept, rep
 
 
 # ----------------------------------------------------------------------------
@@ -1601,7 +1671,8 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         statue["tags"]["prop"] = drawn_by
     point_feats = build_points(points, terrain, statue)
     write_array(out_dir / "points.json", point_feats)
-    trees, n_osm_trees, n_osm_kept = build_trees(points, terrain, derived_dir, messages, entries)
+    campus_ring = next((f["polygon"]["outer"] for f in area_feats if f["kind"] == "campus"), None)
+    trees, n_osm_trees, n_osm_kept, tree_rep = build_trees(points, terrain, derived_dir, messages, entries, campus_ring)
     write_array(out_dir / "trees.json", trees)
     write_array(out_dir / "props.json", props)
 
@@ -1638,7 +1709,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "trees": len(trees), "treesBySource": count(t["source"] for t in trees),
         "treesBySpecies": count(t.get("species", "(none)") for t in trees),
         "treesInCampus": sum(1 for t in trees if geom.point_in_polygon(t["x"], t["z"], campus_poly)),
-        "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept,
+        "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept, "treesAdded": tree_rep["added"], "treeSpecies": tree_rep["species"],
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
         "terrainFiles": {"terrain.bin": 4 * tmeta["width"] * tmeta["depth"], "terrain16.bin": terrain.packed_bytes, "stepsPerMeter": TERRAIN_STEPS},
         "structures": {"buildings": len(structs), "floors": sum(len(q["floors"]) for q in structs),
@@ -1685,6 +1756,11 @@ def print_stats(s):
     print("trees: %d %s, %d inside the campus outline (OSM trees: %d, kept: %d)"
           % (s["trees"], s["treesBySource"], s["treesInCampus"], s["osmTrees"], s["osmTreesKept"]))
     print("  by species: %s" % s["treesBySpecies"])
+    sp = s["treeSpecies"]
+    if s["treesAdded"] or sp:
+        print("  added by data/fixes/trees.json: %d (at the end of the list)%s" % (s["treesAdded"], "" if not sp else
+              "; species: %d named by lidar or inventory, %d decided by the rule (%d palms in rows, %d tall thin palms, %d by eye)"
+              % (sp["named"], sp["decided"], sp["palmsInRows"], sp["tallThinPalms"], sp["byEye"])))
     t = s["terrain"]
     print("terrain: %s, %d x %d nodes every %g m, origin (%g, %g), Y %g..%g, y0 = %g m NAVD88"
           % (t["source"], t["width"], t["depth"], t["cell"], t["minX"], t["minZ"], t["minY"], t["maxY"], s["y0"]))

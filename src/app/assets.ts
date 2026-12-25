@@ -8,7 +8,11 @@
 
 const BASE = import.meta.env.BASE_URL;
 
+/** How long the text of a JSON file is kept for others who ask for the same file. */
+const SHARE_MS = 120_000;
+
 export class Assets {
+  private readonly texts = new Map<string, Promise<string>>();
   private readonly index: Record<string, number>;
   /** False if the index itself could not be read (then nothing is assumed to exist). */
   readonly indexed: boolean;
@@ -61,16 +65,35 @@ export class Assets {
     for (const p of paths) this.planned += this.size(p);
   }
 
+  /**
+   * A JSON file. Systems that ask for the same file within two minutes share one request (the shell and two tracks all
+   * read trees.json at the start); each gets its own parsed copy, so nobody sees another's changes.
+   */
   async json<T>(path: string): Promise<T> {
-    const res = await fetch(this.url(path));
-    if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-    const text = await res.text();
-    this.advance(this.size(path), path);
+    const text = await this.text(path);
     try {
       return JSON.parse(text) as T;
     } catch {
       throw new Error(`${path}: not valid JSON (starts with "${text.slice(0, 30).replace(/\s+/g, ' ')}")`);
     }
+  }
+
+  private text(path: string): Promise<string> {
+    const key = clean(path);
+    const going = this.texts.get(key);
+    if (going) return going;
+    const load = (async () => {
+      const res = await fetch(this.url(path));
+      if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+      const text = await res.text();
+      this.advance(this.size(path), path);
+      return text;
+    })();
+    this.texts.set(key, load);
+    const forget = () => void (this.texts.get(key) === load && this.texts.delete(key));
+    // A failed load is forgotten at once, so the next caller tries again.
+    load.then(() => setTimeout(forget, SHARE_MS), forget);
+    return load;
   }
 
   async buffer(path: string): Promise<ArrayBuffer> {

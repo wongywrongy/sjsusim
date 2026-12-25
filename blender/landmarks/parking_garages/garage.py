@@ -40,7 +40,7 @@ class Garage:
         d = self.depth(u, v)
         if d <= 0 or z >= self.roof(u, v) - 0.05:
             return 1.0
-        f = 0.26 + 0.74 * math.exp(-d / 6.0)
+        f = 0.34 + 0.66 * math.exp(-d / 7.0)
         return f * (0.8 if n[2] < -0.5 else 1.0)
 
     def col(self, c):
@@ -206,6 +206,7 @@ class Garage:
         ax = (1, 0, 0) if run == "u" else (0, 1, 0)
         ax = ax if start == 0 else geo.mul(ax, -1)
         side = (0, 1, 0) if run == "u" else (1, 0, 0)
+        reach = 0.0
         for k in range(len(zs) - 1):
             za, zb = zs[k], zs[k + 1]
             zm = (za + zb) / 2
@@ -213,6 +214,7 @@ class Garage:
             h = (zm - za) / n
             tr = min(0.29, (A - land - 1.15) / (n - 1))
             R = tr * (n - 1)
+            reach = max(reach, R)
             for lane, (b0, b1), (s0, z0, z1) in ((1, (0.0, half - well), (1, za, zm)), (2, (half + well, B), (-1, zm, zb))):
                 at = (lambda x: land + x) if s0 > 0 else (lambda x: land + R - x)
                 self.S.floor("%s %d.%d" % (name, k, lane), ring(land, land + R, b0, b1), slope=(f(at(0), (b0 + b1) / 2), z0, f(at(R), (b0 + b1) / 2), z1), riser=h)
@@ -243,12 +245,23 @@ class Garage:
                 r = ring(0, A, 0, B)
                 self.box(*r, z - 0.9, z, "conc", c, "B")
             self.S.floor("%s landing %d" % (name, k), r, z)
-        R = land + R
-        self.S.wall(f(land, half), f(R, half), zs[0] - 0.2, zs[-1] + 1.0)                                          # between the lanes
+        self.S.wall(f(land, half), f(land + reach, half), zs[0] - 0.2, zs[-1] + 1.0)                                          # between the lanes
         self.S.wall(f(land, half), f(land, B), zs[0] - 0.2, zs[0] + 1.9)                                           # under the second flight
         self.S.wall(f(land, 0), f(land, half), zs[-1] - 0.1, zs[-1] + 1.0)                                         # end of the top landing
         self.rails(f(land, 0.05), f(land, half - 0.05), zs[-1], hs=(0.35, 0.65, 0.95), post=1.0, t=0.045, c=rail)
         return f
+
+    def steps(self, name, rect, z0, z1, axis="u", c="stair", lo=-1.2):
+        """Straight outside steps on a solid base: z0 at the low end of the axis, z1 at the high end (either may be higher)."""
+        u0, u1, v0, v1 = rect
+        a0, a1 = (u0, u1) if axis == "u" else (v0, v1)
+        n = max(1, math.ceil(abs(z1 - z0) / 0.17))
+        for i in range(n):
+            a, b = lerp(a0, a1, i / n), lerp(a0, a1, (i + 1) / n)
+            z = lerp(z0, z1, (i + (1 if z1 > z0 else 0)) / n)
+            self.box(*((a, b, v0, v1) if axis == "u" else (u0, u1, a, b)), min(z0, z1) + lo, z, "conc", c, "B")
+        um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+        self.S.floor(name, rect, slope=((u0, vm), z0, (u1, vm), z1) if axis == "u" else ((um, v0), z0, (um, v1), z1), riser=abs(z1 - z0) / n)
 
     def panel(self, p, q, z0, z1, t=0.22, c="wall", walk=True, o=0.0):
         """A plain wall slab with its outer face on the line p -> q (outside on the right)."""

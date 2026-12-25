@@ -1,12 +1,13 @@
 // Pictures of the lab page's named places, several from one page load, with the numbers of each.
-//   node labs/interiors-rec_center/shots.mjs [--gpu amd|4090] [--size 1280x720] [--url "?light=stand-in"] atrium spine@22 reading8 ...
+//   node labs/interiors-rec_center/shots.mjs [--walk] [--size 1280x720] [--url "?light=stand-in"] lobby gym@21 ...
+// --walk: first runs through the building with the W key, in by the main doors and out by the gym's, nothing loaded beforehand.
 // place@hour. Pictures go to .tmp/interior_rec_center/<place>_<hour>.png. Waits for the lock of the chip it draws on.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GPUS, argvOf, noReloads, openChrome, parseArgs, root, underLock } from '../../tools/assets/lib/chrome.mjs';
 
-const o = parseArgs(argvOf());
+const o = parseArgs(argvOf(), ['walk']);
 const gpu = o.gpu ?? 'amd';
 await underLock(fileURLToPath(import.meta.url), GPUS[gpu].lock);
 const [width, height] = (o.size ?? '1280x720').split('x').map(Number);
@@ -26,6 +27,39 @@ try {
   await page.goto(`http://127.0.0.1:5170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240_000 });
   console.log(`ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  if (o.walk) {
+    const visit = JSON.parse(readFileSync(new URL('./route.json', import.meta.url), 'utf8')).visit;
+    const r = await page.evaluate(async (visit) => {
+      const T = (30.67 * Math.PI) / 180;
+      const world = ([u, v]) => [301.4 + u * Math.cos(T) - v * Math.sin(T), 87.75 - (u * Math.sin(T) + v * Math.cos(T))];
+      const c = window.__game.controller;
+      const s = c.state;
+      const [x0, z0] = world(visit[0].path[0]);
+      await window.__game.goto(`pos=${x0},${z0}&look=150,0&time=13`);
+      const key = (type, code, k) => window.dispatchEvent(new KeyboardEvent(type, { code, key: k, bubbles: true }));
+      const log = [], rooms = [];
+      const before = window.__interiors.stats().length;
+      const t0 = performance.now();
+      key('keydown', 'KeyW', 'w');
+      out: for (const leg of visit)
+        for (const p of leg.path) {
+          const [x, z] = world(p);
+          const start = performance.now();
+          while (Math.hypot(x - s.x, z - s.z) > 0.25) {
+            await new Promise(requestAnimationFrame);
+            c.setView(Math.atan2(x - s.x, -(z - s.z)), 0);
+            const room = window.__interiors.indoors.roomAt(s.x, s.y + 1, s.z)?.room.id ?? 'outside';
+            if (rooms.at(-1) !== room) rooms.push(room);
+            if (performance.now() - start > 25_000) { log.push(`${leg.name}: did not reach ${p}, at ${s.x.toFixed(2)}, ${s.y.toFixed(2)}, ${s.z.toFixed(2)}`); break out; }
+          }
+          if (Math.abs(s.y - p[2]) > 0.7) log.push(`${leg.name}: feet at ${s.y.toFixed(2)}, path at ${p[2]}`);
+        }
+      key('keyup', 'KeyW', 'w');
+      return { loadedBefore: before, seconds: Math.round((performance.now() - t0) / 1000), rooms, log };
+    }, visit);
+    console.log('walk:', JSON.stringify(r));
+    if (r.log.length) errors++;
+  }
   for (const [i, name] of o._.entries()) {
     const [at, hour = '13'] = name.split('@');
     const s = Date.now();

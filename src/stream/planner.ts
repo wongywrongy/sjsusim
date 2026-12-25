@@ -15,6 +15,10 @@
  * One rule orders everything: how much detail is missing, seen from here. A level is worth `gain / distance`, half of
  * that behind the player. The most valuable missing level is fetched first; when memory is full, the least valuable
  * one in memory goes, and only if it is worth less than what would replace it.
+ *
+ * What is on screen is never thrown away. So when a pool cannot hold all that the distances ask for, `allot` first
+ * hands out the memory, nearest first, and items that get less step down on screen before their detail is freed.
+ * Without that, whatever came first would keep the memory, and a building could stay plain right in front of the player.
  */
 
 export type Level = 0 | 1 | 2;
@@ -43,6 +47,8 @@ export interface Item {
   /** Level that suits the distance, and the level on screen (or fading in). */
   want: Level;
   shown: Level;
+  /** The best level this item has room for. `want` is never better. */
+  allowed: Level;
   /** Two levels are on screen at once, so neither may be dropped. */
   fading: boolean;
   /** Meters from the camera to the box: now, and at the nearest point of the way ahead. */
@@ -106,8 +112,15 @@ export function levelFor(distance: number, current: Level, near: number, mid: nu
 export type ItemInit = Pick<Item, 'id' | 'pool' | 'box' | 'near' | 'mid' | 'size' | 'gain' | 'reach' | 'keep'> & { state?: [LoadState, LoadState] };
 
 export function makeItem(init: ItemInit): Item {
-  return { state: ['idle', 'idle'], ...init, failures: [0, 0], want: 2, shown: 2, fading: false, distance: Infinity, ahead: Infinity, facing: 1 };
+  return { state: ['idle', 'idle'], ...init, failures: [0, 0], want: 2, shown: 2, allowed: 0, fading: false, distance: Infinity, ahead: Infinity, facing: 1 };
 }
+
+interface Asked extends Job {
+  value: number;
+}
+
+/** What is loaded keeps its memory until something is worth this much more, so two items never take turns. */
+const STAY = 1.25;
 
 const busy = (s: LoadState): boolean => s === 'fetching' || s === 'arriving';
 
@@ -170,7 +183,7 @@ export class Planner {
     const out: { job: Job; value: number }[] = [];
     for (const item of this.items) {
       if (item.pool !== pool || item.fading) continue;
-      for (const level of [0, 1] as const) if (item.state[level] === 'ready' && item.shown !== level) out.push({ job: { item, level }, value: this.value(item, level) });
+      for (const level of [0, 1] as const) if (item.state[level] === 'ready' && item.shown !== level) out.push({ job: { item, level }, value: level < item.allowed ? 0 : this.value(item, level) });
     }
     return out.sort((a, b) => a.value - b.value || (a.job.item.id < b.job.item.id ? 1 : -1));
   }
@@ -203,8 +216,55 @@ export class Planner {
     }
   }
 
+  /** Does the distance ask for this level, now or in a moment? */
+  private asks(item: Item, level: Fine): boolean {
+    const r = level === 0 ? item.near : item.mid;
+    if (r <= 0 || item.state[level] === 'absent' || item.failures[level] >= 2) return false;
+    return item.want <= level || Math.min(item.distance, item.ahead) <= r + (item.keep === undefined ? 10 : 0);
+  }
+
+  /**
+   * Hand out each pool's memory: what the player stands in front of gets full detail before anything else, then light
+   * versions get up to half of the pool, nearest first, then whatever is worth most. Looking around changes nothing
+   * here, only walking does.
+   */
+  private allot(): void {
+    for (const [pool, ceiling] of Object.entries(this.ceilings)) {
+      const items = this.items.filter((it) => it.pool === pool);
+      const asked: Asked[] = [];
+      let all = 0;
+      for (const item of items) {
+        item.allowed = 0;
+        for (const level of [0, 1] as const) {
+          if (!this.asks(item, level)) continue;
+          all += item.size[level];
+          const here = item.state[level] !== 'idle';
+          asked.push({ item, level, value: (this.value(item, level) / item.facing) * (here ? STAY : 1) });
+        }
+      }
+      if (all <= ceiling) continue;
+      asked.sort((a, b) => b.value - a.value || b.level - a.level || (a.item.id < b.item.id ? -1 : 1));
+      for (const { item } of asked) item.allowed = 2;
+      let left = ceiling;
+      const given = new Set<Asked>();
+      const give = (a: Asked, floor: number): void => {
+        const size = a.item.size[a.level];
+        if (given.has(a) || left - size < floor) return;
+        left -= size;
+        given.add(a);
+        a.item.allowed = Math.min(a.item.allowed, a.level) as Level;
+      };
+      const front = asked.find((a) => a.level === 0);
+      if (front) give(front, 0);
+      for (const a of asked) if (a.level === 1) give(a, a.item === front?.item ? 0 : Math.min(left, ceiling / 2));
+      for (const a of asked) give(a, 0);
+      for (const item of items) item.want = Math.max(item.want, item.allowed) as Level;
+    }
+  }
+
   update(view: View): Actions {
     this.measure(view);
+    this.allot();
     const { ceilings, o: { downloads } } = this;
     const out: Actions = { fetch: [], cancel: [], drop: [] };
 
@@ -231,7 +291,7 @@ export class Planner {
             item.state[level] = 'idle';
           }
         } else if (state === 'idle' && item.failures[level] < 2 && r > 0 && near <= r + (item.keep === undefined ? 10 : 0)) {
-          if (this.only && !this.only(item, level)) continue;
+          if (level < item.allowed || (this.only && !this.only(item, level))) continue;
           wanted.push({ job: { item, level }, value: this.value(item, level) });
         }
       }
@@ -259,7 +319,9 @@ export class Planner {
       const { item, level } = job;
       const ceiling = ceilings[item.pool] ?? Infinity;
       let have = (used[item.pool] ??= this.used(item.pool));
-      if (have + item.size[level] > ceiling) {
+      // An item that has to step down needs its light version first; that frees more than it takes.
+      const stepDown = level === 1 && item.shown === 0 && item.allowed === 1;
+      if (have + item.size[level] > ceiling && !stepDown) {
         let free = ceiling - have;
         const chosen: Job[] = [];
         for (const v of this.spare(item.pool)) {

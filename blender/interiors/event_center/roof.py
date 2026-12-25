@@ -120,6 +120,11 @@ def build(B):
             if u > F.S_U0 or v == F.AXIS:
                 B.zone("bowl_w" if u < F.CUT else "bowl_e")
                 B.light("globe", (u, v, h), 24000, 4600)
+    for zone, us in (("bowl_w", (-17.0,)), ("conc_%sw", (-8.0, 8.0)), ("conc_%se", (26.0, 42.0, 54.0))):
+        for v, n in ((-8.5, "s"), (N(-8.5), "n")) if zone == "bowl_w" else ((-30.2, "s"), (N(-30.2), "n")):
+            B.zone(zone % n if "%" in zone else zone)
+            for u in us:
+                B.light("globe", (u, v, 13.0 if zone == "bowl_w" else 9.2), 22000 if zone == "bowl_w" else 4000, 4600 if zone == "bowl_w" else 3700)
     # hangings without lettering
     B.zone("bowl_e")
     for i in range(5):

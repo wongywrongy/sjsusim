@@ -90,7 +90,7 @@ def rows(H, st, s0, s1):
         if s0 is None:
             to = (0, -1, 0) if st.west else (-1, 0, 0)
             for (sa, xa), (sb, xb) in zip(left, left[1:]):
-                if abs(xa - xb) > 1e-3 and k < 9:
+                if abs(xa - xb) > 1e-3 and k < 7:        # further up the parapet closes the side
                     turn(m, [st.at(sa, xa, max(F.COURT, z - 0.62)), st.at(sb, xb, max(F.COURT, z - 0.62)), st.at(sb, xb, z), st.at(sa, xa, z)], to, front)
 
 
@@ -111,6 +111,8 @@ def aisle(H, st, a0, a1, first):
             col = NOSE if k > F.PULL_OUT - 1 else ("powder", "#9a8f63")
             turn(m, [st.at(a0, y - 0.004, h + 0.004), st.at(a1, y - 0.004, h + 0.004), st.at(a1, y + 0.05, h + 0.004), st.at(a0, y + 0.05, h + 0.004)], (0, 0, 1), col)
             turn(m, [st.at(a0, y - 0.004, h - 0.035), st.at(a1, y - 0.004, h - 0.035), st.at(a1, y - 0.004, h + 0.004), st.at(a0, y - 0.004, h + 0.004)], st.face, col)
+    x, z = F.ROWS * p, F.COURT + F.RISE * F.ROWS + 0.155                      # the last step up to the doorway
+    turn(m, [st.at(a0, x, z), st.at(a1, x, z), st.at(a1, x, F.UP), st.at(a0, x, F.UP)], st.face, STEP_D)
     # black loops at the side of the aisle: at its head and lower down
     for k in (18.1, 14.1, 10.1):
         x0, x1 = k * p, (k + 1.35) * p
@@ -252,9 +254,10 @@ def corner(H):
     turn(m, [(*a, 14.6), (*p, 14.6), (*p, F.DECK), (*a, F.DECK)], (0, 1, 0), CREAM)
     turn(m, [(*b, 14.6), (*q, 14.6), (*q, F.DECK), (*b, F.DECK)], (1, 0, 0), CREAM)
     # end walls of the two stands
-    turn(m, [(F.W_BACK, F.W_V, F.COURT), (*a, F.COURT), (*a, F.DECK), (F.W_BACK, F.W_V, F.DECK)], (0, 1, 0), CREAM)
+    lo = F.HALL_TOP                                         # below it are the hall and, in the north, the passage into it
+    turn(m, [(F.W_BACK, F.W_V, lo), (*a, lo), (*a, F.DECK), (F.W_BACK, F.W_V, F.DECK)], (0, 1, 0), CREAM)
     turn(m, [(F.S_U0, F.S_BACK, F.COURT), (*b, F.COURT), (*b, F.DECK), (F.S_U0, F.SLOPE[1][0], F.DECK), (F.S_U0, F.S_BACK, F.slope_h(F.S_BACK))], (1, 0, 0), CREAM)
-    H.stop((F.W_BACK, F.W_V), a, F.COURT - 0.3, F.DECK)
+    H.stop((F.W_BACK, F.W_V), a, lo, F.DECK)
     H.stop((F.S_U0, F.S_BACK), b, F.COURT - 0.3, F.DECK)
     H.stop(a, L(0.8)[0], 4.5, F.DECK)
     H.stop(b, L(0.8)[1], 4.5, F.DECK)
@@ -283,7 +286,7 @@ def entrance(H):
     ring = [(F.HEAD2[1][0], v7), F.HEAD2[1], F.HEAD2[0], F.lerp(*b, 0.35), (F.on_line(*b, v=v7), v7)]
     m.flat(ring, F.LANDING, STEP)
     H.walk("@.landing.s", ring, F.LANDING)
-    H.room("@.way", "corridor", [a[0], a[1], b[1], b[0]], F.COURT, 12.0, name="Corner entrance", level="ground", zone="bowl_w")
+    H.room("@.way", "corridor", [a[0], a[1], b[1], b[0]], F.COURT, F.DECK - 0.1, name="Corner entrance", level="ground", zone="bowl_w")
 
 
 # ----------------------------------------------------------------------------------------------- walls round the bowl
@@ -291,7 +294,7 @@ def doorway_wall(H, st, s0, s1, top):
     """The solid parts of the wall behind the last row, as seen from the seats: white fields, doorways at the aisles, section numbers."""
     m = H.m
     x = F.ROWS * st.pitch
-    gaps = [(a, b) for a, b, _ in aisles(st) if a > s0 - 0.01 and b < s1 + 0.01]
+    gaps = sorted((a, b) for a, b, _ in aisles(st) if a > s0 - 0.01 and b < s1 + 0.01)
     cuts = [s0] + [q for g in gaps for q in g] + [s1]
     P = lambda s, z, o=0.0: st.at(s, x - o, z)
     for i in range(len(cuts) - 1):
@@ -308,6 +311,12 @@ def doorway_wall(H, st, s0, s1, top):
             w = (b - a) / n
             for j in range(n):
                 turn(m, [P(a + w * j + 0.35, F.UP + 0.75, 0.02), P(a + w * (j + 1) - 0.35, F.UP + 0.75, 0.02), P(a + w * (j + 1) - 0.35, F.UP + 2.45, 0.02), P(a + w * j + 0.35, F.UP + 2.45, 0.02)], st.face, PANEL)
+
+
+def edge_riser(H, s0, s1):
+    """The edge of the concourse floor behind the last row, where no wall stands on it."""
+    x = F.ROWS * SOUTH.pitch
+    turn(H.m, [SOUTH.at(s0, x, F.UP - 0.31), SOUTH.at(s1, x, F.UP - 0.31), SOUTH.at(s1, x, F.UP), SOUTH.at(s0, x, F.UP)], SOUTH.face, STEP_D)
 
 
 def number(H, a, b, z, no, size=0.6):
@@ -371,7 +380,9 @@ def piers(H, zone):
 def floor(H, zone):
     m = H.m
     if zone == "bowl_w":
-        m.flat([(-14, -18.2), (2.0, -18.2), (2.0, F.S_FRONT - 0.5), (CUT, F.S_FRONT - 0.5), (CUT, F.AXIS), (-6.2, F.AXIS), (-6.2, -4), (-14, -4)], F.COURT, FLOOR)
+        lo = F.S_FRONT - 0.5
+        m.flat([(-6.2, F.on_line(*F.WALL_A, u=-6.2)), F.WALL_A[1], F.WALL_B[1], (F.on_line(*F.WALL_B, v=lo), lo), (CUT, lo), (CUT, F.AXIS), (-6.2, F.AXIS)], F.COURT, FLOOR)
+        m.flat([F.WALL_A[0], F.WALL_B[0], F.WALL_B[1], F.WALL_A[1]], F.COURT, BROWN)       # the hall's polished floor runs out to the arena
     else:
         m.flat(rect(CUT, F.S_FRONT - 0.5, F.S_U1, F.AXIS), F.COURT, FLOOR)
         m.flat(rect(47.6, -14.2, F.S_U1, F.S_FRONT - 0.5), F.COURT, FLOOR)
@@ -482,8 +493,10 @@ def build(H):
         if u < CUT:
             pylon(H, no, u)
     piers(H, "bowl_w")
+    edge_riser(H, F.OPEN[0], CUT)
     # east half
     H.zone("bowl_e")
+    edge_riser(H, CUT, F.OPEN[1])
     rows(H, st, CUT, F.S_U1)
     for a, b, k in aisles(st):
         if b > CUT:

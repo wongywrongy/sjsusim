@@ -72,8 +72,7 @@ async function load() {
     const t = (window.__load = { walk: 0, settled: 0, tasks: [] });
     new PerformanceObserver((l) => t.tasks.push(...l.getEntries().map((e) => [Math.round(e.startTime), Math.round(e.duration)]))).observe({ type: 'longtask', buffered: true });
     const look = () => {
-      const screen = document.getElementById('loading');
-      if (!t.walk && window.__game && screen && (screen.hidden || screen.style.opacity === '0')) t.walk = performance.now();
+      if (!t.walk) t.walk = window.__stats?.start?.walkableMs ?? 0; // since the page began to load, as performance.now()
       if (!t.settled && window.__ready) t.settled = performance.now();
       if (!t.settled) requestAnimationFrame(look);
     };

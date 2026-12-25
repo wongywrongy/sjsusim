@@ -539,9 +539,10 @@ class Job:
         if self.kind == "gpu":
             env["SJSU_GPU_NAME"] = gpu()[0]
             env["SJSU_GPU_LOCKED"] = "1"                      # what blender/lib/gpu.py looks for
+        threads = max(4, min(len(cpus), 2 * len(cpus) // max(1, len(running()))))   # running() counts this job too
         # The kernel kills Blender if this process dies. nice, and only the cores that are ours to use.
         cmd = ["setpriv", "--pdeathsig", "KILL", "nice", "-n", "15", "taskset", "-c", ",".join(map(str, cpus)),
-               base + "/blender/5.3.1/blender", "--threads", str(min(8, len(cpus)))] + [os.path.abspath(self.dir + "/prelude.py") if a == "@prelude" else a for a in args]
+               base + "/blender/5.3.1/blender", "--threads", str(threads)] + [os.path.abspath(self.dir + "/prelude.py") if a == "@prelude" else a for a in args]
         t0 = time.time()
         self.proc = p = subprocess.Popen(cmd, cwd=self.tree, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, start_new_session=True)

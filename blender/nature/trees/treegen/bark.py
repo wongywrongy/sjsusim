@@ -24,7 +24,7 @@ BARK = {
     "redwood": ("metasequoia_bark", (118, 82, 62), 0.9, 0.85),
     "cypress": ("chinese_cedar_bark", (104, 86, 70), 0.9, 0.8),
     "pine": ("knotted_pine_bark", (106, 98, 88), 0.9, 0.6),
-    "palm": ("palm_tree_bark", (136, 122, 104), 0.9, 0.8),
+    "palm": ("palm_tree_bark", (128, 104, 82), 1.0, 0.9),
     "date": ("palm_bark", (108, 92, 74), 0.9, 0.8),
 }
 

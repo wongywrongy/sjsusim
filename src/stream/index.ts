@@ -11,13 +11,14 @@
  * full detail around the starting point.
  */
 import type { Object3D } from 'three';
-import type { BuildingEntry, GameContext, GameSystem } from '../../shared/types';
+import type { BuildingEntry, DoorLink, GameContext, GameSystem, XZ } from '../../shared/types';
 import { type AppContext, PLACEHOLDER } from '../app/context';
 import { placementsFrom } from '../app/placements';
 import { FacadeMaterials } from '../facade/materials';
 import { Bank, type FamilyMaterials } from './bank';
 import type { Cargo } from './cargo';
 import { Compiler } from './compile';
+import { CONVERTED_INDEX, Converted } from './converted';
 import type { DecodeRequest } from './decode.worker';
 import { Fader } from './fade';
 import { FORMAT_VERSION, type GpuTile, decodeTile, openFile } from './format';
@@ -30,6 +31,7 @@ import { reconcile } from './reconcile';
 import { SETTINGS, type StreamSettings } from './settings';
 import { type FileInfo, type RegionInfo, type TileIndex, checkIndex, checkRegion, regionIdOf, regionOrigin } from './tile-index';
 import { watchGlass } from './shadow';
+import { siteOf } from './site';
 import { REGION_POOL, type RegionItem, TILE_POOL, type TileItem, TileLayer } from './tiles';
 import { WorkerClient } from './workers';
 import { type ZoneFiles, watchZones } from './zones';
@@ -112,6 +114,7 @@ declare global {
   }
 }
 
+const DOORS = 'data/nav/doors.json';
 const TILES = 'data/tiles/';
 /** The player waits this long for the surroundings at most; after that they stream in while walking. */
 const PATIENCE_MS = 20_000;
@@ -134,6 +137,7 @@ class StreamSystem implements GameSystem {
   private source!: FamilyMaterials;
   private bank!: Bank;
   private compiler!: Compiler;
+  private converted!: Converted;
   private fader!: Fader;
   private tiles!: TileLayer;
   private objects!: ObjectLayer;
@@ -166,7 +170,8 @@ class StreamSystem implements GameSystem {
   private plannedAt = 0;
   private plannedX = Infinity;
   private plannedZ = Infinity;
-  private planned = 0;
+  /** Rounds of the planner in a row with nothing to do. One is not enough: a model that steps down makes room for the next round. */
+  private quiet = 0;
   private hours = Number.NaN;
   private release: (() => void) | null = null;
   private statsAt = 0;
@@ -207,7 +212,8 @@ class StreamSystem implements GameSystem {
     const textures = (this.source.load?.() ?? Promise.resolve()).catch((e: unknown) => console.warn('[stream] facade textures:', e));
     const programs = this.bank.prepare(['paint', 'glass', 'void']);
 
-    const index = await this.loadIndex();
+    const [index, converted] = await Promise.all([this.loadIndex(), app.assets.has(CONVERTED_INDEX) ? app.assets.json<unknown>(CONVERTED_INDEX).catch(() => null) : null]);
+    this.converted = new Converted(converted, app.assets);
     const entries = new Map<string, BuildingEntry[]>();
     for (const e of manifest.buildings) {
       const id = regionIdOf(e.anchor[0], e.anchor[2]);
@@ -221,7 +227,7 @@ class StreamSystem implements GameSystem {
     }
     if (this.options.models !== false) {
       if (modelsElsewhere) console.warn("[stream] the 'models' system is running too, so it keeps the hand-made models. Remove it from systems.ts to stream them.");
-      else for (const p of placementsFrom(manifest, app.world.props, app.groundAt)) this.objects.addModel(p, (path) => app.assets.size(path));
+      else for (const p of placementsFrom(manifest, app.world.props, app.groundAt)) this.objects.addModel(p, (path) => this.converted.gpuBytes(path));
     }
     this.planner = new Planner([...this.tiles.regions, ...this.objects.items], {
       downloads: this.s.downloads,
@@ -350,7 +356,7 @@ class StreamSystem implements GameSystem {
       buffer: (path) => this.download(path, signal),
       json: async <T>(path: string) => JSON.parse(new TextDecoder().decode(await this.download(path, signal))) as T,
       glb: async (path): Promise<Object3D> => {
-        const [bytes, { parseGLB }] = await Promise.all([this.download(path, signal), import('../app/gltf')]);
+        const [bytes, { parseGLB }] = await Promise.all([this.download(this.converted.pick(path), signal), import('../app/gltf')]);
         const url = this.app.assets.url(path);
         return parseGLB(bytes, this.app.renderer, url.slice(0, url.lastIndexOf('/') + 1));
       },
@@ -367,7 +373,7 @@ class StreamSystem implements GameSystem {
         item.state[level] = 'arriving';
         data = await this.decoder.call({ file, drop: [...(region.diff?.drop ?? [])] });
       } else {
-        data = await this.maker.call({ entries: source.made.map(({ entry, front }) => ({ entry, front, tile: 0 })), lod: level, origin: item.origin });
+        data = await this.make(source.made.map((m) => ({ ...m, tile: 0 })), level, item.origin);
         signal.throwIfAborted();
         item.state[level] = 'arriving';
       }
@@ -380,6 +386,20 @@ class StreamSystem implements GameSystem {
     signal.throwIfAborted();
     item.state[level] = 'arriving';
     return this.objects.cargo(object, level, await this.objects.prepare(object, level, root));
+  }
+
+  private doors: Promise<ReadonlyMap<string, readonly DoorLink[]>> | null = null;
+
+  /** Build in the browser what the tile files don't have, with its real doors and on its real ground. */
+  private async make(list: { entry: BuildingEntry; front: XZ | null; tile: number }[], lod: 0 | 1 | 2, origin: [number, number, number]): Promise<GpuTile> {
+    const { assets, groundAt } = this.app;
+    this.doors ??= (async () => {
+      if (!assets.has(DOORS)) return new Map();
+      const [file, { doorsByBuilding }] = await Promise.all([assets.json<unknown>(DOORS), import('../facade/core/doors')]);
+      return doorsByBuilding(file);
+    })().catch(() => new Map());
+    const doors = await this.doors;
+    return this.maker.call({ entries: list.map(({ entry, front, tile }) => ({ entry, tile, site: siteOf(entry, front, doors, groundAt) })), lod, origin });
   }
 
   /** The region's buildings at the far level, and its tiles for the planner. */
@@ -402,8 +422,8 @@ class StreamSystem implements GameSystem {
     if (far) parts.push(far.then((file) => this.decoder.call({ file, drop: [...diff.drop] })).then((tile) => ({ tile, items: tiles })));
     const made = tiles.filter((t) => 'made' in t.source);
     if (made.length > 0) {
-      const entries = made.flatMap((t, tile) => ('made' in t.source ? t.source.made.map(({ entry, front }) => ({ entry, front, tile })) : []));
-      parts.push(this.maker.call({ entries, lod: 2, origin: regionOrigin(region.id) }).then((tile) => ({ tile, items: made })));
+      const entries = made.flatMap((t, tile) => ('made' in t.source ? t.source.made.map((m) => ({ ...m, tile })) : []));
+      parts.push(this.make(entries, 2, regionOrigin(region.id)).then((tile) => ({ tile, items: made })));
     }
     const all = await Promise.all(parts);
     signal.throwIfAborted();
@@ -500,7 +520,7 @@ class StreamSystem implements GameSystem {
       this.stats.cancelled++;
     }
     for (const { item, level } of jobs) this.start(item, level);
-    this.planned = jobs.length;
+    this.quiet = jobs.length + cancel.length + drop.length > 0 ? 0 : this.quiet + 1;
   }
 
   /** Where the camera is, where it looks and how fast it moves. */
@@ -535,6 +555,7 @@ class StreamSystem implements GameSystem {
     const uploaded = this.unload(t0);
 
     const moved = Math.hypot(this.view.x - this.plannedX, this.view.z - this.plannedZ);
+    if (moved > 20) this.quiet = 0;
     if (moved > 2 || t0 - this.plannedAt > 80) {
       this.plannedAt = t0;
       this.plannedX = this.view.x;
@@ -544,7 +565,8 @@ class StreamSystem implements GameSystem {
     const changing = this.switchLevels(false);
 
     // Screenshots and window.__ready wait while anything is on its way.
-    const busy = changing > 0 || this.planned > 0 || this.aborts.size > 0 || this.arrivals.length > 0;
+    if (changing > 0 || this.aborts.size > 0 || this.arrivals.length > 0) this.quiet = 0;
+    const busy = this.quiet < 2;
     if (busy && !this.release) void this.app.track(new Promise<void>((resolve) => (this.release = resolve)));
     if (!busy && this.release) {
       this.release();
@@ -672,7 +694,7 @@ class StreamSystem implements GameSystem {
         m.meshes += made.parts.length;
         m.triangles += made.triangles;
         if (it.zone) zoneBytes += made.geometryBytes + made.textureBytes;
-        else m.bytes += this.app.assets.size(it.paths[l]!);
+        else m.bytes += this.app.assets.size(this.converted.pick(it.paths[l]!));
       }
       if (it.zone) {
         m.zones++;

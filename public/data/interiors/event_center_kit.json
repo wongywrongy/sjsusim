@@ -2,7 +2,7 @@
  "version": 1,
  "model": "models/interiors/event_center_kit.glb",
  "items": {
-  "ec_seat": {"size": [0.45, 0.51, 0.87], "lod": 7, "spots": [{"kind": "seat", "p": [0.24, 0], "yawDeg": 0, "seat": 0.44}]},
+  "ec_seat": {"size": [0.45, 0.51, 0.87], "lod": 9, "spots": [{"kind": "seat", "p": [0.24, 0], "yawDeg": 0, "seat": 0.44}]},
   "ec_bay": {"size": [0.6, 0.6, 0.72], "lights": [{"kind": "down", "p": [0, 0, -0.78], "lm": 34000, "k": 4600}]},
   "ec_bay_s": {"size": [0.48, 0.48, 0.72], "lights": [{"kind": "down", "p": [0, 0, -0.78], "lm": 28000, "k": 4600}]},
   "ec_flood": {"size": [0.5, 0.54, 0.6]},

@@ -25,7 +25,9 @@ const SETS = {
   },
 };
 const [set = 'paint', query = ''] = process.argv.slice(2);
-const views = SETS[set] ?? Object.fromEntries([[set.replace(/\W+/g, '_'), set]]);
+// one set, several (paint+furniture), or the view parameters of a single picture
+const named = set.split('+').every((n) => SETS[n]);
+const views = named ? Object.assign({}, ...set.split('+').map((n) => Object.fromEntries(Object.entries(SETS[n]).map(([k, v]) => [`${n}_${k}`, v])))) : { [set.replace(/\W+/g, '_')]: set };
 mkdirSync('.tmp/streets', { recursive: true });
 const { browser } = await launchChrome();
 let failed = 0;
@@ -42,7 +44,7 @@ try {
   for (const [name, v] of Object.entries(views)) {
     await page.evaluate((q) => window.__game.goto(q), v);
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `.tmp/streets/${process.env.TAG ? `${process.env.TAG}_` : ''}${set in SETS ? `${set}_` : ''}${name}.png` });
+    await page.screenshot({ path: `.tmp/streets/${process.env.TAG ? `${process.env.TAG}_` : ''}${name}.png` });
     // what the streets cost here: the same frame with and without them
     const s = await page.evaluate(async () => {
       const frames = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });

@@ -1,0 +1,1363 @@
+{
+ "dir": "models/landmarks/campus_props/",
+ "format": 1,
+ "from": "blender/landmarks/campus_props (furniture_placements.json, furniture.json, model bounds)",
+ "items": [
+  {
+   "bearing": 0,
+   "id": "arch_globe_1",
+   "kind": "globe_lamp",
+   "x": 151.66,
+   "z": -59.33
+  },
+  {
+   "bearing": 0,
+   "id": "arch_globe_2",
+   "kind": "globe_lamp",
+   "x": 157.32,
+   "z": -49.9
+  },
+  {
+   "bearing": 59,
+   "id": "arch_plaza_1",
+   "kind": "plaza_lamp",
+   "x": 161.15,
+   "z": -47.42
+  },
+  {
+   "bearing": 59,
+   "id": "arch_plaza_2",
+   "kind": "plaza_lamp",
+   "x": 151.36,
+   "z": -63.7
+  },
+  {
+   "bearing": 59,
+   "id": "arch_plaza_3",
+   "kind": "plaza_lamp",
+   "x": 162.08,
+   "z": -70.14
+  },
+  {
+   "bearing": 59,
+   "id": "arch_plaza_4",
+   "kind": "plaza_lamp",
+   "x": 171.86,
+   "z": -53.85
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_east_n_01",
+   "kind": "mall_lamp_blue",
+   "x": 406.67,
+   "z": -41.59
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_east_n_02",
+   "kind": "mall_lamp",
+   "x": 423.81,
+   "z": -51.89
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_east_n_03",
+   "kind": "mall_lamp_blue",
+   "x": 440.95,
+   "z": -62.19
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_east_s_01",
+   "kind": "mall_lamp",
+   "x": 427.79,
+   "z": -21.97
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_east_s_04",
+   "kind": "mall_lamp_blue",
+   "x": 483.08,
+   "z": -55.19
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_east_s_05",
+   "kind": "mall_lamp",
+   "x": 498.08,
+   "z": -64.2
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_01",
+   "kind": "mall_lamp_blue",
+   "x": 244.77,
+   "z": 73.42
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_02",
+   "kind": "mall_lamp",
+   "x": 261.92,
+   "z": 63.12
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_03",
+   "kind": "mall_lamp_blue",
+   "x": 279.06,
+   "z": 52.82
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_04",
+   "kind": "mall_lamp",
+   "x": 296.21,
+   "z": 42.52
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_05",
+   "kind": "mall_lamp_blue",
+   "x": 313.35,
+   "z": 32.22
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_06",
+   "kind": "mall_lamp",
+   "x": 330.49,
+   "z": 21.91
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_07",
+   "kind": "mall_lamp_blue",
+   "x": 347.64,
+   "z": 11.61
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_08",
+   "kind": "mall_lamp",
+   "x": 364.78,
+   "z": 1.31
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_09",
+   "kind": "mall_lamp_blue",
+   "x": 381.92,
+   "z": -8.99
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_event_center_n_10",
+   "kind": "mall_lamp",
+   "x": 399.49,
+   "z": -19.55
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_01",
+   "kind": "mall_lamp_blue",
+   "x": -37.41,
+   "z": 228.97
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_02",
+   "kind": "mall_lamp",
+   "x": -20.27,
+   "z": 218.67
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_03",
+   "kind": "mall_lamp_blue",
+   "x": -3.13,
+   "z": 208.37
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_04",
+   "kind": "mall_lamp",
+   "x": 17.45,
+   "z": 196.01
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_05",
+   "kind": "mall_lamp_blue",
+   "x": 31.16,
+   "z": 187.77
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_06",
+   "kind": "mall_lamp",
+   "x": 47.02,
+   "z": 178.24
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_07",
+   "kind": "mall_lamp_blue",
+   "x": 65.45,
+   "z": 167.17
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_08",
+   "kind": "mall_lamp",
+   "x": 81.73,
+   "z": 157.38
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_10",
+   "kind": "mall_lamp_blue",
+   "x": 116.45,
+   "z": 136.52
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_11",
+   "kind": "mall_lamp",
+   "x": 134.02,
+   "z": 125.97
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_13",
+   "kind": "mall_lamp_blue",
+   "x": 168.31,
+   "z": 105.37
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_14",
+   "kind": "mall_lamp",
+   "x": 185.45,
+   "z": 95.06
+  },
+  {
+   "bearing": 329,
+   "id": "carlos_west_n_15",
+   "kind": "mall_lamp_blue",
+   "x": 203.45,
+   "z": 84.25
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_02",
+   "kind": "mall_lamp",
+   "x": -5.78,
+   "z": 223.38
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_03",
+   "kind": "mall_lamp_blue",
+   "x": 11.37,
+   "z": 213.08
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_04",
+   "kind": "mall_lamp",
+   "x": 28.51,
+   "z": 202.78
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_05",
+   "kind": "mall_lamp_blue",
+   "x": 45.65,
+   "z": 192.48
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_06",
+   "kind": "mall_lamp",
+   "x": 65.37,
+   "z": 180.63
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_07",
+   "kind": "mall_lamp_blue",
+   "x": 79.08,
+   "z": 172.39
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_08",
+   "kind": "mall_lamp",
+   "x": 97.08,
+   "z": 161.58
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_09",
+   "kind": "mall_lamp_blue",
+   "x": 114.23,
+   "z": 151.28
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_10",
+   "kind": "mall_lamp",
+   "x": 131.37,
+   "z": 140.97
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_11",
+   "kind": "mall_lamp_blue",
+   "x": 148.51,
+   "z": 130.67
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_12",
+   "kind": "mall_lamp",
+   "x": 168.23,
+   "z": 118.83
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_13",
+   "kind": "mall_lamp_blue",
+   "x": 183.66,
+   "z": 109.56
+  },
+  {
+   "bearing": 149,
+   "id": "carlos_west_s_15",
+   "kind": "mall_lamp",
+   "x": 217.09,
+   "z": 89.47
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_01",
+   "kind": "mall_lamp",
+   "x": 63.32,
+   "z": -207.21
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_02",
+   "kind": "mall_lamp_blue",
+   "x": 73.62,
+   "z": -190.07
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_03",
+   "kind": "mall_lamp",
+   "x": 83.92,
+   "z": -172.92
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_04",
+   "kind": "mall_lamp_blue",
+   "x": 94.23,
+   "z": -155.78
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_05",
+   "kind": "mall_lamp",
+   "x": 104.53,
+   "z": -138.64
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_06",
+   "kind": "mall_lamp_blue",
+   "x": 114.83,
+   "z": -121.49
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_07",
+   "kind": "mall_lamp",
+   "x": 125.13,
+   "z": -104.35
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_08",
+   "kind": "mall_lamp_blue",
+   "x": 135.43,
+   "z": -87.21
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_09",
+   "kind": "mall_lamp",
+   "x": 145.73,
+   "z": -70.06
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_11",
+   "kind": "mall_lamp_blue",
+   "x": 166.33,
+   "z": -35.78
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_12",
+   "kind": "mall_lamp",
+   "x": 176.63,
+   "z": -18.63
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_13",
+   "kind": "mall_lamp_blue",
+   "x": 187.19,
+   "z": -1.06
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_14",
+   "kind": "mall_lamp",
+   "x": 197.23,
+   "z": 15.65
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_15",
+   "kind": "mall_lamp_blue",
+   "x": 207.53,
+   "z": 32.8
+  },
+  {
+   "bearing": 239,
+   "id": "chavez_e_16",
+   "kind": "mall_lamp",
+   "x": 217.83,
+   "z": 49.94
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_03",
+   "kind": "mall_lamp",
+   "x": 75.02,
+   "z": -154.74
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_06",
+   "kind": "mall_lamp_blue",
+   "x": 105.41,
+   "z": -104.17
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_07",
+   "kind": "mall_lamp",
+   "x": 115.71,
+   "z": -87.02
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_08",
+   "kind": "mall_lamp_blue",
+   "x": 126.52,
+   "z": -69.02
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_09",
+   "kind": "mall_lamp",
+   "x": 136.31,
+   "z": -52.74
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_10",
+   "kind": "mall_lamp_blue",
+   "x": 145.84,
+   "z": -36.88
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_11",
+   "kind": "mall_lamp",
+   "x": 156.91,
+   "z": -18.45
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_12",
+   "kind": "mall_lamp_blue",
+   "x": 167.21,
+   "z": -1.31
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_13",
+   "kind": "mall_lamp",
+   "x": 177.51,
+   "z": 15.84
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_14",
+   "kind": "mall_lamp_blue",
+   "x": 187.81,
+   "z": 32.98
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_15",
+   "kind": "mall_lamp",
+   "x": 198.11,
+   "z": 50.12
+  },
+  {
+   "bearing": 59,
+   "id": "chavez_w_16",
+   "kind": "mall_lamp_blue",
+   "x": 208.41,
+   "z": 67.27
+  },
+  {
+   "bearing": 0,
+   "id": "library_plaza_globe_1",
+   "kind": "globe_lamp",
+   "x": -107.5,
+   "z": -10
+  },
+  {
+   "bearing": 0,
+   "id": "library_plaza_globe_2",
+   "kind": "globe_lamp",
+   "x": -98.5,
+   "z": -10
+  },
+  {
+   "bearing": 0,
+   "id": "library_plaza_globe_3",
+   "kind": "globe_lamp",
+   "x": -107.5,
+   "z": 4
+  },
+  {
+   "bearing": 0,
+   "id": "library_plaza_globe_4",
+   "kind": "globe_lamp",
+   "x": -98.5,
+   "z": 4
+  },
+  {
+   "bearing": 239.3,
+   "id": "n12572107134",
+   "kind": "precast_bin",
+   "x": 355.08,
+   "z": -206.71
+  },
+  {
+   "bearing": 239.3,
+   "id": "n12572107134_blue",
+   "kind": "recycling_bin",
+   "x": 355.46,
+   "z": -206.07
+  },
+  {
+   "bearing": 329.1,
+   "id": "n13350836562",
+   "kind": "precast_bin",
+   "x": 18.52,
+   "z": 17.62
+  },
+  {
+   "bearing": 329.1,
+   "id": "n13350836562_blue",
+   "kind": "recycling_bin",
+   "x": 17.88,
+   "z": 18.01
+  },
+  {
+   "bearing": 149.4,
+   "id": "n13350861131",
+   "kind": "precast_bin",
+   "x": 68.72,
+   "z": 41.6
+  },
+  {
+   "bearing": 149.4,
+   "id": "n13350861131_blue",
+   "kind": "recycling_bin",
+   "x": 69.37,
+   "z": 41.22
+  },
+  {
+   "bearing": 330.2,
+   "id": "n13350866621",
+   "kind": "precast_bin",
+   "x": 1.13,
+   "z": 86.18
+  },
+  {
+   "bearing": 330.2,
+   "id": "n13350866621_blue",
+   "kind": "recycling_bin",
+   "x": 1.78,
+   "z": 85.81
+  },
+  {
+   "bearing": 330.7,
+   "id": "n13350866622",
+   "kind": "precast_bin",
+   "x": -89.62,
+   "z": 148.51
+  },
+  {
+   "bearing": 330.7,
+   "id": "n13350866622_blue",
+   "kind": "recycling_bin",
+   "x": -88.97,
+   "z": 148.14
+  },
+  {
+   "bearing": 42.3,
+   "id": "n13350868406",
+   "kind": "precast_bin",
+   "x": 75.73,
+   "z": 48.12
+  },
+  {
+   "bearing": 42.3,
+   "id": "n13350868406_blue",
+   "kind": "recycling_bin",
+   "x": 76.28,
+   "z": 48.62
+  },
+  {
+   "bearing": 150.6,
+   "id": "n13350877110",
+   "kind": "precast_bin",
+   "x": 159.49,
+   "z": -0.19
+  },
+  {
+   "bearing": 150.6,
+   "id": "n13350877110_blue",
+   "kind": "recycling_bin",
+   "x": 158.84,
+   "z": 0.18
+  },
+  {
+   "bearing": 57.3,
+   "id": "n13350877982",
+   "kind": "precast_bin",
+   "x": -19.92,
+   "z": 63.59
+  },
+  {
+   "bearing": 57.3,
+   "id": "n13350877982_blue",
+   "kind": "recycling_bin",
+   "x": -19.52,
+   "z": 64.22
+  },
+  {
+   "bearing": 321.4,
+   "id": "n13350878301",
+   "kind": "precast_bin",
+   "x": -21.44,
+   "z": 102.48
+  },
+  {
+   "bearing": 321.4,
+   "id": "n13350878301_blue",
+   "kind": "recycling_bin",
+   "x": -20.85,
+   "z": 102.01
+  },
+  {
+   "bearing": 59,
+   "id": "n13395738126",
+   "kind": "precast_bin",
+   "x": 5.34,
+   "z": -98.51
+  },
+  {
+   "bearing": 59,
+   "id": "n13395738126_blue",
+   "kind": "recycling_bin",
+   "x": 5.73,
+   "z": -97.87
+  },
+  {
+   "bearing": 0,
+   "id": "paseo_fountain_globe_1",
+   "kind": "globe_lamp",
+   "x": 221.52,
+   "z": 66.21
+  },
+  {
+   "bearing": 0,
+   "id": "paseo_fountain_globe_2",
+   "kind": "globe_lamp",
+   "x": 213.26,
+   "z": 70.59
+  },
+  {
+   "bearing": 0,
+   "id": "paseo_fountain_globe_3",
+   "kind": "globe_lamp",
+   "x": 218.07,
+   "z": 78.59
+  },
+  {
+   "bearing": 0,
+   "id": "paseo_fountain_globe_4",
+   "kind": "globe_lamp",
+   "x": 226.07,
+   "z": 73.78
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_1",
+   "kind": "emergency_phone",
+   "x": -11.18,
+   "z": 214.38
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_2",
+   "kind": "emergency_phone",
+   "x": 73.68,
+   "z": 163.39
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_3",
+   "kind": "emergency_phone",
+   "x": 161.11,
+   "z": 110.86
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_4",
+   "kind": "emergency_phone",
+   "x": 273.06,
+   "z": 56.42
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_5",
+   "kind": "emergency_phone",
+   "x": 360.06,
+   "z": 4.15
+  },
+  {
+   "bearing": 329,
+   "id": "phone_carlos_6",
+   "kind": "emergency_phone",
+   "x": 440.21,
+   "z": -44.01
+  },
+  {
+   "bearing": 239,
+   "id": "phone_chavez_1",
+   "kind": "emergency_phone",
+   "x": 82.98,
+   "z": -179.35
+  },
+  {
+   "bearing": 239,
+   "id": "phone_chavez_2",
+   "kind": "emergency_phone",
+   "x": 135,
+   "z": -92.78
+  },
+  {
+   "bearing": 239,
+   "id": "phone_chavez_3",
+   "kind": "emergency_phone",
+   "x": 186.5,
+   "z": -7.06
+  },
+  {
+   "bearing": 330.7,
+   "id": "san_antonio_01",
+   "kind": "path_bollard_light",
+   "x": -96.42,
+   "z": 151.39
+  },
+  {
+   "bearing": 330.7,
+   "id": "san_antonio_02",
+   "kind": "path_bollard_light",
+   "x": -85.96,
+   "z": 145.52
+  },
+  {
+   "bearing": 330.5,
+   "id": "san_antonio_03",
+   "kind": "path_bollard_light",
+   "x": -82.04,
+   "z": 143.29
+  },
+  {
+   "bearing": 330.5,
+   "id": "san_antonio_05",
+   "kind": "path_bollard_light",
+   "x": -65.07,
+   "z": 133.69
+  },
+  {
+   "bearing": 330.4,
+   "id": "san_antonio_06",
+   "kind": "path_bollard_light",
+   "x": -55.93,
+   "z": 128.51
+  },
+  {
+   "bearing": 330.4,
+   "id": "san_antonio_07",
+   "kind": "path_bollard_light",
+   "x": -49.41,
+   "z": 124.8
+  },
+  {
+   "bearing": 299.6,
+   "id": "san_antonio_08",
+   "kind": "path_bollard_light",
+   "x": -41.09,
+   "z": 119.58
+  },
+  {
+   "bearing": 321.5,
+   "id": "san_antonio_09",
+   "kind": "path_bollard_light",
+   "x": -36.94,
+   "z": 112.35
+  },
+  {
+   "bearing": 321.5,
+   "id": "san_antonio_10",
+   "kind": "path_bollard_light",
+   "x": -29.9,
+   "z": 106.74
+  },
+  {
+   "bearing": 321.4,
+   "id": "san_antonio_11",
+   "kind": "path_bollard_light",
+   "x": -22.86,
+   "z": 101.13
+  },
+  {
+   "bearing": 330.2,
+   "id": "san_antonio_12",
+   "kind": "path_bollard_light",
+   "x": -15.38,
+   "z": 96.63
+  },
+  {
+   "bearing": 330.2,
+   "id": "san_antonio_13",
+   "kind": "path_bollard_light",
+   "x": -7.57,
+   "z": 92.16
+  },
+  {
+   "bearing": 330.2,
+   "id": "san_antonio_14",
+   "kind": "path_bollard_light",
+   "x": 0.24,
+   "z": 87.7
+  },
+  {
+   "bearing": 330.2,
+   "id": "san_antonio_15",
+   "kind": "path_bollard_light",
+   "x": 8.05,
+   "z": 83.23
+  },
+  {
+   "bearing": 330.2,
+   "id": "san_antonio_16",
+   "kind": "path_bollard_light",
+   "x": 17.6,
+   "z": 77.77
+  },
+  {
+   "bearing": 333.7,
+   "id": "san_antonio_17",
+   "kind": "path_bollard_light",
+   "x": 23.81,
+   "z": 74.75
+  },
+  {
+   "bearing": 333.7,
+   "id": "san_antonio_18",
+   "kind": "path_bollard_light",
+   "x": 31.87,
+   "z": 70.76
+  },
+  {
+   "bearing": 329.4,
+   "id": "san_antonio_19",
+   "kind": "path_bollard_light",
+   "x": 39.77,
+   "z": 66.19
+  },
+  {
+   "bearing": 329.4,
+   "id": "san_antonio_20",
+   "kind": "path_bollard_light",
+   "x": 47.52,
+   "z": 61.6
+  },
+  {
+   "bearing": 329.4,
+   "id": "san_antonio_21",
+   "kind": "path_bollard_light",
+   "x": 55.26,
+   "z": 57.02
+  },
+  {
+   "bearing": 329.4,
+   "id": "san_antonio_22",
+   "kind": "path_bollard_light",
+   "x": 63,
+   "z": 52.43
+  },
+  {
+   "bearing": 329.4,
+   "id": "san_antonio_23",
+   "kind": "path_bollard_light",
+   "x": 70.75,
+   "z": 47.84
+  },
+  {
+   "bearing": 329.7,
+   "id": "san_antonio_24",
+   "kind": "path_bollard_light",
+   "x": 78.49,
+   "z": 43.27
+  },
+  {
+   "bearing": 329.7,
+   "id": "san_antonio_25",
+   "kind": "path_bollard_light",
+   "x": 86.26,
+   "z": 38.73
+  },
+  {
+   "bearing": 329.7,
+   "id": "san_antonio_26",
+   "kind": "path_bollard_light",
+   "x": 94.03,
+   "z": 34.18
+  },
+  {
+   "bearing": 329.7,
+   "id": "san_antonio_27",
+   "kind": "path_bollard_light",
+   "x": 101.79,
+   "z": 29.64
+  },
+  {
+   "bearing": 342.5,
+   "id": "san_antonio_28",
+   "kind": "path_bollard_light",
+   "x": 109.29,
+   "z": 25.42
+  },
+  {
+   "bearing": 342.5,
+   "id": "san_antonio_29",
+   "kind": "path_bollard_light",
+   "x": 117.88,
+   "z": 22.71
+  },
+  {
+   "bearing": 342.5,
+   "id": "san_antonio_30",
+   "kind": "path_bollard_light",
+   "x": 127.41,
+   "z": 19.7
+  },
+  {
+   "bearing": 342.5,
+   "id": "san_antonio_31",
+   "kind": "path_bollard_light",
+   "x": 135.04,
+   "z": 17.29
+  },
+  {
+   "bearing": 333.8,
+   "id": "san_antonio_32",
+   "kind": "path_bollard_light",
+   "x": 143.39,
+   "z": 13.3
+  },
+  {
+   "bearing": 330.6,
+   "id": "san_antonio_33",
+   "kind": "path_bollard_light",
+   "x": 152.84,
+   "z": 8.53
+  },
+  {
+   "bearing": 330.6,
+   "id": "san_antonio_34",
+   "kind": "path_bollard_light",
+   "x": 159.38,
+   "z": 4.85
+  },
+  {
+   "bearing": 239,
+   "id": "union_front_1",
+   "kind": "plaza_lamp",
+   "x": 147.44,
+   "z": -76.92
+  },
+  {
+   "bearing": 239,
+   "id": "union_front_2",
+   "kind": "plaza_lamp",
+   "x": 136.11,
+   "z": -95.78
+  },
+  {
+   "bearing": 239,
+   "id": "union_front_3",
+   "kind": "plaza_lamp",
+   "x": 124.78,
+   "z": -114.64
+  }
+ ],
+ "models": {
+  "emergency_phone": {
+   "bbox": {
+    "max": [
+     0.21,
+     2.69,
+     0.23
+    ],
+    "min": [
+     -0.21,
+     0,
+     -0.21
+    ]
+   },
+   "foot": {
+    "max": [
+     0.21,
+     0.21
+    ],
+    "min": [
+     -0.21,
+     -0.21
+    ]
+   },
+   "files": {
+    "lod0": "emergency_phone.glb",
+    "lod1": "emergency_phone_lod1.glb"
+   },
+   "light": [
+    0,
+    2.6,
+    0
+   ],
+   "triangles": {
+    "lod0": 1000,
+    "lod1": 93
+   }
+  },
+  "globe_lamp": {
+   "bbox": {
+    "max": [
+     0.214,
+     3.46,
+     0.214
+    ],
+    "min": [
+     -0.214,
+     0,
+     -0.214
+    ]
+   },
+   "foot": {
+    "max": [
+     0.16,
+     0.16
+    ],
+    "min": [
+     -0.16,
+     -0.16
+    ]
+   },
+   "files": {
+    "lod0": "globe_lamp.glb",
+    "lod1": "globe_lamp_lod1.glb"
+   },
+   "light": [
+    0,
+    3.31,
+    0
+   ],
+   "triangles": {
+    "lod0": 1396,
+    "lod1": 153
+   }
+  },
+  "mall_lamp": {
+   "bbox": {
+    "max": [
+     0.33,
+     6.06,
+     0.99
+    ],
+    "min": [
+     -0.33,
+     0,
+     -0.86
+    ]
+   },
+   "foot": {
+    "max": [
+     0.2,
+     0.2
+    ],
+    "min": [
+     -0.2,
+     -0.2
+    ]
+   },
+   "files": {
+    "lod0": "mall_lamp.glb",
+    "lod1": "mall_lamp_lod1.glb"
+   },
+   "light": [
+    0,
+    4.61,
+    0.66
+   ],
+   "triangles": {
+    "lod0": 1690,
+    "lod1": 155
+   }
+  },
+  "mall_lamp_blue": {
+   "bbox": {
+    "max": [
+     0.33,
+     6.06,
+     0.99
+    ],
+    "min": [
+     -0.33,
+     0,
+     -0.86
+    ]
+   },
+   "foot": {
+    "max": [
+     0.2,
+     0.2
+    ],
+    "min": [
+     -0.2,
+     -0.2
+    ]
+   },
+   "files": {
+    "lod0": "mall_lamp_blue.glb",
+    "lod1": "mall_lamp_blue_lod1.glb"
+   },
+   "light": [
+    0,
+    4.61,
+    0.66
+   ],
+   "triangles": {
+    "lod0": 1690,
+    "lod1": 155
+   }
+  },
+  "path_bollard_light": {
+   "bbox": {
+    "max": [
+     0.14,
+     1,
+     0.139
+    ],
+    "min": [
+     -0.14,
+     0,
+     -0.139
+    ]
+   },
+   "foot": {
+    "max": [
+     0.14,
+     0.139
+    ],
+    "min": [
+     -0.14,
+     -0.139
+    ]
+   },
+   "files": {
+    "lod0": "path_bollard_light.glb",
+    "lod1": "path_bollard_light_lod1.glb"
+   },
+   "light": [
+    0,
+    0.78,
+    0
+   ],
+   "triangles": {
+    "lod0": 1406,
+    "lod1": 117
+   }
+  },
+  "plaza_lamp": {
+   "bbox": {
+    "max": [
+     0.345,
+     5.03,
+     0.342
+    ],
+    "min": [
+     -0.345,
+     0,
+     -0.342
+    ]
+   },
+   "foot": {
+    "max": [
+     0.18,
+     0.18
+    ],
+    "min": [
+     -0.18,
+     -0.18
+    ]
+   },
+   "files": {
+    "lod0": "plaza_lamp.glb",
+    "lod1": "plaza_lamp_lod1.glb"
+   },
+   "light": [
+    0,
+    4.48,
+    0
+   ],
+   "triangles": {
+    "lod0": 1662,
+    "lod1": 153
+   }
+  },
+  "precast_bin": {
+   "bbox": {
+    "max": [
+     0.34,
+     0.9,
+     0.34
+    ],
+    "min": [
+     -0.34,
+     0,
+     -0.34
+    ]
+   },
+   "foot": {
+    "max": [
+     0.29,
+     0.312
+    ],
+    "min": [
+     -0.29,
+     -0.29
+    ]
+   },
+   "files": {
+    "lod0": "precast_bin.glb",
+    "lod1": "precast_bin_lod1.glb"
+   },
+   "triangles": {
+    "lod0": 390,
+    "lod1": 42
+   }
+  },
+  "recycling_bin": {
+   "bbox": {
+    "max": [
+     0.34,
+     0.9,
+     0.34
+    ],
+    "min": [
+     -0.34,
+     0,
+     -0.34
+    ]
+   },
+   "foot": {
+    "max": [
+     0.29,
+     0.29
+    ],
+    "min": [
+     -0.29,
+     -0.29
+    ]
+   },
+   "files": {
+    "lod0": "recycling_bin.glb",
+    "lod1": "recycling_bin_lod1.glb"
+   },
+   "triangles": {
+    "lod0": 418,
+    "lod1": 42
+   }
+  },
+  "round_planter": {
+   "bbox": {
+    "max": [
+     0.519,
+     1.164,
+     0.521
+    ],
+    "min": [
+     -0.5,
+     0,
+     -0.5
+    ]
+   },
+   "foot": {
+    "max": [
+     0.44,
+     0.44
+    ],
+    "min": [
+     -0.44,
+     -0.44
+    ]
+   },
+   "files": {
+    "lod0": "round_planter.glb",
+    "lod1": "round_planter_lod1.glb"
+   },
+   "triangles": {
+    "lod0": 926,
+    "lod1": 140
+   }
+  }
+ }
+}

@@ -72,7 +72,8 @@ do the same for their own detectors. Run it after changing a check.
 ## Take several screenshots at once: `shots.mjs`
 
 One Chrome start and one page load for the whole batch, under one GPU lock. It has the same safeguards as
-`tools/shot.mjs`: it proves the 4090 renderer, reports console errors and fails on them. The pictures are pixel-identical.
+`tools/shot.mjs`: it proves the 4090 renderer, reports console errors and fails on them. If the campus page has no room left
+for the full model of something nearby after many views, the shot gets a warning; `"fresh": true` loads the page again for it.
 
 | | first picture | each further picture |
 |---|---|---|
@@ -80,6 +81,11 @@ One Chrome start and one page load for the whole batch, under one GPU lock. It h
 | `tools/qa/shots.mjs`, same page | 2.4 s | **0.07 s** |
 
 **So put all your views in one list.** It queues for the GPU by itself; don't wrap it in `lock-run.mjs`.
+
+**Waiting jobs share page loads by themselves.** Whoever gets a GPU slot, with this tool or `tools/shot.mjs`, also takes the
+pictures of jobs that wait for the same page, for up to 60 s; those jobs then print their usual lines and leave the line. Jobs
+with `eval` or `fresh`, and anything wrapped in `lock-run.mjs`, run alone. `SHOT_NO_BATCH=1` switches it off. How long jobs
+waited is in `%TEMP%/sjsu-campus-shots/log.jsonl`. The rules are at the top of `lib/batch.mjs`.
 
 ### The game, several views
 

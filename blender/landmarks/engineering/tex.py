@@ -27,7 +27,7 @@ PAL = {
     "blind":     ("#979b95", 0.30, 0.0),    # roller blinds behind glass
     "curtain":   ("#568a83", 0.20, 0.0),    # drawn curtains behind the green glass
     "spandrel":  ("#6a8a8c", 0.16, 0.20),   # solid glazing rows
-    "letter":    ("#a5a8a8", 0.35, 0.4),
+    "letter":    ("#4a4c4c", 0.40, 0.3),
     "letterw":   ("#e9e7e1", 0.50, 0.0),
     "lamp":      ("#f3ead2", 0.40, 0.0),
     # stand-ins for the textured surfaces in the far model
@@ -37,7 +37,7 @@ PAL = {
     "cream":     ("#d2c9b9", 0.90, 0.0),
     "taupe":     ("#847b6c", 0.90, 0.0),
     "maroon":    ("#47232c", 0.90, 0.0),
-    "roof":      ("#a5a29a", 0.95, 0.0),
+    "roof":      ("#8b887e", 0.95, 0.0),
     "glass":     ("#2f3f46", 0.08, 0.85),
     "teal":      ("#4f7573", 0.07, 0.72),
 }
@@ -99,7 +99,7 @@ def make(folder, keep=False):
         T.save_set(T.brick(1024, 10, 30, brick=(0.292, 0.066), joint=0.012, colors=("#87402f", "#7b3829", "#924936", "#6d3125", "#8b4836"), mortar="#d3c6b4",
                            seed=42, tone=0.07), folder, "brick")
         T.save_set(T.stucco(512, 3.0, "#ffffff", 43, grain=1.0, dash=0.25, mottle=0.035, relief=0.0014), folder, "stucco")
-        T.save_set(T.gravel(512, 4.0, "#aaa79f", 44, stone=0.03, tone=0.10), folder, "roof", normal=False)
+        T.save_set(T.gravel(512, 4.0, "#8f8c81", 44, stone=0.03, tone=0.10), folder, "roof", normal=False)
         _palette(folder)
     out = {k: {"base": p(k, "base"), "normal": p(k, "normal")} for k in ("tile", "brick", "stucco")}
     out["roof"] = {"base": p("roof", "base"), "normal": None}

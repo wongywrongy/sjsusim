@@ -182,8 +182,16 @@ def build_fan(mesh, spec, r, info, level):
         foot = top + np.array([np.cos(az), np.sin(az), 0]) * 0.10 - UP * 0.55 * f
         fan_leaf(mesh, r, foot, az, lift, spec["stalk"] * np.interp(f, [0, 0.2, 0.6, 1], [0.62, 0.92, 1.06, 0.92]) * r.uniform(0.86, 1.12), spec["fan"] * np.interp(f, [0, 0.1, 1], [0.62, 0.9, 1.0]) * r.uniform(0.92, 1.08),
                  info, level, (i * 0.618) % 1, sprite=0 if f < 0.84 else 1, droop=np.interp(f, [0, 0.5, 1], [0.10, 0.42, 0.95]), fold=np.interp(f, [0, 0.2, 1], [1.0, 0.55, 0.35]), sag=np.interp(f, [0, 0.4, 1], [0.02, 0.15, 0.34]))
-    # dead leaves: first some that still stick out, then the thatch against the trunk
     girth = spec["girth"][-1][1]
+    # stubs of old leaves all the way down the trunk, fewer near the ground: what makes these palms look shaggy
+    m = spec.get("boots", 0)
+    for i in range(m if level == 0 else m // 2):
+        az = i * GOLDEN * 2.1
+        t = 1 - ((i + 0.5) / (m if level == 0 else m // 2)) ** 0.8 * 0.9
+        wide = np.interp(t, *zip(*spec["girth"]))
+        foot = np.array([top[0] * t + np.cos(az) * wide * 0.9, top[1] * t + np.sin(az) * wide * 0.9, spec["trunk"] * t])
+        hanging_leaf(mesh, r, foot, az, r.uniform(0.05, 0.12), r.uniform(0.35, 0.65), info, level, (i * 0.618) % 1, 3)
+    # dead leaves: first some that still stick out, then the thatch against the trunk
     m = spec.get("dead", 0)
     for i in range(m):
         az = i * GOLDEN * 1.3 + 0.7

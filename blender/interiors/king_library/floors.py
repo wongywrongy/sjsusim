@@ -23,6 +23,10 @@ PLAN = {
     "7": dict(sw="stacks", sm="stacks", se="stacks", nw="stacks", ne="rooms", mid="study"),
     "8": dict(sw="stacks", sm="stacks", se="stacks", nw="stacks", ne="rooms", mid="reading"),
 }
+# Lamp rows (v, from u, to u) beyond the two slabs: the street wings of floors 2 to 4, the corner block of 3 and 4, the glass bumps above.
+WINGS = {True: [(-28.4, -1.2, 25.4), (-32.0, 6.6, 23.6), (-35.6, 14.0, 21.9), (25.0, -8.0, -0.6), (26.4, -41.5, -9.0), (30.0, -40.0, -13.0), (33.6, -38.3, -20.8), (37.0, -36.8, -28.2)],
+         False: [(-27.9, -2.4, 3.6), (25.6, -7.0, -1.4)]}
+CORNER = [(-8.6, -42.0, -36.4), (-3.7, -52.5, -36.8), (1.15, -53.4, -36.8), (5.8, -51.2, -37.4), (8.6, -49.9, -37.4), (11.7, -48.4, -39.0), (15.4, -46.6, -41.0)]
 PITCH = 1.6                              # from range to range: 1.04 m to walk between them
 RANGE = 2.78                             # length of one shelving item
 
@@ -104,6 +108,8 @@ def build(B, lv):
     for v, a, b in rows:
         for s0, s1 in free(a, b, v, [(*F.CORES[k],) for k in "abcd"] + [(F.LIFT_U0, 10.0, F.LIFT_U1, 24), (F.STAIR[0], F.STAIR[1], F.STAIR[2], F.STAIR[3]), (4.1, 16, 15.3, 24), (-25.9, 18.2, -14.2, 23.6)] + ([tuple(e[0]) + tuple(e[2])] if e else [])):
             C.lamp_row(B, (s0 + 0.4, v), (s1 - 0.4, v), top, w=0.12, lm=2500, k=3700)
+    for v, a, b in WINGS[lv in "234"] + (CORNER if lv in "34" else []):
+        C.lamp_row(B, (a, v), (b, v), top, w=0.12, lm=2700, k=3700)
     # the middle strip, west of the atrium or the court; and the bridge
     end = (F.VOID_W if lv in "234" else F.COURT[0]) - 0.8
     if lv != "8":
@@ -159,7 +165,7 @@ def court(B, lv):
     o = 0.12
     o_ = dict(step=1.6, transoms=(h + 1.05, h + 2.5), frame=C.FRAME, w=0.06, d=0.1)
     for a, b, n in (((u0, SW - o), (u1, SW - o), (0, -1)), ((u1, NE + o), (u0, NE + o), (0, 1)), ((u1 + o, SW), (u1 + o, NE), (1, 0)), ((u0 - o, NE), (u0 - o, SW), (-1, 0))):
-        glazing(B, b, a, h, top, **o_)
+        glazing(B, b, a, h, top, glass=None, **o_)          # the exterior model has panes here
         C.daylight(B, a, b, h + 0.3, top, n, 0.34)
 
 
@@ -451,6 +457,13 @@ def reading_room(B, h):
             m.cyl((u, v0 + 0.3, z0 - 0.1), (u2, v1 - 0.3, z1 - 0.1), 0.05, WHITE, 8)
     m.flat(rect(a, v0, b, v1), h + 0.003, C.BLUECARPET)
     m.flat([(a, v0), (a, v1), (w0[0], v1)], h + 0.003, C.BLUECARPET)
+    # lamps along both walls that shine on the panels at night [guess: the photos are by day]
+    for v, s in ((v0, 1), (v1, -1)):
+        for i in range(5):
+            u = a + (b - a) * (i + 0.5) / 5
+            m.box(u - 0.9, min(v, v + s * 0.22), top + 0.2, u + 0.9, max(v, v + s * 0.22), top + 0.3, WHITE)
+            m.flat(rect(u - 0.85, min(v + s * 0.04, v + s * 0.18), u + 0.85, max(v + s * 0.04, v + s * 0.18)), top + 0.304, "lamp_soft")
+            B.light("globe", (u, v + s * 0.9, top + 0.9), 5200, 3000)
     # tables across the room in two files, two between each pair of columns
     seed = 0
     for c in F.COLS[:4]:

@@ -347,6 +347,7 @@ def lower(B):
     ribs(B, U0 - 0.55, V1 + 0.55, U1 + 0.55, N_L, CEIL_L, 0.55, 1.22, "v")
     ribs(B, U0 - 0.55, S_L, U1 + 0.55, V0 - 0.55, CEIL_L, 0.55, 1.22, "v")
     ducts(B, CEIL_L, lower=True)
+    m.box(36.70, S_L, F.FOOT, E_L, -19.92, CEIL_L, WHITE, skip="SET")                  # under the wall of the open court
     bay_wall(B, (W_L, N_L), (W_L, S_L), h, CEIL_L, [
         (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "door", dict(w=1.9, room="bowling", frm="ring.l", name="Bowling and billiards", live=True)), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
         (18.1, None, "white")], id="wl", left=True)

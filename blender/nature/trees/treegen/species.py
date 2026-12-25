@@ -85,8 +85,9 @@ PALM = {
     # Mexican fan palm (thin, tall, clean trunk) and California fan palm (stout, shaggy)
     "fan_palm": dict(sheet="fan", bark="palm", make="fan", variants=[
         dict(H=25.0, R=2.0, trunk=23.6, girth=[(0, 0.27), (0.08, 0.21), (0.5, 0.16), (1, 0.145)], bow=0.020, fronds=44, stalk=1.05, fan=1.18, dead=30, skirt=0.8, dead_length=1.05),
-        dict(H=15.0, R=2.1, trunk=13.5, girth=[(0, 0.30), (0.1, 0.23), (0.6, 0.18), (1, 0.17)], bow=0.012, fronds=46, stalk=1.10, fan=1.26, dead=64, skirt=1.9, skirt_wide=(0.75, 0.55, 0.25), dead_length=1.2),
-        dict(H=12.0, R=2.5, trunk=10.4, girth=[(0, 0.42), (0.15, 0.37), (0.7, 0.33), (1, 0.32)], bark="date", bow=0.004, fronds=48, stalk=1.30, fan=1.55, dead=110, skirt=3.4, skirt_wide=(1.05, 0.85, 0.45), dead_length=1.5),
+        dict(H=15.0, R=2.1, trunk=13.5, girth=[(0, 0.30), (0.1, 0.23), (0.6, 0.18), (1, 0.17)], bow=0.012, fronds=46, stalk=1.10, fan=1.26, dead=64, skirt=1.9, skirt_wide=(0.75, 0.55, 0.25), dead_length=1.2, boots=40, rough=0.035),
+        # the old rows on Paseo de Cesar Chavez: slim brown trunks, rough with the stubs of old leaves, a long skirt
+        dict(H=12.0, R=2.4, trunk=10.5, girth=[(0, 0.33), (0.12, 0.26), (0.6, 0.22), (1, 0.21)], bow=0.010, fronds=48, stalk=1.25, fan=1.48, dead=100, skirt=3.0, skirt_wide=(0.95, 0.72, 0.32), dead_length=1.4, boots=64, rough=0.045),
     ]),
     "date_palm": dict(sheet="feather", bark="date", make="date", variants=[
         dict(H=11.5, R=4.2, trunk=8.4, girth=[(0, 0.46), (0.15, 0.39), (0.8, 0.38), (1, 0.42)], bulb=0.20, fronds=128, frond=4.7, dead=5, rough=0.02),

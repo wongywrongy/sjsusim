@@ -18,7 +18,7 @@ import type { GroundSystemOptions } from './ground/system';
 export { currentGround, whenGround } from './ground/current';
 export type { GroundHit, GroundQuery } from './ground/query';
 export { SURF, SURF_NAMES, type SurfId, type SurfName } from './ground/surfaces';
-export { LAMP_HEAD_HEIGHT, lampLights, loadLampLights, type LampLight } from './lamps';
+export { LAMP_HEAD_HEIGHT, lampLights, loadLampLights, lowLampLights, type LampLight } from './lamps';
 export { advanceWind, releaseWind, wind, windUniforms, WIND_GLSL } from './wind';
 export type { FurnitureSystemOptions, GrassSystemOptions, GroundSystemOptions };
 

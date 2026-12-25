@@ -7,7 +7,7 @@ from ..kit.mesh import rect
 from ..kit.parts import Gap, door_shut, downlight, slot_light, strip_light, wall
 from . import facts as F
 from .common import *
-from .link import TOP as LINK_TOP, glass_line
+from .link import glass_line
 
 UP = F.UPPER
 WOOD = ("plank", "#ffd6c6")
@@ -87,8 +87,6 @@ def foyer(B):
 
 def foyer_east(B):
     m = B.m
-    m.upright((-20.0, F.arc_w(-20.0)), (-20.0, FV), FCEIL, LINK_TOP, WHITE)              # step up to the ceiling of the link
-    wall(B, (-20.0, FV), (-20.0, -3.40), UP, LINK_TOP, WHITE, base=BASE)
     door_shut(B, "wc.f1", (-25.0, FV), (-24.0, FV), UP, 2.14, "wc.link", "foyer", "Restroom")
     B.prop("plate_wc", -25.45, FV - 0.01, UP + 1.6, 270)
     m.picture("ballroom", (-53.4, FV - 0.035), (-47.6, FV - 0.035), HEAD + 0.02, HEAD + 0.40)
@@ -190,6 +188,7 @@ def ballroom(B):
             B.prop("bin_grey", x, BV1 + 0.62, h, 270)
     m.box(BU0, BV1 - 0.16, h + 3.68, BU1, BV1, h + 3.98, SEA, skip="NEW")
     clerestory(B, (BU0, BV1), (BU1, BV1), mid, 9.45, 12.15)
+    m.box(-47.56, 22.44, 9.04, -38.54, BV1, BCEIL, SEA, skip="NT")                       # the lift house on the roof reaches in here
     # piers: full height in the north, above the yellow band in the south
     for k in range(7):
         u = min(max(BU0 + BAY * k, BU0 + 0.35), BU1 - 0.35)

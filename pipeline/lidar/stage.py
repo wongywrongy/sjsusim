@@ -15,6 +15,7 @@ Steps
 Everything written to data/derived/ is deterministic for the same tiles and the same OSM files.
 """
 import io
+import json
 import sys
 import time
 
@@ -201,6 +202,10 @@ def main(argv=None):
     log("6. trees")
     tree_list, tree_rep = trees.detect(points, grid, R, ground, labels, buildings, campus, shift, log=log)
     trees.write(DERIVED / "trees.json", tree_list)
+    # tall narrow bodies the crown search does not see: a list for a check by eye, never added by itself
+    narrow = trees.detect.last["narrow"]
+    with open(DERIVED / "narrow_trees.json", "w", encoding="utf-8", newline="\n") as f:
+        f.write("[\n" + ",\n".join(json.dumps(t, sort_keys=True, separators=(",", ":")) for t in narrow) + "\n]\n")
 
     log("7. statue")
     st = statue.locate(grid, R, ground, labels, log=log)

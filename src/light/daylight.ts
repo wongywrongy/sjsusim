@@ -32,6 +32,13 @@ const CIRRUS_FILL = 1.22;
  */
 const SHADE_NEUTRAL = 0.8;
 const SHADE_LIFT = 1.32;
+/**
+ * Golden hour. True as the sun's color is, a screen shows it as nearly white, because a film curve bleaches what is
+ * bright. So the low sun is a little weaker and deeper in color here, the shade opposite keeps more of its blue and is
+ * lifted less, and the whole picture leans warm, as a camera set to daylight shows it.
+ */
+const GOLDEN_SUN: RGB = [1.06, 0.94, 0.62];
+const GOLDEN_ALL: RGB = [1.05, 1, 0.9];
 
 /**
  * Late twilight on level ground. The sky model gives out near -9 degrees, but the light does not: measured values are
@@ -170,18 +177,20 @@ export function daylightFrom(sky: SkyState): Daylight {
   const late = smooth(-6, -13, el);
   const wb = total.map((c, i) => (c / lum) ** -meet * (LAMP_BALANCE[i]! * (1 - late) + NIGHT_BALANCE[i]! * late) ** lampLit) as RGB;
   const wbLum = luminance(wb);
-  const k = scale(wb, gain / wbLum);
+  const golden = sunUp ? smooth(30, 12, el) * (0.3 + 0.7 * smooth(1, 8, el)) : 0;
+  const lean = (c: RGB): RGB => [1 + (c[0] - 1) * golden, 1 + (c[1] - 1) * golden, 1 + (c[2] - 1) * golden];
+  const k = mul(scale(wb, gain / wbLum), lean(GOLDEN_ALL));
 
   const byDay = smooth(-3.5, 5, el);
-  const neutral = SHADE_NEUTRAL * byDay;
-  const lift = 1 + (SHADE_LIFT - 1) * byDay;
+  const neutral = SHADE_NEUTRAL * byDay * (1 - 0.3 * golden);
+  const lift = 1 + (SHADE_LIFT - 1) * byDay * (1 - 0.45 * golden);
   const shade = (c: RGB): RGB => {
     const l = luminance(c) * neutral;
     return [(c[0] * (1 - neutral) + l) * lift, (c[1] * (1 - neutral) + l) * lift, (c[2] * (1 - neutral) + l) * lift];
   };
   const up = s.sky.up.map((u, i) => shade(mul(add(add(u, m ? scale(m.sky.up[i]!, moonShare) : [0, 0, 0]), scale(soft, 0.25)), k)));
   const wall = s.sky.wall.map((w, i) => shade(mul(add(add(w, m ? scale(m.sky.wall[i]!, moonShare) : [0, 0, 0]), scale(soft, 0.42)), k)));
-  const color = mul(direct, k);
+  const color = scale(mul(mul(direct, k), lean(GOLDEN_SUN)), 1 - 0.08 * golden);
   const levelLit = shade(mul(level, k));
 
   const open = add(scale(color, sinE), levelLit);
@@ -198,7 +207,7 @@ export function daylightFrom(sky: SkyState): Daylight {
 
   // Around sunset the high clouds are lit many times brighter than the ground. A photographer gives in halfway: a little
   // less exposure for the whole picture, and clouds that keep their color instead of burning out.
-  const cloudSun = mul(add(sunColorAt(9, sun.y), scale(sunColorAt(9, moon.y), moonShare)), k);
+  const cloudSun = mul(add(sunColorAt(9, sun.y), scale(sunColorAt(9, moon.y), moonShare)), mul(k, lean(GOLDEN_SUN)));
   const tame = (1 + (luminance(cloudSun) / 9) ** 3) ** (-1 / 3);
   const sunset = smooth(-4, 0.5, el) * smooth(9, 1.5, el);
 

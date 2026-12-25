@@ -142,11 +142,13 @@ def left_block(m):
             for r, s in ((2.45, 1), (2.12, -1)):
                 m.poly([P(r, i, d), P(r, i + 1, d), P(r, i + 1, d - 0.30), P(r, i, d - 0.30)], "pink", (s * math.cos(k), 0, s * math.sin(k)))
     m.beam((-10.4, f - 0.1, 16.3), (-12.0, f - 0.1, 13.3), 0.34, 0.34, "sky")
+    for x, z in () if m.lod else ((-10.7, 15.74), (-11.7, 13.86)):          # its pegs to the back wall
+        m.box(x - 0.06, x + 0.06, f - 0.97, f - 0.1, z - 0.06, z + 0.06, "steel", skip="SN")
     a0, r = (u + 0.85, 5.95), 2.5
     for lo, hi, mat in ((0, 58, "yellow"), (58, 90, "cream")):
         k = max(1, (hi - lo) // (30 if m.lod else 8))
         arc = [(a0[0] + r * math.cos(math.radians(lo + (hi - lo) * i / k)), a0[1] + r * math.sin(math.radians(lo + (hi - lo) * i / k))) for i in range(k + 1)]
-        vface(m, f - 0.35, [a0] + arc, mat)
+        vface(m, f + 0.03 if m.lod else f - 0.35, [a0] + arc, mat)
     pane(m, lambda s, t, o: (-s, v1 + o, t), 3.6, 4.5, 16.3, 17.3, "yellow", (0, 1, 0))
     m.beam((-4.1, v1 - 0.4, TOP - 0.1), (-3.8, v1 - 0.4, TOP + 1.2), 0.2, 0.2, "sky")
     # yellow square high on the front: two leaves
@@ -315,7 +317,7 @@ def ground_floor(m):
     # dark gap between the concrete and the leaning blue front
     uface(m, -23.3, rect(LOBN, AV0, RIM - 0.4, SOF), "navy")
     level(m, UL(SOF), -23.3, LOBN, AV0, SOF, "navy", -1)
-    m.poly([(-23.9, LOBN, RIM), (-23.9, -5.3, RIM), (-25.2, -1.3, RIM), (-23.9, -0.9, RIM), (-23.9, 0.5, RIM), (-24.1, AV0, RIM), (-23.3, AV0, RIM), (-23.3, LOBN, RIM)], "conc", (0, 0, 1))
+    m.poly([(-23.9, LOBN, RIM - 0.03), (-23.9, -5.3, RIM - 0.03), (-25.2, -1.3, RIM - 0.03), (-23.9, -0.9, RIM - 0.03), (-23.9, 0.5, RIM - 0.03), (-24.1, AV0, RIM - 0.03), (-23.3, AV0, RIM - 0.03), (-23.3, LOBN, RIM - 0.03)], "conc", (0, 0, 1))
     # poster cases, programme screen and lettering on the plaza wall
     for i, v in enumerate((-6.9, -9.2, -11.6, -13.9)):
         s = wall2.s_of((-23.9, v)) if v > -5.3 else -5.3 - v
@@ -341,7 +343,7 @@ def ground_floor(m):
     for s in (4.45, 6.65):
         door(m, lob, s, g + 0.01, "lobby doors, plaza", 239, 2.35, out=0.14)
     m.poly([(UL(SOF), LOBN, SOF), (UL(SOF), BV0, SOF), (BACK, BV0, SOF), (BACK, LOBV, SOF), (LOBU, LOBV, SOF), (LOBU, LOBN, SOF)], "navy", (0, 0, -1))
-    for u, v in ((-24.55, -17.0), (-22.6, -26.1)):
+    for u, v in ((-24.55, -17.0), (LOBU - 0.42, LOBV - 0.42)):
         m.cyl((u, v, BOT), (u, v, 6.35 if v > -20 else SOF), 0.30, "blue", 8 if m.lod else 20)
     for u, v in () if m.lod else [(x, y) for x in (-23.4, -21.8) for y in (-16.6, -19.4, -22.2, -25.4)] + [(x, -25.6) for x in (-18, -15, -12, -9)]:
         m.cyl((u, v, SOF - 0.03), (u, v, SOF + 0.01), 0.11, "cream", 10, caps=True)
@@ -435,6 +437,9 @@ def spine(m):
     st = lambda v: min(21.35, 21.3 + (v + 8.0) * 0.375)  # noqa: E731
     level(m, u1, 14.3, -26.9, -18.0, 13.95, "roof")
     level(m, 7.9, 14.3, -18.0, 1.6, 17.0, "roof")
+    vface(m, -18.0, rect(7.9, 14.3, 13.9, 17.0), "inner", -1)
+    vface(m, -18.0, rect(BACK, 7.9, 17.9, 19.15), "blue", -1)
+    vface(m, 1.6, rect(BACK, 14.3, 17.0, 21.35), "inner", -1)
     vface(m, -26.9, [(u1, RIM), (14.3, RIM), (14.3, st(-26.9)), (u1, 14.2)], "rib", -1)
     uface(m, 14.3, [(-26.9, RIM), (-17.0, RIM), (-17.0, st(-17.0)), (-26.9, st(-26.9))], "rib", 1)
     N = (0.96, 0, 0.17)
@@ -444,9 +449,14 @@ def spine(m):
     m.poly([(14.25, -26.9, 13.9), (14.25, -17.0, 13.9), (14.25, -17.0, st(-17.0)), (14.25, -26.9, st(-26.9))], "inner", (-1, 0, 0))
     vface(m, 1.6, [(BACK, DECK), (17.4, DECK), (14.3, 21.35), (BACK, 21.35)], "rib", 1, flat=True)
     # its north end steps back behind the left block
-    rib(m, [(14.8, 1.6, DECK), (12.0, 11.8, DECK), (11.2, 11.8, 21.35), (12.7, 1.6, 21.35)], (0.96, 0.2, 0.12), flat=True)
-    vface(m, 11.8, [(BACK, DECK), (12.0, DECK), (11.2, 21.35), (9.0, 21.35), (7.0, 17.6), (BACK, 15.0)], "rib", 1, flat=True)
-    m.poly([(BACK, 1.6, 17.6), (12.6, 1.6, 17.6), (11.4, 11.8, 17.6), (BACK, 11.8, 17.6)], "roof", (0, 0, 1))
+    vn = lambda z: 15.0 - (z - DECK) * 4.0 / 16.5                           # louvres leaning to the parking lot too  # noqa: E731
+    e0, e1, w1 = (12.5, vn(DECK), DECK), (11.6, vn(21.35), 21.35), (9.0, vn(21.35), 21.35)
+    rib(m, [(13.9, 1.6, DECK), e0, e1, (12.7, 1.6, 21.35)], (0.96, 0.2, 0.12), flat=True)
+    rib(m, [(BACK, vn(DECK), DECK), e0, e1, w1, (6.8, vn(17.4), 17.4), (BACK, vn(14.0), 14.0)], (0, 0.97, 0.24), flat=True)
+    uface(m, BACK, [(AV1, DECK), (vn(DECK), DECK), (AV1, DECK + (15.0 - AV1) * 16.5 / 4.0)], "rib", -1)
+    m.poly([(12.7, 1.6, 21.35), e1, w1, (9.0, 1.6, 21.35)], "inner", (0, 0, 1))
+    m.poly([(BACK, 1.6, 17.4), (9.0, 1.6, 17.4), (9.0, vn(17.4), 17.4), (BACK, vn(17.4), 17.4)], "roof", (0, 0, 1))
+    m.poly([(9.0, 1.6, 17.4), (9.0, vn(17.4), 17.4), w1, (9.0, 1.6, 21.35)], "inner", (-1, 0, 0))
     for u0, u1, v0, v1, z0, h in ((9.0, 12.6, -11.2, -7.4, 17.0, 1.9), (9.4, 12.8, -16.6, -12.2, 17.0, 2.2), (8.6, 11.6, -5.0, -2.2, 17.0, 1.2), (10.6, 13.0, -22.6, -20.8, 13.95, 1.2),
                                   (-0.6 + 3.8, 4.2, -25.6, -19.4, BROOF, 1.0)):
         m.box(u0, u1, v0, v1, z0, z0 + h, "unit", skip="B")
@@ -513,7 +523,7 @@ def disc(u, v, r, n=8):
 def solids():
     """Ground-level outlines with their upper height."""
     porch = [(-17.06, -26.36), (-10.54, -26.36), (-10.54, LOBV), (-17.06, LOBV)]
-    return [(RING, RIM), (porch, 3.27), (disc(-24.55, -17.0, 0.3), SOF), (disc(-22.6, -26.1, 0.3), SOF), (disc(6.5, -31.2, 0.26), 3.4),
+    return [(RING, RIM), (porch, 3.27), (disc(-24.55, -17.0, 0.3), SOF), (disc(LOBU - 0.42, LOBV - 0.42, 0.3), SOF), (disc(6.5, -31.2, 0.26), 3.4),
             (thick(BENCH, 0.5), 0.72), (thick(LOWW, 0.75), 1.15)]
 
 

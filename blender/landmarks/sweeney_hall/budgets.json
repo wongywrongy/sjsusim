@@ -1,12 +1,12 @@
 {
  "sweeney_hall": {
-  "triangles": 31573,
+  "triangles": 38003,
   "drawCalls": 11,
-  "MB": 0.95,
+  "MB": 1.1,
   "textureMemoryMB": 24
  },
  "sweeney_hall_lod1": {
-  "triangles": 2958,
+  "triangles": 2940,
   "drawCalls": 4,
   "MB": 0.09,
   "textureMemoryMB": 3

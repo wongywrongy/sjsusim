@@ -74,6 +74,20 @@ export interface PackGrid {
   yBase: number;
 }
 
+/** Positions may stand this far outside their chunk's square (curb faces on a chunk edge) and still fit. */
+const PACK_MARGIN = 2;
+
+/** The grid of chunk (ix, iz). Every chunk counts in whole steps from the same world origin, so shared edges stay shared. */
+export function packGrid(index: Pick<GroundIndex, 'bounds' | 'chunkSize' | 'step' | 'yStep' | 'yBase'>, ix: number, iz: number): PackGrid {
+  return {
+    x0: index.bounds.minX + ix * index.chunkSize - PACK_MARGIN,
+    z0: index.bounds.minZ + iz * index.chunkSize - PACK_MARGIN,
+    step: index.step,
+    yStep: index.yStep,
+    yBase: index.yBase,
+  };
+}
+
 const zig = (d: number): number => (d << 1) ^ (d >> 31);
 const unzig = (u: number): number => (u >>> 1) ^ -(u & 1);
 
@@ -95,7 +109,8 @@ export function packChunk(c: GroundChunk, g: PackGrid): Uint8Array {
     for (let i = 0; i < nv; i++) {
       const q = Math.round((c.positions[i * 3 + axis]! - origin) / step);
       if (q < 0 || q > 65535) throw new Error(`ground chunk ${c.ix},${c.iz}: ${'xyz'[axis]} = ${c.positions[i * 3 + axis]} does not fit 16 bits at ${step} m`);
-      const u = zig(q - prev) & 0xffff;
+      // the difference wraps to 16 bits before it is folded, so any jump across the chunk survives
+      const u = zig(((q - prev) << 16) >> 16) & 0xffff;
       prev = q;
       out[o + i] = u & 255;
       out[o + nv + i] = u >>> 8;

@@ -84,12 +84,12 @@
  ],
  "budgets": {
   "hammer_theatre": {
-   "triangles": 9265,
+   "triangles": 9292,
    "drawCalls": 6,
    "MB": 0.29
   },
   "hammer_theatre_lod1": {
-   "triangles": 777,
+   "triangles": 788,
    "drawCalls": 2,
    "MB": 0.03
   }

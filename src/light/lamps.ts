@@ -9,14 +9,15 @@
  * walks and streets and marked `source: 'guess'`; `?lamps=mapped` leaves them out.
  */
 import type { AreaFeature, PathFeature, XZ } from '../../shared/types';
+import type { Flood } from './floodlights';
 import type { RGB } from './atmosphere';
 import { type HeightMap, clearDistance, fillLine, sampleGrid } from './heightmap';
 
 export interface Lamp {
   /** OSM id for mapped lamps, "<way id>:<n>" for guessed ones. Stable while the map data is. */
   id: string;
-  /** Post-top lantern on a walk, or a tall lamp on an arm over a street. */
-  kind: 'path' | 'street';
+  /** Post-top lantern on a walk, a tall lamp on an arm over a street, a small lamp over a door, a floodlight on a facade. */
+  kind: 'path' | 'street' | 'door' | 'flood';
   source: 'map' | 'guess';
   /** The light itself. */
   x: number;
@@ -31,10 +32,52 @@ export interface Lamp {
   strength: number;
   /** No light beyond this distance, m. */
   radius: number;
+  /** Floodlights: unit vector of the beam and the cosine at which it ends. */
+  aim?: [x: number, y: number, z: number, edge: number];
 }
 
 export const PATH_LAMP = { height: 3.98, strength: 46, radius: 24, color: [1.3, 0.94, 0.58] as RGB, spacing: 24 };
 export const STREET_LAMP = { height: 8.6, strength: 118, radius: 38, color: [1.18, 0.97, 0.72] as RGB, spacing: 42, arm: 1.9 };
+
+const DOOR_LAMP = { height: 2.9, strength: 8.5, radius: 9, color: [1.28, 0.95, 0.6] as RGB };
+const FLOOD_COLOR: RGB = [1.3, 0.94, 0.56];
+
+/** From public/data/nav/doors.json. */
+export interface Door {
+  id: string;
+  building: string;
+  x: number;
+  z: number;
+  bearingDeg: number;
+  width: number;
+}
+
+/** A small warm lamp over the main doors of every building, the widest first and never two side by side; and the floodlights. */
+export function buildingLamps(doors: Door[], floods: Flood[], groundAt: (x: number, z: number) => number): Lamp[] {
+  const out: Lamp[] = [];
+  const lit = new Map<string, XZ[]>();
+  for (const d of [...doors].sort((a, b) => b.width - a.width || (a.id < b.id ? -1 : 1))) {
+    const list = lit.get(d.building) ?? [];
+    lit.set(d.building, list);
+    if (list.some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < 9)) continue;
+    list.push([d.x, d.z]);
+    const a = (d.bearingDeg * Math.PI) / 180;
+    const x = d.x + Math.sin(a) * 0.6;
+    const z = d.z - Math.cos(a) * 0.6;
+    const g = groundAt(d.x + Math.sin(a) * 1.5, d.z - Math.cos(a) * 1.5);
+    out.push({ id: `${d.id}:lamp`, source: 'guess', kind: 'door', x, y: g + DOOR_LAMP.height, z, groundY: g, foot: [x, z], color: DOOR_LAMP.color, strength: DOOR_LAMP.strength, radius: DOOR_LAMP.radius });
+  }
+  for (const f of floods) {
+    const g = groundAt(f.at[0], f.at[2]);
+    const v = [f.toward[0] - f.at[0], f.toward[1] - f.at[1], f.toward[2] - f.at[2]] as const;
+    const l = Math.hypot(...v);
+    out.push({
+      id: f.id, source: 'guess', kind: 'flood', x: f.at[0], y: g + f.at[1], z: f.at[2], groundY: g, foot: [f.at[0], f.at[2]], color: FLOOD_COLOR, strength: f.strength, radius: f.radius,
+      aim: [v[0] / l, v[1] / l, v[2] / l, f.edge],
+    });
+  }
+  return out;
+}
 
 const WALKS = new Set(['footway', 'pedestrian', 'path']);
 const STREETS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'secondary_link', 'primary_link']);
@@ -230,13 +273,22 @@ export function lampTable(lamps: Lamp[], map: HeightMap): LampTable {
         const dz = Math.max(z0 - l.z, 0, l.z - z0 - LAMP_CELL);
         const d2 = dx * dx + dz * dz + 0.25 * h * h;
         if (d2 >= l.radius * l.radius) continue;
-        cells[r * columns + c]!.push({ i, e: (l.strength * (1 - (d2 / l.radius ** 2) ** 2) ** 2) / d2 });
+        // Nothing behind a floodlight.
+        if (l.aim && (x0 + LAMP_CELL / 2 - l.x) * l.aim[0] + (z0 + LAMP_CELL / 2 - l.z) * l.aim[2] < -LAMP_CELL * 0.4) continue;
+        cells[r * columns + c]!.push({ i, e: (l.strength * (1 - (d2 / l.radius ** 2) ** 2) ** 2) / (d2 + 3.5) });
       }
     }
     const at = (listRow * width + i * 2) * 4;
-    data.set([l.x, l.y, l.z, l.strength, l.color[0], l.color[1], l.color[2], l.radius], at);
+    // A negative radius says floodlight: its row in the reach table holds the beam instead.
+    data.set([l.x, l.y, l.z, l.strength, l.color[0], l.color[1], l.color[2], l.aim ? -l.radius : l.radius], at);
     // How far the light gets before a building stops it, along rays that fall to half the lamp's height at its limit.
     const row = (reachRow * width + i * (TURNS / 4)) * 4;
+    if (l.aim || l.kind === 'door') {
+      // Too close to its wall for the coarse height map to know which side it is on, and too weak to need walls.
+      data.fill(l.radius + 4, row, row + TURNS);
+      if (l.aim) data.set(l.aim, row);
+      return;
+    }
     for (let t = 0; t < TURNS; t++) {
       const a = ((t + 0.5) / TURNS) * Math.PI * 2;
       const reach = clearDistance(map, l.x, l.y - 0.4, l.z, Math.cos(a), (-0.5 * h) / l.radius, Math.sin(a), l.radius, 0.4);

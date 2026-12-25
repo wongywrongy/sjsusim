@@ -2,13 +2,14 @@
  * What you see of one building's inside: its zones, its furniture, its door leaves, its light. Everything that can be
  * walked on or bumped into is Space and does not need this file.
  */
-import { BatchedMesh, Color, Group, Matrix4, type Mesh, type Object3D, Quaternion, Vector3, Vector4 } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3, Vector4 } from 'three';
 import type { AppContext } from '../../app/context';
 import type { LightField } from '../light/field';
 import type { Space } from '../space';
 import type { DoorData, ZoneData } from '../types';
 import { type KitLooks, useKit } from './kit';
 import { type InteriorLook, type InteriorUniforms, applyField, interiorMaterial, interiorUniforms, setHour } from './material';
+import { shell } from './shell';
 import { touchMap } from './touch';
 
 export interface VisualStats {
@@ -63,6 +64,9 @@ export class InteriorVisual {
   private readonly pieces: Piece[] = [];
   private readonly leaves: Leaf[] = [];
   private readonly lods = new Map<string, { solid: [number, number]; glass: [number, number]; far: number }>();
+  /** Walls, floors and ceilings of every loaded zone, seen or not: they keep the sun out of the rooms behind them. */
+  private readonly shells: Float32Array[] = [];
+  private readonly shade = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   private solid: BatchedMesh | null = null;
   private glass: BatchedMesh | null = null;
   private cursor = 0;
@@ -85,6 +89,10 @@ export class InteriorVisual {
     this.group.name = `interior:${space.id}`;
     this.group.position.set(f.x, 0, f.z);
     this.group.rotation.y = f.yaw(0);
+    this.shade.name = 'interior sun blocker';
+    this.shade.castShadow = true;
+    this.shade.visible = false;
+    this.group.add(this.shade);
     this.group.updateMatrixWorld(true);
     this.group.matrixAutoUpdate = false;
     this.uniforms.iGrid.value.copy(this.group.matrixWorld).invert();
@@ -141,6 +149,7 @@ export class InteriorVisual {
     root.visible = false;
     root.name = `interior zone ${z.data.id}`;
     root.updateMatrixWorld(true);
+    this.block(root);
     z.root = root;
     this.group.add(root);
     root.updateMatrixWorld(true);
@@ -148,6 +157,19 @@ export class InteriorVisual {
     this.stats.triangles += z.triangles;
     this.stats.geometryMB += z.bytes / 1e6;
     this.seen = '';
+  }
+
+  private block(root: Object3D): void {
+    this.shells.push(shell(root));
+    const all = new Float32Array(this.shells.reduce((n, s) => n + s.length, 0));
+    let at = 0;
+    for (const s of this.shells) {
+      all.set(s, at);
+      at += s.length;
+    }
+    this.shade.geometry.dispose();
+    this.shade.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(all, 3));
+    this.shade.visible = at > 0;
   }
 
   // ---------- furniture and door leaves: two batches ----------

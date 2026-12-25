@@ -372,10 +372,22 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   }
 
   // ---- areas ----
+  // Fountains that are models with their own pad, water and jets (props.json: tower_lawn_fountain, and
+  // paseo_fountain with paseo_paving). No basin is drawn there. Plain paving a hand narrower than the
+  // model's pad lies under it, so that neither water nor grass comes through.
+  const modelFountains = [
+    { x: -13.4, z: 59.4, radius: 6.9 },
+    { x: 220.44, z: 73.47, radius: 4.5 },
+  ];
+  for (const f of modelFountains) add(SURF.concrete, [ngon(f.x, f.z, f.radius, 48, 0)]);
   for (const a of input.areas) {
     const surf = areaSurface(a);
     if (surf === null) {
       if (!a.line) drop('area ' + a.kind);
+      continue;
+    }
+    if (surf === SURF.water && modelFountains.some((f) => a.polygon.outer.some((q) => Math.hypot(q[0] - f.x, q[1] - f.z) < f.radius))) {
+      drop('fountain basin where a model stands');
       continue;
     }
     add(surf, polygonToPaths(a.polygon));

@@ -12,7 +12,7 @@ export interface Places {
   share: number;
   /** The light is taken from the lamp nearest to this point. */
   home: XZ;
-  goal: { building: string; name: string; front: XZ };
+  goal: { building: string; name: string; front: XZ; /** Where the light rises to in the end: x, height above ground, z. */ top: [number, number, number] };
 }
 
 export const PLACES: Places = {
@@ -31,7 +31,7 @@ export const PLACES: Places = {
   ],
   reach: 30,
   share: 0.3,
-  // Tower Lawn, where a new player starts (DEFAULT_SPAWN), and the lawn front of the tower.
-  home: [-22, 56],
-  goal: { building: 'w25774628', name: 'Tower Hall', front: [-34, 2] },
+  // On Tower Lawn, straight ahead of where a new player starts; and the lawn front of the tower.
+  home: [-12, 32],
+  goal: { building: 'w25774628', name: 'Tower Hall', front: [-34, 2], top: [-23, 24, -6] },
 };

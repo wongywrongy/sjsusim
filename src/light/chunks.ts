@@ -258,20 +258,25 @@ bool lcLampLight( int id, out IncidentLight l ) {
 	l.direction = vec3( 0.0, 1.0, 0.0 );
 	l.visible = false;
 	if ( d2 >= b.w * b.w ) return false;
+	int row = int( lcU[ LC_U_LAMPS2 ].z );
+	int t = id * 16;
 	float d = sqrt( d2 );
 	vec3 dir = v / d;
 	float end = 1.0 - pow2( d2 / ( b.w * b.w ) );
 	// The optics throw less straight down and more to the side, and next to nothing above the head.
 	float shape = ( 0.62 + 0.9 * ( 1.0 - dir.y * dir.y ) ) * smoothstep( - 0.35, 0.12, dir.y );
+	if ( b.w < 0.0 ) {
+		// A floodlight: a beam with a soft edge instead of a lantern.
+		vec4 aim = texelFetch( lcLamp, ivec2( t % width, row + t / width ), 0 );
+		shape = smoothstep( aim.w, 1.0, dot( - dir, aim.xyz ) );
+	}
 	#ifdef LC_LAMP_REACH
-	{
+	else {
 		// Clear distance around the lamp in 64 directions.
 		float turn = fract( atan( - v.z, - v.x ) * 0.15915494 ) * 64.0 - 0.5;
 		int i0 = int( floor( turn ) );
 		int i1 = ( i0 + 1 ) & 63;
 		i0 = i0 & 63;
-		int row = int( lcU[ LC_U_LAMPS2 ].z );
-		int t = id * 16;
 		int k0 = t + i0 / 4;
 		int k1 = t + i1 / 4;
 		float r0 = texelFetch( lcLamp, ivec2( k0 % width, row + k0 / width ), 0 )[ i0 & 3 ];
@@ -286,7 +291,17 @@ bool lcLampLight( int id, out IncidentLight l ) {
 	l.visible = true;
 	return true;
 }
+/**
+ * Lamplight as it leaves a surface. Under a warm lamp a leaf sends back almost no blue, which a screen shows as neon
+ * lime; a photograph shows a quiet olive. What is green and has no blue loses part of its color, and the brightest is held back.
+ */
+vec3 lcLampTone( vec3 c ) {
+	float w = smoothstep( 0.74, 0.96, c.g / max( c.r, 1e-5 ) ) * smoothstep( 0.45, 0.25, c.b / max( c.g, 1e-5 ) );
+	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+	return mix( c, mix( vec3( l ) * vec3( 1.06, 1.0, 0.86 ), c, 0.5 ) / ( 1.25 + 3.2 * l ), w );
+}
 #ifdef LC_ROOMS
+uniform float lcOpen; // 0 while the real rooms behind this glass are loaded (models.ts)
 /**
  * Rooms behind plain glass after dark: a grid of boxes in the plane of the wall, looked into along the view ray, about
  * half of them lit. \`v\` runs from the eye to the glass at \`p\`, \`n\` is the wall's normal, all in world space.
@@ -305,7 +320,8 @@ vec3 lcRooms( vec3 p, vec3 n, vec3 v ) {
 	float s = min( min( t.x, t.y ), t.z );
 	vec3 hit = f + d * s;
 	vec3 r = fract( sin( vec3( dot( vec3( cell, floor( h.x * 4.0 + 0.5 ) + 9.0 * floor( h.y * 4.0 + 0.5 ) ), vec3( 127.1, 311.7, 74.7 ) ) ) + vec3( 0.0, 1.7, 4.1 ) ) * 43758.5453 );
-	float on = step( 0.52, r.x ) * smoothstep( 0.0, 0.35, lcU[ LC_U_NIGHT ].y - 0.6 * r.y );
+	float on = step( 0.4, r.x ) * smoothstep( 0.0, 0.35, lcU[ LC_U_NIGHT ].y - 0.6 * r.y );
+	on = max( on, 0.07 * lcU[ LC_U_NIGHT ].y ); // a dark room still gets some light from the corridor
 	bool ceiling = s == t.y && d.y > 0.0;
 	float shade = ceiling ? 0.8 : ( s == t.y ? 0.32 : 0.6 );
 	vec3 l = vec3( 0.5, 0.92, 0.45 ) * size - hit;
@@ -313,7 +329,7 @@ vec3 lcRooms( vec3 p, vec3 n, vec3 v ) {
 	// Ceiling lights: two rows of panels.
 	vec2 k = fract( hit.xz / vec2( 2.3, 2.2 ) );
 	if ( ceiling ) c += 2.0 * step( abs( k.x - 0.5 ), 0.13 ) * step( abs( k.y - 0.5 ), 0.27 );
-	return c * mix( vec3( 1.0, 0.8, 0.55 ), vec3( 0.95, 0.96, 0.92 ), r.z ) * ( on * 0.62 );
+	return c * mix( vec3( 1.0, 0.69, 0.39 ), vec3( 0.93, 0.96, 0.94 ), smoothstep( 0.4, 1.0, r.z ) ) * ( on * 0.62 );
 }
 #endif
 #endif
@@ -405,6 +421,8 @@ const LAMPS = /* glsl */ `#if defined( LC_LIT ) && defined( RE_Direct )
 
 		ivec2 lcCell = ivec2( floor( ( lcP.xz - lcU[ LC_U_LAMPS ].xy ) * lcU[ LC_U_LAMPS ].z ) );
 
+		vec3 lcOther = reflectedLight.directDiffuse;
+
 		if ( lcCell.x >= 0 && lcCell.y >= 0 && lcCell.x < int( lcU[ LC_U_LAMPS ].w ) && lcCell.y < int( lcU[ LC_U_LAMPS2 ].x ) ) {
 
 			for ( int lcK = 0; lcK < LC_LAMPS; lcK ++ ) {
@@ -420,6 +438,8 @@ const LAMPS = /* glsl */ `#if defined( LC_LIT ) && defined( RE_Direct )
 			}
 
 		}
+
+		reflectedLight.directDiffuse = lcOther + lcLampTone( reflectedLight.directDiffuse - lcOther );
 
 	}
 
@@ -439,9 +459,14 @@ const EVENING = /* glsl */ `
 	totalEmissiveRadiance *= lcU[ LC_U_NIGHT ].y;
 #endif
 #if defined( LC_ROOMS ) && defined( LC_LIT )
-	if ( lcU[ LC_U_NIGHT ].y > 0.0 ) {
+	// Glass is what is dark and smooth: far models and atlases keep their windows in one material with frames and walls.
+	float lcPane = lcOpen * smoothstep( 0.55, 0.3, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
+	#ifdef USE_ROUGHNESSMAP
+		lcPane *= smoothstep( 0.29, 0.17, roughnessFactor );
+	#endif
+	if ( lcU[ LC_U_NIGHT ].y * lcPane > 0.0 ) {
 		// See-through glass is blended by its opacity later on; the light of a room is not.
-		totalEmissiveRadiance += lcRooms( cameraPosition - vViewPosition * mat3( viewMatrix ), nonPerturbedNormal * mat3( viewMatrix ), - normalize( vViewPosition ) * mat3( viewMatrix ) ) / max( diffuseColor.a, 0.4 );
+		totalEmissiveRadiance += lcPane * lcRooms( cameraPosition - vViewPosition * mat3( viewMatrix ), nonPerturbedNormal * mat3( viewMatrix ), - normalize( vViewPosition ) * mat3( viewMatrix ) ) / max( diffuseColor.a, 0.4 );
 	}
 #endif
 `;

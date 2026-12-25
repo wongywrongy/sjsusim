@@ -131,6 +131,7 @@ def build(lod):
                 g.deck("ground %d.%d" % (i, j), *q, L0(q[2]), L0(q[3]), "v", soffit=False, cell=lod_cell)
         else:
             g.deck("ground %d" % i, *r, L0(r[2]), L0(r[3]), "v", soffit=False, cell=lod_cell)
+    S.ground("beside west garage", (U0 - 3.2, U1 + 1.3, V0 - 1.4, V1 + 4.6), slope=((0, V0), L0(V0) - 0.04, (0, V1), L0(V1) - 0.04))
     S.ground("west garage floor", (U0 + 1, U1 - 1, V0 + 1, V1 - 1), slope=((0, V0), L0(V0) - 0.35, (0, V1), L0(V1) - 0.35))
     for p, q in (((U0, V1), (U0, WS[3])), ((U0, WS[2]), (U0, V0)), ((U0, V0), (SE[0], V0)), ((U1, SE[3]), (U1, V1)), ((U1, V1), (U0, V1))):
         g.bar(p, q, -0.3, 0.0, -2.4, (L0(p[1]), L0(q[1])), skip="KB")

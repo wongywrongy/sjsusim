@@ -3,7 +3,7 @@
  * quarter of campus each one belongs to. Pure TypeScript, the same in the browser and in Node.
  *
  * Nothing here is a fixed spot. The lamps are the ones the campus is lit with (src/light/lamps.ts: the mapped ones where
- * they are mapped, the rest along the mapped walks), at one fixed resolution, so the field is the same at every quality.
+ * they are mapped, the rest along the mapped walks), at the resolution of the quality in use: what plays is what one sees.
  * A lamp plays if a rider can get to it past everything that is solid in the current data (static.ts). When the map
  * changes, lamps, passes, needs and distances change with it.
  */
@@ -17,7 +17,7 @@ import { RIDE } from '../ride/tuning';
 import { type PathGraph, buildGraph, nearestNode, nearestOnPath, reach, segmentClear } from './graph';
 import { PLACES, type Places } from './places';
 import { TUNE, carries } from './rules';
-import { type CampusFiles, staticCollision } from './static';
+import { type CampusFiles, furnitureId, staticCollision } from './static';
 
 export interface FieldLamp {
   /** The lamp's id in the light: an OSM id, or "<way id>:<n>" for one placed along a walk. */
@@ -44,20 +44,24 @@ export interface Quarter {
   need: number;
 }
 
-export interface Field {
+/** What the rules and the pictures need: plain data, so a worker can work it out and hand it over. */
+export interface FieldData {
   lamps: FieldLamp[];
-  byId: Map<string, number>;
   quarters: Quarter[];
   /** Lamp index -> quarter indices. */
   quartersOf: number[][];
   /** The lamp the light is taken from. */
   home: number;
-  /** Where the light is brought in the end, and free ground in front of it. */
-  goal: { id: string; name: string; x: number; z: number; rings: XZ[][]; door: XZ };
-  graph: PathGraph;
-  collision: CollisionWorld;
+  /** Where the light is brought in the end: the walls it has to come near, free ground in front, and the spot it rises to. */
+  goal: { id: string; name: string; x: number; z: number; rings: XZ[][]; door: XZ; top: [number, number, number] };
   /** The campus outline. */
   outline: XZ[];
+}
+
+/** With the walks and walls it was worked out from, for planning, test riders and checks. */
+export interface Field extends FieldData {
+  graph: PathGraph;
+  collision: CollisionWorld;
 }
 
 /** Half the width a rider takes, with a hand's breadth to spare. */
@@ -85,7 +89,8 @@ export interface Ground {
   bounds: { minX: number; minZ: number; maxX: number; maxZ: number };
 }
 
-export function buildField(files: CampusFiles, ground: Ground, places: Places = PLACES): Field {
+/** `cell`: how fine the light's height map is at the quality in use, so that the lamps that play are the lamps one sees. */
+export function buildField(files: CampusFiles, ground: Ground, places: Places = PLACES, cell = LEVELS.medium.cell): Field {
   const collision = staticCollision(files, ground.groundAt);
   const graph = buildGraph(files.walk, collision, RIDER);
   const outline = files.areas.find((a) => a.kind === 'campus')?.polygon.outer ?? [];
@@ -95,12 +100,18 @@ export function buildField(files: CampusFiles, ground: Ground, places: Places = 
     const g = ground.groundAt(p.x, p.z);
     return { id: p.id, x: p.x, y: g + PATH_LAMP.height, z: p.z, groundY: g };
   });
-  const map = buildHeightMap(gridFor(ground.bounds, LEVELS.medium.cell), ground.groundAt, files.buildings, files.trees);
+  // The same grid as src/light/index.ts, which coarsens it for a larger world.
+  const b = ground.bounds;
+  const grow = Math.max(1, Math.sqrt(((b.maxX - b.minX) * (b.maxZ - b.minZ)) / 1.5e6));
+  const map = buildHeightMap(gridFor(b, cell * grow), ground.groundAt, files.buildings, files.trees);
   const near = (x: number, z: number) => outline.length < 3 || pointInRing(outline, x, z) || distToRings([outline], x, z) < 3;
   let lamps: FieldLamp[] = [];
   for (const l of placeLamps({ mapped, paths: files.paths, areas: files.areas, map, groundAt: ground.groundAt, guess: true })) {
     // Street lamps belong to the city and burn anyway.
     if (l.kind !== 'path' || !near(l.x, l.z)) continue;
+    // One that ended up inside a building or a planter is out. Its own post is what it may stand in.
+    const inside = collision.solidAt(l.x, l.z);
+    if (inside !== null && inside !== furnitureId(l.id)) continue;
     const spot = passBeside(l.x, l.z, collision, graph);
     if (spot) lamps.push({ id: l.id, x: l.x, z: l.z, groundY: l.groundY, ...spot });
   }
@@ -132,8 +143,8 @@ export function buildField(files: CampusFiles, ground: Ground, places: Places = 
   const door = nearestOnPath(graph, gx, gz, 60, (p) => distToRings(rings, p[0], p[1]) < TUNE.goalReach - 1 && collision.isFree(p[0], p[1], RIDER)) ?? freeNear(collision, gx, gz);
 
   return {
-    lamps, byId: new Map(lamps.map((l, i) => [l.id, i])), quarters, quartersOf, home,
-    goal: { id: places.goal.building, name: places.goal.name, x: gx, z: gz, rings, door }, graph, collision, outline,
+    lamps, quarters, quartersOf, home, graph, collision, outline,
+    goal: { id: places.goal.building, name: places.goal.name, x: gx, z: gz, rings, door, top: places.goal.top },
   };
 }
 

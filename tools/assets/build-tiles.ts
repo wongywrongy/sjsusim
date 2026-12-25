@@ -18,11 +18,14 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'three/addons/libs/fflate.module.js';
-import type { BuildingEntry, Manifest, PathFeature, XZ } from '../../shared/types';
+import type { BuildingEntry, Manifest, PathFeature, TerrainMeta, XZ } from '../../shared/types';
+import { Heightfield } from '../../src/app/heightfield';
+import { doorsByBuilding } from '../../src/facade/core/doors';
 import { streetHints } from '../../src/facade/street';
 import { FORMAT_VERSION } from '../../src/stream/format';
 import { fnv1aBytes, hex8 } from '../../src/stream/hash';
 import { reconcile } from '../../src/stream/reconcile';
+import { siteHash, siteOf } from '../../src/stream/site';
 import { type FileInfo, type RegionInfo, type TileIndex, checkIndex, checkRegion, regionIdOf } from '../../src/stream/tile-index';
 import { type Previous, type Tileset, buildTileset } from '../../src/stream/tileset';
 
@@ -43,7 +46,7 @@ function kitFingerprint(): string {
   const files = [
     ...readdirSync(join(root, 'src/facade/core')).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f) => `src/facade/core/${f}`),
     'src/facade/street.ts',
-    ...['format', 'hash', 'pack', 'tile-index', 'tileset'].map((f) => `src/stream/${f}.ts`),
+    ...['format', 'hash', 'pack', 'site', 'tile-index', 'tileset'].map((f) => `src/stream/${f}.ts`),
   ].sort();
   for (const f of files) hash.update(`${f}\n${readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')}\n`);
   return hash.digest('hex').slice(0, 16);
@@ -57,6 +60,15 @@ if (!existsSync(join(root, 'public/data/manifest.json'))) {
 const manifest = read<Manifest>('public/data/manifest.json');
 const paths = existsSync(join(root, 'public/data/paths.json')) ? read<PathFeature[]>('public/data/paths.json') : [];
 const kit = kitFingerprint();
+const doors = doorsByBuilding(existsSync(join(root, 'public/data/nav/doors.json')) ? read<unknown>('public/data/nav/doors.json') : null);
+/** The game's own ground, from the file the game prefers (src/app/start.ts). */
+function terrain(): Heightfield | null {
+  const bin = ['terrain16.bin', 'terrain.bin'].map((f) => join(root, 'public/data', f)).find((f) => existsSync(f));
+  if (!bin || !existsSync(join(root, 'public/data/terrain.json'))) return null;
+  const b = readFileSync(bin);
+  return Heightfield.fromFiles(read<TerrainMeta>('public/data/terrain.json'), b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+}
+const groundAt = terrain()?.heightAt ?? null;
 
 /** What the last build left on disk. Throws if it can't be used. */
 function onDisk(): { index: TileIndex; regions: Map<string, RegionInfo> } {
@@ -85,6 +97,12 @@ if (args.includes('--check')) {
       const r = reconcile(byRegion.get(id) ?? [], regions.get(id)?.tiles ?? []);
       for (const k of ['added', 'changed', 'gone', 'modelled'] as const) sum[k] += r[k];
     }
+    const live = new Map(manifest.buildings.map((e) => [e.id, e] as const));
+    const moved = [...regions.values()].flatMap((r) => r.tiles).filter((t) => {
+      const list = t.buildings.map((b) => live.get(b[0])).filter((e) => e !== undefined);
+      return list.length === t.buildings.length && t.site !== siteHash(list.map((entry) => ({ entry, site: siteOf(entry, null, doors, groundAt) })), groundAt);
+    });
+    if (moved.length) problems.push(`doors or ground have changed under ${moved.length} tiles`);
     if (sum.added) problems.push(`${sum.added} buildings of the manifest are not in the tiles`);
     if (sum.changed) problems.push(`${sum.changed} buildings have changed in the manifest`);
     if (sum.gone + sum.modelled) problems.push(`${sum.gone + sum.modelled} buildings in the tiles have a model now or left the manifest`);
@@ -107,6 +125,8 @@ const build = (label: string, previous: Previous | null): Tileset => {
   return buildTileset(manifest.buildings, fronts, {
     kit,
     previous,
+    doors,
+    groundAt,
     deflateRaw: (d) => deflateSync(d, { level: 9, mem: 9 }),
     onProgress: (done, total) => {
       const now = performance.now();

@@ -7,6 +7,7 @@
 import { Box3, Group, Vector3 } from 'three';
 import type { BuildingEntry } from '../../shared/types';
 import type { Family } from '../facade/core/palette';
+import { FOOT_DEPTH } from '../facade/core/plan';
 import type { Bank } from './bank';
 import type { Cargo } from './cargo';
 import type { Fader, Lane } from './fade';
@@ -62,7 +63,7 @@ function boundsOf(entries: readonly BuildingEntry[]): WorldBox {
       box[3] = Math.max(box[3], x + 1);
       box[5] = Math.max(box[5], z + 1);
     }
-    box[1] = Math.min(box[1], e.baseY - 1);
+    box[1] = Math.min(box[1], e.baseY - FOOT_DEPTH);
     box[4] = Math.max(box[4], e.baseY + e.height + (e.roof?.ridgeHeight ?? 0) + 5);
   }
   return box;

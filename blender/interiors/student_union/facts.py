@@ -16,6 +16,7 @@ YAW = 30.65
 
 # levels
 LOWER = -4.10       # [X]
+FOOT = -1.63        # the footings of the outside walls end just above this: ceilings below them go this low
 GROUND = 0.36       # [X]
 UPPER = 4.70        # [X]
 SQUARE = -0.45      # [X] paving at the dining terrace doors

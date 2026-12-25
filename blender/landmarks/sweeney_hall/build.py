@@ -68,7 +68,7 @@ def specs():
         "frame": dict(color="#cfd1ca", rough=0.5, metal=0.1, far="white"),
         "dark": dict(color="#3a3833", rough=0.6, far="glass"),
         "step": dict(tex=step, rough=0.9, normal=0.8),
-        "roof": dict(tex=T.gravel(512, 4.0, "#c6c5bf", 8), rough=0.95, far="step"),
+        "roof": dict(tex=T.gravel(512, 4.0, "#dddbd4", 8), rough=0.95, far="step"),
         "rail": dict(color="#2a2d2e", rough=0.5, metal=0.4, far="glass"),
         "soil": dict(color="#4b3d2f", rough=1.0, far="step"),
         "leaf": dict(color="#55702f", rough=0.6, far="sage"),
@@ -207,7 +207,7 @@ def north(m):
     m.box(NW - 0.05, NE + 0.05, 27.0, NV + 0.12, 3.78, 4.03, "sage", skip="SB")
     m.poly([(NW - .05, 27.0, 3.78), (NE + .05, 27.0, 3.78), (NE + .05, NV + .12, 3.78), (NW - .05, NV + .12, 3.78)], "white", (0, 0, -1))
     blank(m, NW, NW + 0.3, GV1, NV, 3.86, 16.05, edge="NT")                    # tall blank slab at the corner
-    blank(m, NE - 0.3, NE, 30.9, NV, FL - 0.5, 15.9, edge="NT")                # fin at the other end
+    blank(m, NE - 0.3, NE, 30.9, NV, LOW, 15.9, edge="NT")                # fin at the other end
     # ground floor, set back behind square green posts
     back = 28.2
     f = WF((NE - 0.3, back), (-19.5, back))
@@ -329,13 +329,13 @@ def garage_side(m):
 
 def west_wing(m):
     """End of the south wing and the low annex in front of it."""
-    f = WF((-32.9, -14.0), (-32.9, -26.9))
+    f = WF((-32.9, EV0), (-32.9, -26.9))
     quad(m, f, 0, f.L, LOW, ROOF, "white")
     quad(m, WF((-32.9, -26.9), (SU0, -26.9)), 0, 4.6, LOW, ROOF, "white")
-    a = WF((-28.9, GV0), (-28.9, -14.0))
+    a = WF((-28.9, GV0), (-28.9, EV0))
     quad(m, a, 0, a.L, LOW, ROOF, "white")
     quad(m, WF((NW, GV0), (-28.9, GV0)), 0, 3.13, LOW, ROOF, "white")
-    b = WF((-28.9, -14.0), (-32.9, -14.0))              # the gallery turns the corner here
+    b = WF((-28.9, EV0), (-32.9, EV0))              # the gallery turns the corner here
     quad(m, b, 0, b.L, LOW, ROOF, "white")
     for z in SLABS:
         m.wbox(b, 0.3, b.L - 0.3, 0.0, 0.03, z + 0.25, z + 3.3, "dark", skip="K")
@@ -394,11 +394,16 @@ def court(m):
             for z in (3.85, 7.7, 11.55, 15.2):
                 eyebrow(m, wf, 0.5, wf.L - 0.5, 0.5, z)
         door(m, wf, wf.L * 0.3, FL - 0.1)
-    m.box(-8.8, 3.4, 7.0, 13.4, LOW, 4.0, "white", skip="B", top="roof")
-    m.box(-9.1, 3.7, 6.7, 13.7, 3.85, 4.05, "sage", skip="", top="roof")
-    door(m, WF((-8.8, 7.0), (3.4, 7.0)), 6.0, FL - 0.1)
+    # one-storey house in the court and the covered walk beside it (2026 city aerial)
+    m.prism([(-8.1, 7.9), (1.2, 7.9), (1.8, v1), (-8.6, v1)], LOW, 3.85, "white", skip=(2,))
+    m.prism([(-8.3, 7.7), (1.4, 7.7), (2.0, v1), (-8.8, v1)], 3.85, 4.05, "sage", top="roof", bottom="white", skip=(2,))
+    m.box(u0, -8.7, 13.0, v1, 3.7, 3.9, "sage", skip="WEN", top="roof", bottom="white")
+    for u in np.arange(u0 + 2.4, -9.0, 2.7):
+        m.box(u - .08, u + .08, 13.15, 13.31, LOW, 3.72, "sage", skip="TB")
+    f = WF((-8.1, 7.9), (1.2, 7.9))
+    door(m, f, 6.0, FL - 0.1)
     if not m.lod:
-        band(m, WF((-8.8, 6.98), (3.4, 6.98)), 7.6, 11.6, 1.2, 2.9, np.random.default_rng(3))
+        band(m, f.shifted(0.02) if hasattr(f, "shifted") else f, 0.8, 4.6, 1.2, 2.9, np.random.default_rng(3))
 
 
 def roof(m):
@@ -406,24 +411,44 @@ def roof(m):
     z = ROOF
     # rectangles meet edge to edge: two faces in one plane render black in Cycles
     for r in ((NW, NE, v1, NP + .1), (NE, u1, v1, 30.99), (u1, 24.41, EV1, 30.99), (24.41, 27.11, EV1, 25.81), (NW, u0, v0, v1), (u1, EU - .05, EV0, EV1),
-              (-28.9, u1, -14.0, v0), (-32.9, u1, -26.89, -14.0), (u1, 32.18, -26.89, EV0)):
+              (-28.9, u1, EV0, v0), (-32.9, u1, -26.89, EV0), (u1, 32.18, -26.89, EV0)):
         m.poly([(r[0], r[2], z), (r[1], r[2], z), (r[1], r[3], z), (r[0], r[3], z)], "roof", (0, 0, 1))
     for wf in (WF((NE, NP), (NW, NP)), WF((NW, NP), (NW, GV0))):         # low upstand above the slab edges
         quad(m, wf, 0, wf.L, 15.4, z, "white", 0.0)
     quad(m, WF((SU0, SP), (SU1, SP)), 0, SU1 - SU0, 15.0, z, "white")
-    for a in ((-23, -9, 23.5, 29), (-8, 12.5, 23.2, 29), (-8, 12.5, 18.3, 22.7), (-16, -1.5, -24.5, -18), (-16, -1.5, -17.5, -11), (1, 22.5, -17.5, -11), (13, 22.5, -21.5, -18)):
-        m.box(a[0], a[1], a[2], a[3], z - 0.02, z + 0.28, "rail", skip="B", top="glass" if m.lod == 0 else "rail")
+    # solar arrays, panel by panel: (west end, north edge, rows of (first panel, how many))
+    pu, pv = 2.06, 1.31
+    for a0, b0, rows in ((-23.8, 29.7, [(0, 8), (0, 8), (0, 7), (0, 7), (0, 6)]),
+                         (-6.8, 29.7, [(0, 10), (0, 9)] + [(0, 10)] * 4 + [(-1, 6), (6, 4), (-1, 6), (6, 4), (-1, 11)]),
+                         (-16.5, -10.9, [(0, 8)] * 4 + [(0, 7)] * 7), (0.6, -10.9, [(0, 11)] * 6 + [(6, 5)] * 3)):
+        k, split = 0, False
+        for i, n in rows:
+            y1 = b0 - pv * k
+            a, b = a0 + pu * i, a0 + pu * (i + n)
+            if m.lod:
+                m.poly([(a, y1 - pv, z + .3), (b, y1 - pv, z + .3), (b, y1, z + .3), (a, y1, z + .3)], "glass", (0, 0, 1), uv=pane_uv(2))
+            else:
+                m.box(a, b, y1 - pv + .06, y1 - .06, z - .02, z + .25, "frame", skip="B")
+                for j in range(n):
+                    c = a + pu * j
+                    m.poly([(c + .05, y1 - pv + .1, z + .262), (c + pu - .05, y1 - pv + .1, z + .262), (c + pu - .05, y1 - .12, z + .262), (c + .05, y1 - .12, z + .262)], "glass", (0, 0, 1), uv=pane_uv(2))
+            split = i == -1 and n == 6                    # the row goes on after a gap
+            k += 0 if split else 1
+    if not m.lod:
+        for a, b, q in ((-21.2, 20.6, .6), (-15.4, 19.3, .7), (-10.8, 18.9, .7), (29.0, -17.0, 1.1), (26.6, -14.4, .6), (26.5, -22.4, .6), (30.9, 17.9, .8), (-25.0, 29.6, .6)):
+            m.box(a - q, a + q, b - q * .7, b + q * .7, z - .02, z + .55 + q * .4, "frame", skip="B")
 
 
 # ----------------------------------------------------------------------------------------------- the ground around
 def site(m, st):
     rng = np.random.default_rng(12)
-    v_edge, walk0, w_edge = 33.0, 26.0, -31.0
+    v_edge, walk0, w_edge, cv, r_top, r_low = 32.6, 26.2, -31.1, 31.2, 9.2, 19.4      # from the 2026 city aerial
     # colonnade and corner walk
-    ring = [(w_edge, walk0), (-19.5, walk0), (-19.5, 28.2), (NE, 28.2), (NE, v_edge), (w_edge, v_edge)]
-    m.poly([(u, v, FL) for u, v in ring], "step", (0, 0, 1))
-    for i in (0, 4, 5):
-        wf = WF(ring[i], ring[(i + 1) % 6])
+    ring = [(w_edge, walk0), (-19.5, walk0), (-19.5, 28.2), (NE, 28.2), (NE, v_edge), (r_top, v_edge), (r_top, 34.2), (7.8, 34.2), (7.8, v_edge), (-27.2, v_edge), (-27.2, cv), (w_edge, cv)]
+    for q in ((w_edge, -19.5, walk0, 28.2), (w_edge, NE, 28.2, cv), (-27.2, NE, cv, v_edge), (7.8, r_top, v_edge, 34.2)):
+        m.poly([(q[0], q[2], FL), (q[1], q[2], FL), (q[1], q[3], FL), (q[0], q[3], FL)], "step", (0, 0, 1))
+    for i in (0, 4, 6, 7, 8, 9, 10, 11):
+        wf = WF(ring[i], ring[(i + 1) % 12])
         quad(m, wf, 0, wf.L, LOW, FL, "step")
     st.floor("colonnade", ring, FL)
 
@@ -438,38 +463,66 @@ def site(m, st):
         for s in (0.1, wf.L - 0.1):
             kit.railing(m, wf.P(s, 0, -0.35)[:2], wf.P(s, 0, run + 0.3)[:2], FL, "rail", h=0.9, rails=(0.92,), picket=0, post=9, t=0.05, z1=z1)
 
-    flight("corner steps", (w_edge, 32.4), (w_edge, 27.0), 3, -0.32)
-    flight("paseo steps", (-16.6, v_edge), (-21.4, v_edge), 3, -0.38)
-    # planters along the lawn
-    for a, b, k in ((-30.2, -21.7, 10), (-16.3, -5.0, 12), (-4.0, 7.0, 12), (8.0, NE - 0.3, 10)):
-        bed(m, a, b, v_edge + 0.02, v_edge + 1.7, 0.2, 0.1, rng, plants=k, h=0.55)
-        st.block((a, b, v_edge + 0.02, v_edge + 1.7), LOW, 0.2)
-    # ramp at the east end
-    r0, r1, z1 = NE, 26.8, -0.58
-    m.poly([(r0, 31.2, FL), (r0, v_edge, FL), (r1, v_edge, z1), (r1, 31.2, z1)], "step", (0, 0, 1))
-    for v, n in ((31.2, -1), (v_edge, 1)):
-        m.poly([(r0, v, LOW), (r1, v, LOW), (r1, v, z1), (r0, v, FL)], "step", (0, n, 0))
+    flight("corner steps", (w_edge, cv - 0.1), (w_edge, walk0 + 0.1), 3, -0.32)
+    flight("paseo steps", (-21.2, v_edge), (-24.4, v_edge), 3, -0.36)
+    # narrow slope from the corner toward the lawn, railing on its open side
+    m.poly([(-28.6, cv, FL), (-27.2, cv, FL), (-27.2, 33.9, -.32), (-28.6, 33.9, -.32)], "step", (0, 0, 1))
+    m.poly([(-28.6, cv, LOW), (-28.6, 33.9, LOW), (-28.6, 33.9, -.32), (-28.6, cv, FL)], "step", (-1, 0, 0))
+    st.floor("corner slope", (-28.6, -27.2, cv, 33.9), slope=((0, cv), FL, (0, 33.9), -0.32))
+    kit.railing(m, (-28.5, cv), (-28.5, 33.8), FL, "rail", picket=0, rails=(1.0, 0.55), z1=-0.32)
+    kit.railing(m, (w_edge + .1, cv - .1), (-28.6, cv - .1), FL, "rail", picket=0, rails=(1.0, 0.55))
+    st.wall((w_edge + .1, cv - .1), (-28.6, cv - .1), FL - .3, FL + 1.0)
+    st.wall((-28.5, cv), (-28.5, 33.8), -.6, FL + 1.0)
+    # planters along the lawn: a square one at the corner, two with a curved front
+    bed(m, -27.2, -24.5, v_edge + 0.02, 34.2, 0.2, 0.1, rng, plants=6, h=0.55)
+    st.block((-27.2, -24.5, v_edge + 0.02, 34.2), LOW, 0.2)
+    for a, b in ((-20.9, -6.6), (-6.6, 7.7)):
+        n = 4 if m.lod else 12
+        us = [b + (a - b) * i / n for i in range(n + 1)]
+        front = lambda u, d=0.0: v_edge + 0.35 + (1.1 * math.sin(math.pi * (u - a) / (b - a))) - d      # noqa: E731,B023
+        outer = [(a, v_edge + .02), (b, v_edge + .02)] + [(u, front(u)) for u in us]
+        m.prism(outer, LOW, 0.2, "step", skip=(0,))
+        for u, w in zip(us, us[1:]):                      # rim and soil
+            m.poly([(w, front(w, .22), .2), (u, front(u, .22), .2), (u, front(u), .2), (w, front(w), .2)], "step", (0, 0, 1))
+            m.poly([(w, v_edge + .02, .12), (u, v_edge + .02, .12), (u, front(u, .22), .12), (w, front(w, .22), .12)], "soil", (0, 0, 1))
+        for _ in range(26):
+            u = rng.uniform(a + .8, b - .8)
+            clump(m, u, rng.uniform(v_edge + .15, front(u, .4)), 0.1, 0.55 * rng.uniform(.7, 1.2), 15, rng)
+        st.block(outer, LOW, 0.2)
+    # ramp in front of the east half of the colonnade, low end toward 7th Street
+    z1 = -0.6
+    m.poly([(r_top, v_edge, FL), (r_top, 34.2, FL), (r_low, 34.2, z1), (r_low, v_edge, z1)], "step", (0, 0, 1))
+    for v, n in ((v_edge + .001, -1), (34.2, 1)):
+        m.poly([(r_top, v, LOW), (r_low, v, LOW), (r_low, v, z1), (r_top, v, FL)], "step", (0, n, 0))
         w = v + (0.1 if n < 0 else -0.1)
-        kit.railing(m, (r0 + .1, w), (r1, w), FL, "rail", picket=0, rails=(1.0, 0.55), z1=z1)
-        st.wall((r0, w), (r1, w), z1 - .3, FL + 1.0)
-    st.floor("ramp", (r0, r1, 31.2, v_edge), slope=((r0, 32), FL, (r1, 32), z1))
+        kit.railing(m, (r_top + .1, w), (r_low, w), FL, "rail", picket=0, rails=(1.0, 0.55), z1=z1)
+        st.wall((r_top + .1, w), (r_low, w), z1 - .3, FL + 1.0)
+    kit.railing(m, (7.85, 34.1), (r_top + .1, 34.1), FL, "rail", picket=0, rails=(1.0, 0.55))
+    st.wall((7.85, 34.1), (r_top + .1, 34.1), FL - .3, FL + 1.0)
+    st.floor("ramp", (r_top, r_low, v_edge, 34.2), slope=((r_top, 33), FL, (r_low, 33), z1))
     st.floor("east landing", (27.11, 30.2, EV1 + 0.02, 25.0), FL)
     # planting under the galleries
-    bed(m, -30.6, NW - 0.3, 18.0, 25.4, 0.25, 0.15, rng, plants=26, h=1.25)
-    bed(m, -30.6, NW - 0.3, -7.6, 16.4, 0.25, 0.15, rng, plants=60, h=1.1)
-    st.block((-30.6, NW - 0.3, 18.0, 25.4), LOW, 0.25)
-    st.block((-30.6, NW - 0.3, -7.6, 16.4), LOW, 0.25)
+    p0, p1 = 6.2, 11.9                                  # path from the walk to the door under the galleries
+    for a, b, k in ((p1, 25.4, 58), (GV0 + 0.9, p0, 58)):
+        bed(m, -31.2, NW - 0.3, a, b, 0.25, 0.15, rng, plants=k, h=1.15)
+        st.block((-31.2, NW - 0.3, a, b), LOW, 0.25)
     m.poly([(NW - .3, GV0, FL), (-23.5, GV0, FL), (-23.5, 17.5, FL), (NW - .3, 17.5, FL)], "step", (0, 0, 1))
-    m.poly([(-30.6, 16.4, FL), (NW - .3, 16.4, FL), (NW - .3, 18.0, FL), (-30.6, 18.0, FL)], "step", (0, 0, 1))
+    m.poly([(-31.2, p0, FL), (NW - .3, p0, FL), (NW - .3, p1, FL), (-31.2, p1, FL)], "step", (0, 0, 1))
+    m.poly([(-33.4, p0, -.12), (-31.2, p0, FL), (-31.2, p1, FL), (-33.4, p1, -.12)], "step", (0, 0, 1))
+    for v, n in ((p0, -1), (p1, 1)):                    # sides of the path
+        m.poly([(-33.4, v, LOW), (-31.2, v, LOW), (-31.2, v, FL), (-33.4, v, -.12)], "step", (0, n, 0))
+    m.poly([(-33.4, p0, LOW), (-33.4, p1, LOW), (-33.4, p1, -.12), (-33.4, p0, -.12)], "step", (-1, 0, 0))
     st.floor("gallery walk", (NW - 0.3, -23.5, GV0, 17.5), FL)
-    st.floor("gallery path", (-30.6, NW - 0.3, 16.4, 18.0), FL)
+    st.floor("gallery path", (-31.2, NW - 0.3, p0, p1), FL)
+    st.floor("gallery path, slope", (-33.4, -31.2, p0, p1), slope=((-31.2, 0), FL, (-33.4, 0), -0.12))
     # ground
     st.ground("under the walks", (w_edge + 0.4, NE - 0.4, 14.6, v_edge - 0.4), -0.45)
-    st.ground("under the gallery walk", (-30.4, -23.6, GV0, 25.8), -0.3)
+    st.ground("under the gallery walk", (-31.0, -23.6, GV0, 25.8), -0.3)
     st.ground("in front of the planters", (-31.5, 27.5, v_edge - 0.4, 36.2), slope=((-24, 0), -0.34, (18, 0), -0.6))
     st.ground("foot of the corner steps", (w_edge - 3.0, w_edge + 0.4, 25.8, 36.2), -0.32)
+    st.ground("gallery path", (-36.0, -31.0, p0 - 1.0, p1 + 1.0), -0.16)
     st.ground("east landing", (27.2, 31.6, EV1 + 0.1, 25.8), -0.15)
-    st.ground("ramp", (NE - 0.4, 27.6, 31.0, 33.4), -0.6)
+    st.ground("ramp", (NE - 0.4, 27.6, 31.0, 34.6), -0.6)
 
 
 def model(lod, st):
@@ -495,6 +548,7 @@ def views(fr):
         "garage_gap": v(40, -32, 1.4, 0, -26, 7, 20, 150, 60),
         "south_west": v(-60, -24, 1.4, -24, -10, 6.5, 24, 250, 45),
         "above": v(-70, 80, 75, 0, 0, 5, 36, 250, 50),
+        "plan": v(-1, 4.5, 150, -1, 5, 0, 38, 225, 45),
     }
 
 
@@ -523,8 +577,8 @@ def main():
 
     u0, u1, v0, v1 = COURT
     solid = [(-23.6, NE, v1, 28.2), (-23.6, -19.5, 28.2, 29.6), (NW, u0, 17.5, 26.0), (-23.5, u0, v0, 17.5), (-32.9, 32.18, -24.5, v0), (-32.9, SU0, -26.89, -24.5), (SU1, 32.18, -26.89, -24.5),
-             (-33.6, -28.9, -21.8, GV0 - 0.8), (u1, EP, EV0, EV1), (NE - .1, 27.11, v1, 25.81), (NE - .1, 24.41, 25.81, 30.99), (NE - .3, NE, 28.2, NV), (-8.8, 3.4, 7.0, 13.4),
-             (SU0 - .05, SU0 + .2, SV, -24.5), (SU1 - .2, SU1 + .05, SV, -24.5), (31.9, EU + .1, EV0 - .1, EV0 + .1), (31.9, EU, EV1 - .2, EV1), (-28.9, -23.5, -14.0, GV0)]
+             (-33.6, -28.9, -21.8, GV0 - 0.8), (u1, EP, EV0, EV1), (NE - .1, 27.11, v1, 25.81), (NE - .1, 24.41, 25.81, 30.99), (NE - .3, NE, 28.2, NV), (-8.1, 1.2, 7.9, v1),
+             (SU0 - .05, SU0 + .2, SV, -24.5), (SU1 - .2, SU1 + .05, SV, -24.5), (31.9, EU + .1, EV0 - .1, EV0 + .1), (31.9, EU, EV1 - .2, EV1), (-28.9, -23.5, EV0, GV0)]
     solid += [(u - .3, u + .3, NP - .35, NP + .25) for u in np.linspace(NW + 0.32, NE - 6.0, 6)]
     solid += [(NW - .05, NW + .35, v - .2, v + .2) for v in np.arange(15.0, GV0 + 0.5, -4.65)]
     solid += [(u - .25, u + .25, SP - .1, SP + .4) for u in np.arange(SU0 + 6.5, SU1 - 2, 6.5)]

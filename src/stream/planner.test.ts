@@ -14,10 +14,12 @@ const at = (x: number, z: number, over: Partial<View> = {}): View => ({ x, y: 1.
 
 /** Everything the planner asks for is there at once, until it asks for nothing more. */
 function settle(p: Planner, view: View): void {
+  let quiet = 0; // stepping down on screen frees memory for the round after it
   for (let i = 0; i < 500; i++) {
-    const { fetch } = p.update(view);
+    const { fetch, drop } = p.update(view);
     for (const it of p.items) it.shown = p.best(it);
-    if (fetch.length === 0) return;
+    quiet = fetch.length + drop.length > 0 ? 0 : quiet + 1;
+    if (quiet === 2) return;
     for (const { item, level } of fetch) item.state[level] = 'ready';
     for (const it of p.items) it.shown = p.best(it);
   }
@@ -186,12 +188,17 @@ describe('a fast run across a city of tiles, over a 50 Mbps line', () => {
 });
 
 describe('the memory ceiling', () => {
-  it('is never passed, whatever the camera does, and the nearest tiles win', () => {
+  it('holds whatever the camera does, and the nearest tiles win', () => {
     const ceiling = 14 * MB;
     const p = plannerFor(grid(8), ceiling);
     // Round in circles, with jumps.
     const path = (t: number): View => at(300 * Math.cos(t / 3) + (Math.floor(t / 7) % 2) * 250, 300 * Math.sin(t / 3), { dirX: Math.cos(t), dirZ: Math.sin(t) });
-    simulate(p, 40, path, () => expect(p.used('tiles')).toBeLessThanOrEqual(ceiling));
+    // A tile that has to step down fetches its light version first, over the ceiling if need be: that is what frees the rest.
+    const light1 = 0.41 * MB;
+    simulate(p, 40, path, () => {
+      const down = p.items.filter((it) => it.allowed === 1 && it.state[0] === 'ready' && it.state[1] !== 'idle').length;
+      expect(p.used('tiles')).toBeLessThanOrEqual(ceiling + down * light1);
+    });
     settle(p, at(40, 40));
     const light = p.items.filter((it) => it.state[1] === 'ready' || it.state[0] === 'ready').map((it) => it.distance);
     const none = p.items.filter((it) => it.state[1] !== 'ready' && it.state[0] !== 'ready').map((it) => it.distance);
@@ -230,9 +237,63 @@ describe('the memory ceiling', () => {
     settle(p, at(40, 40));
     const spare = p.items.find((it) => it.state[0] === 'ready' && it.shown === 0)!;
     spare.size[0] += 3 * MB;
+    settle(p, at(40, 40));
     p.update(at(40, 40));
-    for (const it of p.items) it.shown = p.best(it);
-    expect(p.used('tiles')).toBeLessThanOrEqual(Math.max(12 * MB, p.items.reduce((n, it) => n + (it.shown < 2 ? it.size[it.shown as Fine] : 0), 0)));
+    expect(p.used('tiles')).toBeLessThanOrEqual(12 * MB);
+  });
+});
+
+describe('hand-made models that do not fit into memory all at once', () => {
+  /** Ten buildings in a row, 60 m apart, each 40 MB in full and 4 MB light: room for all light ones and two full ones. */
+  const model = (i: number): Item => makeItem({ id: `m${i}`, pool: 'models', box: [i * 60 - 20, 0, -40, i * 60 + 20, 15, -10], near: 120, mid: 1e9, size: [40 * MB, 4 * MB], gain: [0.4, 3] });
+  const row = (): Planner => new Planner(Array.from({ length: 10 }, (_, i) => model(i)), { downloads: 6, lookAhead: 3, ceilings: { models: 125 * MB } });
+  const full = (p: Planner): string[] => p.items.filter((it) => it.shown === 0).map((it) => it.id);
+
+  it('shows the one in front of the player in full after a jump, and none is ever missing', () => {
+    const p = row();
+    settle(p, at(0, 0));
+    expect(full(p)).toEqual(['m0', 'm1']);
+    for (const i of [5, 9, 2, 6, 0]) {
+      settle(p, at(i * 60, 0));
+      expect(full(p)).toContain(`m${i}`);
+      expect(p.items.every((it) => it.shown < 2)).toBe(true);
+      expect(p.used('models')).toBeLessThanOrEqual(125 * MB);
+    }
+  });
+
+  it('does the same on foot, with downloads that take their time', () => {
+    const p = row();
+    let blank = 0;
+    simulate(p, 60, (t) => at(t * 9, 0, { dirX: 1, dirZ: 0, vx: 9 }), (t, view) => {
+      if (t < 3) return;
+      const here = p.items.reduce((a, b) => (Math.abs(b.box[0] + 20 - view.x) < Math.abs(a.box[0] + 20 - view.x) ? b : a));
+      if (here.shown !== 0) blank++;
+    });
+    expect(blank).toBe(0);
+  });
+
+  it('is still when the player turns around or paces up and down', () => {
+    const p = row();
+    settle(p, at(270, 0));
+    for (let i = 0; i < 40; i++) expect(p.update(at(270 + (i % 2) * 3, 0, { dirX: Math.cos(i), dirZ: Math.sin(i) }))).toEqual({ fetch: [], cancel: [], drop: [] });
+  });
+
+  it('makes room for the interior the player walks into', () => {
+    const p = row();
+    settle(p, at(0, 0));
+    p.add([makeItem({ id: 'inside', pool: 'models', box: [-20, 0, -40, 20, 15, -10], near: -1, mid: 30, size: [0, 40 * MB], gain: [0, 4], state: ['absent', 'idle'] })]);
+    settle(p, at(0, -20));
+    expect(p.items.find((it) => it.id === 'inside')!.shown).toBe(1);
+    expect(p.items.every((it) => it.shown < 2)).toBe(true);
+  });
+
+  it('gives up buildings far away first when not even the light versions fit', () => {
+    const p = row();
+    p.ceilings.models = 20 * MB;
+    settle(p, at(0, 0));
+    expect(p.items.filter((it) => it.shown < 2).map((it) => it.id)).toEqual(['m0', 'm1', 'm2', 'm3', 'm4']);
+    settle(p, at(540, 0));
+    expect(p.items.filter((it) => it.shown < 2).map((it) => it.id)).toEqual(['m5', 'm6', 'm7', 'm8', 'm9']);
   });
 });
 

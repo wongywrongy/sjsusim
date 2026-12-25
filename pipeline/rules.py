@@ -450,8 +450,10 @@ TREE_GENUS_KEYS = {
     "eucalyptus": "eucalyptus", "corymbia": "eucalyptus",
     "olea": "olive",
 }
+#: keys only the species rule (tree_kinds.py) and data/fixes/trees.json write
+TREE_RULE_KEYS = ["mulberry", "palm_clump"]
 #: every species key trees.json can carry
-TREE_KEYS = TREE_SHAPE_KEYS + sorted(set(TREE_GENUS_KEYS.values()) - set(TREE_SHAPE_KEYS))
+TREE_KEYS = TREE_SHAPE_KEYS + sorted((set(TREE_GENUS_KEYS.values()) | set(TREE_RULE_KEYS)) - set(TREE_SHAPE_KEYS))
 #: inventory records that are not a living, identified tree
 TREE_NOT_A_TREE = ("vacant site", "unknown", "stump", "")
 

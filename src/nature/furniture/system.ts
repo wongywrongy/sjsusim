@@ -1,7 +1,10 @@
 /**
  * Street furniture as a game system: benches, picnic tables, lamp posts, bike racks, bins and bollards
- * at the mapped places (place.ts), standing on the drawn ground, drawn as instances.
+ * at the mapped places (place.ts), and the mall lamps, plaza lamps, globe lamps, bollard lights, emergency
+ * phones and bins the campus props track surveyed (fixed.ts), standing on the drawn ground, drawn as instances.
  *
+ *   - Surveyed spots are drawn exactly as given, with that track's models. Where one stands, the same
+ *     thing from the map is left out, and a mapped waste bin elsewhere gets the same precast bin.
  *   - What stands where is plain data (`furnitureItems`, items.ts). It is filled from the map files
  *     and the ground alone, before and whether or not a model arrives, and so are the outlines nobody
  *     walks through.
@@ -22,13 +25,15 @@
 import { type BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, type IUniform, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, QualityLevel, XZ } from '../../../shared/types';
+import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, Polygon, QualityLevel, XZ } from '../../../shared/types';
 import { downloadBytes, fetchBuffer, fetchJson, fetchList, hasFile, track } from '../data';
 import { currentGround, whenGround } from '../ground/current';
 import type { GroundHit } from '../ground/query';
+import { SURF } from '../ground/surfaces';
 import type { GroundClip } from '../ground/view';
-import { groundLampLights } from '../lamps';
-import { FURNITURE_KINDS, furnitureItems, type FurnitureItem, type FurnitureKind } from './items';
+import { groundLampLights, isLamp } from '../lamps';
+import { mappedPoints, PROPS_INDEX, surveyedItems, type PropsFile } from './fixed';
+import { ALL_FURNITURE_KINDS, furnitureItems, LAMP_KINDS, type FurnitureItem, type FurnitureKind } from './items';
 import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, newStand, nextLevel, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
 import { emptyReport, placeFurniture, type PlaceInput, type PlaceReport } from './place';
 
@@ -64,7 +69,7 @@ export interface FurnitureStats {
   /** Vertex and index data of the loaded models, and the instance matrices. */
   geometryBytes: number;
   instanceBytes: number;
-  /** Bytes downloaded from models/nature/furniture/ so far, and the files. */
+  /** Bytes downloaded so far from models/nature/furniture/ and of the campus props models drawn here, and the model files. */
   downloadBytes: number;
   files: string[];
   /**
@@ -97,7 +102,10 @@ const INDEX = `${DIR}furniture.json`;
 const LOD_KEYS = ['lod0', 'lod1'] as const;
 
 /** Meters from the eye within which the near model is drawn. Small things are swapped closer. */
-const NEAR_RANGE: Record<FurnitureKind, number> = { bench: 25, picnic_table: 25, lamp_post: 25, waste_bin: 25, bike_rack: 15, bollard: 15 };
+const NEAR_RANGE: Record<FurnitureKind, number> = {
+  bench: 25, picnic_table: 25, lamp_post: 25, waste_bin: 25, bike_rack: 15, bollard: 15,
+  mall_lamp: 25, mall_lamp_blue: 25, plaza_lamp: 25, globe_lamp: 25, path_bollard_light: 15, emergency_phone: 25, precast_bin: 25, recycling_bin: 25, round_planter: 25,
+};
 /** Nothing is drawn beyond this, per quality level. */
 const FAR_RANGE: Record<QualityLevel, number> = { low: 120, medium: 250, high: 350 };
 /** A camera that moves further than this in one frame was put somewhere else: levels start afresh, so a view looks the same however it was reached. */
@@ -118,6 +126,15 @@ const GLOW: [number, number, number] = [2.64, 1.45, 0.63];
 interface ModelInfo {
   files?: { lod0?: string; lod1?: string };
   bbox?: { min?: number[]; max?: number[] };
+}
+
+/** The footprint campus_props.json gives for a model (its "foot": [x, z] of two corners), or null. */
+function footOf(foot: { min?: number[]; max?: number[] } | undefined): Footprint | null {
+  const min = foot?.min;
+  const max = foot?.max;
+  if (!min || !max) return null;
+  const box: Footprint = { minX: Number(min[0]), maxX: Number(max[0]), minZ: Number(min[1]), maxZ: Number(max[1]) };
+  return Number.isFinite(box.minX + box.maxX + box.minZ + box.maxZ) && box.maxX > box.minX && box.maxZ > box.minZ ? box : null;
 }
 
 interface Bucket {
@@ -232,7 +249,8 @@ function createMaterial(glow: IUniform<Vector3>): MeshStandardMaterial {
   return material;
 }
 
-const countByKind = (): Record<FurnitureKind, number> => ({ bench: 0, picnic_table: 0, lamp_post: 0, bike_rack: 0, waste_bin: 0, bollard: 0 });
+const perKind = <T>(make: () => T): Record<FurnitureKind, T> => Object.fromEntries(ALL_FURNITURE_KINDS.map((k) => [k, make()])) as Record<FurnitureKind, T>;
+const countByKind = (): Record<FurnitureKind, number> => perKind(() => 0);
 
 const emptyStats = (far: number): FurnitureStats => ({
   placed: 0,
@@ -240,7 +258,7 @@ const emptyStats = (far: number): FurnitureStats => ({
   items: countByKind(),
   extra: 0,
   drawn: { lod0: 0, lod1: 0 },
-  drawnByKind: { bench: [0, 0], picnic_table: [0, 0], lamp_post: [0, 0], bike_rack: [0, 0], waste_bin: [0, 0], bollard: [0, 0] },
+  drawnByKind: perKind((): [number, number] => [0, 0]),
   triangles: 0,
   drawCalls: 0,
   shadowCasters: 0,
@@ -275,6 +293,10 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   let report: PlaceReport = emptyReport();
   let filled = false;
   let data: Pick<PlaceInput, 'points' | 'areas' | 'paths'> = { points: [], areas: [], paths: [] };
+  /** The surveyed spots of the campus props track, the folder of its models, and the building footprints. */
+  let surveyed: FurnitureItem[] = [];
+  let propsDir = '';
+  let footprints: Polygon[] = [];
   const glow: IUniform<Vector3> = { value: new Vector3() };
   /** Where the eye was at the last update(); NaN makes the next one sort everything afresh. */
   const eye = new Vector3(Number.NaN, 0, 0);
@@ -326,7 +348,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     stats.shadowTriangles = shadowTriangles;
     stats.geometryBytes = geometryBytes;
     stats.instanceBytes = instanceBytes;
-    stats.downloadBytes = downloadBytes(DIR);
+    stats.downloadBytes = downloadBytes(DIR) + (propsDir ? kinds.reduce((n, k) => n + k.files.reduce((m, f) => m + (f?.startsWith(propsDir) ? downloadBytes(f) : 0), 0), 0) : 0);
     stats.files = kinds.flatMap((k) => k.files.filter((f, lod): f is string => f !== null && k.state[lod] === 'ready')).sort();
   };
 
@@ -384,7 +406,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     const mesh = makeMesh(k, geometry, LOD_KEYS[lod]);
     // What is close casts through the kind's shadow mesh (makeShade). Far things cast nothing, except lamp
     // posts on medium and high: a post is tall enough for its shadow to be missed.
-    mesh.castShadow = lod === FAR && k.kind === 'lamp_post' && quality !== 'low';
+    mesh.castShadow = lod === FAR && LAMP_KINDS.has(k.kind) && quality !== 'low';
     mesh.receiveShadow = true;
     return { mesh, geometry, triangles: (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3, bytes: bytesOf(geometry) };
   };
@@ -417,8 +439,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       ctx,
       (async () => {
         try {
-          if (!file) throw new Error('furniture.json does not list it');
-          const gltf = await loader.parseAsync(await fetchBuffer(ctx, DIR + file), '');
+          if (!file) throw new Error('no model file is listed for it');
+          const gltf = await loader.parseAsync(await fetchBuffer(ctx, file), '');
           const geometry = geometryOf(gltf.scene);
           if (mine !== run || !group) {
             geometry.dispose();
@@ -445,9 +467,26 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   const arrange = (ctx: GameContext): void => {
     const ground = currentGround();
     report = emptyReport();
-    const input: PlaceInput = { ...data };
+    // Not placed from the map: lamps on roof decks, and what the survey has at the same spot.
+    const mapped = mappedPoints(data.points, surveyed, footprints, isLamp);
+    const input: PlaceInput = { ...data, points: mapped.points };
     if (ground) input.surfaceAt = (x, z) => (ground.sample(x, z, hit) ? hit.surf : null);
-    const placed = placeFurniture(input, report);
+    const fromMap = placeFurniture(input, report);
+    for (const [why, n] of Object.entries(mapped.skipped)) report.skipped[why] = (report.skipped[why] ?? 0) + n;
+    // A mapped bin gets the precast bin of the survey when that model is there; our own bin is the fallback.
+    const bin: FurnitureKind = kinds.some((k) => k.kind === 'precast_bin' && k.files[FAR]) ? 'precast_bin' : 'waste_bin';
+    for (const it of fromMap) if (it.kind === 'waste_bin') it.kind = bin;
+    // Surveyed spots that have a model, exactly where they were surveyed.
+    const fixed = surveyed.filter((s) => kinds.some((k) => k.kind === s.kind && k.files[FAR])).map((s) => ({ ...s }));
+    if (fixed.length < surveyed.length) report.skipped['surveyed spot: no model file'] = surveyed.length - fixed.length;
+    if (ground) {
+      for (const it of fixed) {
+        const surf = ground.sample(it.x, it.z, hit) ? hit.surf : null;
+        if (surf === SURF.slab) report.adjusted['surveyed spot: stands inside a building footprint'] = (report.adjusted['surveyed spot: stands inside a building footprint'] ?? 0) + 1;
+        else if (surf === SURF.road) report.adjusted['surveyed spot: stands on a carriageway'] = (report.adjusted['surveyed spot: stands on a carriageway'] ?? 0) + 1;
+      }
+    }
+    const placed = [...fromMap, ...fixed].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const heightAt = ground ? (x: number, z: number): number => ground.heightAt(x, z) : (x: number, z: number): number => ctx.groundAt(x, z);
     const hanging: string[] = [];
     const stoodOn = (it: FurnitureItem, box: Footprint): number => {
@@ -469,7 +508,9 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     const clip = options.clip ?? null;
     const shown = clip ? placed.filter((it) => Math.hypot(it.x - clip.x, it.z - clip.z) <= clip.radius) : placed;
     // The caller's extra items are left as they are: copies are stood on the ground.
-    const extra = (options.extra ?? []).filter((e) => FURNITURE_KINDS.includes(e.kind) && Number.isFinite(e.x) && Number.isFinite(e.z)).map((e) => ({ ...e }));
+    const extra = (options.extra ?? [])
+      .filter((e) => ALL_FURNITURE_KINDS.includes(e.kind) && Number.isFinite(e.x) && Number.isFinite(e.z))
+      .map((e) => ({ ...e, kind: e.kind === 'waste_bin' ? bin : e.kind }));
     for (const e of extra) e.y = stoodOn(e, boxOf(e.kind));
 
     let leaning = 0;
@@ -554,12 +595,18 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       ctx.scene.add(group);
       material = createMaterial(glow);
 
-      const [index, points, areas, paths] = await track(
+      const [index, props, points, areas, paths] = await track(
         ctx,
         Promise.all([
           hasFile(ctx, INDEX)
             ? fetchJson<{ models?: Record<string, ModelInfo | undefined> }>(ctx, INDEX).catch((e: Error) => {
                 console.warn(`[nature] furniture: ${INDEX} is not usable (${e.message}); nothing is drawn`);
+                return null;
+              })
+            : Promise.resolve(null),
+          hasFile(ctx, PROPS_INDEX)
+            ? fetchJson<PropsFile>(ctx, PROPS_INDEX).catch((e: Error) => {
+                console.warn(`[nature] furniture: ${PROPS_INDEX} is not usable (${e.message}); the surveyed lamps, phones and bins are not drawn`);
                 return null;
               })
             : Promise.resolve(null),
@@ -570,15 +617,21 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       );
       if (mine !== run) return;
       data = { points, areas, paths };
+      surveyed = surveyedItems(props);
+      propsDir = typeof props?.dir === 'string' ? props.dir.replace(/\/*$/, '/') : '';
+      footprints = (ctx.manifest?.buildings ?? []).flatMap((b) => b.footprint ?? []);
 
       const far = FAR_RANGE[quality];
-      kinds = FURNITURE_KINDS.map((kind): KindState => {
+      const under = (dir: string, file: string | undefined): string | null => (file && dir ? dir + file : null);
+      kinds = ALL_FURNITURE_KINDS.map((kind): KindState => {
+        // our own model, else the campus props track's
         const info = index?.models?.[kind];
+        const prop = info ? undefined : props?.models?.[kind];
         return {
           kind,
           bands: lodBands(Math.min(NEAR_RANGE[kind], far), far),
-          box: footprintOf(info?.bbox) ?? FOOTPRINTS[kind],
-          files: [info?.files?.lod0 ?? null, info?.files?.lod1 ?? null],
+          box: (info ? footprintOf(info.bbox) : footOf(prop?.foot)) ?? FOOTPRINTS[kind],
+          files: info ? [under(DIR, info.files?.lod0), under(DIR, info.files?.lod1)] : [under(propsDir, prop?.files?.lod0), under(propsDir, prop?.files?.lod1)],
           items: [],
           matrices: new Float32Array(0),
           levels: new Int8Array(0),
@@ -666,6 +719,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       material?.dispose();
       material = null;
       data = { points: [], areas: [], paths: [] };
+      surveyed = [];
+      footprints = [];
       if (filled) furnitureItems.length = 0;
       filled = false;
     },

@@ -120,9 +120,13 @@ if (process.argv.includes('--route')) {
     ['lobby again', at(-27.6, 26, G)],
     ['the paseo again', START],
   ];
-  const legs: { name: string; path: [number, number, number][] }[] = [];
-  let from = e.near(stops[0]![1]);
+  // a short visit for the browser: in by the main doors, past the climbing wall, out by the gym's doors to the paseo
+  const visit: [string, Place][] = [['the paseo', START], ['lobby', at(-27.6, 26, G)], ['climbing hall', at(-46, 16, G)], ['fitness floor', at(-14, 8, G)], ['gym', at(10.6, 16, G)], ['out by the gym doors', ground(1, 42)]];
   const lost: string[] = [];
+  type Leg = { name: string; path: [number, number, number][] };
+  const walkTo = (stops: [string, Place][]): Leg[] => {
+  const legs: Leg[] = [];
+  let from = e.near(stops[0]![1]);
   for (const [name, p] of stops.slice(1)) {
     const to = e.near(p, 2.5);
     const path = to < 0 ? null : e.route(from, to);
@@ -137,8 +141,11 @@ if (process.argv.includes('--route')) {
     legs.push({ name, path: keep.map((q) => [Number(q.u.toFixed(2)), Number(q.v.toFixed(2)), Number(q.y.toFixed(3))]) });
     from = to;
   }
+  return legs;
+  };
+  const legs = walkTo(stops);
   say('tour stops without a way', lost);
-  writeFileSync(new URL('./route.json', import.meta.url), `{"legs":[\n${legs.map((l) => JSON.stringify(l)).join(',\n')}\n]}\n`);
+  writeFileSync(new URL('./route.json', import.meta.url), `{"legs":[\n${legs.map((l) => JSON.stringify(l)).join(',\n')}\n],"visit":[\n${walkTo(visit).map((l) => JSON.stringify(l)).join(',\n')}\n]}\n`);
   console.log(`route.json: ${legs.length} legs, ${legs.reduce((n, l) => n + l.path.length, 0)} corners`);
 }
 process.exitCode = bad ? 1 : 0;

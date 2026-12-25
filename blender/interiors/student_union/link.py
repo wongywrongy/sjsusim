@@ -258,6 +258,8 @@ def upper(B):
     # walls
     top = TOP
     # west: open to the foyer of the ballroom
+    wall(B, (-20.0, -4.55), (-20.0, -3.40), UP, top, WHITE, base=BASE)                     # corner of the foyer, and the step down to its ceiling
+    m.upright((-20.0, F.arc_w(-20.0)), (-20.0, -4.55), 8.45, top, WHITE)
     wall(B, (-20.0, -3.40), (-11.90, -3.40), UP, top, WHITE, gaps=[Gap(1.6, 2.6, UP, UP + 2.14), Gap(4.4, 5.4, UP, UP + 2.14)], base=BASE)
     for i, s in enumerate((1.6, 4.4)):
         door_shut(B, "wc.lu%d" % (i + 1), (-20.0 + s, -3.40), (-19.0 + s, -3.40), UP, 2.14, "wc.link", "link.u", "Restroom")

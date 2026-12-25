@@ -1,0 +1,16 @@
+{
+ "about": "What the 2026 photo shows, checked by eye. World meters. place.py and merge.py read it.",
+ "docks": [
+  {"station": "San Jose City Hall", "x": -335.2, "z": -242.2, "bearing": 149, "note": "row of bikes 17 m long on the plaza"},
+  {"station": "7th at Santa Clara", "x": -68.0, "z": -425.0, "bearing": 151, "note": "row of bikes 11.5 m long on the sidewalk"}
+ ],
+ "remove": {
+  "n5681153711": "no lamp there in 2026, only a litter bin 1.2 m away; it stood in the walking line",
+  "n5681153714": "no lamp there in 2026; the mark in the photo is the shadow of n5681153713"
+ },
+ "move": {
+  "n5681153706": [-325.1, 200.6], "n5681153707": [-314.0, 198.8], "n5681153709": [-282.6, 196.7],
+  "n5681153712": [-328.6, 174.7], "n5681153713": [-325.0, 160.9], "n5681153716": [-302.8, 139.7],
+  "n5681153717": [-291.8, 132.8], "n5681153718": [-283.2, 127.6]
+ }
+}

@@ -16,6 +16,9 @@
 //   --strict-views     Fail a shot if the camera had to be moved out of a wall. Always on for lists with "strict": true (views)
 //   --ready-timeout MS (60000)   --timeout MS (whole run; default 90 s + 20 s per shot)
 //
+// Jobs that wait for the GPU share page loads by themselves (lib/batch.mjs): whoever is first in line also takes the
+// pictures of others who wait for the same page. Lists with "eval" or "fresh" and pages on other sites run alone.
+//
 // A list is an array of shots, or { "defaults": {...}, "shots": [...] }. A shot:
 //   view   "?pos=x,z&look=yaw,pitch&time=13" or { "pos": [x, z] | [x, y, z], "look": [yaw, pitch], "time": 13 }  (the game)
 //   url    a path on the base site ("/labs/facade/?cam=2"), a full URL, or a local .html file      (default "/")
@@ -32,8 +35,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import sharp from 'sharp';
-import { DEV_SERVER, QaError, launchChrome, root, takeGpu, watchErrors } from './lib/gpu.mjs';
+import { DEV_SERVER, QaError, root, underLock, watchErrors } from './lib/gpu.mjs';
+
+/** Loaded when the first picture is there: a job that only waits in line stays small. */
+const loadSharp = () => import('sharp').then((m) => m.default);
 
 const VIEW_KEYS = ['pos', 'look', 'time', 'fly'];
 
@@ -79,18 +84,14 @@ export async function resolveTimes(listTimes = [], wanted = null) {
   });
 }
 
+/** In a process of its own, so that a job in line doesn't keep the TypeScript loader in memory. */
 async function sunsetHours() {
-  const { register } = await import('tsx/esm/api');
-  register();
-  const { sunPosition } = await import(pathToFileURL(join(root, 'src/app/sun.ts')).href);
-  let lo = 12;
-  let hi = 24;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (sunPosition(mid).elevation > 0) lo = mid;
-    else hi = mid;
-  }
-  return Math.round(lo * 100) / 100;
+  const { execFileSync } = await import('node:child_process');
+  const code = `import { sunPosition } from ${JSON.stringify(pathToFileURL(join(root, 'src/app/sun.ts')).href)};
+    let lo = 12, hi = 24;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (sunPosition(mid).elevation > 0) lo = mid; else hi = mid; }
+    process.stdout.write(String(Math.round(lo * 100) / 100));`;
+  return Number(execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code], { cwd: root, encoding: 'utf8', windowsHide: true }));
 }
 
 /** Turn a parsed list into plain jobs. Throws QaError(2) with the shot's name on anything wrong. */
@@ -173,51 +174,72 @@ function settleInPage({ frames, timeout, neverReady }) {
   });
 }
 
-function readInPage() {
+function readInPage(wantText) {
   const g = window.__game;
   let stats = null;
-  try { stats = window.__stats ? JSON.parse(JSON.stringify(window.__stats)) : null; } catch { /* not plain data */ }
+  let text = null;
+  try { text = window.__stats === undefined ? null : JSON.stringify(window.__stats); stats = window.__stats ? JSON.parse(text) : null; } catch { /* not plain data */ }
   if (stats) { delete stats.world; delete stats.systems; }
-  return { token: window.__qaPage ?? null, view: typeof g?.view === 'function' ? g.view() : null, mode: g?.controller?.state?.mode ?? null, stats };
+  return { token: window.__qaPage ?? null, view: typeof g?.view === 'function' ? g.view() : null, mode: g?.controller?.state?.mode ?? null, stats, text: wantText ? text : null };
+}
+
+/** How this page changes its view. `game`: through the app's own goto(), which shows exactly what a page load would show. */
+function hookInPage() {
+  return { hook: typeof window.__view === 'function' ? '__view' : typeof window.__shot === 'function' ? '__shot' : '', game: typeof window.__view === 'function' && window.__view === window.__game?.goto };
+}
+
+/** Things near the camera that show a simpler model than the distance asks for, although nothing is loading any more. */
+function coarseInPage() {
+  const near = window.__stream?.missing?.(150) ?? [];
+  return near.sort((a, b) => a.distance - b.distance).map((it) => `${it.id} (${Math.round(it.distance)} m)`);
 }
 
 // ---------- taking them ----------
 
+/** The page a job needs: its address without what a view changes. Two jobs with the same one can share a page load. */
+export function pageKeyOf(url) {
+  const u = new URL(url);
+  for (const k of VIEW_KEYS) u.searchParams.delete(k);
+  u.searchParams.sort();
+  u.hash = '';
+  return u.href;
+}
+
 /**
- * Take every job's picture in one browser. Returns one result per job; a bad shot is recorded and the rest go on.
- * Hooks for tools that measure as well as look, all run under the lock, so keep them short: onContext(context) before
- * the first page, onOpen(page) after each page load, onCapture(job, pngBuffer, result, page) after each picture,
- * onEnd(page, result) at the end, while the last page is still open (null if there is none).
+ * One browser context that takes pictures for one list after the other and keeps the page between them.
+ * take(jobs, options) returns one result per job; a bad shot is recorded and the rest go on. written() resolves when all
+ * files are on disk. Hooks for tools that measure as well as look, all run under the lock, so keep them short:
+ * onContext(context) before the first page, onOpen(page) after each page load, onCapture(job, pngBuffer, result, page).
  */
-export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFrames = 4, strictViews = false, log = () => {}, onContext, onOpen, onCapture, onEnd } = {}) {
-  const results = [];
+export async function shotSession(browser, { size = [1920, 1080], settleFrames = 4, onContext, onOpen, onCapture } = {}) {
   const writes = [];
   let page = null;
   let cdp = null;
   let current = null; // result that errors are charged to
-  let pageKey = '';
-  let pageUrl = null;
+  let load = null; // the page load in use: { key, url, owner, startedAt, ms, errors, warnings, ready }
+  let shown = null; // what the page shows: the job's url, or the view it was moved to
   let pageSize = '';
   let token = 0;
   const inflight = new Set();
-  const context = await browser.newContext({ viewport: { width: jobs[0].size[0], height: jobs[0].size[1] }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
   // Other agents save files all the time. Swallow Vite's reload socket so the page can't be reloaded in mid-batch.
   await context.routeWebSocket(/^wss?:\/\/[^/]+\/\?token=/, () => {});
   if (onContext) await onContext(context);
 
-  const keyOf = (job) => {
-    const u = new URL(job.url);
-    for (const k of VIEW_KEYS) u.searchParams.delete(k);
-    return u.href;
-  };
   const drop = async () => {
     inflight.clear();
     const old = page;
-    page = cdp = pageUrl = null;
-    pageKey = '';
+    page = cdp = load = shown = null;
     await old?.close().catch(() => {});
   };
-  const open = async (job, result) => {
+  const resize = async (job) => {
+    if (pageSize === job.size.join('x')) return;
+    await page.setViewportSize({ width: job.size[0], height: job.size[1] });
+    pageSize = job.size.join('x');
+  };
+  const alive = () => page.evaluate(() => window.__qaPage ?? null).then((t) => t === token, () => false);
+
+  const open = async (job, result, { readyTimeout, owner }) => {
     await drop();
     page = await context.newPage();
     pageSize = '';
@@ -228,6 +250,8 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
     page.on('requestfinished', (r) => inflight.delete(r));
     page.on('requestfailed', (r) => inflight.delete(r));
     const id = ++token;
+    const [e0, w0] = [result.errors.length, result.warnings.length];
+    const startedAt = Date.now();
     let response;
     try {
       response = await page.goto(job.url, { waitUntil: 'load', timeout: 60_000 });
@@ -238,119 +262,190 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
     const state = () => page.evaluate(() => (window.__ready === true ? 'true' : typeof window.__ready === 'undefined' ? 'undefined' : 'pending'));
     let s = await state();
     for (const end = Date.now() + 1500; s === 'undefined' && Date.now() < end; s = await state()) await page.waitForTimeout(50);
+    result.ready = s === 'undefined' ? 'undefined' : 'true';
     if (s === 'pending') {
       try {
         await page.waitForFunction(() => window.__ready === true, null, { timeout: readyTimeout, polling: 'raf' });
       } catch {
         result.errors.push(`window.__ready was never true (waited ${readyTimeout} ms)`);
         result.code = 4;
+        result.ready = 'never';
       }
     }
     await page.evaluate((t) => { window.__qaPage = t; }, id);
     cdp = await context.newCDPSession(page);
     if (onOpen) await onOpen(page);
-    pageKey = keyOf(job);
-    pageUrl = job.url;
+    load = { key: pageKeyOf(job.url), url: job.url, owner, startedAt, ms: Date.now() - startedAt, errors: result.errors.slice(e0), warnings: result.warnings.slice(w0), ready: result.ready };
+    shown = job.url;
     result.loaded = true;
+    result.loadMs = load.ms;
   };
-  const resize = async (job) => {
-    if (pageSize === job.size.join('x')) return;
-    await page.setViewportSize({ width: job.size[0], height: job.size[1] });
-    pageSize = job.size.join('x');
-  };
-  const alive = () => page.evaluate(() => window.__qaPage ?? null).then((t) => t === token, () => false);
 
-  const show = async (job, result) => {
-    const url = new URL(job.url);
-    let reuse = false;
-    if (page && !job.fresh && (await alive())) {
-      const hook = await page.evaluate(() => (typeof window.__view === 'function' ? '__view' : typeof window.__shot === 'function' ? '__shot' : ''));
-      const canMove = hook !== '';
-      const samePath = pageUrl && new URL(pageUrl).origin + new URL(pageUrl).pathname === url.origin + url.pathname;
-      const isGame = url.pathname === '/' || /\/index\.html$/.test(url.pathname);
-      reuse = pageUrl === job.url || (canMove && (pageKey === keyOf(job) || (samePath && !isGame)));
-      if (reuse) {
-        await resize(job);
-        if (canMove && pageUrl !== job.url) await page.evaluate(([h, q]) => (h === '__view' ? window.__view(q) : window.__shot(Object.fromEntries(new URLSearchParams(q)))), [hook, url.search.slice(1)]);
-        pageUrl = job.url;
+  /** Could this job use the page as it is? `owner` is the request it belongs to: { id, created }, or null outside a batch. */
+  const fits = (job, owner, { hook, game }) => {
+    if (job.fresh) return false;
+    const sameKey = load.key === pageKeyOf(job.url);
+    // Somebody else's page: only if a view leaves nothing behind, and if it was loaded after this job was asked for.
+    // Its owner may have saved a file just before asking, and that has to be in the picture.
+    if (load.owner !== (owner?.id ?? null)) return game && sameKey && load.ready === 'true' && owner.created < load.startedAt;
+    if (job.move !== undefined) return load.url === job.url || (game && sameKey);
+    const [url, was] = [new URL(job.url), new URL(load.url)];
+    const isRoot = url.pathname === '/' || /^\/index\.html$/.test(url.pathname);
+    return shown === job.url || (game ? sameKey : hook !== '' && (sameKey || (was.origin + was.pathname === url.origin + url.pathname && !isRoot)));
+  };
+
+  const show = async (job, result, how) => {
+    const owner = how.owner;
+    let how2move = page && (await alive()) ? await page.evaluate(hookInPage) : null;
+    let from = shown;
+    const reuse = how2move !== null && fits(job, owner, how2move);
+    const foreign = reuse && load.owner !== (owner?.id ?? null);
+    if (reuse) {
+      await resize(job);
+      if (foreign && !how.told) { // what the page complained about while loading, it would have told this job too
+        how.told = true;
+        result.errors.push(...load.errors);
+        result.warnings.push(...load.warnings);
+        result.shared = true;
+        result.ready = load.ready;
       }
+    } else {
+      await open(job, result, { readyTimeout: how.readyTimeout, owner: owner?.id ?? null });
+      how2move = job.move === undefined ? null : await page.evaluate(hookInPage);
+      from = job.url;
     }
-    if (!reuse) await open(job, result);
+    if (job.move === undefined && !foreign && from === job.url) return;
+    const hook = how2move.hook;
+    const query = job.move ?? new URL(job.url).search.slice(1);
+    if (!hook) throw new Error(`--view "${query}": this page defines neither window.__view(text) nor window.__shot(query), so it has one view per load`);
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`window.${hook} did not finish in ${how.readyTimeout} ms`)), how.readyTimeout); });
+    try {
+      await Promise.race([late, page.evaluate(([h, q]) => (h === '__view' ? window.__view(q) : window.__shot(Object.fromEntries(new URLSearchParams(q.replace(/^[^?]*\?/, ''))))), [hook, query])]);
+    } finally { clearTimeout(timer); }
+    shown = job.move === undefined ? job.url : `${job.url} moved to ${query}`;
+    // The page has been elsewhere, and its memory may be full of that: a building in front of the camera then keeps its
+    // simple model for good. Alone, this job would have got the full one, so it gets a page load.
+    if (foreign && (await page.evaluate(coarseInPage)).length) {
+      result.errors.length = result.warnings.length = 0;
+      result.shared = false;
+      await drop();
+      await show(job, result, how);
+    }
   };
 
-  const settle = async (result) => {
+  const settle = async (result, how) => {
     const end = Date.now() + 20_000;
     for (;;) {
       const ok = await page.evaluate(settleInPage, { frames: settleFrames, timeout: Math.max(1000, end - Date.now()), neverReady: result.code === 4 });
       if (ok && inflight.size === 0) return;
       if (Date.now() > end) {
-        result.errors.push(`did not settle in 20 s: ${inflight.size} request(s) still loading${inflight.size ? ` (${[...inflight].slice(0, 3).map((r) => r.url()).join(', ')})` : ''}`);
+        (how.single ? result.warnings : result.errors).push(`did not settle in 20 s: ${inflight.size} request(s) still loading${inflight.size ? ` (${[...inflight].slice(0, 3).map((r) => r.url()).join(', ')})` : ''}`);
         return;
       }
       if (inflight.size) await page.waitForTimeout(30);
     }
   };
 
-  for (const [i, job] of jobs.entries()) {
-    const t0 = Date.now();
-    const result = { name: job.name, label: job.label, file: job.file, url: job.url, size: job.size, ok: false, code: 0, errors: [], warnings: [], loaded: false, ms: 0, view: null, moved: 0, stats: null };
-    results.push(result);
-    current = result;
-    try {
-      for (let attempt = 1; ; attempt++) {
-        await show(job, result);
-        for (const js of job.evals) {
-          try {
-            const value = await page.evaluate(js);
-            if (value !== undefined) (result.eval ??= []).push(value);
-          } catch (e) {
-            result.errors.push(`eval threw: ${String(e.message).split('\n')[0]}`);
+  /**
+   * `single`: the jobs are one call of tools/shot.mjs, a page and views of it, so nothing is left to do once it fails to
+   * load. `owner`: the request the jobs belong to, when several share this session.
+   */
+  async function take(jobs, { readyTimeout = 60_000, strictViews = false, single = false, owner = null, log = () => {} } = {}) {
+    const how = { readyTimeout, owner, single };
+    const results = [];
+    for (const [i, job] of jobs.entries()) {
+      const t0 = Date.now();
+      const result = { name: job.name, label: job.label, file: job.file, url: job.url, size: job.size, ok: false, code: 0, errors: [], warnings: [], loaded: false, ms: 0, view: null, moved: 0, stats: null };
+      results.push(result);
+      current = result;
+      try {
+        for (let attempt = 1; ; attempt++) {
+          await show(job, result, how);
+          for (const js of job.evals) {
+            try {
+              const value = await page.evaluate(js);
+              if (value !== undefined) (result.eval ??= []).push(value);
+            } catch (e) {
+              result.errors.push(`eval threw: ${String(e.message).split('\n')[0]}`);
+            }
           }
+          if (job.wait) await page.waitForTimeout(job.wait);
+          await settle(result, how);
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false });
+          const info = await page.evaluate(readInPage, job.stats === true);
+          const coarse = await page.evaluate(coarseInPage).catch(() => []);
+          if (coarse.length) result.warnings.push(`${coarse.length} thing(s) nearby show a simpler model than they should from here: ${coarse.slice(0, 3).join(', ')}${coarse.length > 3 ? ' ...' : ''}.${result.loaded ? '' : ' A page load of its own may help ("fresh": true).'}`);
+          if (info.token !== token && attempt < 3) { log(`${job.name}: the page reloaded itself; taking it again`); await drop(); continue; }
+          const png = Buffer.from(shot.data, 'base64');
+          Object.assign(result, { drawn: true, view: info.view, stats: info.stats, mode: info.mode, ...(job.stats ? { statsText: info.text } : {}) });
+          const want = new URL(job.url).searchParams.get('pos')?.split(',').map(Number);
+          const got = info.view && job.move === undefined ? viewQuery(info.view).get('pos')?.split(',').map(Number) : null;
+          if (want && got && !single) {
+            result.moved = Math.round(Math.hypot(got[0] - want[0], got.at(-1) - want.at(-1)) * 100) / 100;
+            if (result.moved > 0.25) (strictViews ? result.errors : result.warnings).push(`the camera was moved ${result.moved} m out of a wall: asked for (${want.join(', ')}), stands at (${got.join(', ')})`);
+          }
+          // Encoding runs in the background on the CPU while the next picture is already being drawn.
+          mkdirSync(dirname(job.file), { recursive: true });
+          writes.push(encode(png, job.file).catch((e) => { result.errors.push(`could not write ${job.file}: ${e.message}`); result.ok = false; result.code ||= 1; }));
+          if (onCapture) await onCapture(job, png, result, page);
+          break;
         }
-        if (job.wait) await page.waitForTimeout(job.wait);
-        await settle(result);
-        const shot = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false });
-        const info = await page.evaluate(readInPage);
-        if (info.token !== token && attempt < 3) { log(`${job.name}: the page reloaded itself; taking it again`); await drop(); continue; }
-        const png = Buffer.from(shot.data, 'base64');
-        Object.assign(result, { view: info.view, stats: info.stats, mode: info.mode });
-        const want = new URL(job.url).searchParams.get('pos')?.split(',').map(Number);
-        const got = info.view ? viewQuery(info.view).get('pos')?.split(',').map(Number) : null;
-        if (want && got) {
-          result.moved = Math.round(Math.hypot(got[0] - want[0], got.at(-1) - want.at(-1)) * 100) / 100;
-          if (result.moved > 0.25) (strictViews ? result.errors : result.warnings).push(`the camera was moved ${result.moved} m out of a wall: asked for (${want.join(', ')}), stands at (${got.join(', ')})`);
-        }
-        // Encoding runs in the background on the CPU while the next picture is already being drawn.
-        mkdirSync(dirname(job.file), { recursive: true });
-        writes.push(encode(png, job.file).catch((e) => result.errors.push(`could not write ${job.file}: ${e.message}`)));
-        if (onCapture) await onCapture(job, png, result, page);
-        break;
+      } catch (e) {
+        result.errors.push(e instanceof QaError || single ? String(e.message).split('\n')[0] : String(e.stack || e.message || e).split('\n').slice(0, 3).join(' | '));
+        result.code ||= e.code && Number.isInteger(e.code) ? e.code : 1;
+        await drop();
       }
-    } catch (e) {
-      result.errors.push(e instanceof QaError ? e.message : String(e.stack || e.message || e).split('\n').slice(0, 3).join(' | '));
-      result.code ||= e.code && Number.isInteger(e.code) ? e.code : 1;
-      await drop();
+      result.ms = Date.now() - t0;
+      result.ok = result.errors.length === 0 || (job.allowErrors && result.code === 0);
+      if (!result.ok) result.code ||= 1;
+      for (const line of shotLines(result, i, jobs.length)) log(line);
+      if (single && result.code === 5) break;
     }
-    result.ms = Date.now() - t0;
-    result.ok = result.errors.length === 0 || (job.allowErrors && result.code === 0);
-    if (!result.ok) result.code ||= 1;
-    log(`${String(i + 1).padStart(String(jobs.length).length)}/${jobs.length} ${result.ok ? 'ok  ' : 'FAIL'} ${basename(job.file)}  ${result.ms} ms${result.loaded ? ' (page load)' : ''}${result.stats ? `  ${result.stats.calls} calls, ${(result.stats.triangles / 1000).toFixed(0)}k tris` : ''}`);
-    for (const v of result.eval ?? []) log(`     eval -> ${JSON.stringify(v)}`);
-    for (const e of [...new Set(result.errors)].slice(0, 8)) log(`     ${e}`);
-    for (const w of [...new Set(result.warnings)].slice(0, 4)) log(`     warning: ${w}`);
+    current = null;
+    return results;
   }
-  if (onEnd) {
-    const last = { name: 'end', errors: [], warnings: [] };
-    current = last;
-    await onEnd(page && (await alive()) ? page : null, last);
-  }
-  current = null;
-  await context.close().catch(() => {});
-  return { results, written: Promise.all(writes) };
+
+  return {
+    take,
+    /** Would this job be served without a page load? A guess for planning; take() looks again. */
+    fitsNow: (job, owner) => page !== null && load !== null && load.game !== false && fits(job, owner, { hook: '__view', game: true }),
+    /** Look once whether other jobs may use this page at all. */
+    async look() { if (page && load && (await alive())) load.game = (await page.evaluate(hookInPage)).game; return load ? { ...load } : null; },
+    written: () => Promise.all(writes),
+    /** The open page, if it still is ours, with errors from now on going to `result`. */
+    async lastPage(result) { current = result; return page && (await alive()) ? page : null; },
+    async close() { current = null; await context.close().catch(() => {}); },
+  };
 }
 
-function encode(png, file) {
-  const img = sharp(png);
+/** What the command line says about one picture. */
+export function shotLines(r, i, n) {
+  return [
+    `${String(i + 1).padStart(String(n).length)}/${n} ${r.ok ? 'ok  ' : 'FAIL'} ${basename(r.file)}  ${r.ms} ms${r.loaded ? ' (page load)' : ''}${r.stats ? `  ${r.stats.calls} calls, ${(r.stats.triangles / 1000).toFixed(0)}k tris` : ''}`,
+    ...(r.eval ?? []).map((v) => `     eval -> ${JSON.stringify(v)}`),
+    ...[...new Set(r.errors)].slice(0, 8).map((e) => `     ${e}`),
+    ...[...new Set(r.warnings)].slice(0, 4).map((w) => `     warning: ${w}`),
+  ];
+}
+
+/**
+ * Take every job's picture in one browser, for a tool that holds the lock itself. The hooks of shotSession, and
+ * onEnd(page, result) at the end, while the last page is still open (null if there is none).
+ */
+export async function takeShots(browser, jobs, { readyTimeout, settleFrames, strictViews, log, onContext, onOpen, onCapture, onEnd } = {}) {
+  const session = await shotSession(browser, { size: jobs[0].size, settleFrames, onContext, onOpen, onCapture });
+  const results = await session.take(jobs, { readyTimeout, strictViews, log });
+  if (onEnd) {
+    const last = { name: 'end', errors: [], warnings: [] };
+    await onEnd(await session.lastPage(last), last);
+  }
+  await session.close();
+  return { results, written: session.written() };
+}
+
+async function encode(png, file) {
+  const img = (await loadSharp())(png);
   if (/\.jpe?g$/i.test(file)) return img.jpeg({ quality: 88 }).toFile(file);
   if (/\.webp$/i.test(file)) return img.webp({ quality: 88 }).toFile(file);
   return img.removeAlpha().png({ compressionLevel: 6 }).toFile(file);
@@ -362,6 +457,7 @@ const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** Pictures in a labeled grid. items: [{ file, label, note?, bad? }]. Returns the file written. */
 export async function contactSheet(items, out, { columns = 3, width = 640, title = '' } = {}) {
+  const sharp = await loadSharp();
   const pad = 10;
   const bar = 30;
   const head = title ? 44 : 0;
@@ -430,8 +526,10 @@ function parseArgs(args) {
   return o;
 }
 
-async function main() {
-  const log = (...a) => console.log('[shots]', ...a);
+const say = (...a) => console.log('[shots]', ...a);
+
+/** What to photograph, and what to write afterwards, from the command line. */
+async function plan() {
   const o = parseArgs(process.argv.slice(2));
   const { list, title } = loadList(o.list);
   o.out = resolve(o.out ?? join(root, '.tmp', 'qa', 'shots', title));
@@ -442,50 +540,60 @@ async function main() {
   // Fail before queueing, not after ten minutes in the queue. The shared dev server may be down: the GPU lock starts it.
   for (const url of new Set(jobs.map((j) => j.url.split('?')[0]))) {
     if (!/^https?:/.test(url)) continue;
-    const res = await fetch(url).catch((e) => { if (url.startsWith(DEV_SERVER)) return null; throw new QaError(`${url} does not answer (${e.cause?.code ?? e.message})`, 5); });
-    if (res && !res.ok) throw new QaError(`${url} answered HTTP ${res.status}`, 5);
+    const status = await answers(url).catch((e) => { if (url.startsWith(DEV_SERVER)) return 0; throw new QaError(`${url} does not answer (${e.code ?? e.message})`, 5); });
+    if (status >= 400) throw new QaError(`${url} answered HTTP ${status}`, 5);
   }
+  return {
+    tool: 'shots', jobs, readyTimeout: o.readyTimeout, strictViews: o.strictViews,
+    limitMs: o.timeout ?? 90_000 + jobs.length * 20_000 + jobs.reduce((a, j) => a + j.wait, 0),
+    after: {
+      list: o.list, base: o.base, out: o.out, title: list.title ?? title, columns: o.times.length > 1 ? o.times.length : 3, allowErrors: o.allowErrors === true,
+      sheet: o.sheet === undefined ? null : o.sheet === true ? join(o.out, '_sheet.jpg') : resolve(o.sheet), json: o.json === undefined ? null : resolve(o.json),
+    },
+  };
+}
 
-  const gpu = await takeGpu(`qa shots: ${jobs.length} pictures (${title})`);
-  let browser = null;
-  let out;
-  const limit = o.timeout ?? 90_000 + jobs.length * 20_000 + jobs.reduce((a, j) => a + j.wait, 0);
-  const hard = setTimeout(() => {
-    console.error(`[shots] FAILED: hard timeout after ${limit} ms; closing the browser to release the GPU`);
-    Promise.resolve(browser?.close()).catch(() => {}).finally(() => process.exit(124));
-    setTimeout(() => process.exit(124), 5000).unref();
-  }, limit);
-  const t0 = Date.now();
-  let startMs = 0;
-  try {
-    const chrome = await launchChrome();
-    browser = chrome.browser;
-    startMs = Date.now() - t0;
-    log(`renderer: ${chrome.renderer}  (Chrome ${browser.version()})`);
-    out = await takeShots(browser, jobs, { readyTimeout: o.readyTimeout, strictViews: o.strictViews, log });
-  } finally {
-    clearTimeout(hard);
-    await browser?.close().catch(() => {});
-    out && (out.heldMs = gpu.heldMs());
-    await gpu.release();
+/** The HTTP status. Not fetch(): it costs a job that waits in line 10 MB. */
+async function answers(url) {
+  const { get } = await import(url.startsWith('https:') ? 'node:https' : 'node:http');
+  return new Promise((ok, fail) => { get(url, (res) => { res.destroy(); ok(res.statusCode); }).on('error', fail).setTimeout(10_000, function late() { this.destroy(new Error('timeout')); }); });
+}
+
+async function main() {
+  const { getInLine, ownRequest, photograph, shareable } = await import('./lib/batch.mjs');
+  const filed = ownRequest();
+  const request = filed ?? (await plan());
+  const { jobs, limitMs, after } = request;
+  if (!filed && !underLock()) {
+    await getInLine(request, {
+      script: fileURLToPath(import.meta.url), label: `${jobs.length} picture(s): ${after.list} ${jobs[0].url.split('?')[0]}`, share: jobs.every(shareable),
+      report: (out) => { if (after.sheet) return null; say(`renderer: ${out.renderer}  (Chrome ${out.version})`); return report(out, after); },
+    });
   }
-  await out.written;
+  let code = 0;
+  await photograph(request, {
+    limitMs, log: say,
+    onStart: (out) => say(`renderer: ${out.renderer}  (Chrome ${out.version})`),
+    onDone: async (out) => {
+      if (after.sheet) say(`sheet: ${(await contactSheets(out.results, after.sheet, { columns: after.columns, title: after.title })).join(', ')}`);
+      code = report(out, after);
+    },
+  });
+  return code;
+}
 
-  const { results, heldMs } = out;
+function report({ results, heldMs, waitedMs, startMs, shared }, { list, base, out, json, allowErrors }) {
   const moves = results.filter((r) => !r.loaded).map((r) => r.ms);
   const loads = results.filter((r) => r.loaded).map((r) => r.ms);
   const mean = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
   const failed = results.filter((r) => !r.ok);
-  if (o.sheet) {
-    const files = await contactSheets(results, o.sheet === true ? join(o.out, '_sheet.jpg') : resolve(o.sheet), { columns: o.times.length > 1 ? o.times.length : 3, title: list.title ?? title });
-    log(`sheet: ${files.join(', ')}`);
+  if (shared) results.forEach((r, i) => shotLines(r, i, results.length).forEach((line) => say(line)));
+  if (json) {
+    mkdirSync(dirname(json), { recursive: true });
+    writeFileSync(json, JSON.stringify({ list, base, heldMs, waitedMs, results }, null, 1));
   }
-  if (o.json) {
-    mkdirSync(dirname(resolve(o.json)), { recursive: true });
-    writeFileSync(resolve(o.json), JSON.stringify({ list: o.list, base: o.base, heldMs, waitedMs: gpu.waitedMs, results }, null, 1));
-  }
-  log(`${results.length - failed.length} of ${results.length} ok, in ${relative(process.cwd(), o.out) || '.'}. GPU held ${(heldMs / 1000).toFixed(1)} s (waited ${(gpu.waitedMs / 1000).toFixed(1)} s): Chrome ${startMs} ms, ${loads.length} page load(s) ${mean(loads)} ms each, ${moves.length} more picture(s) ${mean(moves)} ms each`);
-  if (failed.length) console.error(`[shots] FAILED: ${failed.map((r) => r.name).join(', ')}${o.allowErrors ? '' : '. Use --allow-errors to accept console errors.'}`);
+  say(`${results.length - failed.length} of ${results.length} ok, in ${relative(process.cwd(), out) || '.'}. ${shared ? 'Taken along by the job in front, in its page load. ' : ''}GPU held ${(heldMs / 1000).toFixed(1)} s (waited ${(waitedMs / 1000).toFixed(1)} s): Chrome ${startMs} ms, ${loads.length} page load(s) ${mean(loads)} ms each, ${moves.length} more picture(s) ${mean(moves)} ms each`);
+  if (failed.length) console.error(`[shots] FAILED: ${failed.map((r) => r.name).join(', ')}${allowErrors ? '' : '. Use --allow-errors to accept console errors.'}`);
   return failed.length ? Math.max(...failed.map((r) => r.code || 1)) : 0;
 }
 

@@ -167,7 +167,7 @@ export function buildHeightMap(g: GridSpec, groundAt: (x: number, z: number) => 
 type RGB8 = [number, number, number];
 /** Linear reflectance x 255, by eye from the reference photos and usual values for these materials. */
 const PAINT: { asphalt: RGB8; concrete: RGB8; brick: RGB8; grass: RGB8; planting: RGB8; water: RGB8; dirt: RGB8; court: RGB8; other: RGB8 } = {
-  asphalt: [22, 22, 23], concrete: [104, 97, 84], brick: [78, 44, 34], grass: [26, 42, 12], planting: [24, 32, 14],
+  asphalt: [22, 22, 23], concrete: [104, 97, 84], brick: [78, 44, 34], grass: [22, 32, 11], planting: [24, 32, 14],
   water: [14, 34, 42], dirt: [62, 48, 34], court: [30, 52, 40], other: [56, 51, 42],
 };
 const AREA_PAINT: Record<string, RGB8> = {

@@ -95,6 +95,27 @@ def roof(m, ring, zr, zp, t=0.30, mat="roof", inner="cream", cap="cream"):
     m.poly([(*p, zr) for p in r2], mat, (0, 0, 1))
 
 
+def lean_to(m, a, b, zb, mat="teal", bars=1.5, ends="white2"):
+    """A sloped skylight. a, b: low and high edge as ((u, v), (u, v), z), both in the same direction."""
+    (p0, p1, zl), (q0, q1, zh) = a, b
+    n = (p0[0] - q0[0], p0[1] - q0[1])
+    d = math.hypot(*n)
+    n3 = (n[0], n[1], d * d / (zh - zl))
+    m.poly([(*p0, zl), (*p1, zl), (*q1, zh), (*q0, zh)], mat, n3)
+    along = (p1[0] - p0[0], p1[1] - p0[1])
+    L = math.hypot(*along)
+    t = (along[0] / L, along[1] / L)
+    for p, q, s in ((p0, q0, -1), (p1, q1, 1)):
+        m.poly([(*p, zb), (*q, zb), (*q, zh), (*p, zl)], ends, (t[0] * s, t[1] * s, 0))
+    m.poly([(*p0, zb), (*p1, zb), (*p1, zl), (*p0, zl)], ends, (*n, 0))
+    if m.lod == 0:
+        k = max(1, round(L / bars))
+        for i in range(k + 1):
+            c = [(p0[0] + along[0] * i / k + t[0] * o, p0[1] + along[1] * i / k + t[1] * o) for o in (-0.04, 0.04)]
+            e = [(x - n[0], y - n[1]) for x, y in c]
+            m.poly([(*c[0], zl + 0.03), (*c[1], zl + 0.03), (*e[1], zh + 0.03), (*e[0], zh + 0.03)], "frame", n3)
+
+
 def unit(m, u0, u1, v0, v1, z0, z1, mat="louvre", grille=True):
     """A rooftop machine: a box with a darker grille band."""
     m.box(u0, u1, v0, v1, z0 - 0.05, z1, mat, skip="B")

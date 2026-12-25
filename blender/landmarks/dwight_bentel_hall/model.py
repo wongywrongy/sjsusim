@@ -86,8 +86,7 @@ def base(m, i, kind="A", gaps=()):
     for (a, b) in spans(wf.s_of(o2[i]), wf.s_of(o2[j]), gaps):
         m.poly([wf.P(a, BASE_T, 0.11), wf.P(b, BASE_T, 0.11), wf.P(b, SILL_T - 0.05, 0.11), wf.P(a, SILL_T - 0.05, 0.11)], "stucco", wf.n3())
         m.poly([wf.P(a, SILL_T - 0.05, 0.11), wf.P(b, SILL_T - 0.05, 0.11), wf.P(b, SILL_T + 0.03, 0.0), wf.P(a, SILL_T + 0.03, 0.0)], "stucco", add(wf.n3(), (0, 0, 2)))
-        if not m.lod:
-            m.poly([wf.P(a, BASE_T, 0.05), wf.P(b, BASE_T, 0.05), wf.P(b, BASE_T, 0.11), wf.P(a, BASE_T, 0.11)], "stucco", (0, 0, -1))
+        m.poly([wf.P(a, BASE_T, 0.05), wf.P(b, BASE_T, 0.05), wf.P(b, BASE_T, 0.11), wf.P(a, BASE_T, 0.11)], "stucco", (0, 0, -1))   # or the sun shines through the slit
         for g in gaps:
             for s, sg in ((g[0], 1), (g[1], -1)):
                 if (abs(s - b) < 1e-6 and sg == 1) or (abs(s - a) < 1e-6 and sg == -1):
@@ -156,12 +155,33 @@ def single(m, wf, s, w, z0, z1, depth=0.18, transom=0.28, leaves=1, cols=2, rows
     return h
 
 
+def flat_doors(m, wf, s0, s1, z0, zd, zt, out, mat="door", leaves=2, glazed=True, frame="brown"):
+    """Doors in flat layers: frame, leaves with a gap between them, panes or panels, handles, the light above (zd..zt)."""
+    f = 0.07
+    m.quad(wf, s0, s1, z0, zt, out, frame)
+    if zt > zd + 0.15:
+        m.quad(wf, s0 + f, s1 - f, zd + f / 2, zt - f, out + 0.02, "glass")
+    lw = (s1 - s0 - 2 * f) / leaves
+    for k in range(leaves):
+        a, b = s0 + f + lw * k + 0.008, s0 + f + lw * (k + 1) - 0.008
+        m.quad(wf, a, b, z0 + 0.01, zd - f / 2, out + 0.02, mat)
+        for c, d in ((0.09, 0.42), (0.50, 0.92)):
+            y0, y1 = z0 + (zd - z0) * c, z0 + (zd - z0) * d
+            if c > 0.4 and glazed:
+                m.quad(wf, a + 0.12, b - 0.12, y0, y1, out + 0.04, "glass")
+            else:                                                             # a panel: its shadow line, then the panel
+                m.quad(wf, a + 0.12, b - 0.12, y0, y1, out + 0.035, "rail")
+                m.quad(wf, a + 0.145, b - 0.145, y0 + 0.025, y1 - 0.025, out + 0.05, mat)
+        x = b - 0.07 if k == 0 else a + 0.07
+        m.quad(wf, x - 0.018, x + 0.018, z0 + 0.92, z0 + 1.2, out + 0.06, "bronze")
+
+
 def door(m, wf, s, w, z0, z1, mat="door", depth=0.22, leaves=1, glazed=True, transom=None, frame="brown"):
     """A closed door in its frame, part of the main mesh. Returns the hole."""
     h = Hole(s - w / 2, s + w / 2, z0, z1)
     m.tag = "doors"
     if m.lod:
-        m.quad(wf, h.s0, h.s1, z0, z1, 0.012, mat)
+        flat_doors(m, wf, h.s0, h.s1, z0, z1 if transom is None else transom, z1, 0.012, mat, leaves, glazed, frame)
         m.quad(wf, h.s0, h.s1, BOTTOM, z0, 0.012, "stone")
         return None
     m.reveal(wf, h, 0.0, -depth, "stucco", sill="stone")
@@ -308,10 +328,6 @@ def east_north(m):
 
 def porch(m, wf, c, r, half, o0, o1, zf, zc, mat, floor, dw, dz, ztop, name):
     """The room behind an arch: canted sides, flat ceiling, back wall with a pair of doors and a light over them."""
-    if m.lod:
-        m.quad(wf, c - r, c + r, zf, zc, -0.6, "dark")
-        m.poly([wf.P(c - r, zf, 0.05), wf.P(c + r, zf, 0.05), wf.P(c + r, zf, -0.6), wf.P(c - r, zf, -0.6)], floor, (0, 0, 1))
-        return
     path = [(c - r, o0), (c - half, o0 - 0.45), (c - half, o1), (c + half, o1), (c + half, o0 - 0.45), (c + r, o0)]
     m.poly([wf.P(s, zf, o) for s, o in path] + [wf.P(c + r, zf, 0.05), wf.P(c - r, zf, 0.05)], floor, (0, 0, 1))
     m.poly([wf.P(s, zc, o) for s, o in path], mat, (0, 0, -1))
@@ -327,6 +343,12 @@ def porch(m, wf, c, r, half, o0, o1, zf, zc, mat, floor, dw, dz, ztop, name):
     m.quad(wf, c - r - k, c + r + k, zf - k, zc + k, o1 - k, "dark")
     for sg in (-1, 1):
         m.poly([wf.P(c + sg * (r + k), z, o) for z, o in ((zf - k, o0), (zf - k, o1 - k), (zc + k, o1 - k), (zc + k, o0))], "dark", mul(wf.d3(), -sg))
+    ol = (o0 + o1) / 2 - 0.2                                                # a lamp under the ceiling
+    m.wbox(wf, c - 0.17, c + 0.17, ol - 0.17, ol + 0.17, zc - 0.16, zc, "lamp", skip="T")
+    if m.lod:
+        m.quad(wf, c - half, c + half, zf, zc, o1, mat)
+        flat_doors(m, wf, c - dw / 2 - 0.08, c + dw / 2 + 0.08, zf, dz, ztop, o1 + 0.02)
+        return
     # above the crown of the arch the front of the room is the back of the wall
     hole = Hole(c - dw / 2 - 0.08, c + dw / 2 + 0.08, zf, ztop)
     m.wallgrid(wf, zf, zc, mat, [hole], c - half, c + half, out=o1)
@@ -516,13 +538,9 @@ def west_north(m):
             m.wbox(f, s - 0.10, s + 0.10, 0.09, 0.32, 1.95, 2.30, "lamp", skip="K")
             m.wbox(f, s - 0.12, s + 0.12, 0.0, 0.34, 2.30, 2.36, "bronze", skip="K")
             m.wbox(f, s - 0.12, s + 0.12, 0.0, 0.34, 1.90, 1.95, "bronze", skip="K")
-        m.reveal(f, ah, 0.0, -1.35, "brick", sill="concrete")
-        dh = Hole(pc - r, pc + r, 0.70, 3.0, arch=True)
-        m.quad(f, dh.s0, dh.s1, 0.70, 2.30, -1.34, "door")
-        m.quad(f, pc - 0.42, pc + 0.42, 1.55, 2.15, -1.33, "glass")
-        m.poly([f.P(x, y, -1.35) for x, y in dh.loop(m.arc_seg)], "glass", wf.n3())
-    else:
-        m.poly([f.P(x, y, 0.012) for x, y in ah.loop(m.arc_seg)], "dark", wf.n3())
+    m.reveal(f, ah, 0.0, -1.35, "brick", sill="concrete")
+    m.poly([f.P(x, y, -1.35) for x, y in ah.loop(m.arc_seg)], "glass", wf.n3())
+    flat_doors(m, f, pc - r, pc + r, 0.70, 2.30, 2.37, -1.34)
     m.tag = "steps"
     g = f.shifted(0.55)
     m.wbox(f, pc - 1.0, pc + 1.0, 0.0, 0.55, BOTTOM, 0.70, "concrete", skip="KBF")
@@ -587,19 +605,15 @@ def west_block(m):
     base(m, WB_S, "A", gaps=[(-0.2, 1.76)])
     m.tag = "west porch"
     m.reveal(wf, ar, 0.0, -0.45, "stucco", skip="B")
-    if m.lod:
-        m.poly([wf.P(x, y, -0.4) for x, y in ar.loop(m.arc_seg)], "dark", wf.n3())
-    else:
-        m.poly([wf.P(0.42, 0.12, 0.3), wf.P(1.72, 0.12, 0.3), wf.P(1.72, 0.12, -2.2), wf.P(0.42, 0.12, -2.2)], "concrete", (0, 0, 1))
-        m.poly([wf.P(0.42, 0.12, 0.3), wf.P(1.72, 0.12, 0.3), wf.P(1.72, BOTTOM, 0.3), wf.P(0.42, BOTTOM, 0.3)], "concrete", wf.n3())
-        m.poly([wf.P(0.42, 3.7, -0.45), wf.P(1.72, 3.7, -0.45), wf.P(1.72, 3.7, -2.2), wf.P(0.42, 3.7, -2.2)], "stuccoS", (0, 0, -1))
-        for s, sg in ((0.42, 1), (1.72, -1)):
-            m.poly([wf.P(s, 0.12, -0.45), wf.P(s, 0.12, -2.2), wf.P(s, 3.7, -2.2), wf.P(s, 3.7, -0.45)], "stucco", mul(wf.d3(), sg))
-        m.quad(wf, 0.42, 1.72, 0.12, 3.7, -2.2, "stuccoS")
-        m.quad(wf, 0.55, 1.59, 0.12, 2.35, -2.18, "door")
-        m.quad(wf, 0.72, 1.42, 1.1, 2.15, -2.17, "glass")
-        m.wbox(wf, 1.72, 2.04, 0.0, 0.13, BOTTOM, 2.25, "brick", skip="K")
-        m.wbox(wf, 0.95, 1.19, 0.0, 0.05, 3.70, 4.35, "brick", skip="K")
+    m.poly([wf.P(0.42, 0.12, 0.3), wf.P(1.72, 0.12, 0.3), wf.P(1.72, 0.12, -2.2), wf.P(0.42, 0.12, -2.2)], "concrete", (0, 0, 1))
+    m.poly([wf.P(0.42, 0.12, 0.3), wf.P(1.72, 0.12, 0.3), wf.P(1.72, BOTTOM, 0.3), wf.P(0.42, BOTTOM, 0.3)], "concrete", wf.n3())
+    m.poly([wf.P(0.42, 3.7, -0.45), wf.P(1.72, 3.7, -0.45), wf.P(1.72, 3.7, -2.2), wf.P(0.42, 3.7, -2.2)], "stuccoS", (0, 0, -1))
+    for s, sg in ((0.42, 1), (1.72, -1)):
+        m.poly([wf.P(s, 0.12, -0.45), wf.P(s, 0.12, -2.2), wf.P(s, 3.7, -2.2), wf.P(s, 3.7, -0.45)], "stucco", mul(wf.d3(), sg))
+    m.quad(wf, 0.42, 1.72, 0.12, 3.7, -2.2, "stuccoS")
+    flat_doors(m, wf, 0.55, 1.59, 0.12, 2.28, 2.35, -2.18, leaves=1)
+    m.wbox(wf, 1.72, 2.04, 0.0, 0.13, BOTTOM, 2.25, "brick", skip="K")
+    m.wbox(wf, 0.95, 1.19, 0.0, 0.05, 3.70, 4.35, "brick", skip="K")
     m.tag = "pipes"
     m.downpipe(wf, wf.L - 0.22, Z_W - 0.1, 0.0)
     # ---- notch on the north side (GUESS)
@@ -788,8 +802,9 @@ def brick_arch(m):
             a, b = sorted((c + sg * r, c + sg * 2.42))
             m.wbox(wf, a, b, 0, 0.08, BOTTOM, 1.80, "brickred", skip="KB")
             m.wbox(wf, a, b, 0, 0.14, 1.80, sp, "stone", skip="K")
-        m.poly([wf.P(x, y, -0.4) for x, y in ar.loop(m.arc_seg)], "dark", wf.n3())
-        m.reveal(wf, ar, 0.05, -0.4, "brickred")
+        m.reveal(wf, ar, 0.05, A["back"], "brickred", sill="concrete")
+        m.poly([wf.P(x, y, A["back"]) for x, y in ar.loop(m.arc_seg)], "glass", wf.n3())
+        flat_doors(m, wf, c - r, c + r, FLOOR_S, 2.55, 2.67, A["back"] + 0.02)
     else:
         tx = (8 * 0.2035, 24 * 0.0665)
         m.arch_ring(wf, c, sp, r, r + 0.21, "brick", out=0.02, tex=tx, rim=False)
@@ -980,6 +995,21 @@ def roofs(m):
         m.box(u - 0.78, u + 0.78, 4.72, 6.18, 11.75, 11.92, "stone", skip="")
 
 
+def light_stop(m):
+    """A dark skin 0.4 m inside the walls. Nobody sees it; it keeps the sun, which comes in through the back of the far
+    walls, from drawing bright lines on the ground along the walls on the shady side."""
+    m.tag = "light stop"
+    q = offset_path(P, -0.40)
+    porches = {N_E: [(34.7 - C_E - 2.0, 34.7 - C_E + 2.0)], HALL2: [(S_ARCH["u"] + 10.9 - 1.5, S_ARCH["u"] + 10.9 + 1.5)], N_W: [(5.6 + 9.8 - 1.1, 5.6 + 9.8 + 1.1)], WB_S: [(-1.0, 2.1)]}
+    for i in range(len(P)):
+        wf = wall(i)
+        key = m.island()
+        for a, b in spans(wf.s_of(q[i]), wf.s_of(q[(i + 1) % len(P)]), porches.get(i, ())):
+            z0, z1, k = BOTTOM, 7.7, 0.04
+            m.poly([wf.P(a, z0, -0.40), wf.P(b, z0, -0.40), wf.P(b, z1, -0.40), wf.P(a, z1, -0.40)], "dark", wf.n3(),
+                   isl=(key, [(a * k, z0 * k), (b * k, z0 * k), (b * k, z1 * k), (a * k, z1 * k)]))
+
+
 def build(lod=0):
     m = Model(NAME if lod == 0 else NAME + "_lod1", lod)
     east_north(m)
@@ -993,6 +1023,7 @@ def build(lod=0):
     stage(m)
     hall(m)
     roofs(m)
+    light_stop(m)
     return m
 
 
@@ -1078,7 +1109,8 @@ def structure():
 
 
 def collision():
-    return [ring for _, ring, _ in solids()]
+    """Outline for the manifest. Steps, ramp and terrace are left open: they are floors in structure.json."""
+    return [ring for _, ring, needs in solids() if not needs]
 
 
 def doors():

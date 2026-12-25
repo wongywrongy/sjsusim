@@ -36,20 +36,21 @@ for (const b of wanted) {
     continue;
   }
   if (!parts.length) { empty++; continue; }
+  const start = n; // the whole building is one piece: brick that stands on a concrete base does not end in the air
   for (const p of parts) {
     const tri = new Float32Array(p.indices.length * 3);
     for (let i = 0; i < p.indices.length; i++) for (let k = 0; k < 3; k++) tri[i * 3 + k] = p.positions[p.indices[i] * 3 + k] + b.anchor[k];
-    pieces.push({ name: `${b.id}|${p.material}`, start: n, count: p.indices.length / 3 });
     n += p.indices.length / 3;
     chunks.push(tri);
   }
+  pieces.push({ name: b.id, start, count: n - start });
 }
 const all = new Float32Array(n * 9);
 { let k = 0; for (const c of chunks) { all.set(c, k); k += c.length; } chunks.length = 0; }
 const scene = await scanTriangles(all, pieces, data.world.groundAt);
 
 const byId = new Map(data.manifest.buildings.map((b) => [b.id, b]));
-const byBuilding = (list) => { const m = new Map(); for (const f of list) { const id = f.name.split('|')[0]; m.set(id, [...(m.get(id) ?? []), f]); } return [...m].map(([id, l]) => ({ b: byId.get(id), l })); };
+const byBuilding = (list) => { const m = new Map(); for (const f of list) { m.set(f.name, [...(m.get(f.name) ?? []), f]); } return [...m].map(([id, l]) => ({ b: byId.get(id), l })); };
 const size = (f) => f.size.join(' x ');
 const at = (f) => `(${f.x.toFixed(1)}, ${f.z.toFixed(1)})`;
 const campusFirst = (g) => (g.b.campus ? 10 : 0);

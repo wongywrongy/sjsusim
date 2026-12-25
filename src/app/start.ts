@@ -13,9 +13,10 @@
  * `window.__stats` holds the last frame's renderer counts. `window.__game` is the handle this returns.
  */
 import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
-import type { GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta } from '../../shared/types';
+import type { AreaFeature, GameSystem, HeroProp, Manifest, PathFeature, QualityLevel, TerrainMeta, TreeRecord } from '../../shared/types';
 import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
+import type { PlantData, PlantSolid, TrunkVariant } from '../player/plants';
 import { createWorldQuery } from '../player/query';
 import { checkStructures } from '../player/structures';
 import { modelTextures } from './textures';
@@ -104,6 +105,9 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
   return started;
 }
 
+/** Trees, the table of tree models (for the thickness of each trunk), the campus outline, mapped ways, hedges and shrubs. */
+const PLANT_FILES = { trees: 'data/trees.json', table: 'models/nature/trees/trees.json', areas: 'data/areas.json', paths: 'data/paths.json', solid: 'data/plants_solid.json' } as const;
+
 async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
   const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: assets.has('data/terrain16.bin') ? 'data/terrain16.bin' : 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };
   const haveManifest = assets.has(files.manifest);
@@ -140,6 +144,35 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         })
     : Promise.resolve(null);
 
+  // What grows and stops a body. All optional; the files are the ones the ground and the trees read anyway.
+  const maybe = <T,>(path: string): Promise<T | null> =>
+    assets.has(path)
+      ? assets.json<T>(path).catch((e: Error) => {
+          console.warn(`[app] ${path} could not be used (${e.message}).`);
+          return null;
+        })
+      : Promise.resolve(null);
+  const list = <T,>(v: unknown): T[] | null => (Array.isArray(v) ? (v as T[]).filter((r) => r !== null && typeof r === 'object') : null);
+  // Without the tree table nobody knows how thick a trunk is: then there are no trunks, and no reason to read the trees.
+  const haveTrees = assets.has(PLANT_FILES.trees) && assets.has(PLANT_FILES.table);
+  const haveSolid = assets.has(PLANT_FILES.solid);
+  const plants: Promise<PlantData | null> =
+    haveTrees || haveSolid
+      ? Promise.all([
+          haveTrees ? maybe<unknown>(PLANT_FILES.trees) : null,
+          haveTrees ? maybe<{ variants?: unknown }>(PLANT_FILES.table) : null,
+          haveTrees ? maybe<unknown>(PLANT_FILES.areas) : null,
+          maybe<unknown>(PLANT_FILES.paths),
+          haveSolid ? maybe<unknown>(PLANT_FILES.solid) : null,
+        ]).then(([trees, table, areas, paths, solid]) => ({
+          trees: list<TreeRecord>(trees),
+          variants: list<TrunkVariant>(table?.variants),
+          areas: list<AreaFeature>(areas),
+          paths: list<PathFeature>(paths),
+          solid: list<PlantSolid>(solid),
+        }))
+      : Promise.resolve(null);
+
   // No props.json is normal: no props. A prop whose file is missing is left out before its outline becomes a wall.
   const props = haveProps
     ? assets
@@ -170,7 +203,7 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         })
     : Promise.resolve(null);
 
-  return buildWorld(await manifest, await terrain, await props, await structures);
+  return buildWorld(await manifest, await terrain, await props, await structures, await plants);
 }
 
 /** `params` is the URL on top of the `view` option; `home` is that option alone, which goto() falls back to as well. */
@@ -392,6 +425,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     buildings: { inManifest: world.manifest.buildings.length, walls: world.collision.wallCount, generated: scene.getObjectByName(PLACEHOLDER.buildings)?.userData ?? null },
     props: world.props.length,
     structures: world.structures,
+    plants: { trunks: world.plants.trunks, thinned: world.plants.thinned, clumps: world.plants.clumps, leftOut: world.plants.skipped.reduce<Record<string, number>>((n, s) => ((n[s.why] = (n[s.why] ?? 0) + 1), n), {}) },
     models: { ...scene.getObjectByName('models')?.userData },
   });
 

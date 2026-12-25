@@ -417,8 +417,9 @@ def south_roof(m):
             for k in range(nb + 1):
                 x = a + 0.8 + (b - a - 1.6) * k / nb
                 m.poly([(x - 0.04, -43.1, 18.63), (x + 0.04, -43.1, 18.63), (x + 0.04, -40.44, 21.63), (x - 0.04, -40.44, 21.63)], "frame", (0, -1, 1))
-    for a, b in ((-52.0, -46.0), (-44.0, -35.0), (-33.0, -25.0), (-22.5, -13.0), (-10.0, -2.0), (0.5, 9.0)):
-        unit(m, a, b, -36.8, -33.2, D.S_ROOF, lid)
+    K.lean_to(m, ((11.3, -43.9), (16.6, -43.9), 18.75), ((11.3, -40.5), (16.6, -40.5), 21.9), z0)
+    for a, b, z in ((-51.9, -44.4, lid), (-42.5, -37.0, 23.2), (-33.0, -25.0, 19.3), (-22.5, -16.0, lid), (-10.0, -2.0, 19.4), (2.5, 9.4, lid)):
+        unit(m, a, b, -37.0, -33.4, D.S_ROOF, z)
     for a, b, c, d, z in ((40.0, 46.0, -45.0, -41.0, 21.0), (46.5, 49.5, -36.0, -33.0, 19.9), (-57.0, -55.0, -40.0, -36.0, 19.8)):
         unit(m, a, b, c, d, D.S_ROOF, z)
 
@@ -492,6 +493,10 @@ def east_wing(m):
                 for k in range(10):
                     m.wbox(wf, 1.0, wf.L - 1.0, 0.0, 0.07, 15.05 + 0.26 * k, 15.15 + 0.26 * k, "louvre", skip="K")
     m.box(25.5, 33.4, -16.4, -16.15, roofz - 0.05, 18.9, "cream", skip="B")
+    # skylights: along the seam with the 1962 roof, and a ring [L][P: city photo 2026]
+    K.lean_to(m, ((32.7, -2.4), (32.7, 33.4), 13.2), ((35.58, -2.4), (35.58, 33.4), 14.75), 12.95)
+    for q in ((23.8, 25.2, -26.4, -16.9), (27.8, 29.2, -26.4, -16.9), (25.2, 27.8, -18.3, -16.9), (25.2, 27.8, -26.4, -25.0)):
+        m.box(*q, roofz - 0.05, 14.95, "white2", skip="B", top="teal")
     for q in ((28.5, 30.5, -13.5, -7.6, 16.3), (37.5, 39.0, -21.5, -19.0, 17.0), (43.0, 45.5, -24.0, -20.0, 16.5)):
         unit(m, q[0], q[1], q[2], q[3], roofz, q[4])
 
@@ -549,7 +554,11 @@ def drum(m):
     walls(m, [(36.05, D.C[1]), (36.05, D.GAP_V)], ZB, 18.3, "tile")
     ring = [K.polar(a, R) for a in angs if a < n0 - 3.2] + [(ua, va), (ua, -62.1), (ub, -62.1), (ub, vb)] + [K.polar(a, R) for a in angs if a > n1 + 3.2] + back[1:-1]
     roof(m, ring, D.DRUM_ROOF, zt, 0.28, inner="tilelt", cap="white2")
-    m.box(24.5, 29.5, -52.0, -42.0, D.DRUM_ROOF - 0.05, 25.0, "cream", skip="B", top="roof")
+    # gabled skylight and the low box in front of it [L][P: city photo 2026]
+    zr = D.DRUM_ROOF - 0.05
+    for low, sgn in ((22.9, 1), (30.4, -1)):
+        K.lean_to(m, ((low, -51.3), (low, -43.1), 23.4), ((26.65, -51.3), (26.65, -43.1), 25.55), zr, bars=1.4, ends="teal")
+    m.box(24.7, 30.4, -56.4, -51.3, zr, 23.4, "cream", skip="B", top="white2")
     # two polished exhaust pipes beside the drum [P]
     for u in (9.35, 10.05):
         z = 23.9

@@ -129,12 +129,12 @@ def _chair(m, x, y, yaw, wood):
 
 def chair():
     m = Mesh()
-    _chair(m, 0, 0, 0, ("oak", "#ffffff"))
+    _chair(m, 0, 0, 0, ("oak", "#ffffff", True))
     b = Mesh()
-    b.box(-0.19, -0.22, 0.42, 0.22, 0.22, 0.455, ("oak", "#ffffff"))
-    b.box(-0.26, -0.22, 0.455, -0.2, 0.22, 0.86, ("oak", "#ffffff"), skip="B")
+    b.box(-0.19, -0.22, 0.42, 0.22, 0.22, 0.455, ("oak", "#ffffff", True))
+    b.box(-0.26, -0.22, 0.455, -0.2, 0.22, 0.86, ("oak", "#ffffff", True), skip="B")
     for s in (-1, 1):
-        b.box(-0.24, s * 0.245 - 0.012, 0.0, 0.22, s * 0.245 + 0.012, 0.67, STEEL, skip="BNS" if False else "B")
+        b.box(-0.24, s * 0.245 - 0.012, 0.0, 0.22, s * 0.245 + 0.012, 0.67, STEEL, skip="B")
     return dict(mesh={"": m, "_lod1": b}, size=[0.52, 0.52, 0.86], solid=[[-0.25, -0.24, 0.22, 0.24, 0, 0.86]], spots=[dict(kind="seat", p=[0, 0], yawDeg=0, seat=0.45)],
                 tints=["#d9a069", "#b0714a", "#4a5568"], lod=9)
 
@@ -193,7 +193,7 @@ def read_table():
 
 def club():
     m = Mesh()
-    c = ("leather", "#ffffff")
+    c = ("leather", "#ffffff", True)
     m.box(-0.36, -0.36, 0.12, 0.36, 0.36, 0.42, c)
     m.box(-0.38, -0.38, 0.12, -0.2, 0.38, 0.78, c)
     for s in (-1, 1):
@@ -202,7 +202,7 @@ def club():
         for y in (-0.32, 0.32):
             m.cyl((x, y, 0), (x, y, 0.12), 0.018, STEEL, 6)
     return dict(mesh={"": m}, size=[0.76, 0.76, 0.78], solid=[[-0.38, -0.38, 0.36, 0.38, 0, 0.78]], spots=[dict(kind="seat", p=[0.02, 0], yawDeg=0, seat=0.42)],
-                tints=["#2f5f9e", "#c96a2b", "#4e8a4a", "#2c2e31"])
+                tints=["#3b5a86", "#96603a", "#56705a", "#2c2e31"])
 
 
 def low_table():
@@ -360,7 +360,7 @@ def _leaf(handle):
     f = ("alu", "#aab0b2")
     for x0, x1, z0, z1 in ((0, 0.07, 0, 2.1), (0.93, 1.0, 0, 2.1), (0.07, 0.93, 0, 0.12), (0.07, 0.93, 2.02, 2.1)):
         m.box(x0, -0.022, z0 + 0.008, x1, 0.022, z1 - 0.004, f)
-    m.upright((0.07, 0), (0.93, 0), 0.12, 2.02, "glass")
+    m.upright((0.07, 0), (0.93, 0), 0.12, 2.02, "glass_door")
     if handle:
         for s in (-1, 1):
             m.cyl((0.88, s * 0.06, 0.8), (0.88, s * 0.06, 1.3), 0.013, STEEL, 8, caps=True)

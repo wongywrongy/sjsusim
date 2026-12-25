@@ -34,9 +34,14 @@ def _axes(extent, px):
     return x, z
 
 
+def folder(area="campus", year=2026):
+    """Where the photos lie. Other years are fetched as an area of their own (`--area campus_2024 --year 2024`)."""
+    return CACHE / (area if year == 2026 else f"{area}_{year}")
+
+
 def shift_of(area="campus", year=2026):
     """(dx, dz) in meters to add to a position read from the photos to get the game position. align.py measures it."""
-    path = CACHE / area / f"align_{year}.json"
+    path = folder(area, year) / f"align_{year}.json"
     return tuple(json.loads(path.read_text(encoding="utf-8"))["shift"]) if path.exists() else (0.0, 0.0)
 
 
@@ -44,7 +49,7 @@ class Photos:
     """The photos of one area and one year. Every position in and out is a game position: the shift is applied here."""
 
     def __init__(self, area="campus", year=2026):
-        self.dir = CACHE / area
+        self.dir = folder(area, year)
         self.year = year
         self.px = 2048
         self.tiles = []
@@ -105,12 +110,11 @@ class Photos:
             sub = (np.arange(fine) + 0.5) / fine
             xs = min_x + (np.arange(c0, c1)[:, None] + sub[None]).ravel() * m_per_px - shift[0]
             zs = min_z + (np.arange(r0, r1)[:, None] + sub[None]).ravel() * m_per_px - shift[1]
-            ci = np.rint(np.interp(xs, tile["x"], np.arange(self.px), left=-1, right=self.px)).astype(int)
-            ri = np.rint(np.interp(zs, tile["z"], np.arange(self.px), left=-1, right=self.px)).astype(int)
-            okc = (ci >= 0) & (ci < self.px)
-            okr = (ri >= 0) & (ri < self.px)
-            ci = np.clip(ci, 0, self.px - 1)
-            ri = np.clip(ri, 0, self.px - 1)
+            ci = np.rint(np.interp(xs, tile["x"], np.arange(self.px))).astype(int)
+            ri = np.rint(np.interp(zs, tile["z"], np.arange(self.px))).astype(int)
+            # inside the tile's own box, half a pixel beyond the outer pixel centers, so neighbors leave no gap
+            okc = (xs >= tile["box"][0]) & (xs <= tile["box"][2])
+            okr = (zs >= tile["box"][1]) & (zs <= tile["box"][3])
             nr, nc = r1 - r0, c1 - c0
             total = np.zeros((nr, nc, 3), np.float32)
             count = np.zeros((nr, nc), np.float32)

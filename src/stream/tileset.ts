@@ -5,11 +5,12 @@
  * Give it what was built last time and it only builds what changed; the result is the same, byte for byte, as building
  * everything (tileset.test.ts).
  */
-import type { BuildingEntry, XZ } from '../../shared/types';
+import type { BuildingEntry, DoorLink, XZ } from '../../shared/types';
 import { buildFacade } from '../facade/core/build';
 import { FORMAT_VERSION, type Tile, encodeTile, gpuBytes, sealFile } from './format';
 import { fnv1aBytes, hex8, signature } from './hash';
 import { type FacadeMix, type PackBuilding, facadeMix, packTile } from './pack';
+import { type GroundAt, type Site, facadeOptions, siteHash, siteOf } from './site';
 import { type FileInfo, REGION_TILES, type RegionInfo, type RegionLine, TILE_SIZE, type TileBuildingInfo, type TileIndex, type TileInfo, type WorldBox, regionOfTile, regionOrigin, tileIdOf, tileOrigin } from './tile-index';
 
 /** What is on disk from the last build. */
@@ -26,6 +27,10 @@ export interface TilesetOptions {
   /** Fingerprint of the code that shapes the buildings; a different one means everything is built again. */
   kit: string;
   previous?: Previous | null;
+  /** Real doors by building (doorsByBuilding of the facade kit). Without them the kit guesses. */
+  doors?: ReadonlyMap<string, readonly DoorLink[]>;
+  /** Without it, walls go down as far as they ever have to. */
+  groundAt?: GroundAt | null;
   onProgress?(done: number, total: number): void;
 }
 
@@ -85,7 +90,7 @@ function describe(name: string, tile: Tile, file: Uint8Array): FileInfo {
 
 interface Member {
   entry: BuildingEntry;
-  front: XZ | null;
+  site: Site;
   info: TileBuildingInfo;
 }
 
@@ -96,6 +101,8 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
   const files = new Map<string, Uint8Array>();
   const kept = new Set<string>();
   const regions = new Map<string, RegionInfo>();
+  const ground = o.groundAt ?? null;
+  const doors = o.doors ?? new Map<string, DoorLink[]>();
   const before = o.previous?.index.kit === o.kit && o.previous.index.format === FORMAT_VERSION ? o.previous : null;
 
   // Region -> tile -> buildings, all in id order.
@@ -108,10 +115,10 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
     const front: XZ | null = f ? [round3(f[0]), round3(f[1])] : null;
     const tiles = plan.get(region) ?? plan.set(region, new Map()).get(region)!;
     const members = tiles.get(tile) ?? tiles.set(tile, []).get(tile)!;
-    members.push({ entry, front, info: front ? [entry.id, signature(entry), front[0], front[1]] : [entry.id, signature(entry)] });
+    members.push({ entry, site: siteOf(entry, front, doors, ground), info: front ? [entry.id, signature(entry), front[0], front[1]] : [entry.id, signature(entry)] });
   }
 
-  const build = (m: Member, lod: 0 | 1 | 2) => buildFacade(m.entry, m.front ? { lod, frontDir: m.front } : { lod }).parts;
+  const build = (m: Member, lod: 0 | 1 | 2) => buildFacade(m.entry, facadeOptions(lod, m.site, ground)).parts;
   const total = [...plan.values()].reduce((n, t) => n + t.size, 0);
   let done = 0;
   const lines: RegionLine[] = [];
@@ -127,8 +134,9 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
 
     for (const tile of tileIds) {
       const members = plannedTiles.get(tile)!;
+      const site = siteHash(members, ground);
       const last = old?.tiles.find((t) => t.id === tile);
-      if (last && sameBuildings(last.buildings, members.map((m) => m.info)) && last.levels.every((f) => before!.has(f))) {
+      if (last && last.site === site && sameBuildings(last.buildings, members.map((m) => m.info)) && last.levels.every((f) => before!.has(f))) {
         for (const f of last.levels) kept.add(f.file);
         tiles.push(last);
         grow(box, last.box);
@@ -151,7 +159,7 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
           boundsOf(packed, bounds);
           return describe(name, packed, file);
         });
-        const info: TileInfo = { id: tile, box: tidy(bounds, origin), levels: [levels[0]!, levels[1]!], buildings: members.map((m) => m.info) };
+        const info: TileInfo = { id: tile, box: tidy(bounds, origin), levels: [levels[0]!, levels[1]!], site, buildings: members.map((m) => m.info) };
         tiles.push(info);
         grow(box, info.box);
       }

@@ -100,6 +100,7 @@ uniform vec2 uGrassRot;      // cos, sin of the street grid bearing: the lawn ma
 uniform vec3 uGrassColor;
 uniform sampler2D uGrassNoise;
 varying vec3 vGrassColor;
+varying vec3 vGrassNormal;   // our own: three.js declares vNormal only when it does not shade flat
 `;
 
 /** Replaces <beginnormal_vertex>. Leaves gPos (the vertex, world) for <begin_vertex> and sets objectNormal. */
@@ -256,12 +257,13 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', `#include <common>\n${WIND_GLSL}\n${VERT_PARS}`)
           .replace('#include <beginnormal_vertex>', VERT_BLADE)
-          .replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
+          .replace('#include <begin_vertex>', 'vec3 transformed = gPos;')
+          .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvGrassNormal = normalize( transformedNormal );');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vGrassColor;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGrassColor;\nvarying vec3 vGrassNormal;')
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vGrassColor;')
           // the normal is the lawn's on both faces of a blade: undo the flip a double-sided material gives the back
-          .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );\nnonPerturbedNormal = normal;');
+          .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vGrassNormal );\nnonPerturbedNormal = normal;');
       };
 
       // `visible` is left to whoever wants the grass hidden (the lab's ?grass=0): with no blades to draw the

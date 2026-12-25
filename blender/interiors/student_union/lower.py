@@ -17,12 +17,13 @@ PITCH = F.BAY / 3
 PAIRS = [2.42 + PITCH * k for k in range(7)]                # sides of the six pairs of lanes
 FOUL, APPROACH = -17.80, -22.37
 AISLE = PAIRS[-1] + 0.10
-DROPPED = LO + 3.05                                         # dark ceiling over the lanes
+DROPPED = F.FOOT                                            # dark ceiling over the lanes
 MAPLE = ("oak", "#ffe3bd")
 GUTTER = ("satin", "#3a3f43")
 CARPET = ("carpet", "#4a5661")
 DEEP = ("satin", "#16232c")
 GOLD = ("satin", "#c9a227")
+SOFFIT = -29.95
 COFFEE = (43.95, -20.65, 60.40, -0.20)
 
 
@@ -61,7 +62,10 @@ def bowling(B):
     ribs(B, E0, APPROACH, E1, N1, top, 0.55, 1.22, "v")
     m.flat(rect(W0, APPROACH, E0, N0), DROPPED, ("satin", "#1b252c"), up=False)
     m.upright((W0, APPROACH), (E0, APPROACH), DROPPED, top, DEEP)
-    m.picture("bowling", (9.6, APPROACH - 0.004), (15.6, APPROACH - 0.004), DROPPED + 0.16, DROPPED + 0.86)
+    m.picture("bowling", (9.6, APPROACH - 0.004), (15.6, APPROACH - 0.004), DROPPED + 0.22, DROPPED + 0.92)
+    # lowered along the south wall and under the open court
+    m.box(W0, S0, F.FOOT, 26.70, SOFFIT, top, WHITE, skip="SWET")
+    m.box(35.70, S1, F.FOOT, 44.05, N1, top, WHITE, skip="SNT")
     # walls: west, over the pins, east side of the aisle, billiards, south
     wall(B, (W0, S0), (W0, N0), h, top, WHITE, base=BASE)
     m.upright((W0 + 0.01, APPROACH - 4.6), (W0 + 0.01, FOUL), h + 0.12, h + 2.62, TEAL)
@@ -214,11 +218,11 @@ def counter(B):
                 x = x0 + w * i + q
                 m.box(x - 0.04, S0 + 0.08, z0 + dz * j + 0.01, x + 0.04, front - 0.05, z0 + dz * j + 0.09, ("leather", c), skip="BS")
     B.block(rect(x0 - 0.03, S0, x1 + 0.03, front), h, z0 + 7 * dz)
-    m.picture("shoes", ((a + b) / 2 + 3.2, S0 + 0.02), ((a + b) / 2 - 3.2, S0 + 0.02), h + 2.5, h + 3.06)
+    m.picture("shoes", ((a + b) / 2 + 3.2, SOFFIT + 0.004), ((a + b) / 2 - 3.2, SOFFIT + 0.004), F.FOOT + 0.2, F.FOOT + 0.76)
     for i in range(1, 6):
         B.spot("line.shoes.%d" % i, "queue", a + 3.75 + 0.04 * i, -28.75 + 0.8 * i, 270, "bowling", h, of="counter_plain.%d.0" % (tills + 2), n=i)
     for i, u in enumerate((3.4, 5.0, 6.6)):
-        B.prop("menu_%d" % (i + 1), u, S0 + 0.05, h + 2.1, 90)
+        B.prop("menu_%d" % (i + 1), u, SOFFIT + 0.03, F.FOOT + 0.60, 90)
     for u in (18.0, 20.6, 23.2):                             # places to eat or wait along the wall
         B.prop("table_high", u, -30.4, h, 0)
         for a_ in (45, 165, 285):
@@ -243,8 +247,8 @@ def billiards(B):
             B.prop("stool_high", u + 0.74 * math.cos(math.radians(a)), S1 + 0.75 + 0.74 * math.sin(math.radians(a)), h, a + 180)
     for u in (33.4, 42.2, 50.8):
         B.prop("sofa_low", u, N1 - 0.5, h, 270, 0)
-    for u in (31.4, 41.5, 51.5):
-        strip_light(B, (u - 1.8, N1 - 1.35, CEIL_L - 0.64), (u + 1.8, N1 - 1.35, CEIL_L - 0.64), r=0.05, lm=2400, k=3300)
+    for u, z in ((31.4, CEIL_L - 0.64), (39.9, F.FOOT - 0.05), (51.5, CEIL_L - 0.64)):
+        strip_light(B, (u - 1.8, N1 - 1.35, z), (u + 1.8, N1 - 1.35, z), r=0.05, lm=2400, k=3300)
     for i, u in enumerate((41.0, 43.0, 45.0)):
         m.box(u - 0.45, S1, h + 1.25, u + 0.45, S1 + 0.03, h + 2.45, ALU_, skip="S")
         m.picture("poster%d" % (i + 1), (u + 0.42, S1 + 0.031), (u - 0.42, S1 + 0.031), h + 1.28, h + 2.42)

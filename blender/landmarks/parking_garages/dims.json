@@ -1,0 +1,221 @@
+{
+ "garage_north": {
+  "budgets": {
+   "garage_north": {
+    "triangles": 45498,
+    "drawCalls": 6,
+    "MB": 1.34,
+    "textureMemoryMB": 13.3
+   },
+   "garage_north_lod1": {
+    "triangles": 10712,
+    "drawCalls": 3,
+    "MB": 0.33,
+    "textureMemoryMB": 1.7
+   }
+  },
+  "stalls": 2424,
+  "openings": [
+   {
+    "name": "way in from San Fernando Street",
+    "kind": "garage",
+    "x": 228.5,
+    "z": -373.76,
+    "y": -0.6,
+    "bearingDeg": 149.3,
+    "width": 6.4
+   },
+   {
+    "name": "way out to Elizabeth Street",
+    "kind": "garage",
+    "x": 170.02,
+    "z": -498.37,
+    "y": -1.26,
+    "bearingDeg": 329.3,
+    "width": 6.4
+   },
+   {
+    "name": "Student Services Center (door does not open)",
+    "kind": "lobby",
+    "x": 183.97,
+    "z": -428.29,
+    "y": -0.86,
+    "bearingDeg": 243.3,
+    "width": 1.6
+   },
+   {
+    "name": "9th Street stair and elevator, north",
+    "kind": "opening",
+    "x": 163.1,
+    "z": -460.5,
+    "y": -1.11,
+    "bearingDeg": 239.3,
+    "width": 2.8500000000000014
+   },
+   {
+    "name": "9th Street stair and elevator, south",
+    "kind": "opening",
+    "x": 203.17,
+    "z": -393.08,
+    "y": -0.73,
+    "bearingDeg": 239.3,
+    "width": 2.9000000000000057
+   },
+   {
+    "name": "10th Street stair, north",
+    "kind": "opening",
+    "x": 242.04,
+    "z": -503.25,
+    "y": -1.1,
+    "bearingDeg": 59.3,
+    "width": 2.0
+   },
+   {
+    "name": "10th Street stair, south",
+    "kind": "opening",
+    "x": 278.41,
+    "z": -442.05,
+    "y": -0.76,
+    "bearingDeg": 59.3,
+    "width": 2.0
+   }
+  ]
+ },
+ "garage_south": {
+  "budgets": {
+   "garage_south": {
+    "triangles": 38274,
+    "drawCalls": 5,
+    "MB": 1.08,
+    "textureMemoryMB": 13.3
+   },
+   "garage_south_lod1": {
+    "triangles": 6584,
+    "drawCalls": 2,
+    "MB": 0.2,
+    "textureMemoryMB": 1.7
+   }
+  },
+  "stalls": 2108,
+  "openings": [
+   {
+    "name": "way out to 7th Street",
+    "kind": "garage",
+    "x": 242.99,
+    "z": 169.91,
+    "y": 0.62,
+    "bearingDeg": 329.2,
+    "width": 6.0
+   },
+   {
+    "name": "way out to San Salvador Street",
+    "kind": "garage",
+    "x": 258.48,
+    "z": 262.04,
+    "y": 1.06,
+    "bearingDeg": 149.2,
+    "width": 6.0
+   },
+   {
+    "name": "way out to 6th Street",
+    "kind": "garage",
+    "x": 170.99,
+    "z": 293.75,
+    "y": 2.62,
+    "bearingDeg": 239.2,
+    "width": 6.0
+   },
+   {
+    "name": "way in from 7th Street (under the police building)",
+    "kind": "garage",
+    "x": 273.53,
+    "z": 207.94,
+    "y": 0.62,
+    "bearingDeg": 59.2,
+    "width": 6.0
+   },
+   {
+    "name": "north-east stair",
+    "kind": "opening",
+    "x": 234.45,
+    "z": 172.78,
+    "y": 0.62,
+    "bearingDeg": 59.2,
+    "width": 3.4
+   },
+   {
+    "name": "south-west stair",
+    "kind": "opening",
+    "x": 194.14,
+    "z": 302.83,
+    "y": 2.62,
+    "bearingDeg": 239.2,
+    "width": 3.4
+   },
+   {
+    "name": "south-east stair",
+    "kind": "opening",
+    "x": 281.07,
+    "z": 251.1,
+    "y": 0.62,
+    "bearingDeg": 59.2,
+    "width": 3.4
+   }
+  ]
+ },
+ "garage_west": {
+  "budgets": {
+   "garage_west": {
+    "triangles": 26347,
+    "drawCalls": 5,
+    "MB": 0.82,
+    "textureMemoryMB": 13.3
+   },
+   "garage_west_lod1": {
+    "triangles": 6144,
+    "drawCalls": 2,
+    "MB": 0.2,
+    "textureMemoryMB": 1.7
+   }
+  },
+  "stalls": 1002,
+  "openings": [
+   {
+    "name": "way out to San Salvador Street",
+    "kind": "garage",
+    "x": 72.04,
+    "z": 366.78,
+    "y": 1.68,
+    "bearingDeg": 59.2,
+    "width": 7.5
+   },
+   {
+    "name": "way in from 4th Street",
+    "kind": "garage",
+    "x": 3.9,
+    "z": 325.53,
+    "y": 1.08,
+    "bearingDeg": 239.2,
+    "width": 7.4
+   },
+   {
+    "name": "north-east stair",
+    "kind": "opening",
+    "x": -6.88,
+    "z": 239.78,
+    "y": 0.42,
+    "bearingDeg": 329.2,
+    "width": 1.3
+   },
+   {
+    "name": "south-east stair",
+    "kind": "opening",
+    "x": 73.75,
+    "z": 378.56,
+    "y": 1.75,
+    "bearingDeg": 149.2,
+    "width": 1.3
+   }
+  ]
+ }
+}

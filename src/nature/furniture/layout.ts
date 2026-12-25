@@ -29,6 +29,16 @@ export const FOOTPRINTS: Record<FurnitureKind, Footprint> = {
   bike_rack: { minX: -0.425, maxX: 0.425, minZ: -0.075, maxZ: 0.075 },
   waste_bin: { minX: -0.308, maxX: 0.308, minZ: -0.308, maxZ: 0.308 },
   bollard: { minX: -0.125, maxX: 0.125, minZ: -0.125, maxZ: 0.125 },
+  // The campus props models: what stands on the ground (a lamp's arm and banners reach further than its foot).
+  mall_lamp: { minX: -0.2, maxX: 0.2, minZ: -0.2, maxZ: 0.2 },
+  mall_lamp_blue: { minX: -0.2, maxX: 0.2, minZ: -0.2, maxZ: 0.2 },
+  plaza_lamp: { minX: -0.18, maxX: 0.18, minZ: -0.18, maxZ: 0.18 },
+  globe_lamp: { minX: -0.16, maxX: 0.16, minZ: -0.16, maxZ: 0.16 },
+  path_bollard_light: { minX: -0.14, maxX: 0.14, minZ: -0.139, maxZ: 0.139 },
+  emergency_phone: { minX: -0.21, maxX: 0.21, minZ: -0.21, maxZ: 0.21 },
+  precast_bin: { minX: -0.29, maxX: 0.29, minZ: -0.29, maxZ: 0.312 },
+  recycling_bin: { minX: -0.29, maxX: 0.29, minZ: -0.29, maxZ: 0.29 },
+  round_planter: { minX: -0.44, maxX: 0.44, minZ: -0.44, maxZ: 0.44 },
 };
 
 interface Standing {

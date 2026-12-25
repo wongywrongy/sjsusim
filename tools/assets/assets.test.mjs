@@ -10,6 +10,7 @@ import budgets from './budgets.json';
 import { checkModel, checkPicture, globToRegExp, lod1Of, ruleFor } from './check.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 import { fastestSecond, slowServer } from './lib/slow-server.mjs';
+import { openGlb, picturesOf, withPictures } from './gpu-models.mjs';
 import { encodePicture, optimizeGlb } from './optimize.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sjsu-assets-'));
@@ -137,6 +138,41 @@ describe('the optimizer', () => {
     writeFileSync(again, once);
     const twice = weighGlb('', await optimizeGlb(again, { format: 'webp' }));
     expect([twice.triangles, twice.textures.map((t) => t.bytes)]).toEqual([24 * 24 * 2 * 2, weighGlb('', once).textures.map((t) => t.bytes)]);
+  }, 30_000);
+});
+
+describe('converting the pictures of a finished model', () => {
+  const rest = ({ json, bin }) => {
+    const pictures = new Set(json.images.map((i) => i.bufferView));
+    return json.bufferViews.flatMap((v, i) => {
+      const r = v.extensions?.EXT_meshopt_compression ?? v;
+      return pictures.has(i) || r.buffer !== 0 ? [] : [bin.subarray(r.byteOffset ?? 0, (r.byteOffset ?? 0) + r.byteLength).toString('base64')];
+    });
+  };
+
+  it('changes the pictures and not one byte of anything else', async () => {
+    const source = openGlb(await optimizeGlb(await model(), { format: 'webp' })); // as the modelers deliver: meshopt and WebP
+    const pictures = picturesOf(source, 128);
+    expect(pictures.map((p) => [p.kind, p.max])).toEqual([['color', 128], ['normal', 128]]);
+    const made = new Map(await Promise.all(pictures.map(async (p) => [p.image, await encodePicture(p.bytes, { format: 'ktx2', kind: p.kind, max: p.max })])));
+    const file = withPictures(source, made);
+    const out = openGlb(file);
+    for (const k of ['nodes', 'meshes', 'accessors', 'materials', 'samplers', 'scenes']) expect(out.json[k]).toEqual(source.json[k]);
+    expect(rest(out)).toEqual(rest(source));
+    expect(rest(out).length).toBeGreaterThan(2);
+    expect([out.json.extensionsRequired.includes('KHR_texture_basisu'), out.json.extensionsUsed.includes('EXT_texture_webp')]).toEqual([true, false]);
+    await MeshoptDecoder.ready;
+    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(new Uint8Array(file));
+    expect(doc.getRoot().listTextures().map((t) => [t.getMimeType(), ...t.getSize()])).toEqual([['image/ktx2', 128, 128], ['image/ktx2', 128, 128]]);
+    expect(weighGlb('', file).triangles).toBe(24 * 24 * 2 * 2);
+  }, 30_000);
+
+  it('knows baked shade, which may not be resized', async () => {
+    const source = openGlb(await optimizeGlb(await model(), { format: 'webp' }));
+    source.json.materials[0].occlusionTexture = { ...source.json.materials[0].pbrMetallicRoughness.baseColorTexture, texCoord: 1 };
+    expect(picturesOf(source, 128).map((p) => p.kind)).toEqual(['color', 'normal']);
+    source.json.asset.extras = { bake: {} };
+    expect(picturesOf(source, 128).map((p) => [p.kind, p.max])).toEqual([['baked', 4096], ['normal', 128]]);
   }, 30_000);
 });
 

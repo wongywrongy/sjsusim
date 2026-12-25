@@ -86,9 +86,8 @@ function ownFolder(script) {
 }
 
 function inputs(script, files) {
-  const own = ownFolder(script);
   const out = [];
-  walk('blender', (p) => !p.endsWith('.blend') || (own && p.startsWith(`${own}/`)), out);
+  walk('blender', () => true, out);                          // with the .blend files: Blender opens those itself, unseen by the runner
   walk('shared', () => true, out);
   for (const d of ['pipeline', 'tools']) walk(d, (p) => p.endsWith('.py'), out);
   const dir = posix.dirname(script);

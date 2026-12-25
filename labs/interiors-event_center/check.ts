@@ -86,6 +86,7 @@ if (process.argv.includes('--route')) {
   const legs: { name: string; path: [number, number, number][] }[] = [];
   let from = e.near(stops[0]![1]);
   const lost: string[] = [];
+  const detours: string[] = [];
   for (const [name, p] of stops.slice(1)) {
     const to = e.near(p);
     const path = to < 0 ? null : e.route(from, to);
@@ -97,10 +98,14 @@ if (process.argv.includes('--route')) {
       const [b, c] = [path[i - 1], path[i + 1]];
       return !b || !c || Math.abs((q.u - b.u) * (c.v - q.v) - (q.v - b.v) * (c.u - q.u)) > 1e-6 || Math.abs(c.y - q.y - (q.y - b.y)) > 0.03;
     });
+    const long = path.length * 0.3;
+    const direct = Math.hypot(p.u - e.nodes[from]!.u, p.v - e.nodes[from]!.v);
+    if (long > 2.2 * direct + 25) detours.push(`${name}: ${long.toFixed(0)} m for ${direct.toFixed(0)}`);
     legs.push({ name, path: keep.map((q) => [Number(q.u.toFixed(2)), Number(q.v.toFixed(2)), Number(q.y.toFixed(3))]) });
     from = to;
   }
   say('tour stops without a way', lost);
+  say('detours (a way is shut)', detours);
   writeFileSync(new URL('./route.json', import.meta.url), `{"legs":[\n${legs.map((l) => JSON.stringify(l)).join(',\n')}\n]}\n`);
   console.log(`route.json: ${legs.length} legs, ${legs.reduce((n, l) => n + l.path.length, 0)} corners`);
 }

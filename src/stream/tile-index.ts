@@ -42,6 +42,8 @@ export interface TileInfo {
   box: WorldBox;
   /** Level of detail 0 and 1. Level 2 is in the region's far file. */
   levels: [FileInfo, FileInfo];
+  /** Doors and ground its buildings were made for (site.ts). Only the tile builder looks at it. */
+  site: string;
   buildings: TileBuildingInfo[];
 }
 

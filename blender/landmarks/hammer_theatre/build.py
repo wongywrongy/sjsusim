@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..")))
 sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "dining_commons")))
 sys.path.insert(0, HERE)
 
+import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 import kit  # noqa: E402
@@ -20,7 +21,7 @@ import model as M  # noqa: E402
 from lib import footprint, paths, scene, texgen  # noqa: E402
 
 FLATS = {
-    "blue": ("#2c4d79", 0.45, 0.25), "trim": ("#26416a", 0.45, 0.25), "navy": ("#1a2535", 0.6, 0.1), "inner": ("#36455d", 0.6, 0.1),
+    "blue": ("#24406c", 0.5, 0.1), "trim": ("#1f365c", 0.5, 0.1), "navy": ("#172030", 0.6, 0.1), "inner": ("#2f3d56", 0.6, 0.0),
     "joint": ("#131b28", 0.9, 0.0), "frame": ("#22262b", 0.45, 0.3), "door_metal": ("#343a41", 0.45, 0.3), "steel": ("#9a9fa1", 0.4, 0.5),
     "white": ("#e4e2da", 0.55, 0.0), "yellow": ("#f0cf1c", 0.5, 0.0), "cream": ("#e6dfca", 0.6, 0.0), "pink": ("#d4589b", 0.5, 0.0),
     "sky": ("#4c9bd4", 0.5, 0.0), "arc": ("#d2553f", 0.5, 0.0), "redline": ("#b52a33", 0.5, 0.0), "teal": ("#12966f", 0.45, 0.0),
@@ -52,14 +53,22 @@ def tint(target, mean):
     return "#%02x%02x%02x" % tuple(int(round(float(v) * 255)) for v in texgen.to_srgb(c))
 
 
+def picture_tint(file, target):
+    """Tint that brings the average of a texture to a colour."""
+    img = bpy.data.images.load(file)
+    px = np.array(img.pixels[:], dtype=np.float64).reshape(-1, img.channels)[:, :3]
+    bpy.data.images.remove(img)
+    return tint(target, texgen.to_linear(px).mean(0))
+
+
 def main():
     t0 = time.time()
     scene.reset()
     mean = ribs(paths.landmark(M.NAME, "textures"))
     textured = {
-        "rib": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#2f527f", mean), 0.5, "#2f527f"),
+        "rib": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#264474", mean), 0.6, "#264474"),
         "ribgrey": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#8b9092", mean), 0.5, "#8b9092"),
-        "conc": (("dwight_bentel_hall", "concrete_base.png"), ("dwight_bentel_hall", "concrete_normal.png"), 4.8, "#e6e2d8", 0.88, "#aeaaa0"),
+        "conc": (("dwight_bentel_hall", "concrete_base.png"), ("dwight_bentel_hall", "concrete_normal.png"), 4.8, picture_tint(paths.landmark("dwight_bentel_hall", "textures", "concrete_base.png"), "#a09f99"), 0.88, "#a09f99"),
         "stucco": (("rec_center", "conc.png"), None, 4.0, "#9a9284", 0.92, "#8c8578"),
     }
     b = footprint.building(M.OSM_ID)

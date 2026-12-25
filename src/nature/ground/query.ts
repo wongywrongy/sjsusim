@@ -54,61 +54,90 @@ interface ChunkIndex {
   seen: Uint32Array | null;
 }
 
-function triangleTouchesBox(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, x0: number, z0: number, x1: number, z1: number): boolean {
-  if (Math.max(ax, bx, cx) < x0 || Math.min(ax, bx, cx) > x1 || Math.max(az, bz, cz) < z0 || Math.min(az, bz, cz) > z1) return false;
-  // separating axis on each triangle edge: all four box corners strictly outside
-  const outside = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number): boolean => {
-    const ex = qx - px;
-    const ez = qz - pz;
-    // side of the third vertex
-    const s = ex * (rz - pz) - ez * (rx - px);
-    const sign = s >= 0 ? 1 : -1;
-    const f = (x: number, z: number): number => (ex * (z - pz) - ez * (x - px)) * sign;
-    return f(x0, z0) < 0 && f(x1, z0) < 0 && f(x0, z1) < 0 && f(x1, z1) < 0;
-  };
-  return !(outside(ax, az, bx, bz, cx, cz) || outside(bx, bz, cx, cz, ax, az) || outside(cx, cz, ax, az, bx, bz));
-}
+const EDGE = 1e-3;
+let pairBin = new Uint32Array(1 << 16);
+let pairTri = new Uint32Array(1 << 16);
 
-function indexChunk(chunk: GroundChunk, x0: number, z0: number, size: number): ChunkIndex {
+/**
+ * The bins of one chunk. A triangle is listed in every bin it touches: its box picks the candidates, and the
+ * three edge lines throw out the bins that lie wholly beyond one of them. About 10 ms for the busiest chunk.
+ */
+export function indexChunk(chunk: GroundChunk, x0: number, z0: number, size: number): ChunkIndex {
   const n = Math.max(1, Math.ceil(size / BIN));
   const p = chunk.positions;
   const idx = chunk.indices;
   const tris = idx.length / 3;
   const counts = new Uint32Array(n * n + 1);
-  const visit = (emit: (bin: number, t: number) => void): void => {
-    for (let t = 0; t < tris; t++) {
-      if (chunk.triSurf[t] === NOT_WALKABLE) continue;
-      const a = idx[t * 3]! * 3;
-      const b = idx[t * 3 + 1]! * 3;
-      const c = idx[t * 3 + 2]! * 3;
-      const ax = p[a]!;
-      const az = p[a + 2]!;
-      const bx = p[b]!;
-      const bz = p[b + 2]!;
-      const cx = p[c]!;
-      const cz = p[c + 2]!;
-      const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - x0) / BIN));
-      const i1 = Math.min(n - 1, Math.floor((Math.max(ax, bx, cx) - x0) / BIN));
-      const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - z0) / BIN));
-      const j1 = Math.min(n - 1, Math.floor((Math.max(az, bz, cz) - z0) / BIN));
-      for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-          const bx0 = x0 + i * BIN;
-          const bz0 = z0 + j * BIN;
-          if (triangleTouchesBox(ax, az, bx, bz, cx, cz, bx0 - 1e-3, bz0 - 1e-3, bx0 + BIN + 1e-3, bz0 + BIN + 1e-3)) emit(j * n + i, t);
-        }
+  let pairs = 0;
+  // edge lines as f(x, z) = A x + B z + C, positive on the triangle's side
+  const A = [0, 0, 0];
+  const B = [0, 0, 0];
+  const C = [0, 0, 0];
+  for (let t = 0; t < tris; t++) {
+    if (chunk.triSurf[t] === NOT_WALKABLE) continue;
+    const a = idx[t * 3]! * 3;
+    const b = idx[t * 3 + 1]! * 3;
+    const c = idx[t * 3 + 2]! * 3;
+    const ax = p[a]!;
+    const az = p[a + 2]!;
+    const bx = p[b]!;
+    const bz = p[b + 2]!;
+    const cx = p[c]!;
+    const cz = p[c + 2]!;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - EDGE - x0) / BIN));
+    const i1 = Math.min(n - 1, Math.floor((Math.max(ax, bx, cx) + EDGE - x0) / BIN));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - EDGE - z0) / BIN));
+    const j1 = Math.min(n - 1, Math.floor((Math.max(az, bz, cz) + EDGE - z0) / BIN));
+    if (i1 < i0 || j1 < j0) continue;
+    const span = (i1 - i0 + 1) * (j1 - j0 + 1);
+    if (pairs + span > pairBin.length) {
+      const size2 = Math.max(pairBin.length * 2, pairs + span);
+      const nb = new Uint32Array(size2);
+      const nt = new Uint32Array(size2);
+      nb.set(pairBin.subarray(0, pairs));
+      nt.set(pairTri.subarray(0, pairs));
+      pairBin = nb;
+      pairTri = nt;
+    }
+    if (span === 1) {
+      const bin = j0 * n + i0;
+      pairBin[pairs] = bin;
+      pairTri[pairs++] = t;
+      counts[bin + 1]!++;
+      continue;
+    }
+    const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    const sign = area >= 0 ? 1 : -1;
+    A[0] = -(bz - az) * sign;
+    B[0] = (bx - ax) * sign;
+    C[0] = -(A[0] * ax + B[0] * az);
+    A[1] = -(cz - bz) * sign;
+    B[1] = (cx - bx) * sign;
+    C[1] = -(A[1] * bx + B[1] * bz);
+    A[2] = -(az - cz) * sign;
+    B[2] = (ax - cx) * sign;
+    C[2] = -(A[2] * cx + B[2] * cz);
+    for (let j = j0; j <= j1; j++) {
+      const lz = z0 + j * BIN - EDGE;
+      const hz = lz + BIN + 2 * EDGE;
+      for (let i = i0; i <= i1; i++) {
+        const lx = x0 + i * BIN - EDGE;
+        const hx = lx + BIN + 2 * EDGE;
+        // the corner of the bin that reaches furthest to the triangle's side of each edge
+        if (A[0]! * (A[0]! > 0 ? hx : lx) + B[0]! * (B[0]! > 0 ? hz : lz) + C[0]! < 0) continue;
+        if (A[1]! * (A[1]! > 0 ? hx : lx) + B[1]! * (B[1]! > 0 ? hz : lz) + C[1]! < 0) continue;
+        if (A[2]! * (A[2]! > 0 ? hx : lx) + B[2]! * (B[2]! > 0 ? hz : lz) + C[2]! < 0) continue;
+        const bin = j * n + i;
+        pairBin[pairs] = bin;
+        pairTri[pairs++] = t;
+        counts[bin + 1]!++;
       }
     }
-  };
-  visit((bin) => {
-    counts[bin + 1]!++;
-  });
+  }
   for (let i = 0; i < n * n; i++) counts[i + 1]! += counts[i]!;
-  const list = new Uint32Array(counts[n * n]!);
+  const list = new Uint32Array(pairs);
   const fill = counts.slice(0, n * n);
-  visit((bin, t) => {
-    list[fill[bin]!++] = t;
-  });
+  for (let k = 0; k < pairs; k++) list[fill[pairBin[k]!]!++] = pairTri[k]!;
   return { chunk, x0, z0, n, start: counts, list, seen: null };
 }
 

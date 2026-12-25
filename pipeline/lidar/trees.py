@@ -19,12 +19,15 @@ Method
   6. City of San José street-tree inventory (when data/raw/sanjose_street_trees.geojson exists):
      gives the species of street trees, and splits a lidar crown that covers several inventory
      trees into those trees.
-  7. Narrow trees (find_columns): a columnar cypress is so dense that the survey left its returns
+  7. Narrow bodies (find_columns): a columnar cypress is so dense that the survey left its returns
      unclassified, and a thin palm has a crown under 3 m2, so steps 1 to 4 see neither. A second
      search takes unclassified and vegetation returns together, outside buildings and outside the
-     crowns already found, and keeps tall narrow bodies whose returns are spread like a tree's:
-     all the way up (cypress) or in a tuft on a bare trunk (palm). Poles are too thin and hold too
-     few returns; wires, wall edges and crane arms are long, not round.
+     crowns already found, and lists the tall narrow bodies with a guess from the way their returns
+     are spread: all the way up (cypress) or in a tuft on a bare trunk (palm).
+     The list is NOT added to the trees. Checked on the 2026 aerial photos, a utility pole with its
+     crossarms and wires gives the same picture as a palm, and outside the campus nine of ten
+     guesses are poles. It goes to data/derived/narrow_trees.json for a person to check; the trees
+     confirmed by eye are in data/fixes/trees.json, which build.py adds.
 """
 import json
 import math
@@ -268,7 +271,7 @@ def find_columns(points, grid, R, ground, blocked, lab, shift, log=print):
     hm[ndimage.binary_dilation(lab > 0, iterations=2)] = 0.0          # crowns already found, grown by 1 m
     body = hm >= COLUMN_FLOOR
     comp, n = ndimage.label(body, structure=np.ones((3, 3)))
-    rep = {"bodies": int(n), "tallAndSmall": 0, "kept": 0, "rejected": {}, "method": {
+    rep = {"bodies": int(n), "tallAndSmall": 0, "kept": 0, "listed": 0, "rejected": {}, "method": {
         "minHeight": COLUMN_MIN_H, "maxHeight": COLUMN_MAX_H, "areaAboveHalfHeight": [COLUMN_MIN_AREA, COLUMN_MAX_AREA],
         "maxElongation": COLUMN_MAX_ELONG, "minReturns": COLUMN_MIN_RETURNS, "minFilledTenths": COLUMN_MIN_FILLED}}
     if n == 0:
@@ -345,20 +348,24 @@ def find_columns(points, grid, R, ground, blocked, lab, shift, log=print):
         if why:
             rep["rejected"][why] = rep["rejected"].get(why, 0) + 1
             continue
-        out.append({"x": c["x"], "z": c["z"], "height": c["H"], "crownRadius": max(0.8, radius), "species": c["species"],
-                    "shape": c["species"], "source": "lidar", "area": c["area"], "label": 0, "mid": c["mid"], "top": c["top"],
-                    "drop2": 0.0, "added": "narrow"})
+        out.append(c)
     rep["kept"] = len(out)
-    rep["bySpecies"] = _count(t["species"] for t in out)
-    rep["list"] = [{"x": common.r(t["x"], 1), "z": common.r(t["z"], 1), "height": common.r(t["height"], 1),
-                    "crownRadius": common.r(t["crownRadius"], 1), "species": t["species"]}
-                   for t in sorted(out, key=lambda t: (t["x"], t["z"]))]
+    rep["bySpecies"] = _count(c["species"] for c in out)
+    # the list for a person to check: everything that is not a pole, a lamp or a crane, with the guess or the doubt
+    thin = ("under %.0f m2 above half its height (pole, lamp)" % COLUMN_MIN_AREA, "taller than %.0f m" % COLUMN_MAX_H)
+    listed = [{"x": common.r(c["x"], 2), "z": common.r(c["z"], 2), "height": common.r(c["H"], 1),
+               "crownRadius": common.r(max(0.8, math.sqrt(c["area"] / math.pi)), 1),
+               "guess": c.get("species") if not c["why"] else None, "doubt": c["why"]}
+              for c in cands if c["why"] not in thin]
+    listed.sort(key=lambda t: (t["x"], t["z"], t["height"]))
+    rep["listed"] = len(listed)
+    rep["use"] = "listed in data/derived/narrow_trees.json for a check by eye, not added to the trees"
     # every candidate with its measures and the reason it was dropped, for a look by eye
     common.write_json(common.SCRATCH / "narrow_tree_candidates.json",
                       [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in c.items()} for c in sorted(cands, key=lambda c: -c["H"])])
     log("  narrow trees: %d bodies, %d tall and small, %d kept %s; rejected %s"
         % (n, len(cands), len(out), rep["bySpecies"], rep["rejected"]))
-    return out, rep
+    return listed, rep
 
 
 def lamp_points():
@@ -442,8 +449,7 @@ def detect(points, grid, R, ground, labels, buildings, campus, shift, log=print)
         trees, report["city"] = merge_city(trees, city, lab, chm, chm_s, grid, log)
     else:
         report["city"] = None
-    columns, report["narrow"] = find_columns(points, grid, R, ground, blocked, lab, shift, log=log)
-    trees = trees + columns
+    narrow, report["narrow"] = find_columns(points, grid, R, ground, blocked, lab, shift, log=log)
 
     campus_poly = shapely.Polygon(campus["outer"], campus.get("holes") or None)
     xs = np.array([t["x"] for t in trees])
@@ -466,7 +472,7 @@ def detect(points, grid, R, ground, labels, buildings, campus, shift, log=print)
     log("  trees: %d (%d inside the campus outline); tops %d -> %d after merging; rejected %s"
         % (len(trees), report["inCampus"], n_raw, int(tiz.size), rejected))
     log("  by species: %s" % report["bySpecies"])
-    detect.last = {"lab": lab, "chm": chm, "chm_s": chm_s, "blocked": blocked}
+    detect.last = {"lab": lab, "chm": chm, "chm_s": chm_s, "blocked": blocked, "narrow": narrow}
     return trees, report
 
 
@@ -623,17 +629,15 @@ def _pct(v):
 def write(path, trees):
     """One tree per line, sorted; only the fields build.py needs.
 
-    The narrow trees of the second pass carry "added" and come last, so the trees before them keep
-    their place in the file (the game numbers trees by position in trees.json).
+    The game numbers trees by their place in public/data/trees.json, so nothing may be added in the
+    middle later: build.py puts additions (data/fixes/trees.json) after these.
     """
     rows = []
     for t in trees:
         row = {"x": common.r(t["x"], 2), "z": common.r(t["z"], 2), "height": common.r(t["height"], 1),
                "crownRadius": common.r(t["crownRadius"], 1), "species": t["species"], "source": t["source"]}
-        if t.get("added"):
-            row["added"] = t["added"]
         rows.append(row)
-    rows.sort(key=lambda t: ("added" in t, t["x"], t["z"], t["height"], t["species"]))
+    rows.sort(key=lambda t: (t["x"], t["z"], t["height"], t["species"]))
     path.parent.mkdir(parents=True, exist_ok=True)
     body = ",\n".join(json.dumps(t, sort_keys=True, separators=(",", ":")) for t in rows)
     with open(path, "w", encoding="utf-8", newline="\n") as f:

@@ -124,9 +124,27 @@ function reach(doc, v) {
   return [Math.max(0, v.radius - at(side, 0.97)), Math.max(0, v.height - at(up, 0.997))].map((n) => Math.round(n * 1000) / 1000);
 }
 
+/** The leaves that hang lowest away from the trunk: height of the wood that carries them, and how far they reach below it (negative). */
+function lowest(doc) {
+  const prim = doc.getRoot().listMeshes().find((m) => m.getName() === 'near').listPrimitives()[0];
+  const [pos, pivot, data] = ['POSITION', '_PIVOT', '_DATA'].map((n) => prim.getAttribute(n));
+  const list = [];
+  const [a, b, c] = [[], [], []];
+  for (let i = 0; i < pos.getCount(); i++) {
+    if (data.getElement(i, c)[0] < 0.5) continue;
+    pos.getElement(i, a);
+    pivot.getElement(i, b);
+    if (Math.hypot(a[0], a[2]) * 32 > 0.6) list.push([a[1] * 32, b[1] * 32]);
+  }
+  list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const [y, wood] = list[Math.floor(list.length * 0.002)];
+  return [wood, y - wood].map((n) => Math.round(n * 1000) / 1000);
+}
+
 async function model(v, keep, file) {
   const doc = await io.read(join(raw, `${v.name}.glb`));
   v.reach ??= reach(doc, v);
+  v.low ??= lowest(doc);
   doc.setLogger({ debug() {}, info() {}, warn: console.warn, error: console.error });
   const root = doc.getRoot();
   for (const n of root.listNodes()) if (n.getName() !== keep) n.dispose();
@@ -225,7 +243,7 @@ const list = {
   far: { pages, levelPages, width: 256 },
   variants: variants.map((v) => ({
     name: v.name, kind: v.kind, leaf: LEAVES.indexOf(v.sheet), bark: BARKS.indexOf(v.bark),
-    height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, triangles: v.triangles, far: v.far, at: v.at,
+    height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, far: v.far, at: v.at,
   })),
 };
 write(join(models, 'trees.json'), Buffer.from(`${JSON.stringify(list)}\n`));

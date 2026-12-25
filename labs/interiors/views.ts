@@ -26,7 +26,7 @@ export const VIEWS: Record<string, View> = {
   'photo-07': { eye: [259.1, 1.91, -164.0], look: [199.75, -0.7], lens: { w: 1410, h: 1410, f: 845, cx: 887, cy: 573 } },
   'photo-vertical': { eye: [256.2, 1.7, -163.2], look: [149.35, 2.1], lens: { w: 1280, h: 1707, f: 1460, cx: 594, cy: 842 } },
   atrium: su(43.2, -14.5, G, 118, -4),
-  'atrium-low': su(31.4, 1.0, LO, -62, 6),
+  'atrium-low': su(42.6, -14.0, LO, 128, 6),
   'atrium-low-n': su(33.2, 3.9, LO, -70, 8),
   'atrium-up': su(42.6, 5.2, UP, -125, -12),
   'atrium-bridge': su(26.9, -9, G, 12, -2),

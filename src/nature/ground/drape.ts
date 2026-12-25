@@ -21,6 +21,14 @@ export interface Cell {
   maxZ: number;
 }
 
+export interface FineBox {
+  box: Bounds;
+  /** Smallest cell edge in meters inside the box. */
+  minCell: number;
+  /** Allowed gap in meters inside the box. Without it: the same as everywhere else. */
+  tolerance?: number;
+}
+
 export interface DrapeOptions {
   /** Chunk edge in meters. */
   chunkSize: number;
@@ -34,18 +42,19 @@ export interface DrapeOptions {
    */
   maxCells: number;
   /**
-   * Places that are followed more closely than the rest (reshaped ground, the foot of a statue): any cell
-   * that touches one of the boxes uses this tolerance and may split down to this cell size.
+   * Places that are followed more closely than the rest (reshaped ground, the foot of a statue): a cell
+   * that touches a box may split down to that box's cell size, and uses its tolerance if it gives one.
    */
-  fine?: { boxes: Bounds[]; tolerance: number; minCell: number };
+  fine?: FineBox[];
 }
 
 /**
  * Chunks are 256 m so that the whole map is at most 25 draw calls (the ground's share is 15 to 60 a frame).
- * 0.15 m keeps every rise and dip a walker would notice on the blurred lidar terrain with about 8,000 cells;
+ * 0.15 m keeps every rise and dip a walker would notice on the blurred lidar terrain with about 8,000 cells
+ * (13,000 with 1 m cells along the edges of the landmarks' terrain patches);
  * 0.03 m would need 50,000.
  */
-export const DEFAULT_DRAPE: DrapeOptions = { chunkSize: 256, tolerance: 0.15, minCell: 3, maxCells: 12000 };
+export const DEFAULT_DRAPE: DrapeOptions = { chunkSize: 256, tolerance: 0.15, minCell: 3, maxCells: 16000 };
 
 export interface DrapeCells {
   cells: Cell[];
@@ -90,18 +99,18 @@ function cellsAt(terrain: Terrain, bounds: Bounds, opts: DrapeOptions, tolerance
   const flat = terrain.isFlat;
   const cells: Cell[] = [];
   let over = false;
-  const fine = opts.fine && opts.fine.boxes.length ? opts.fine : null;
+  const fine = opts.fine && opts.fine.length ? opts.fine : null;
   const split = (ix: number, iz: number, x0: number, z0: number, x1: number, z1: number): void => {
     if (over) return;
     const size = Math.max(x1 - x0, z1 - z0);
     let tol = tolerance;
     let minCell = opts.minCell;
     if (fine) {
-      for (const b of fine.boxes) {
+      for (const f of fine) {
+        const b = f.box;
         if (x1 <= b.minX || x0 >= b.maxX || z1 <= b.minZ || z0 >= b.maxZ) continue;
-        tol = Math.min(tol, fine.tolerance);
-        minCell = Math.min(minCell, fine.minCell);
-        break;
+        if (f.tolerance !== undefined) tol = Math.min(tol, f.tolerance);
+        minCell = Math.min(minCell, f.minCell);
       }
     }
     if (flat || size / 2 < minCell || planar(terrain, x0, z0, x1, z1, tol)) {

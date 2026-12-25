@@ -4,7 +4,7 @@
  */
 import type { KeepRegion, Terrain } from '../terrain';
 import { classify, DEFAULT_GROUND_OPTIONS, type Bounds, type Classified, type GroundInput, type GroundOptions } from './classify';
-import { DEFAULT_DRAPE, groundCells, type DrapeOptions } from './drape';
+import { DEFAULT_DRAPE, groundCells, type DrapeOptions, type FineBox } from './drape';
 import { buildGroundMesh, DEFAULT_MESH_OPTIONS, type GroundMesh } from './mesh';
 import { partition, type Partition } from './partition';
 
@@ -34,29 +34,29 @@ export interface BuildOptions {
   keep?: KeepRegion[];
 }
 
-/** How closely kept ground is followed: within 4 cm, with cells down to 1 m. */
-const KEEP_DRAPE = { tolerance: 0.04, minCell: 1, margin: 2 };
+/**
+ * How kept ground is draped. Around a prop: within 4 cm, with cells down to 1 m. At a terrain patch: cells down
+ * to 1 m where the usual tolerance asks for them, which is along its edge, where the ground steps.
+ */
+const KEEP_DRAPE = { tolerance: 0.04, minCell: 1, margin: 1 };
 
-function keepBoxes(keep: KeepRegion[]): Bounds[] {
-  const boxes: Bounds[] = [];
+function keepBoxes(keep: KeepRegion[]): FineBox[] {
+  const boxes: FineBox[] = [];
   for (const k of keep) {
-    const b: Bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
     if (k.ring) {
+      const b: Bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
       for (const [x, z] of k.ring) {
         b.minX = Math.min(b.minX, x);
         b.maxX = Math.max(b.maxX, x);
         b.minZ = Math.min(b.minZ, z);
         b.maxZ = Math.max(b.maxZ, z);
       }
+      if (b.minX > b.maxX) continue;
+      const m = KEEP_DRAPE.margin;
+      boxes.push({ box: { minX: b.minX - m, minZ: b.minZ - m, maxX: b.maxX + m, maxZ: b.maxZ + m }, minCell: KEEP_DRAPE.minCell });
     } else if (k.x !== undefined && k.z !== undefined && k.radius !== undefined) {
-      b.minX = k.x - k.radius;
-      b.maxX = k.x + k.radius;
-      b.minZ = k.z - k.radius;
-      b.maxZ = k.z + k.radius;
+      boxes.push({ box: { minX: k.x - k.radius, minZ: k.z - k.radius, maxX: k.x + k.radius, maxZ: k.z + k.radius }, minCell: KEEP_DRAPE.minCell, tolerance: KEEP_DRAPE.tolerance });
     }
-    if (b.minX > b.maxX) continue;
-    const m = k.ring ? KEEP_DRAPE.margin : 0;
-    boxes.push({ minX: b.minX - m, minZ: b.minZ - m, maxX: b.maxX + m, maxZ: b.maxZ + m });
   }
   return boxes;
 }
@@ -72,7 +72,7 @@ const now = (): number => (typeof performance !== 'undefined' ? performance.now(
 export function buildGround(input: GroundInput, given: Terrain, options: BuildOptions = {}): GroundBuild {
   const keep = options.keep ?? [];
   const drape = { ...DEFAULT_DRAPE, ...options.drape };
-  if (keep.length && !drape.fine) drape.fine = { boxes: keepBoxes(keep), tolerance: KEEP_DRAPE.tolerance, minCell: KEEP_DRAPE.minCell };
+  if (keep.length && !drape.fine) drape.fine = keepBoxes(keep);
   const t0 = now();
   const terrain = given.smoothed(options.smooth ?? DEFAULT_SMOOTH, keep);
   const classified = classify(input, { ...DEFAULT_GROUND_OPTIONS, ...options.ground });

@@ -10,6 +10,7 @@ import { type BufferGeometry, DoubleSide, Group, type InterleavedBufferAttribute
 import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
 import { MeshBuilder, extrudePolygon } from '../app/extrude';
 import type { Placement } from '../app/placements';
+import { prepareModel } from '../light/models';
 import type { Cargo } from './cargo';
 import type { Compiler } from './compile';
 import type { Fader, Lane } from './fade';
@@ -115,7 +116,7 @@ export class ObjectLayer {
     this.compiler = compiler;
   }
 
-  /** A GLB, or two. `sizeOf` = download size of a file, from the asset index. */
+  /** A GLB, or two. `sizeOf` = bytes a file takes on the graphics card; corrected once it is loaded. */
   addModel(p: Placement, sizeOf: (path: string) => number): ObjectItem {
     const r = Math.max(1, p.radius);
     const top = p.entry ? p.entry.height + (p.entry.roof?.ridgeHeight ?? 0) : 4;
@@ -125,8 +126,7 @@ export class ObjectLayer {
     holder.rotation.set(0, p.rotationY, 0);
     holder.scale.setScalar(p.scale);
     this.group.add(holder);
-    // GPU size before the file is known: compressed geometry and pictures grow roughly tenfold.
-    const guess = (path: string | null): number => (path ? sizeOf(path) * 10 : 0);
+    const guess = (path: string | null): number => (path ? sizeOf(path) : 0);
     // A model a student walks around in counts for more than a bench: meters of shape that a plain block lacks.
     const shape = Math.max(0.6, Math.min(6, r / 6));
     const glb = (path: string | null): Load | null =>
@@ -139,6 +139,7 @@ export class ObjectLayer {
               if (!mesh.isMesh) return;
               mesh.receiveShadow = mesh.castShadow = true;
             });
+            prepareModel(root, p.id);
             return root;
           };
     const item: ObjectItem = Object.assign(
@@ -275,7 +276,10 @@ export class ObjectLayer {
         if (!closed) {
           closed = true;
           // The decoded pictures are on the GPU now; a 2048 px one also holds 16 MB of main memory until it is closed.
-          for (const t of made.textures) (t.image as Partial<ImageBitmap> | null)?.close?.();
+          for (const t of made.textures) {
+            (t.image as Partial<ImageBitmap> | null)?.close?.();
+            if ((t as { isCompressedTexture?: boolean }).isCompressedTexture) t.mipmaps = [];
+          }
         }
         return true;
       },
