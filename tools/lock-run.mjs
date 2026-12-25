@@ -1,49 +1,97 @@
 #!/usr/bin/env node
-// Run a command while holding a machine-wide lock, so only one agent uses a shared resource at a time.
-//   node tools/lock-run.mjs gpu -- blender -b --python bake.py
+// Run a command while holding a machine-wide lock, so agents don't fight over shared resources.
+//   node tools/lock-run.mjs gpu -- <command>       one at a time, first come first served
+//   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
 //   node tools/lock-run.mjs npm -- npm install earcut
-// Waits for the lock (default up to 45 min, LOCK_WAIT_MIN to change). A lock whose owner process died is taken over.
+// LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. LOCK_MIN_FREE_GB (default 2) is the RAM a new
+// "heavy" job needs to find free; one job may always run. Locks and tickets of dead processes are cleared.
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [name, sep, ...cmd] = process.argv.slice(2);
+const [spec, sep, ...cmd] = process.argv.slice(2);
+const [, name, slotText] = /^([a-z0-9-]+)(?::(\d+))?$/i.exec(spec ?? '') ?? [];
 if (!name || sep !== '--' || cmd.length === 0) {
-  console.error('usage: node tools/lock-run.mjs <gpu|npm> -- <command...>');
+  console.error('usage: node tools/lock-run.mjs <gpu|npm|heavy:N> -- <command...>');
   process.exit(2);
 }
-const dir = join(tmpdir(), `sjsu-campus-${name}.lock`);
-const info = join(dir, 'owner.json');
+const slots = Math.max(1, Number(slotText ?? 1));
+const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? 2) * 2 ** 30 : 0;
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
+const base = join(tmpdir(), `sjsu-campus-${name}`);
+const queue = `${base}.queue`;
+const lockDirs = slots > 1 ? Array.from({ length: slots }, (_, i) => `${base}-${i}.lock`) : [`${base}.lock`];
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const remove = (p) => { try { rmSync(p, { recursive: true, force: true }); } catch { /* busy or gone; the next pass retries */ } };
+const owner = (dir) => { try { return JSON.parse(readFileSync(join(dir, 'owner.json'), 'utf8')); } catch { return null; } };
 
-const start = Date.now();
-let told = 0;
-for (;;) {
-  try {
-    mkdirSync(dir); // atomic: fails if someone else holds it
-    writeFileSync(info, JSON.stringify({ pid: process.pid, cmd: cmd.join(' ').slice(0, 200), since: new Date().toISOString() }));
-    break;
-  } catch (e) {
-    if (e.code !== 'EEXIST') throw e;
-    let owner = null;
-    try { owner = JSON.parse(readFileSync(info, 'utf8')); } catch { /* being written */ }
-    if (owner && !alive(owner.pid)) { rmSync(dir, { recursive: true, force: true }); continue; }
-    if (!owner && Date.now() - start > 15_000 && told === 0) { rmSync(dir, { recursive: true, force: true }); continue; }
-    if (Date.now() - start > waitMs) { console.error(`[lock:${name}] gave up waiting`, owner); process.exit(75); }
-    if (Date.now() - told > 60_000) { console.error(`[lock:${name}] waiting, held by`, owner); told = Date.now(); }
-    await sleep(1500);
+// ---------- queue: the oldest living ticket goes first ----------
+const ticket = `${String(Date.now()).padStart(15, '0')}-${process.pid}`;
+mkdirSync(queue, { recursive: true });
+writeFileSync(join(queue, ticket), '');
+const line = () => {
+  let list = [];
+  try { list = readdirSync(queue).sort(); } catch { /* recreated on next use */ }
+  return list.filter((t) => {
+    if (t === ticket || alive(Number(t.split('-')[1]))) return true;
+    remove(join(queue, t));
+    return false;
+  });
+};
+
+// ---------- take a slot ----------
+const ownerless = new Map(); // lock folder without an owner file: a crash between the two steps
+function take() {
+  if (minFree) {
+    const running = lockDirs.map(owner).filter((o) => o && alive(o.pid));
+    if (running.length > 0 && freemem() < minFree) return null;
+    if (running.some((o) => Date.now() - Date.parse(o.since) < 5000)) return null; // let the last one show its RAM use
   }
+  for (const dir of lockDirs) {
+    try {
+      mkdirSync(dir); // atomic: fails if someone else holds it
+    } catch {
+      const o = owner(dir);
+      if (o) { ownerless.delete(dir); if (!alive(o.pid)) remove(dir); }
+      else if (!ownerless.has(dir)) ownerless.set(dir, Date.now());
+      else if (Date.now() - ownerless.get(dir) > 15_000) { ownerless.delete(dir); remove(dir); }
+      continue;
+    }
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify({ pid: process.pid, cmd: cmd.join(' ').slice(0, 200), since: new Date().toISOString() }));
+    return dir;
+  }
+  return null;
 }
 
-const release = () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } };
-// On Windows a shell is needed to find .cmd shims (npm, npx); quote arguments so spaces survive it.
-const win = process.platform === 'win32';
-const q = (a) => (win && /[\s&|<>^()]/.test(a) && !/^".*"$/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-const child = spawn(q(cmd[0]), cmd.slice(1).map(q), { stdio: 'inherit', shell: win });
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(); release(); process.exit(130); });
+let held = null;
+const release = () => { remove(join(queue, ticket)); if (held) { remove(held); held = null; } };
 process.on('exit', release);
+
+const start = Date.now();
+let told = Date.now() - 45_000;
+for (;;) {
+  const place = line().indexOf(ticket);
+  if (place <= 0) held = take();
+  if (held) break;
+  if (Date.now() - start > waitMs) { console.error(`[lock:${name}] gave up waiting (${place} ahead)`); process.exit(75); }
+  if (Date.now() - told > 60_000) {
+    told = Date.now();
+    console.error(`[lock:${name}] waiting, ${Math.max(0, place)} ahead, held by`, lockDirs.map(owner).filter(Boolean).map((o) => o.cmd));
+  }
+  await sleep(place <= 0 ? 250 : 1000);
+}
+remove(join(queue, ticket));
+
+// ---------- run ----------
+// Real programs start directly. Only .cmd shims (npm, npx) need a shell on Windows; quote arguments so they survive it.
+const win = process.platform === 'win32';
+const exe = cmd[0] === 'node' ? process.execPath : cmd[0];
+const shell = win && !/\.exe$/i.test(exe);
+const q = (a) => (/[\s&|<>^()]/.test(a) && !/^".*"$/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
+const child = shell ? spawn([exe, ...cmd.slice(1)].map(q).join(' '), { stdio: 'inherit', shell }) : spawn(exe, cmd.slice(1), { stdio: 'inherit' });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(); release(); process.exit(130); });
 child.on('error', (e) => { console.error(`[lock:${name}]`, e.message); release(); process.exit(127); });
 child.on('exit', (code) => { release(); process.exit(code ?? 1); });

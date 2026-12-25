@@ -34,7 +34,15 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Lead | `shared/`, `CLAUDE.md`, `DECISIONS.md`, `CREDITS.md`, `tools/lock-run.mjs`, `tools/blender.mjs`, `data/overrides/` |
 | Geodata | `pipeline/`, `data/` (not `raw/` edits, not `overrides/`), `public/data/`, `.venv/`, `credits/geodata.md` |
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
-| Landmarks | `blender/lib/`, `blender/landmarks/`, `public/models/landmarks/`, `credits/landmarks.md` |
+| Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
+| Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall` |
+| Building specs | `data/building-specs/`, `docs/modeling/campus/` |
+| Light | `src/light/`, `labs/light/`, `public/textures/light/`, `credits/light.md` |
+| Backdrop | `src/backdrop/`, `labs/backdrop/`, `tools/backdrop/`, `public/data/backdrop/`, `data/raw/backdrop_*`, `credits/backdrop.md` |
+| Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
+| Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
+| Game prototypes, one agent each | `labs/game-<name>/` |
+| QA | `tools/qa/`, `tests/` |
 | Facade kit | `src/facade/`, `labs/facade/`, `public/textures/facade/`, `credits/facade.md` |
 | Nature and ground | `src/nature/`, `labs/nature/`, `blender/nature/`, `public/models/nature/`, `public/textures/nature/`, `credits/nature.md` |
 | References | `docs/modeling/`, `refs/`, `tools/fetch_refs.py` |
@@ -43,6 +51,24 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 Scratch files go in `.tmp/<track>/` (ignored by git).
 
 **The build is being recorded.** Images written to `.tmp/<track>/` are archived automatically for a behind-the-scenes piece, so name them for what they show and don't worry about overwriting them. Put `ref` in the file name of any picture that contains a reference photo, so it stays out of the record.
+
+## Working in a big swarm
+
+- **Memory is the bottleneck.** The PC has 31 GB and very little is free. One heavy process per agent at a time. Leave nothing running: no servers, browsers or Blender.
+- **Shared dev server:** http://127.0.0.1:5170, run by the lead, serves the game at `/` and every lab at `/labs/<track>/`. Don't start your own.
+- **Blender on the CPU** (`node tools/blender.mjs script.py`) waits for a free slot. Use it for builds and for shape previews: Cycles CPU, about 960x540, few samples, denoised. Save the GPU lock for final looks.
+- **Screenshots:** take several views per page load where you can. Everyone shares one queue.
+- **Check scripts** should finish in about a minute. Split slow ones into independent parts and run those together if memory allows. Never skip a check to save time.
+- **Type errors:** many agents edit at once, so fix only errors in your own folders. Other tracks' errors are theirs.
+
+## Landmark models
+
+- `build.py` is parametric, starts from an empty scene, gives the same result every run, and writes `<name>.blend`, `<name>.glb` (under about 200k triangles and 6 MB) and `<name>_lod1.glb` (under about 15k triangles).
+- Read `docs/modeling/<name>.md`, then study several references yourself before modeling. Footprint and anchor come from the manifest, heights and roof shape from lidar (`data/derived/dsm_height.npy`, see `pipeline/README.md`). Footprint and heights should match within about 0.5 m; list anything estimated.
+- Use `blender/lib/` (start with `__init__.py`). It is still growing and belongs to the Tower Hall agent: don't edit it, put missing helpers in your own folder.
+- Materials are physically based, at real-world scale, with no visible tiling. Leave a clean second UV set for a later lightmap. No baking yet.
+- Done means a student knows it at a glance. Compare previews from at least four sides, plus the entrance at eye height, with the references, and keep fixing until that is true.
+- Report the manifest or props override for the lead to add, including collision outlines.
 
 ## Commands
 

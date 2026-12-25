@@ -54,13 +54,72 @@ export interface BuildingEntry {
   /** 2.5D collision. "footprint" uses `footprint` as walls of `height`. */
   collision: { type: 'footprint' } | { type: 'polygons'; polygons: XZ[][] } | { type: 'none' };
   /** Present = this GLB replaces the generated building. Path is relative to public/. */
-  model?: { path: string; rotationYDeg?: number; scale?: number; shapeFinal?: boolean; baked?: boolean };
+  model?: {
+    path: string;
+    /** Cheaper GLB shown beyond lod1Distance meters (default 120). */
+    lod1Path?: string;
+    lod1Distance?: number;
+    rotationYDeg?: number;
+    scale?: number;
+    shapeFinal?: boolean;
+    baked?: boolean;
+  };
+  /** What this particular building looks like. The facade kit fills gaps from the style. */
+  facade?: FacadeSpec;
   /** Interior status, see docs/INTERIORS.md. */
   interior?: { tier: 1 | 2 | 3; status: 'done' | 'approximate' | 'not started'; path?: string };
   /** e.g. ["osm:w25774628", "lidar:CA_SantaClaraCounty_2020", "override"]. */
   sources: string[];
   /** Cross-check numbers for the error report. */
   qa?: { osmHeight?: number; lidarHeight?: number; lidarPoints?: number; builtAfterLidar?: boolean };
+}
+
+export interface FacadeWindows {
+  type: 'punched' | 'ribbon' | 'curtain' | 'slit' | 'none';
+  /** Meters: bay spacing, opening width and height, sill height above the floor. */
+  bay?: number;
+  width?: number;
+  height?: number;
+  sill?: number;
+  frameColor?: string;
+  glassTint?: string;
+}
+
+/** Facade facts for one building, collected in data/building-specs/<id>.json. Bearings: the way a wall faces, 0 = north, 90 = east. */
+export interface FacadeSpec {
+  style?: string;
+  /** Hex colors judged by eye from several photos. */
+  wallColor?: string;
+  trimColor?: string;
+  roofColor?: string;
+  storeys?: number;
+  storeyHeight?: number;
+  groundFloorHeight?: number;
+  windows?: FacadeWindows;
+  sides?: { bearingDeg: number; windows?: FacadeWindows; blank?: boolean; note?: string }[];
+  /** `along` runs 0..1 from left to right, looking at the wall from outside. */
+  entrances?: { bearingDeg: number; along: number; width: number; kind: 'single' | 'double' | 'lobby' | 'arcade' | 'garage' }[];
+  features?: string[];
+  confidence: 'photo' | 'text' | 'guess';
+  sources?: string[];
+}
+
+/** props.json: hand-made models that aren't buildings (statue, fountains, arch). Source: data/overrides/props.json. */
+export interface HeroProp {
+  id: string;
+  name: string;
+  /** Relative to public/. */
+  path: string;
+  /** Cheaper GLB shown beyond lod1Distance meters (default 80). */
+  lod1Path?: string;
+  lod1Distance?: number;
+  /** Where the GLB origin goes. y is the ground height unless given. */
+  x: number;
+  z: number;
+  y?: number;
+  rotationYDeg?: number;
+  /** World-space outline the player can't enter. */
+  collision?: XZ[];
 }
 
 // ---------- other files in public/data/ (Geodata writes) ----------

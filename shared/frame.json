@@ -7,7 +7,7 @@
   "bbox": { "minLat": 37.3315, "minLon": -121.887, "maxLat": 37.34, "maxLon": -121.8745 },
   "y0": {
     "comment": "Local Y = elevation in meters minus this. Geodata fills navd88Meters with the lidar ground elevation beside Tower Hall and reports it; until then 0 means 'flat world'.",
-    "navd88Meters": 0.0,
-    "source": "unset"
+    "navd88Meters": 26.33,
+    "source": "USGS 3DEP lidar CA_SantaClaraCounty_2020_A20: median ground elevation in a ring 1 to 8 m outside the Tower Hall footprint (NAVD88, Geoid18)"
   }
 }

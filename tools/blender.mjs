@@ -21,8 +21,7 @@ const [script, ...rest] = args;
 if (!script) { console.error('usage: node tools/blender.mjs [--gpu] [--open file.blend] <script.py> [-- args]'); process.exit(2); }
 
 const blenderArgs = ['--background', '--factory-startup', ...blend, '--python-exit-code', '1', '--python', script, ...rest];
-const run = gpu
-  ? [process.execPath, [join(root, 'tools', 'lock-run.mjs'), 'gpu', '--', exe, ...blenderArgs]]
-  : [exe, blenderArgs];
-const r = spawnSync(run[0], run[1], { stdio: 'inherit', cwd: root, env: { ...process.env, PYTHONUTF8: '1' } });
+// CPU runs share a few slots that open only while RAM is free, so a big swarm can't run the PC out of memory.
+const lock = gpu ? 'gpu' : `heavy:${process.env.HEAVY_SLOTS ?? 4}`;
+const r = spawnSync(process.execPath, [join(root, 'tools', 'lock-run.mjs'), lock, '--', exe, ...blenderArgs], { stdio: 'inherit', cwd: root, env: { ...process.env, PYTHONUTF8: '1' } });
 process.exit(r.status ?? 1);
