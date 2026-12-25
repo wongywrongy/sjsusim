@@ -9,25 +9,36 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 - 17 buildings you enter straight from the street: Student Union, King Library, Morris Dailey Auditorium, Event Center, Rec Center,
   and 12 academic buildings with invented rooms.
 - 4,679 trees at their surveyed places, shrubs, lamps, signals, markings, parked cars, 640 people on campus.
-- Dusk Run: one complete game from taking the light to the finale.
+- Dusk Run: one complete game, from taking the light to "Campus is awake" and your time.
+- Checked on the final build: no console errors in Chrome 159, Edge 159 and Firefox 162 at `medium` and `high`; every key; the way in
+  and out of all five large interiors and into the 12 generated lobbies (50 of 50 doors); 281 of 298 footpaths clear for a scripted
+  walker; 959 unit tests.
+- Outlines match the map within 0.01 m. Heights of the hand-made buildings are typically 0.28 m off the lidar, 73% within 1 m, the
+  worst 5.9 m. In the city around campus typically 0.07 m, with one shop near (-349, -337) 43 m off.
+- Blind test by an AI agent that had never seen the game: it named all seven landmarks with the lettering blurred, but was only 55% sure of
+  Clark Hall and 70% of the Event Center. The Student Union was known by the arch in front of it, not by the building.
 - Keyboard, mouse, gamepad and touch input; map, menu, credits.
 
 ## Never tested on the real thing
 
 - **MacBook Air, any phone, Safari.** The 60 and 30 fps targets are unproven. Only the cost per frame is known (below).
-- **Nobody has listened to the sound or played Dusk Run.** Both were checked by scripts only.
+- **No person has listened to the sound or played Dusk Run.** A script played it to the end.
+- The same blind test did not understand Dusk Run. It has said what to do on screen since then, and nobody new has tried it.
 - Gamepad and touch were tested with simulated input.
 
 ## Cost per frame at `medium`, against our own limits
 
 | | Usual | Heaviest | Limit |
 |---|---:|---:|---:|
-| Draw calls | 191 to 354 | 545 | 600 |
+| Draw calls | 200 to 357 | 545 | 600 |
 | Triangles | up to 1.74 M | 2.10 M | 1.8 M |
 | Textures, MB | 353 to 599 | 600 | 700 |
 
 Over the triangle limit in four places, in the frames that redraw the wide shadow: at the statue (2.10 M), 4th and San Fernando
-(2.00 M), inside King Library (1.99 M), 7th Street (1.87 M). If a laptop stutters, look there first.
+(2.00 M), inside King Library (2.02 M), 7th Street (1.89 M). If a laptop stutters, look there first.
+
+Loading, on the build PC without a network in between: ready after 23 to 25 s in Chrome and Edge, 71 to 81 s in Firefox. The first load
+is 262 MB.
 
 ## Looks weak
 
@@ -37,6 +48,8 @@ Over the triangle limit in four places, in the frames that redraw the wide shado
 - **Walls:** the dirt at their foot hardly shows. Rec Center rooms are flat and too bright at 13:00, and its mirrors don't reflect.
 - **People:** 12 looks for 640 people, so you meet doubles. No hands when running, one knee pokes through a skirt.
 - **Glass:** rooms behind the windows are invented; trees mirrored in ground-floor glass are blobs.
+- **Lobbies:** a flat dark shape stands beside the armchair in Engineering, a small one in Washington Square Hall; cause not found. Clark
+  Hall's doorway is blown out to white from inside.
 - Interiors take 9 to 17 seconds to appear after you come near King Library, on a fast PC.
 
 ## Guessed or invented
@@ -51,6 +64,8 @@ Over the triangle limit in four places, in the frames that redraw the wide shado
 
 ## Known faults
 
+- The first screen doesn't list E (use) and R (bike); the game shows them when you need them.
+- If memory is full and every frame takes over 80 ms, streaming can fetch and drop the same model forever. Seen in a simulation only.
 - Spartan Memorial: the walk may stop short of the front door.
 - Clark Hall: the outside stairs to the second floor can't be climbed.
 - The exit of South Garage to San Salvador Street runs into a planting bed.
