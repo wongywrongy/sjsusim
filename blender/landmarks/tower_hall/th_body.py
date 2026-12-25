@@ -89,6 +89,10 @@ def buttress(m, p, wf, s, top, w=0.80, foot=0.95):
     m.wprofile(wf, prof, s - w / 2.0, s + w / 2.0, "stucco")
     m.wall_band(wf, s - w / 2.0 - 0.02, s + w / 2.0 + 0.02, p.BOTTOM, p.BODY_PLINTH, "brick", out=0.03, base=foot,
                 bottom=False)
+    # what a body bumps into: the buttress as thick as it is a meter above the lawn
+    out = foot - 0.45 * foot * (p.GRADE_Z + 1.0 - p.BOTTOM) / (top - 1.6 - p.BOTTOM)
+    note(m, "blocks", ring=[wf.P(s - w / 2.0, 0.0, 0.0)[:2], wf.P(s + w / 2.0, 0.0, 0.0)[:2],
+                            wf.P(s + w / 2.0, 0.0, out)[:2], wf.P(s - w / 2.0, 0.0, out)[:2]], lo=p.BOTTOM, hi=top)
 
 
 def rect_win(s, w, z0, z1, **kw):

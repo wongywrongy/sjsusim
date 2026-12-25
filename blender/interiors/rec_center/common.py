@@ -188,7 +188,6 @@ def rail(B, path, h, top=1.08, step=2.0, stop=True, glass="glass", cap=STEEL, po
             k = max(1, round(L / step))
             for j in range(k):
                 s = L * j / k + 0.02
-                m.box_at = None
                 q = [P(s - 0.02, -0.02), P(s + 0.02, -0.02), P(s + 0.02, 0.02), P(s - 0.02, 0.02)]
                 for x in range(4):
                     m.upright(q[x], q[(x + 1) % 4], h, h + top - 0.05, cap)
@@ -306,3 +305,40 @@ def truss(m, a, b, lo, hi, n=8, w=0.10, surf=TRUSS):
         t0, t1 = i / n, (i + 1) / n
         p, q = (lo, hi) if i % 2 else (hi, lo)
         m.bar((*at(t0), p), (*at(t1), q), w * 0.7, w * 0.7, surf, caps=False)
+
+
+def slope_rail(B, a, b, top=1.02, cap=STEEL, glass="glass", step=1.5):
+    """A stair's rail between two 3D points: glass, posts, flat top. Stops in short pieces so nobody bumps into its far end."""
+    m = B.m
+    up = lambda p, z: (p[0], p[1], p[2] + z)
+    at = lambda t: tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+    L = math.dist(a[:2], b[:2])
+    m.face([up(a, 0.05), up(b, 0.05), up(b, top - 0.05), up(a, top - 0.05)], glass)
+    m.bar(up(a, top - 0.02), up(b, top - 0.02), 0.06, 0.045, cap)
+    k = max(1, round(L / step))
+    for i in range(k + 1):
+        p = at(min(0.98, max(0.02, i / k)))
+        m.bar(up(p, -0.05), up(p, top - 0.04), 0.04, 0.04, cap, caps=False)
+    parts = max(1, math.ceil(abs(b[2] - a[2]) / 0.6))
+    for i in range(parts):
+        p, q = at(i / parts), at((i + 1) / parts)
+        B.stop(p, q, min(p[2], q[2]) - 0.3, max(p[2], q[2]) + top, clear=True)
+
+
+def window_bars(B, a, b, z0, z1, posts=(), rows=(), o=0.16, stop=True, frame=BAR, w=0.05):
+    """Bars just inside a pane of the exterior model, in a wall opening seen from the right-hand side of a -> b, o metres behind its face."""
+    m = B.m
+    d, n, L = along(a, b)
+    P = lambda s, q=0.0: (a[0] + d[0] * s + n[0] * q, a[1] + d[1] * s + n[1] * q)
+    for s in (w / 2, *posts, L - w / 2):
+        frame_bar(m, P, s - w / 2, s + w / 2, z0, z1, o - 0.05, o, frame)
+    for z in (z0 + w / 2, *rows, z1 - w / 2):
+        m.upright(P(w, o - 0.05), P(L - w, o - 0.05), z - w / 2, z + w / 2, frame)
+    if stop:
+        B.stop(a, b, z0 - 0.3, z1, clear=True)
+
+
+def shut(B, id, a, b, name, height=2.15, h=None, room="closed", surf=DOOR, frm=None, sign=None, vision=None):
+    """A closed door in a wall's opening; the wall leaves the gap."""
+    from ..kit.parts import door_shut
+    door_shut(B, id, a, b, B.h if h is None else h, height, room, frm, name, surf, ("satin", "#8d9496"), vision=vision)

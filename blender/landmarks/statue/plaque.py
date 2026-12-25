@@ -2,7 +2,7 @@
 
     node tools/blender.mjs blender/landmarks/statue/plaque.py       writes public/models/landmarks/statue_plaque.glb
 
-build.py builds it too. Frame: origin in the middle of the pad on the ground; readers stand at +Y and look toward the statue.
+build.py does not build this one. Frame: origin in the middle of the pad on the ground; readers stand at +Y and look toward the statue.
 Sizes and layout were measured by hand from two photographs; the words are the ones on the real plaque.
 """
 import math
@@ -86,7 +86,7 @@ def shapes():
     return out
 
 
-def leaf(a, b, foot, tip, fat=0.21):
+def leaf(a, b, foot, tip, fat=0.145):
     """Signed distance (about) to a pointed leaf."""
     f, t = np.array(foot), np.array(tip)
     L = np.hypot(*(t - f)); u = (t - f) / L

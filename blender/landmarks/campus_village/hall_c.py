@@ -265,7 +265,7 @@ def lobby(k):
 
 
 def porch(k):
-    """One-storey entry on the north-west corner."""
+    """One-storey entry on the north-west corner; its door opens on a low landing with steps down to the street walk (lidar)."""
     q = P["porch"]
     t, k.tag = k.tag, "porch"
     z1 = q["top"] - 0.35
@@ -273,20 +273,23 @@ def porch(k):
     segs = list(zip(ring, ring[1:]))
     for i, (a, b) in enumerate(segs):
         w = Wall(k, a, b, "porch%d" % i)
-        rows = [(DOOR, k.base + 0.02, [2.4], 0), (W1, P["sill"][0], [5.9], 1)] if i == 1 else []
+        rows = [(DOOR, q["landing"] + 0.02, [2.4], 0), (W1, P["sill"][0], [5.9], 1)] if i == 1 else []
         w.zone(GROUND, z1, "brick", (1, 1, 1), w.brick_uv(), rows)
         if i == 1 and not k.lod:
-            parts.handles(w, 2.4, k.base + 1.05, -0.12)
-            parts.lamp(w, 4.1, k.base + 2.6)
+            parts.handles(w, 2.4, q["landing"] + 1.05, -0.12)
+            parts.lamp(w, 4.1, q["landing"] + 2.6)
     k.band(ring, mould(z1 - 0.15, z1 + 0.35, 0.16), C["trim"], caps=False)
     k.poly([(q["u0"], q["v0"]), (q["u1"], q["v0"]), (q["u1"], q["v1"]), (q["u0"], q["v1"])], q["top"], C["deck"])
-    if not k.lod:                                                       # landing and steps down to the street walk
-        k.box(-18.0, -14.0, q["v1"], q["v1"] + 1.6, GROUND, k.base, C["concrete"], "panel", skip="b")
-        for i in range(8):
-            k.box(-18.0 - 0.32 * (i + 1), -18.0 - 0.32 * i, q["v1"], q["v1"] + 1.6, GROUND, k.base - 0.17 * (i + 1), C["concrete"], "panel", skip="be")
-        z = k.base
-        parts.railing(k, [(-18.0, q["v1"] + 1.55, z), (-14.05, q["v1"] + 1.55, z), (-14.05, q["v1"] + 0.05, z)])
-        parts.railing(k, [(-18.0 - 2.56, q["v1"] + 1.55, z - 1.36), (-18.06, q["v1"] + 1.55, z)], small=True)
+    a, b, z, v = -19.80, -13.40, q["landing"], q["v1"]
+    v1, run, rise = v + 0.75, 0.28, (z - 0.55) / 4
+    k.stand("porch", [(a, v), (b, v), (b, v1), (a, v1)], y=z)
+    k.stand("porch_steps", [(a, v1), (b, v1), (b, v1 + 3 * run), (a, v1 + 3 * run)], slope=(a, v1, z, a, v1 + 3 * run, z - 3.5 * rise), riser=round(rise, 3))
+    if not k.lod:
+        k.box(a, b, v, v1, GROUND, z, C["concrete"], "panel", skip="bs")
+        for i in range(3):
+            k.box(a, b, v1 + run * i, v1 + run * (i + 1), GROUND, z - rise * (i + 1), C["concrete"], "panel", skip="bs")
+        for u in (a + 0.06, (a + b) / 2, b - 0.06):
+            parts.railing(k, [(u, v + 0.08, z), (u, v1, z), (u, v1 + 3 * run, z - 3 * rise)], 0.92, 0.16, small=True)
     k.tag = t
 
 
@@ -295,6 +298,9 @@ def ramp(k):
     t, k.tag = k.tag, "ramp"
     z = k.base
     u0, u1, v0, v1 = -21.4, -18.8, -31.78, -29.77
+    a, b, zl = v0, v0 - 5.75, 1.93                                      # lidar: it meets the paseo here
+    k.stand("landing", [(-23.2, v0), (u1, v0), (u1, v1), (-23.2, v1)], y=z)
+    k.stand("ramp", [(-23.2, b), (-21.7, b), (-21.7, a), (-23.2, a)], slope=(-23.2, b, zl, -23.2, a, z))
     if not k.lod:
         w = Wall(k, (u1, v1), (u1, v0), "linkdoor")
         w.boxs(0.45, 1.55, z, z + 2.35, 0.0, 0.05, C["trim"], "panel", skip="kb")
@@ -303,8 +309,6 @@ def ramp(k):
         parts.lamp(w, 1.0, z + 2.65)
         # landing, then a ramp running south along the block's west face
         k.box(-23.2, u1, v0, v1, GROUND, z, C["concrete"], "panel", skip="be")
-        a, b = v0, v0 - 9.0
-        zl = z - 0.75
         P4 = lambda u, v, h: (u, v, h)
         k.face("panel", [P4(-23.2, b, zl), P4(-21.7, b, zl), P4(-21.7, a, z), P4(-23.2, a, z)], [(0.05, .05), (.3, .05), (.3, .45), (.05, .45)], C["concrete"])
         k.face("panel", [P4(-23.2, a, GROUND), P4(-23.2, b, GROUND), P4(-23.2, b, zl), P4(-23.2, a, z)], [(.05, .05), (.45, .05), (.45, .3), (.05, .4)], C["concrete"])

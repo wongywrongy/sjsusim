@@ -67,7 +67,12 @@ A = dict(
     # lidar: two-storey entrance porches in the court (top 8.3), low roofs at the south-west stair (5.0) and the south door (6.3)
     porch=[dict(u0=13.6, u1=18.6, v=-5.42, out=1.0, top=8.30, side="n"), dict(v0=25.2, v1=29.6, u=1.36, out=0.9, top=8.30, side="e")],
     low=[dict(u0=-12.7, u1=-7.56, v0=-21.6, v1=-18.31, top=5.00), dict(u0=15.1, u1=17.55, v0=-22.6, v1=-19.5, top=6.30)],
-    terrace=dict(west_u=-17.85, y=2.32),
+    # lidar: raised terrace along the paseo, flush with the ground at its north end; the two gaps in its wall lie in front of
+    # the recesses, so the steps go there (their design is a guess)
+    terrace=dict(west_u=-17.85, y=2.30, north=31.70, south=-24.90, corner=[(-15.60, -24.90), (-12.68, -23.50), (-12.68, -21.60)],
+                 stairs=[(-7.75, -4.35, 6), (2.75, 4.55, 5)]),
+    # lidar: raised brick beds and stoops on San Salvador Street, with level ground between them
+    beds=[(0.30, 6.60), (18.40, 21.15), (23.25, 28.60)],
 )
 
 # ------------------------------------------------------------------------------------------------ Building C (7 storeys)
@@ -97,7 +102,7 @@ C = dict(
     strips=dict(ss=1, cs1=1, cs2=1, ks0=2, ks1=1, ks2=1, ns1=1, ns2=1, ns3=1, ws1=1, ws2=1, ws3=1),
     # lidar height map: porch roof on the north-west corner and the lobby canopy at the inner corner, both 6.2-6.3
     canopy=dict(y=6.30, ring=[(-2.86, -3.6), (0.4, -3.1), (3.3, -1.4), (4.9, 0.9), (5.1, 3.52), (-2.86, 3.52)]),
-    porch=dict(u0=-21.44, u1=-13.25, v0=20.60, v1=22.40, top=6.25),
+    porch=dict(u0=-21.44, u1=-13.25, v0=20.60, v1=22.40, top=6.25, landing=1.25),
 )
 
 # ------------------------------------------------------------------------------------------------ Building B (15 / 9 / 7 storeys)
@@ -125,7 +130,7 @@ B = dict(
     ec=dict(roof=6.85, lounge=dict(u0=-12.60, u1=-3.50, v0=-11.10, v1=14.80, parapet=7.85), entry=dict(u0=-3.50, u1=0.35, v0=-2.20, v1=5.80, parapet=8.60),
             arms=dict(u1=1.60, n=(12.95, 14.80), s=(-11.10, -9.00)),
             terrace=dict(u1=-0.25, y=2.30, parapet=3.10), ramp=dict(u0=0.2, y0=-1.47, u1=19.8, y1=0.95),
-            walk=dict(u0=0.35, y0=2.30, u1=20.60, y1=1.05, v0=-2.15, v1=5.95, wall=0.70), gate=dict(v0=0.55, v1=3.80, top=3.15)),
+            walk=dict(u0=0.35, y0=2.30, u1=20.60, y1=1.09, v0=-2.15, v1=5.95, wall=0.70), gate=dict(v0=0.55, v1=3.80, top=3.15)),
     # lidar plan slices, the outline at the lower floors, counter-clockwise from the south-west corner: (u, v, tag of the wall that starts here)
     ring=[(0.71, -81, "xs1"), (6.25, -81, ""), (6.25, -81.49, "xs2"), (10.35, -81.49, ""), (10.35, -81, "xs3"), (15.75, -81, ""), (15.75, -78.85, "xs4"), (19.06, -78.85, "xe1"),
           (19.06, -69.8, "xe2"), (19.06, -65.55, ""), (19, -65.55, "be1"), (19, -55.6, ""), (15.55, -55.6, "re1"), (15.55, -53.3, ""), (18.98, -53.3, "be2"), (18.98, -43.8, ""),

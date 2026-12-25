@@ -448,9 +448,9 @@ def write_dims(mesh):
 
 
 def wall_outline():
-    """Ground-level outlines for collision, grid frame: the walls and the tower's battered base (not the eaves),
-    and the two cheek walls of the entrance steps. The steps and the landing between them stay walkable, and the
-    outline steps in at the main doorway as far as the door leaves."""
+    """The ground-level outline of the walls for collision, grid frame: the walls and the tower's battered base,
+    not the eaves. It steps in at the main doorway as far as the door leaves. The cheek walls of the entrance steps
+    and the flank buttresses are separate rings, noted by the code that builds them (collision_rings())."""
     bw, bn = BUTT_OUT_W + BUTT_BATTER, BUTT_OUT_NS + BUTT_BATTER
     uw, ui = T_W - bw, T_W - BUTT_OUT_W + BUTT_CORNER
     vn, vs = T_N + bn, T_S - bn
@@ -464,17 +464,20 @@ def wall_outline():
             (FAC_U, GF_AXIS - PORTAL_W / 2.0), (FAC_U + PORTAL_DEPTH - 0.05, GF_AXIS - PORTAL_W / 2.0),
             (FAC_U + PORTAL_DEPTH - 0.05, GF_AXIS + PORTAL_W / 2.0), (FAC_U, GF_AXIS + PORTAL_W / 2.0),
             (FAC_U, T_S), (ui, T_S), (ui, vs)]
-    sw = STEPS_W / 2.0
-    reach = LANDING_D + (STEPS_N - 1) * STEP_RUN + 0.30
-    cheeks = []
-    for v0, v1 in ((GF_AXIS + sw, GF_AXIS + sw + 0.42), (GF_AXIS - sw - 0.42, GF_AXIS - sw)):
-        cheeks.append([(FAC_U - reach, v0), (FAC_U - reach, v1), (FAC_U, v1), (FAC_U, v0)])
-    return [main] + cheeks
+    return [main]
 
 
-def write_override():
+def collision_rings(mesh):
+    """Every outline a body cannot enter, grid frame: the walls, then the cheek walls and buttresses with their
+    heights (model z): [(ring, lo, hi)]. The steps, the landing and the doorsteps stay walkable (structure.json)."""
+    st = mesh.__dict__.get("th_structure") or {"blocks": []}
+    top = max(v[2] for v in mesh.verts)
+    return [(wall_outline()[0], BOTTOM, top)] + [(b["ring"], b["lo"], b["hi"]) for b in st["blocks"]]
+
+
+def write_override(mesh):
     """override.json in the format of data/overrides/buildings.json, for the lead to merge."""
-    polys = [[[round(c, 3) for c in FRAME.grid_to_game(u, v)] for u, v in ring] for ring in wall_outline()]
+    polys = [[[round(c, 3) for c in FRAME.grid_to_game(u, v)] for u, v in ring] for ring, _lo, _hi in collision_rings(mesh)]
     out = {"w%d" % WAY: {
         "baseY": round(BASE_Y, 3),
         "model": {"path": "models/landmarks/%s.glb" % NAME, "lod1Path": "models/landmarks/%s_lod1.glb" % NAME},
@@ -510,12 +513,7 @@ def write_structure(mesh):
             item["y"] = Y(f["y"])
         floors.append(item)
     walls = [W(w["a"]) + W(w["b"]) + [Y(w["lo"]), Y(w["hi"])] for w in st["walls"]]
-    top = max(v[2] for v in mesh.verts)
-    rings = wall_outline()
-    blocks = [{"ring": [W(q) for q in rings[0]], "lo": Y(BOTTOM), "hi": Y(top)}]
-    for b in st["blocks"]:
-        blocks.append({"ring": [W(q) for q in b["ring"]], "lo": Y(b["lo"]), "hi": Y(b["hi"])})
-    assert len(blocks) == len(rings), "cheek walls of structure.json and override.json differ in number"
+    blocks = [{"ring": [W(q) for q in ring], "lo": Y(lo), "hi": Y(hi)} for ring, lo, hi in collision_rings(mesh)]
     terrain = []
     for a in st["aprons"]:
         if a["id"] in APRON_GROUND:
@@ -634,7 +632,7 @@ def main():
         o.hide_viewport = True
     dims, n_ops = write_dims(meshes[0])
     print("[build] wrote %s (%d openings, %d parts)" % (paths.rel(dims), n_ops, len(meshes[0].parts) - 1))
-    print("[build] wrote %s" % paths.rel(write_override()))
+    print("[build] wrote %s" % paths.rel(write_override(meshes[0])))
     spath, st = write_structure(meshes[0])
     print("[build] wrote %s (%d floors, %d rails, %d blocks, %d terrain patches)"
           % (paths.rel(spath), len(st["floors"]), len(st["walls"]), len(st["blocks"]), len(st["terrain"])))

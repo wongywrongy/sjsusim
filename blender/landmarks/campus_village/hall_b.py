@@ -1056,21 +1056,25 @@ def walkway(k, W, G):
                 k.face("panel", f, k.tuv("panel", f), STONE if f is not top else T)
     for vv in ((v0, v0 + t), (v1 - t, v1)):                              # wall ends at the street
         k.box(u1 - 0.001, u1, vv[0], vv[1], LOW, z(u1) + h, STONE, "panel", skip="nswbt")
+    k.stand("walkway", [(u0, v0 + t), (u1, v0 + t), (u1, v1 - t), (u0, v1 - t)], slope=(u0, v0, z(u0), u1, v0, z(u1)))
     if k.lod:
         return
     for vv in (v0 + t / 2, v1 - t / 2):
         parts.railing(k, [(u0 + 0.1, vv, z(u0) + h), (u1 - 0.1, vv, z(u1) + h)], 0.55, 0.16, small=True)
-    # gate: two stone posts with caps, a pair of iron leaves, fence panels out to the walls
+    # gate: two stone posts with caps, fence panels out to the walls, and a pair of iron leaves folded back up the walk
     zg = z(u1)
     for v in (G["v0"], G["v1"]):
         stone(k, u1 - 0.50, u1, v - 0.25, v + 0.25, zg - 0.3, G["top"] - 0.12, skip="tb")
         k.box(u1 - 0.57, u1 + 0.07, v - 0.32, v + 0.32, G["top"] - 0.12, G["top"], T, "panel")
     dark, u = C["black"], u1 - 0.25
-    for a, b in ((v0 + t, G["v0"] - 0.25), (G["v0"] + 0.25, mid - 0.02), (mid + 0.02, G["v1"] - 0.25), (G["v1"] + 0.25, v1 - t)):
-        for zz in (0.10, 1.0, 1.72):
-            k.box(u - 0.02, u + 0.02, a, b, zg + zz, zg + zz + 0.045, dark)
-        m = int(round((b - a) / 0.12))
+    leaf = mid - 0.02 - G["v0"] - 0.25
+    for p, q in (((u, v0 + t), (u, G["v0"] - 0.25)), ((u, G["v1"] + 0.25), (u, v1 - t)),
+                 ((u - 0.27 - leaf, G["v0"] + 0.12), (u - 0.27, G["v0"] + 0.12)), ((u - 0.27 - leaf, G["v1"] - 0.12), (u - 0.27, G["v1"] - 0.12))):
+        zf = z((p[0] + q[0]) / 2)
+        for zz in (0.12, 1.0, 1.72):
+            k.box(min(p[0], q[0]) - 0.02, max(p[0], q[0]) + 0.02, min(p[1], q[1]) - 0.02, max(p[1], q[1]) + 0.02, zf + zz, zf + zz + 0.045, dark)
+        m = int(round(math.dist(p, q) / 0.12))
         for i in range(m + 1):
-            v = a + (b - a) * i / m
+            a, b = p[0] + (q[0] - p[0]) * i / m, p[1] + (q[1] - p[1]) * i / m
             r = 0.022 if i in (0, m) else 0.009
-            k.box(u - r, u + r, v - r, v + r, zg + 0.04, zg + 1.86, dark, skip="b")
+            k.box(a - r, a + r, b - r, b + r, zf + 0.07, zf + 1.86, dark, skip="b")

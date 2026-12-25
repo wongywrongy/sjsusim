@@ -77,6 +77,7 @@ class Kit:
         self.charts = []
         self.tally = Counter()
         self.tag = "other"
+        self.floors = []             # outdoor surfaces to stand on, for structure.json
         self.far_tiles, self.far_specs = {}, []          # lod1 atlas: tile key -> index, and what to paint there
 
     # ------------------------------------------------------------------------------------------------ faces
@@ -120,6 +121,10 @@ class Kit:
             st, _, _ = _plane2d(p)
             return [(a / tex.SEAM_M, b / tex.SEAM_M) for a, b in st]
         return None
+
+    def stand(self, name, ring, y=None, slope=None, riser=None):
+        """Note an outdoor surface people can stand on: level y, or slope (u0, v0, y0, u1, v1, y1), linear between the two lines."""
+        self.floors.append(dict(id=name, ring=[(float(p[0]), float(p[1])) for p in ring], y=y, slope=slope, riser=riser))
 
     def poly(self, ring, z, col, mat="paint", up=True, uv=None):
         pts = [(p[0], p[1], z(p) if callable(z) else z) for p in ring]

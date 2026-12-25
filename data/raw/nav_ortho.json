@@ -1,0 +1,10 @@
+{
+ "height": 3544,
+ "mPerPx": 0.3,
+ "marginM": 60.0,
+ "minX": -392.5,
+ "minZ": -587.995,
+ "scene": "m_3712141_ne_10_060_20220519 (USDA NAIP, 2022-05-19, 0.6 m)",
+ "source": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage",
+ "width": 4092
+}

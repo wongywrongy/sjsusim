@@ -310,30 +310,69 @@ def porches(k):
 
 
 def site(k):
-    """Terrace wall on the paseo side, planters and brick stoops on San Salvador Street."""
+    """Terrace on the paseo side, brick beds and stoops on San Salvador Street."""
     t, k.tag = k.tag, "site"
     z = F[0]
-    # paseo terrace
-    u = P["terrace"]["west_u"]
-    planter(k, [(u, 25.3), (u, -16.5)], 0.35, z + 0.30, None)
-    planter(k, [(u, -16.5), (-13.4, -16.5 - 3.6)], 0.35, z + 0.275, None)
-    # San Salvador side: planter line 1.75 m out, opened at every French door
+    terrace(k, P["terrace"])
     v = -24.15
-    stoops = [-2.80, 10.50, 22.20]
-    edges = [-6.16]
-    for c in stoops:
-        edges += [c - 1.05, c + 1.05]
-    edges += [28.6]
-    for a, b in zip(edges[::2], edges[1::2]):
-        if a < 15.1 < b:                                     # leave the vestibule and its ramp clear
-            for x0, x1 in ((a, 14.4), (18.4, b)):
-                if x1 - x0 > 0.6:
-                    planter(k, [(x0, v), (x1, v)], 0.30, z - 0.02, -21.9)
-        else:
-            planter(k, [(a, v), (b, v)], 0.30, z - 0.02, -21.9 if b < 20 else -22.0)
-    for c in stoops + [16.32] if not k.lod else []:
+    for a, b in P["beds"]:
+        planter(k, [(a, v), (b, v)], 0.30, z - 0.02, -21.9 if b < 25 else -22.0)
+    for c in (-2.80, 10.50, 22.20, 16.32):
         stoop(k, c, -21.9 if c != 16.32 else -22.6, v if c != 16.32 else -24.0, z)
     k.tag = t
+
+
+def terrace(k, q):
+    """Paved terrace between the west wall and the paseo: a brick wall with a stone cap, two flights of steps set into it,
+    and two low steps at the north end, where the paseo has risen to the same height."""
+    u, z, n, s, th = q["west_u"], q["y"], q["north"], q["south"], 0.35
+    ub, pave = -14.0, C["concrete"]                                    # ub: just inside the building's west wall
+    corner = q["corner"]
+    gaps = sorted(q["stairs"], reverse=True)
+    v0 = n
+    for a, b, m in gaps + [(None, s, 0)]:                                # wall runs from north to south, broken at the steps
+        end = b if a is not None else s
+        planter(k, [(u, v0), (u, end)], th, z + 0.30, None)
+        v0 = a
+    ring = [(u, s)] + corner
+    for i, (a, b) in enumerate(zip(ring, ring[1:])):
+        planter(k, [a, b], th, z + 0.28 - 0.02 * i, None)
+    run = 0.30
+    # paving: strips between the flights, so the steps are cut out of it
+    v0, notch = n, []
+    for a, b, m in gaps + [(None, None, 0)]:
+        lo = b if a is not None else -18.31
+        k.poly([(u + 0.1, lo), (ub, lo), (ub, v0), (u + 0.1, v0)], z, pave)
+        if a is None:
+            break
+        ue = u + run * m
+        k.poly([(ue, a), (ub, a), (ub, b), (ue, b)], z, pave)
+        g = foot(a, b)
+        rise = (z - g) / (m + 1)
+        for i in range(m):                                              # treads, going up from the paseo
+            x, h = u + run * i, g + rise * (i + 1)
+            k.poly([(x, a), (x + run, a), (x + run, b), (x, b)], h, pave)
+            k.face("panel", [(x, b, h - rise if i else GROUND), (x, a, h - rise if i else GROUND), (x, a, h), (x, b, h)], None, T)
+        k.face("panel", [(ue, b, z - rise), (ue, a, z - rise), (ue, a, z), (ue, b, z)], None, T)
+        for v, d in ((a, 1), (b, -1)):                                  # brick cheeks beside the steps
+            p = [(u + 0.35, v, GROUND), (ue, v, GROUND), (ue, v, z), (u + 0.35, v, z)]
+            p = p[::-1] if d > 0 else p
+            k.face("brick", p, k.tuv("brick", p), BRICK)
+            parts.railing(k, [(u + 0.1, v + d * 0.12, g + rise), (ue, v + d * 0.12, z), (ue + 0.3, v + d * 0.12, z)], 0.92, 0.14, small=True)
+        notch += [(u, b), (ue, b), (ue, a), (u, a)]
+        k.stand("steps_%d" % round((a + b) / 2), [(u, a), (ue, a), (ue, b), (u, b)], slope=(u, a, g + rise * 0.5, ue, a, z), riser=round(rise, 3))
+        v0 = a
+    k.poly([(u + 0.1, s + 0.1), corner[0], corner[1], (corner[2][0], -18.31), (u + 0.1, -18.31)], z, pave)
+    # north end: one tread between the paving outside and the terrace
+    k.box(u, ub, n, n + 0.32, GROUND, z - 0.16, pave, "panel", skip="bs")
+    k.box(u, ub, n - 0.02, n, GROUND, z, T, "panel", skip="bstew")
+    k.stand("terrace", [(u, n)] + notch + [(u, s)] + corner + [(corner[2][0], -18.31), (ub, -18.31), (ub, n)], y=z)
+    k.stand("terrace_step", [(u, n + 0.32), (u, n), (ub, n), (ub, n + 0.32)], y=z - 0.16)
+
+
+def foot(a, b):
+    """Paving level of the paseo at the foot of the steps between v = a and b (the game's terrain at u -18.5)."""
+    return 1.355 + ((a + b) / 2 - 3.65) * 0.0215
 
 
 def planter(k, line, th, top, back):
@@ -364,6 +403,11 @@ def stoop(k, c, v_wall, v_edge, z):
     n = 8
     rise, run = (z - 0.93) / n, 0.29
     hw = 0.95
+    end = v_edge - run * (n - 1)
+    k.stand("stoop_%d" % round(c), [(c - hw, v_edge), (c + hw, v_edge), (c + hw, v_wall), (c - hw, v_wall)], y=z - 0.02)
+    k.stand("stoop_steps_%d" % round(c), [(c - hw, end), (c + hw, end), (c + hw, v_edge), (c - hw, v_edge)], slope=(c, end, z - 0.02 - rise * (n - 0.5), c, v_edge, z - 0.02), riser=round(rise, 3))
+    if k.lod:
+        return
     k.box(c - hw, c + hw, v_edge, v_wall, GROUND, z - 0.02, BRICK, "brick", skip="bn")
     for i in range(1, n):
         a = v_edge - run * i
