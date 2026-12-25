@@ -23,3 +23,14 @@ class Terrain:
         tx, tz = fx - ix, fz - iz
         a = self.a
         return float((a[iz, ix] * (1 - tx) + a[iz, ix + 1] * tx) * (1 - tz) + (a[iz + 1, ix] * (1 - tx) + a[iz + 1, ix + 1] * tx) * tz)
+
+    def patch(self, patches):
+        """The flat patches of a structure.json, in order: every node inside a ring takes its height."""
+        from kit import in_poly
+        for p in patches:
+            xs, zs = [q[0] for q in p["ring"]], [q[1] for q in p["ring"]]
+            for j in range(int((min(zs) - self.z0) / self.cell), int((max(zs) - self.z0) / self.cell) + 2):
+                for i in range(int((min(xs) - self.x0) / self.cell), int((max(xs) - self.x0) / self.cell) + 2):
+                    if in_poly(self.x0 + i * self.cell, self.z0 + j * self.cell, p["ring"]):
+                        self.a[j, i] = p["y"]
+        return self

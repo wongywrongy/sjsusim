@@ -2,8 +2,8 @@
  * What the light adds to hand-made buildings (GLBs) once they are in the scene. Three switches, each a shader define that
  * chunks.ts reads:
  *
- *   LC_BAKED   the manifest entry says `model.baked`: one more picture on the second set of UVs, in the glTF occlusion
- *              slot, with R = occlusion, G = share of the sky that is seen, B = light from fixed lamps.
+ *   LC_BAKED   one more picture on the second set of UVs, in the glTF occlusion slot (that it is there is enough; the
+ *              manifest's `model.baked` is not read), with R = occlusion, G = share of the sky that is seen, B = light from fixed lamps.
  *   LC_EVENING the material says `"extras": { "night": "windows" }` in the GLB: its emission fades in with the lamps.
  *   LC_ROOMS   glass (by its name) that has no emission of its own: some of the rooms behind it are lit after dark.
  */
@@ -18,14 +18,13 @@ function original(m: Material): Material {
 }
 
 /**
- * Look through the models below `root` (groups named "model:<id>"). `baked` lists the ids with baked maps. Cheap to call
- * again and again: a material is only looked at once. Returns how many were changed.
+ * Look through the models below `root` (groups named "model:<id>"). Cheap to call again and
+ * again: a material is only looked at once. Returns how many were changed.
  */
-export function prepareModels(root: Object3D, baked: ReadonlySet<string>): number {
+export function prepareModels(root: Object3D): number {
   let changed = 0;
   for (const holder of root.children) {
     if (!holder.name.startsWith('model:')) continue;
-    const isBaked = baked.has(holder.name.slice(6));
     holder.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -33,7 +32,7 @@ export function prepareModels(root: Object3D, baked: ReadonlySet<string>): numbe
         const m = original(worn);
         if (seen.has(m)) continue;
         seen.add(m);
-        const a = isBaked && setBaked(m);
+        const a = setBaked(m);
         const b = setEvening(m) || setRooms(m);
         if (a || b) changed++;
       }

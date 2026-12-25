@@ -6,8 +6,9 @@
     ... --at name:u,v,y:u,v,y:lens   a free camera: eye, target (world heights), focal length
 
 08, 17, 19, 03 and M15 stand where five reference photographs were taken (solved cameras, params.CAMERAS). Pictures go to
-.tmp/rec_center/. Ground: the game's own terrain, flat grey, 0.1 m lower in the pools.
+.tmp/rec_center/. Ground: the game's own terrain with the patches of structure.json, flat grey.
 """
+import json
 import math
 import os
 import sys
@@ -21,9 +22,7 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import params as P  # noqa: E402
-from kit import in_poly  # noqa: E402
 from lib import footprint, mats, paths, render, scene  # noqa: E402
-from site_ import area  # noqa: E402
 from terrain import Terrain  # noqa: E402
 
 FR = footprint.Frame(P.ANCHOR, P.THETA)
@@ -79,16 +78,15 @@ def camera(name):
 
 
 def ground():
-    t = Terrain()
+    with open(os.path.join(HERE, "structure.json"), encoding="utf-8") as f:
+        t = Terrain().patch(json.load(f)["terrain"])
     ax, az = P.ANCHOR
     n = 150
-    pools = [area(P.POOL_REC), area(P.POOL_LAP)]
     verts, faces = [], []
     for j in range(-n, n + 1):
         for i in range(-n, n + 1):
             x, z = round(ax) + i, round(az) + j
-            sink = 0.1 if any(in_poly(*FR.game_to_grid(x, z), r) for r in pools) else 0.0      # as the ground of the game does
-            verts.append((x - ax, -(z - az), t.at(x, z) - sink - P.BASE))
+            verts.append((x - ax, -(z - az), t.at(x, z) - P.BASE))
     w = 2 * n + 1
     for j in range(2 * n):
         for i in range(2 * n):

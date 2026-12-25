@@ -16,6 +16,10 @@ import { createInteriorSystem } from '../../src/interiors';
 import { cutGround } from './ground-hole';
 import { VIEWS, type View } from './views';
 
+// The page is ready when the lab has moved to its view, not when the app has drawn its first picture somewhere else.
+let ready = false;
+Object.defineProperty(window, '__ready', { get: () => ready, set: () => {}, configurable: true });
+
 const q = new URLSearchParams(location.search);
 const wanted = new Set((q.get('with') ?? '').split(',').filter(Boolean));
 const SU = 'w25774831';
@@ -134,8 +138,7 @@ Object.assign(window, {
 const shot = (window as unknown as { __shot: (q: Record<string, string>) => Promise<void> }).__shot;
 Object.assign(window, { __view: (text: string) => shot(Object.fromEntries(new URLSearchParams(text.replace(/^[^?]*\?/, '')))) });
 
-window.__ready = false;
 const start = q.get('at') ?? (q.get('photo') ? `photo-${q.get('photo')}` : '');
 if (start && VIEWS[start]) await show(VIEWS[start]!, q.get('time') ? Number(q.get('time')) : 13);
 report();
-window.__ready = true;
+ready = true;

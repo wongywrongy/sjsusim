@@ -110,7 +110,7 @@ test('stars: Sirius first, all of them able to rise here', () => {
   for (let i = 0; i < s.length; i += 4) expect(s[i + 1]!).toBeGreaterThan((-50 * Math.PI) / 180);
 });
 
-test('baked maps: only on listed buildings, only from the second UV set, only once', () => {
+test('baked maps: only from the second UV set, only once', () => {
   const make = (channel: number) => {
     const m = new MeshStandardMaterial();
     m.aoMap = new Texture();
@@ -126,16 +126,14 @@ test('baked maps: only on listed buildings, only from the second UV set, only on
     holder.add(level);
     models.add(holder);
   };
-  const [a, b, c] = [make(1), make(0), make(1)];
+  const [a, b] = [make(1), make(0)];
   add('w1', a);
   add('w1', b);
-  add('w2', c);
-  expect(prepareModels(models, new Set(['w1']))).toBe(1);
+  expect(prepareModels(models)).toBe(1);
   expect(a.defines).toHaveProperty('LC_BAKED');
   expect(a.defines).toHaveProperty('STANDARD');
   expect(b.defines).not.toHaveProperty('LC_BAKED');
-  expect(c.defines).not.toHaveProperty('LC_BAKED');
-  expect(prepareModels(models, new Set(['w1']))).toBe(0);
+  expect(prepareModels(models)).toBe(0);
 });
 
 test('night windows: marked emission and plain glass, nothing else', () => {
@@ -153,7 +151,7 @@ test('night windows: marked emission and plain glass, nothing else', () => {
   const fading = Object.create(glass) as MeshStandardMaterial;
   Object.defineProperty(fading, 'uuid', { value: 'stand-in' });
   (holder.children[1] as Mesh).material = fading;
-  expect(prepareModels(models, new Set())).toBe(2);
+  expect(prepareModels(models)).toBe(2);
   expect(Object.hasOwn(fading, 'defines')).toBe(false);
   expect(marked.defines).toHaveProperty('LC_EVENING');
   expect(glass.defines).toHaveProperty('LC_ROOMS');

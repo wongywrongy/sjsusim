@@ -12,7 +12,7 @@ It has to be first: it changes three's shader chunks before the first material i
 before another system draws a warm-up frame.
 
 Look at it in the lab: `/labs/light/` (the game), `/labs/light/?plain=1` (gray boxes), `&probe=1` (test balls),
-`&cost=1` (counts for the table below). The twelve standard pictures:
+`&cost=1` (a counter for draw calls). The twelve standard pictures:
 `node tools/qa/shots.mjs labs/light/views.json --out .tmp/light/work --sheet`.
 
 ## Time and date
@@ -58,7 +58,7 @@ for "ambient occlusion" by hand, and don't add a sky color.
 
 - **Lawns and leaves:** set `lcLeafy` (0 to 1) in the fragment shader before `lights_fragment_begin`, inside
   `#ifdef LC_LIT`. Standing blades then catch a low sun that flat ground would miss, and shine less.
-- **Baked maps** (`BuildingEntry.model.baked`): one picture in the glTF occlusion slot on the second UV set, with
+- **Baked maps:** one picture in the glTF occlusion slot on the second UV set, with
   R = occlusion, G = share of the sky that is seen, B = light from fixed lamps. It is found by itself; `setBaked(material)`
   does it by hand. B is multiplied by a warm lamp color and fades in with the lamps. Nothing has been baked yet.
 - **Windows at night in a GLB:** a material with `"extras": { "night": "windows" }` has its emission faded in with the
@@ -91,7 +91,24 @@ Units: the noon sun gives a surface that faces it an irradiance of 4. Lamps and 
 
 ## Cost
 
-COST_TABLE
+| | low | medium | high |
+|---|---|---|---|
+| Light textures, shadow map included | 11.5 MB | 40.3 MB | 110.8 MB |
+| Share in `tools/assets/budgets.json` | 12 MB | 50 MB | 120 MB |
+| Screen buffers | none | none | 248 MB at 2560x1440 |
+| Shadow map | 1024 (3 tiles of 512) | 2048 (4 of 1024) | 4096 (4 of 2048) |
+| Tiles drawn every frame; all of them | 1; every 90 frames | 2; every 120 | 2; every 60 |
+| Finest shadow texel | 4.2 cm | 1.9 cm | 1.2 cm |
+| Passes per frame after the scene | 0 | 0 | 14 |
+| Passes when the sun has moved (every 12 s of game time) | 8 | 9 to 11 | 10 |
+| Shadow reads and lamps per pixel | 4 and 4 | 4 and 4 | 9 and 8 |
+| Own draw calls: sky, stars, posts, glows | 2 to 5 | 2 to 5, posts again per shadow tile | as medium |
+| Whole game, draw calls: lawn 13:00, corner 18:07, lawn 22:00 | 67, 121, 71 | 132, 172, 138 | 205, 267, 210 |
+| Whole game, triangles | 290k, 649k, 298k | 631k, 1153k, 677k | 1065k, 1652k, 1110k |
+
+Memory and whole-game counts are read from the running game at 1280x720, 1920x1080 and 2560x1440; the other rows follow
+from the settings in `options.ts` and the code. `/labs/light/?cost=1` adds `window.__cost()`, which splits off the light's
+share of the calls; it has not been run yet. Nothing here says anything about frame rate on a laptop or a phone.
 
 ## Decisions
 

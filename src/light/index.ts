@@ -98,7 +98,6 @@ export function createLight(given: LightOptions = {}): LightSystem {
   let geometries = -1;
   let picture: Picture | null = null;
   let models: Object3D | null = null;
-  let baked: ReadonlySet<string> = new Set();
   let modelCheck = 0;
   let postsElsewhere = false;
   const eased = new Ease(1.2);
@@ -179,7 +178,6 @@ export function createLight(given: LightOptions = {}): LightSystem {
       level = { ...LEVELS[ctx.quality], ...o.level };
       scene = ctx.scene;
       renderer = ctx.renderer;
-      baked = new Set(ctx.manifest.buildings.filter((b) => b.model?.baked).map((b) => b.id));
       installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, screenAO: level.hdr });
 
       const nature = import('../nature').then((n) => n.loadLampLights(ctx)).catch(() => null);
@@ -287,7 +285,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       // Hand-made models come and go with streaming: look for new ones twice a second.
       if (++modelCheck % 30 === 1) {
         models = models?.parent ? models : (ctx.scene.getObjectByName('models') ?? null);
-        if (models) prepareModels(models, baked);
+        if (models) prepareModels(models);
         const posts = postsElsewhere ? null : ctx.scene.getObjectByName('nature:furniture');
         if (posts) {
           postsElsewhere = true;

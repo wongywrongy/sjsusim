@@ -43,6 +43,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
 | Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
 | Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall`, `rec_center`, `campus_props`, `dwight_bentel_hall`, `uchida_hall`, `engineering`, `city_hall`, `central_classroom`, `science_building`, `business_tower`, `joe_west`, `wellness_center`, `washington_square_hall`, `hugh_gillis_hall`, `dudley_moorhead_hall` |
+| Streets (markings, curbs, signals, signs, parked cars, closed ends of the world) | `src/streets/`, `blender/streets/`, `public/models/streets/`, `public/textures/streets/`, `labs/streets/` |
 | Light baking | `blender/bake/`, `tools/bake/`, `labs/bake/`, `credits/bake.md` |
 | Building specs | `data/building-specs/`, `docs/modeling/campus/` |
 | Light | `src/light/`, `labs/light/`, `public/textures/light/`, `credits/light.md` |

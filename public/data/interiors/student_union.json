@@ -2722,14 +2722,20 @@
   }
  ],
  "zones": [
-  {"id": "link", "path": "models/interiors/student_union/link.glb", "sees": ["link", "corridor", "north", "square", "upper", "atrium"], "first": true},
-  {"id": "atrium", "path": "models/interiors/student_union/atrium.glb", "sees": ["atrium", "corridor", "north", "link", "upper"]},
-  {"id": "corridor", "path": "models/interiors/student_union/corridor.glb", "sees": ["corridor", "link", "atrium", "east", "north"]},
-  {"id": "north", "path": "models/interiors/student_union/north.glb", "sees": ["north", "link", "atrium", "corridor"]},
-  {"id": "east", "path": "models/interiors/student_union/east.glb", "sees": ["east", "corridor", "atrium"], "first": true},
-  {"id": "upper", "path": "models/interiors/student_union/upper.glb", "sees": ["upper", "link", "atrium"]},
-  {"id": "square", "path": "models/interiors/student_union/square.glb", "sees": ["square", "link", "west"], "first": true},
-  {"id": "west", "path": "models/interiors/student_union/west.glb", "sees": ["west", "square"], "first": true}
+  {
+   "id": "link",
+   "path": "models/interiors/student_union/link.glb",
+   "sees": ["link", "corridor", "north", "square", "upper", "atrium"],
+   "first": true,
+   "bytes": 394104
+  },
+  {"id": "atrium", "path": "models/interiors/student_union/atrium.glb", "sees": ["atrium", "corridor", "north", "link", "upper"], "bytes": 1179336},
+  {"id": "corridor", "path": "models/interiors/student_union/corridor.glb", "sees": ["corridor", "link", "atrium", "east", "north"], "bytes": 39444},
+  {"id": "north", "path": "models/interiors/student_union/north.glb", "sees": ["north", "link", "atrium", "corridor"], "bytes": 42088},
+  {"id": "east", "path": "models/interiors/student_union/east.glb", "sees": ["east", "corridor", "atrium"], "first": true, "bytes": 64084},
+  {"id": "upper", "path": "models/interiors/student_union/upper.glb", "sees": ["upper", "link", "atrium"], "bytes": 47588},
+  {"id": "square", "path": "models/interiors/student_union/square.glb", "sees": ["square", "link", "west"], "first": true, "bytes": 101904},
+  {"id": "west", "path": "models/interiors/student_union/west.glb", "sees": ["west", "square"], "first": true, "bytes": 37084}
  ],
  "lights": [
   {"kind": "down", "p": [-17.2, -9.983, 3.64], "lm": 1100, "k": 3400},

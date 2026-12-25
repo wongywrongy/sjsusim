@@ -164,6 +164,9 @@ void lcBegin( vec3 viewPosition, vec3 n ) {
 			float in2 = step( max( abs( s.x - 0.5 ), abs( s.y - 0.5 ) ), 0.5 );
 			// Only where the last frame saw this same surface.
 			float same = in2 * smoothstep( 0.06, 0.02, abs( a.g / c.z - 1.0 ) );
+			#ifdef LC_BAKED
+				same *= 0.4; // the baked map already has the creases; this adds doors, props and people
+			#endif
 			lcOcc = 1.0 - ( 1.0 - a.r ) * same * lcU[ LC_U_BAKED ].w;
 		}
 	}

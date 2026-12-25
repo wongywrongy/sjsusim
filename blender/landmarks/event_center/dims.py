@@ -398,7 +398,7 @@ def structure(frame):
         floors.append(f)
     return {"building": ID, "floors": floors,
             "walls": [[*g(*a), *g(*b), r3(lo), r3(hi)] for a, b, lo, hi in rail_rows()],
-            "blocks": [{"id": n, "ring": game(rg), "lo": r3(lo), "hi": r3(hi)} for n, rg, lo, hi in blocks()],
+            "blocks": [{"ring": game(rg), "lo": r3(lo), "hi": r3(hi)} for _, rg, lo, hi in blocks()],
             "terrain": []}                                      # the ground stays below every one of these floors
 
 

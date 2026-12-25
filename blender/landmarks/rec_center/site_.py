@@ -103,9 +103,9 @@ def pools(m, rec, lap):
     for name, ring, z, bed in (("rec", rec, P.WATER_REC, P.BED_REC), ("lap", lap, P.WATER_LAP, P.BED_LAP)):
         n = len(ring)
         # from the edge outward: blue tile, grey grating, blue line, concrete (photos 03, 19); the 50 m pool has a pale stone edge
-        steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.36, K.GRATE), (0.36, 0.44, K.TILEBLUE), (0.44, 0.62, rim)] if name == "rec" else [(0.0, 0.30, K.EDGE), (0.30, 0.62, rim)]
+        steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.36, K.GRATE), (0.36, 0.44, K.TILEBLUE), (0.44, 0.60, rim)] if name == "rec" else [(0.0, 0.30, K.EDGE), (0.30, 0.60, rim)]
         if m.lod:
-            steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.62, K.GRATE)] if name == "rec" else [(0.0, 0.62, K.EDGE)]
+            steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.60, K.GRATE)] if name == "rec" else [(0.0, 0.60, K.EDGE)]
         for a, b, c in steps:
             ra, rb = ring_offset(ring, -a) if a else ring, ring_offset(ring, -b)
             for i in range(n):
