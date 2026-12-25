@@ -1,0 +1,59 @@
+{
+  "style": "academic",
+  "wallColor": "#b5a794",
+  "trimColor": "#c4b7a4",
+  "roofColor": "#88877c",
+  "storeys": 2,
+  "storeyHeight": 3.9,
+  "windows": {
+    "type": "punched",
+    "bay": 4.4,
+    "width": 3.6,
+    "height": 1.8,
+    "sill": 1.3,
+    "frameColor": "#c9c6bd",
+    "glassTint": "#4b5452"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 4.4, "width": 3.6, "height": 1.8, "sill": 1.3, "frameColor": "#c9c6bd", "glassTint": "#4b5452" },
+      "note": "San Fernando Street, 62 m, behind plane trees: two equal rows of wide windows, each four panes wide with a small row on top and a low row below, light metal frames, in beige stucco. Red-brown base (#7d4a3c), 1.3 m high, up to the ground floor sills."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 4.4, "width": 3.6, "height": 1.8, "sill": 1.3, "frameColor": "#c9c6bd", "glassTint": "#4b5452" },
+      "note": "Campus walk (9th Street), 86 m, behind trees. The right (north) 11.5 m is blank beige wall with score lines; in the corner beside it a tall dark louver strip and a flat canopy over the entrance; then two rows of windows like the street side."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 4.4, "width": 3.6, "height": 1.8, "sill": 1.3, "frameColor": "#c9c6bd", "glassTint": "#4b5452" },
+      "note": "Ends of three wings and two service yards, toward Engineering. Seen from the air only."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 4.4, "width": 3.6, "height": 1.8, "sill": 1.3, "frameColor": "#c9c6bd", "glassTint": "#4b5452" },
+      "note": "Toward the Student Union. Seen from the air only: window rows like the street side."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.03, "width": 2, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.039, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "low, wide two-floor block in beige stucco with a red-brown base",
+    "E-shaped plan, open toward Engineering, with two service yards",
+    "flat gravel roof with many small units",
+    "the front corner is cut back at 9th Street, with a tall louver strip over a flat canopy"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/is (air view from the north-east)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (page 117: north-east corner, 2023)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 18: window detail)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (built 1960)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (8.3 m, middle wing 4.9 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

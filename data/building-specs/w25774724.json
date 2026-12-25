@@ -1,0 +1,28 @@
+{
+  "style": "academic",
+  "wallColor": "#97604f",
+  "trimColor": "#d8d2c2",
+  "roofColor": "#9ca3a0",
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "note": "9th Street plaza, 43 m. Only the ground floor at the door was seen: smooth red-brown wall with score lines, recessed white-framed sliding doors with a row of glass above under a flat cream canopy, two small cream-framed windows to the left, the word HEALTH in grey letters to the right. Upper floors not seen, so no windows are given."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 59, "along": 0.428, "width": 3, "kind": "lobby" }
+  ],
+  "features": [
+    "smooth red-brown wall with score lines",
+    "recessed white-framed sliding doors under a flat cream canopy",
+    "large plant room in the middle of the roof, 19.3 m high"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/hb (entrance)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (built 1959)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 15.0 m, plant room 19.3 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

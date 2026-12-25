@@ -1,0 +1,67 @@
+{
+  "style": "academic",
+  "wallColor": "#d3cabd",
+  "trimColor": "#e2ddd3",
+  "roofColor": "#88887e",
+  "storeys": 4,
+  "storeyHeight": 4.2,
+  "groundFloorHeight": 4.8,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.1,
+    "width": 1.3,
+    "height": 2.3,
+    "sill": 1.5,
+    "frameColor": "#e4e2da",
+    "glassTint": "#3b4549"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 6.1, "width": 1.3, "height": 2.3, "sill": 1.5, "frameColor": "#e4e2da", "glassTint": "#3b4549" },
+      "note": "Main front on San Fernando Street, built 1962, three floors. From the left (east): 18.4 m of window bands, the brick stair tower (#93695f, 6.3 m wide, about 16 m high, 3 m in front of the wall, a two-pane window strip on its left flank, the building name in letters), then 79 m of window bands in 13 equal bays of 6.1 m between slim concrete uprights. Per upper floor: slab edge 0.34 m, panel 1.5 m, windows 2.35 m high right under the next slab, 4 or 5 panes per bay with a small top row and a low bottom row. Panels are dark maroon (#4b2a35) on the lower floors and taupe (#847c6d) above and below the top windows. The glazed lobby is just left of the tower under a flat cream canopy."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 6.1, "width": 1.3, "height": 2.0, "sill": 1.1, "frameColor": "#dfe3e2", "glassTint": "#3f6f78" },
+      "note": "Faces Industrial Studies across a service lane. Seen from the air only: the 1988 part is plain grey-beige wall with long blue-green window bands on the two upper floors; four big boxed units stand on the roof."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "ribbon", "bay": 6.1, "width": 1.2, "height": 2.8, "sill": 0.8, "frameColor": "#e9ebe9", "glassTint": "#3f6f78" },
+      "note": "1988 wing, facing the Student Union. From the left (west): a low flat-roofed pavilion 4.9 m high; then white panels over a blue-green glass grid two floors high, a second glass band below it, and a set-back glazed ground floor behind big round white supports two floors high; then a tall dark conifer and the drum, 22.7 m high, in beige-grey panels (#c9beab) with one row of small square teal windows, a glass band, and a recessed glass lobby behind four square supports; at the right end a 25 m stair block with three stacked square teal windows."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "bay": 6.1, "width": 1.3, "height": 2.3, "sill": 1.5, "frameColor": "#e4e2da", "glassTint": "#3b4549" },
+      "note": "7th Street walk, 131 m long. Not seen. The step-free doors near the north and the south end come from the 2017 campus map."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.146, "width": 5, "kind": "lobby" },
+    { "bearingDeg": 147, "along": 0.744, "width": 3.4, "kind": "lobby" },
+    { "bearingDeg": 239, "along": 0.125, "width": 2, "kind": "double" },
+    { "bearingDeg": 239, "along": 0.825, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "expressed frame: slim concrete uprights every 6.1 m on the 1962 wings",
+    "horizontal band of cream concrete at every floor line",
+    "brick stair tower with the building name on San Fernando Street",
+    "round drum with a recessed glass lobby at the south-east corner, opposite the Student Union",
+    "white panels and a two-floor blue-green glass grid on the 1988 south wing",
+    "maroon and taupe panels under the window rows on San Fernando Street",
+    "large inner yard with containers and trailers"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Curbside_Bike_Lanes_in_San_Jose,_California_(45885808941).jpg (San Fernando front, whole)",
+    "https://commons.wikimedia.org/wiki/File:SJSU_Engineering.JPG (south side, drum)",
+    "https://events.sjsu.edu/eng (south side with drum and round supports)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 58: San Fernando entrance)",
+    "https://events.sjsu.edu/is (air view with the 59 side)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (1960s postcard; built 1962)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (1962 wings 13 to 14 m, 1988 wings 18.6 m, drum 22.7 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

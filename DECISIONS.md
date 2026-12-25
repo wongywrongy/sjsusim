@@ -18,3 +18,5 @@ One line each. Newest last.
 - The owner may turn this into a full game: a grounded open world with interiors, people and traffic. We design for it now ("Built to grow" in `CLAUDE.md`) and build people and traffic after version 1.
 - Roads, signals, walkways and doors become one shared data set in `public/data/nav/`, read by the map, sound and ground markings now and by cars and people later.
 - People and cars get a fixed share of the performance budget from the start, so the empty campus can't use it all up.
+- `data/building-specs/*.json` are edited directly from now on; the scripts that first made them are not kept.
+- North Parking Garage counts as a campus building although it stands across San Fernando Street.

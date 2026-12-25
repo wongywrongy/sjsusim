@@ -1,0 +1,18 @@
+{
+  "style": "modern stucco pool building",
+  "wallColor": "#dfdcd3",
+  "roofColor": "#d0d0cd",
+  "storeys": 1,
+  "windows": {
+    "type": "none"
+  },
+  "features": [
+    "low white-roofed service building at the north end of the lap pool, joined to the Recreation Center"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "lidar CA_SantaClaraCounty_2020_A20 (4.3 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)",
+    "no photo found: walls assumed to match w1078136777 at the other end of the pool"
+  ]
+}

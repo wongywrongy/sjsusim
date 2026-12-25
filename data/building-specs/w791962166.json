@@ -1,0 +1,29 @@
+{
+  "style": "shed",
+  "wallColor": "#8d6f65",
+  "roofColor": "#a2abab",
+  "storeys": 1,
+  "windows": {
+    "type": "none"
+  },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "blank": true,
+      "note": "10th Street: the aerial shows a red-brown strip along this side, probably the yard wall it leans on."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "Yard side, probably open."
+    }
+  ],
+  "features": [
+    "long narrow lean-to, 23 by 2.7 m and 2.6 m high, along the yard wall at the corner of 10th and San Fernando"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "lidar CA_SantaClaraCounty_2020_A20 (2.6 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)",
+    "no photo found"
+  ]
+}

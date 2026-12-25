@@ -1,0 +1,63 @@
+{
+  "style": "academic",
+  "wallColor": "#dfd5c6",
+  "trimColor": "#e9e1d4",
+  "roofColor": "#cfcfca",
+  "storeys": 4,
+  "storeyHeight": 3.95,
+  "groundFloorHeight": 4.3,
+  "windows": {
+    "type": "slit",
+    "bay": 1.25,
+    "width": 1.0,
+    "height": 3.4,
+    "sill": 0.3,
+    "frameColor": "#3a3a38",
+    "glassTint": "#2f3638"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "slit", "bay": 1.25, "width": 1.0, "height": 3.4, "sill": 0.3, "frameColor": "#3a3a38", "glassTint": "#2f3638" },
+      "note": "Two walls face this way. (1) Court wall of the 10th Street wing, 25 m: fins on the three upper floors like the 329 side. (2) End of the south wing toward the 9th Street plaza, 23 m: red-brown brick (#8f665d) with one tall blue-glass bay in the middle, the building name in letters and an open stair bridge up to the second floor. The generator can not tell the two apart; (2) should be brick."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "slit", "bay": 1.25, "width": 1.0, "height": 3.4, "sill": 0.3, "frameColor": "#3a3a38", "glassTint": "#2f3638" },
+      "note": "Court wall of the south wing, 38 m. Three upper floors of cream precast fins, 0.6 m deep, one every 1.25 m, dark glass between them; plain cream fascia 1.7 to 2 m high on top; a dusty pink band (#a67266) from 3.2 to 4.3 m; below it the ground floor is set back behind cream supports every 3.77 m and glazed in teal green. Brick paving. Step-free door at the inner corner."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "slit", "bay": 1.25, "width": 1.0, "height": 3.4, "sill": 0.3, "frameColor": "#3a3a38", "glassTint": "#2f3638" },
+      "note": "10th Street, 49 m: the same fins over a low pink-brown base (#8d6c5e). The lawn here is about 2.5 m higher than the court, so most of the ground floor is buried. Building name in letters near the right (north) end."
+    },
+    {
+      "bearingDeg": 149,
+      "blank": true,
+      "note": "Toward the Central Plant. The right (10th Street) end is blank red-brown brick (#8f665d) under the cream fascia. The rest was not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.743, "width": 4, "kind": "lobby" },
+    { "bearingDeg": 329, "along": 0.393, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "cream precast concrete fins, 0.6 m deep, every 1.25 m on the three upper floors",
+    "plain cream fascia along the roof edge",
+    "dusty pink strip between the ground floor and the fins",
+    "set-back teal-green glass ground floor around a brick-paved court",
+    "open bridge to the Business Tower at the second floor",
+    "red-brown brick end walls"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/bbc (court side, west end)",
+    "https://commons.wikimedia.org/wiki/File:Boccardo_business_complex.jpg (10th Street side)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 25: court)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 66: court doors)",
+    "https://www.sjsu.edu/cob/docs/OHfloorplan.pdf (floor plans)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 16 to 17 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

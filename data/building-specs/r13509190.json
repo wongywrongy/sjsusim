@@ -1,0 +1,47 @@
+{
+  "style": "parking_garage",
+  "wallColor": "#5a4a44",
+  "trimColor": "#b5c9c6",
+  "roofColor": "#a8a8a1",
+  "storeys": 5,
+  "storeyHeight": 3.1,
+  "sides": [
+    {
+      "bearingDeg": 149,
+      "note": "San Fernando Street, 74 m: dark brown upright fins, one every 0.42 m, screen the decks; pale mint blocks every 7.36 m along the parapets; a blue top strip 2.1 m high (#0b4f96); the ground floor wall is painted in blue and ochre. The way in is at the left (9th Street) end under a blue canopy; double doors about a third of the way along."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "9th Street, behind big trees: the same brown fins; in the middle a round bay, 20 m across, holds the spiral car ramp, with the glazed Student Services Center at its foot. Four stair and lift towers rise to 20 to 23.5 m."
+    },
+    {
+      "bearingDeg": 329,
+      "note": "Elizabeth Street, the way out. Seen in part."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "10th Street. Not seen; reddish paving and small trees along it (aerial)."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 149, "along": 0.13, "width": 6, "kind": "garage" },
+    { "bearingDeg": 329, "along": 0.715, "width": 6, "kind": "garage" },
+    { "bearingDeg": 262, "along": 0.575, "width": 4, "kind": "lobby" }
+  ],
+  "features": [
+    "dark brown upright fins in front of the decks",
+    "blue strip along the top",
+    "pale mint concrete blocks along the parapets",
+    "round bay with a spiral car ramp on 9th Street",
+    "stair and lift towers taller than the roof deck"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/parking/pics/northdetail.jpg (San Fernando Street, 9th Street end)",
+    "https://www.sjsu.edu/fdo/our-projects/construction-work.php (San Fernando Street side, 2026)",
+    "https://commons.wikimedia.org/wiki/File:Flock_Camera_-_SJSU_-_San_Fernando_St_(1).jpg (street side, October 2026)",
+    "https://www.sjsu.edu/parking/maps/garages.php (ways in and out)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof deck 16.4 m, towers 20 to 23.5 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

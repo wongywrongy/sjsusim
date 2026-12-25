@@ -35,7 +35,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Geodata | `pipeline/`, `data/` (not `raw/` edits, not `overrides/`), `public/data/`, `.venv/`, `credits/geodata.md` |
 | App shell | `src/app/`, `src/player/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tools/shot.mjs`, `tools/check-refs-leak.mjs`, `package.json` scripts, `credits/app.md` |
 | Tower Hall | `blender/lib/` (shared helpers), `blender/landmarks/tower_hall/`, `labs/landmarks/`, `public/models/landmarks/tower_hall*`, `credits/landmarks.md` |
-| Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall` |
+| Other landmarks, one agent each | `blender/landmarks/<name>/`, `public/models/landmarks/<name>*`, `credits/landmark-<name>.md`. Names: `statue`, `king_library`, `student_union`, `event_center`, `campus_village`, `clark_hall`, `rec_center`, `campus_props` |
 | Building specs | `data/building-specs/`, `docs/modeling/campus/` |
 | Light | `src/light/`, `labs/light/`, `public/textures/light/`, `credits/light.md` |
 | Backdrop | `src/backdrop/`, `labs/backdrop/`, `tools/backdrop/`, `public/data/backdrop/`, `data/raw/backdrop_*`, `credits/backdrop.md` |

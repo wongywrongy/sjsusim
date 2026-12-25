@@ -1,0 +1,44 @@
+{
+  "style": "concrete warehouse",
+  "wallColor": "#a39c90",
+  "trimColor": "#8b8983",
+  "roofColor": "#bbbfbd",
+  "storeys": 2,
+  "storeyHeight": 3.2,
+  "windows": {
+    "type": "punched",
+    "bay": 5.0,
+    "width": 1.6,
+    "height": 0.9,
+    "sill": 1.4,
+    "frameColor": "#6b6a66",
+    "glassTint": "#3a4043"
+  },
+  "sides": [
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 5.0, "width": 1.6, "height": 0.9, "sill": 1.4, "frameColor": "#6b6a66", "glassTint": "#3a4043" },
+      "note": "Parking lot side, 77 m: plain grey-tan block wall with small wide windows and an open metal stair."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "10th Street, 36 m, behind trees and a blue printed fence. Not seen."
+    },
+    {
+      "bearingDeg": 329,
+      "note": "Yard side. Not seen; workshops, so large doors are likely."
+    }
+  ],
+  "features": [
+    "plain two-floor workshop building in grey-tan block",
+    "open metal stair on the parking lot side",
+    "blue printed fence along the street"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/fdo/our-projects/construction-work.php (fence, part of the wall)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 55: part of the yard)",
+    "lidar CA_SantaClaraCounty_2020_A20 (7.0 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "style": "academic",
+  "storeys": 2,
+  "storeyHeight": 3.7,
+  "features": [
+    "covered bridge between the Dining Commons and Joe West Hall, 13 m long, 7 m wide",
+    "residents reach the dining hall through it"
+  ],
+  "confidence": "text",
+  "sources": [
+    "https://events.sjsu.edu/dc (residents enter from Joe West Hall)",
+    "lidar CA_SantaClaraCounty_2020_A20 (7.4 m)",
+    "no photo found: it is unknown whether the lower floor is open"
+  ]
+}

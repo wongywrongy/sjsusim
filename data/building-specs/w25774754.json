@@ -1,0 +1,55 @@
+{
+  "style": "academic",
+  "wallColor": "#b8ab97",
+  "trimColor": "#c2b6a4",
+  "roofColor": "#929a98",
+  "storeys": 2,
+  "storeyHeight": 4.4,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.0,
+    "width": 1.2,
+    "height": 2.6,
+    "sill": 0.4,
+    "frameColor": "#77706a",
+    "glassTint": "#454e52"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.2, "height": 2.6, "sill": 0.4, "frameColor": "#77706a", "glassTint": "#454e52" },
+      "note": "8th Street side, toward Washburn Hall. The dining room inside has windows from floor to ceiling, one upright every 1.2 m. The usual public entrance is on this side."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.2, "height": 2.6, "sill": 0.4, "frameColor": "#77706a", "glassTint": "#454e52" },
+      "note": "Pool side, 43 m: only the top is seen over the fence: a thick flat tan roof edge over a deep, dark red-brown recess."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.2, "height": 2.6, "sill": 0.4, "frameColor": "#77706a", "glassTint": "#454e52" },
+      "note": "Toward Joe West Hall, joined to it by a covered bridge (w1020998411). Not seen."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.2, "height": 2.6, "sill": 0.4, "frameColor": "#77706a", "glassTint": "#454e52" },
+      "note": "San Salvador Street, 43 m. Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.473, "width": 2.4, "kind": "double" }
+  ],
+  "features": [
+    "large flat square block with a thick tan roof edge over dark, set-back walls",
+    "sunken plant area in the middle of the roof",
+    "covered bridge to Joe West Hall"
+  ],
+  "confidence": "text",
+  "sources": [
+    "https://events.sjsu.edu/dc (dining room inside)",
+    "https://www.sjsu.edu/studentunion/spartan-recreation/ (roof edge behind the pool)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (8.9 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "style": "parking_garage",
+  "wallColor": "#ddd3b4",
+  "trimColor": "#9c5a4a",
+  "roofColor": "#9a9790",
+  "storeys": 4,
+  "storeyHeight": 3.1,
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "note": "Toward Sweeney Hall across a 7 m gap, 118 m: open decks behind cream concrete parapets with red-brown pipe rails; two stair towers stand out. The exit to 7th Street is at the left (east) end."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "San Salvador Street, 118 m: the same decks and two stair towers behind street trees, with a low cream block wall and a grey-green metal gate along the pavement. Exit toward the right (east) end."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "Toward Duncan Hall, 87 m. Not seen. Exit toward the right (south) end."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Hidden behind the police building (w359599136); the way in from 7th Street passes under it."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.05, "width": 6, "kind": "garage" },
+    { "bearingDeg": 149, "along": 0.691, "width": 6, "kind": "garage" },
+    { "bearingDeg": 239, "along": 0.767, "width": 6, "kind": "garage" }
+  ],
+  "features": [
+    "four open decks and a roof deck in cream concrete",
+    "red-brown pipe rails on the parapets",
+    "four stair towers standing out, two on each long side",
+    "north and south halves sit half a floor apart, with a wall between them on the roof"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(318571102968286,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H43M23S205.jpg (San Salvador Street side)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(457583178875684,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M22S663.jpg (north-east corner)",
+    "https://www.sjsu.edu/parking/maps/garages.php (ways in and out)",
+    "https://www.sjsu.edu/parking/pics/southdetail.jpg",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof decks 11 to 13.5 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

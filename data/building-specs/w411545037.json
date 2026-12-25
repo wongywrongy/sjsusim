@@ -1,0 +1,58 @@
+{
+  "style": "academic_modern",
+  "wallColor": "#cdc2b1",
+  "trimColor": "#8a2f3c",
+  "roofColor": "#cfcfcc",
+  "storeyHeight": 4.3,
+  "groundFloorHeight": 4.7,
+  "windows": {
+    "type": "slit",
+    "bay": 3.0,
+    "width": 0.7,
+    "height": 2.7,
+    "sill": 0.5,
+    "frameColor": "#5a626c",
+    "glassTint": "#47555c"
+  },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "curtain", "bay": 3.0, "width": 1.2, "frameColor": "#b4bcc0", "glassTint": "#5d7f8a" },
+      "note": "Main front on Paseo de Cesar Chavez, 67 m, in five parts from the left (south): a glass box in a crimson frame, 12.8 m, on the second floor over a set-back glazed ground floor, with a roof terrace under a crimson canopy; 15.7 m of glass with crimson bands at the floor lines; a two-tone grey panel tower (#a3a9b0, #5a626c), 4.6 m; a crimson portal three floors high, 8 m, over the main entrance; 17 m of cream wall with narrow dark upright slots and a crimson canopy line over the ground floor."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.7, "height": 2.7, "sill": 0.5, "frameColor": "#5a626c", "glassTint": "#47555c" },
+      "note": "South end: next to the glass corner a tall two-tone grey panel tower with one narrow upright slot. The left (west) part was not seen."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.7, "height": 2.7, "sill": 0.5, "frameColor": "#5a626c", "glassTint": "#47555c" },
+      "note": "Back, toward the Spartan Complex. Not seen."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.7, "height": 2.7, "sill": 0.5, "frameColor": "#5a626c", "glassTint": "#47555c" },
+      "note": "North end, 29.5 m. Not seen; the crimson canopy turns the corner (aerial)."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 58, "along": 0.601, "width": 5, "kind": "lobby" },
+    { "bearingDeg": 58, "along": 0.153, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "crimson portal three floors high over the main entrance",
+    "glass box in a crimson frame at the south-east corner with a roof terrace above",
+    "horizontal band in crimson at the floor lines",
+    "cream panels with narrow dark upright slots at the north end",
+    "two-tone grey panel towers",
+    "rooftop equipment behind a long screen, 17 m high"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.ratcliffarch.com/projects/sjsu-student-wellness-center (architect: Ratcliff)",
+    "https://events.sjsu.edu/swc (whole 59 side)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 13.7 m, roof screen 17.1 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

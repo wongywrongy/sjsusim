@@ -1,0 +1,58 @@
+{
+  "style": "academic",
+  "wallColor": "#e2d7c7",
+  "trimColor": "#ece6da",
+  "roofColor": "#ccc9c2",
+  "storeys": 10,
+  "storeyHeight": 3.8,
+  "groundFloorHeight": 4.3,
+  "windows": {
+    "type": "slit",
+    "bay": 3.05,
+    "width": 1.2,
+    "height": 3.2,
+    "sill": 0.2,
+    "frameColor": "#4a4642",
+    "glassTint": "#39444a"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "slit", "bay": 3.05, "width": 1.2, "height": 3.2, "sill": 0.2, "frameColor": "#4a4642", "glassTint": "#39444a" },
+      "note": "Long side of the shaft, 28.3 m. Four pairs of full-height window strips, one pair every 6.1 m; each strip sits between cream concrete fins 0.9 m deep that run unbroken from the deck to the roof; ribbed blank panels between the pairs and at the corners; plain concrete band on top. Main entrance with a broad stair."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "slit", "bay": 3.05, "width": 1.2, "height": 3.2, "sill": 0.2, "frameColor": "#4a4642", "glassTint": "#39444a" },
+      "note": "Long side, same as the 329 side (seen from below only). A glazed link joins Boccardo here."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "slit", "bay": 3.05, "width": 1.2, "height": 3.2, "sill": 0.2, "frameColor": "#4a4642", "glassTint": "#39444a" },
+      "note": "Short side on 10th Street, 19.5 m: three pairs of window strips, otherwise the same."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "slit", "bay": 3.05, "width": 1.2, "height": 3.2, "sill": 0.2, "frameColor": "#4a4642", "glassTint": "#39444a" },
+      "note": "Short side toward the 9th Street plaza, 19.5 m: three pairs of window strips, otherwise the same."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.57, "width": 4, "kind": "lobby" }
+  ],
+  "features": [
+    "slim cream concrete tower with ten levels, numbered 0 to 9",
+    "full-height concrete fins in pairs with dark window strips between them",
+    "the shaft is 2 m narrower than the map outline on every side; the outline is a walkway deck 4.3 m up",
+    "glazed link and open bridge to Boccardo on the south side"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/bt (two sides from below)",
+    "https://www.sjsu.edu/cob/pics/COB%20Hero%20Image_April2026_1355%20x%20500.png (tower and court, 2026)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 18: tower and Boccardo)",
+    "https://www.sjsu.edu/cob/docs/OHfloorplan.pdf (floor plans: shaft, stairs, bay rhythm)",
+    "lidar CA_SantaClaraCounty_2020_A20 (deck 4.3 m, roof 38.6 m, parapet 41.8 m, lift block 42.5 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "style": "mid-century stucco classroom block",
+  "wallColor": "#a8553f",
+  "trimColor": "#a3a3a3",
+  "roofColor": "#c8c8c3",
+  "storeyHeight": 3.7,
+  "groundFloorHeight": 3.8,
+  "windows": {
+    "type": "punched",
+    "bay": 5.2,
+    "width": 4.0,
+    "height": 2.0,
+    "sill": 1.0,
+    "frameColor": "#e6e2da",
+    "glassTint": "#4a555a"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 5.2, "width": 4.0, "height": 2.0, "sill": 1.0, "frameColor": "#e6e2da", "glassTint": "#4a555a" },
+      "note": "U-shaped, open to the Student Union. Back wall of the court, 42 m: three floors of wide white-framed windows in terracotta stucco. The two wing ends, 18.5 m each, are blank and clad in blue-grey upright metal sheets."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 5.2, "width": 4.0, "height": 1.6, "sill": 1.0, "frameColor": "#e6e2da", "glassTint": "#4a555a" },
+      "note": "Seen is the court face of the east wing: long window rows under grey metal louver sunshades, a brick panel at the inner corner. The outer 7th Street-side wall, 54 m, was not seen."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 4.0, "width": 1.15, "height": 1.65, "sill": 1.0, "frameColor": "#e6e2da", "glassTint": "#4a555a" },
+      "note": "9th Street plaza, 64 m, behind trees: two rows of single windows in terracotta stucco. Step-free door from the 2017 map."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 5.2, "width": 4.0, "height": 2.0, "sill": 1.0, "frameColor": "#e6e2da", "glassTint": "#4a555a" },
+      "note": "Service lane toward the Event Center. Terracotta wall (seen from the air only)."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.265, "width": 2, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.288, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "terracotta-red stucco on a U-shaped block around a court",
+    "grey metal louvers over the window rows of the court",
+    "blank blue-grey metal wing ends toward the Student Union",
+    "court with a round planter, a figure on a block, a big tree and blue parasols"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/art (court)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 56: wing ends)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (built 1959)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (main part 12 m, north-east part 8.1 m, south-west block 15.1 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

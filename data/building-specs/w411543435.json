@@ -1,0 +1,15 @@
+{
+  "style": "academic",
+  "roofColor": "#c1bfb7",
+  "storeys": 1,
+  "features": [
+    "small one-floor flat-roofed building under large trees, north of the Business Tower"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "OpenStreetMap (name Service Building, 1 floor)",
+    "lidar CA_SantaClaraCounty_2020_A20 (4.3 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)",
+    "no photo found: walls, windows and doors unknown"
+  ]
+}

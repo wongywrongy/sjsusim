@@ -1,0 +1,50 @@
+{
+  "style": "industrial",
+  "wallColor": "#9d6a56",
+  "trimColor": "#c3c1b9",
+  "roofColor": "#9ba29f",
+  "windows": {
+    "type": "slit",
+    "bay": 3.0,
+    "width": 0.6,
+    "height": 4.0,
+    "sill": 1.5,
+    "frameColor": "#4a4541",
+    "glassTint": "#2b2e2f"
+  },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.6, "height": 4.0, "sill": 1.5, "frameColor": "#4a4541", "glassTint": "#2b2e2f" },
+      "note": "10th Street, 44 m, behind trees: wall of an open equipment yard. Deep light concrete supports with recessed red-brown brick and narrow dark openings between them, a concrete band on top."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.6, "height": 4.0, "sill": 1.5, "frameColor": "#4a4541", "glassTint": "#2b2e2f" },
+      "note": "Paseo side, 58 m: the same supports and brick; toward the right (east) end the low brick building w372243565 stands in front."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.6, "height": 4.0, "sill": 1.5, "frameColor": "#4a4541", "glassTint": "#2b2e2f" },
+      "note": "Toward Boccardo across a service lane. Not seen."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "slit", "bay": 3.0, "width": 0.6, "height": 4.0, "sill": 1.5, "frameColor": "#4a4541", "glassTint": "#2b2e2f" },
+      "note": "9th Street plaza side, 44 m. Not seen."
+    }
+  ],
+  "features": [
+    "red-brown brick panels between deep light concrete supports",
+    "concrete band along the top",
+    "open yard with two big cooling towers and tanks on the 10th Street side, 13 to 24 m wide, not roofed",
+    "rows of white square skylights on a flat grey roof"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://intpower.com/project-development-services/san-jose-state-university-plant/ (yard and walls)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (page 121: from the paseo, 2023)",
+    "lidar CA_SantaClaraCounty_2020_A20 (hall 10 m, south part 7.3 m below its edge, yard open)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

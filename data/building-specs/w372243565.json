@@ -1,0 +1,34 @@
+{
+  "style": "academic_brick",
+  "wallColor": "#9d6a56",
+  "trimColor": "#c3c1b9",
+  "roofColor": "#9f9f97",
+  "storeys": 1,
+  "windows": {
+    "type": "none"
+  },
+  "sides": [
+    {
+      "bearingDeg": 149,
+      "blank": true,
+      "note": "Paseo side, 31 m: closed red-brown brick panels between concrete posts under a thick concrete band."
+    },
+    {
+      "bearingDeg": 59,
+      "blank": true,
+      "note": "10th Street end, 9 m: the same, closed."
+    }
+  ],
+  "features": [
+    "low one-floor front building of the Central Plant",
+    "closed brick panels between concrete posts",
+    "thick light concrete band along the top"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (page 121: from the paseo, 2023)",
+    "https://intpower.com/project-development-services/san-jose-state-university-plant/",
+    "lidar CA_SantaClaraCounty_2020_A20 (3.1 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

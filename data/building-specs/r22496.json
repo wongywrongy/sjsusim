@@ -1,0 +1,60 @@
+{
+  "style": "academic",
+  "wallColor": "#e9e3d7",
+  "trimColor": "#b9c8b4",
+  "roofColor": "#cfcfcc",
+  "storeys": 4,
+  "storeyHeight": 3.9,
+  "groundFloorHeight": 4.0,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.0,
+    "width": 1.05,
+    "height": 1.5,
+    "sill": 1.2,
+    "frameColor": "#c9cdc8",
+    "glassTint": "#4a5457"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.05, "height": 1.5, "sill": 1.2, "frameColor": "#c9cdc8", "glassTint": "#4a5457" },
+      "note": "Lawn front on Paseo de San Carlos, 45 m: three rows of flush window bands in a smooth off-white wall between two thin end fins. Roof slab and first-floor slab stick out about 1 m with thin sage-green edges. The ground floor is set back behind square sage-green posts, with a ramp at the left (east) end. College name on the wall near the right end."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "bay": 4.65, "width": 1.55, "height": 1.9, "sill": 1.1, "frameColor": "#c3d0bd", "glassTint": "#59625f" },
+      "note": "From the left (north): 6.7 m of blank wall over an open corner passage with steps; then 34 m of open galleries on the three upper floors, standing 2.8 m out, with sage-green balustrades, posts every 1.55 m and white louver screens, over a set-back ground floor with planting. The door is in the corner passage."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.05, "height": 1.5, "sill": 1.2, "frameColor": "#c9cdc8", "glassTint": "#4a5457" },
+      "note": "7th Street, opposite the Recreation Center: 12.5 m of blank off-white wall at the left (south) end, a fin, then 33 m of set-back window bands on all four floors between smooth white bands. The north-east corner steps back, with a second door."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.05, "height": 1.5, "sill": 1.2, "frameColor": "#c9cdc8", "glassTint": "#4a5457" },
+      "note": "Faces the South Garage across a 7 m gap. Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.055, "width": 2, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.834, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "long open galleries with sage-green railings and white louver screens on the west side",
+    "thin sage-green slab edges at the roof and above the ground floor",
+    "square block around a planted inner court, 38 by 24 m, with a small one-floor building in it",
+    "smooth off-white walls with flush window rows",
+    "stair head at the north-east corner, 19.6 m high"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://events.sjsu.edu/sh (north-west corner from the lawn)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(2829569674038796,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M21S610.jpg (7th Street side)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (built 1963)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 15.8 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

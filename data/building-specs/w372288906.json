@@ -1,0 +1,60 @@
+{
+  "style": "house with lap siding",
+  "wallColor": "#c5b9a6",
+  "trimColor": "#ebe4d4",
+  "roofColor": "#5f5b55",
+  "storeys": 2,
+  "storeyHeight": 3.6,
+  "windows": {
+    "type": "punched",
+    "bay": 3.2,
+    "width": 1.0,
+    "height": 1.7,
+    "sill": 0.8,
+    "frameColor": "#ebe4d4",
+    "glassTint": "#5a6064"
+  },
+  "sides": [
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 3.2, "width": 1.0, "height": 1.7, "sill": 0.8, "frameColor": "#ebe4d4", "glassTint": "#5a6064" },
+      "note": "Front. Porch across the ground floor on round cream posts with a cream balustrade; six concrete steps; upstairs a half-round bay in the middle; small hipped dormers in the roof. A white ramp climbs along the right (59) side."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 3.2, "width": 1.0, "height": 1.7, "sill": 0.8, "frameColor": "#ebe4d4", "glassTint": "#5a6064" },
+      "note": "Side toward the parking lot and 10th Street, with the white ramp and a shallow bay."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 3.2, "width": 1.0, "height": 1.7, "sill": 0.8, "frameColor": "#ebe4d4", "glassTint": "#5a6064" },
+      "note": "Side with bay windows. Seen in part."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 3.2, "width": 1.0, "height": 1.7, "sill": 0.8, "frameColor": "#ebe4d4", "glassTint": "#5a6064" },
+      "note": "Back. Seen during the move in 2019 only."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 149, "along": 0.792, "width": 1.1, "kind": "single" }
+  ],
+  "features": [
+    "two-floor wooden house of 1904 with beige lap siding and cream trim",
+    "dark shingle roof, hipped, with small hipped dormers",
+    "front porch on round cream posts",
+    "half-round bay upstairs in the middle of the front",
+    "dark brown strip under the eaves",
+    "chimney"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/as/ (front after the move)",
+    "https://blogs.sjsu.edu/wsq/2019/05/06/one-washington-square-moving-the-a-s-house-and-making-history/ (moved January 2019)",
+    "https://www.preservation.org/schellerhouse (Scheller House, 1904)",
+    "https://www.cbsnews.com/sanfrancisco/news/scheller-house-moved-sjsu-campus",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 60: before the move)",
+    "lidar CA_SantaClaraCounty_2020_A20 (eave 8.1 m, ridge 11.8 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

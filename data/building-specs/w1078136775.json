@@ -1,0 +1,66 @@
+{
+  "style": "modern metal panel",
+  "wallColor": "#b9babd",
+  "trimColor": "#e4e1dc",
+  "roofColor": "#cfcfcc",
+  "storeyHeight": 7.4,
+  "groundFloorHeight": 4.6,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.0,
+    "width": 1.5,
+    "height": 3.2,
+    "sill": 0.4,
+    "frameColor": "#b9bdbf",
+    "glassTint": "#526a74"
+  },
+  "sides": [
+    {
+      "bearingDeg": 242,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.5, "height": 3.2, "sill": 0.4, "frameColor": "#b9bdbf", "glassTint": "#526a74" },
+      "note": "Entrance wall, 11 m, at the north-west corner toward 7th Street: eight glass doors in a dark recess in a pale limestone base (#cbb49b, 4.5 m high), under a folded white portal that leans out and comes down to the ground on the right."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.5, "height": 3.2, "sill": 0.4, "frameColor": "#b9bdbf", "glassTint": "#526a74" },
+      "note": "Paseo side, 101 m. From the right (west, entrance) end: limestone base with a low window strip, above it a glass band with horizontal louvers over about 60 % of the length; the left (east) part is grey horizontal metal with dark fins scattered at random."
+    },
+    {
+      "bearingDeg": 239,
+      "blank": true,
+      "note": "7th Street, 70 m. Limestone base; a glazed terrace corner next to the entrance; then about 45 m of closed grey metal with dark fins scattered at random; at the right (south) end a big bronze-framed corner window box and a single glass door."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 1.5, "height": 3.2, "sill": 0.4, "frameColor": "#b9bdbf", "glassTint": "#526a74" },
+      "note": "Leisure pool side: a curved glass band with louvers over a white ground floor; to the left a slanted edge and grey vertical metal with very large lettering."
+    },
+    {
+      "bearingDeg": 59,
+      "blank": true,
+      "note": "Lap pool side: pale precast base behind concrete bleachers, a dark slate strip, then slate-grey horizontal metal; only the left (south) end has a two-row glass field, cut off by a diagonal. The south-east wing is a box of grey vertical metal on cream posts and V-shaped struts."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 242, "along": 0.112, "width": 8, "kind": "lobby" },
+    { "bearingDeg": 240, "along": 0.945, "width": 1, "kind": "single" }
+  ],
+  "features": [
+    "folded white portal leaning out over the entrance at the 7th Street corner",
+    "pale limestone base, grey metal above",
+    "dark metal fins scattered at random over the closed walls",
+    "long glass band with louvers along the paseo",
+    "two outdoor pools behind the building: a curved leisure pool south, a 50 m lap pool east",
+    "solar panels over most of the white roof"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://spartanrecreation.com/srac (entrance, pools, photos by Kevin Korczyk)",
+    "https://www.sjsu.edu/studentunion/spartan-recreation/ (entrance, lap pool)",
+    "https://events.sjsu.edu/srac (entrance at the opening, 2019)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(223915736169860,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M15S196.jpg (7th Street side and south end)",
+    "refs/rec-center (architect's set)",
+    "lidar CA_SantaClaraCounty_2020_A20 (12.5 to 13.7 m, terraces 10.1 m, hall light box 15.4 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

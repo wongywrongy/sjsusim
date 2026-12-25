@@ -1,0 +1,35 @@
+{
+  "style": "modern stucco pool building",
+  "wallColor": "#dfdcd3",
+  "trimColor": "#d0cdc4",
+  "roofColor": "#d2d3d3",
+  "storeys": 1,
+  "windows": {
+    "type": "none"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "blank": true,
+      "note": "Lap pool side, 38 m: long low white wall. Left part plain white with a white door and dark roll-up openings; the right half is painted with slanted stripes in gold, pale grey, light blue and blue, ending in solid blue with one dark window. The lettering on it is not to be copied."
+    },
+    {
+      "bearingDeg": 149,
+      "blank": true,
+      "note": "Service lane side. Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.199, "width": 1, "kind": "single" }
+  ],
+  "features": [
+    "low white service building at the south end of the lap pool",
+    "slanted gold, grey and blue stripes painted on the pool side"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/studentunion/spartan-recreation/ (lap pool, looking south)",
+    "lidar CA_SantaClaraCounty_2020_A20 (4.2 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

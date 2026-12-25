@@ -1,0 +1,60 @@
+{
+  "style": "modern metal panel",
+  "wallColor": "#aab0b4",
+  "trimColor": "#c3c8cb",
+  "roofColor": "#985f56",
+  "storeys": 3,
+  "storeyHeight": 4.2,
+  "groundFloorHeight": 4.2,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.0,
+    "width": 0.95,
+    "height": 1.6,
+    "sill": 1.2,
+    "frameColor": "#c9cdd0",
+    "glassTint": "#2c4155"
+  },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 6.0, "width": 0.95, "height": 1.6, "sill": 1.2, "frameColor": "#c9cdd0", "glassTint": "#2c4155" },
+      "note": "7th Street, 82 m. Grey metal panels with long blue-black window strips on the two upper floors; in the middle a glazed bay that leans outward over the entrance; glass-block strips; grey tile base; at the right (north) end a corner window box on a round post. The driveway into the South Garage runs through under the building left of the middle."
+    },
+    {
+      "bearingDeg": 149,
+      "blank": true,
+      "note": "San Salvador Street end, 10.5 m: closed cream wall (#e6ddc0) with horizontal score lines and letters."
+    },
+    {
+      "bearingDeg": 329,
+      "blank": true,
+      "note": "North end, 11.7 m: closed, pinkish tan."
+    },
+    {
+      "bearingDeg": 239,
+      "blank": true,
+      "note": "Stands against the South Garage."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 59, "along": 0.623, "width": 3, "kind": "lobby" },
+    { "bearingDeg": 59, "along": 0.46, "width": 6, "kind": "garage" }
+  ],
+  "features": [
+    "standing seam metal roof in red-brown, only over the street half",
+    "glazed bay leaning outward over the entrance",
+    "long dark window strips in grey metal panels",
+    "taller flat blocks at both ends",
+    "radio masts on the roof"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(3849847715137485,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M23S833.jpg (north end of the 7th Street side)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(2591523977820554,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M07S166.jpg (7th Street side, looking north)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (page 119: 7th Street side, 2023)",
+    "https://www.sjsu.edu/police/docs/bet/bldg_coordinators_list.pdf (name)",
+    "lidar CA_SantaClaraCounty_2020_A20 (sloped roof 14.3 to 12.3 m, flat part 12.3 m, end blocks 16 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

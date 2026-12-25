@@ -1,0 +1,25 @@
+{
+  "style": "academic",
+  "roofColor": "#949c9b",
+  "storeyHeight": 4.3,
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "note": "North end, 23 m, facing the walk by the Student Union. The step-free door comes from the 2017 map."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.345, "width": 2, "kind": "double" }
+  ],
+  "features": [
+    "plain two-floor block behind the Music Building, joined to it by a short link",
+    "smooth grey roof on the long north part, gravel and cream roof edges on the south part"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 88: 2017 campus map with step-free doors)",
+    "lidar CA_SantaClaraCounty_2020_A20 (8.7 m, south part 7.6 m and 4 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)",
+    "no photo found: walls and windows unknown"
+  ]
+}

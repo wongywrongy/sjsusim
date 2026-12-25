@@ -1,0 +1,57 @@
+{
+  "style": "dormitory",
+  "wallColor": "#a8553b",
+  "trimColor": "#dcd8cc",
+  "roofColor": "#cdcdc9",
+  "storeys": 3,
+  "storeyHeight": 2.9,
+  "windows": {
+    "type": "punched",
+    "bay": 3.7,
+    "width": 1.8,
+    "height": 1.2,
+    "sill": 1.0,
+    "frameColor": "#b9bab6",
+    "glassTint": "#5a6164"
+  },
+  "sides": [
+    {
+      "bearingDeg": 193,
+      "windows": { "type": "punched", "bay": 3.7, "width": 1.8, "height": 1.2, "sill": 1.0, "frameColor": "#b9bab6", "glassTint": "#5a6164" },
+      "note": "Long side toward San Salvador Street. Orange-red brick, three rows of single two-pane windows about 3.7 m apart. The stair end at the left (west) steps back and has a white door in a recess. Stacked end windows with cream panels between them."
+    },
+    {
+      "bearingDeg": 283,
+      "windows": { "type": "punched", "bay": 3.7, "width": 1.8, "height": 1.2, "sill": 1.0, "frameColor": "#b9bab6", "glassTint": "#5a6164" },
+      "note": "Ends toward 7th Street: brick, partly blank; a brick base for the steps."
+    },
+    {
+      "bearingDeg": 13,
+      "windows": { "type": "punched", "bay": 3.7, "width": 1.8, "height": 1.2, "sill": 1.0, "frameColor": "#b9bab6", "glassTint": "#5a6164" },
+      "note": "Long side toward the lawn and the Recreation Center: same brick and windows, seen in part."
+    },
+    {
+      "bearingDeg": 103,
+      "windows": { "type": "punched", "bay": 3.7, "width": 1.8, "height": 1.2, "sill": 1.0, "frameColor": "#b9bab6", "glassTint": "#5a6164" },
+      "note": "Ends toward 8th Street. Not seen square-on. The resident entrance is at the middle block beside the one-floor link."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 193, "along": 0.021, "width": 1, "kind": "single" }
+  ],
+  "features": [
+    "orange-red brick walls",
+    "thin cream roof slab sticking out 0.6 m all around",
+    "three-floor wings crossing at a middle block, set at an angle to the campus grid",
+    "one-floor links at the crossing"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Modern_Brick_Building_(2530369838).jpg (west end)",
+    "https://events.sjsu.edu/wsh (middle block and resident entrance)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(930607604437025,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H44M09S152.jpg (7th Street end)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (built 1960)",
+    "lidar CA_SantaClaraCounty_2020_A20 (8.9 m, links 3.6 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)"
+  ]
+}

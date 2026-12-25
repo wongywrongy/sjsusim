@@ -1,0 +1,14 @@
+{
+  "style": "shed",
+  "roofColor": "#8e9493",
+  "storeys": 1,
+  "features": [
+    "small flat-roofed hut in the Corporation Yard, 9 by 6 m, against the north wall of building B"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "lidar CA_SantaClaraCounty_2020_A20 (3.9 m)",
+    "USGS NAIP aerial, 2022-05-19 (roof)",
+    "no photo found"
+  ]
+}
