@@ -108,17 +108,17 @@ def frame_box():
     return x0, z0, x1, z1
 
 
-def main(argv):
+def run(src=ROOT / "data" / "cache" / "overture_buildings.geojson", derived=ROOT / "data" / "derived", raw=ROOT / "data" / "raw",
+        frame=None, terrain=None, argv=()):
+    """Campus without arguments. `frame`: box of the boundary, `terrain`: box of the area's own ground, both in world meters."""
     import osm
-    src = ROOT / "data" / "cache" / "overture_buildings.geojson"
-    derived = ROOT / "data" / "derived"
     m = json.loads((derived / "dsm_height.json").read_text(encoding="utf-8"))
-    terrain = (m["minX"], m["minZ"], m["minX"] + (m["width"] - 1) * m["cell"], m["minZ"] + (m["depth"] - 1) * m["cell"])
+    terrain = terrain or (m["minX"], m["minZ"], m["minX"] + (m["width"] - 1) * m["cell"], m["minZ"] + (m["depth"] - 1) * m["cell"])
     seen = json.loads((HERE / "seen.json").read_text(encoding="utf-8"))["overture"]
     features = json.loads(src.read_text(encoding="utf-8"))["features"]
     release = json.loads(Path(str(src) + ".state").read_text(encoding="utf-8"))["last_release"]
-    out, log = build(features, osm.load_buildings()[0], frame_box(), terrain, Lidar(derived), seen)
-    write(ROOT / "data" / "raw" / "city_overture.json", out, release)
+    out, log = build(features, osm.load_buildings()[0], frame or frame_box(), terrain, Lidar(derived), seen)
+    write(raw / "city_overture.json", out, release)
     count = {}
     for r in log:
         count[r[4].split(",")[0]] = count.get(r[4].split(",")[0], 0) + 1
@@ -128,4 +128,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    run(argv=sys.argv[1:])

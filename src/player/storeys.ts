@@ -13,7 +13,7 @@
  *
  * Pure TypeScript, no three.js.
  */
-import { type Body, type CollisionWorld, type MoveResult, newMoveResult } from './collision';
+import { type Body, type CollisionWorld, type MoveResult, nearestSpot, newMoveResult } from './collision';
 import type { PlayerWorld } from './sim';
 import { PLAYER } from './state';
 
@@ -75,10 +75,15 @@ export function floorUnder(world: StoreyWorld, x: number, z: number, y: number, 
   return world.floors?.floorAt(x, z, y + stepUp) ?? world.groundAt(x, z);
 }
 
+/** Going up by less than this is walking along a stair, not climbing it: the rounding of a slope's own arithmetic. */
+const LEVEL = 1e-6;
+
 /**
  * Slide a body along the walls that cross it. `body.y` is the floor it stands on, not its feet: a jump never opens a
- * gap. One rule for changing height on the way (steps, stairs, ramps): the end must also be free at its own floor and
- * be a step this body can climb, or it stays where it was. So "free where you stand" holds at every height.
+ * gap. One rule for changing height on the way (steps, stairs, ramps): the end must also be free at its own floor, and
+ * going UP it must be a step this body can climb, or it stays where it was. So "free where you stand" holds at every
+ * height. Down and along are never a matter of step height: a body that got onto seats too tall for it (a jump lifts it
+ * the last step onto any floor) walks off them again instead of standing there for good.
  */
 export function moveOnStorey(world: StoreyWorld, x: number, z: number, dx: number, dz: number, radius: number, body: Body, feet: number, out: MoveResult): MoveResult {
   const level = body.y;
@@ -86,7 +91,7 @@ export function moveOnStorey(world: StoreyWorld, x: number, z: number, dx: numbe
   const next = floorUnder(world, out.x, out.z, feet, body.stepUp);
   if (next !== level) {
     body.y = next;
-    if (!world.collision.isFree(out.x, out.z, radius, body) || (world.floors?.riserAt(out.x, out.z, feet + body.stepUp) ?? 0) > body.stepUp) {
+    if (!world.collision.isFree(out.x, out.z, radius, body) || (next > level + LEVEL && (world.floors?.riserAt(out.x, out.z, feet + body.stepUp) ?? 0) > body.stepUp)) {
       out.x = x;
       out.z = z;
       out.hit = out.blocked = true;
@@ -138,8 +143,9 @@ class PlayerView implements PlayerWorld {
     return free;
   }
 
+  /** The nearest spot where the player could stand, each spot judged at the floor the player would have there. */
   nearestFree(x: number, z: number, radius: number, maxSearch = 300): { x: number; z: number } | null {
-    return this.world.collision.nearestFree(x, z, radius, maxSearch, this.body);
+    return nearestSpot(x, z, maxSearch, (px, pz) => this.isFree(px, pz, radius));
   }
 
   distanceToWalls(x: number, z: number, maxDist: number): number {

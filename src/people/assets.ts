@@ -1,0 +1,109 @@
+/** Loads bodies (public/models/people/<id>.glb) and motions, and turns them into what the shader wants. */
+import {
+  type BufferAttribute, BufferGeometry, type CompressedTexture, CompressedArrayTexture, DataArrayTexture, Float32BufferAttribute, Int8BufferAttribute,
+  LinearFilter, LinearMipmapLinearFilter, type Mesh, type MeshStandardMaterial, RGBAFormat, type Texture, Uint16BufferAttribute, Uint32BufferAttribute, Uint8BufferAttribute,
+} from 'three';
+import type { AppContext } from '../app/context';
+import { type ClipFile, Motions } from './motion';
+import { type JointFile, Rig } from './rig';
+
+export interface PersonModel {
+  id: string;
+  /** Finest first. */
+  lods: BufferGeometry[];
+  rig: Rig;
+  color: Texture;
+  relief: Texture;
+  bones: { head: number; neck: number };
+}
+
+/** Own arrays, tightly packed and all alike, so that every body fits in the same batch. */
+function plain(src: BufferGeometry, unit: number): BufferGeometry {
+  const g = new BufferGeometry();
+  const get = (n: string) => src.getAttribute(n) as BufferAttribute;
+  const n = get('position').count;
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bones = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), part = new Uint8Array(n * 4);
+  const [p, q, u, b, w, k] = [get('position'), get('normal'), get('uv'), get('_bones'), get('_weights'), get('_part')];
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < 3; c++) {
+      pos[i * 3 + c] = p.getComponent(i, c) * unit;
+      nor[i * 4 + c] = Math.round(q.getComponent(i, c) * 127);
+    }
+    uv[i * 2] = Math.round(u.getX(i) * 65535);
+    uv[i * 2 + 1] = Math.round(u.getY(i) * 65535);
+    for (let c = 0; c < 4; c++) {
+      bones[i * 4 + c] = b.getComponent(i, c);
+      weights[i * 4 + c] = Math.round(w.getComponent(i, c) * 255);
+    }
+    part[i * 4] = k.getX(i);
+  }
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Int8BufferAttribute(nor, 4, true));
+  g.setAttribute('uv', new Uint16BufferAttribute(uv, 2, true));
+  g.setAttribute('_bones', new Uint8BufferAttribute(bones, 4));
+  g.setAttribute('_weights', new Uint8BufferAttribute(weights, 4, true));
+  g.setAttribute('_part', new Uint8BufferAttribute(part, 4));
+  const index = src.index!;
+  const ix = new Uint32Array(index.count);
+  for (let i = 0; i < ix.length; i++) ix[i] = index.getX(i);
+  g.setIndex(new Uint32BufferAttribute(ix, 1));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  // Arms reach out and people sit: the resting body is not all there is.
+  g.boundingSphere!.radius = 1.35;
+  return g;
+}
+
+export async function loadPerson(ctx: AppContext, id: string): Promise<PersonModel> {
+  const path = `models/people/${id}.glb`;
+  const [bytes, { parseGLB }] = await Promise.all([ctx.assets.buffer(path), import('../app/gltf')]);
+  const scene = await parseGLB(bytes, ctx.renderer, '');
+  const data = scene.userData as { unit: number; joints: JointFile[] };
+  const lods: BufferGeometry[] = [];
+  let material: MeshStandardMaterial | null = null;
+  scene.traverse((o) => {
+    const m = o as Mesh;
+    const k = /^lod(\d)$/.exec(o.name)?.[1];
+    if (!m.isMesh || k === undefined) return;
+    lods[Number(k)] = plain(m.geometry, data.unit);
+    m.geometry.dispose();
+    material = m.material as MeshStandardMaterial;
+  });
+  const at = (n: string) => data.joints.findIndex((j) => j.name === n);
+  return { id, lods, rig: new Rig(data.joints), color: material!.map!, relief: material!.normalMap!, bones: { head: at('head'), neck: at('neck_01') } };
+}
+
+/** The same picture of several bodies as the layers of one texture. `skip` leaves out the largest sizes. */
+export function stack(pictures: Texture[], skip: number, anisotropy: number): Texture {
+  const first = pictures[0]! as CompressedTexture;
+  const levels = (t: Texture) => (t as CompressedTexture).mipmaps as unknown as { data: Uint8Array; width: number; height: number }[];
+  const count = levels(first).length;
+  const from = Math.min(skip, count - 1);
+  const mips = levels(first).slice(from).map((m, k) => {
+    const data = new Uint8Array(m.data.byteLength * pictures.length);
+    pictures.forEach((t, i) => {
+      const s = levels(t)[from + k]!.data;
+      data.set(new Uint8Array(s.buffer, s.byteOffset, s.byteLength), i * m.data.byteLength);
+    });
+    return { data, width: m.width, height: m.height };
+  });
+  const { width, height } = mips[0]!;
+  let out: Texture;
+  if ((first.format as number) === RGBAFormat) {
+    // No compressed format on this device: plain pixels, and the card makes the smaller sizes.
+    out = new DataArrayTexture(mips[0]!.data, width, height, pictures.length);
+    out.generateMipmaps = true;
+  } else out = new CompressedArrayTexture(mips as never, width, height, pictures.length, first.format as never, first.type);
+  out.colorSpace = first.colorSpace;
+  out.minFilter = LinearMipmapLinearFilter;
+  out.magFilter = LinearFilter;
+  out.anisotropy = anisotropy;
+  out.needsUpdate = true;
+  for (const t of pictures) t.dispose();
+  return out;
+}
+
+export async function loadMotions(ctx: AppContext): Promise<Motions> {
+  const [file, bytes] = await Promise.all([ctx.assets.json<ClipFile>('data/people/clips.json'), ctx.assets.buffer('data/people/clips.bin')]);
+  return new Motions(file, bytes);
+}

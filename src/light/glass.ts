@@ -48,7 +48,8 @@ vec3 lcSurroundings( vec3 p, vec3 r, vec3 sun, vec3 shade ) {
 		vec3 q = p + r * t;
 		h = textureLod( lcHigh, uv + per * t, clamp( log2( t * 0.03 / cell ), 0.0, 1.5 ) );
 		if ( q.y < h.b ) { what = 1; break; }
-		bool inside = h.r - h.b > 1.5 && q.y < h.r - 0.2;
+		// Measured where the step began: a rising ray may meet the wall and be over the roof by its end.
+		bool inside = h.r - h.b > 1.5 && min( q.y, p.y + r.y * before ) < h.r - 0.2;
 		if ( inside && out2 ) { what = 2; break; }
 		out2 = out2 || ! inside;
 		// Crowns end in tufts, not in a line.
@@ -58,27 +59,30 @@ vec3 lcSurroundings( vec3 p, vec3 r, vec3 sun, vec3 shade ) {
 		before = t;
 		t *= ${((steps > 20 ? 125 : 88) ** (1 / steps)).toFixed(3)};
 	}
+	if ( what > 1 ) {
+		// Where exactly the wall or the crown begins, so that corners and eaves are straight.
+		float a = before;
+		for ( int i = 0; i < 6; i ++ ) {
+			float c = 0.5 * ( a + t );
+			vec4 g = textureLod( lcHigh, uv + per * c, 0.0 );
+			bool hit = what == 2 ? g.r - g.b > 1.5 : g.g > 1.5 && p.y + r.y * c < g.b + g.g * 0.95;
+			if ( hit ) t = c; else a = c;
+		}
+		if ( what == 2 && p.y + r.y * t > h.r - 0.2 ) what = 0;
+	}
 	vec3 seen;
 	if ( what == 0 ) {
 		if ( out2 ) seen = lcSkyAt( r, 1.0 ); else seen = shade * 0.09;
 	} else if ( what == 1 ) {
 		float g = clamp( ( h.b - p.y ) / min( r.y, - 1e-4 ), before, t );
-		seen = textureLod( lcGround, uv + per * g, clamp( log2( g * 0.05 ), 0.0, 3.0 ) ).rgb * RECIPROCAL_PI;
+		seen = textureLod( lcGround, uv + per * g, clamp( log2( g * 0.09 ), 0.0, 4.0 ) ).rgb * RECIPROCAL_PI;
 	} else {
-		// Where exactly, so that corners and eaves are straight.
-		float a = before;
-		for ( int i = 0; i < 5; i ++ ) {
-			float c = 0.5 * ( a + t );
-			vec4 g = textureLod( lcHigh, uv + per * c, 0.0 );
-			float y = p.y + r.y * c;
-			bool hit = what == 2 ? g.r - g.b > 1.5 && y < g.r - 0.2 : g.g > 1.5 && y < g.b + g.g * 0.95;
-			if ( hit ) { t = c; h = g; } else a = c;
-		}
 		vec3 q = p + r * t;
 		vec2 d = r.xz / max( length( r.xz ), 1e-4 );
 		if ( what == 3 ) {
 			float lit = clamp( 0.45 - 0.75 * dot( d, lcU[ LC_U_SUN ].xz ), 0.04, 1.0 );
-			float leaf = lcNoise( vec2( dot( q.xz, vec2( d.y, - d.x ) ), q.y ) * 1.7 );
+			vec2 k = vec2( dot( q.xz, vec2( 0.8, 0.6 ) ), q.y + 0.4 * dot( q.xz, vec2( - 0.6, 0.8 ) ) );
+			float leaf = 0.6 * lcNoise( k * 1.1 ) + 0.4 * lcNoise( k * 3.1 );
 			seen = vec3( 0.06, 0.082, 0.03 ) * RECIPROCAL_PI * ( sun * lit * leaf * 1.3 + shade * ( 0.35 + 0.7 * leaf ) );
 		} else {
 			// A facade: the light that comes back from walls over there, with rows of dark windows in it.

@@ -204,6 +204,15 @@ describe('loading by distance', () => {
     st.failed();
     expect(st.phase).toBe('far');
   });
+
+  it('stays for somebody on an upper floor that reaches past the outline', () => {
+    const st = new Stream([[0, 0]], [[0, 0], [70, 0], [70, 20], [0, 20]]);
+    st.update(0, 0);
+    st.loaded();
+    expect(st.update(78, 10, true)).toBeNull();
+    expect(st.phase).toBe('ready');
+    expect(st.update(78, 10)).toBe('unload');
+  });
 });
 
 describe('checking files', () => {

@@ -34,9 +34,12 @@ export class Stream {
     return best;
   }
 
-  /** Call as often as you like. Returns what to do now; the caller reports back with loaded() or failed(). */
-  update(x: number, z: number): StreamEvent {
-    const d = this.distance(x, z);
+  /**
+   * Call as often as you like. Returns what to do now; the caller reports back with loaded() or failed().
+   * `inside`: known to be in the building. Upper floors can reach past the outline, which is the one on the ground.
+   */
+  update(x: number, z: number, inside = false): StreamEvent {
+    const d = inside ? 0 : this.distance(x, z);
     if (this.phase === 'far' && d <= this.near) {
       this.phase = 'loading';
       return 'load';

@@ -55,6 +55,7 @@ export interface InteriorSystem extends GameSystem {
 }
 
 const ME = 'player view';
+
 const OPEN_AT = 3.2;
 const OPEN_TIME = 0.65;
 
@@ -119,7 +120,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     step(dt) {
       const p = app.player.position;
       for (const b of buildings) {
-        const event = b.held ? null : b.stream.update(p.x, p.z);
+        const event = b.held ? null : b.stream.update(p.x, p.z, b.space !== null && b.space.holds(p.x, p.y, p.z));
         if (event === 'load') void app.track(load(b));
         else if (event === 'unload') unload(b);
         if (!b.space) continue;

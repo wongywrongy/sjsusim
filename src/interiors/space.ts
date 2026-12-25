@@ -160,6 +160,16 @@ export class Space {
     return null;
   }
 
+  /**
+   * Is a body with its feet here in the building? In a room, or on one of its floors where the rooms leave a gap (a
+   * doorway). Upper floors can reach past the outline on the ground; whoever walks below them is not inside.
+   */
+  holds(x: number, y: number, z: number): boolean {
+    if (this.roomAt(x, y + 0.9, z)) return true;
+    const floor = this.floors.floorAt(x, z, y + 0.4); // the lowest floor when all are higher
+    return floor !== null && floor <= y + 0.4 && y - floor < 2.5;
+  }
+
   /** Every place for a person: the ones the furniture brings along and the ones written in the file. */
   spots(kind?: SpotKind): Spot[] {
     this.spotList ??= this.makeSpots();

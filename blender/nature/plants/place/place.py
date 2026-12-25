@@ -4,7 +4,8 @@
     ... place.py --map                                                 also .tmp/plants/map_plants_*.png to look at
 
 Reads public/data (buildings, doors, walkways, trees), the ground the game draws (surfaces.ts), low_growth.png (lidar,
-see evidence.py) and hedges.json. In this order: hedges that are known; along every campus wall a row of taller plants
+see evidence.py) and hedges.json, which holds what was traced by hand: hedges, seat walls, rows and beds. In this
+order: the traced ones; along every campus wall a row of taller plants
 with a lower one in front; plants wherever the lidar saw low growth; loose groups in the big bark beds; ivy on a few
 walls. Nothing stands on a walkway, in front of a door, at a lamp or a bench, on stairs or terraces: checked at the end,
 and the script fails if one does. Same input, same bytes.
@@ -32,9 +33,11 @@ from treegen.core import rng, value_noise  # noqa: E402
 
 X0, Z0, X1, Z1, C = -240, -520, 600, 440, 0.25
 W, H = int((X1 - X0) / C), int((Z1 - Z0) / C)
-KINDS = ["privet", "blossom", "laurel", "rose", "hedge", "agapanthus", "grass", "paradise", "cover", "ivy", "climber"]
+KINDS = ["privet", "blossom", "laurel", "rose", "hedge", "agapanthus", "grass", "paradise", "ball", "box", "fan", "cover", "ivy", "carpet", "climber"]
+LOW = ("cover", "ivy", "carpet")
 #        radius per meter of height, and the size range: height low, high
-SHAPE = {"privet": (0.62, 0.45, 1.5), "blossom": (0.62, 0.45, 1.3), "laurel": (0.50, 0.9, 2.2), "rose": (0.46, 0.7, 1.4), "agapanthus": (0.62, 0.45, 0.8), "grass": (0.72, 0.4, 0.8), "paradise": (0.52, 0.9, 1.5)}
+SHAPE = {"privet": (0.62, 0.45, 1.5), "blossom": (0.62, 0.45, 1.3), "laurel": (0.50, 0.9, 2.2), "rose": (0.46, 0.7, 1.4), "agapanthus": (0.74, 0.45, 0.8), "grass": (0.80, 0.4, 0.8), "paradise": (0.52, 0.9, 1.5),
+         "ball": (0.56, 0.55, 1.2), "box": (0.60, 0.55, 1.05), "fan": (0.68, 0.9, 2.1)}
 LAWN, PAVED, BED, HARD = {1}, {2, 3, 4}, {0, 12, 13, 17}, {5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 255}
 
 TOWER, BENTEL, CLARK, KING, UNION = "w25774628", "w25774647", "w411542659", "w25774796", "w25774831"
@@ -42,15 +45,15 @@ VILLAGE = {"w25774740", "w25774741", "w25774742", "w594034896"}
 GARAGES = {"w25774762", "w25774765", "r13509190"}
 # What grows along the walls of a building: tall row, low row, how often a stretch is a clipped hedge, how much is planted
 PALETTE = {
-    TOWER: (["blossom", "laurel", "blossom", "paradise"], ["agapanthus", "blossom", "cover"], 0.0, 0.92),
-    BENTEL: (["privet", "laurel", "blossom"], ["agapanthus", "cover"], 0.45, 0.9),
-    CLARK: (["privet", "laurel"], ["cover", "agapanthus"], 0.55, 0.9),
-    KING: (["grass", "privet"], ["grass", "cover"], 0.15, 0.7),
-    UNION: (["grass", "agapanthus", "privet"], ["grass", "agapanthus"], 0.1, 0.75),
-    **{v: (["privet", "laurel", "paradise", "rose"], ["agapanthus", "cover", "grass"], 0.4, 0.85) for v in VILLAGE},
-    **{g: (["privet", "laurel"], ["cover", "ivy"], 0.3, 0.7) for g in GARAGES},
+    TOWER: (["blossom", "laurel", "ball", "blossom", "paradise", "fan"], ["agapanthus", "carpet", "blossom", "cover"], 0.0, 0.95),
+    BENTEL: (["privet", "box", "laurel", "blossom"], ["agapanthus", "carpet", "cover"], 0.45, 0.95),
+    CLARK: (["privet", "box", "laurel", "ball"], ["cover", "agapanthus", "carpet"], 0.5, 0.95),
+    KING: (["grass", "ball", "privet"], ["grass", "cover"], 0.15, 0.8),
+    UNION: (["grass", "agapanthus", "box"], ["grass", "carpet", "agapanthus"], 0.1, 0.85),
+    **{v: (["privet", "laurel", "paradise", "ball", "rose"], ["agapanthus", "cover", "carpet", "grass"], 0.35, 0.9) for v in VILLAGE},
+    **{g: (["privet", "laurel", "box"], ["cover", "ivy"], 0.3, 0.8) for g in GARAGES},
 }
-OTHERS = [(["privet", "laurel", "rose"], ["cover", "agapanthus"], 0.3, 0.8), (["blossom", "privet"], ["agapanthus", "grass"], 0.2, 0.8), (["laurel", "paradise", "privet"], ["cover", "ivy"], 0.25, 0.75), (["grass", "rose", "privet"], ["grass", "cover"], 0.15, 0.75)]
+OTHERS = [(["privet", "ball", "laurel", "rose"], ["cover", "agapanthus", "carpet"], 0.3, 0.88), (["blossom", "box", "fan", "privet"], ["agapanthus", "carpet", "grass"], 0.2, 0.88), (["laurel", "paradise", "ball", "privet"], ["cover", "ivy", "carpet"], 0.25, 0.85), (["grass", "rose", "box", "privet"], ["grass", "cover", "agapanthus"], 0.15, 0.85)]
 
 
 def load(name):
@@ -169,9 +172,14 @@ class Garden:
     """The plants so far. Knows who stands too close."""
 
     def __init__(self, site):
-        self.s, self.items, self.cells = site, [], {}
+        self.s, self.items, self.cells, self.walls = site, [], {}, []
 
-    def crowded(self, x, z, r, near=0.78):
+    def block(self, geoms):
+        """Nothing may grow here from now on."""
+        self.s.ok &= ~shape_mask(geoms)
+        self.s.free = nd.distance_transform_edt(self.s.ok) * C
+
+    def crowded(self, x, z, r, near=0.70):
         for i in range(int(x // 2) - 1, int(x // 2) + 2):
             for j in range(int(z // 2) - 1, int(z // 2) + 2):
                 for a, b, q in self.cells.get((i, j), ()):
@@ -179,7 +187,7 @@ class Garden:
                         return True
         return False
 
-    def add(self, kind, x, z, h, w, turn=0.0, y=0.0, near=0.78, room=0.72, check=True):
+    def add(self, kind, x, z, h, w, turn=0.0, y=0.0, near=0.70, room=0.72, check=True):
         s = self.s
         if not s.inside(x, z):
             return False
@@ -191,11 +199,11 @@ class Garden:
         self.cells.setdefault((int(x // 2), int(z // 2)), []).append((x, z, r))
         return True
 
-    def bush(self, kind, x, z, h, r, near=0.78, room=0.72):
+    def bush(self, kind, x, z, h, r, near=0.70, room=0.72):
         """One plant of a kind, its size inside what the kind can have."""
-        if kind in ("cover", "ivy"):
+        if kind in LOW:
             w = r.uniform(1.0, 1.5)
-            return self.add(kind, x, z, r.uniform(0.18, 0.30), w, near=0.62, room=0.45)
+            return self.add(kind, x, z, r.uniform(0.18, 0.30), w, near=0.56, room=0.45)
         k, lo, hi = SHAPE[kind]
         h = float(np.clip(h * r.uniform(0.86, 1.14), lo, hi))
         return self.add(kind, x, z, h, 2 * k * h * r.uniform(0.92, 1.12), near=near, room=room)
@@ -240,15 +248,78 @@ def pick(kinds, x, z, seed, size=9.0, other=0):
     return kinds[min(len(kinds) - 1, int(spread(x, z, size, seed, other) * len(kinds)))]
 
 
-def known_hedges(g):
-    n = 0
-    for h in json.loads((HERE / "hedges.json").read_text(encoding="utf-8"))["hedges"]:
-        n += g.hedge(h["line"], h["height"])
+def traced():
+    """hedges.json with every place in game meters."""
+    doc = json.loads((HERE / "hedges.json").read_text(encoding="utf-8"))
+    for key in ("hedges", "walls", "rows", "masses"):
+        for one in doc[key]:
+            f = doc["frames"].get(one.get("frame"))
+            if f:
+                a = np.radians(f["bearing"])
+                u = np.array([np.sin(a), -np.cos(a)])
+                v = np.array([-u[1], u[0]])
+                for k in ("line", "ring"):
+                    if k in one:
+                        one[k] = [tuple(np.array(f["origin"]) + u * s + v * q) for s, q in one[k]]
+    return doc
+
+
+def seat_walls(g, walls):
+    """Low concrete walls beside the walkways, cut where a way or a door goes through. Returns [{line, steps}]."""
+    open_ = unary_union([ln.buffer(min(w, 3) / 2 + 0.25, cap_style="flat") for ln, w in g.s.walks] + g.s.doors)
+    out, feet = [], []
+    for w in walls:
+        wide = sum(a for a, _ in w["steps"])
+        a, b = np.array(w["line"][0]), np.array(w["line"][-1])
+        d = (b - a) / np.hypot(*(b - a))
+        n = np.array([-d[1], d[0]])
+        middle = LineString([a + n * wide / 2, b + n * wide / 2]).difference(open_.buffer(wide / 2, join_style="mitre"))
+        for part in getattr(middle, "geoms", [middle]):
+            if part.length < 1.2:
+                continue
+            p, q = (np.array(c) - n * wide / 2 for c in part.coords)
+            out.append({"line": [[round(float(c), 2) for c in e] for e in (p, q)], "steps": w["steps"]})
+            feet.append(Polygon([p, q, q + n * wide, p + n * wide]))
+    g.block([f.buffer(0.12) for f in feet])
+    g.walls = out
+    return sum(LineString(w["line"]).length for w in out)
+
+
+def by_hand(g):
+    doc = traced()
+    wall = seat_walls(g, doc["walls"])
+    n = sum(g.hedge(h["line"], h["height"], h.get("width", 0.85)) for h in doc["hedges"])
     for a in load("areas.json"):
         if a["kind"] == "hedge":
-            line = a["polygon"]["outer"]
-            n += g.hedge(line, 1.0)
-    return n
+            n += g.hedge(a["polygon"]["outer"], 1.0)
+    for row in doc["rows"]:
+        r, ln = rng("plants row", row["name"]), LineString(row["line"])
+        k = max(1, round(ln.length / row["every"]))
+        for i in range(k + 1):
+            p = ln.interpolate(i / k, normalized=True)
+            g.bush(row["kinds"][i % len(row["kinds"])], p.x + r.normal(0, 0.05), p.y + r.normal(0, 0.05), row["height"], r, near=0.62)
+    for m in doc["masses"]:
+        mass(g, m)
+    print(f"[plants] by hand: {n} m of hedge, {wall:.0f} m of seat wall, {len(g.items)} plants")
+
+
+def mass(g, m):
+    """A dense bed: tall shrubs in the middle, low flowering ones at the rim."""
+    poly = Polygon(m["ring"]) if "ring" in m else Polygon([(m["oval"][0] + m["oval"][2] * np.cos(a), m["oval"][1] + m["oval"][3] * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 40)[:-1]])
+    seed = int(rng("plants mass", m["name"]).integers(1 << 16))
+    mask = shape_mask([poly]) & g.s.ok
+    inner = nd.distance_transform_edt(mask) * C
+
+    def tall(x, z, a, b, r):
+        if not m["tall"] or inner[a, b] < m["rim"]:
+            return None
+        return pick(m["tall"], x, z, 111, 3.2, seed % 97), m["height"] * r.uniform(0.70, 1.12) * float(np.interp(inner[a, b], [m["rim"], m["rim"] + 2], [0.8, 1.05]))
+
+    def low(x, z, a, b, r):
+        return pick(m["low"], x, z, 112, 2.6, seed % 89), m["height"] if not m["tall"] else 0.6
+
+    fill(g, mask, 0.5, f"mass {m['name']}", tall)
+    fill(g, mask, 0.5, f"mass low {m['name']}", low)
 
 
 def wall_rows(g):
@@ -313,8 +384,8 @@ def front(g, a, d, n, t0, t1, low, r, off):
         p = a + d * t + n * (off + r.uniform(-0.12, 0.16))
         kind = pick(low, *p, 61, 6.0)
         if g.s.inside(*p):
-            g.bush(kind, *p, 0.5 + 0.12 * r.random(), r, near=0.72)
-        t += (0.95 if kind in ("cover", "ivy") else 0.62) * r.uniform(0.85, 1.15)
+            g.bush(kind, *p, 0.5 + 0.12 * r.random(), r, near=0.62)
+        t += (0.85 if kind in LOW else 0.60) * r.uniform(0.85, 1.15)
 
 
 def fill(g, mask, step, seed, choose):
@@ -346,10 +417,10 @@ def grown(g):
         h = float(s.height[a, b])
         u = spread(x, z, 6.0, 71)
         if h < 0.45:
-            return (["cover", "agapanthus", "grass", "cover"][int(u * 4)], 0.45)
+            return (["cover", "agapanthus", "carpet", "grass", "cover"][int(u * 5)], 0.45)
         if h < 0.85:
-            return (["blossom", "agapanthus", "privet", "rose"][int(u * 4)], h)
-        return (["laurel", "privet", "blossom", "laurel"][int(u * 4)], min(h, 1.9))
+            return (["blossom", "box", "agapanthus", "ball", "rose"][int(u * 5)], h)
+        return (["laurel", "privet", "blossom", "fan", "laurel"][int(u * 5)], min(h, 1.9))
 
     fill(g, s.seen, 0.5, "seen", choose)
 
@@ -362,13 +433,13 @@ def bark_beds(g):
     def choose(x, z, a, b, r):
         d = s.wall[a, b]
         group = spread(x, z, 7.5, 81) + (0.16 if d < 4 else 0)
-        if group < 0.50:
+        if group < 0.36:
             return None
         u = spread(x, z, 11.0, 82)
-        if group > 0.70 and r.random() < 0.55:
-            kind = ["privet", "laurel", "blossom", "grass", "agapanthus", "rose"][int(u * 6)]
-            return (kind, {"grass": 0.6, "agapanthus": 0.55}.get(kind, 0.7 + 0.5 * r.random()))
-        return (["cover", "ivy", "cover", "grass"][int(u * 4)], 0.45) if r.random() < 0.8 else None
+        if group > 0.58 and r.random() < 0.65:
+            kind = ["privet", "laurel", "box", "blossom", "grass", "ball", "agapanthus", "fan", "rose"][int(u * 9)]
+            return (kind, {"grass": 0.65, "agapanthus": 0.6, "fan": 1.0 + 0.8 * r.random()}.get(kind, 0.75 + 0.6 * r.random()))
+        return (["cover", "ivy", "carpet", "cover", "agapanthus"][int(u * 5)], 0.45) if r.random() < 0.85 else None
 
     fill(g, bed, 0.75, "beds", choose)
     # The outer half meter of a bed: low plants that hang over its edge, so that no edge stays straight
@@ -377,7 +448,7 @@ def bark_beds(g):
 
     def low(x, z, a, b, r):
         u = spread(x, z, 5.0, 91)
-        return (["cover", "ivy", "agapanthus"][int(u * 3)], 0.45) if spread(x, z, 4.0, 92) > 0.38 else None
+        return (["cover", "carpet", "ivy", "agapanthus"][int(u * 4)], 0.45) if spread(x, z, 4.0, 92) > 0.30 else None
 
     fill(g, rim, 0.75, "rim", low)
 
@@ -457,7 +528,7 @@ def solids(g):
             a = np.radians(turn)
             v = np.array([np.cos(a), -np.sin(a)]) * (w / 2 + 0.02)
             parts.append((LineString([(x - v[0], z - v[1]), (x + v[0], z + v[1])]).buffer(y / 2 - 0.08, cap_style="flat"), h))
-        elif kind in ("privet", "blossom", "laurel", "paradise") and h >= 0.95:  # lower or thinner ones are waded through
+        elif kind in ("privet", "blossom", "laurel", "paradise", "ball", "box", "fan") and h >= (0.75 if kind in ("ball", "box") else 0.95):  # lower or thinner ones are waded through
             parts.append((Point(x, z).buffer(w / 2 * 0.68, quad_segs=2), h))
     walks = [ln.buffer(min(w, 8) / 2 + 0.2, cap_style="flat") for ln, w in g.s.walks]
     merged = unary_union([p for p, _ in parts]).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre").difference(unary_union(walks + g.s.doors))
@@ -481,6 +552,14 @@ def solids(g):
                 continue
             h = max(parts[k][1] for k in tree.query(q) if parts[k][0].intersects(q))
             out.append({"id": "", "ring": [[round(x, 2), round(z, 2)] for x, z in list(q.exterior.coords)[:-1]], "height": round(float(h), 2)})
+    for wl in g.walls:
+        (x0, z0), (x1, z1) = wl["line"]
+        L = np.hypot(x1 - x0, z1 - z0)
+        n, at = np.array([-(z1 - z0), x1 - x0]) / L, 0.0
+        for wide, high in wl["steps"]:
+            a, b = n * at, n * (at + wide)
+            out.append({"id": "", "ring": [[round(float(x), 2), round(float(z), 2)] for x, z in ((x0 + a[0], z0 + a[1]), (x1 + a[0], z1 + a[1]), (x1 + b[0], z1 + b[1]), (x0 + b[0], z0 + b[1]))], "height": high})
+            at += wide
     out.sort(key=lambda o: (o["ring"][0], len(o["ring"])))
     for i, o in enumerate(out):
         o["id"] = f"plant:{i}"
@@ -527,13 +606,13 @@ def write(g, cover, solid):
             out.append(f"{'abcdefghij'[vals[i]]}{j - i if j - i > 1 else ''}")
             i = j
         lines.append("".join(out))
-    head = "Written by blender/nature/plants/place/place.py. Do not edit. x, z: steps in cm; h, w, y: 2 cm; turn: degrees. mulch: rows of half-meter corners from (minX, minZ), a..j = 0..9 followed by how many."
-    doc = {"about": head, "version": 1, "plants": plants, "mulch": {"cell": 0.5, "minX": X0, "minZ": Z0, "rows": lines}}
+    head = "Written by blender/nature/plants/place/place.py. Do not edit. x, z: steps in cm; h, w, y: 2 cm; turn: degrees. mulch: rows of half-meter corners from (minX, minZ), a..j = 0..9 followed by how many. walls: from, to; steps [width, height], first one along the line, the others to the right of it."
+    doc = {"about": head, "version": 1, "plants": plants, "mulch": {"cell": 0.5, "minX": X0, "minZ": Z0, "rows": lines}, "walls": g.walls}
     (DATA / "plants.json").write_text(json.dumps(doc, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     (DATA / "plants_solid.json").write_text(json.dumps(solid, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
-COLORS = {"privet": (30, 90, 30), "blossom": (255, 255, 255), "laurel": (20, 130, 60), "rose": (255, 120, 170), "hedge": (0, 60, 0), "agapanthus": (110, 110, 255), "grass": (220, 210, 90), "paradise": (255, 140, 0), "cover": (110, 170, 80), "ivy": (70, 120, 60), "climber": (0, 255, 160)}
+COLORS = {"privet": (30, 90, 30), "blossom": (255, 255, 255), "laurel": (20, 130, 60), "rose": (255, 120, 170), "hedge": (0, 60, 0), "agapanthus": (110, 110, 255), "grass": (220, 210, 90), "paradise": (255, 140, 0), "cover": (110, 170, 80), "ivy": (70, 120, 60), "climber": (0, 255, 160), "ball": (0, 150, 90), "box": (255, 90, 160), "fan": (0, 230, 230), "carpet": (230, 60, 60)}
 
 
 def picture(g, solid, cover, name, x0, z0, x1, z1, m=0.09):
@@ -566,7 +645,7 @@ def picture(g, solid, cover, name, x0, z0, x1, z1, m=0.09):
 def main():
     s = Site()
     g = Garden(s)
-    print("[plants] known hedges", known_hedges(g), "m")
+    by_hand(g)
     climbers(g)
     wall_rows(g)
     print("[plants] along walls", len(g.items))
@@ -592,6 +671,7 @@ def main():
     print("[plants] most plants around a walkway point within 8, 25, 60 m:", n.max(0).tolist(), "at", eyes[w].round(0).tolist())
     if "--map" in sys.argv:
         picture(g, solid, cover, "tower", -60, -80, 100, 60)
+        picture(g, solid, cover, "paseo", 90, -120, 250, 80)
         picture(g, solid, cover, "union", 120, -240, 280, -60)
         picture(g, solid, cover, "king", -240, -90, -60, 60)
         picture(g, solid, cover, "village", 380, -60, 560, 120)

@@ -270,26 +270,7 @@ export class CollisionWorld {
 
   /** The nearest free spot to a point, for spawns and teleports. Null if none within `maxSearch` meters. */
   nearestFree(x: number, z: number, radius: number, maxSearch = 300, body?: Body): { x: number; z: number } | null {
-    if (this.isFree(x, z, radius, body)) return { x, z };
-    for (let r = 0.25; r <= maxSearch; r = r * 1.25 + 0.1) {
-      const n = Math.max(12, Math.min(96, Math.ceil((2 * Math.PI * r) / 0.75)));
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 2 * Math.PI;
-        const px = x + Math.sin(a) * r;
-        const pz = z - Math.cos(a) * r;
-        if (!this.isFree(px, pz, radius, body)) continue;
-        // Walk back toward the wanted point as far as it stays free.
-        let lo = 0;
-        let hi = 1;
-        for (let k = 0; k < 12; k++) {
-          const mid = (lo + hi) / 2;
-          if (this.isFree(x + (px - x) * mid, z + (pz - z) * mid, radius, body)) hi = mid;
-          else lo = mid;
-        }
-        return { x: x + (px - x) * hi, z: z + (pz - z) * hi };
-      }
-    }
-    return null;
+    return nearestSpot(x, z, maxSearch, (px, pz) => this.isFree(px, pz, radius, body));
   }
 
   // ---------- internals ----------
@@ -376,6 +357,33 @@ export class CollisionWorld {
     const [cx, cz] = this.closest(i, x, z);
     return (x - cx) * (x - cx) + (z - cz) * (z - cz);
   }
+}
+
+/**
+ * The nearest spot to (x, z) that passes `ok`: the point itself, else the first hit on widening rings around it, walked
+ * back toward the point as far as it still passes. Null if there is none within `maxSearch` meters. `ok` decides what
+ * "can stand here" means: free of walls, free at the floor the body would stand on there, inside the world.
+ */
+export function nearestSpot(x: number, z: number, maxSearch: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
+  if (ok(x, z)) return { x, z };
+  for (let r = 0.25; r <= maxSearch; r = r * 1.25 + 0.1) {
+    const n = Math.max(12, Math.min(96, Math.ceil((2 * Math.PI * r) / 0.75)));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const px = x + Math.sin(a) * r;
+      const pz = z - Math.cos(a) * r;
+      if (!ok(px, pz)) continue;
+      let lo = 0;
+      let hi = 1;
+      for (let k = 0; k < 12; k++) {
+        const mid = (lo + hi) / 2;
+        if (ok(x + (px - x) * mid, z + (pz - z) * mid)) hi = mid;
+        else lo = mid;
+      }
+      return { x: x + (px - x) * hi, z: z + (pz - z) * hi };
+    }
+  }
+  return null;
 }
 
 export function newMoveResult(): MoveResult {

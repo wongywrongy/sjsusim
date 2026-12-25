@@ -1,11 +1,62 @@
 {
-  "about": "Clipped hedges by hand: lines in game meters, read from the lidar picture and the 2026 aerial photo (looked at, nothing taken from it). place.py adds the four that OpenStreetMap has.",
+  "about": "Planting traced by hand from the lidar picture and the 2026 aerial photo (looked at, nothing taken from it). hedges: clipped, along a line. walls: low concrete seat walls; steps are [width, height] from the walkway inwards, to the right of the line. rows: plants at equal steps. masses: dense beds, tall in the middle, low at the rim. With frame paseo the numbers are [meters along 7th Street from (86, -172) on bearing 149, meters to the right of it]; otherwise game x, z. place.py adds the four hedges OpenStreetMap has.",
+  "frames": { "paseo": { "origin": [86, -172], "bearing": 149 } },
   "hedges": [
     { "name": "rose garden, west corner", "height": 0.85, "line": [[-4.2, -51.0], [1.2, -39.6], [12.0, -45.9]] },
     { "name": "rose garden, north and east", "height": 0.85, "line": [[5.0, -66.8], [13.2, -71.2], [22.6, -53.0]] },
     { "name": "engineering, east walk", "height": 0.9, "line": [[182.5, -223.0], [208.2, -188.4]] },
     { "name": "business center, corner bank", "height": 0.9, "line": [[411.8, -217.5], [431.6, -183.2], [421.4, -177.3]] },
     { "name": "business center, south", "height": 1.0, "line": [[381.6, -106.6], [404.6, -119.6]] },
-    { "name": "Paseo de San Carlos, MacQuarrie", "height": 0.9, "line": [[68.5, 193.2], [82.4, 185.6]] }
+    { "name": "Paseo de San Carlos, MacQuarrie", "height": 0.9, "line": [[68.5, 193.2], [82.4, 185.6]] },
+    { "name": "Central Classroom, north lawn", "frame": "paseo", "height": 1.05, "width": 1.15, "line": [[92.6, 26.8], [99.0, 26.8]] },
+    { "name": "Central Classroom, middle lawn", "frame": "paseo", "height": 1.05, "width": 1.15, "line": [[115.8, 26.9], [139.3, 26.9]] },
+    { "name": "Central Classroom, south lawn", "frame": "paseo", "height": 1.05, "width": 1.15, "line": [[148.2, 27.0], [180.6, 27.0]] },
+    { "name": "Student Union, north block, front", "frame": "paseo", "height": 0.8, "width": 1.3, "line": [[68.8, -4.6], [75.2, -4.6]] },
+    { "name": "Student Union, north block, back", "frame": "paseo", "height": 1.05, "width": 1.4, "line": [[68.8, -6.1], [75.2, -6.1]] },
+    { "name": "Clark Hall, curved hedge", "frame": "paseo", "height": 0.6, "width": 0.6, "line": [[62.4, 9.9], [62.4, 11.6], [63.1, 12.8], [64.4, 13.3], [65.7, 12.8], [66.3, 11.6], [66.3, 9.9]] },
+    { "name": "Clark Hall, second curved hedge", "frame": "paseo", "height": 0.6, "width": 0.6, "line": [[70.9, 10.2], [69.5, 10.3], [68.7, 11.4], [68.8, 12.8], [69.8, 13.6], [71.0, 13.6]] },
+    { "name": "Wellness Center, north bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[203.2, 24.2], [223.4, 24.2]] },
+    { "name": "Wellness Center, south bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[234.6, 24.0], [257.0, 24.0]] }
+  ],
+  "walls": [
+    { "name": "Central Classroom, north", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[90.3, 20.8], [99.3, 20.8]] },
+    { "name": "Central Classroom, middle", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[107.1, 20.8], [139.8, 20.8]] },
+    { "name": "Central Classroom, south", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[147.7, 20.8], [180.9, 20.8]] },
+    { "name": "Central Classroom, end 1", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[99.3, 21.8], [99.3, 25.9]] },
+    { "name": "Central Classroom, end 2", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[107.1, 25.9], [107.1, 21.8]] },
+    { "name": "Central Classroom, end 3", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[139.8, 21.8], [139.8, 25.9]] },
+    { "name": "Central Classroom, end 4", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[147.7, 25.9], [147.7, 21.8]] },
+    { "name": "Central Classroom, end 5", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[180.9, 21.8], [180.9, 25.9]] },
+    { "name": "Wellness Center, north", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[202.6, 19.5], [224.1, 19.5]] },
+    { "name": "Wellness Center, north end", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[224.1, 17.5], [224.1, 23.6]] },
+    { "name": "Wellness Center, south", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[234.2, 19.5], [264.0, 19.5]] },
+    { "name": "Wellness Center, south end 1", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[234.2, 22.4], [234.2, 17.5]] },
+    { "name": "Wellness Center, south end 2", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[264.0, 17.5], [264.0, 23.6]] }
+  ],
+  "rows": [
+    { "name": "Wellness Center, behind the north wall", "frame": "paseo", "kinds": ["ball", "ball", "box"], "height": 0.85, "every": 1.25, "line": [[203.4, 20.75], [223.4, 20.75]] },
+    { "name": "Wellness Center, behind the south wall", "frame": "paseo", "kinds": ["box", "ball", "ball"], "height": 0.85, "every": 1.25, "line": [[234.9, 20.75], [263.2, 20.75]] },
+    { "name": "Student Union, small clumps", "frame": "paseo", "kinds": ["grass"], "height": 0.65, "every": 1.5, "line": [[78.0, -4.6], [94.6, -4.6]] },
+    { "name": "Student Union, front clumps", "frame": "paseo", "kinds": ["agapanthus", "carpet"], "height": 0.6, "every": 1.1, "line": [[78.6, -2.9], [94.4, -2.9]] },
+    { "name": "Central Classroom, in front of the hedge", "frame": "paseo", "kinds": ["carpet"], "height": 0.3, "every": 1.0, "line": [[148.6, 25.9], [180.2, 25.9]] },
+    { "name": "Music Building, along the walk", "frame": "paseo", "kinds": ["ball", "carpet", "agapanthus", "box", "carpet"], "height": 0.8, "every": 1.15, "line": [[186.4, -1.9], [212.0, -1.9]] },
+    { "name": "Tower Hall drive, north island balls", "kinds": ["ball"], "height": 1.1, "every": 3.6, "line": [[-25.6, 7.8], [-23.4, 10.8]] },
+    { "name": "Tower Hall drive, south island balls", "kinds": ["ball"], "height": 1.05, "every": 1.7, "line": [[-25.0, 17.4], [-20.4, 17.9]] }
+  ],
+  "masses": [
+    { "name": "Wellness Center, north bed", "frame": "paseo", "tall": ["laurel", "privet", "blossom"], "low": ["agapanthus", "carpet"], "height": 1.3, "rim": 0.4, "ring": [[203.0, 20.4], [223.6, 20.4], [223.6, 24.0], [203.0, 24.0]] },
+    { "name": "Wellness Center, south bed", "frame": "paseo", "tall": ["blossom", "laurel", "privet"], "low": ["carpet", "agapanthus"], "height": 1.3, "rim": 0.4, "ring": [[234.8, 20.4], [257.0, 20.4], [257.0, 24.0], [234.8, 24.0]] },
+    { "name": "Wellness Center, under the north palms", "frame": "paseo", "tall": [], "low": ["agapanthus", "carpet", "grass"], "height": 0.5, "rim": 0.3, "ring": [[203.0, 17.6], [223.4, 17.6], [223.4, 19.3], [203.0, 19.3]] },
+    { "name": "Wellness Center, under the south palms", "frame": "paseo", "tall": [], "low": ["carpet", "agapanthus", "grass"], "height": 0.5, "rim": 0.3, "ring": [[234.8, 17.6], [263.6, 17.6], [263.6, 19.3], [234.8, 19.3]] },
+    { "name": "Music Building, garden on the paseo", "frame": "paseo", "tall": ["laurel", "fan", "blossom", "privet", "rose"], "low": ["carpet", "agapanthus", "cover"], "height": 1.5, "rim": 1.2, "ring": [[185.4, -10.2], [213.4, -13.0], [213.4, -1.1], [185.4, -1.1]] },
+    { "name": "Music Building, west of the steps", "frame": "paseo", "tall": ["blossom", "laurel", "box", "privet"], "low": ["agapanthus", "carpet", "cover"], "height": 1.35, "rim": 1.0, "ring": [[158.5, -10.4], [172.6, -10.4], [172.6, -1.2], [158.5, -1.2]] },
+    { "name": "Chavez arch, south grove", "frame": "paseo", "tall": ["privet", "fan", "laurel"], "low": ["cover", "carpet", "agapanthus"], "height": 1.2, "rim": 1.6, "ring": [[145.0, -9.0], [156.0, -9.0], [156.0, -1.2], [145.0, -1.2]] },
+    { "name": "Chavez arch, north grove", "frame": "paseo", "tall": ["fan", "laurel", "blossom"], "low": ["cover", "agapanthus", "carpet"], "height": 1.3, "rim": 1.4, "ring": [[114.0, -14.0], [126.6, -14.0], [126.6, -1.0], [114.0, -1.0]] },
+    { "name": "Student Union, long bed", "frame": "paseo", "tall": [], "low": ["cover", "carpet", "cover"], "height": 0.4, "rim": 0.3, "ring": [[77.0, -6.2], [95.4, -6.2], [95.4, -1.7], [77.0, -1.7]] },
+    { "name": "Clark Hall, golden bed", "frame": "paseo", "tall": [], "low": ["carpet"], "height": 0.4, "rim": 0.3, "ring": [[61.7, 9.6], [71.4, 9.6], [71.4, 15.2], [61.7, 15.2]] },
+    { "name": "Tower Hall drive, north island", "tall": ["blossom", "blossom", "laurel"], "low": ["carpet", "agapanthus"], "height": 1.5, "rim": 0.9, "oval": [-29.0, 9.3, 3.7, 3.8] },
+    { "name": "Tower Hall drive, south island", "tall": ["blossom", "laurel", "blossom", "privet"], "low": ["carpet", "agapanthus"], "height": 1.5, "rim": 0.9, "oval": [-21.6, 21.9, 4.8, 4.4] },
+    { "name": "Tower Hall, south-west corner", "tall": ["blossom", "laurel", "blossom", "fan"], "low": ["agapanthus", "carpet", "blossom"], "height": 1.4, "rim": 1.0, "ring": [[-16.6, 12.6], [-12.4, 15.0], [-8.6, 21.8], [-0.8, 23.3], [1.4, 25.0], [-9.0, 29.6], [-12.6, 23.0]] },
+    { "name": "Tower Hall, east side", "tall": ["laurel", "privet", "fan", "blossom"], "low": ["cover", "agapanthus", "ivy"], "height": 1.6, "rim": 1.2, "ring": [[27.0, -7.5], [33.5, -10.5], [40.5, -0.5], [31.0, 4.5]] }
   ]
 }

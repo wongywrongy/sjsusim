@@ -39,6 +39,7 @@ SETBACK = {"street_light": 0.6, "street_lamp": 0.6, "parking_meter": 0.45, "bike
 #: how far in the road or behind the curb a thing may be and still belong to that curb
 BELONGS = {"street_light": (-4.0, 4.0), "street_lamp": (-2.0, 0.6), "parking_meter": (-2.0, 2.0), "bike_rack": (-1.5, 0.9)}
 WALK_CLEAR = 1.2            # kept from the middle of a walkway
+ROADS = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living")
 DOOR_OUT = 6.0              # and from the first meters in front of a door
 LAMP_HEIGHT = 9.6           # median height of the lamp heads in the lidar
 ARMS = {"8 FT": 2.4, "6 FT": 1.8, "4 FT TO 6 FT": 1.5, "6 FT OR 8 FT": 2.1, "10 FT OR 12 FT": 3.4, "30 INCHES": 0.8, "OTHER": 2.4}
@@ -53,14 +54,16 @@ def bearing(dx, dz):
 class Curb:
     """The road outline the game draws, and which way is away from it."""
 
-    def __init__(self, area):
+    def __init__(self, area, paths):
         path = ROOT / "src" / "streets" / "carriageway.json"
-        self.road = None
         if area == "campus" and path.exists():
             d = json.loads(path.read_text(encoding="utf-8"))
             self.road = shapely.union_all([shapely.make_valid(Polygon(r["outer"], r.get("holes") or [])) for r in d["roads"]])
-            self.line = self.road.boundary
-            shapely.prepare(self.road)
+        else:                                   # no carriageway drawn yet: the mapped roads at their width
+            self.road = shapely.union_all([shapely.LineString(w["points"]).buffer(w["width"] / 2, cap_style="flat") for w in paths
+                                           if w["kind"].split("_")[0] in ROADS] or [shapely.Point(1e6, 1e6).buffer(1)])
+        self.line = self.road.boundary
+        shapely.prepare(self.road)
 
     def frame(self, xz):
         """Meters behind the curb (negative: in the road), direction away from the road, nearest point on the curb."""
@@ -122,21 +125,22 @@ def groups(items, reach):
 
 
 class Placer:
-    def __init__(self, area):
-        self.area, self.raw = area, raw_dir(area)
-        base = ROOT / "public" / "data" if area == "campus" else ROOT / "public" / "data" / "areas" / area
+    def __init__(self, area="campus", raw=None, base=None):
+        self.area, self.raw = area, raw or raw_dir(area)
+        base = base or (ROOT / "public" / "data" if area == "campus" else ROOT / "public" / "data" / "areas" / area)
         self.base = base
         read = lambda p: json.loads((base / p).read_text(encoding="utf-8"))  # noqa: E731
         t = read("terrain.json")
         self.box = (t["minX"], t["minZ"], t["minX"] + (t["width"] - 1) * t["cell"], t["minZ"] + (t["depth"] - 1) * t["cell"])
-        self.curb = Curb(area)
+        paths = read("paths.json")
+        self.curb = Curb(area, paths)
         self.buildings = shapely.union_all([shapely.make_valid(Polygon(f["outer"], f.get("holes") or []))
                                             for e in read("manifest.json")["buildings"] for f in e["footprint"]
                                             if e["collision"]["type"] != "none"])
         shapely.prepare(self.buildings)
         self.trunks = np.array([(q["x"], q["z"]) for q in read("trees.json")])
         # the mapped lines, not nav/walk.json: nav bends its lines around the things placed here
-        self.walks = shapely.MultiLineString([w["points"] for w in read("paths.json") if w["kind"] in ("footway", "path", "pedestrian", "cycleway")])
+        self.walks = shapely.MultiLineString([w["points"] for w in paths if w["kind"] in ("footway", "path", "pedestrian", "cycleway")])
         shapely.prepare(self.walks)
         # the way out of every door: its place does not depend on the things placed here either
         doors = self.base / "nav" / "doors.json"
@@ -289,7 +293,10 @@ class Placer:
         self.report["bike_docks"]["seenInThePhoto"] = len(self.seen.get("docks", []))
 
     def signals(self):
-        roads = json.loads((self.base / "nav" / "roads.json").read_text(encoding="utf-8"))["junctions"]
+        path = self.base / "nav" / "roads.json"
+        if not path.exists():
+            return                              # no nav here yet
+        roads = json.loads(path.read_text(encoding="utf-8"))["junctions"]
         have = [j for j in roads if j["control"] == "signal"]
         taken = set()
         kinds = {"Traffic Signal": "signal", "Traffic Signal (Ped Crossing)": "pedestrian", "RRFB": "beacon"}
@@ -372,10 +379,8 @@ class Placer:
         print("  areas  %s   %d KB" % (dict(collections.Counter(p["kind"] for p in self.lines)), out.stat().st_size // 1024))
 
 
-if __name__ == "__main__":
-    a = argparse.ArgumentParser()
-    a.add_argument("--area", default="campus")
-    p = Placer(a.parse_args().area)
+def run(area="campus", raw=None, base=None):
+    p = Placer(area, raw, base)
     p.lamps()
     p.meters()
     p.racks()
@@ -384,3 +389,9 @@ if __name__ == "__main__":
     p.line_layers()
     p.sidewalks()
     p.write()
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--area", default="campus")
+    run(a.parse_args().area)

@@ -24,14 +24,14 @@ from scipy.sparse.linalg import cg
 
 BLOCKED, BOUNCE = 0.21, 0.20           # src/light: walls without sun, ground, relative to sky light on open level ground
 ALBEDO = 0.35                          # for undoing computeMultiBounceOcclusion
-R_MIN = 0.12
+R_MIN = 0.16
 # Strength. 1 and 0 would be what a light meter reads, which hardly shows next to the sun; the look asks for more depth.
-SKY = 1.35                             # power on the share of the sky
-NEAR = 1.5                             # power on the share of the view that is free for the first two meters
+SKY = 1.25                             # power on the share of the sky
+NEAR = 1.25                            # power on the share of the view that is free for the first two meters
 
 
-def layers(ch, li, sky_power=SKY, near_power=NEAR):
-    """R, G, B and a weight per sample."""
+def layers(ch, li, sky_power=SKY, near_power=NEAR, glass=None):
+    """R, G, B and a weight per sample. Glass mirrors more than it takes in: its own bars must not leave smudges on it."""
     ny = ch["s_nrm"][:, 1].astype(float)
     sky, bounce = li["sky"].astype(float), li["bounce"].astype(float)
     open_ = (1 + ny) / 2
@@ -40,7 +40,7 @@ def layers(ch, li, sky_power=SKY, near_power=NEAR):
     model = np.minimum(sky, open_) + BLOCKED * np.maximum(open_ - sky, 0) + BOUNCE * (1 - ny) / 2
     want = np.clip((sky + bounce) / np.maximum(model, 1e-3), 0, 1.3)
     if "near" in li.files:
-        want *= np.clip(li["near"].astype(float) / 0.985, 0, 1) ** near_power
+        want *= np.clip(li["near"].astype(float) / 0.985, 0, 1) ** (near_power if glass is None else np.where(glass, 0, near_power))
     g = np.where(g < 1, np.maximum(g, 0) ** sky_power, g)
     x = np.linspace(0, 1, 2001)
     a, b, c = 2.0404 * ALBEDO - 0.3324, -4.7951 * ALBEDO + 0.6417, 2.7552 * ALBEDO + 0.6903
@@ -177,7 +177,12 @@ def main():
     chart = ch["chart"][ch["s_tri"]]
     n = len(size)
     number = lambda name, d: float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else d
-    val, w, raw = layers(ch, li, number("--sky", SKY), number("--near", NEAR))
+    with open(os.path.join(work, "model/model.json"), encoding="utf-8") as f:
+        prims = json.load(f)["prims"]
+    glass = np.zeros(int(ch["triangles"]), bool)
+    for q in prims:
+        glass[q["first"]:q["first"] + q["count"]] = "glass" in q["material"].lower()
+    val, w, raw = layers(ch, li, number("--sky", SKY), number("--near", NEAR), glass[ch["ids"]][ch["s_tri"]])
     # A chart that is buried as a whole is never seen; it takes whatever it measured.
     dead = np.bincount(chart, w, n) < 0.02 * np.bincount(chart, raw, n)
     w = np.where(dead[chart], raw, w) + 1e-7 * raw

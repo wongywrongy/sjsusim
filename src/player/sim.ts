@@ -177,6 +177,16 @@ export const walk: MovementMode = {
     const tx = clamp(s.x + s.vx * dt, b.minX, b.maxX);
     const tz = clamp(s.z + s.vz * dt, b.minZ, b.maxZ);
     world.collision.move(s.x, s.z, tx - s.x, tz - s.z, PLAYER.radius, hit);
+    if (hit.blocked && !world.collision.isFree(s.x, s.z, PLAYER.radius)) {
+      // Not free where it stands, so no move can ever be legal: the world changed around the body (an inside was put
+      // away, a block arrived) or a jump lifted it to a floor where something crosses it. Out to the nearest spot it
+      // can stand on, instead of standing there for good.
+      const spot = standingSpot(world, s.x, s.z);
+      if (spot) {
+        hit.x = spot.x;
+        hit.z = spot.z;
+      }
+    }
     s.x = hit.x;
     s.z = hit.z;
     if (hit.blocked) {

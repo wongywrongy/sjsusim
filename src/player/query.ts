@@ -15,7 +15,7 @@
  * Ground that is too steep to walk is not an obstacle either: `stepUp` is about steps, and the terrain has none.
  */
 import type { Mover, WorldQuery } from '../../shared/types';
-import { type Body, newMoveResult } from './collision';
+import { type Body, nearestSpot, newMoveResult } from './collision';
 import type { PlayerWorld } from './sim';
 import { PLAYER } from './state';
 import { floorUnder, moveOnStorey } from './storeys';
@@ -43,7 +43,7 @@ export function createWorldQuery(world: PlayerWorld): WorldQuery {
     body.stepUp = m.stepUp;
     return body;
   };
-  return {
+  const query: WorldQuery = {
     floorAt: (m) => (world.floors?.near(m.x, m.z) ? floorUnder(world, m.x, m.z, m.y, m.stepUp) : world.groundAt(m.x, m.z)),
 
     move(m, dx, dz) {
@@ -57,6 +57,13 @@ export function createWorldQuery(world: PlayerWorld): WorldQuery {
       const at = onStorey(m);
       if (at) moveOnStorey(world, m.x, m.z, tx - m.x, tz - m.z, radiusOf(m), at, m.y, slide);
       else world.collision.move(m.x, m.z, tx - m.x, tz - m.z, radiusOf(m), slide);
+      if (slide.blocked && !query.isFree(m)) {
+        // Not free where it stands (the world changed around it, or it was put there): no move can ever be legal from
+        // here, so it goes to the nearest spot it can stand on instead of staying stuck for good.
+        const probe = { ...m };
+        const spot = nearestSpot(m.x, m.z, Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ), (px, pz) => ((probe.x = px), (probe.z = pz), query.isFree(probe)));
+        return spot ? { x: spot.x, z: spot.z, hit: true } : { x: m.x, z: m.z, hit: true };
+      }
       // Walls don't know where the world ends. If one pushed the body over the edge, the way is shut.
       if (slide.hit && (slide.x < b.minX - DUST || slide.x > b.maxX + DUST || slide.z < b.minZ - DUST || slide.z > b.maxZ + DUST)) return { x: m.x, z: m.z, hit: true };
       // The clamp only takes off rounding dust at the edge; everywhere else it changes nothing.
@@ -69,6 +76,7 @@ export function createWorldQuery(world: PlayerWorld): WorldQuery {
       return inside && world.collision.isFree(m.x, m.z, radiusOf(m), onStorey(m));
     },
   };
+  return query;
 }
 
 /** The player as one mover among others: the same questions the player's own step asks. */

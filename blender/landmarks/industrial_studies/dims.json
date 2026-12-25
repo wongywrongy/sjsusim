@@ -1,0 +1,44 @@
+{
+ "industrial_studies": {
+  "budgets": {
+   "industrial_studies": {
+    "triangles": 16334,
+    "drawCalls": 5,
+    "MB": 1.78,
+    "textureMemoryMB": 21.3
+   },
+   "industrial_studies_lod1": {
+    "triangles": 1944,
+    "drawCalls": 3,
+    "MB": 0.22,
+    "textureMemoryMB": 2.7
+   }
+  },
+  "openings": [
+   {
+    "name": "porch",
+    "x": 225.8,
+    "z": -304.89,
+    "y": -0.25,
+    "bearingDeg": 329.2,
+    "width": 1.9
+   },
+   {
+    "name": "tenth_street",
+    "x": 270.88,
+    "z": -226.96,
+    "y": -0.25,
+    "bearingDeg": 59.0,
+    "width": 1.9
+   },
+   {
+    "name": "south_wing",
+    "x": 215.39,
+    "z": -199.67,
+    "y": -0.35,
+    "bearingDeg": 239.1,
+    "width": 1.9
+   }
+  ]
+ }
+}
