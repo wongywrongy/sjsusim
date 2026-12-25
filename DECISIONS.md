@@ -20,3 +20,6 @@ One line each. Newest last.
 - People and cars get a fixed share of the performance budget from the start, so the empty campus can't use it all up.
 - `data/building-specs/*.json` are edited directly from now on; the scripts that first made them are not kept.
 - North Parking Garage counts as a campus building although it stands across San Fernando Street.
+- Landmark models, collision outlines, skips and the statue are placed through `data/overrides/` from now on; `labs/campus/` only fills gaps.
+- Browser checks that don't need a finished-looking picture run on the AMD chip under their own `igpu` lock. Pictures stay on the RTX 4090 queue.
+- Interiors of the King Library and Morris Dailey Auditorium start before the Student Union is final, as facts plus calls into the shared kit.

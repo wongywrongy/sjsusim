@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "statue",
+    "name": "Olympic Black Power Statue",
+    "path": "models/landmarks/statue.glb",
+    "lod1Path": "models/landmarks/statue_lod1.glb",
+    "x": 61.71,
+    "z": -27.45,
+    "collision": [[60.0, -29.2], [63.4, -29.2], [63.4, -25.7], [60.0, -25.7]]
+  }
+]
