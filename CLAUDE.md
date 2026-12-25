@@ -88,6 +88,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 - Materials are physically based, at real-world scale, with no visible tiling. Leave a clean second UV set for a later lightmap. No baking yet.
 - Done means a student knows it at a glance. Compare previews from at least four sides, plus the entrance at eye height, with the references, and keep fixing until that is true.
 - Report the manifest or props override for the lead to add, including collision outlines.
+- Anything built that people can stand on outdoors (terraces, outside stairs, raised walks) goes in `blender/landmarks/<name>/structure.json`, world meters, in the format of `Structure` in `shared/types.ts`, plus `terrain`: patches `{name, ring, y | slope}` where the 1 m ground contradicts the building. `npm run data` merges them into `public/data/structures.json` and the terrain.
 
 ## Commands
 

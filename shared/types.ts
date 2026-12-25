@@ -288,6 +288,24 @@ export interface DoorLink {
   source: 'map' | 'model' | 'photo' | 'guess';
 }
 
+// ---------- structures.json: outdoor floors and walls that are built, not ground ----------
+
+/** Terraces, outside stairs, bridges, raised walks. World meters. Written per landmark in blender/landmarks/<name>/structure.json. */
+export interface StructuresFile {
+  structures: Structure[];
+}
+
+export interface Structure {
+  /** Manifest entry or prop it belongs to. */
+  building: string;
+  /** Something to stand on. Level (`y`) or sloped: [x0, z0, y0, x1, z1, y1], linear between the two lines, constant beyond. */
+  floors: { id: string; ring: XZ[]; y?: number; slope?: [number, number, number, number, number, number]; /** Step height on stairs. */ riser?: number }[];
+  /** Railings and thin walls: x0, z0, x1, z1, lower and upper height. */
+  walls: [number, number, number, number, number, number][];
+  /** Solid outlines between two heights. If a building has any, they replace its `collision` in the manifest. */
+  blocks: { ring: XZ[]; lo: number; hi: number }[];
+}
+
 // ---------- world questions for any body (App shell provides) ----------
 
 /** Whoever is asking: the player, later a person, a cart, a car. Never assume it is the player. Meters. */
