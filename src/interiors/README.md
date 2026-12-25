@@ -40,6 +40,6 @@ Without a browser: `kit/look.py` (walls that face the wrong way, holes) and `pyt
 - Rooms ordinary visitors can use, nothing else. Plain invented lettering, no logos.
 - Per building: under 200 draw calls and 800,000 triangles in view, zones under about 1.5 MB each. Seats and other repeats are props, not zone geometry.
 - Nothing asks "where is the player" in the data side. Give `ctx.query` a position, radius, height and step height.
-- The sun: walls, floors and ceilings above 0.1 m2 block it by themselves, in every loaded zone. So a room without a ceiling, or with one that faces up, gets sunlight.
+- The sun: walls, floors, ceilings and wide frames block it by themselves, in every loaded zone. So a room without a ceiling, or with one that faces up, gets sunlight.
 - No light baking: `light/field.ts` works the light out from lamps, windows, walls and floors when the building loads. The second UV set is there for later.
 - `npx vitest run src/interiors` before you report. Then look at every room at 13:00 and at 22:00.

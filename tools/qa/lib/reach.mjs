@@ -20,16 +20,20 @@ export function reachable(data, { minX, minZ, maxX, maxZ, step = 0.5 }) {
   }
   const far = step / 2 + R + 0.01; // both ends this far from any wall: the way between them is free
   const flat = new Int32Array(w * h); // area number, 0 = not reached
-  const high = new Map(); // the same near structures: cell -> [[height, area number]]
+  const high = new Map(); // the same near structures: cell -> [[height, area number, distance to the nearest wall]]
   const sizes = [0];
   const hit = {};
   const seen = (c, y) => (Number.isNaN(wall[c]) ? high.get(c)?.some((l) => Math.abs(l[0] - y) < 0.1) ?? false : flat[c] !== 0);
   const mark = (c, y, id) => {
     if (!Number.isNaN(wall[c])) flat[c] = id;
-    else if (high.has(c)) high.get(c).push([y, id]);
-    else high.set(c, [[y, id]]);
+    else {
+      const l = [y, id, Math.min(2, col.distanceToWalls(X(c), Z(c), far + 0.01, bodyAt(X(c), Z(c), y)))];
+      if (high.has(c)) high.get(c).push(l);
+      else high.set(c, [l]);
+    }
   };
-  /** The height at which a body arrives at cell b, coming from cell a at height y. Null: it doesn't. */
+  const room = (c, y) => (Number.isNaN(wall[c]) ? high.get(c).find((l) => Math.abs(l[0] - y) < 0.1)[2] : wall[c]);
+  /** The height at which a body arrives at cell b, coming from cell a at height y. Null: it doesn't, or has been there. */
   const arrive = (a, y, b) => {
     if (wall[b] === -1) return null;
     const [ax, az, bx, bz] = [X(a), Z(a), X(b), Z(b)];
@@ -39,6 +43,10 @@ export function reachable(data, { minX, minZ, maxX, maxZ, step = 0.5 }) {
       col.move(ax, az, bx - ax, bz - az, R, hit);
       return Math.hypot(hit.x - bx, hit.z - bz) < 0.25 ? world.groundAt(bx, bz) : null;
     }
+    // One step away, at most a step up, and no wall near either end: nothing can be in between.
+    const next = bodyAt(bx, bz, y);
+    if (seen(b, next.y)) return null;
+    if (next.y >= y - stepUp && room(a, y) > far && col.distanceToWalls(bx, bz, far + 0.01, next) > far && col.solidAt(bx, bz, next) === null) return next.y;
     let [px, pz, feet] = [ax, az, y];
     const n = Math.ceil(step / 0.13); // less than one tread at a time
     for (let k = 0; k < n; k++) {

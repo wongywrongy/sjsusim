@@ -34,7 +34,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import type { BuildingEntry, DoorLink, Manifest, PathFeature } from '../../shared/types';
-import { buildFacadeDetailed, doorsByBuilding, type FacadeBuild, type FacadeOptions, type FacadeStats } from '../../src/facade/index';
+import { buildFacadeDetailed, doorsByBuilding, roofColorsFrom, wallColors, type FacadeBuild, type FacadeOptions, type FacadeStats } from '../../src/facade/index';
 import { FacadeMaterials, type FacadeQuality } from '../../src/facade/materials';
 import { streetHints } from '../../src/facade/street';
 import { FacadeBatch } from '../../src/facade/three/adapter';
@@ -103,6 +103,12 @@ function loadDoors(): Promise<Map<string, DoorLink[]>> {
   doorsOnce ??= loadJson<unknown>(`${import.meta.env.BASE_URL}data/nav/doors.json`).then((file) => doorsByBuilding(file));
   return doorsOnce;
 }
+/** Roof colours measured from the city photos: derived data outside public/, so only the dev server has it. */
+let roofsOnce: Promise<Map<string, string>> | null = null;
+function loadRoofs(): Promise<Map<string, string>> {
+  roofsOnce ??= loadJson<unknown>('/data/derived/roof_colors.json').then((file) => roofColorsFrom(file));
+  return roofsOnce;
+}
 let pathsOnce: Promise<PathFeature[] | null> | null = null;
 function loadPaths(): Promise<PathFeature[] | null> {
   pathsOnce ??= loadJson<PathFeature[]>(`${import.meta.env.BASE_URL}data/paths.json`);
@@ -136,6 +142,16 @@ function demoEntries(): BuildingEntry[] {
       sides: [{ bearingDeg: 180, windows: { type: 'slit', width: 0.7, bay: 3, through: true } }, { bearingDeg: 90, windows: { type: 'punched', width: 2.2, bay: 5, through: true } }],
     }),
   ];
+}
+
+const wallsByManifest = new WeakMap<Manifest, Map<string, string>>();
+function wallsOf(manifest: Manifest): Map<string, string> {
+  let m = wallsByManifest.get(manifest);
+  if (!m) {
+    m = wallColors(manifest.buildings);
+    wallsByManifest.set(manifest, m);
+  }
+  return m;
 }
 
 function pick(manifest: Manifest, p: Params): BuildingEntry[] {
@@ -230,6 +246,9 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   const paths = p.flag('hints', true) ? await loadPaths() : null;
   const hints = paths ? streetHints(entries, paths) : new Map<string, [number, number]>();
   const doors = p.flag('doors', true) ? await loadDoors() : new Map<string, DoorLink[]>();
+  // walls=0: every building with the wall it picks by itself, without looking at its neighbours
+  const walls = p.flag('walls', true) ? wallsOf(manifest) : new Map<string, string>();
+  const roofs = p.flag('roofs', true) ? await loadRoofs() : new Map<string, string>();
 
   // ---- light: the same numbers as the game's stand-in light at midday, so what is judged here is what the game shows ----
   const sunParam = (p.str('sun') ?? '225,42').split(',').map(Number);
@@ -282,6 +301,10 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
     const links = doors.get(entry.id);
     if (hint) opts.frontDir = hint;
     if (links) opts.doors = links;
+    const wall = walls.get(entry.id);
+    if (wall) opts.wall = wall;
+    const roofColor = roofs.get(entry.id);
+    if (roofColor) opts.roofColor = roofColor;
     return buildFacadeDetailed(entry, opts);
   });
   const buildMs = performance.now() - t0;

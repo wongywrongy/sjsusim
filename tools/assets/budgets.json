@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Limits every track works toward. MB = 1,000,000 bytes. 'share' splits the total between tracks: stay inside yours, ask the lead before borrowing. 'people+cars' is held back for later: nobody may use it now, so an empty campus must stay under the limit minus that share.",
+  "about": "Limits every track works toward. MB = 1,000,000 bytes. 'share' splits the total between tracks: stay inside yours, ask the lead before borrowing. 'people+cars': the People track may use up to 70% of it, the rest is held back for cars. The campus without people must stay under the limit minus that share. 'surfaces': the shared detail on every wall. Download size and loading time are not limits any more (owner, 25 December): see 'information'.",
   "targets": {
     "low": "recent phone, 720p, 30 fps",
     "medium": "MacBook Air (16 GB), 1080p, 60 fps",
@@ -23,14 +23,14 @@
     "triangles": {
       "low": 500000,
       "medium": 1800000,
-      "high": 5000000,
+      "high": 6000000,
       "unit": "triangles submitted per frame, every pass included (a tree in two shadow cascades counts three times)",
       "measure": "window.__stats.triangles",
-      "why": "Leaves the GPU most of its time for pixels: 1.8 M at 60 fps is 108 M triangles a second, a small part of what an M1 can set up, and a phone at 30 fps gets a tenth of that rate because it also throttles when warm.",
+      "why": "Leaves the GPU most of its time for pixels: 1.8 M at 60 fps is 108 M triangles a second, a small part of what an M1 can set up, and a phone at 30 fps gets a tenth of that rate because it also throttles when warm. High is for strong graphics cards only: 6 M at 60 fps is 360 M a second, which a desktop card from the last five years sets up with room to spare.",
       "share": {
         "low": { "buildings": 140000, "landmarks": 65000, "nature": 115000, "ground": 40000, "light": 0, "ride+player": 25000, "people+cars": 100000, "game": 5000, "backdrop": 10000, "reserve": 0 },
         "medium": { "buildings": 500000, "landmarks": 300000, "nature": 430000, "ground": 120000, "light": 5000, "ride+player": 70000, "people+cars": 300000, "game": 25000, "backdrop": 30000, "reserve": 20000 },
-        "high": { "buildings": 1300000, "landmarks": 800000, "nature": 1300000, "ground": 350000, "light": 10000, "ride+player": 150000, "people+cars": 800000, "game": 90000, "backdrop": 100000, "reserve": 100000 }
+        "high": { "buildings": 1300000, "landmarks": 1000000, "nature": 1950000, "ground": 500000, "light": 10000, "ride+player": 150000, "people+cars": 800000, "game": 90000, "backdrop": 100000, "reserve": 100000 }
       }
     },
     "simulationMs": {
@@ -48,30 +48,33 @@
     },
     "textureMB": {
       "low": 120,
-      "medium": 400,
-      "high": 900,
+      "medium": 700,
+      "high": 3000,
       "unit": "MB on the GPU with mipmaps, shadow maps included, screen buffers not",
       "measure": "node tools/assets/check.mjs (per file); width x height x bytes per pixel x 1.33",
-      "why": "Phones close a browser tab at roughly 1 GB in total and screen buffers already take 100 MB; a laptop shares its 16 GB with everything else. A 2048 px WebP or PNG costs 22 MB here, the same picture as KTX2 costs 3 to 6 MB.",
+      "why": "Set by the owner for medium and high, so that surfaces and trees hold up at eye height. 700 MB is a small part of a laptop's 16 GB, 3 GB fits a desktop card with 8 GB beside its screen buffers. Phones close a browser tab at roughly 1 GB in total, so low stays small. A 2048 px WebP or PNG costs 22 MB here, the same picture as KTX2 5.6 MB.",
       "share": {
-        "low": { "landmarks": 33, "facade": 10, "ground": 16, "nature": 22, "light": 12, "ride+player": 8, "people+cars": 13, "backdrop": 6 },
-        "medium": { "landmarks": 120, "facade": 45, "ground": 65, "nature": 50, "light": 50, "ride+player": 15, "people+cars": 40, "backdrop": 15 },
-        "high": { "landmarks": 280, "facade": 100, "ground": 130, "nature": 110, "light": 120, "ride+player": 30, "people+cars": 100, "backdrop": 30 }
+        "low": { "landmarks": 33, "facade": 10, "surfaces": 0, "ground": 16, "nature": 22, "light": 12, "ride+player": 8, "people+cars": 13, "backdrop": 6 },
+        "medium": { "landmarks": 230, "facade": 45, "surfaces": 60, "ground": 100, "nature": 140, "light": 50, "ride+player": 15, "people+cars": 45, "backdrop": 15 },
+        "high": { "landmarks": 1000, "facade": 200, "surfaces": 300, "ground": 400, "nature": 600, "light": 200, "ride+player": 50, "people+cars": 200, "backdrop": 50 }
       }
     },
     "geometryMB": {
       "low": 70,
-      "medium": 180,
-      "high": 400,
+      "medium": 240,
+      "high": 800,
       "unit": "MB of vertex and index buffers on the GPU",
       "measure": "sum of attribute and index byteLength; window.__stream.stats.geometryMB for buildings",
-      "why": "Every generated building at full detail would be 200 MB, so streaming keeps a ring of it. 180 MB holds that ring, two or three full landmarks and instanced trees, and still loads fast on shared laptop memory.",
+      "why": "Every generated building at full detail would be 200 MB, so streaming keeps a ring of it. 240 MB holds that ring, the landmarks in reach and instanced trees. High keeps nearly all of campus, so nothing has to load twice.",
       "share": {
         "low": { "buildings": 30, "landmarks": 14, "nature": 8, "ground": 6, "ride+player": 4, "people+cars": 5, "backdrop": 2, "reserve": 1 },
-        "medium": { "buildings": 75, "landmarks": 38, "nature": 20, "ground": 12, "ride+player": 6, "people+cars": 15, "backdrop": 4, "reserve": 10 },
-        "high": { "buildings": 170, "landmarks": 85, "nature": 50, "ground": 25, "ride+player": 12, "people+cars": 35, "backdrop": 8, "reserve": 15 }
+        "medium": { "buildings": 90, "landmarks": 55, "nature": 35, "ground": 18, "ride+player": 6, "people+cars": 18, "backdrop": 5, "reserve": 13 },
+        "high": { "buildings": 300, "landmarks": 200, "nature": 150, "ground": 60, "ride+player": 15, "people+cars": 45, "backdrop": 10, "reserve": 20 }
       }
-    },
+    }
+  },
+  "information": {
+    "about": "Expected sizes, to notice a mistake. Going over them never fails a check.",
     "beforeWalkMB": {
       "low": 8,
       "medium": 15,
@@ -87,28 +90,28 @@
     },
     "totalMB": {
       "low": 50,
-      "medium": 120,
+      "medium": 150,
       "high": 220,
       "unit": "MB over the network after exploring the whole outdoor campus",
       "measure": "node tools/assets/measure-load.mjs --tour",
-      "why": "Free static hosting usually allows about 100 GB a month: 120 MB is 800 full visits. It is also 20 s of a 50 Mbps line, and phones pay for their data.",
+      "why": "Free static hosting usually allows about 100 GB a month: 150 MB is 650 full visits, and few players walk everywhere. Landmarks take the largest share because pictures that stay compressed on the graphics card are half again as large to download: 68 MB for 80 files on 25 December, for a quarter of the graphics memory.",
       "share": {
         "low": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 10, "landmarks": 10, "nature": 7, "ground": 2, "facade": 1, "light": 1, "ride+player": 3, "people+cars": 4, "backdrop": 3 },
-        "medium": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 17, "landmarks": 43, "nature": 15, "ground": 6, "facade": 6, "light": 2, "ride+player": 5, "people+cars": 12, "backdrop": 5 },
+        "medium": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 17, "landmarks": 73, "nature": 15, "ground": 6, "facade": 6, "light": 2, "ride+player": 5, "people+cars": 12, "backdrop": 5 },
         "high": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 19, "landmarks": 94, "nature": 28, "ground": 12, "facade": 12, "light": 3, "ride+player": 10, "people+cars": 25, "backdrop": 8 }
       }
     }
   },
   "streaming": {
     "low": { "mainThreadMs": 2, "downloads": 4 },
-    "medium": { "mainThreadMs": 2, "downloads": 6 },
-    "high": { "mainThreadMs": 3, "downloads": 8 },
+    "medium": { "mainThreadMs": 2, "downloads": 8 },
+    "high": { "mainThreadMs": 3, "downloads": 12 },
     "why": "Loading may use 2 ms of a frame at most; more than that shows as a stutter while running."
   },
   "interior": {
     "low": { "drawCalls": 50, "triangles": 100000, "textureMB": 20, "downloadMB": 5 },
-    "medium": { "drawCalls": 150, "triangles": 300000, "textureMB": 60, "downloadMB": 8 },
-    "high": { "drawCalls": 300, "triangles": 700000, "textureMB": 120, "downloadMB": 12 },
+    "medium": { "drawCalls": 150, "triangles": 300000, "textureMB": 100, "downloadMB": 8 },
+    "high": { "drawCalls": 300, "triangles": 700000, "textureMB": 400, "downloadMB": 12 },
     "why": "For the one interior that is loaded near the player, inside the limits above: draws and triangles come from what the outdoor world saves while the player is inside, textures and download from the landmarks' share. Nobody has measured that saving yet."
   },
   "sound": {
@@ -116,29 +119,31 @@
     "why": "The same at every level. Nothing is fetched before the first click, so its share before walking is zero. Decoded sound sits in main memory, not on the GPU, about 15 times larger than the files: 49 to 52 MB were measured. It costs 0.02 ms per frame on average, as part of update()."
   },
   "files": {
-    "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside.",
+    "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside. 'aboutMB' is a usual file size, for information only.",
     "models": [
-      { "match": "models/landmarks/*_lod1.glb", "triangles": 15000, "bytesMB": 1, "draws": 4, "texturePx": 1024, "textureMB": 12 },
-      { "match": "models/landmarks/*.glb", "triangles": 200000, "bytesMB": 6, "draws": 12, "texturePx": 2048, "textureMB": 45, "needsLod1": true },
-      { "match": "models/nature/furniture/*_lod1.glb", "triangles": 800, "bytesMB": 0.05, "draws": 2, "texturePx": 512, "textureMB": 2 },
-      { "match": "models/nature/furniture/*.glb", "triangles": 5000, "bytesMB": 0.3, "draws": 3, "texturePx": 1024, "textureMB": 6, "needsLod1": true },
-      { "match": "models/nature/**/*_lod2.glb", "triangles": 300, "bytesMB": 0.1, "draws": 1, "texturePx": 1024, "textureMB": 6 },
-      { "match": "models/nature/**/*_lod1.glb", "triangles": 3000, "bytesMB": 0.4, "draws": 2, "texturePx": 1024, "textureMB": 12 },
-      { "match": "models/nature/**/*.glb", "triangles": 15000, "bytesMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
-      { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "bytesMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },
-      { "match": "models/ride/**/*.glb", "triangles": 30000, "bytesMB": 1.5, "draws": 6, "texturePx": 1024, "textureMB": 12, "needsLod1": true },
-      { "match": "models/interiors/kit.glb", "triangles": 50000, "bytesMB": 2, "texturePx": 1024, "textureMB": 24 },
-      { "match": "models/interiors/**/*.glb", "triangles": 100000, "bytesMB": 3, "draws": 12, "texturePx": 2048, "textureMB": 24 },
-      { "match": "models/**/*_lod1.glb", "triangles": 5000, "bytesMB": 0.5, "draws": 4, "texturePx": 1024, "textureMB": 12 },
-      { "match": "models/**/*.glb", "triangles": 50000, "bytesMB": 2, "draws": 8, "texturePx": 2048, "textureMB": 24, "needsLod1": true }
+      { "match": "models/landmarks/*_lod1.glb", "triangles": 15000, "aboutMB": 1, "draws": 4, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/landmarks/*.glb", "triangles": 200000, "aboutMB": 6, "draws": 12, "texturePx": 4096, "textureMB": 45, "needsLod1": true },
+      { "match": "models/nature/furniture/*_lod1.glb", "triangles": 800, "aboutMB": 0.05, "draws": 2, "texturePx": 512, "textureMB": 2 },
+      { "match": "models/nature/furniture/*.glb", "triangles": 5000, "aboutMB": 0.3, "draws": 3, "texturePx": 1024, "textureMB": 6, "needsLod1": true },
+      { "match": "models/nature/**/*_lod2.glb", "triangles": 300, "aboutMB": 0.1, "draws": 1, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/nature/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.4, "draws": 2, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/nature/**/*.glb", "triangles": 40000, "aboutMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
+      { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },
+      { "match": "models/ride/**/*.glb", "triangles": 30000, "aboutMB": 1.5, "draws": 6, "texturePx": 1024, "textureMB": 12, "needsLod1": true },
+      { "match": "models/people/**/*.glb", "triangles": 30000, "aboutMB": 1.2, "draws": 3, "texturePx": 1024, "textureMB": 3 },
+      { "match": "models/interiors/*_kit.glb", "triangles": 100000, "aboutMB": 3, "texturePx": 2048, "textureMB": 45 },
+      { "match": "models/interiors/kit.glb", "triangles": 50000, "aboutMB": 2, "texturePx": 1024, "textureMB": 24 },
+      { "match": "models/interiors/**/*.glb", "triangles": 100000, "aboutMB": 3, "draws": 12, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/**/*_lod1.glb", "triangles": 5000, "aboutMB": 0.5, "draws": 4, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/**/*.glb", "triangles": 50000, "aboutMB": 2, "draws": 8, "texturePx": 2048, "textureMB": 24, "needsLod1": true }
     ],
     "textures": [
-      { "match": "textures/**/*_2k.*", "px": 2048, "bytesMB": 1.6 },
-      { "match": "textures/**/*_512.*", "px": 512, "bytesMB": 0.2 },
-      { "match": "textures/light/**", "px": 2048, "bytesMB": 2 },
-      { "match": "textures/**", "px": 1024, "bytesMB": 0.7 },
-      { "match": "models/**", "px": 1024, "bytesMB": 1.2 },
-      { "match": "**", "px": 4096, "bytesMB": 2 }
+      { "match": "textures/**/*_2k.*", "px": 2048, "aboutMB": 1.6 },
+      { "match": "textures/**/*_512.*", "px": 512, "aboutMB": 0.2 },
+      { "match": "textures/light/**", "px": 2048, "aboutMB": 2 },
+      { "match": "textures/**", "px": 2048, "aboutMB": 1.6 },
+      { "match": "models/**", "px": 2048, "aboutMB": 1.6 },
+      { "match": "**", "px": 4096, "aboutMB": 2 }
     ]
   }
 }

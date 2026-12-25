@@ -41,7 +41,8 @@ SHAPES = {
     "node": ({"id": STR, "x": NUM, "z": NUM}, {"door": STR}),
     "edge": ({"id": STR, "a": STR, "b": STR, "kind": ("sidewalk", "path", "crossing", "steps", "ramp", "open"), "points": LIST, "width": NUM},
              {"junction": STR, "phase": int, "guessed": LIST}),
-    "door": ({"id": STR, "building": STR, "x": NUM, "z": NUM, "bearingDeg": NUM, "width": NUM, "source": ("map", "model", "photo", "guess")}, {}),
+    "door": ({"id": STR, "building": STR, "x": NUM, "z": NUM, "bearingDeg": NUM, "width": NUM, "source": ("map", "model", "photo", "guess")},
+             {"y": NUM, "service": True}),       # True: the field may only say true
 }
 
 
@@ -56,6 +57,9 @@ def shape(kind, rows):
             t = must.get(k) or may.get(k)
             if t is None:
                 bad("%s with an unknown field" % kind, r["id"], k)
+            elif t is True:
+                if v is not True:
+                    bad("%s %s may only be true" % (kind, k), r["id"], v)
             elif isinstance(t[0] if isinstance(t, tuple) else None, str):
                 if v not in t:
                     bad("%s %s" % (kind, k), r["id"], v)
@@ -361,7 +365,10 @@ def check_walk(m, obs, W, D, junctions):
     at = {n["door"]: n for n in W["nodes"] if "door" in n}
     for d in D:
         n = at.get(d["id"])
-        if n is None:
+        if d.get("service"):
+            if n is not None:
+                bad("service door on the walkways", d["id"])        # listed, but no route starts or ends there
+        elif n is None:
             bad("door not on the walkways", d["id"])
         elif geo.dist((n["x"], n["z"]), (d["x"], d["z"])) > 0.12:
             bad("door and its node lie apart", d["id"], "%.2f m" % geo.dist((n["x"], n["z"]), (d["x"], d["z"])))
@@ -389,6 +396,29 @@ def check_walk(m, obs, W, D, junctions):
             else:
                 bad("campus building without a door", b["id"], b["name"])
     return nodes, edges
+
+
+def check_clear(m, W):
+    """No walking line runs into a lamp, a rack, a meter, a bench, a bin or a trunk."""
+    import around
+    import types
+    edges = {e["id"]: e for e in W["edges"]}
+    grid = geo.Grid(15.0)
+    for k, e in edges.items():
+        grid.add(k, geo.bounds(e["points"]))
+    least = 99.0
+    for x, z, r, what in around.things(types.SimpleNamespace(edges=edges, index=lambda: grid)):
+        for k in sorted(grid.near(geo.grow((x, z, x, z), 1.6))):
+            way = k.split(".")[0]
+            if edges[k]["kind"] == "steps" or way[0] == "w" and way[1:].isdigit() and int(way[1:]) in m.ways and m.underground(int(way[1:])):
+                continue
+            d = geo.nearest(edges[k]["points"], (x, z))[0] - r
+            least = min(least, d)
+            if d < 0.33:
+                bad("walking line runs into something solid", k, what, "%.2f m" % d)
+            elif d < 0.57:
+                note("walking line is tight beside something solid", k, what, "%.2f m" % d)
+    return least
 
 
 def check_widths(m, R):
@@ -481,6 +511,7 @@ def main():
                 bad("turn crosses an unknown crosswalk", t["id"], c)
             elif t["kind"] == "straight" and "phase" in t and edges[c].get("phase") == t["phase"] and edges[c].get("junction") == t["junction"] and lanes[t["from"]]["use"] == "car":
                 bad("people walk while cars drive straight at them", t["id"], c)
+    clear = check_clear(m, W)
     n = check_widths(m, R)
     check_sidewalks(m, W)
     typed(R, W, D)
@@ -498,6 +529,7 @@ def main():
     print("guessed: lane count %d%%, speed %d%%, width %d%% of lanes; control %d%% of junctions; %d%% of parking; %d%% of walkway pieces; %d doors" % (
         100 * sum("lanes" in l.get("guessed", []) for l in R["lanes"]) // total, 100 * sum("speed" in l.get("guessed", []) for l in R["lanes"]) // total, 100 * sum("width" in l.get("guessed", []) for l in R["lanes"]) // total,
         100 * guess(R["junctions"], "phases") // max(1, len(junctions)), 100 * guess(R["parking"]) // max(1, len(R["parking"])), 100 * guess(W["edges"], "width") // max(1, len(edges)), sum(d["source"] == "guess" for d in D)))
+    print("walking lines keep at least %.2f m from the side of lamps, racks, meters, benches, bins and trunks" % clear)
     print("%d problems" % len(problems) if problems else "OK")
     return 1 if problems else 0
 

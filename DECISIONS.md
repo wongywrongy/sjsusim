@@ -31,3 +31,5 @@ One line each. Newest last.
 - NVIDIA cards only: up to three jobs share the RTX 4090, and Atlas takes Blender jobs. The AMD chip is not used for pictures or for measuring, so frame rate is judged by draw calls, triangles, texture memory and CPU time until somebody tests on a MacBook Air.
 - City aerial photos (2026) are used as ground textures and to correct the map. They stay out of git, form one swappable layer, and the game looks right without them.
 - Every area of the world is one entry in `data/areas.json` with one command to download and build it. Only campus is built until campus is done; then one test block next to it.
+- Looks before loading (owner, Dec 25): trees, textures and depth come first; the 10 second start and the download limits of the brief no longer count. Frame cost on a MacBook Air and memory still do.
+- The game starts at `high` on desktop graphics cards, at `medium` on laptops, at `low` on phones.

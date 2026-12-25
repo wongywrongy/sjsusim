@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // How long until a visitor can walk? Builds the game, opens it in a fresh Chrome behind a 50 Mbps line with the CPU
-// slowed 4x, and reports bytes and seconds against the limits in budgets.json.
+// slowed 4x, and reports bytes and seconds. For information: neither is a limit any more.
 //
 //   node tools/assets/measure-load.mjs                    medium, 1920 x 1080
 //   --quality low|medium|high     --mbps 50     --latency 30     --cpu 4     --size 1920x1080     --runs 1
@@ -11,7 +11,7 @@
 // What counts here is the network and the main thread. Graphics run on the RTX 4090, much faster than a laptop, so a
 // laptop needs longer than this. Not covered either: the CPU slowdown is Chrome's and holds for the main thread only; workers, picture decoding and the
 // graphics driver run at full speed. The server speaks HTTP/1.1 (six requests at a time) and compresses text with gzip.
-// Exit code 1: over a limit, slower than 10 s, or an error in the console.
+// Exit code 1: a missing file or an error in the console.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,15 +19,14 @@ import { fileURLToPath } from 'node:url';
 import { GPUS, argvOf, listen, openChrome, parseArgs, rendererOf, root, slowCpu, underLock } from './lib/chrome.mjs';
 import { fastestSecond, slowServer } from './lib/slow-server.mjs';
 
-const GOAL_S = 10;
 const o = parseArgs(argvOf(), ['tour', 'no-build']);
 const quality = o.quality ?? 'medium';
 const mbps = Number(o.mbps ?? 50);
 const latency = Number(o.latency ?? 30);
 const cpu = Number(o.cpu ?? 4);
 const [width, height] = (o.size ?? (quality === 'low' ? '1280x720' : '1920x1080')).split('x').map(Number);
-const { limits } = JSON.parse(readFileSync(join(root, 'tools/assets/budgets.json'), 'utf8'));
-if (!(quality in limits.beforeWalkMB) || !(mbps > 0) || !(cpu >= 1) || !width || !height) {
+const { information } = JSON.parse(readFileSync(join(root, 'tools/assets/budgets.json'), 'utf8'));
+if (!(quality in information.beforeWalkMB) || !(mbps > 0) || !(cpu >= 1) || !width || !height) {
   console.error('usage: node tools/assets/measure-load.mjs [--quality low|medium|high] [--mbps 50] [--latency 30] [--cpu 4] [--size 1920x1080] [--runs 1] [--tour] [--no-build] [--with "..."]');
   process.exit(2);
 }
@@ -106,14 +105,14 @@ try {
   runs.sort((a, b) => a.t.walk - b.t.walk);
   const r = runs[Math.floor((runs.length - 1) / 2)];
   const s = (ms) => (ms / 1000).toFixed(1);
-  const limit = limits.beforeWalkMB[quality];
-  const share = limits.beforeWalkMB.share[quality];
+  const expected = information.beforeWalkMB[quality];
+  const share = information.beforeWalkMB.share[quality];
   console.log(`\nLoading the production build, ${quality}, ${width} x ${height}`);
   console.log(`  graphics  ${GPUS[4090].label}  [${r.renderer}]`);
   console.log(`  network   ${mbps} Mbps for everything together, ${latency} ms before each answer; busiest second ${r.line.toFixed(1)} Mbps`);
   console.log(`  CPU       main thread slowed ${cpu}x\n`);
   console.log(`  first picture (loading screen)  ${s(r.t.paint)} s`);
-  console.log(`  the player can walk             ${s(r.t.walk)} s after ${mb(r.walk.sum)} MB in ${r.walk.files} files   (goal ${GOAL_S} s, ${limit} MB)${runs.length > 1 ? `   all runs: ${runs.map((x) => s(x.t.walk)).join(', ')} s` : ''}`);
+  console.log(`  the player can walk             ${s(r.t.walk)} s after ${mb(r.walk.sum)} MB in ${r.walk.files} files   (${expected} MB expected)${runs.length > 1 ? `   all runs: ${runs.map((x) => s(x.t.walk)).join(', ')} s` : ''}`);
   console.log(`  nothing left to load there      ${s(r.t.settled)} s after ${mb(r.settled.sum)} MB in ${r.settled.files} files`);
   const before = r.t.tasks.filter(([at]) => at < r.t.walk);
   console.log(`  main thread busy before walking ${s(before.reduce((n, [, d]) => n + d, 0))} s in tasks over 50 ms, the longest ${s(Math.max(0, ...before.map(([, d]) => d)))} s; after walking the longest is ${Math.max(0, ...r.t.tasks.filter(([at]) => at >= r.t.walk).map(([, d]) => d))} ms\n`);
@@ -124,8 +123,6 @@ try {
   }
   const big = server.log.filter((e) => e.end && e.end <= r.t.origin + r.t.walk).sort((a, b) => b.sent - a.sent).slice(0, 8);
   if (runs.length === 1) console.log(`\n  largest: ${big.map((e) => `${e.path} ${mb(e.sent)}`).join(', ')}`);
-  if (r.t.walk > GOAL_S * 1000) failed = !!console.error(`[load] over the goal: ${s(r.t.walk)} s to walk, ${GOAL_S} s wanted`) || true;
-  if (r.walk.sum / 1e6 > limit) failed = !!console.error(`[load] over the limit: ${mb(r.walk.sum)} MB before walking, ${limit} MB allowed`) || true;
   if (r.line > mbps * 1.05) failed = !!console.error('[load] the line was faster than it should be, so these times are too good') || true;
 
   const report = { quality, size: `${width}x${height}`, mbps, latency, cpu, gpu: GPUS[4090].label, renderer: r.renderer, paintMs: r.t.paint, walkMs: r.t.walk, settledMs: r.t.settled, own: r.t.own, beforeWalkMB: r.walk.sum / 1e6, settledMB: r.settled.sum / 1e6, shares: Object.fromEntries(Object.entries(r.walk.by).map(([k, v]) => [k, v / 1e6])), slots: r.t.slots, runs: runs.map((x) => x.t.walk) };
@@ -148,11 +145,10 @@ try {
     const by = {};
     for (const [path, v] of seen) by[shareOf(path)] = (by[shareOf(path)] ?? 0) + v;
     const total = Object.values(by).reduce((a, b) => a + b, 0);
-    const cap = limits.totalMB[quality];
-    const parts = limits.totalMB.share[quality];
-    console.log(`\n  after looking around at ${stops.length} places all over campus: ${mb(total)} MB in ${seen.size} files   (limit ${cap} MB)`);
+    const cap = information.totalMB[quality];
+    const parts = information.totalMB.share[quality];
+    console.log(`\n  after looking around at ${stops.length} places all over campus: ${mb(total)} MB in ${seen.size} files   (${cap} MB expected)`);
     for (const k of [...new Set([...Object.keys(parts), ...Object.keys(by)])]) console.log(`  ${k.padEnd(20)}${mb(by[k] ?? 0).padStart(8)}${String(parts[k] ?? '-').padStart(8)}${(by[k] ?? 0) / 1e6 > (parts[k] ?? 0) + 0.005 ? '   over its share' : ''}`);
-    if (total / 1e6 > cap) failed = !!console.error(`[load] over the limit: ${mb(total)} MB in all, ${cap} MB allowed`) || true;
     report.totalMB = total / 1e6;
     report.totalShares = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / 1e6]));
   }

@@ -264,6 +264,8 @@ def roof(B):
         a, b, c = u1, u1 + slot, u1 + slot / 2
         m.upright((a, BV0), (a, BV1), BCEIL, hi, "gypsum")                 # seen from the slot
         m.upright((b, BV1), (b, BV0), BCEIL, hi, "gypsum")
+        m.upright((b, BV0), (a, BV0), BCEIL, hi, "gypsum")
+        m.upright((a, BV1), (b, BV1), BCEIL, hi, "gypsum")
         m.flat(rect(a, BV0, b, BV1), hi, ("satin", "#141b1b"), up=False)
         m.box(c - 0.12, BV0, BCEIL + 0.02, c + 0.12, BV1, BCEIL + 0.34, ("satin", "#3f7a68"), skip="SN")
         m.tube([(c + 0.30, BV0, BCEIL - 0.16), (c + 0.30, BV1, BCEIL - 0.16)], 0.024, black, 6)

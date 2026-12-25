@@ -2,7 +2,8 @@
 
 The mean cross-section of a block shows both gutters as clear dips. For every street way: meters from its middle line to
 the left and right curb, seen in the direction it was drawn. Ways too short to read take the answer of a like neighbour on
-the same street; null = not readable, the lanes and parked cars decide. Same input, same bytes.
+the same street; null = not readable, the lanes and parked cars decide. Where the city surveyed the curb itself
+(painted curbs, data/raw/city_placed.json) over a good part of a block, its line wins. Same input, same bytes.
 """
 import collections, json, math
 from pathlib import Path
@@ -91,9 +92,45 @@ for p in ways:
                 s[k] = fit[q["id"]][k if same else 1 - k]
     if s[0] or s[1]:
         out[i] = [s[0], s[1]]
+# the city's own curb pieces: the middle offset per street side
+city = collections.defaultdict(list)
+for a in json.loads((R / "data/raw/city_placed.json").read_text("utf-8"))["areas"]:
+    if a["kind"] != "kerb":
+        continue
+    ring = a["polygon"]["outer"]
+    for p, q in zip(ring, ring[1:]):
+        L = math.dist(p, q)
+        for i in range(max(1, round(L)) if L > 1e-6 else 0):
+            t = (i + 0.5) / max(1, round(L))
+            x, z, best = p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, None
+            for w in ways:
+                for c, d in zip(w["points"], w["points"][1:]):
+                    dx, dz = d[0] - c[0], d[1] - c[1]
+                    l2 = dx * dx + dz * dz
+                    if l2 < 1e-6:
+                        continue
+                    k = ((x - c[0]) * dx + (z - c[1]) * dz) / l2
+                    o = ((z - c[1]) * dx - (x - c[0]) * dz) / math.sqrt(l2)
+                    if 0 <= k <= 1 and abs(o) < 16 and (best is None or abs(o) < abs(best[0])):
+                        best = (o, w["id"], abs(dx * (q[0] - p[0]) + dz * (q[1] - p[1])) / math.sqrt(l2) / L)
+            if best and best[2] > 0.98:     # along the street, not around a corner
+                city[best[1], int(best[0] > 0)].append((abs(best[0]), L / max(1, round(L))))
+length = {p["id"]: sum(math.dist(a, b) for a, b in zip(p["points"], p["points"][1:])) for p in ways}
+taken = 0
+for (i, k), v in sorted(city.items()):
+    o, l = np.array(sorted(v)).T
+    if l.sum() < min(15, 0.25 * length[i]) or l.sum() < 3.5 or np.subtract(*np.percentile(o, [90, 10])) > 1.5:
+        continue
+    out.setdefault(i, [None, None])[k] = round(float(o[np.searchsorted(np.cumsum(l), l.sum() / 2)]), 2)
+    taken += 1
+print(taken, "sides from the city's curbs")
 print(len(ways), "ways,", own, "sides read,", len(out), "ways with a curb")
 for p in sorted(ways, key=lambda p: (str(p.get("name")), p["id"])):
     i = p["id"]
     if i in out and math.dist(*[p["points"][0], p["points"][-1]]) > 45:
         print(f"{str(p.get('name')):26} {i:12} map {p['width']:5} curbs {out[i][0]!s:5} {out[i][1]!s:5}   lanes need {need[i][0]:.1f} {need[i][1]:.1f}")
 (R / "src/streets/curbs.json").write_text(json.dumps(out, sort_keys=True, separators=(",", ":")).replace("],", "],\n") + "\n", "utf-8", newline="\n")
+# painted curbs, as lines with their color (grey = bare concrete, left out)
+painted = [[a["tags"]["colour"], [[round(x, 2), round(z, 2)] for x, z in a["polygon"]["outer"]]] for a in json.loads((R / "data/raw/city_placed.json").read_text("utf-8"))["areas"] if a["kind"] == "kerb" and a["tags"].get("colour", "grey") != "grey"]
+(R / "src/streets/curb-paint.json").write_text(json.dumps(sorted(painted), separators=(",", ":")).replace("]],", "]],\n") + "\n", "utf-8", newline="\n")
+print(len(painted), "painted curbs")

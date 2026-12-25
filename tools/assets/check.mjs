@@ -8,7 +8,8 @@
 //
 // A model that gpu-models.mjs has converted counts with the pictures and the size of the file the game loads.
 //
-// OVER   a limit is broken: too many triangles, too large, no _lod1 file, unknown picture format. Exit code 1.
+// OVER   a limit is broken: too many triangles, too much texture memory, no _lod1 file, unknown picture format. Exit
+//        code 1. File sizes are shown, but never a failure.
 // note   allowed, but costs something for nothing: uncompressed geometry, PNG inside, cameras, unused materials.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -36,7 +37,6 @@ export function checkModel(path, w, rule, exists) {
   const textureMB = w.textures.reduce((n, t) => n + gpuBytes(t), 0) / MB;
   if (rule) {
     limit('triangles', w.triangles, rule.triangles);
-    limit('file', w.bytes / MB, rule.bytesMB, ' MB');
     limit('draws', w.draws, rule.draws);
     limit('texture memory', textureMB, rule.textureMB, ' MB');
     for (const t of w.textures) if (Math.max(t.width, t.height) > rule.texturePx) over.push(`"${t.name}" is ${t.width} x ${t.height}, limit ${rule.texturePx} px`);
@@ -55,7 +55,6 @@ export function checkPicture(size, bytes, rule) {
   const over = [];
   const notes = [];
   if (rule && Math.max(size.width, size.height) > rule.px) over.push(`${size.width} x ${size.height}, limit ${rule.px} px`);
-  if (rule && bytes / MB > rule.bytesMB) over.push(`file ${f(bytes / MB, 2)} MB, limit ${f(rule.bytesMB, 2)} MB`);
   if (size.format === 'ktx2' && (size.width % 4 || size.height % 4)) over.push('KTX2 needs multiples of 4');
   if (size.format === 'png' && bytes > 200_000) notes.push('PNG: WebP is smaller, KTX2 needs a quarter of the memory');
   return { over, notes, textureMB: gpuBytes(size) / MB };

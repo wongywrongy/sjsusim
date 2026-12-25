@@ -6,7 +6,7 @@ import { distToPolyEdges, pointInPoly, polyArea, triangulate, type P2 } from './
 import {
   FACE_ALL, FACE_BACK, FACE_BOTTOM, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_SIDES, FACE_TOP, boxL, makeFrame, quadL, triL, triW, type Frame, type PartBuf,
 } from './mesh';
-import type { Opening, Run, Volume } from './plan';
+import type { BuildingPlan, Opening, Run, Volume } from './plan';
 import { Rng } from './rng';
 import { matOn, runFrame, topAt, type EmitCtx } from './walls';
 
@@ -69,17 +69,28 @@ function cylinderL(part: PartBuf, f: Frame, s: number, d: number, t0: number, t1
  * with four hundred balconies cannot afford pickets, and drawn as closed panels (which is what this
  * used to fall back on) the balconies turn into rows of crates. So every form stays see-through.
  */
-type RailForm = 'pickets' | 'rails' | 'light' | 'bare';
-/** Triangles of one balcony in each form, slab included (a 2.4 m balcony; pickets grow with its width). */
-const RAIL_COST: Record<RailForm, number> = { pickets: 230, rails: 86, light: 50, bare: 32 };
+export type RailForm = 'pickets' | 'rails' | 'light' | 'bare';
+/** From the richest to the lightest. */
+export const RAIL_FORMS: readonly RailForm[] = ['pickets', 'rails', 'light', 'bare'];
+/** Triangles of one balcony in each form, slab included. Pickets grow with the balcony's width (this is a 2.4 m one); the others are exact. */
+export const RAIL_COST: Record<RailForm, number> = { pickets: 230, rails: 86, light: 50, bare: 32 };
 
-function railForm(ctx: EmitCtx): RailForm {
+/** Balconies with an open railing on this building; 0 when it has none or a spec made them solid. */
+export function openBalconies(plan: BuildingPlan): number {
+  const b = plan.spec.balcony;
+  if (!b || b.solid) return 0;
   let n = 0;
-  for (const v of ctx.plan.volumes) for (const run of v.runs) if (!run.hidden) for (const o of run.openings) if (o.balcony) n++;
-  const budget = ctx.plan.spec.budget;
-  if (ctx.detail >= 3 && n * RAIL_COST.pickets <= budget * 0.25) return 'pickets';
-  if (ctx.detail >= 2 && n * RAIL_COST.rails <= budget * 0.4) return 'rails';
-  if (ctx.detail >= 0 && n * RAIL_COST.light <= budget * 0.4) return 'light';
+  for (const v of plan.volumes) for (const run of v.runs) if (!run.hidden) for (const o of run.openings) if (o.balcony) n++;
+  return n;
+}
+
+/** The form a detail level asks for, as long as the railings stay a modest share of the building's triangles. */
+export function naturalRail(plan: BuildingPlan, detail: number): RailForm {
+  const n = openBalconies(plan);
+  const budget = plan.spec.budget;
+  if (detail >= 3 && n * RAIL_COST.pickets <= budget * 0.25) return 'pickets';
+  if (detail >= 2 && n * RAIL_COST.rails <= budget * 0.4) return 'rails';
+  if (detail >= 0 && n * RAIL_COST.light <= budget * 0.4) return 'light';
   return 'bare';
 }
 
@@ -92,7 +103,7 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
   const { w } = ctx;
   const simple = ctx.lod === 1 || ctx.detail <= 1;
   const minimal = ctx.detail <= -1;
-  const form = b.solid ? null : railForm(ctx);
+  const form = b.solid ? null : (ctx.rail ?? naturalRail(ctx.plan, ctx.detail));
   const h = RAIL_H;
   // a bar as a strip: a box so thin that only the two faces one looks at are drawn
   const ACROSS = FACE_FRONT | FACE_BACK;
@@ -123,7 +134,9 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
       }
 
       // ---- a thin slab and an open railing ----
-      boxL(w.part(b.slabMat), f, s0, s1, top - SLAB, top, 0, D, NO_BACK, 0.55, 0.85);
+      // far away and on the heaviest blocks the slab goes without its top, which only a bird sees
+      const far = ctx.lod === 1 && minimal;
+      boxL(w.part(b.slabMat), f, s0, s1, top - SLAB, top, 0, D, far ? NO_BACK & ~FACE_TOP : NO_BACK, 0.55, 0.85);
       const p = w.part(b.railMat);
       // one bar around the three open sides, seen from both sides or from outside only
       const bar = (t0: number, t1: number, th: number, both: boolean): void => {
@@ -133,7 +146,7 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
       };
       if (ctx.lod === 1) {
         // from far away: the slab and the handrail, a little heavier than it is so that it does not flicker away
-        bar(top + h - 0.09, top + h, 0.05, true);
+        bar(top + h - 0.09, top + h, 0.05, !far);
         continue;
       }
       if (form === 'bare') {

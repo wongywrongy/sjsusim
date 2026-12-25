@@ -154,7 +154,7 @@ def build(far):
     p.face(back[::-1], "signback")
 
     p = part("signpost")  # for two crossed street names
-    p.tube([(0.03, 0.0), (0.03, 3.36), (0, 3.37)], 4 if far else 8, "post")
+    p.tube([(0.03, 0.0), (0.03, 2.91), (0, 2.92)], 4 if far else 8, "post")
 
     p = part("hydrant")
     s = 6 if far else 12

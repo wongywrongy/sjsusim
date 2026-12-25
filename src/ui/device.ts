@@ -99,6 +99,6 @@ export type Hint = [keys: string[], label: string];
 
 export function hints({ current, face, walk }: Pick<Devices, 'current' | 'face' | 'walk'>, map: boolean): Hint[] {
   if (current === 'touch') return [[['#stick'], S.thumbWalk], [['#drag'], S.thumbLook]];
-  if (current === 'pad') return [[['(L'], S.walk], [['(R'], S.look], [['(' + face[1]], S.run], [['(' + face[0]], S.jump], ...(map ? [[['#view'], S.map] as Hint] : []), [['#menu'], S.menu]];
-  return [[walk, S.walk], [['#mouse'], S.look], [[S.keyShift], S.run], [[S.keySpace], S.jump], ...(map ? [[['M'], S.map] as Hint] : []), [[S.keyEsc], S.menu]];
+  if (current === 'pad') return [[['(L'], S.walk], [['(R'], S.look], [['(' + face[1]], S.run], [['(' + face[0]], S.jump], [['(R3'], S.switchView], ...(map ? [[['#view'], S.map] as Hint] : []), [['#menu'], S.menu]];
+  return [[walk, S.walk], [['#mouse'], S.look], [[S.keyShift], S.run], [[S.keySpace], S.jump], [['V'], S.switchView], ...(map ? [[['M'], S.map] as Hint] : []), [[S.keyEsc], S.menu]];
 }

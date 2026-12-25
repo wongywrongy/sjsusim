@@ -55,6 +55,7 @@ export const VIEWS: Record<string, View> = {
   'east-lobby': su(72.6, -18.2, G, 4, 0),
   'east-in': su(98.2, -19.4, G, 178, 0),
   'upper-s': su(7.0, -19.4, UP, 0, 0),
+  'east-way': su(75.0, -19.0, G, 180, 0),
   // lower level
   bowling: su(14.4, -28.4, LO, 90, 0),
   lanes: su(9.6, -19.6, LO, 84, -3),

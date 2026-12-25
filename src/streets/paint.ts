@@ -9,7 +9,7 @@ import { at, lengthOf, part, place, seeded, type Spot } from './line';
 import { STREET_KINDS, offsetFrom, offsetLine, type CurbLines, type StreetSurface } from './surface';
 
 /** What a shape is made of. The number is also the drawing order: later covers earlier. */
-export const INK = { wear: 0, gutter: 1, patch: 2, metal: 3, green: 4, white: 5, yellow: 6 } as const;
+export const INK = { wear: 0, gutter: 1, patch: 2, metal: 3, green: 4, white: 5, yellow: 6, red: 7, blue: 8 } as const;
 export type Ink = (typeof INK)[keyof typeof INK];
 
 export interface PaintShape {

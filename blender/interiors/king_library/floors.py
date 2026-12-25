@@ -3,7 +3,7 @@ are a guess (facts.APPROXIMATE), made of what the photos show: ranges at right a
 shelf, a main aisle with a darker runner, white-topped carrels behind the atrium's bands."""
 import math
 
-from ..kit.mesh import rect
+from ..kit.mesh import ccw, rect
 from ..kit.parts import Gap, along, door_shut, frame_bar, glazing, wall
 from . import atrium, common as C, facts as F
 from .common import CARPET, CEILING, CHERRY, RUNNER, STEEL, WHITE
@@ -83,6 +83,13 @@ def build(B, lv):
     C.level(m, inner, top, CEILING, up=False, holes=over)
     if lv in "5678":
         court(B, lv)
+    if lv == "5":                                           # the exterior's roof over the corner block lies 0.3 m above this floor: a low step by the window
+        step = intersect(inner, rect(-60, -45, -36.34, 4.6))[0]
+        m.flat(ccw(step), h + 0.335, CARPET)
+        vs = [p[1] for p in step if p[0] > -36.4]
+        m.upright((-36.34, max(vs)), (-36.34, min(vs)), h, h + 0.335, WHITE)
+        m.upright((-36.34, min(vs)), (-36.34, max(vs)), h, h + 0.335, WHITE)
+        B.walk("5.step", step, h + 0.335, feel="carpet")
     # ---- fixed blocks and columns
     C.core(B, F.CORES["a"], h, top, doors=(("N", 1.2, 1.0, "Staff"),), skip="S", name="a" + lv)
     C.core(B, F.CORES["b"], h, top, doors=(("N", 2.4, 1.0, "Staff"),), skip="S", name="b" + lv)
@@ -315,7 +322,7 @@ def fill(B, lv, plan, h, top):
         stacks(B, -25.6, -14.2, 13.9, 1, h, skip2)
     elif lv in "234":
         study_rooms(B, -25.9, 18.2, -14.2, 23.0, 3, h, top, lv)
-        wall(B, (-14.2, 23.05), (-25.9, 23.05), h, top, WHITE, t=0.1, base=C.BASE)
+        wall(B, (-14.2, 23.05), (-25.9, 23.05), h, top, WHITE, t=0.1, back=WHITE, base=C.BASE)
     # campus end of that slab
     ne = plan["ne"]
     if ne == "rooms":
@@ -383,13 +390,12 @@ def corridor(B, h, top):
     from ..kit.parts import door_shut as shut
     for (a, b), n in ((((-34.6, NE + 0.25), (-13.6, NE + 0.25)), 1), (((F.VOID_W - 9.0, SW - 0.2), (-34.6, SW - 0.2)), 2)):
         L = math.dist(a, b)
-        d = along(a, b)[0]
-        # seen from the corridor: right-hand side of b -> a
+        # seen from the corridor: right-hand side of a -> b
         gaps = [Gap(L * t - 0.9, L * t + 0.9, h, h + 2.14) for t in (0.3, 0.72)]
-        wall(B, b, a, h, top, WHITE, gaps, t=0.14, back=WHITE, base=C.BASE)
-        e = along(b, a)[0]
+        wall(B, a, b, h, top, WHITE, gaps, t=0.14, back=WHITE, base=C.BASE)
+        e = along(a, b)[0]
         for i, g in enumerate(gaps):
-            shut(B, "5.special%d%d" % (n, i), (b[0] + e[0] * g.s0, b[1] + e[1] * g.s0), (b[0] + e[0] * g.s1, b[1] + e[1] * g.s1), h, 2.14, "closed", name="Special collections", surf=("oak", "#e2b98a"))
+            shut(B, "5.special%d%d" % (n, i), (a[0] + e[0] * g.s0, a[1] + e[1] * g.s0), (a[0] + e[0] * g.s1, a[1] + e[1] * g.s1), h, 2.14, "closed", name="Special collections", surf=("oak", "#e2b98a"))
     for i in range(7):
         u = -32.0 + 4.6 * i
         B.prop("kl_case", u, -1.2, h, 0)
@@ -422,7 +428,7 @@ def reading_room(B, h):
         q = [(u0, v0, z(v0, i)), (u1, v0, z(v0, i + 1)), (u1, v1, z(v1, i + 1)), (u0, v1, z(v1, i))]
         m.face(q[::-1], CHERRY, grain=(0, 1, 0.5))
     w0, w1 = SAIL_W
-    m.face([(a, v0, z(v0, 0)), (a, v1, z(v1, 0)), (w0[0], v1, z(v1, 0))], CHERRY, grain=(0, 1, 0.5))
+    m.face([(w0[0], v1, z(v1, 0)), (a, v1, z(v1, 0)), (a, v0, z(v0, 0))], CHERRY, grain=(0, 1, 0.5))
     # low side: a white wall down to the flat ceiling; high side: clerestory over a white wall
     m.upright((b, v0), (a, v0), top, slope_h(v0), WHITE)
     m.upright((b, v0 - 0.02), (a, v0 - 0.02), top - 0.02, top, WHITE)
@@ -463,7 +469,7 @@ def reading_room(B, h):
             u = a + (b - a) * (i + 0.5) / 5
             m.box(u - 0.9, min(v, v + s * 0.22), top + 0.2, u + 0.9, max(v, v + s * 0.22), top + 0.3, WHITE)
             m.flat(rect(u - 0.85, min(v + s * 0.04, v + s * 0.18), u + 0.85, max(v + s * 0.04, v + s * 0.18)), top + 0.304, "lamp_soft")
-            B.light("globe", (u, v + s * 0.9, top + 0.9), 5200, 3000)
+            B.light("globe", (u, v + s * 1.3, top + 0.9), 5600, 3000)
     # tables across the room in two files, two between each pair of columns
     seed = 0
     for c in F.COLS[:4]:

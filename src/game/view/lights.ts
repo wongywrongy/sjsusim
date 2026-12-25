@@ -10,7 +10,7 @@ export class Flame {
   readonly at = new Vector3();
   private readonly flame: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly pool: Mesh<BufferGeometry, ShaderMaterial>;
-  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 }, least: { value: 0.012 } };
+  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 }, least: { value: 0.012 }, calls: { value: 0 } };
   private shown = 0;
   private set = false;
 
@@ -18,23 +18,30 @@ export class Flame {
     this.flame = new Mesh(new PlaneGeometry(2, 2), glowMaterial({
       name: 'game:flame',
       uniforms: this.u,
-      vertexHead: 'uniform vec3 at; uniform float size; uniform float least; varying vec2 vAt;',
+      covers: true,
+      vertexHead: 'uniform vec3 at; uniform float size; uniform float least; uniform float calls; varying vec2 vAt;',
       vertex: /* glsl */ `
 	vec4 p = viewMatrix * vec4( at, 1.0 );
-	vAt = position.xy;
-	p.xy += position.xy * max( size, - p.z * least );
+	// Room above it for the embers of a light that waits.
+	vAt = position.xy * vec2( 1.0, position.y > 0.0 ? 1.0 + 3.0 * calls : 1.0 );
+	p.xy += vAt * max( size, - p.z * least );
 	gl_Position = projectionMatrix * p;`,
-      fragmentHead: 'uniform float power; varying vec2 vAt;',
+      fragmentHead: 'uniform float power; uniform float calls; varying vec2 vAt;',
       fragment: /* glsl */ `
-	float r = length( vAt );
-	if ( r > 1.0 ) discard;
+	float r = min( 1.0, length( vAt ) );
+	if ( r >= 1.0 && calls < 0.5 ) discard;
 	float low = 1.0 - smoothstep( 0.12, 0.45, power );
 	float shake = 1.0 - low * 0.55 * ( 0.5 + 0.5 * sin( dClock * 31.0 + sin( dClock * 13.0 ) * 3.0 ) );
 	vec2 q = vAt * vec2( 1.15, vAt.y > 0.0 ? 0.8 : 1.25 );
 	float f = dot( q, q );
 	vec3 heart = mix( vec3( 1.0, 0.93, 0.74 ), vec3( 1.0, 0.55, 0.30 ), low );
 	vec3 skirt = mix( vec3( 1.0, 0.62, 0.24 ), vec3( 1.0, 0.22, 0.12 ), low );
-	glow = ( heart * exp( - f * 60.0 ) + skirt * ( exp( - f * 14.0 ) * 0.5 + pow( 1.0 - r, 2.5 ) * 0.2 ) ) * shake * smoothstep( 0.0, 0.06, power );`,
+	glow = ( heart * exp( - f * 60.0 ) + skirt * ( exp( - f * 14.0 ) * 0.5 + pow( 1.0 - r, 2.5 ) * 0.2 ) ) * shake * smoothstep( 0.0, 0.06, power );
+	if ( calls > 0.5 ) for ( float i = 0.0; i < 7.0; i ++ ) {
+		float k = fract( dClock * 0.16 + i / 7.0 );
+		vec2 e = vAt - vec2( sin( dClock * 1.1 + i * 2.4 ) * ( 0.08 + 0.3 * k ), k * 3.8 );
+		glow += vec3( 1.0, 0.66, 0.26 ) * exp( - dot( e, e ) * 260.0 ) * smoothstep( 0.0, 0.08, k ) * ( 1.0 - k );
+	}`,
     }));
     this.flame.name = 'game:flame';
     this.flame.renderOrder = 53;
@@ -91,8 +98,9 @@ export class Flame {
     this.flame.visible = this.pool.visible = on;
     if (!on) return;
     this.u.power.value = this.shown;
-    this.u.size.value = waiting ? 1.05 + 0.12 * Math.sin(clock.value * 2.3) : 0.26 + 0.3 * Math.sqrt(this.shown);
-    this.u.least.value = waiting ? 0.034 : 0.012;
+    this.u.calls.value = waiting ? 1 : 0;
+    this.u.size.value = waiting ? 0.95 + 0.1 * Math.sin(clock.value * 2.3) : 0.26 + 0.3 * Math.sqrt(this.shown);
+    this.u.least.value = waiting ? 0.04 : 0.012;
     const pos = this.pool.geometry.getAttribute('position') as BufferAttribute;
     const spot = this.pool.geometry.getAttribute('spot');
     const reach = 2.4 + 4.2 * Math.sqrt(this.shown);

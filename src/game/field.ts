@@ -8,8 +8,11 @@
  * changes, lamps, passes, needs and distances change with it.
  */
 import type { XZ } from '../../shared/types';
+import { lightOf } from '../nature/furniture/fixed';
+import { type FurnitureKind, LAMP_KINDS } from '../nature/furniture/items';
+import { isLamp, isStreetLight } from '../nature/lamps';
 import { buildHeightMap, gridFor } from '../light/heightmap';
-import { PATH_LAMP, placeLamps } from '../light/lamps';
+import { PATH_LAMP, builtUp, placeLamps } from '../light/lamps';
 import { LEVELS } from '../light/options';
 import { type CollisionWorld, pointInRing } from '../player/collision';
 import { PLAYER } from '../player/state';
@@ -17,15 +20,18 @@ import { RIDE } from '../ride/tuning';
 import { type PathGraph, buildGraph, nearestNode, nearestOnPath, reach, segmentClear } from './graph';
 import { PLACES, type Places } from './places';
 import { TUNE, carries } from './rules';
-import { type CampusFiles, furnitureId, staticCollision } from './static';
+import { type CampusFiles, furniture, furnitureId, staticCollision } from './static';
 
 export interface FieldLamp {
-  /** The lamp's id in the light: an OSM id, or "<way id>:<n>" for one placed along a walk. */
+  /** The lamp's id in the light: an OSM id, the survey's id, or "<way id>:<n>" for one placed along a walk. */
   id: string;
-  /** The lantern, and the height of the ground below it. */
+  /** The light itself: its spot, its height above the ground there, and the height of that ground. */
   x: number;
   z: number;
+  height: number;
   groundY: number;
+  /** The model it hangs in; `post` is the light's own. */
+  head: FurnitureKind | 'post';
   /** Where a rider goes by it: free ground beside the post, on the side of the walk. */
   pass: XZ;
   /** Walkway node next to the pass. */
@@ -68,6 +74,8 @@ export interface Field extends FieldData {
 export const RIDER = RIDE.bodyRadius + 0.1;
 /** How far from a post a rider passes who wants its light, m. */
 const ARM = 1.2;
+/** How far from a mapped walk a lamp may stand, m: across a lawn or a plaza. */
+const OFF = 24;
 
 export function distToRings(rings: XZ[][], x: number, z: number): number {
   let best = Infinity;
@@ -96,24 +104,37 @@ export function buildField(files: CampusFiles, ground: Ground, places: Places = 
   const outline = files.areas.find((a) => a.kind === 'campus')?.polygon.outer ?? [];
 
   // ---------- lamps: the campus' own, seen from the walks ----------
-  const mapped = files.points.filter((p) => p.kind === 'street_lamp').map((p) => {
-    const g = ground.groundAt(p.x, p.z);
-    return { id: p.id, x: p.x, y: g + PATH_LAMP.height, z: p.z, groundY: g };
-  });
+  // The same list as loadLampLights() in src/nature/lamps.ts: what is mapped, and what was surveyed.
+  const { points, surveyed } = furniture(files);
+  const post = new Map<string, { foot: XZ; head: FurnitureKind }>();
+  const mapped: { id: string; x: number; y: number; z: number; groundY: number }[] = [];
+  const add = (id: string, head: FurnitureKind, foot: XZ, x: number, z: number, height: number) => {
+    const g = ground.groundAt(...foot);
+    post.set(id, { foot, head });
+    mapped.push({ id, x, y: g + height, z, groundY: g });
+  };
+  for (const p of points) if (isLamp(p)) add(p.id, 'lamp_post', [p.x, p.z], p.x, p.z, PATH_LAMP.height);
+  for (const i of surveyed) {
+    const at = LAMP_KINDS.has(i.kind) ? lightOf(i, files.survey?.models?.[i.kind]) : null;
+    if (at) add(i.id, i.kind, [i.x, i.z], at.x, at.z, at.height);
+  }
+  mapped.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const streetLights = files.points.filter(isStreetLight);
   // The same grid as src/light/index.ts, which coarsens it for a larger world.
   const b = ground.bounds;
   const grow = Math.max(1, Math.sqrt(((b.maxX - b.minX) * (b.maxZ - b.minZ)) / 1.5e6));
   const map = buildHeightMap(gridFor(b, cell * grow), ground.groundAt, files.buildings, files.trees);
   const near = (x: number, z: number) => outline.length < 3 || pointInRing(outline, x, z) || distToRings([outline], x, z) < 3;
   let lamps: FieldLamp[] = [];
-  for (const l of placeLamps({ mapped, paths: files.paths, areas: files.areas, map, groundAt: ground.groundAt, guess: true })) {
+  for (const l of placeLamps({ mapped, streetLights, paths: files.paths, areas: files.areas, map, groundAt: ground.groundAt, guess: true, taken: builtUp(files.buildings, files.structures.structures) })) {
     // Street lamps belong to the city and burn anyway.
     if (l.kind !== 'path' || !near(l.x, l.z)) continue;
     // One that ended up inside a building or a planter is out. Its own post is what it may stand in.
-    const inside = collision.solidAt(l.x, l.z);
+    const own = post.get(l.id);
+    const inside = collision.solidAt(...(own?.foot ?? l.foot));
     if (inside !== null && inside !== furnitureId(l.id)) continue;
     const spot = passBeside(l.x, l.z, collision, graph);
-    if (spot) lamps.push({ id: l.id, x: l.x, z: l.z, groundY: l.groundY, ...spot });
+    if (spot) lamps.push({ id: l.id, x: l.x, z: l.z, height: l.y - l.groundY, groundY: l.groundY, head: own?.head ?? 'post', ...spot });
   }
 
   // The light is taken from here. A lamp plays if somebody on foot, the slowest carrier, can bring the light to it from
@@ -154,22 +175,24 @@ function freeNear(col: CollisionWorld, x: number, z: number): XZ {
 }
 
 /**
- * Free ground to pass a lamp on: an arm's length from the post on the side of the nearest walk, or else as near as
- * that walk gets. Null if no rider gets close enough to light it. The lamp's own post is solid and stays where it is:
- * it is the spot beside it that has to be free, not the spot it stands on.
+ * Free ground to pass a lamp on: an arm's length from the light, on the side of the nearest walk if there is room, with a
+ * clear way there from that walk. Wide malls and plazas have their lamps well off the line that is mapped as the walk.
+ * Null if no rider gets close enough to light it. The lamp's own post is solid and stays where it is: it is the spot
+ * beside it that has to be free, not the spot it stands on.
  */
 function passBeside(x: number, z: number, col: CollisionWorld, g: PathGraph): { pass: XZ; node: number } | null {
-  const most = TUNE.reach - 1;
-  const on = nearestOnPath(g, x, z, most, (p) => col.isFree(p[0], p[1], RIDER));
+  const on = nearestOnPath(g, x, z, OFF, (p) => col.isFree(p[0], p[1], RIDER));
   if (!on) return null;
-  const d = Math.hypot(on[0] - x, on[1] - z);
-  let pass = on;
-  if (d > ARM) {
-    const p: XZ = [x + ((on[0] - x) / d) * ARM, z + ((on[1] - z) / d) * ARM];
-    if (segmentClear(col, on, p, RIDER)) pass = p;
-  }
   const node = nearestNode(g, on[0], on[1], (i, far) => far < 40 && segmentClear(col, on, [g.x[i]!, g.z[i]!], RIDER * 0.9));
-  return node < 0 ? null : { pass, node };
+  if (node < 0) return null;
+  const d = Math.hypot(on[0] - x, on[1] - z);
+  if (d <= ARM) return { pass: on, node };
+  const to = Math.atan2(on[1] - z, on[0] - x);
+  for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+    const p: XZ = [x + Math.cos(to + turn) * ARM, z + Math.sin(to + turn) * ARM];
+    if (segmentClear(col, on, p, RIDER)) return { pass: p, node };
+  }
+  return d < TUNE.reach - 1 ? { pass: on, node } : null;
 }
 
 /** The furthest apart two lamps may be, pass to pass, for a light fetched at the one to reach the other at this speed. */

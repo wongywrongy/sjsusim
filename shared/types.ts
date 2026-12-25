@@ -290,6 +290,8 @@ export interface DoorLink {
   bearingDeg: number;
   width: number;
   source: 'map' | 'model' | 'photo' | 'guess';
+  /** Staff or delivery door: in the list, but it has no walk node and is never a destination. */
+  service?: true;
 }
 
 // ---------- structures.json: outdoor floors and walls that are built, not ground ----------

@@ -126,7 +126,7 @@ def merge(entries, area_feats, point_feats, trees, terrain, paths, messages):
     rep = {}
     data = read(RAW / "city_placed.json", messages, "lamps, meters, racks, docks, signals, curbs and sidewalks")
     if data:
-        point_feats = merge_points(data["points"], entries, point_feats, terrain, paths, rep)
+        point_feats = merge_points(data["points"], entries, area_feats, point_feats, terrain, paths, rep)
         ids = {f["id"] for f in area_feats}
         new = [a for a in data["areas"] if a["id"] not in ids]
         area_feats = area_feats + sorted(new, key=lambda a: a["id"])
@@ -136,7 +136,7 @@ def merge(entries, area_feats, point_feats, trees, terrain, paths, messages):
     return area_feats, point_feats, trees, rep
 
 
-def merge_points(city, entries, points, terrain, paths, rep):
+def merge_points(city, entries, areas, points, terrain, paths, rep):
     seen = json.loads(SEEN.read_text(encoding="utf-8")) if SEEN.exists() else {}
     points = [dict(p, tags=dict(p["tags"])) for p in points if p["id"] not in seen.get("remove", {})]
     y = lambda p: p.update(y=coords.r(terrain.at(p["x"], p["z"]), 2))  # noqa: E731
@@ -171,6 +171,8 @@ def merge_points(city, entries, points, terrain, paths, rep):
     # Racks and docks: OSM's places are surveyed on the spot, the city's are addresses. The city only adds.
     for kind, reach in (("bike_rack", SAME_RACK), ("bicycle_rental", SAME_DOCK)):
         have = group(points, kind)
+        if kind == "bicycle_rental":        # some stations are mapped as an outline
+            have = have + [dict(zip(("x", "z"), geom.ring_centroid_area(a["polygon"]["outer"])[:2])) for a in areas if a["kind"] == kind]
         n = 0
         for q in group(city, kind):
             if any(math.hypot(p["x"] - q["x"], p["z"] - q["z"]) < reach for p in have):

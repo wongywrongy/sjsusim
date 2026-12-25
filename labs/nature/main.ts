@@ -16,6 +16,7 @@
  *   ?showcase=1        one of each furniture model in a row on the lawn next to a 1.75 m figure, for scale checks
  *   ?light=1           the Light track's sun, sky and lamps instead of the shell's stand-in
  *   ?baked=0           build the ground in the page instead of loading the one built ahead of time
+ *   ?ground=force      load the one built ahead of time even if the data files have changed since (also in the game)
  *   ?bumpy=1           replace the terrain with rolling test hills, to see draping and real steps
  *   ?wind=3            freeze the wind clock at this many seconds (automation freezes it at 3 by itself)
  *   ?trees=1           also run the tree track's system if src/nature/trees/system.ts exists
@@ -218,7 +219,7 @@ async function boot(): Promise<void> {
     }
   }
 
-  const ground: GroundSystem = createGroundSystem({ clip, features: num(search, 'gm', ALL_FEATURES), ownGroundAt: true, baked: !on(search, 'bumpy', false) && on(search, 'baked', true) });
+  const ground: GroundSystem = createGroundSystem({ clip, features: num(search, 'gm', ALL_FEATURES), ownGroundAt: true, baked: on(search, 'bumpy', false) || !on(search, 'baked', true) ? false : undefined });
   const buildings = createPlaceholderBuildings();
   const furniture = createFurnitureSystem({ clip, extra: showcase });
   const grass = createGrassSystem();

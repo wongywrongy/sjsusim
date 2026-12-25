@@ -1,0 +1,14 @@
+{
+ "art_building": {
+  "triangles": 15202,
+  "drawCalls": 10,
+  "MB": 0.82,
+  "textureMemoryMB": 38.7
+ },
+ "art_building_lod1": {
+  "triangles": 908,
+  "drawCalls": 4,
+  "MB": 0.04,
+  "textureMemoryMB": 2.3
+ }
+}

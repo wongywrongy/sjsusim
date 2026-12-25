@@ -17,8 +17,10 @@ const SETS = {
   furniture: {
     signals_4th: 'pos=-262,-83&look=128,2&time=15',
     signals_7th: 'pos=316,262&look=40,2&time=15',
-    stop_5th: 'pos=-168,-128&look=170,-4&time=15',
-    names_close: 'pos=-240,-78&look=60,18&time=11',
+    stop_5th: 'pos=-170.4,-137.8&look=141,2&time=13',
+    names_close: 'pos=-236.5,-59.6&look=50,30&time=15',
+    names_post: 'pos=-144.1,-131.2&look=322,13&time=13',
+    curbs_painted: 'pos=-229.9,-51.7&look=145,-12&time=14',
     bike_posts: 'pos=60,-241&look=60,-6&time=15',
     signals_night: 'pos=-262,-83&look=128,2&time=21',
     above_7th: 'pos=330,30,272&look=0,-45&time=13',

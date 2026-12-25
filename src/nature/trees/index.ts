@@ -10,13 +10,14 @@
  *   material.ts    how leaves, bark and distant trees are lit
  *   assets.ts      loading
  */
-import { type Camera, type DirectionalLight, Frustum, Group, Matrix4, type OrthographicCamera, Vector3 } from 'three';
+import { Frustum, Group, Matrix4, type OrthographicCamera, Vector3 } from 'three';
 import type { AreaFeature, GameContext, GameSystem, QualityLevel, TreeRecord, XZ } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
 import { currentGround, whenGround } from '../ground/current';
 import { advanceWind, releaseWind } from '../wind';
 import { LoadQueue, loadModel, MODELS, PictureLoader, PictureStack, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
 import { Batch, cardShape, treeTexels, variantTexels } from './batches';
+import { readPlanes, sunFinder } from './frame';
 import { FAR, InstanceList, type LevelSettings, LevelPicker, MID, NEAR } from './lod';
 import { createTreeMaterials, type TreeMaterials, type TreeUniforms } from './material';
 import { insideRing, type PlacedTree, type Placement, placeTrees } from './placement';
@@ -452,39 +453,6 @@ function footing(app: AppContext, x: number, z: number): number {
   // not further down than a step: next to a wall or a curb the tree stands on its own side
   const low = Math.min(at(0.3, 0), at(-0.3, 0), at(0, 0.3), at(0, -0.3));
   return Math.max(here - 0.15, Math.min(here, low));
-}
-
-function readPlanes(cam: Camera & { projectionMatrix: Matrix4 }, vp: Matrix4, frustum: Frustum, out: Float32Array): void {
-  vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  frustum.setFromProjectionMatrix(vp, cam.coordinateSystem);
-  frustum.planes.forEach((p, i) => out.set([p.normal.x, p.normal.y, p.normal.z, p.constant], i * 4));
-}
-
-/** Direction to whatever throws the shadows: the light track's sun or moon if there is one, else the clock's sun. */
-function sunFinder(app: AppContext): (out: Vector3) => void {
-  let light: DirectionalLight | null = null;
-  let looked = 0;
-  const a = new Vector3();
-  const b = new Vector3();
-  return (out) => {
-    if ((!light || !light.parent) && looked-- <= 0) {
-      light = null;
-      looked = 60;
-      app.scene.traverse((o) => {
-        if ((o as DirectionalLight).isDirectionalLight && o.castShadow) light ??= o as DirectionalLight;
-      });
-    }
-    if (light) {
-      a.setFromMatrixPosition(light.matrixWorld);
-      b.setFromMatrixPosition(light.target.matrixWorld);
-      a.sub(b);
-      if (a.lengthSq() > 1e-6) {
-        out.copy(a.normalize());
-        return;
-      }
-    }
-    out.copy(app.time.sunDir);
-  };
 }
 
 export { FAR, MID, NEAR };

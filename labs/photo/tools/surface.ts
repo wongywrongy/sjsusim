@@ -1,7 +1,7 @@
 /**
  * What our own ground is made of, as a picture the photo pipeline can read: one byte (SURF id) per 0.25 m cell.
  *
- *   npx tsx labs/photo/tools/surface.ts [out folder]      default data/cache/city_photo/
+ *   npx tsx labs/photo/tools/surface.ts [out folder] [data folder]      default data/cache/city_photo/ public/data/
  *
  * Writes surface.u8 (row 0 is the north edge, 255 = nothing there) and surface.json (grid, names, target colors).
  * It builds the ground from public/data the way the game does and paints its triangles, highest last.
@@ -15,7 +15,7 @@ import { LOOKS, SURF_NAMES, type SurfId } from '../../../src/nature/ground/surfa
 import { decodeTerrainBin, Terrain } from '../../../src/nature/terrain';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const data = join(root, 'public', 'data');
+const data = process.argv[3] ?? join(root, 'public', 'data');
 const json = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
 const out = process.argv[2] ?? join(root, 'data', 'cache', 'city_photo');
 const CELL = 0.25;

@@ -11,7 +11,7 @@
  */
 import type { BuildingEntry } from '../../../shared/types';
 import { distPointSeg } from './geom';
-import { SAME_COLOR, colorDistance } from './palette';
+import { SAME_COLOR, colorDistance, parseHexColor } from './palette';
 import { planBuilding } from './plan';
 import { wallChoices } from './styles';
 
@@ -174,4 +174,27 @@ export function sameWallPairs(entries: readonly BuildingEntry[], walls: Readonly
     }
   }
   return pairs;
+}
+
+/**
+ * Roof colours measured from above, by building id, out of a file like data/derived/roof_colors.json
+ * (`{ "<id>": { "srgb": "#rrggbb", "confidence": "high" | "low", ... } }`): pass each on as
+ * `FacadeOptions.roofColor`, or write it into the manifest entry as a top-level `roofColor`.
+ * Only the measurements marked "high" are taken; a plain `{ "<id>": "#rrggbb" }` is read as well.
+ * Anything else in the file is skipped, and a file that is no object gives an empty map.
+ */
+export function roofColorsFrom(file: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!file || typeof file !== 'object' || Array.isArray(file)) return out;
+  for (const [id, v] of Object.entries(file as Record<string, unknown>)) {
+    let hex: unknown = v;
+    if (v && typeof v === 'object') {
+      const rec = v as { srgb?: unknown; confidence?: unknown };
+      if (rec.confidence !== 'high') continue;
+      hex = rec.srgb;
+    }
+    const c = parseHexColor(hex);
+    if (c !== null) out.set(id, `#${c.toString(16).padStart(6, '0')}`);
+  }
+  return out;
 }

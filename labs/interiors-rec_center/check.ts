@@ -38,7 +38,7 @@ say(`places for people nobody can reach (of ${spots.length})`, spots.flatMap((s)
 say('places for people outside every room', spots.filter((s) => !s.room).map((s) => `${s.id}(${F.grid(s.x, s.z).map((n) => n.toFixed(1)).join()})`));
 const out = space.data.outline as P[];
 const pool = e.drops.filter((d) => d.y - d.to > 0.6 && !inRing(out, d.u, d.v) && d.y < 0.2);
-if (pool.length) console.log(`note ${pool.length} steps down outdoors at the pool deck's edge: the game does not load data/structures.json yet`);
+if (pool.length) console.log(`note ${pool.length} steps down outdoors at the pool deck's edge: look at the deck in data/structures.json`);
 say('holes in floors', e.drops.filter((d) => d.y - d.to > 0.6 && !pool.includes(d)).map((d) => `(${d.u.toFixed(1)},${d.v.toFixed(1)}) ${d.y.toFixed(2)}->${d.to.toFixed(2)}`));
 // inside the walls, but reached only through one: nobody may stand between the storeys or on a roof
 const HEIGHTS = [G, S];
@@ -48,7 +48,9 @@ for (let u = BOX.u0; u < BOX.u1; u += 0.5)
   for (let v = BOX.v0; v < BOX.v1; v += 0.5) {
     if (inRing(out, u, v)) continue;
     const p = ground(u, v);
-    if (p.y > 1.2) high.push(`(${u},${v}) ${p.y.toFixed(2)}`);
+    const [x, z] = F.point(u, v);
+    // raised by the interior, not by an outdoor structure such as the pool's bleachers
+    if (p.y > 1.2 && lib.indoors.near(x, z) && lib.indoors.floorAt(x, z, 1.4) === p.y) high.push(`(${u},${v}) ${p.y.toFixed(2)}`);
   }
 say('outdoor ground missing under upper floors', high);
 

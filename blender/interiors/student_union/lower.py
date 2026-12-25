@@ -62,6 +62,7 @@ def bowling(B):
     ribs(B, E0, APPROACH, E1, N1, top, 0.55, 1.22, "v")
     m.flat(rect(W0, APPROACH, E0, N0), DROPPED, ("satin", "#1b252c"), up=False)
     m.upright((W0, APPROACH), (E0, APPROACH), DROPPED, top, DEEP)
+    m.upright((E0, APPROACH), (E0, N1), DROPPED, top, DEEP)              # its short edge towards the billiards
     m.picture("bowling", (9.6, APPROACH - 0.004), (15.6, APPROACH - 0.004), DROPPED + 0.22, DROPPED + 0.92)
     # lowered along the south wall and under the open court
     m.box(W0, S0, F.FOOT, 26.70, SOFFIT, top, WHITE, skip="SWET")

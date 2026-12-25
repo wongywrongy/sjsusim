@@ -134,7 +134,8 @@ class Placer:
                                             if e["collision"]["type"] != "none"])
         shapely.prepare(self.buildings)
         self.trunks = np.array([(q["x"], q["z"]) for q in read("trees.json")])
-        self.walks = shapely.MultiLineString([e["points"] for e in read("nav/walk.json")["edges"] if e["kind"] in ("sidewalk", "path")])
+        # the mapped lines, not nav/walk.json: nav bends its lines around the things placed here
+        self.walks = shapely.MultiLineString([w["points"] for w in read("paths.json") if w["kind"] in ("footway", "path", "pedestrian", "cycleway")])
         shapely.prepare(self.walks)
         self.seen = json.loads((HERE / "seen.json").read_text(encoding="utf-8")) if area == "campus" else {}
         self.points, self.lines, self.placed = [], [], []
@@ -284,14 +285,16 @@ class Placer:
         have = [j for j in roads if j["control"] == "signal"]
         taken = set()
         kinds = {"Traffic Signal": "signal", "Traffic Signal (Ped Crossing)": "pedestrian", "RRFB": "beacon"}
-        for q in self.items("signals", lambda r: "DEACTIVATIONDATE" not in r):
+        # a signal without a start date is planned: 6th at San Fernando still has a painted STOP in the 2026 photo
+        on = lambda r: "DEACTIVATIONDATE" not in r and ("ORIGINALACTIVATIONDATE" in r or r["SHOPTYPE"] == "RRFB")  # noqa: E731
+        for q in self.items("signals", on):
             r = q["r"]
             far = lambda j: math.hypot(j["x"] - q["x"], j["z"] - q["z"])  # noqa: B023,E731
             near = [j for j in have if far(j) < 30]
             taken.update(j["id"] for j in near)
             j = min(near or roads, key=lambda j: (far(j), j["id"]))
             known = far(j) < 30
-            if not near:
+            if not near and r["SHOPTYPE"] != "RRFB":
                 self.report["signals"].setdefault("noSignalInNav", []).append(
                     "%s at %.0f,%.0f (nav: %s %s)" % (r["INTERSECTIONNAME1"], q["x"], q["z"], j["id"] if known else "no junction", j["control"] if known else ""))
             self.point("city-signal-%d" % q["key"], "traffic_signals", (q["x"], q["z"]),

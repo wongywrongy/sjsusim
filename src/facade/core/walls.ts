@@ -24,6 +24,8 @@ export interface EmitCtx {
   doorways: 'leaf' | 'dark' | 'open';
   /** The wall material of the run being emitted, when a FacadeSpec side rule gave it its own. */
   wall?: string;
+  /** How open balcony railings are drawn; without it, the form the detail level asks for (`naturalRail`). */
+  rail?: 'pickets' | 'rails' | 'light' | 'bare';
 }
 
 /** The wall material of a run: its own (a FacadeSpec side rule) or the style's. */

@@ -68,6 +68,8 @@ def make():
         floors.build(B, lv)
     atrium.stairs(B)
     doors.outside(B)
+    # parts of the exterior model that stand in the rooms: the sail's south wall runs down through floors 5 to 8, and the bars of the sloped skylight are drawn here too
+    B.cuts += [[-37.3, -6.7, 19.0, -5.6, -6.4, 40.0], [4.3, -5.5, 23.6, 15.25, 2.95, 32.4]]
     return B
 
 

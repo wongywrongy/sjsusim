@@ -33,6 +33,7 @@ PUBLIC = ROOT / "public" / "data"
 RAW = ROOT / "data" / "raw"
 OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
 LANDMARKS_DIR = ROOT / "blender" / "landmarks"
+OTHER_TRACKS = True       # False (selftest): the files were built without the city layers and the city photos
 #: `model.path`, `lod1Path` and the paths of props are files under this folder. None switches that check off.
 ASSETS = ROOT / "public"
 #: A door may sit this far above or below the floor or ground in front of it (m), read this far out (m).
@@ -82,10 +83,11 @@ def ground_at(tm, vals, x, z):
 def check_doors(rep, info, man, ground, structs):
     """Warn when a door of public/data/nav/doors.json is more than DOOR_STEP above or below what lies in front of it.
 
-    doors.json has no height. A door's height is the `y` of the same door id in interiors/index.json
-    (world Y), or else the `baseY` of its building. In front of it: the terrain DOOR_REACH out along
-    the door's bearing, or a structure floor under that point or under the door itself, whichever is
-    nearest in height. Never an error: both files belong to other tracks and may be missing or stale.
+    A door's height is its own `y` (the floor in the doorway, which the landmark models give), or
+    else the `y` of the same door id in interiors/index.json (world Y), or else the `baseY` of its
+    building. In front of it: the terrain DOOR_REACH out along the door's bearing, or a structure
+    floor under that point or under the door itself, whichever is nearest in height. Never an error:
+    the files may be missing or stale, and a guessed door has no height of its own.
     """
     try:
         doors = json.loads((PUBLIC / "nav" / "doors.json").read_text(encoding="utf-8"))
@@ -105,14 +107,15 @@ def check_doors(rep, info, man, ground, structs):
     base = {e.get("id"): e.get("baseY") for e in man["buildings"] if isinstance(e, dict)}
     floors = [(q.get("building"), f) for q in structs for f in q.get("floors", [])]
     tm, vals = ground
-    off, checked = [], 0
+    off, checked, by_source = [], 0, {}
     for d in doors:
         if not (isinstance(d, dict) and all(is_num(d.get(k)) for k in ("x", "z", "bearingDeg"))):
             continue
-        y, src = (inside[d.get("id")], "interior") if d.get("id") in inside else (base.get(d.get("building")), "baseY")
+        y, src = (d["y"], "y") if is_num(d.get("y")) else (inside[d.get("id")], "interior") if d.get("id") in inside else (base.get(d.get("building")), "baseY")
         if not is_num(y):
             continue
         checked += 1
+        by_source[src] = by_source.get(src, 0) + 1
         b = math.radians(d["bearingDeg"])
         px, pz = d["x"] + math.sin(b) * DOOR_REACH, d["z"] - math.cos(b) * DOOR_REACH
         best = (abs(ground_at(tm, vals, px, pz) - y), ground_at(tm, vals, px, pz), "ground")
@@ -122,13 +125,23 @@ def check_doors(rep, info, man, ground, structs):
                     h = structures.height_at(f, qx, qz)
                     best = min(best, (abs(h - y), h, "floor %r of %s" % (f["id"], bid)))
         if best[0] > DOOR_STEP:
-            off.append((best[0], "doors[%s]" % d.get("id"), "door at Y %.2f (%s), %s in front at %.2f: %.2f m %s"
-                        % (y, src, best[2], best[1], best[0], "above it" if y > best[1] else "below it")))
+            off.append((best[0], "doors[%s]" % d.get("id"), "door at Y %.2f (%s%s), %s in front at %.2f: %.2f m %s"
+                        % (y, src, ", service" if d.get("service") is True else "", best[2], best[1], best[0], "above it" if y > best[1] else "below it")))
     off.sort(key=lambda q: (-q[0], q[1]))
     for _, where, msg in off:
         rep.warn(where, msg)
-    info["doors"] = "%d checked, %d more than %.1f m off the ground in front" % (checked, len(off), DOOR_STEP)
+    info["doors"] = "%d checked (height from %s), %d more than %.1f m off the ground in front" % (
+        checked, ", ".join("%s %d" % (k, by_source[k]) for k in ("y", "interior", "baseY") if k in by_source), len(off), DOOR_STEP)
 
+
+
+def other_buildings():
+    """Ids of the buildings that data/overrides/ground.json adds (pipeline/city_photo/corrections.py)."""
+    try:
+        from city_photo import corrections
+        return {e["id"] for e in corrections.add_buildings([], lambda x, z: 0.0, [])} if OTHER_TRACKS else set()
+    except Exception:  # noqa: BLE001
+        return set()
 
 
 def skipped_ids():
@@ -311,8 +324,8 @@ def check_entry(rep, e):
     w = "manifest[%s]" % (e.get("id") if isinstance(e, dict) else "?")
     if not check_keys(rep, w, e, ENTRY_KEYS, ENTRY_REQUIRED):
         return
-    if not (is_str(e["id"]) and re.match(r"^[wr]\d+$", e["id"])):
-        rep.err(w, "id must look like w123 or r123")
+    if not (is_str(e["id"]) and re.match(r"^([wr]\d+|ov[0-9a-f]+)$", e["id"])):
+        rep.err(w, "id must look like w123 or r123, or ov1a2b for a building from Overture")
     if not (e["name"] is None or (is_str(e["name"]) and e["name"])):
         rep.err(w, "name must be a non-empty string or null")
     if not (is_str(e["kind"]) and e["kind"]):
@@ -462,8 +475,12 @@ def validate():
                 want = in_raw - skipped
                 if want - ids:
                     rep.err("manifest", "%d raw buildings are missing: %s" % (len(want - ids), sorted(want - ids)[:10]))
-                if ids - in_raw:
-                    rep.err("manifest", "ids not in the raw data: %s" % sorted(ids - in_raw)[:10])
+                # buildings the map lacks: Overture (pipeline/city_layers) and the ones seen on the city photos
+                others = {i for i in ids if re.match(r"^ov[0-9a-f]+$", i)} | other_buildings()
+                if ids - in_raw - others:
+                    rep.err("manifest", "ids not in the raw data: %s" % sorted(ids - in_raw - others)[:10])
+                if ids & others:
+                    info["buildingsNotOnTheMap"] = len(ids & others)
                 if ids & skipped:
                     rep.err("manifest", "entries an override marks \"skip\" are still there: %s" % sorted(ids & skipped)[:10])
                 by_id = {e.get("id"): e for e in man["buildings"] if isinstance(e, dict)}

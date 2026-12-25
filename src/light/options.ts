@@ -21,7 +21,7 @@ export interface LightLevel {
   refresh: number;
   taps: 4 | 9;
   /** Lamps that can light one point. */
-  lamps: 4 | 8;
+  lamps: 4 | 6 | 8;
   lampReach: boolean;
   /** Lamp posts drawn: how far, how many, how round. */
   posts: { reach: number; most: number; sides: number; shadows: boolean };
@@ -37,7 +37,7 @@ export const LEVELS: Record<QualityLevel, LightLevel> = {
     posts: { reach: 45, most: 18, sides: 3, shadows: false }, sky: 256, hdr: false,
   },
   medium: {
-    cell: 1.5, paintCell: 3, volumeCell: 3, layers: 12, rays: 7, tile: 1024, cascades: [8, 26, 80, 250], live: 2, refresh: 120, taps: 4, lamps: 4, lampReach: true,
+    cell: 1.5, paintCell: 3, volumeCell: 3, layers: 12, rays: 7, tile: 1024, cascades: [8, 26, 80, 250], live: 2, refresh: 120, taps: 4, lamps: 6, lampReach: true,
     posts: { reach: 95, most: 60, sides: 5, shadows: true }, sky: 384, hdr: false,
   },
   high: {

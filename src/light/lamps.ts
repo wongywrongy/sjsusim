@@ -333,11 +333,12 @@ export interface LampTable {
   /** Rows where the list of lamps and the reach table start. */
   listRow: number;
   reachRow: number;
-  /** Lamps in the fullest cell before the list was cut to 8. */
+  /** Lamps that would reach the fullest cell at their full radius. */
   most: number;
 }
 
-export function lampTable(lamps: Lamp[], map: HeightMap): LampTable {
+/** `perPoint`: how many lamps the shader looks at for one point (options.ts, `lamps`). */
+export function lampTable(lamps: Lamp[], map: HeightMap, perPoint = 8): LampTable {
   const columns = Math.ceil((map.width * map.cell) / LAMP_CELL);
   const rows = Math.ceil((map.depth * map.cell) / LAMP_CELL);
   const width = Math.max(32, columns * 2);
@@ -346,30 +347,61 @@ export function lampTable(lamps: Lamp[], map: HeightMap): LampTable {
   const height = reachRow + Math.max(1, Math.ceil((lamps.length * (TURNS / 4)) / width));
   const data = new Float32Array(width * height * 4);
 
-  const cells: { i: number; e: number }[][] = Array.from({ length: columns * rows }, () => []);
-  lamps.forEach((l, i) => {
-    const c0 = Math.max(0, Math.floor((l.x - l.radius - map.minX) / LAMP_CELL));
-    const c1 = Math.min(columns - 1, Math.floor((l.x + l.radius - map.minX) / LAMP_CELL));
-    const r0 = Math.max(0, Math.floor((l.z - l.radius - map.minZ) / LAMP_CELL));
-    const r1 = Math.min(rows - 1, Math.floor((l.z + l.radius - map.minZ) / LAMP_CELL));
-    const h = l.y - l.groundY;
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        // Nearest point of the cell to the lamp decides whether the lamp is listed and how high.
-        const x0 = map.minX + c * LAMP_CELL;
-        const z0 = map.minZ + r * LAMP_CELL;
-        const dx = Math.max(x0 - l.x, 0, l.x - x0 - LAMP_CELL);
-        const dz = Math.max(z0 - l.z, 0, l.z - z0 - LAMP_CELL);
-        const d2 = dx * dx + dz * dz + 0.25 * h * h;
-        if (d2 >= l.radius * l.radius) continue;
-        // Nothing behind a floodlight.
-        if (l.aim && (x0 + LAMP_CELL / 2 - l.x) * l.aim[0] + (z0 + LAMP_CELL / 2 - l.z) * l.aim[2] < -LAMP_CELL * 0.4) continue;
-        cells[r * columns + c]!.push({ i, e: (l.strength * (1 - (d2 / l.radius ** 2) ** 2) ** 2) / (d2 + 3.5) });
+  let cells: { i: number; e: number; near: number }[][] = [];
+  const radius = lamps.map((l) => l.radius);
+  const fill = () => {
+    cells = Array.from({ length: columns * rows }, () => []);
+    lamps.forEach((l, i) => {
+      const reach = radius[i]!;
+      const c0 = Math.max(0, Math.floor((l.x - reach - map.minX) / LAMP_CELL));
+      const c1 = Math.min(columns - 1, Math.floor((l.x + reach - map.minX) / LAMP_CELL));
+      const r0 = Math.max(0, Math.floor((l.z - reach - map.minZ) / LAMP_CELL));
+      const r1 = Math.min(rows - 1, Math.floor((l.z + reach - map.minZ) / LAMP_CELL));
+      const h = l.y - l.groundY;
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          // Nearest point of the cell to the lamp decides whether the lamp is listed and how high.
+          const x0 = map.minX + c * LAMP_CELL;
+          const z0 = map.minZ + r * LAMP_CELL;
+          const dx = Math.max(x0 - l.x, 0, l.x - x0 - LAMP_CELL);
+          const dz = Math.max(z0 - l.z, 0, l.z - z0 - LAMP_CELL);
+          const d2 = dx * dx + dz * dz + 0.25 * h * h;
+          if (d2 >= reach * reach) continue;
+          // Nothing behind a floodlight.
+          if (l.aim && (x0 + LAMP_CELL / 2 - l.x) * l.aim[0] + (z0 + LAMP_CELL / 2 - l.z) * l.aim[2] < -LAMP_CELL * 0.4) continue;
+          cells[r * columns + c]!.push({ i, e: (l.strength * (1 - (d2 / reach ** 2) ** 2) ** 2) / (d2 + 3.5), near: Math.sqrt(d2) });
+        }
+      }
+    });
+    for (const list of cells) list.sort((a, b) => b.e - a.e);
+  };
+  fill();
+  const most = cells.reduce((n, list) => Math.max(n, list.length), 0);
+  // A lamp that is one too many somewhere must not stop at the border of the cell, which would draw a line on the road. It
+  // gets a shorter reach instead and fades out before it comes there; never less than half, or lamps would lose their pool.
+  for (let pass = 0; pass < 6; pass++) {
+    let changed = false;
+    for (const list of cells) {
+      if (list.length <= perPoint) continue;
+      const seen = 0.03 * list.reduce((sum, q) => sum + q.e, 0);
+      for (const { i, e, near } of list.slice(perPoint)) {
+        if (e < seen) break; // nobody will miss it
+        const l = lamps[i]!;
+        const to = Math.max(l.radius * 0.5, near);
+        if (l.aim || to >= radius[i]! - 0.01) continue;
+        radius[i] = to;
+        changed = true;
       }
     }
+    if (!changed) break;
+    fill();
+  }
+
+  lamps.forEach((l, i) => {
+    const h = l.y - l.groundY;
     const at = (listRow * width + i * 2) * 4;
     // A negative radius says floodlight: its row in the reach table holds the beam instead.
-    data.set([l.x, l.y, l.z, l.strength, l.color[0], l.color[1], l.color[2], l.aim ? -l.radius : l.radius], at);
+    data.set([l.x, l.y, l.z, l.strength, l.color[0], l.color[1], l.color[2], l.aim ? -radius[i]! : radius[i]!], at);
     // How far the light gets before a building stops it, along rays that fall to half the lamp's height at its limit.
     const row = (reachRow * width + i * (TURNS / 4)) * 4;
     if (l.aim || l.kind === 'door') {
@@ -384,11 +416,8 @@ export function lampTable(lamps: Lamp[], map: HeightMap): LampTable {
       data[row + t] = reach >= l.radius ? l.radius + 4 : reach + 0.35 * map.cell;
     }
   });
-  let most = 0;
   cells.forEach((list, n) => {
     if (!list.length) return;
-    most = Math.max(most, list.length);
-    list.sort((a, b) => b.e - a.e);
     const r = Math.floor(n / columns);
     const c = n % columns;
     for (let k = 0; k < Math.min(8, list.length); k++) data[(r * width + c * 2) * 4 + k] = list[k]!.i + 1;

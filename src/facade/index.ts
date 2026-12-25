@@ -9,6 +9,6 @@ export { buildFacade, buildFacadeDetailed, type FacadeBuild, type FacadeStats } 
 export { FOOT_DEPTH, FOOT_MARGIN, type FacadeOptions } from './core/plan';
 export { doorLeaves, doorsByBuilding, facadeDoors, facadeDoorsDetailed, manifestDoors, type DoorLeaf, type DoorOptions, type DoorReport } from './core/doors';
 export { STYLE_KEYS, freeWall, resolveStyleKey, type StyleKey } from './core/styles';
-export { sameWallPairs, wallColors, wallNeighbours, type WallColorOptions, type WallNeighbours } from './core/variety';
+export { roofColorsFrom, sameWallPairs, wallColors, wallNeighbours, type WallColorOptions, type WallNeighbours } from './core/variety';
 export { MATERIALS, materialDef, type Family, type MaterialDef } from './core/palette';
 export { ROOM } from './core/walls';

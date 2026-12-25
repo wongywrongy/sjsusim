@@ -5,10 +5,15 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
 ## Priorities right now (from the owner)
 
-**Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
+**1. Immersion: trees, textures and depth (owner, Dec 25: "trees, texture, and just like depth really break the immersion").** Everything seen from eye height has to hold up next to a real photo in `refs/`: full crowns and dappled shade, surfaces with relief, joints, stains and wear, dark corners, soft contact shadows, windows with something behind the glass.
+- **Load time and download size don't matter** (owner). Use 2K textures and rich models. Two limits stay: frame cost on a MacBook Air at medium (draw calls, triangles, shader passes) and memory (about 700 MB of textures at medium, 3 GB at high). `high` is for strong graphics cards and may be far richer; it is now the default there.
+- Prefer what is paid once (baked shade, better textures, better pictures of distant trees) over new work in every frame at medium.
+- Judge in the game at the default level and at eye height, beside the photo, at 15:30 and at night. First show the 7th Street paseo at its best, then roll out.
+
+**2. Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
 - Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
 - Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
-- **Know when to stop.** Done is when a student would recognize it and nothing is visibly broken at eye height. At most two rounds of in-game pictures per building or room. Don't chase errors under 10 cm, identical bytes, seams you only see at 1 m, or faults in another track: send its owner one message and go on. Don't sit and wait for a picture if you can hand over without it.
+- **Know when to stop.** For shapes, done is when a student would recognize it and nothing is visibly broken at eye height: at most two rounds of in-game pictures per building or room. For trees, surfaces and light, done is when the picture holds up beside a photo of the same place. Don't chase errors under 10 cm, identical bytes, seams you only see at 1 m, or faults in another track: send its owner one message and go on. Don't sit and wait for a picture if you can hand over without it.
 - Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to three jobs share it.
 
 ## Shared rules (lead-owned; ask the lead to change them)
@@ -54,8 +59,9 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
 | People (player body, first-person arms and animation, third-person view, campus people) | `src/people/`, `labs/people/`, `blender/people/`, `public/models/people/`, `public/data/people/`, `tools/people/`, `credits/people.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
+| Surfaces (shared detail on every wall: grain, relief, stains, dirt at the foot; run by the facade agent) | `src/surfaces/`, `labs/surfaces/`, `public/textures/surfaces/`, `credits/surfaces.md` |
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
-| Planting (shrubs, hedges, ground cover, climbers; also takes over Trees) | `src/nature/plants/`, `blender/nature/plants/`, `public/models/nature/plants/`, `public/textures/nature/plants/`, `labs/plants/`, plus the Trees folders |
+| Planting (shrubs, hedges, ground cover, climbers) | `src/nature/plants/`, `blender/nature/plants/`, `public/models/nature/plants/`, `public/textures/nature/plants/`, `labs/plants/` |
 | Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
 | Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
 | Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md`. One building each for other agents: `blender/interiors/<name>/`, `public/models/interiors/<name>*`, `public/data/interiors/<name>*`, `labs/interiors-<name>/`, `credits/interior-<name>.md`. Names: `king_library`, `morris_dailey`, `event_center`, `rec_center` |

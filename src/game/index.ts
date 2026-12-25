@@ -15,6 +15,7 @@ import type { GameContext, GameSystem } from '../../shared/types';
 import type { AppContext } from '../app/context';
 import { sound } from '../audio';
 import { LEVELS } from '../light/options';
+import { PROPS_INDEX } from '../nature/furniture/fixed';
 import { hud } from '../ui/hud';
 import { save } from '../ui/save';
 import { settings } from '../ui/settings';
@@ -52,13 +53,18 @@ export interface DuskRunSystem extends GameSystem {
   readonly flying: boolean;
 }
 
+let current: DuskRunSystem | null = null;
+/** The running game, or null: for whoever wants to read along (hands, voices, sounds). */
+export const currentGame = (): DuskRunSystem | null => current;
+
 async function loadField(app: AppContext): Promise<FieldData> {
   const at = (path: string): string | null => (app.assets.has(path) ? new URL(app.assets.url(path), location.href).href : null);
   const request: FieldRequest = {
     files: {
       manifest: at('data/manifest.json'), terrain: at('data/terrain.json'), terrainBin: at('data/terrain16.bin') ?? at('data/terrain.bin'), props: at('data/props.json'), structures: at('data/structures.json'),
-      paths: at('data/paths.json'), points: at('data/points.json'), areas: at('data/areas.json'), trees: at('data/trees.json'), walk: at('data/nav/walk.json'),
+      paths: at('data/paths.json'), points: at('data/points.json'), areas: at('data/areas.json'), trees: at('data/trees.json'), walk: at('data/nav/walk.json'), survey: at(PROPS_INDEX),
     },
+    standing: app.world.plants.standing,
     bounds: { ...app.world.bounds },
     cell: LEVELS[app.quality].cell,
   };
@@ -180,8 +186,8 @@ export function createGameSystem(): DuskRunSystem {
     else if (e.type === 'join') {
       const from = f.lamps[index.get(run!.carriers[e.by]!.last ?? '') ?? f.home]!;
       const p = app.controller!.state;
-      const y = app.groundAt(from.x, from.z);
-      sparks.fly(new Vector3(from.x, y + 4.2, from.z), new Vector3(p.x + Math.sin(p.yaw) * 60, y + 30, p.z - Math.cos(p.yaw) * 60));
+      const y = from.groundY;
+      sparks.fly(new Vector3(from.x, y + from.height, from.z), new Vector3(p.x + Math.sin(p.yaw) * 60, y + 30, p.z - Math.cos(p.yaw) * 60));
       hud.message(`${f.quarters.find((q) => q.id === e.quarter)!.name}  ${e.joined} / ${f.quarters.length}`, { seconds: 2.6 });
       sound.play('checkpoint', { volume: 0.9 });
     } else if (e.type === 'call') {
@@ -258,6 +264,7 @@ export function createGameSystem(): DuskRunSystem {
       shaft = new Shaft(ctx.scene, tower);
       state.best ??= readBest(save.progress(SAVE));
       field = f;
+      current = system;
       map();
     },
 
@@ -349,6 +356,7 @@ export function createGameSystem(): DuskRunSystem {
       if (field) for (const v of [thread, flame, sparks, shaft]) v.dispose();
       lamps = null;
       field = null;
+      if (current === system) current = null;
     },
   };
   return system;

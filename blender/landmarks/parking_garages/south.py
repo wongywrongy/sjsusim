@@ -20,7 +20,7 @@ COLS = (28.0, 14.0, -16.3, -30.2)
 NW, NE = (-50.75, -44.6, V1, 47.4), (43.9, 50.4, V1, 47.4)
 SW, SE = (-50.75, -44.6, -47.8, V0), (43.9, 50.4, -47.8, V0)
 LAND = 1.35
-COLORS = {"wall": "#ddd0ae", "column": "#d8caa7", "ceiling": "#c2b799", "deck": "#a9a493", "stair": "#d6cbb0", "rail": "#8f4f40", "line": "#eceae0", "beam": "#cabd9c"}
+COLORS = {"wall": "#ddd0ae", "column": "#d8caa7", "ceiling": "#c2b799", "deck": "#969285", "stair": "#d6cbb0", "rail": "#8f4f40", "line": "#eceae0", "beam": "#cabd9c"}
 # openings in the street fronts of the lowest level: side, from, to
 CARS = {"N": (56.2, 62.2), "S": (22.4, 28.4), "W": (-29.0, -23.0), "E": (-7.7, -1.7)}
 
@@ -210,7 +210,6 @@ def build(lod):
     g.col("#6b3d32")
     wf = WF((U0, V0), (U1, V0))
     kit.letters(g.m, "SOUTH GARAGE", wf, 88.0, E[1] - 0.18 - 0.03, 0.62, "paint")
-    kit.letters(g.m, "EXIT", wf, 88.0, zf(1)(25, -9) - 1.35, 0.4, "paint")
     g.col("#6b3d32")
     kit.letters(g.m, "SOUTH GARAGE", WF((U1, V1), (U0, V1)), 6.8, E[1] - 0.1, 0.62, "paint")
     g.box(22.4, 28.4, V0 - 0.02, V0 + 0.1, 2.36, 2.52, "metal", "#e0b32c")

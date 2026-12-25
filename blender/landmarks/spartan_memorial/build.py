@@ -92,8 +92,8 @@ def specs():
     tile = dict(colors=CLAY, weather=0.3)
     return {
         "stone": dict(tex=ledgestone(), rough=0.92, normal=1.2),
-        "wood": dict(tex=T.wood(512, (1.2, 1.2), 7, "#42301f", 6), rough=0.75, normal=0.8, far="timber"),
-        "timber": dict(color="#382619", rough=0.7),
+        "wood": dict(tex=T.wood(512, (1.2, 1.2), 7, "#4b3725", 6), rough=0.75, normal=0.8, far="timber"),
+        "timber": dict(color="#452f1f", rough=0.7),
         "glass": dict(tex=kit.glass_atlas(), rough=0.12, metal=0.3),
         "leaded_glass": dict(tex=leaded(), rough=0.2, metal=0.2, far="glass"),
         "tile": dict(tex=T.barrel_tile(512, profile=0.0, **tile), rough=0.9, normal=0.9, far="tile_flat"),
@@ -244,7 +244,7 @@ def gables(m):
         a, b = s0 + (w + g) * i, s0 + (w + g) * i + w
         za, zb = (zr(E2 - q) - 0.42 for q in (a, b))
         t0, t1 = i / 4 + 0.003, (i + 1) / 4 - 0.003
-        m.poly([n.P(a, 0.62, 0.02), n.P(b, 0.62, 0.02), n.P(b, zb, 0.02), n.P(a, za, 0.02)], "leaded_glass", n.n3(), uv=[(t0, 0.003), (t1, 0.003), (t1, 0.997), (t0, 0.99)])
+        m.poly([n.P(a, 0.62, 0.02), n.P(b, 0.62, 0.02), n.P(b, zb, 0.02), n.P(a, za, 0.02)], "leaded_glass", n.n3(), uv=kit.pane_uv(7) if m.lod else [(t0, 0.003), (t1, 0.003), (t1, 0.997), (t0, 0.99)])
     if not m.lod:
         for i in range(5):
             s = s0 - g / 2 + (w + g) * i

@@ -5,6 +5,7 @@ import { buildWorld, checkManifest } from '../../src/app/world';
 import { checkIndex, checkKit } from '../../src/interiors/data';
 import { Indoors } from '../../src/interiors/indoors';
 import { createWorldQuery, withStoreys } from '../../src/interiors/player/storeys';
+import { checkStructures } from '../../src/player/structures';
 
 export { Explorer, type Place, follow, reached } from '../interiors-king_library/walker';
 
@@ -17,12 +18,14 @@ export async function openCenter() {
   const { manifest } = checkManifest(json('data/manifest.json'));
   const bin = readFileSync(file('data/terrain.bin'));
   const terrain = Heightfield.fromFiles(json('data/terrain.json') as never, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
-  const world = buildWorld(manifest, terrain);
+  // As the game does it: terraces, deck, railings and solid blocks from structures.json, then the interior on top.
+  const world = buildWorld(manifest, terrain, [], checkStructures(json('data/structures.json')).file);
   const index = checkIndex(json('data/interiors/rec_center_index.json'));
   const kit = existsSync(file(index.kit)) ? checkKit(json(index.kit)) : null;
   const collision = withStoreys(world.collision);
   const indoors = new Indoors(index, kit, collision, world.groundAt, async (path) => json(path));
-  const w = { groundAt: world.groundAt, collision, bounds: world.bounds, floors: indoors };
+  world.floors.add(indoors);
+  const w = { groundAt: world.groundAt, collision, bounds: world.bounds, floors: world.floors as unknown as Indoors }; // the King Library's walker names the type; only FloorSource is used
   const space = await indoors.enter(ID, 'walker');
   return { world: w, indoors, space, index, query: createWorldQuery(w) };
 }

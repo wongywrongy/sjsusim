@@ -157,7 +157,7 @@ def west(B):
     C.level(m, LOBBY, LOBBY_TOP, CEILING, up=False)
     for a, b in ((LOBBY[-1], LOBBY[0]),):
         m.upright((a[0], a[1]), (b[0], b[1]), F.H["3"] - 1.32, LOBBY_TOP + 0.02, WHITE)
-    m.upright((-36.9, 17.8), (-42.85, 17.83), TOP, LOBBY_TOP, WHITE)
+    m.upright((-42.85, 17.83), (-36.9, 17.8), TOP, LOBBY_TOP, WHITE)
     for i in range(4):
         u, v = -46.0 + 2.9 * i, -1.5 + 4.6 * i
         for du, dv in ((0, 0), (2.6, -1.3), (5.0, -2.6)):

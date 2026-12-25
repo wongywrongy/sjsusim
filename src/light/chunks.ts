@@ -23,7 +23,7 @@ export interface ChunkOptions {
   /** Shadow filter: 4 or 9 filtered taps. */
   taps: 4 | 9;
   /** Lamps that can light one point. */
-  lamps: 4 | 8;
+  lamps: 4 | 6 | 8;
   /** Look up how far each lamp reaches in every direction, so that light stops at walls. */
   lampReach: boolean;
   /** Read screen-space occlusion made from the last frame. */

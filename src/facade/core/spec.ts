@@ -436,6 +436,9 @@ export function applyFacadeHints(spec: StyleSpec, hints: FacadeHints): void {
   if (featured(hints, /\bno balcon/)) spec.balcony = null;
   else if (featured(hints, /balcon/) && !spec.balcony && spec.key !== 'parking_garage' && spec.key !== 'canopy') {
     spec.balcony = { every: 2, depth: 1.3, solid: featured(hints, /solid|concrete balcon/), mat: spec.wall, railMat: 'railing', slabMat: 'concrete', doorW: 1.8, doorH: 2.1 };
+  } else if (spec.balcony && featured(hints, /(solid|concrete|stucco|masonry)[\w ,-]*balcon|balcon[\w ,-]*(solid|concrete|stucco|masonry|parapet)/)) {
+    // a style's balconies have open railings; a parapet takes a spec that says so
+    spec.balcony = { ...spec.balcony, solid: true };
   }
   if (featured(hints, /sun.?shade|brise|eyebrow|overhang|sun.?screen|horizontal fin|projecting slab/) && !spec.eyebrow) {
     spec.eyebrow = { h: 0.1, out: 0.6, mat: trimMat.startsWith('roof_') ? 'concrete_light' : trimMat, at: 'all' };

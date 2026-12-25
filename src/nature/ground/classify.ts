@@ -84,12 +84,10 @@ export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
   apron: 3.2,
   minBed: 1.5,
   coping: 0.45,
-  overrides: {
-    // The promenade from the library side to the Tower Hall portal and the small plaza on it:
-    // brick pavers in photos (Wikimedia Commons, "San José State University 1 2017-08-28").
-    w25774633: { surface: 'pavers' },
-    w1203334340: { surface: 'pavers' },
-  },
+  // None: the promenade at Tower Hall (w25774633, w1203334340) was red brick here after a 2017 photo, but the
+  // city's 2026 aerial photo shows it grey-beige like the concrete beside it. Surface corrections belong in the
+  // data (data/overrides/ground.json), not here.
+  overrides: {},
   // The ring of red brick set flush in the lawn around the podium of the Victory Salute statue (props.json).
   discs: [{ x: 61.8, z: -28.2, radius: 4.1, surface: 'pavers' }],
 };
@@ -165,6 +163,13 @@ export function pathOnGround(p: PathFeature): string | null {
   if (p.points.length < 2) return 'degenerate';
   return null;
 }
+
+/**
+ * Surveyed sidewalks (areas of kind "sidewalk"), in meters. A mapped sidewalk line within `replaces` of one is
+ * not drawn. The guessed band along the curb within `reach` of one becomes planting strip where it is at least
+ * `minStrip` wide: grass within `lawnNear` of a lawn, yard grass within `yardNear` of a residential block.
+ */
+const SIDEWALK = { replaces: 4, reach: 3.5, minStrip: 0.8, lawnNear: 6, yardNear: 1.5 };
 
 function walkSurface(p: PathFeature, o: PathOverride | undefined): SurfId {
   if (o?.surface) return SURF[o.surface];
@@ -301,6 +306,9 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   const steps: StepsSpec[] = [];
   const stepsPaths: Paths64 = [];
   const crossingsRaw: { id: string; points: XZ[]; width: number; markings: string }[] = [];
+  const sidewalkLines: { surf: SurfId; paths: Paths64 }[] = [];
+  /** Sidewalks as surveyed outlines (areas of kind "sidewalk", from the city). */
+  const surveyed: Paths64 = [];
 
   // ---- campus outline and block fills ----
   const campus: Paths64 = [];
@@ -330,6 +338,12 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     const width = o?.width ?? p.width;
     const half = Math.max(0.3, width / 2);
     if (p.kind === 'steps') {
+      if ((p as { drawn?: boolean }).drawn === false) {
+        // A landmark models these steps itself (paths.json `drawn: false`): no treads here, but the strip
+        // stays a walk, because part of it may lie beyond the model's own floors.
+        add(walkSurface(p, o), buffer(p.points, half, EndType.Butt));
+        continue;
+      }
       const n = Number(p.tags['step_count']);
       steps.push({ id: p.id, points: p.points, width, count: Number.isFinite(n) && n > 0 ? Math.round(n) : null });
       for (const q of buffer(p.points, half, EndType.Butt)) stepsPaths.push(q);
@@ -362,6 +376,11 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
       continue;
     }
     const surf = walkSurface(p, o);
+    if (p.tags['footway'] === 'sidewalk') {
+      // a line someone drew along the street: a surveyed sidewalk beside it replaces it (below)
+      sidewalkLines.push({ surf, paths: buffer(p.points, half, EndType.Round) });
+      continue;
+    }
     add(surf, buffer(p.points, half, EndType.Round));
     // Halo: only real campus walks, not street sidewalks, and only hard paving.
     const hard = surf === SURF.concrete || surf === SURF.plates || surf === SURF.pavers;
@@ -381,6 +400,12 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   ];
   for (const f of modelFountains) add(SURF.concrete, [ngon(f.x, f.z, f.radius, 48, 0)]);
   for (const a of input.areas) {
+    if (!a.line && a.kind === 'sidewalk') {
+      const paths = polygonToPaths(a.polygon);
+      add(SURF.concrete, paths);
+      for (const q of paths) surveyed.push(q);
+      continue;
+    }
     const surf = areaSurface(a);
     if (surf === null) {
       if (!a.line) drop('area ' + a.kind);
@@ -392,6 +417,11 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     }
     add(surf, polygonToPaths(a.polygon));
   }
+
+  // ---- sidewalks ----
+  const surveyedU = union(surveyed, FillRule.NonZero);
+  const beside = surveyedU.length ? inflatePaths(surveyedU, SIDEWALK.replaces * SCALE, JoinType.Round, EndType.Polygon, 2, 100) : [];
+  for (const l of sidewalkLines) add(l.surf, beside.length ? difference(l.paths, beside, FillRule.NonZero) : l.paths);
 
   // ---- buildings ----
   const slab: Paths64 = [];
@@ -411,6 +441,19 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   const curb = inflatePaths(carriage, CURB_WIDTH * SCALE, JoinType.Miter, EndType.Polygon, 2);
   const streetU = union(streets, FillRule.NonZero);
   const apron = inflatePaths(streetU, (CURB_WIDTH + opts.apron) * SCALE, JoinType.Round, EndType.Polygon, 2, 30);
+
+  // Where a sidewalk was surveyed, the band along the curb is no longer a guess: what is left of it beside
+  // the sidewalk is the planting strip. Grass next to a lawn, dry grass next to a yard, mulch otherwise.
+  // Slivers narrower than SIDEWALK.minStrip stay paved.
+  let strip: Paths64 = [];
+  if (surveyedU.length) {
+    const near = inflatePaths(surveyedU, SIDEWALK.reach * SCALE, JoinType.Round, EndType.Polygon, 2, 100);
+    const band = difference(intersect(apron, near, FillRule.NonZero), union([...surveyedU, ...curb], FillRule.NonZero), FillRule.NonZero);
+    const half = (SIDEWALK.minStrip / 2) * SCALE;
+    strip = inflatePaths(inflatePaths(band, -half, JoinType.Miter, EndType.Polygon, 2), half, JoinType.Miter, EndType.Polygon, 2);
+  }
+  const stripLawn = strip.length ? intersect(strip, inflatePaths(u(SURF.lawn), SIDEWALK.lawnNear * SCALE, JoinType.Round, EndType.Polygon, 2, 200), FillRule.NonZero) : [];
+  const stripYard = strip.length && residential.length ? intersect(strip, inflatePaths(union(residential, FillRule.NonZero), SIDEWALK.yardNear * SCALE, JoinType.Round, EndType.Polygon, 2, 200), FillRule.NonZero) : [];
 
   const water = u(SURF.water);
   const coping = opts.coping > 0 && water.length ? inflatePaths(water, opts.coping * SCALE, JoinType.Round, EndType.Polygon, 2, 15) : [];
@@ -433,6 +476,9 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     { surf: SURF.lawn, label: 'lawns', paths: u(SURF.lawn) },
     { surf: SURF.pavers, label: 'brick paving around promenades', paths: intersect(union(haloPavers, FillRule.NonZero), campusU, FillRule.NonZero) },
     { surf: SURF.concrete, label: 'paving around campus walks', paths: intersect(union(haloConcrete, FillRule.NonZero), campusU, FillRule.NonZero) },
+    { surf: SURF.lawn, label: 'planting strips beside lawns', paths: stripLawn },
+    { surf: SURF.yard, label: 'planting strips beside yards', paths: stripYard },
+    { surf: SURF.base, label: 'planting strips', paths: strip },
     { surf: SURF.concrete, label: 'street sidewalks', paths: apron },
     { surf: SURF.base, label: 'explicit mulch', paths: u(SURF.base) },
   ];

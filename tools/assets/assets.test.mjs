@@ -63,10 +63,10 @@ describe('the asset checker', () => {
     expect([w.triangles, w.draws, w.materials, w.textures.length, w.compressed]).toEqual([24 * 24 * 2 * 2, 2, 3, 3, false]);
     expect(w.textures[0]).toMatchObject({ format: 'png', width: 256, height: 256 });
     expect(w.junk).toEqual(['1 cameras', '1 unused materials', '1 unused pictures']);
-    const rule = { triangles: 1000, bytesMB: 0.01, draws: 1, texturePx: 128, textureMB: 0.5, needsLod1: true };
+    const rule = { triangles: 1000, draws: 1, texturePx: 128, textureMB: 0.5, needsLod1: true };
     const { over } = checkModel('models/x.glb', w, rule, () => false);
-    expect(over.map((o) => o.split(/ \d| is /)[0])).toEqual(['triangles', 'file', 'draws', 'texture memory', '"color"', '"normal"', '"spare"', 'no light version (x_lod1.glb)']);
-    expect(checkModel('models/x.glb', w, { ...rule, triangles: 1e4, bytesMB: 9, draws: 9, texturePx: 256, textureMB: 9 }, (p) => p === 'models/x_lod1.glb').over).toEqual([]);
+    expect(over.map((o) => o.split(/ \d| is /)[0])).toEqual(['triangles', 'draws', 'texture memory', '"color"', '"normal"', '"spare"', 'no light version (x_lod1.glb)']);
+    expect(checkModel('models/x.glb', w, { ...rule, triangles: 1e4, draws: 9, texturePx: 256, textureMB: 9 }, (p) => p === 'models/x_lod1.glb').over).toEqual([]);
   });
 
   it('reads the size of every picture format', async () => {
@@ -76,7 +76,7 @@ describe('the asset checker', () => {
     }
     expect(pictureSize(await encodePicture(await image.png().toBuffer(), { format: 'ktx2', kind: 'color' }))).toMatchObject({ format: 'ktx2', width: 60, height: 36 });
     expect(checkPicture(null, 10, null).over).toEqual(['unknown picture format']);
-    expect(checkPicture({ format: 'webp', width: 2048, height: 10 }, 10, { px: 1024, bytesMB: 1 }).over).toHaveLength(1);
+    expect(checkPicture({ format: 'webp', width: 2048, height: 10 }, 10, { px: 1024 }).over).toHaveLength(1);
   });
 });
 

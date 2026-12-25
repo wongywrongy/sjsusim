@@ -3355,7 +3355,7 @@
    "path": "models/interiors/student_union/link.glb",
    "sees": ["link", "corridor", "north", "square", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"],
    "first": true,
-   "bytes": 396636
+   "bytes": 396288
   },
   {
    "id": "atrium",
@@ -3369,11 +3369,11 @@
   {"id": "upper", "path": "models/interiors/student_union/upper.glb", "sees": ["upper", "link", "atrium"], "bytes": 47616},
   {"id": "square", "path": "models/interiors/student_union/square.glb", "sees": ["square", "link", "west"], "first": true, "bytes": 130208},
   {"id": "west", "path": "models/interiors/student_union/west.glb", "sees": ["west", "square", "foyer_w", "foyer"], "first": true, "bytes": 37084},
-  {"id": "bowling", "path": "models/interiors/student_union/bowling.glb", "sees": ["bowling", "atrium", "coffee"], "bytes": 183972},
+  {"id": "bowling", "path": "models/interiors/student_union/bowling.glb", "sees": ["bowling", "atrium", "coffee"], "bytes": 184072},
   {"id": "coffee", "path": "models/interiors/student_union/coffee.glb", "sees": ["coffee", "atrium", "bowling"], "bytes": 36292},
   {"id": "foyer", "path": "models/interiors/student_union/foyer.glb", "sees": ["foyer", "link", "ballroom", "foyer_w"], "bytes": 30044},
   {"id": "foyer_w", "path": "models/interiors/student_union/foyer_w.glb", "sees": ["foyer_w", "link", "ballroom", "foyer"], "bytes": 29076},
-  {"id": "ballroom", "path": "models/interiors/student_union/ballroom.glb", "sees": ["ballroom", "foyer", "foyer_w", "link"], "bytes": 202240},
+  {"id": "ballroom", "path": "models/interiors/student_union/ballroom.glb", "sees": ["ballroom", "foyer", "foyer_w", "link"], "bytes": 202720},
   {"id": "meeting3", "path": "models/interiors/student_union/meeting3.glb", "sees": ["meeting3", "link", "upper"], "bytes": 12996}
  ],
  "lights": [
@@ -5173,5 +5173,5 @@
  ],
  "lifts": [],
  "hideExterior": ["SU_InteriorShell", "SU_Door_South", "SU_Door_North", "SU_Door_East", "SU_Door_West", "SU_Door_Terrace"],
- "cutExterior": [[63.2, -20.34, 0.4, 66.4, -16.9, 4.4], [64.4, -20.6, 2.9, 64.6, -17.5, 4.4]]
+ "cutExterior": [[63.4, -20.1, 0.25, 63.7, -16.95, 3.8]]
 }

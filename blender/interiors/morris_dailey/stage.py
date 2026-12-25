@@ -32,6 +32,9 @@ def forestage(B):
     B.walk("stage.front", rect(F.APRON, F.V0, F.SPLAY_U, F.APRON_N), h, feel="wood")
     B.walk("stage", rect(F.SPLAY_U, F.WINGS[0], F.BACK_U, F.WINGS[1]), h, feel="wood")
     B.stop((F.APRON, F.V0), (F.APRON, F.APRON_N), F.FRONT - 0.3, h - 0.02)
+    # Visitors stop at the curtain line: behind it the exterior's gable wall would close the view back into the hall.
+    k = F.SPLAY_U - 0.03
+    B.stop((k, F.WINGS[0] - 0.1), (k, F.WINGS[1] + 0.1), h - 0.1, F.OPEN_TOP, clear=True)
     for v in (-3.2, 0.0, 3.2):                              # stage lamps, hidden behind the valance
         B.light("down", (19.9, F.AX + v, F.OPEN_TOP - 0.15), 2600, 3100)
 

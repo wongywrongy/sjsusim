@@ -30,7 +30,23 @@ export interface App {
 }
 
 /** Phones and tablets start on low, everything with a mouse on medium. */
-const suits = (): QualityLevel => (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium');
+/** Desktop graphics cards that carry the high level. Everything else, laptops with shared memory included, gets medium. */
+const STRONG = /RTX|GTX 1[0-9]{3}|Radeon RX|Arc\(TM\) [AB]\d|Apple M\d+ (Pro|Max|Ultra)/i;
+
+function graphicsCard(): string {
+  const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+  if (!gl) return '';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
+
+/** Under automation always medium, the level the budgets are measured at. */
+const suits = (): QualityLevel => {
+  if (matchMedia('(pointer: coarse)').matches) return 'low';
+  return !navigator.webdriver && STRONG.test(graphicsCard()) ? 'high' : 'medium';
+};
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** index.html already contains the opening screen. Only a page without it (a lab) fetches a copy. */

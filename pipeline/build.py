@@ -41,14 +41,27 @@ import structures  # noqa: E402
 import terrain16  # noqa: E402
 import tree_kinds  # noqa: E402
 
+# Two other tracks keep their steps in their own folders here. The build runs without them, and says so.
+try:
+    from city_layers import merge as city  # noqa: E402
+except Exception as exc:  # noqa: BLE001
+    city, CITY_IMPORT = None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
+try:
+    from city_photo import corrections as photo_fixes  # noqa: E402
+except Exception as exc:  # noqa: BLE001
+    photo_fixes, PHOTO_IMPORT = None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
+
 PUBLIC = ROOT / "public" / "data"
 DERIVED = ROOT / "data" / "derived"
 OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
 PROPS_SRC = ROOT / "data" / "overrides" / "props.json"
 SPECS_DIR = ROOT / "data" / "building-specs"
 LANDMARKS_DIR = ROOT / "blender" / "landmarks"
-#: Corrections to areas.json, applied in this order: ours (checked against the aerial photo), then the lead's.
+#: Corrections to areas.json: ours first (checked against the aerial photo), the lead's last. Between the
+#: two come the city layers and the corrections from the city photos, see build().
 AREA_FIXES = (ROOT / "data" / "fixes" / "areas.json", ROOT / "data" / "overrides" / "areas.json")
+CITY_LAYERS = True        # False: without pipeline/city_layers (lamps, signals, racks, curbs, sidewalks, Overture buildings)
+PHOTO_FIXES = True        # False: without pipeline/city_photo/corrections.py (data/overrides/ground.json)
 
 ND_XZ = osm.ND_XZ   # 1 cm
 ND_Y = 2            # 1 cm
@@ -452,7 +465,10 @@ def make_entry(b, campus_poly, parts, terrain, lidar, y0, info):
     in_campus = geom.overlap_fraction(polys, [campus_poly], target=64) >= 0.5
     tier = "landmark" if bid in rules.LANDMARK_IDS else ("campus" if in_campus else "backdrop")
     levels = rules.parse_levels(tags)
-    sources = ["osm:%s" % bid]
+    # A building the map lacks comes from Overture through pipeline/city_layers; that track measured its
+    # height in the lidar and hands it over as the height tag.
+    overture = b.get("osm_type") == "overture"
+    sources = ["overture:%s" % bid] if overture else ["osm:%s" % bid]
     qa = {}
     y_base = base_y(polys, terrain)
     ground = outline_ground(polys, terrain) if terrain.h is not None else [0.0]
@@ -467,7 +483,10 @@ def make_entry(b, campus_poly, parts, terrain, lidar, y0, info):
     part_tops = [rules.parse_number(p["tags"].get("height")) for p in parts]
     part_tops = [h for h in part_tops if h]
     levels_h = levels * rules.storey_height(kind) if levels else None
-    if osm_h is not None:
+    if osm_h is not None and overture:
+        height, hsrc = osm_h, "lidar"
+        qa["lidarHeight"] = ry(osm_h)
+    elif osm_h is not None:
         height, hsrc = osm_h, "osm:height"
         qa["osmHeight"] = ry(osm_h)
     elif levels:
@@ -586,7 +605,19 @@ def make_entry(b, campus_poly, parts, terrain, lidar, y0, info):
 
 
 def numeric_id(bid):
-    return (bid[0] != "w", int(bid[1:]))
+    """Sort key: ways, then relations, by number; any other id (Overture, added by a correction) after them."""
+    if bid[:1] in ("w", "r") and bid[1:].isdigit():
+        return (bid[0] != "w", int(bid[1:]), "")
+    return (2, 0, bid)
+
+
+def other_track(what, messages, fallback, step):
+    """Run a step that another track owns. If it breaks, the build goes on without it and says so."""
+    try:
+        return step()
+    except Exception as exc:  # noqa: BLE001
+        messages.append("%s failed and was left out: %s: %s" % (what, type(exc).__name__, str(exc)[:200]))
+        return fallback
 
 
 def find_nested(buildings):
@@ -1326,7 +1357,8 @@ def heights_report(entries, info, lidar, y0, duplicates, inside, overridden):
         for e in sel:
             c[e[key]] = c.get(e[key], 0) + 1
         return c
-    campus = [e for e in entries if e["campus"] or e["tier"] != "backdrop"]
+    # a building added by a correction has no record of its own in the lidar table
+    campus = [e for e in entries if (e["campus"] or e["tier"] != "backdrop") and e["id"] in info]
     L += ["## Where each height comes from", ""]
     all_c, cam_c = count_by("heightSource", entries), count_by("heightSource", campus)
     order = ["lidar", "osm:height", "osm:levels", "building:part", "default", "override"]
@@ -1610,6 +1642,13 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     y0 = coords.Y0
 
     box = world_box(buildings)
+    for name, on, mod, why in (("city layers", CITY_LAYERS, city, globals().get("CITY_IMPORT")), ("city photos", PHOTO_FIXES, photo_fixes, globals().get("PHOTO_IMPORT"))):
+        if on and mod is None:
+            messages.append("%s left out: pipeline module not loaded (%s)" % (name, why))
+    use_city, use_photo = CITY_LAYERS and city is not None, PHOTO_FIXES and photo_fixes is not None
+    if use_city:
+        # buildings the map lacks (Overture); they lie inside the box, so the world keeps its size
+        buildings.extend(other_track("city layers: buildings", messages, [], lambda: city.buildings(box, buildings, messages)))
     terrain = Terrain.from_ground(derived_dir, y0)
     if terrain is None:
         if (derived_dir / "buildings.json").exists() or (derived_dir / "trees.json").exists():
@@ -1623,7 +1662,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
                         % (terrain.box(), box))
     lidar = load_lidar_buildings(derived_dir)
     if lidar:
-        missing = [b["id"] for b in buildings if b["id"] not in lidar]
+        missing = [b["id"] for b in buildings if b["id"] not in lidar and b.get("osm_type") != "overture"]
         if missing:
             messages.append("%d buildings have no record in data/derived/buildings.json (re-run --lidar): %s" % (len(missing), missing[:8]))
         meta_p = derived_dir / "lidar_meta.json"
@@ -1643,6 +1682,12 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         messages.append("data/building-specs/%s skipped: %s" % (f, why))
     for f, keys in spec_rep["dropped"]:
         messages.append("data/building-specs/%s: keys not in FacadeSpec dropped: %s" % (f, ", ".join(keys)))
+    photo_buildings = []
+    if use_photo:
+        # small buildings seen on the photos; before the lead's overrides, which may change or skip them
+        more = other_track("city photos: buildings", messages, entries, lambda: photo_fixes.add_buildings(entries, terrain.at, messages))
+        photo_buildings = [e["id"] for e in more[len(entries):]]
+        entries = [{k: v for k, v in e.items() if v is not None or k == "name"} if e["id"] in photo_buildings else e for e in more]
     overridden = apply_overrides(entries, messages)
     entries, duplicates, inside = drop_skipped(entries, info, duplicates, inside, overridden["skipped"], messages)
     rebase_info(entries, info)
@@ -1667,12 +1712,11 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         if idle:
             messages.append("%d terrain patches hold no terrain node (1 m grid) and change nothing: %s" % (len(idle), "; ".join(idle)))
     tmeta = terrain.write(out_dir)
+    # Paths, areas, points and trees, in the agreed order: map and lidar, our own fixes, the city's
+    # layers, the corrections from the city photos, the lead's overrides. They are written at the end.
     paths = build_paths(ways)
-    steps_modeled = mark_modeled_steps(paths, grounds)
-    write_array(out_dir / "paths.json", paths)
     area_feats, skipped = build_areas(areas, ways, {b["id"] for b in buildings}, messages)
-    area_feats, areas_added, areas_changed, areas_removed = fix_areas(area_feats, AREA_FIXES, messages)
-    write_array(out_dir / "areas.json", area_feats)
+    area_feats, areas_added, areas_changed, areas_removed = fix_areas(area_feats, AREA_FIXES[:1], messages)
     statue = victory_salute(terrain, derived_dir)
     same = next((q for q in props if q["id"] == statue["id"]), None)
     statue_is_prop = same is not None
@@ -1689,9 +1733,26 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     if drawn_by:
         statue["tags"]["prop"] = drawn_by
     point_feats = build_points(points, terrain, statue)
-    write_array(out_dir / "points.json", point_feats)
     campus_ring = next((f["polygon"]["outer"] for f in area_feats if f["kind"] == "campus"), None)
     trees, n_osm_trees, n_osm_kept, tree_rep = build_trees(points, terrain, derived_dir, messages, entries, campus_ring)
+    before = {"paths": len(paths), "areas": len(area_feats), "points": len(point_feats), "trees": len(trees)}
+    city_rep = {}
+    if use_city:
+        area_feats, point_feats, trees, city_rep = other_track(
+            "city layers", messages, (area_feats, point_feats, trees, {}),
+            lambda: city.merge(entries, area_feats, point_feats, trees, terrain, paths, messages))
+    after_city = {"paths": len(paths), "areas": len(area_feats), "points": len(point_feats), "trees": len(trees)}
+    if use_photo:
+        paths, area_feats, trees, point_feats = other_track(
+            "city photos", messages, (paths, area_feats, trees, point_feats),
+            lambda: photo_fixes.apply(paths, area_feats, trees, point_feats, terrain.at, messages, species=rules.TREE_KEYS))
+    after_photo = {"paths": len(paths), "areas": len(area_feats), "points": len(point_feats), "trees": len(trees)}
+    area_feats, more_added, more_changed, more_removed = fix_areas(area_feats, AREA_FIXES[1:], messages)
+    areas_added, areas_changed, areas_removed = areas_added + more_added, areas_changed + more_changed, areas_removed + more_removed
+    steps_modeled = mark_modeled_steps(paths, grounds)
+    write_array(out_dir / "paths.json", paths)
+    write_array(out_dir / "areas.json", area_feats)
+    write_array(out_dir / "points.json", point_feats)
     write_array(out_dir / "trees.json", trees)
     write_array(out_dir / "props.json", props)
 
@@ -1723,6 +1784,8 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "props": [q["id"] for q in props],
         "paths": len(paths), "areas": len(area_feats), "areasSkipped": skipped,
         "stepsNotDrawn": steps_modeled,
+        "otherTracks": {"cityLayers": city_rep, "photoBuildings": photo_buildings,
+                        "counts": {"mapAndLidar": before, "afterCityLayers": after_city, "afterCityPhotos": after_photo}},
         "areasByKind": count(f["kind"] for f in area_feats),
         "areaFixes": {"added": areas_added, "changed": areas_changed, "removed": areas_removed},
         "points": len(point_feats), "pointsByKind": count(f["kind"] for f in point_feats),
@@ -1773,6 +1836,11 @@ def print_stats(s):
     if s["stepsNotDrawn"]:
         print("  mapped steps a landmark models itself (drawn: false): %s"
               % ", ".join("%s (%s, %d %%)" % (q["id"], q["landmark"], round(q["share"] * 100)) for q in s["stepsNotDrawn"]))
+    ot = s["otherTracks"]["counts"]
+    if ot["mapAndLidar"] != ot["afterCityPhotos"] or s["otherTracks"]["photoBuildings"]:
+        step = lambda a, b: ", ".join("%s %d -> %d" % (k, ot[a][k], ot[b][k]) for k in ("paths", "areas", "points", "trees") if ot[a][k] != ot[b][k]) or "no counts changed"  # noqa: E731
+        print("  city layers: %s" % step("mapAndLidar", "afterCityLayers"))
+        print("  city photos: %s; buildings added: %s" % (step("afterCityLayers", "afterCityPhotos"), s["otherTracks"]["photoBuildings"] or "none"))
     fx = s["areaFixes"]
     if fx["added"] or fx["changed"] or fx["removed"]:
         print("  area corrections: added %s, changed %s, removed %s" % (fx["added"], fx["changed"], fx["removed"]))

@@ -188,7 +188,7 @@ export interface BuildingPlan {
   wallFree: boolean;
   /** Thin tall things lidar saw standing on a roof: light poles, antennas. Positions relative to the anchor. */
   masts: Mast[];
-  /** Heights come from lidar, so roof boxes are the measured ones and none are invented. */
+  /** Heights come from lidar or were set by hand, so roof boxes are the measured ones and none are invented. */
   measured: boolean;
   /** The doors of doors.json that were passed in, checked. */
   links: CheckedLink[];
@@ -853,7 +853,8 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
 
   const plan: BuildingPlan = {
     entry: entryIn, spec, dims, seed, rng, volumes, frontX: fx, frontZ: fz, frontRun: null, frontVolume: null,
-    hints, wallFree, masts, measured: entry.heightSource === 'lidar',
+    // a height set by hand is the top of the building as much as a lidar one: nothing is invented above it
+    hints, wallFree, masts, measured: entry.heightSource === 'lidar' || entry.heightSource === 'override',
     links: checkLinks(String(entry.id ?? ''), opts.doors, ax, az), unplaced: [],
   };
 

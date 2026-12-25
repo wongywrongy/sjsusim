@@ -1,7 +1,10 @@
 /**
  * Build the ground from public/data in Node, print timings and counts, and draw the result.
  *
- *   npx tsx labs/nature/tools/ground-report.ts [out.png] [cx cz radius] [--bumpy]
+ *   npx tsx labs/nature/tools/ground-report.ts [out.png] [cx cz radius] [--bumpy] [--areas=<file.json>]
+ *
+ * --areas adds the areas of another file (an array, or an object with `areas`) to areas.json: a way to
+ * try data that is not in public/data yet.
  *
  * The picture shows the actual triangles, coloured by surface, so overlaps, holes and slivers
  * are visible without the GPU.
@@ -10,11 +13,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import type { AreaFeature, Manifest, PathFeature, TerrainMeta, TreeRecord } from '../../../shared/types';
+import type { AreaFeature, Manifest, PathFeature, RoadGraph, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
 import { buildGround } from '../../../src/nature/ground/build';
 import { openEdges, planArea } from '../../../src/nature/ground/check';
+import { groundPlan } from '../../../src/nature/ground/input';
 import { SURF_NAMES } from '../../../src/nature/ground/surfaces';
 import { decodeTerrainBin, Terrain } from '../../../src/nature/terrain';
+import { MEASURED, streetSurface } from '../../../src/streets/surface';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const data = join(root, 'public', 'data');
@@ -35,16 +40,31 @@ if (bumpy) {
   terrain = Terrain.fromFunction(meta.minX, meta.minZ, terrain.maxX, terrain.maxZ, 1, (x, z) => 1.2 * Math.sin(x / 23) * Math.cos(z / 31) + 0.004 * x);
 }
 const manifest = json<Manifest>('manifest.json');
-const input = {
-  areas: json<AreaFeature[]>('areas.json'),
-  paths: json<PathFeature[]>('paths.json'),
+const areas = json<AreaFeature[]>('areas.json');
+const extra = process.argv.find((a) => a.startsWith('--areas='));
+if (extra) {
+  const d = JSON.parse(readFileSync(extra.slice(8), 'utf8')) as AreaFeature[] | { areas: AreaFeature[] };
+  const have = new Set(areas.map((a) => a.id));
+  for (const a of Array.isArray(d) ? d : d.areas) if (!have.has(a.id)) areas.push(a);
+  console.log(`with ${areas.length - have.size} more areas from ${extra.slice(8)}`);
+}
+const paths = json<PathFeature[]>('paths.json');
+const streets = bumpy ? null : streetSurface(json<RoadGraph>('nav/roads.json'), paths, MEASURED);
+// the same plan the bake uses (ground/input.ts)
+const plan = groundPlan({
+  areas,
+  paths,
   footprints: manifest.buildings.flatMap((b) => b.footprint),
-  trees: json<TreeRecord[]>('trees.json').map((t) => ({ x: t.x, z: t.z, crownRadius: t.crownRadius })),
+  trees: json<TreeRecord[]>('trees.json'),
   bounds: { minX: meta.minX, minZ: meta.minZ, maxX: terrain.maxX, maxZ: terrain.maxZ },
-};
+  streets,
+  patches: bumpy ? [] : json<StructuresFile>('structures.json').terrain ?? [],
+  props: json<{ id: string; x: number; z: number }[]>('props.json'),
+});
+const input = plan.input;
 
 const t0 = performance.now();
-const g = buildGround(input, terrain);
+const g = buildGround(input, terrain, plan.options);
 const total = performance.now() - t0;
 console.log(`build ${total.toFixed(0)} ms  (classify ${g.timing.classify.toFixed(0)}, partition ${g.timing.partition.toFixed(0)}, mesh ${g.timing.mesh.toFixed(0)})`);
 console.log(`chunks ${g.mesh.chunks.length}  cells ${g.cells}  tolerance ${g.tolerance} m  triangles ${g.mesh.triangles}  vertices ${g.mesh.vertices}  grid angle ${((g.classified.gridAngle * 180) / Math.PI).toFixed(2)} deg`);

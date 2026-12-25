@@ -17,6 +17,7 @@ import type { BuildingEntry, DoorLink, GameContext, GameSystem, PathFeature, XZ 
 import { buildFacade } from './core/build';
 import { doorsByBuilding } from './core/doors';
 import { hashString } from './core/rng';
+import { roofColorsFrom, wallColors } from './core/variety';
 import { FacadeMaterials, type FacadeQuality } from './materials';
 import { streetHints } from './street';
 import { FacadeBatch, disposeFacadeGroup } from './three/adapter';
@@ -42,6 +43,12 @@ export interface FacadeSystemOptions {
   paths?: readonly PathFeature[] | null;
   /** The contents of nav/doors.json. Undefined: fetched (a missing file is fine). Null: the kit's own entrances. */
   doors?: unknown;
+  /**
+   * Roof colours measured from above: the contents of a file like data/derived/roof_colors.json, see
+   * `roofColorsFrom()`. Not fetched: there is no such file among the game's data yet. A `roofColor`
+   * on the manifest entry itself needs nothing here.
+   */
+  roofColors?: unknown;
   /** Which buildings to draw. Default: every entry without a hand-made model. */
   filter?: (entry: BuildingEntry) => boolean;
   castShadow?: boolean;
@@ -113,6 +120,8 @@ export function createFacadeSystem(options: FacadeSystemOptions = {}): FacadeSys
   let materials: FacadeMaterials | null = null;
   let fronts = new Map<string, XZ>();
   let doors = new Map<string, DoorLink[]>();
+  let walls = new Map<string, string>();
+  const roofs = roofColorsFrom(options.roofColors);
   let groundAt: ((x: number, z: number) => number) | undefined;
   let texturesIn = false;
   let disposed = false;
@@ -124,7 +133,9 @@ export function createFacadeSystem(options: FacadeSystemOptions = {}): FacadeSys
   const build = (e: BuildingEntry, lod: 0 | 1 | 2) => {
     const front = fronts.get(e.id);
     const links = doors.get(e.id);
-    return buildFacade(e, { lod, ...(front ? { frontDir: front } : {}), ...(links ? { doors: links } : {}), ...(groundAt ? { groundAt } : {}) });
+    const wall = walls.get(e.id);
+    const roofColor = roofs.get(e.id);
+    return buildFacade(e, { lod, ...(front ? { frontDir: front } : {}), ...(links ? { doors: links } : {}), ...(groundAt ? { groundAt } : {}), ...(wall ? { wall } : {}), ...(roofColor ? { roofColor } : {}) });
   };
 
   /** Spend up to the budget on the cell that needs it most. Returns whether anything is left to do. */
@@ -193,6 +204,8 @@ export function createFacadeSystem(options: FacadeSystemOptions = {}): FacadeSys
       if (disposed) return;
       if (Array.isArray(paths)) fronts = streetHints(entries, paths as PathFeature[]);
       if (doorFile) doors = doorsByBuilding(doorFile);
+      // over the whole manifest, not only what this system draws: a neighbour counts whoever draws it
+      walls = wallColors(ctx.manifest.buildings);
 
       const byCell = new Map<string, Cell>();
       for (const e of entries) {

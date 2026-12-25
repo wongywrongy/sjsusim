@@ -245,11 +245,11 @@ export class Menu {
     };
 
     const own = <K extends 'fov' | 'lookSpeed'>(key: K, step: number, show: (v: number) => string) => slider(S[key], RANGE[key], step, () => settings.get(key), (v) => settings.set(key, v), show);
-    const flip = (key: 'invertY' | 'cameraSway', label: string, hint?: () => string) => toggle(label, () => settings.get(key), (on) => settings.set(key, on), hint);
+    const flip = (key: 'invertY' | 'cameraSway' | 'thirdPerson', label: string, hint?: () => string) => toggle(label, () => settings.get(key), (on) => settings.set(key, on), hint);
     const loud = (group: string) => slider(S[`volume_${group}` as 'volume_master'], [0, 1], 0.05, () => settings.get('volumes')[group] ?? 1, (v) => settings.setVolume(group, v), percent);
     const groups: [string, Control[]][] = [
       ['', [time, follow]],
-      [S.groupPicture, [quality, own('fov', 1, (v) => `${v}°`), flip('cameraSway', S.sway, () => S.swayHint)]],
+      [S.groupPicture, [quality, own('fov', 1, (v) => `${v}°`), flip('thirdPerson', S.thirdPerson), flip('cameraSway', S.sway, () => S.swayHint)]],
       [S.groupLook, [own('lookSpeed', 0.05, percent), flip('invertY', S.invertY)]],
       [S.groupSound, ['master', ...SOUND_GROUPS].map(loud)],
     ];

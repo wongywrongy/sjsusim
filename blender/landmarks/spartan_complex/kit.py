@@ -487,7 +487,7 @@ def solids(st, fr, rects, lo, hi):
     return rings
 
 
-def finish(here, name, bid, base, sp, model, solid, views, height=3.8, checks=None):
+def finish(here, name, bid, base, sp, model, solid, views, height=3.8):
     """Everything after the modeling: both GLBs, the .blend, override.json, structure.json, budgets and previews."""
     args = paths.script_args()
     scene.reset()
@@ -517,7 +517,7 @@ def finish(here, name, bid, base, sp, model, solid, views, height=3.8, checks=No
         with open(os.path.join(here, "structure.json"), "w", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(st.d, separators=(",", ":")).replace('"walls"', '\n"walls"').replace('"blocks"', '\n"blocks"').replace('"terrain"', '\n"terrain"') + "\n")
     else:
-        rings = [game(fr, rect(*r[:4])) for r in solid]
+        rings = [game(fr, r if isinstance(r[0], tuple) else rect(*r[:4])) for r in solid]     # a rectangle or a free outline
     write_json(here, "override.json", {bid: override(base, name, rings)})
     write_json(here, "budgets.json", budgets)
     if "--no-preview" in args:

@@ -212,7 +212,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       const streetLights = points.filter((p) => (p.kind === 'street_light' || p.kind === 'street_lamp') && isStreetLight(p));
       lamps.push(...placeLamps({ mapped, streetLights, paths, areas, map, groundAt: ctx.groundAt, guess: o.guessLamps !== false, taken: builtUp(ctx.manifest.buildings, built) }));
       lamps.push(...buildingLamps(doors, FLOODS, ctx.groundAt));
-      const lampsTable = lampTable(lamps, map);
+      const lampsTable = lampTable(lamps, map, level.lamps);
       mostPerCell = lampsTable.most;
       lampBytes = lampsTable.data.byteLength;
       shareLampTable(lampsTable);

@@ -32,8 +32,11 @@ export interface GroundSystemOptions {
   terrain?: Terrain;
   /** Build options. Giving any means the ground is built here. */
   build?: BuildOptions;
-  /** False: never use the ground that was built ahead of time. */
-  baked?: boolean;
+  /**
+   * False: never use the ground that was built ahead of time. 'force': use it even when the data files have
+   * changed since (for measuring). The page's `?ground=built` and `?ground=force` say the same when this is not set.
+   */
+  baked?: boolean | 'force';
   /**
    * Also make the shell's walking height follow the drawn ground (lowered streets, curbs, steps) by
    * replacing `world.groundAt`. Off by default: that function belongs to the app shell.
@@ -86,6 +89,12 @@ interface ShellWorld {
 const START_REACH = 150;
 const BAKE = 'npx tsx labs/nature/tools/build-ground.ts';
 
+function urlChoice(): boolean | 'force' | undefined {
+  if (typeof location === 'undefined') return undefined;
+  const v = new URLSearchParams(location.search).get('ground');
+  return v === 'built' ? false : v === 'force' ? 'force' : undefined;
+}
+
 const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function inflate(bytes: Uint8Array, size: number): Promise<Uint8Array> {
@@ -98,14 +107,16 @@ async function inflate(bytes: Uint8Array, size: number): Promise<Uint8Array> {
 }
 
 /** The index of the shipped ground, or null (with a warning) when it can not be trusted. */
-async function readIndex(ctx: GameContext): Promise<GroundIndex | null> {
+async function readIndex(ctx: GameContext, force: boolean): Promise<GroundIndex | null> {
   try {
     if (!hasFile(ctx, GROUND_INDEX)) throw new Error('it has not been built');
     const index = await fetchJson<GroundIndex>(ctx, GROUND_INDEX);
     if (index.format !== GROUND_FORMAT || !Array.isArray(index.chunks) || !index.chunks.length) throw new Error(`format ${index.format} is not ${GROUND_FORMAT}`);
     for (const [path, bytes] of Object.entries(index.inputs ?? {})) {
       const now = fileSize(ctx, path);
-      if (now !== null && now !== bytes) throw new Error(`${path} changed after it was built`);
+      if (now === null || now === bytes) continue;
+      if (!force) throw new Error(`${path} changed after it was built`);
+      console.warn(`[nature] prebuilt ground used although ${path} changed after it was built (forced)`);
     }
     for (const c of index.chunks) if (!hasFile(ctx, GROUND_DIR + c.file)) throw new Error(`${c.file} is missing`);
     return index;
@@ -367,10 +378,20 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
 
     async init(ctx) {
       gone = false;
-      const index = options.baked === false || options.terrain || options.build ? null : await track(ctx, readIndex(ctx));
+      const baked = options.baked ?? urlChoice();
+      const index = baked === false || options.terrain || options.build ? null : await track(ctx, readIndex(ctx, baked === 'force'));
       if (gone) return;
-      if (index) await load(ctx, index);
-      else await build(ctx);
+      if (index) {
+        try {
+          await load(ctx, index);
+          return;
+        } catch (e) {
+          // nothing is drawn yet at this point: the start chunks are read before anything is put in the scene
+          console.warn(`[nature] prebuilt ground could not be read (${(e as Error).message}). Building it here, which blocks for seconds. Fix: ${BAKE}`);
+        }
+        if (gone) return;
+      }
+      await build(ctx);
     },
 
     update(dt, ctx) {

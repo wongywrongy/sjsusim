@@ -2,7 +2,7 @@
 // The GLBs the game loads: the modelers' files with their pictures as KTX2, which stay compressed on the graphics card
 // (a quarter of the memory or less). Modelers keep writing WebP and change nothing.
 //
-//   node tools/assets/gpu-models.mjs            public/models/{landmarks,interiors}/** -> public/models/gpu/**
+//   node tools/assets/gpu-models.mjs            public/models/{landmarks,interiors,people}/** -> public/models/gpu/**
 //   node tools/assets/gpu-models.mjs --check    change nothing; exit 1 if something is out of date
 //   --jobs 6                                    pictures at a time
 //
@@ -23,7 +23,7 @@ import { gpuBytes, pictureSize } from './lib/glb.mjs';
 
 /** Raise it when the encoder's settings change: everything is made again. */
 const VERSION = 1;
-const FROM = ['models/landmarks', 'models/interiors'];
+const FROM = ['models/landmarks', 'models/interiors', 'models/people'];
 const KEEP_PX = 128;
 const pub = join(root, 'public');
 const out = join(pub, 'models/gpu');

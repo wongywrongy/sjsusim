@@ -136,7 +136,7 @@ def chair():
     for s in (-1, 1):
         b.box(-0.24, s * 0.245 - 0.012, 0.0, 0.22, s * 0.245 + 0.012, 0.67, STEEL, skip="B")
     return dict(mesh={"": m, "_lod1": b}, size=[0.52, 0.52, 0.86], solid=[[-0.25, -0.24, 0.22, 0.24, 0, 0.86]], spots=[dict(kind="seat", p=[0, 0], yawDeg=0, seat=0.45)],
-                tints=["#d9a069", "#b0714a", "#4a5568"], lod=9)
+                tints=["#e6cfb2", "#c79a76", "#6d7684"], lod=9)
 
 
 def table():
@@ -202,7 +202,7 @@ def club():
         for y in (-0.32, 0.32):
             m.cyl((x, y, 0), (x, y, 0.12), 0.018, STEEL, 6)
     return dict(mesh={"": m}, size=[0.76, 0.76, 0.78], solid=[[-0.38, -0.38, 0.36, 0.38, 0, 0.78]], spots=[dict(kind="seat", p=[0.02, 0], yawDeg=0, seat=0.42)],
-                tints=["#3b5a86", "#96603a", "#56705a", "#2c2e31"])
+                tints=["#5a6a80", "#8c7460", "#6b7568", "#2c2e31"])
 
 
 def low_table():

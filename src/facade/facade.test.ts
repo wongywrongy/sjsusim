@@ -13,7 +13,7 @@ import type { BuildingEntry, DoorLink, FacadeResult, FacadeSpec, Manifest, MeshP
 import { planBuilding } from './core/plan';
 import {
   FOOT_DEPTH, FOOT_MARGIN, MATERIALS, STYLE_KEYS, buildFacade, buildFacadeDetailed, doorLeaves, doorsByBuilding, facadeDoors, facadeDoorsDetailed,
-  manifestDoors, materialDef, type FacadeBuild,
+  manifestDoors, materialDef, roofColorsFrom, sameWallPairs, wallColors, wallNeighbours, type FacadeBuild,
 } from './index';
 import { streetHints } from './street';
 
@@ -899,6 +899,161 @@ describe('doors', () => {
   });
 });
 
+// ---------- walls nobody named, roofs seen from above, balconies ----------
+
+describe('colours and balconies', () => {
+  const block = (id: string, x = 0, over: Partial<BuildingEntry> = {}): BuildingEntry =>
+    entry(id, [{ outer: rect(x, 0, 30, 16) }], 12, { kind: 'apartments', material: { wall: 'stucco_tan', roof: 'roof_gravel', style: 'apartment' }, ...over });
+  const wallOf = (e: BuildingEntry, o: object = {}): string | undefined => planBuilding(e, { lod: 0, ...o })?.spec.wall;
+  const roofOf = (e: BuildingEntry, o: object = {}): string | undefined => planBuilding(e, { lod: 0, ...o })?.spec.roofMat;
+
+  it('picks a wall for a block that arrives in the default of its kind, the same one every time', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const e = block(`free-${i}`);
+      const p = planBuilding(e, { lod: 0 });
+      expect(p?.wallFree, e.id).toBe(true);
+      const wall = p?.spec.wall as string;
+      expect(wallOf(e), e.id).toBe(wall);
+      expect(MATERIALS[wall.split('#')[0] as string], wall).toBeDefined();
+      seen.add(wall);
+      // the pick is drawn apart from everything else: given another wall, the building is the same building
+      const other = buildFacade(e, { lod: 0, wall: 'brick_red' });
+      expect(other.triangles, e.id).toBe(buildFacade(e, { lod: 0 }).triangles);
+    }
+    expect(seen.size).toBeGreaterThan(6);
+  });
+
+  it('takes the wall it is given, unless the manifest or a spec names one', () => {
+    const e = block('given');
+    expect(wallOf(e, { wall: 'brick_red' })).toBe('brick_red');
+    expect(wallOf(e, { wall: 'stucco_gray#a89c8a' })).toBe('stucco_gray#a89c8a');
+    for (const bad of ['no_such_key', 'stucco_gray#zz', '', 7, null]) expect(wallOf(e, { wall: bad }), String(bad)).toBe(wallOf(e));
+    // sills, belts and whatever else the style made of the wall follow it: the manifest's tan is gone
+    const mats = [...inspect(buildFacade(e, { lod: 0, wall: 'stucco_sage' })).materials];
+    expect(mats).toContain('stucco_sage');
+    expect(mats).not.toContain('stucco_tan');
+    // a wall somebody named stays
+    const named = block('named', 0, { material: { wall: 'brick_buff', roof: 'roof_gravel', style: 'apartment' } });
+    expect(planBuilding(named, { lod: 0 })?.wallFree).toBe(false);
+    expect(wallOf(named, { wall: 'stucco_sage' })).toBe('brick_buff');
+    const spec: BuildingEntry = { ...e, facade: { confidence: 'text', wallColor: '#a0b0c0' } };
+    expect(wallOf(spec, { wall: 'brick_red' })).toBe('stucco_tan#a0b0c0');
+    const side: BuildingEntry = { ...e, facade: { confidence: 'text', sides: [{ bearingDeg: 0, wallColor: '#a0b0c0' } as never] } };
+    expect(wallOf(side, { wall: 'brick_red' })).toBe('stucco_tan');
+    // and so does the wall of a kind of building the pass is not for
+    expect(wallOf(campusBlock('not-free', { material: { wall: 'stucco_cream', roof: 'roof_gravel', style: 'academic' } }), { wall: 'brick_red' })).toBe('stucco_cream');
+  });
+
+  it('never gives two neighbours the same colour', () => {
+    // a street of blocks 8 m apart, and a second row across the street
+    const street = [
+      ...Array.from({ length: 24 }, (_, i) => block(`row-${i}`, i * 38)),
+      ...Array.from({ length: 24 }, (_, i) => entry(`far-${i}`, [{ outer: rect(i * 38 + 10, 40, 30, 16) }], 9, { kind: 'retail', material: { wall: 'stucco_cream', roof: 'roof_gravel', style: 'commercial' } })),
+    ];
+    const { walls, crowded } = wallNeighbours(street);
+    expect(walls.size).toBe(48);
+    expect(crowded).toEqual([]);
+    expect(sameWallPairs(street, walls)).toEqual([]);
+    // every building gets what the map says
+    for (const e of street) expect(wallOf(e, { wall: walls.get(e.id) }), e.id).toBe(walls.get(e.id));
+    // the same manifest gives the same map, in whatever order it comes
+    expect([...wallColors(street)]).toEqual([...walls]);
+    expect([...wallColors([...street].reverse())].sort()).toEqual([...walls].sort());
+    // a wall that is not free is a neighbour like any other
+    const fixed = block('fixed', 12 * 38 + 19, { material: { wall: 'brick_red', roof: 'roof_gravel', style: 'apartment' } });
+    const around = wallNeighbours([...street, { ...fixed, footprint: [{ outer: rect(12 * 38 + 19, 20, 6, 6) }] }]);
+    expect(around.walls.has('fixed')).toBe(false);
+    expect(sameWallPairs([...street, { ...fixed, footprint: [{ outer: rect(12 * 38 + 19, 20, 6, 6) }] }], around.walls)).toEqual([]);
+  });
+
+  it('colours the roof as measured from above, under a spec read off a photo', () => {
+    const e = block('roof');
+    expect(roofOf(e)).toBe('roof_gravel');
+    expect(roofOf(e, { roofColor: '#8a8d90' })).toBe('roof_gravel#8a8d90');
+    expect(roofOf({ ...e, roofColor: '#8A8D90' } as BuildingEntry)).toBe('roof_gravel#8a8d90');
+    for (const bad of ['grey', '#12', 5, null, {}]) expect(roofOf(e, { roofColor: bad }), String(bad)).toBe('roof_gravel');
+    const described: BuildingEntry = { ...e, facade: { confidence: 'text', roofColor: '#806050' } };
+    expect(roofOf(described)).toBe('roof_gravel#806050');
+    expect(roofOf(described, { roofColor: '#8a8d90' })).toBe('roof_gravel#8a8d90');
+    const photographed: BuildingEntry = { ...e, facade: { confidence: 'photo', roofColor: '#806050' } };
+    expect(roofOf(photographed, { roofColor: '#8a8d90' })).toBe('roof_gravel#806050');
+    // a colour and nothing else: the mesh is the same mesh
+    const plain = buildFacade(e, { lod: 0 });
+    const tinted = buildFacade(e, { lod: 0, roofColor: '#8a8d90' });
+    expect(tinted.triangles).toBe(plain.triangles);
+    expect([...inspect(tinted).materials]).toContain('roof_gravel#8a8d90');
+    // the file of measured colours: only what was measured well, and no rubbish
+    const file = { a: { srgb: '#C6C8CE', confidence: 'high', share: 0.4 }, b: { srgb: '#101010', confidence: 'low' }, c: '#abc', d: { srgb: 'red', confidence: 'high' }, e: 5, f: null };
+    expect([...roofColorsFrom(file)]).toEqual([['a', '#c6c8ce'], ['c', '#aabbcc']]);
+    for (const bad of [null, undefined, 4, 'x', [1, 2]]) expect(roofColorsFrom(bad).size).toBe(0);
+    // a pitched roof takes it too
+    const house = box('roof-house', 9, 11, 6, { kind: 'house', roof: { shape: 'gabled' }, material: { wall: 'wood_siding', roof: 'roof_shingle', style: 'house' } });
+    expect(roofOf(house, { roofColor: '#5a5048' })?.endsWith('#5a5048')).toBe(true);
+  });
+
+  it('draws a balcony as a thin slab with a railing one sees through', () => {
+    const e = block('balcony', 0, { height: 15 });
+    const plan = planBuilding(e, { lod: 0 });
+    expect(plan?.spec.balcony?.solid).toBe(false);
+    let balconies = 0;
+    for (const v of plan?.volumes ?? []) for (const r of v.runs) for (const o of r.openings) if (o.balcony) balconies++;
+    expect(balconies).toBeGreaterThan(3);
+    const wall = plan?.spec.wall as string;
+    // how far a material reaches out beyond the outline, and how much of it there is
+    const reach = (r: FacadeResult, mat: string, above = 2): number => {
+      let out = 0;
+      for (const p of r.parts) {
+        if (p.material !== mat) continue;
+        for (let i = 0; i < p.positions.length; i += 3) {
+          if ((p.positions[i + 1] as number) < above) continue;
+          out = Math.max(out, Math.abs(p.positions[i] as number) - 15, Math.abs(p.positions[i + 2] as number) - 8);
+        }
+      }
+      return out;
+    };
+    const area = (r: FacadeResult, mat: string): number => {
+      let a = 0;
+      for (const p of r.parts) {
+        if (p.material !== mat) continue;
+        for (let i = 0; i < p.indices.length; i += 3) {
+          const [ia, ib, ic] = [p.indices[i] as number, p.indices[i + 1] as number, p.indices[i + 2] as number];
+          const v = (k: number, c: number): number => p.positions[k * 3 + c] as number;
+          const ux = v(ib, 0) - v(ia, 0); const uy = v(ib, 1) - v(ia, 1); const uz = v(ib, 2) - v(ia, 2);
+          const wx = v(ic, 0) - v(ia, 0); const wy = v(ic, 1) - v(ia, 1); const wz = v(ic, 2) - v(ia, 2);
+          a += 0.5 * Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx);
+        }
+      }
+      return a;
+    };
+    const depth = plan?.spec.balcony?.depth as number;
+    for (const lod of [0, 1] as const) {
+      const r = buildFacade(e, { lod });
+      // nothing of the wall stands out there: no parapet
+      expect(reach(r, wall), `wall, lod ${lod}`).toBeLessThan(0.5);
+      // the railing does, as far as the slab
+      expect(reach(r, 'railing'), `railing, lod ${lod}`).toBeGreaterThan(depth - 0.1);
+      expect(reach(r, 'concrete'), `slab, lod ${lod}`).toBeGreaterThan(depth - 0.1);
+      // and it is mostly air: both faces of every bar together cover well under half of what a closed guard would
+      const guard = balconies * (2.4 + 2 * depth) * 1.05;
+      expect(area(r, 'railing') / guard, `railing area, lod ${lod}`).toBeLessThan(0.5);
+      expect(area(r, 'railing') / guard, `railing area, lod ${lod}`).toBeGreaterThan(0.02);
+    }
+    // a spec can still ask for a parapet
+    const solid: BuildingEntry = { ...e, facade: { confidence: 'text', features: ['solid stucco balconies'] } };
+    expect(planBuilding(solid, { lod: 0 })?.spec.balcony?.solid).toBe(true);
+    expect(reach(buildFacade(solid, { lod: 0 }), wall)).toBeGreaterThan(depth - 0.1);
+  });
+
+  it('lightens the railings of a tower before its windows, and stays in budget', () => {
+    const tower = entry('many-balconies', [{ outer: rect(0, 0, 60, 30) }], 70, { kind: 'apartments', levels: 22, material: { wall: 'stucco_tan', roof: 'roof_gravel', style: 'apartment' } });
+    const r = buildFacadeDetailed(tower, { lod: 0 });
+    expect(r.triangles).toBeLessThanOrEqual(r.stats.budget);
+    expect(inspect(r).problems).toEqual([]);
+    expect([...inspect(r).materials]).toContain('railing');
+  });
+});
+
 // ---------- the real manifest ----------
 
 interface Loaded { entries: BuildingEntry[]; real: boolean }
@@ -1151,6 +1306,23 @@ describe('every building of the manifest', () => {
     errs.sort((a, b) => a - b);
     expect(placed / given).toBeGreaterThan(0.9);
     expect(errs[Math.floor(errs.length / 2)] as number).toBeLessThan(0.1);
+  });
+
+  it('gives no two neighbours the same wall colour', () => {
+    if (!source.real) return;
+    const { walls, crowded } = wallNeighbours(source.entries);
+    expect(crowded).toEqual([]);
+    expect(sameWallPairs(source.entries, walls)).toEqual([]);
+    // the pass matters: left to themselves, some neighbours pick alike; and nobody keeps the one tan of before
+    const used = new Set(walls.values());
+    if (walls.size > 20) expect(used.size).toBeGreaterThan(8);
+    for (const e of source.entries) {
+      const wall = walls.get(e.id);
+      if (wall === undefined) continue;
+      const r = buildFacadeDetailed(e, { lod: 0, wall });
+      expect(r.triangles, e.id).toBeLessThanOrEqual(r.stats.budget);
+      expect([...inspect(r).materials], e.id).toContain(wall);
+    }
   });
 
   it('builds the five sample buildings', () => {

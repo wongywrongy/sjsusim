@@ -5,7 +5,8 @@ import { currentGround, whenGround } from '../nature/ground/current';
 import type { GroundQuery } from '../nature/ground/query';
 import { loadAreas, loadPaths, loadRoads, loadWalk } from './data';
 import { drape } from './drape';
-import { INK, type PaintShape, paintStreets } from './paint';
+import { INK, type PaintShape, insideOf, paintStreets } from './paint';
+import { curbPaint } from './curbpaint';
 import { type CurbLines, MEASURED, type StreetSurface, curbLines, streetSurface } from './surface';
 
 export interface FlatStats {
@@ -63,7 +64,7 @@ async function drawnGround(ctx: GameContext): Promise<GroundQuery | null> {
   return there;
 }
 
-export async function createFlat(ctx: GameContext, { shapes }: Plan): Promise<Flat | null> {
+export async function createFlat(ctx: GameContext, { shapes, surface }: Plan): Promise<Flat | null> {
   const ground = await drawnGround(ctx);
   if (!ground) return null;
   let spent = 0;
@@ -102,10 +103,29 @@ export async function createFlat(ctx: GameContext, { shapes }: Plan): Promise<Fl
     parts.push({ mesh, box: g.boundingBox!, detail: c.starts[INK.green]!, end: c.indices.length });
     bytes += c.positions.byteLength + c.normals.byteLength + c.ink.byteLength + index.byteLength;
   }
+  await rest();
+  const c = curbPaint(surface, insideOf(surface), (x, z) => ground.heightAt(x, z));
+  if (c.indices.length) {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(c.positions, 3));
+    g.setAttribute('normal', new BufferAttribute(c.normals, 4, true));
+    g.setAttribute('aInk', new BufferAttribute(c.ink, 4, false));
+    g.setIndex(new BufferAttribute(c.indices, 1));
+    g.computeBoundingBox();
+    g.boundingSphere = g.boundingBox!.getBoundingSphere(new Sphere());
+    const mesh = new Mesh(g, material);
+    mesh.name = 'streets:flat:curbs';
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    parts.push({ mesh, box: g.boundingBox!, detail: 0, end: c.indices.length });
+    bytes += c.positions.byteLength + c.normals.byteLength + c.ink.byteLength + c.indices.byteLength;
+  }
   group.matrixAutoUpdate = false;
   return {
     group,
-    stats: { shapes: shapes.length, triangles: laid.triangles, bytes, buildMs: Math.round(spent) },
+    stats: { shapes: shapes.length, triangles: laid.triangles + c.indices.length / 3, bytes, buildMs: Math.round(spent) },
     update(eye) {
       for (const p of parts) {
         const d = p.box.distanceToPoint(eye);

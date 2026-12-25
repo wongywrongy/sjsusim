@@ -6,7 +6,7 @@
  * budget, so a 28-storey tower and a bungalow both land inside their limits.
  */
 import type { BuildingEntry, FacadeResult } from '../../../shared/types';
-import { emitBalconies, emitCanopies, emitChimney, emitGableVents, emitMasts, emitPorch, emitRoofBox, emitRooftop } from './extras';
+import { RAIL_COST, RAIL_FORMS, emitBalconies, emitCanopies, emitChimney, emitGableVents, emitMasts, emitPorch, emitRoofBox, emitRooftop, naturalRail, openBalconies, type RailForm } from './extras';
 import { MeshWriter, type FinishedMesh } from './mesh';
 import { planBuilding, type BuildingPlan, type FacadeOptions } from './plan';
 import { emitRoof } from './roofs';
@@ -36,9 +36,9 @@ export interface FacadeBuild extends FacadeResult {
   stats: FacadeStats;
 }
 
-function emit(plan: BuildingPlan, lod: 0 | 1 | 2, detail: Detail, doorways: EmitCtx['doorways']): FinishedMesh {
+function emit(plan: BuildingPlan, lod: 0 | 1 | 2, detail: Detail, doorways: EmitCtx['doorways'], rail?: RailForm): FinishedMesh {
   const w = new MeshWriter();
-  const ctx: EmitCtx = { w, plan, lod, detail, doorways };
+  const ctx: EmitCtx = rail ? { w, plan, lod, detail, doorways, rail } : { w, plan, lod, detail, doorways };
   const key = plan.spec.key;
   plan.volumes.forEach((vol, i) => {
     if (vol.roofbox) emitRoofBox(ctx, vol);
@@ -79,7 +79,28 @@ export function buildFacadeDetailed(entry: BuildingEntry, opts: FacadeOptions): 
   const doorways = opts.doorways === 'dark' || opts.doorways === 'open' ? opts.doorways : 'leaf';
   let detail: Detail = lod === 0 ? 3 : 0;
   let mesh = emit(plan, lod, detail, doorways);
-  while (lod === 0 && detail > -2 && mesh.triangles > budget) {
+  const balconies = lod === 0 ? openBalconies(plan) : 0;
+  while (lod === 0 && mesh.triangles > budget) {
+    // Over budget: the railings give way before the walls do. A window that loses its depth shows on the
+    // whole front; a railing with fewer bars is still a railing one sees through.
+    if (balconies > 0) {
+      const used = naturalRail(plan, detail);
+      let lighter: FinishedMesh | null = null;
+      for (const form of RAIL_FORMS.slice(RAIL_FORMS.indexOf(used) + 1)) {
+        // what the lighter form saves is known without building it, except for pickets, whose number follows the widths
+        if (used !== 'pickets' && mesh.triangles - balconies * (RAIL_COST[used] - RAIL_COST[form]) > budget) continue;
+        const m = emit(plan, lod, detail, doorways, form);
+        if (m.triangles <= budget) {
+          lighter = m;
+          break;
+        }
+      }
+      if (lighter) {
+        mesh = lighter;
+        break;
+      }
+    }
+    if (detail <= -2) break;
     detail = (detail - 1) as Detail;
     mesh = emit(plan, lod, detail, doorways);
   }

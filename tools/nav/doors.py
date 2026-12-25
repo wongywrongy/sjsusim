@@ -1,7 +1,11 @@
 """Collects the ways into buildings for public/data/nav/doors.json. Pure standard library.
 
 Four sources, the best one wins where two mean the same door:
-  model  blender/landmarks/*/dims.json: where the building's own model has its doors (that list is complete)
+  model  blender/landmarks/*/dims.json or structure.json, `doors`: where the building's own model has its doors.
+         That list is complete: every door in it is taken, and map and photo doors of that building are dropped.
+         A door has `y`, the floor height in the doorway, where the record says it (floorY, else sill, else y).
+         Service doors (`service: true`, kind service or shut, or "service" in the name) are listed, but
+         build.py gives them no walk node, so no route starts or ends there.
   map    entrance nodes, places where a walkway meets the outline, places where a driveway enters a garage
   photo  entrances read from photos in data/building-specs/*.json
   guess  nothing known: the wall that faces the closest walkway
@@ -57,43 +61,85 @@ def on_wall(b, p, toward=None, width=1.0):
     return best[1:] if best else None
 
 
+HEIGHTS = ("floorY", "sill", "y")      # where a record keeps the floor height in the doorway; the first one found counts
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def is_service(r):
+    """Staff and delivery doors: they are listed, but no walkway leads to them and nobody is sent there."""
+    words = "".join(c if c.isalpha() else " " for c in str(r.get("name") or "").lower()).split()
+    return r.get("service") is True or r.get("kind") in ("service", "shut") or "service" in words
+
+
+def model_rows(d):
+    """The door records of one landmark file, dims.json or structure.json -> [(record, building id or None)].
+
+    dims.json: `doors` as a list or as {name: record}; Tower Hall lists every opening of its walls instead.
+    structure.json: `doors` in a structure (the building is the structure's), or beside `structures`.
+    """
+    def listed(v):
+        rows = [dict(r, name=k) for k, r in sorted(v.items()) if isinstance(r, dict)] if isinstance(v, dict) else v if isinstance(v, list) else []
+        return [r for r in rows if isinstance(r, dict)]
+
+    out = []
+    for s in d if isinstance(d, list) else [d] + (d.get("structures") if isinstance(d.get("structures"), list) else []) if isinstance(d, dict) else []:
+        if not isinstance(s, dict):
+            continue
+        bid = s.get("building") if isinstance(s.get("building"), str) else s.get("id") if isinstance(s.get("id"), str) else None
+        out += [(r, bid) for r in listed(s.get("doors"))]
+        out += [({"name": o["id"], "x": o["world"][0], "z": o["world"][2], "y": o["world"][1], "bearingDeg": o["bearing_out"], "width": o["width"]}, bid)
+                for o in s.get("openings") or [] if isinstance(o, dict) and o.get("type") == "door" and "world" in o]
+    return out
+
+
 def from_models(m, notes):
-    """Doors the landmark models publish. The files differ, so read what is there and say what was skipped."""
+    """Doors the landmark models publish: every one they list. The files differ, so read what is there and say what was skipped."""
     out, complete = [], set()
-    for f in sorted((ROOT / "blender" / "landmarks").glob("*/dims.json")):
-        try:
-            d = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            notes["model file skipped"].append((f.parent.name, str(exc)[:60]))
-            continue
-        doors = d.get("doors")
-        rows = [dict(v, name=k) for k, v in sorted(doors.items())] if isinstance(doors, dict) else doors if isinstance(doors, list) else []
-        rows = [r for r in rows if isinstance(r, dict)]
-        # Tower Hall lists every opening of its walls: windows, doors and voids
-        rows += [{"name": o["id"], "x": o["world"][0], "z": o["world"][2], "y": o["world"][1], "bearingDeg": o["bearing_out"], "width": o["width"]}
-                 for o in d.get("openings") or [] if isinstance(o, dict) and o.get("type") == "door" and "world" in o]
-        if not rows:
-            notes["model file skipped"].append((f.parent.name, "no list of doors in it"))
-            continue
-        rot = math.radians((d.get("frame") or {}).get("rotationDeg", 0.0))
-        got = []
-        for r in rows:
-            c = r.get("centreWorld")
-            x, z = (c[0], c[2]) if c else (r.get("x"), r.get("z"))
-            if x is None or z is None or r.get("outside") is False:
-                notes["model door skipped"].append((f.parent.name, r.get("name") or r.get("id")))
+    root = ROOT / "blender" / "landmarks"
+    for folder in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+        rows, rot = [], 0.0
+        for name in ("dims.json", "structure.json"):
+            f = folder / name
+            if not f.exists():
                 continue
-            if "bearingDeg" in r:
+            try:
+                d = json.loads(f.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError) as exc:
+                notes["model file skipped"].append((folder.name, name, str(exc)[:60]))
+                continue
+            rows += model_rows(d)
+            if name == "dims.json" and isinstance(d, dict):
+                rot = math.radians((d.get("frame") or {}).get("rotationDeg", 0.0))
+        if not rows:
+            if (folder / "dims.json").exists():
+                notes["model file skipped"].append((folder.name, "no list of doors in it"))
+            continue
+        got = []
+        for r, bid in rows:
+            c, at = r.get("centreWorld"), r.get("at")
+            x, z = (c[0], c[2]) if c else (at[0], at[1]) if isinstance(at, list) and len(at) == 2 else (r.get("x"), r.get("z"))
+            if not (is_num(x) and is_num(z)) or r.get("outside") is False:
+                notes["model door skipped"].append((folder.name, r.get("name") or r.get("id")))
+                continue
+            if is_num(r.get("bearingDeg")):
                 bearing = float(r["bearingDeg"])
-            else:
+            elif isinstance(r.get("outwardGrid"), list) and len(r["outwardGrid"]) == 2:
                 u, v = r["outwardGrid"]
                 bearing = geo.bearing(u * math.cos(rot) - v * math.sin(rot), -(u * math.sin(rot) + v * math.cos(rot)))
-            floor = r.get("floorY", r.get("sill", r.get("y", 0.0))) or 0.0
-            bid = r["id"].split(":")[0] if ":" in str(r.get("id", "")) else d.get("id")
+            else:
+                notes["model door skipped"].append((folder.name, r.get("name") or r.get("id"), "no bearing"))
+                continue
+            y = next((float(r[k]) for k in HEIGHTS if is_num(r.get(k))), None)
+            floor = y or 0.0
+            own = r["id"] if ":" in str(r.get("id", "")) else None
+            bid = own.split(":")[0] if own else r["building"] if isinstance(r.get("building"), str) else bid
             if bid is None:
                 bid = min(m.buildings, key=lambda b: min(geo.ring_dist((x, z), ring)[0] for _, ring in rings(b)))["id"]
             got.append({"building": bid, "p": (x, z), "bearing": bearing, "width": float(r.get("clearWidth") or r.get("width") or 1.8), "source": "model",
-                        "id": r["id"] if ":" in str(r.get("id", "")) else None, "name": r.get("name"), "rise": abs(floor) if abs(floor) > RAISED else 0.0})
+                        "id": own, "name": r.get("name"), "rise": abs(floor) if abs(floor) > RAISED else 0.0, "y": y, "service": is_service(r)})
         complete |= {g["building"] for g in got}
         out += got
     # interiors already carry door ids; where a model door has none of its own, it takes the one of the same doorway inside
@@ -342,7 +388,14 @@ def collect(m, walk, R, notes):
     for x in m.overrides["doors"]:
         b = m.building(x["building"])
         q, bearing, _ = on_wall(b, (x["x"], x["z"]), geo.from_bearing(x["bearingDeg"]) if "bearingDeg" in x else None, x.get("width", 1.8))
-        rows.append({"building": b["id"], "p": q, "bearing": bearing, "width": x.get("width", 1.8), "source": x.get("source", "photo")})
+        row = {"building": b["id"], "p": q, "bearing": bearing, "width": x.get("width", 1.8), "source": x.get("source", "photo")}
+        if is_num(x.get("y")):
+            row["y"] = float(x["y"])
+        if x.get("name"):
+            row["name"] = x["name"]
+        if is_service(x):
+            row["service"] = True
+        rows.append(row)
     out = merge(rows)
     # a building with nothing but a car entrance still needs a way in on foot
     have = {d["building"] for d in out if not d.get("cars")}

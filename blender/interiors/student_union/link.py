@@ -54,6 +54,7 @@ def ground(B):
     B.walk("link", GROUND, G)
     ceiling(B, UPPER, CEIL, holes=[rect(*WELL), VOID_S])
     ceiling(B, rect(-20.0, -3.40, -11.90, 10.70), CEIL)
+    ceiling(B, rect(1.15, -22.20, FACE, -21.70), CEIL)                                    # as far as the front of the ground floor
     # the shop at the corner: windows only, its own door is outside
     bay_wall(B, (FACE, -22.20), (1.15, -22.20), G, CEIL, [(0, 0.6, "column"), (0.6, 4.1, "store", dict(step=1.7, head=3.0, depth=3.0, room_paint="#c9b58e")), (4.1, None, "white")], id="ls")
     spots_grid(B, -19.0, -11.8, -11.8, 10.0, CEIL, 3.4, 3.6, lm=1700)

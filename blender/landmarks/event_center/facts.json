@@ -11,10 +11,10 @@
   "outerWall": 0.35,
   "ground": "The 1 m ground runs from -0.27 to 0.20 under the building, so it can stand above a floor at 0.05: hide it inside. The court doors have sills at 0.13 to 0.20.",
   "doors": [
-    {"id": "w25774723:3", "name": "lobby 1", "level": "ground", "x": 236.822, "z": 8.031, "y": 0.17, "bearingDeg": 239.3, "width": 1.35, "height": 2.1, "from": [236.478, 7.451], "to": [237.167, 8.611], "object": "door_lobby"},
+    {"id": "w25774723:3", "name": "lobby 1", "level": "ground", "x": 236.822, "z": 8.031, "y": 0.171, "bearingDeg": 239.3, "width": 1.35, "height": 2.099, "from": [236.478, 7.451], "to": [237.167, 8.611], "object": "door_lobby"},
     {"id": "w25774723:4", "name": "lobby 2", "level": "ground", "x": 239.211, "z": 9.898, "y": 0.196, "bearingDeg": 239.3, "width": 1.68, "height": 2.074, "from": [238.782, 9.176], "to": [239.639, 10.621], "object": "door_lobby"},
     {"id": "w25774723:5", "name": "lobby 3", "level": "ground", "x": 242.338, "z": 11.443, "y": 0.187, "bearingDeg": 239.3, "width": 1.89, "height": 2.083, "from": [241.855, 10.631], "to": [242.82, 12.256], "object": "door_lobby"},
-    {"id": "w25774723:6", "name": "sport club", "level": "ground", "x": 246.973, "z": 38.191, "y": 0.131, "bearingDeg": 239.3, "width": 1.7, "height": 2.119, "from": [246.539, 37.46], "to": [247.407, 38.921], "object": "door_sport_club"},
+    {"id": "w25774723:6", "name": "sport club", "level": "ground", "x": 246.973, "z": 38.191, "y": 0.132, "bearingDeg": 239.3, "width": 1.7, "height": 2.118, "from": [246.539, 37.46], "to": [247.407, 38.921], "object": "door_sport_club"},
     {"id": "w25774723:7", "name": "concourse sw 1", "level": "concourse", "x": 266.373, "z": 28.027, "y": 6.25, "bearingDeg": 239.3, "width": 1.93, "height": 2.1, "from": [265.88, 27.197], "to": [266.865, 28.856], "object": "door_concourse_sw"},
     {"id": "w25774723:8", "name": "concourse sw 2", "level": "concourse", "x": 269.703, "z": 28.876, "y": 6.25, "bearingDeg": 239.3, "width": 1.93, "height": 2.1, "from": [269.21, 28.046], "to": [270.195, 29.705], "object": "door_concourse_sw"},
     {"id": "w25774723:9", "name": "concourse sw 3", "level": "concourse", "x": 273.033, "z": 29.724, "y": 6.25, "bearingDeg": 239.3, "width": 1.93, "height": 2.1, "from": [272.54, 28.895], "to": [273.525, 30.554], "object": "door_concourse_sw"},

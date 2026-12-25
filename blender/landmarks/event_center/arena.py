@@ -282,6 +282,10 @@ def ridge(m):
             q = [(a, v0, z0), (b, v0, z0), (b, v1, z1), (a, v1, z1)]
             m.poly(q, "plaster", (0, 0, 1), col=[tone(MEMBRANE, k * (0.9 if z < 18.5 else 1.0)) for _, _, z in q],
                    uv=[(p[1] / 10 + o[0], p[0] / 10 + o[1]) for p in q])
+    # the crown's ends stand above the straight foot of the parapet: close them, or the sun shines into the bowl
+    for x, side in ((x0, -1), (x1, 1)):
+        q = [(x, P.V_CANT, P.Z_MEMBRANE_EDGE), (x, N(P.V_CANT), P.Z_MEMBRANE_EDGE), (x, P.V0, P.Z_CROWN)]
+        m.poly(q, "plaster", (side, 0, 0), col=tone(MEMBRANE, .95))
 
 
 def roof_z(v):

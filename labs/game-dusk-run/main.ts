@@ -25,6 +25,7 @@ import type { CampusFiles } from '../../src/game/static';
 import { LampWays, type Plan, planLine } from '../../src/game/testing/planner';
 import { ME, type Rider, type RiderId, Saddle, bodyOf, createRider } from '../../src/game/testing/riders';
 import { LEVELS } from '../../src/light/options';
+import { PROPS_INDEX } from '../../src/nature/furniture/fixed';
 import { U, lcU, samplers } from '../../src/light/uniforms';
 import { type PlayerWorld, stepPlayer } from '../../src/player/sim';
 import { FIXED_DT, PLAYER, type PlayerState, createPlayerState, wrapAngle } from '../../src/player/state';
@@ -62,12 +63,12 @@ let kit: Promise<{ field: Field; ways: LampWays; plan: Plan; world: PlayerWorld 
 const tools = () =>
   (kit ??= (async () => {
     const get = <T>(n: string) => ctx.assets.json<T>(`data/${n}.json`);
-    const [props, structures, paths, points, areas, trees, walk] = await Promise.all([
+    const [props, structures, paths, points, areas, trees, walk, survey] = await Promise.all([
       get<CampusFiles['props']>('props'), get<CampusFiles['structures']>('structures'), get<CampusFiles['paths']>('paths'), get<CampusFiles['points']>('points'), get<CampusFiles['areas']>('areas'),
-      get<CampusFiles['trees']>('trees'), get<CampusFiles['walk']>('nav/walk'),
+      get<CampusFiles['trees']>('trees'), get<CampusFiles['walk']>('nav/walk'), ctx.assets.json<CampusFiles['survey']>(PROPS_INDEX).catch(() => null),
     ]);
     const ground = ctx.world.heightfield.heightAt;
-    const field = buildField({ buildings: ctx.world.manifest.buildings, props, structures, paths, points, areas, trees, walk }, { groundAt: ground, bounds: ctx.world.bounds }, undefined, LEVELS[ctx.quality].cell);
+    const field = buildField({ buildings: ctx.world.manifest.buildings, props, structures, paths, points, areas, trees, walk, survey, standing: ctx.world.plants.standing }, { groundAt: ground, bounds: ctx.world.bounds }, undefined, LEVELS[ctx.quality].cell);
     const world: PlayerWorld = { groundAt: ground, collision: field.collision, bounds: ctx.world.bounds };
     setSurfaces(world, buildSurfaceMap(paths, areas));
     return { field, ways: new LampWays(field, hop(PLAYER.walkSpeed)), plan: planLine(field), world };

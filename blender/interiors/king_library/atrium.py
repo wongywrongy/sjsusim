@@ -75,7 +75,7 @@ def upper(B):
     h6 = F.H["6"]
     B.on("6")
     for a, b in (((M, NE), (E, NE)), ((E, SW), (M, SW)), ((E, NE), (E, SW)), ((M, SW), (M, NE))):
-        C.beam(B, a, b, h6 + 0.4, depth=1.35, inside=False)
+        C.beam(B, a, b, h6 + 0.4, depth=1.35)
     # pale blue glass at the campus end, up to the foot of the roof
     k = 7
     for i in range(k):
@@ -83,11 +83,9 @@ def upper(B):
         m.upright((E - 0.05, v0 - 0.02), (E - 0.05, v1 + 0.02), h6 + 0.45, F.SKY["to"] + 0.1, ("backglass", "#a9d3dc"))
     B.stop((E, NE), (E, SW), h6 - 1, F.SKY["to"] + 0.2, clear=True)
     B.window((E + 1.4, (SW + NE) / 2, 24.8), (-1, 0, 0), 1, 1, 14 * 0.3)
-    # sides: floors 6 and 7 look into the court through glass; the glass follows the roof
+    # sides: floors 6 and 7 look into the court; bars under the roof, the panes are the exterior model's
     for a, b, d in (((M, NE), (E, NE), 1), ((E, SW), (M, SW), -1)):
         n = along(a, b)[1]
-        g = [(a[0], a[1], h6 + 0.43), (b[0], b[1], h6 + 0.43), (b[0], b[1], roof(b[0])), (a[0], a[1], roof(a[0]))]
-        m.face(g, "glass")
         for i in range(9):
             u = a[0] + (b[0] - a[0]) * i / 8
             m.box(u - 0.035, a[1] - 0.05, h6 + 0.4, u + 0.035, a[1] + 0.05, roof(u), ("alu", "#8f979a"), skip="TB")
@@ -96,7 +94,8 @@ def upper(B):
             if u1 > M + 0.5:
                 m.box(M, a[1] - 0.05, z, min(E, u1), a[1] + 0.05, z + 0.08, ("alu", "#8f979a"))
         C.daylight(B, (M, a[1]), (E, a[1]), h6 + 0.5, roof(9.8), (-n[0], -n[1]), 0.18)
-    m.upright((M, SW), (M, NE), h6 + 0.4, F.SKY["from"], WHITE)
+    for z in (F.H["7"], F.H["8"]):                          # west end: floors 6 and 7 look out here too, between their slabs
+        m.upright((M, SW), (M, NE), z - F.SLAB - 0.05, z + 0.06, WHITE)
     # the roof: glass on a dark grid
     q = [(M, SW, roof(M)), (E, SW, roof(E)), (E, NE, roof(E)), (M, NE, roof(M))]
     m.face(q[::-1], "glass_sky")
@@ -127,8 +126,8 @@ def opening_guards(B, lv):
     if lv == "4":                                          # no escalator stands before the edge of the well here
         C.guard(B, [(u0 - g, NE + 0.07), (COL_A + 0.4, NE + 0.07)], h)
     # slab edge seen in the hole
-    for a, b in (((u0, v0), (u0, v1)), ((u0, v1), (u1, v1)), ((u1, v1), (u1, v0))):
-        m.upright(b, a, h - F.SLAB, h, WHITE)
+    for a, b in (((u0, v0), (u0, v1)), ((u0, v1), (u1, v1)), ((u1, v1), (u1, v0)), ((u1, v0), (u0, v0))):
+        m.upright(a, b, h - F.SLAB, h, WHITE)
     # nobody stands between the beam and the escalators
     B.stop((u1, NE + 0.1), (u1, F.ESC_V[0] - C.LANE), h - 0.5, h + 1.1, clear=True)
     m.upright((u1 + 0.02, F.ESC_V[0] - C.LANE - 0.2), (u1 + 0.02, NE), h, h + 1.05, "glass")

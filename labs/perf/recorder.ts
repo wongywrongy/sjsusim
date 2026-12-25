@@ -43,6 +43,10 @@ export interface RunReport {
   failed: number;
   /** How long tiles near the player showed less detail than their distance asks for. */
   late: { withinMeters: number; tileSeconds: number; longest: number; longestId: string; shareOfTime: number }[];
+  /** Hand-made models that have a full version and were near the player without showing it. */
+  models: { withinMeters: number; passed: number; seconds: number; longest: number; longestId: string }[];
+  /** Models drawn as a plain block at any distance: seconds, summed over all of them. */
+  plainSeconds: number;
   /** Present if the run checked for holes. */
   holes?: { checks: number; rays: number; through: number; buildingsChecked: number; missing: { at: number; id: string; distance: number }[] };
 }
@@ -112,6 +116,8 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
   const rows: { t: number; interval: number; main: number; streaming: number; uploadMB: number; calls: number; triangles: number; geometryMB: number; modelMB: number }[] = [];
   const late = RINGS.map(() => ({ seconds: 0, frames: 0, longest: 0, longestId: '' }));
   const waiting = RINGS.map(() => new Map<string, number>());
+  const models = RINGS.map(() => ({ seconds: 0, longest: 0, longestId: '', passed: new Set<string>(), now: new Map<string, number>() }));
+  let plain = 0;
   const longTasks: number[] = [];
   const observer = typeof PerformanceObserver !== 'undefined' ? new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((e) => round(e.duration, 0)))) : null;
   observer?.observe({ type: 'longtask' });
@@ -144,6 +150,23 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
           }
           for (const id of [...w.keys()]) if (!missing.some((m) => m.id === id)) w.delete(id);
         });
+        for (const it of stream.items()) {
+          if (it.pool !== 'models' || it.state[0] === 'absent') continue;
+          if (it.shown === 2) plain += interval / 1000;
+          RINGS.forEach((ring, i) => {
+            const m = models[i]!;
+            if (it.distance > ring) return void m.now.delete(it.id);
+            m.passed.add(it.id);
+            if (it.shown === 0) return void m.now.delete(it.id);
+            const sum = (m.now.get(it.id) ?? 0) + interval / 1000;
+            m.now.set(it.id, sum);
+            m.seconds += interval / 1000;
+            if (sum > m.longest) {
+              m.longest = sum;
+              m.longestId = `${it.id} at ${it.distance} m, wants ${it.want}, ${it.state.join('/')}`;
+            }
+          });
+        }
         if (checker && rows.length % 6 === 0) {
           const r = checker.check(ctx.renderer, ctx.scene, ctx.camera, options.radius ?? 150);
           holes.checks++;
@@ -196,6 +219,8 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
     cancelled: totals.cancelled - before.cancelled,
     failed: totals.failed - before.failed,
     late: RINGS.map((withinMeters, i) => ({ withinMeters, tileSeconds: round(late[i]!.seconds), longest: round(late[i]!.longest, 2), longestId: late[i]!.longestId, shareOfTime: round(late[i]!.frames / Math.max(1, rows.length), 3) })),
+    models: RINGS.map((withinMeters, i) => ({ withinMeters, passed: models[i]!.passed.size, seconds: round(models[i]!.seconds), longest: round(models[i]!.longest, 2), longestId: models[i]!.longestId })),
+    plainSeconds: round(plain),
     ...(checker ? { holes } : {}),
   };
 }

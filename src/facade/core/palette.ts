@@ -206,18 +206,22 @@ export const HOUSE_STUCCO_COLORS = [
  * building's real colour. A key listed twice is picked twice as often.
  */
 export const APARTMENT_WALLS = [
-  'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_peach', 'stucco_sage', 'stucco_gray', 'stucco_gray',
-  'stucco_blue', 'stucco_tan#b98468', 'stucco_tan#a06650', 'stucco_gray#a89c8a', 'stucco_sage#8c9878', 'stucco_blue#8e98a0', 'stucco_gray#787a7c',
+  // warm stucco is most of what stands here
+  'stucco_cream', 'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_tan', 'stucco_peach', 'stucco_peach',
+  'stucco_sand', 'stucco_tan#b98468', 'stucco_tan#b98468', 'stucco_tan#a06650', 'stucco_gray#a89c8a', 'stucco_gray#a89c8a',
+  // the cooler paints of the newer blocks
+  'stucco_sage', 'stucco_gray', 'stucco_blue', 'stucco_sage#8c9878', 'stucco_blue#8e98a0', 'stucco_gray#787a7c',
 ] as const;
 
 export const COMMERCIAL_WALLS = [
-  'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_gray', 'stucco_gray', 'stucco_sage', 'stucco_peach',
-  'brick_red', 'brick_red', 'brick_brown', 'brick_buff', 'stucco_gray#a89c8a', 'stucco_blue#8e98a0', 'stucco_tan#b98468',
+  'stucco_cream', 'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_tan', 'stucco_peach', 'stucco_sand',
+  'brick_red', 'brick_red', 'brick_brown', 'brick_buff', 'stucco_tan#b98468', 'stucco_gray#a89c8a',
+  'stucco_gray', 'stucco_sage', 'stucco_blue#8e98a0',
 ] as const;
 
 export const TOWER_WALLS = [
-  'stucco_white', 'stucco_white', 'stucco_gray', 'stucco_gray', 'concrete_light', 'concrete_light', 'stucco_cream', 'stucco_blue',
-  'stucco_gray#a89c8a', 'stucco_blue#8e98a0', 'stucco_tan#b98468', 'metal_panel_white',
+  'stucco_white', 'stucco_white', 'stucco_cream', 'stucco_cream', 'concrete_light', 'concrete_light', 'stucco_sand', 'stucco_gray#a89c8a', 'stucco_tan#b98468',
+  'stucco_gray', 'stucco_blue', 'stucco_blue#8e98a0', 'metal_panel_white',
 ] as const;
 
 /** How far apart two materials' colours are, 0..441 (straight distance in sRGB). */

@@ -4,7 +4,7 @@
    "garage_north": {
     "triangles": 45498,
     "drawCalls": 6,
-    "MB": 1.34,
+    "MB": 1.35,
     "textureMemoryMB": 13.3
    },
    "garage_north_lod1": {
@@ -84,7 +84,7 @@
  "garage_south": {
   "budgets": {
    "garage_south": {
-    "triangles": 38274,
+    "triangles": 38174,
     "drawCalls": 5,
     "MB": 1.08,
     "textureMemoryMB": 13.3
@@ -92,7 +92,7 @@
    "garage_south_lod1": {
     "triangles": 6584,
     "drawCalls": 2,
-    "MB": 0.2,
+    "MB": 0.21,
     "textureMemoryMB": 1.7
    }
   },

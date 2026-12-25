@@ -111,11 +111,12 @@ describe('Morris Dailey Auditorium on foot', () => {
     }
   });
 
-  it('leads up the ramp onto the stage', () => {
+  it('leads up the ramp onto the front of the stage, as far as the curtain line', () => {
     const s = at(14.6, AX + 5.5, 0.21);
-    expect(go(s, [[15.2, 4.2], [16.2, 5.0], [16.25, 10.25], [17.65, 10.25], [17.65, 4.6], [18.6, 3.2], [18.6, 0], [20.5, 0]]).missed).toEqual([]);
+    expect(go(s, [[15.2, 4.2], [16.2, 5.0], [16.25, 10.25], [17.65, 10.25], [17.65, 4.6], [17.9, 3.2], [17.9, 0]]).missed).toEqual([]);
+    go(s, [[21, 0]], 3);
+    expect(space.frame.grid(s.x, s.z)[0]).toBeLessThan(18.5);
     expect(s.y).toBeCloseTo(1.36, 2);
-    expect(where(s)).toBe('stage');
   });
 
   it('reaches every seat and stays inside', () => {

@@ -584,8 +584,8 @@ class Walk:
 
     # ---------- finish ----------
 
-    def finish(self):
-        """Keeps the one connected graph that holds the doors; drops loose scraps and says so."""
+    def finish(self, around=None):
+        """Keeps the one connected graph that holds the doors; drops loose scraps and says so. `around` then bends the lines."""
         parts = self.parts()
         for part in parts[1:]:
             ids = sorted({e for n in part for e in self.at_node[n]})
@@ -593,6 +593,7 @@ class Walk:
             self.notes["not connected"].append((ids[0], "%d edges, %.0f m, at %.0f %.0f" % (len(ids), sum(geo.length(self.edges[e]["points"]) for e in ids), *p), [self.door_at[n] for n in part if n in self.door_at]))
             for e in ids:
                 self.remove(e)
+        self.bent = around() if around else (0, 0)
         # who drives over which crosswalk
         cross = [e for e in self.edges.values() if e["kind"] == "crossing"]
         grid = geo.Grid(15.0)

@@ -1,5 +1,6 @@
 // Which parts of the outside model stand inside the rooms? node blender/interiors/kit/intrude.mjs <name>
-// Prints one line per connected piece and room, in the building's grid. Common finds: footings that end below the
+// Prints one line per connected piece and room, with the full size of its triangles, in the building's grid: a cut box has to
+// hold them whole. What `B.cuts` already takes out is left out. Common finds: footings that end below the
 // ceiling of a cellar, lift houses on the roof, inner sides of walls. Hide whole objects with `hideExterior`; box in the rest.
 import { existsSync, readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
@@ -57,6 +58,7 @@ for (const node of doc.getRoot().listNodes()) {
     }
     for (let t = 0; t < n; t += 3) {
       const T = [0, 1, 2].map((d) => q[at(t + d)]);
+      if ((D.cutExterior ?? []).some((b) => T.every((p) => p[0] > b[0] && p[1] > b[1] && p[2] > b[2] && p[0] < b[3] && p[1] < b[4] && p[2] < b[5]))) continue;
       const long = Math.max(...[0, 1, 2].map((d) => Math.hypot(...[0, 1, 2].map((k) => T[d][k] - T[(d + 1) % 3][k]))));
       const m = Math.max(2, Math.min(24, Math.ceil(long / 0.6)));
       for (let i = 0; i <= m; i++)
@@ -67,7 +69,7 @@ for (const node of doc.getRoot().listNodes()) {
             const id = [r.id, node.getName(), prim.getMaterial()?.getName(), root(key(at(t)))].join('|');
             let f = found.get(id);
             if (!f) found.set(id, (f = { lo: [...p], hi: [...p] }));
-            for (let k = 0; k < 3; k++) (f.lo[k] = Math.min(f.lo[k], p[k])), (f.hi[k] = Math.max(f.hi[k], p[k]));
+            for (const c of T) for (let k = 0; k < 3; k++) (f.lo[k] = Math.min(f.lo[k], c[k])), (f.hi[k] = Math.max(f.hi[k], c[k]));
           }
         }
     }

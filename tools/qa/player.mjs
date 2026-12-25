@@ -76,7 +76,8 @@ function check(s, what) {
   const body = bodyAt(s.x, s.z, s.y);
   const d = col.distanceToWalls(s.x, s.z, R + 0.5, body);
   const floor = world.floors.near(s.x, s.z) ? world.floors.floorAt(s.x, s.z, s.y + PLAYER.stepUp) : null;
-  const above = s.y - (floor ?? trueGround(s.x, s.z));
+  const ground = trueGround(s.x, s.z);
+  const above = s.y - (floor === null ? ground : Math.min(floor, ground)); // beside a low terrace the ground counts until the next step is taken
   const inside = insideOf(s.x, s.z, body);
   if (d < stats.minWall) stats.minWall = d;
   if (above < stats.minAbove) stats.minAbove = above;
@@ -179,7 +180,12 @@ function follow(points, what, { run = true } = {}) {
       end += 0.25;
     }
     let clear = true; // is there really something, or did the walker get stuck on open ground?
-    for (let e = d; e <= Math.min(total, d + 1.5); e += 0.1) if (!isFree(...pointAt(e))) { clear = false; break; }
+    for (let e = d, y = s.y; e <= Math.min(total, d + 1.5); e += 0.1) {
+      const [x, z] = pointAt(e);
+      const body = bodyAt(x, z, y); // step by step from where the walker stands, so an edge higher than a step counts
+      if (!col.isFree(x, z, R, body)) { clear = false; solid ??= col.solidAt(x, z, body); break; }
+      y = body.y;
+    }
     out.blocks.push({ d, x: s.x, z: s.z, px: bx, pz: bz, length: end - d, solid, passed, clear });
     if (!passed) {
       const [x, z] = pointAt(Math.min(total, end));

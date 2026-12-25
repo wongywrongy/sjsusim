@@ -12,6 +12,7 @@ from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo  # noqa: E402
+import around  # noqa: E402
 import osm  # noqa: E402
 import control  # noqa: E402
 import doors  # noqa: E402
@@ -73,8 +74,11 @@ def walk_json(W, junctions):
 
 
 def doors_json(rows, W):
-    return [{"id": d["id"], "building": d["building"], "x": r(d["p"][0], 2), "z": r(d["p"][1], 2), "bearingDeg": r(d["bearing"], 1) % 360,
-             "width": r(d["width"], 2), "source": d["source"]} for d in rows if W.door_at.get(d.get("p_node")) == d["id"] and W.at_node[d["p_node"]]]
+    """Every door that is tied to a walkway, and the service doors, which on purpose are not. `y` where the source knows the floor height."""
+    on_walk = lambda d: W.door_at.get(d.get("p_node")) == d["id"] and W.at_node[d["p_node"]]  # noqa: E731
+    return [compact({"id": d["id"], "building": d["building"], "x": r(d["p"][0], 2), "z": r(d["p"][1], 2), "y": None if d.get("y") is None else r(d["y"], 2),
+                     "bearingDeg": r(d["bearing"], 1) % 360, "width": r(d["width"], 2), "source": d["source"], "service": True if d.get("service") else None})
+            for d in rows if d.get("service") or on_walk(d)]
 
 
 def write(name, data):
@@ -92,9 +96,9 @@ def main():
     W = walk.Walk(m, obs, R)
     W.join()
     found = doors.collect(m, W, R, W.notes)
-    W.connect_doors(found)
-    W.finish()
-    walk_lines = [m.line(w) for w in sorted(m.ways) if m.ways[w][1].get("highway") in ("footway", "path", "pedestrian", "steps") and m.ways[w][1].get("area") != "yes"]
+    W.connect_doors([d for d in found if not d.get("service")])       # a service door is listed, but no route starts or ends there
+    W.finish(around.Around(W).run)
+    walk_lines = [m.line(w) for w in sorted(m.ways) if m.ways[w][1].get("highway") in ("footway", "path", "pedestrian", "steps") and m.ways[w][1].get("area") != "yes"] + W.bent_lines
     spots = parking.curb(R, walk_lines) + parking.lots(R, walk_lines)
     data = roads_json(R, spots)
     write("roads.json", data)
@@ -110,6 +114,7 @@ def main():
     print("lanes %s  turns %s  junctions %s  parking %s" % (
         dict(Counter(x["use"] for x in data["lanes"])), dict(Counter(x["kind"] for x in data["turns"])),
         dict(Counter(x["control"] for x in data["junctions"])), dict(Counter(x["kind"] for x in data["parking"]))))
+    print("walking lines: %d nodes moved and %d pieces bent around things, %d places too tight" % (*W.bent, len(W.notes["too tight to walk around"])))
     print("walk nodes %d  edges %s  doors %s in %d buildings" % (
         len(feet["nodes"]), dict(Counter(x["kind"] for x in feet["edges"])), dict(Counter(x["source"] for x in ways_in)), len({x["building"] for x in ways_in})))
 

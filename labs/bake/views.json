@@ -1,0 +1,924 @@
+{
+ "about": "Cameras for checking baked light, mostly in shade. node tools/qa/shots.mjs labs/bake/views.json --only student_union --sheet",
+ "shots": [
+  {
+   "id": "student_union-northdoor",
+   "view": {
+    "pos": [
+     198.96,
+     2.3,
+     -175.28
+    ],
+    "look": [
+     153.3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "student_union-northwing",
+   "view": {
+    "pos": [
+     158.21,
+     1.9,
+     -155.78
+    ],
+    "look": [
+     174.3,
+     7
+    ]
+   }
+  },
+  {
+   "id": "student_union-north",
+   "view": {
+    "pos": [
+     223.33,
+     1.9,
+     -210.65
+    ],
+    "look": [
+     151.3,
+     7
+    ]
+   }
+  },
+  {
+   "id": "student_union-court",
+   "view": {
+    "pos": [
+     290.12,
+     0.6,
+     -192.11
+    ],
+    "look": [
+     152.3,
+     2
+    ]
+   }
+  },
+  {
+   "id": "student_union-terrace",
+   "view": {
+    "pos": [
+     189.37,
+     2.1,
+     -83.58
+    ],
+    "look": [
+     347.4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "student_union-westdoor",
+   "view": {
+    "pos": [
+     133.77,
+     1.65,
+     -77.37
+    ],
+    "look": [
+     55.4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "student_union-air",
+   "view": {
+    "pos": [
+     301.21,
+     62.9,
+     -306.78
+    ],
+    "look": [
+     192.3,
+     -22
+    ]
+   }
+  },
+  {
+   "id": "campus_village_c-lobby",
+   "view": {
+    "pos": [
+     475.35,
+     6.3,
+     -13.4
+    ],
+    "look": [
+     288.2,
+     1.7
+    ]
+   }
+  },
+  {
+   "id": "campus_village_c-court",
+   "view": {
+    "pos": [
+     493.5,
+     6.3,
+     -4.43
+    ],
+    "look": [
+     298.8,
+     10.1
+    ]
+   }
+  },
+  {
+   "id": "campus_village_c-north",
+   "view": {
+    "pos": [
+     469.58,
+     4.7,
+     -85.62
+    ],
+    "look": [
+     199.8,
+     10.8
+    ]
+   }
+  },
+  {
+   "id": "campus_village_c-porch",
+   "view": {
+    "pos": [
+     419.68,
+     4.7,
+     -32.62
+    ],
+    "look": [
+     107.7,
+     0.9
+    ]
+   }
+  },
+  {
+   "id": "campus_village_c-window",
+   "view": {
+    "pos": [
+     439.8,
+     16.3,
+     3.12
+    ],
+    "look": [
+     100.2,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "campus_village_a-court",
+   "view": {
+    "pos": [
+     527.21,
+     6.3,
+     50.1
+    ],
+    "look": [
+     194.9,
+     10.0
+    ]
+   }
+  },
+  {
+   "id": "campus_village_a-lobby",
+   "view": {
+    "pos": [
+     519.05,
+     6.3,
+     77.93
+    ],
+    "look": [
+     169.9,
+     4.9
+    ]
+   }
+  },
+  {
+   "id": "campus_village_a-terrace_north",
+   "view": {
+    "pos": [
+     477.29,
+     6.1,
+     61.67
+    ],
+    "look": [
+     139.5,
+     -2.4
+    ]
+   }
+  },
+  {
+   "id": "campus_village_a-west",
+   "view": {
+    "pos": [
+     471.45,
+     5.9,
+     105.48
+    ],
+    "look": [
+     66.6,
+     15.4
+    ]
+   }
+  },
+  {
+   "id": "campus_village_a-window",
+   "view": {
+    "pos": [
+     502.24,
+     15.8,
+     110.77
+    ],
+    "look": [
+     43.5,
+     -4.0
+    ]
+   }
+  },
+  {
+   "id": "campus_village_b-court",
+   "view": {
+    "pos": [
+     487.09,
+     6.12,
+     64.2
+    ],
+    "look": [
+     43.1,
+     15.9
+    ]
+   }
+  },
+  {
+   "id": "campus_village_b-pavilion",
+   "view": {
+    "pos": [
+     478.41,
+     6.22,
+     41.68
+    ],
+    "look": [
+     59.4,
+     10.2
+    ]
+   }
+  },
+  {
+   "id": "campus_village_b-eastcourt",
+   "view": {
+    "pos": [
+     550.61,
+     4.92,
+     -1.25
+    ],
+    "look": [
+     239.2,
+     8.1
+    ]
+   }
+  },
+  {
+   "id": "campus_village_b-ne",
+   "view": {
+    "pos": [
+     527.96,
+     4.92,
+     -106.36
+    ],
+    "look": [
+     191.6,
+     10.1
+    ]
+   }
+  },
+  {
+   "id": "campus_village_b-window",
+   "view": {
+    "pos": [
+     541.48,
+     15.32,
+     59.92
+    ],
+    "look": [
+     39.2,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "king_library-ne_gillis",
+   "view": {
+    "pos": [
+     -78.88,
+     -82.91
+    ],
+    "look": [
+     238.3,
+     9.6
+    ]
+   }
+  },
+  {
+   "id": "king_library-campus",
+   "view": {
+    "pos": [
+     -66.66,
+     19.84
+    ],
+    "look": [
+     288.9,
+     11.6
+    ]
+   }
+  },
+  {
+   "id": "king_library-door_side",
+   "view": {
+    "pos": [
+     -110.18,
+     -8.64
+    ],
+    "look": [
+     331.8,
+     0.6
+    ]
+   }
+  },
+  {
+   "id": "king_library-cafe",
+   "view": {
+    "pos": [
+     -223.7,
+     -26.76
+    ],
+    "look": [
+     78.8,
+     3.4
+    ]
+   }
+  },
+  {
+   "id": "king_library-canopy",
+   "view": {
+    "pos": [
+     -94.9,
+     15.1
+    ],
+    "look": [
+     308.4,
+     7.8
+    ]
+   }
+  },
+  {
+   "id": "king_library-door_city",
+   "view": {
+    "pos": [
+     -205.05,
+     -75.05
+    ],
+    "look": [
+     147.9,
+     4.4
+    ]
+   }
+  },
+  {
+   "id": "event_center-north",
+   "view": {
+    "pos": [
+     227.9,
+     2.4,
+     -106.11
+    ],
+    "look": [
+     154.5,
+     2.7
+    ]
+   }
+  },
+  {
+   "id": "event_center-bays",
+   "view": {
+    "pos": [
+     263.47,
+     7.85,
+     44.88
+    ],
+    "look": [
+     29.9,
+     0.8
+    ]
+   }
+  },
+  {
+   "id": "event_center-corridor",
+   "view": {
+    "pos": [
+     264.62,
+     7.85,
+     37.22
+    ],
+    "look": [
+     329.3,
+     0.3
+    ]
+   }
+  },
+  {
+   "id": "event_center-box_office",
+   "view": {
+    "pos": [
+     227.9,
+     1.4,
+     79.96
+    ],
+    "look": [
+     15.6,
+     6.5
+    ]
+   }
+  },
+  {
+   "id": "event_center-north_stair",
+   "view": {
+    "pos": [
+     200.68,
+     1.4,
+     32.16
+    ],
+    "look": [
+     62.5,
+     7.0
+    ]
+   }
+  },
+  {
+   "id": "event_center-drum_e",
+   "view": {
+    "pos": [
+     370.47,
+     1.7,
+     -7.02
+    ],
+    "look": [
+     291.1,
+     8.0
+    ]
+   }
+  },
+  {
+   "id": "event_center-aerial_e",
+   "view": {
+    "pos": [
+     367.57,
+     60,
+     -121.59
+    ],
+    "look": [
+     210.7,
+     -24.1
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-view_north",
+   "view": {
+    "pos": [
+     51.55,
+     1.45,
+     -179.78
+    ],
+    "look": [
+     180.5,
+     7.4
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-view_entrance",
+   "view": {
+    "pos": [
+     67.31,
+     1.2,
+     -61.67
+    ],
+    "look": [
+     337.1,
+     5.0
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-near_stair",
+   "view": {
+    "pos": [
+     39.51,
+     1.2,
+     -52.64
+    ],
+    "look": [
+     13.1,
+     11.4
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-near_wall",
+   "view": {
+    "pos": [
+     36.68,
+     1.2,
+     -67.72
+    ],
+    "look": [
+     2.6,
+     9.5
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-near_bay",
+   "view": {
+    "pos": [
+     14.78,
+     1.2,
+     -77.48
+    ],
+    "look": [
+     74.4,
+     21.8
+    ]
+   }
+  },
+  {
+   "id": "clark_hall-near_south_east",
+   "view": {
+    "pos": [
+     89.91,
+     1.2,
+     -80.39
+    ],
+    "look": [
+     355.7,
+     17.5
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-front_lawn",
+   "view": {
+    "pos": [
+     -64.19,
+     34.3
+    ],
+    "look": [
+     59.0,
+     9.1
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-nw_classic",
+   "view": {
+    "pos": [
+     -74.72,
+     -14.22
+    ],
+    "look": [
+     104.6,
+     8.1
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-gable_front",
+   "view": {
+    "pos": [
+     -39.05,
+     23.72
+    ],
+    "look": [
+     59.0,
+     8.7
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-south_flank",
+   "view": {
+    "pos": [
+     38.9,
+     50.45
+    ],
+    "look": [
+     325.7,
+     5.8
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-north_side",
+   "view": {
+    "pos": [
+     -41.16,
+     -55.43
+    ],
+    "look": [
+     146.8,
+     7.7
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-east_rear",
+   "view": {
+    "pos": [
+     65.2,
+     -37.73
+    ],
+    "look": [
+     240.0,
+     5.6
+    ]
+   }
+  },
+  {
+   "id": "tower_hall-entrance",
+   "view": {
+    "pos": [
+     -22.66,
+     17.01
+    ],
+    "look": [
+     43.9,
+     7.7
+    ]
+   }
+  },
+  {
+   "id": "rec_center-entrance",
+   "view": {
+    "pos": [
+     240.97,
+     82.9
+    ],
+    "look": [
+     85.2,
+     5.3
+    ]
+   }
+  },
+  {
+   "id": "rec_center-north",
+   "view": {
+    "pos": [
+     263.39,
+     7.98
+    ],
+    "look": [
+     153.6,
+     4.4
+    ]
+   }
+  },
+  {
+   "id": "rec_center-west_near",
+   "view": {
+    "pos": [
+     242.22,
+     106.57
+    ],
+    "look": [
+     98.0,
+     12.1
+    ]
+   }
+  },
+  {
+   "id": "hugh_gillis_hall-street_door",
+   "view": {
+    "pos": [
+     -140.23,
+     -116.36
+    ],
+    "look": [
+     117.1,
+     4.2
+    ]
+   }
+  },
+  {
+   "id": "hugh_gillis_hall-lawn",
+   "view": {
+    "pos": [
+     -106.45,
+     -30.54
+    ],
+    "look": [
+     22.9,
+     4.2
+    ]
+   }
+  },
+  {
+   "id": "hugh_gillis_hall-east",
+   "view": {
+    "pos": [
+     -90.28,
+     -138.04
+    ],
+    "look": [
+     174.3,
+     4.5
+    ]
+   }
+  },
+  {
+   "id": "dudley_moorhead_hall-west_door",
+   "view": {
+    "pos": [
+     -91.67,
+     -123.51
+    ],
+    "look": [
+     87.3,
+     12.1
+    ]
+   }
+  },
+  {
+   "id": "dudley_moorhead_hall-irc",
+   "view": {
+    "pos": [
+     -2.29,
+     -137.28
+    ],
+    "look": [
+     210.6,
+     7.1
+    ]
+   }
+  },
+  {
+   "id": "dudley_moorhead_hall-court",
+   "view": {
+    "pos": [
+     -25.01,
+     -138.4
+    ],
+    "look": [
+     241.5,
+     5.5
+    ]
+   }
+  },
+  {
+   "id": "central_classroom-lawn_north_west",
+   "view": {
+    "pos": [
+     50.27,
+     -64.5
+    ],
+    "look": [
+     99.7,
+     4.7
+    ]
+   }
+  },
+  {
+   "id": "central_classroom-tower_door",
+   "view": {
+    "pos": [
+     84.45,
+     -44.07
+    ],
+    "look": [
+     46.0,
+     13.0
+    ]
+   }
+  },
+  {
+   "id": "central_classroom-palm_walk",
+   "view": {
+    "pos": [
+     119.2,
+     -91.37
+    ],
+    "look": [
+     172.0,
+     3.1
+    ]
+   }
+  },
+  {
+   "id": "campus_village_2-ne",
+   "view": {
+    "pos": [
+     419.17,
+     -49.4
+    ],
+    "look": [
+     190.6,
+     12.7
+    ]
+   }
+  },
+  {
+   "id": "campus_village_2-colonnade",
+   "view": {
+    "pos": [
+     451.8,
+     56.78
+    ],
+    "look": [
+     282.3,
+     5.1
+    ]
+   }
+  },
+  {
+   "id": "campus_village_2-lobby",
+   "view": {
+    "pos": [
+     434.55,
+     15.86
+    ],
+    "look": [
+     279.2,
+     5.1
+    ]
+   }
+  },
+  {
+   "id": "science_building-front_eye",
+   "view": {
+    "pos": [
+     6,
+     190
+    ],
+    "look": [
+     153.4,
+     16.6
+    ]
+   }
+  },
+  {
+   "id": "science_building-entrance",
+   "view": {
+    "pos": [
+     60,
+     204
+    ],
+    "look": [
+     227.5,
+     7.0
+    ]
+   }
+  },
+  {
+   "id": "science_building-north_west_corner",
+   "view": {
+    "pos": [
+     -18,
+     216
+    ],
+    "look": [
+     114.0,
+     10.1
+    ]
+   }
+  },
+  {
+   "id": "city_hall-campus_San_Fernando",
+   "view": {
+    "pos": [
+     -165,
+     -128
+    ],
+    "look": [
+     346.1,
+     12.8
+    ]
+   }
+  },
+  {
+   "id": "city_hall-plaza_4th_St",
+   "view": {
+    "pos": [
+     -318,
+     -262
+    ],
+    "look": [
+     72.2,
+     17.5
+    ]
+   }
+  }
+ ]
+}

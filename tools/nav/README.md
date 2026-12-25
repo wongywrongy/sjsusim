@@ -6,13 +6,14 @@ Meters, +X east, -Z north, bearings 0 = north and 90 = east. No cars or people h
 ## Rebuild
 
 ```
-python tools/nav/build.py            # offline, about 5 s, same input -> same bytes   (--notes lists everything left out)
+python tools/nav/build.py            # offline, about 15 s, same input -> same bytes   (--notes lists everything left out)
 python tools/nav/check.py            # about 5 s, fails on problems                    (--all prints every note)
 npx vitest run labs/nav              # the loader
 ```
 
 Set `PYTHONUTF8=1`. **Rerun both after a building model, a building spec, an interior or the manifest changes**: doors
-come from there too. `fetch.py --force` gets fresh map data (one Overpass query); read the check afterwards.
+come from there too. Also after `points.json` or `trees.json` changes: walking lines go around lamps, racks, meters,
+benches, bins and trunks (0.6 m from their side, less where it is tight). `fetch.py --force` gets fresh map data (one Overpass query); read the check afterwards.
 
 Never delete `door-ids.json`. It keeps each door's number the same from build to build, and interiors use those numbers.
 
@@ -39,6 +40,7 @@ or copy from it. `/labs/nav/` draws everything: `?at=x,z&half=36`, `?phase=1`, `
 | `section.py`, `roads.py` | Tags to a cross-section; streets to lanes, junctions and turns |
 | `control.py`, `tracks.py`, `parking.py` | Signals, stop and yield; separate bike tracks; parked cars |
 | `walk.py`, `doors.py` | Walkways, missing sidewalks, plazas; doors from map, models and photos |
+| `around.py` | Bends the walking lines around what stands on them |
 | `overrides.json` | Corrections checked by eye: `section` (shift, width, median, lanes), `closed`, `control`, `doors` |
 | `compare.py`, `lidar_paint.py`, `junctions.json` | Lanes over the aerial photo and the lidar's road paint, for ten junctions |
 

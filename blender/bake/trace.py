@@ -261,7 +261,12 @@ def run(work, gpu, samples):
             l.glow = (WINDOW, None, False)
             keep[s] = q["glows"]
         elif q["extras"].get("night") == "windows":
-            pic = bpy.data.images.load(os.path.join(folder, q["emissiveTexture"])) if q["emissiveTexture"] else None
+            pic = None
+            if q["emissiveTexture"]:
+                name = os.path.join(folder, q["emissiveTexture"])
+                with open(name, "rb") as f:          # on the second machine this is what fetches the file
+                    f.read(1)
+                pic = bpy.data.images.load(name)
             l.glow = (float(np.mean(q["emissive"])) * q["emissiveStrength"], pic, False)
         slot[s] = len(looks)
         looks.append(l)

@@ -430,7 +430,8 @@ def climbers(g):
 
 
 def mulch(g):
-    """Bark under plants that stand on paving or lawn, and a ragged rim around the bark beds. Shares 0..9 per half-meter corner."""
+    """Bark under every plant (on bark, paving or lawn), and a ragged rim around the bark beds. Shares 0..9 per half-meter corner.
+    The game also shades it under the plants, and paints it green where low cover is too far away to be drawn."""
     s = g.s
     img = Image.new("L", (W, H))
     d = ImageDraw.Draw(img)
@@ -441,7 +442,7 @@ def mulch(g):
         d.ellipse([(x - q - X0) / C, (z - q - Z0) / C, (x + q - X0) / C, (z + q - Z0) / C], fill=1)
     under = nd.binary_closing(np.asarray(img).astype(bool), iterations=3)
     edge = s.bed & (nd.distance_transform_edt(s.bed) * C < 0.6)
-    want = (under & ~s.bed) | (nd.binary_dilation(edge, iterations=1) & (under | edge)) | (under & (nd.distance_transform_edt(s.bed) * C < 0.6))
+    want = under | nd.binary_dilation(edge, iterations=1) & (under | edge)
     paths = nd.binary_erosion(s.keep, iterations=2)
     want &= ~paths & ~np.isin(s.surf, list(HARD)) & ~nd.binary_erosion(s.building, iterations=1)
     soft = nd.uniform_filter(want.astype(float), 3)[::2, ::2]
@@ -456,10 +457,10 @@ def solids(g):
             a = np.radians(turn)
             v = np.array([np.cos(a), -np.sin(a)]) * (w / 2 + 0.02)
             parts.append((LineString([(x - v[0], z - v[1]), (x + v[0], z + v[1])]).buffer(y / 2 - 0.08, cap_style="flat"), h))
-        elif kind in ("privet", "blossom", "laurel", "rose", "paradise") and h >= 0.8:
+        elif kind in ("privet", "blossom", "laurel", "paradise") and h >= 0.95:  # lower or thinner ones are waded through
             parts.append((Point(x, z).buffer(w / 2 * 0.68, quad_segs=2), h))
     walks = [ln.buffer(min(w, 8) / 2 + 0.2, cap_style="flat") for ln, w in g.s.walks]
-    merged = unary_union([p for p, _ in parts]).difference(unary_union(walks + g.s.doors))
+    merged = unary_union([p for p, _ in parts]).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre").difference(unary_union(walks + g.s.doors))
     tree = STRtree([p for p, _ in parts])
     out = []
     for p in getattr(merged, "geoms", [merged]):
@@ -475,8 +476,8 @@ def solids(g):
                     nxt.append(q)
             pieces = nxt
         for q in pieces:
-            q = q.simplify(0.08)
-            if q.area < 0.1:
+            q = q.simplify(0.12)
+            if q.area < 0.15 or q.geom_type != "Polygon":
                 continue
             h = max(parts[k][1] for k in tree.query(q) if parts[k][0].intersects(q))
             out.append({"id": "", "ring": [[round(x, 2), round(z, 2)] for x, z in list(q.exterior.coords)[:-1]], "height": round(float(h), 2)})

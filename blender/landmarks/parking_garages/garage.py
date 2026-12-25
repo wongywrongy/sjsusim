@@ -36,12 +36,18 @@ class Garage:
 
     # ------------------------------------------------------------------------------------------ light under the decks
     def shade(self, p, n):
+        """How much of the sky a surface under the decks sees, plus bounced light. Fronts and roof decks stay at 1."""
         u, v, z = p[0] + n[0] * 0.3, p[1] + n[1] * 0.3, p[2] + n[2] * 0.3
         d = self.depth(u, v)
-        if d <= 0 or z >= self.roof(u, v) - 0.05:
+        if z >= self.roof(p[0], p[1]) - 0.05 and z >= self.roof(u, v) - 0.05:
             return 1.0
-        f = 0.34 + 0.66 * math.exp(-d / 7.0)
-        return f * (0.8 if n[2] < -0.5 else 1.0)
+        if abs(n[2]) > 0.5:                                   # floors and undersides: dark up to the very edge
+            d = max(d, 0.0) + (3.2 if self.lod else 1.2)      # the far model has corners at the edge only
+        elif d <= 0:
+            return 1.0
+        else:
+            d += 2.0 if self.lod else 0.9
+        return (0.24 + 0.58 * math.exp(-d / 3.0)) * (0.6 if n[2] < -0.5 else 1.0)
 
     def col(self, c):
         return self.m.c(self.C.get(c, c))

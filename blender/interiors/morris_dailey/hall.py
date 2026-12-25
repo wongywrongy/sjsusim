@@ -32,6 +32,11 @@ def build(B):
     ceiling(B)
     ring = lambda u0, u1: rect(u0, F.V0, u1, F.V1)
     B.room("hall", "theater", ring(F.B_EDGE, F.U1), -0.5, F.CEIL + 0.3, name=F.NAME.split(" and ")[1], level="main", seats=15 * 34)
+    for up in (False, True):                                # the passages through the thick rear wall
+        z = F.UPPER if up else F.LOBBY
+        for k, v in HALL_DOORS:
+            if not (up and k == "b"):
+                B.room(("balcony.way." if up else "hall.way.") + k, "corridor", rect(F.LOBBY_E, v - DOOR_W / 2, F.U0, v + DOOR_W / 2), z - 0.1, z + DOOR_H, level="upper" if up else "main")
     B.room("hall.rear", "theater", ring(F.U0, F.B_EDGE), 0.3, F.B_UNDER, name="Under the balcony", level="main", seats=3 * 34)
     return m
 

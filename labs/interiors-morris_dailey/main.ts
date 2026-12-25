@@ -4,7 +4,6 @@
  *   ?time=21       house lights
  *   ?full          with the game's own systems (streaming, ground, trees, ...) instead of the light stand-ins
  */
-import { DoubleSide, type Mesh, type MeshStandardMaterial } from 'three';
 import type { GameSystem } from '../../shared/types';
 import { startApp } from '../../src/app/start';
 import { standIns } from '../../src/app/systems';
@@ -39,19 +38,6 @@ const first: GameSystem = {
 };
 
 const game = await startApp({ ...(q.has('full') ? {} : { systems: standIns() }), replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
-
-/**
- * The sun must stop at the roof and pass the windows. The exterior is a single-sided shell, and three.js draws only the far
- * sides of such a shell into the shadow map: the roof lets the sun through. ?sun=plain shows it without this.
- */
-if (q.get('sun') !== 'plain')
-  game.ctx.scene.traverse((o) => {
-    const m = o as Mesh;
-    if (!m.isMesh || !/tower_hall/.test(m.name)) return;
-    const mat = m.material as MeshStandardMaterial;
-    if (/glass/i.test(`${m.name} ${mat.name}`)) m.castShadow = false;
-    else mat.shadowSide = DoubleSide;
-  });
 
 /** With the game's own systems some task always stays open, so this never waits for idle for more than a few seconds. */
 const go = (query: string) => Promise.race([game.goto(query), new Promise<void>((r) => setTimeout(r, q.has('full') ? 2500 : 60_000))]);

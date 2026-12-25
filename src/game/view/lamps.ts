@@ -10,10 +10,9 @@
 import {
   BufferAttribute, BufferGeometry, Color, type DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Object3D, type Scene, type ShaderMaterial,
 } from 'three';
-import { PATH_LAMP } from '../../light/lamps';
 import { U, lcU, samplers } from '../../light/uniforms';
 import { pointInRing } from '../../player/collision';
-import type { FieldData } from '../field';
+import type { FieldData, FieldLamp } from '../field';
 import { glowMaterial } from './glow';
 
 /** Seconds a lamp takes to come up: it flares, then settles. */
@@ -90,19 +89,26 @@ class Switch {
   }
 }
 
-/** Closed dark glass around a lantern: covers the light's lamps and the mapped ones of the furniture alike. */
+/** Dark glass over the part that shines, by lamp: half its width, and from where to where around the light, m. */
+const HEADS: Partial<Record<FieldLamp['head'], [half: number, from: number, to: number]>> = {
+  post: [0.22, -0.3, 0.24], lamp_post: [0.215, -0.25, 0.37], globe_lamp: [0.215, -0.08, 0.17], plaza_lamp: [0.215, -0.17, 0.16],
+  mall_lamp: [0.335, -0.05, 0.045], mall_lamp_blue: [0.335, -0.05, 0.045],
+};
+
+/** A closed drum, 1 wide to each side and 1 high. */
 function hood(): BufferGeometry {
-  const h = PATH_LAMP.height;
-  const rings: [number, number][] = [[0.15, h - 0.36], [0.225, h - 0.1], [0.225, h + 0.24], [0.13, h + 0.46]];
+  const rings: [number, number][] = [[0, 0], [0.92, 0], [1, 0.12], [1, 0.88], [0.92, 1], [0, 1]];
   const p: number[] = [];
   const n: number[] = [];
-  const S = 6;
+  const S = 8;
   for (let k = 0; k + 1 < rings.length; k++)
     for (let i = 0; i < S; i++) {
       const v = (ring: number, side: number) => {
         const a = (side / S) * Math.PI * 2;
-        p.push(Math.cos(a) * rings[ring]![0], rings[ring]![1], Math.sin(a) * rings[ring]![0]);
-        n.push(Math.cos(a), 0.1, Math.sin(a));
+        const [r, y] = rings[ring]!;
+        p.push(Math.cos(a) * r, y, Math.sin(a) * r);
+        const up = k === 0 ? -1 : k === rings.length - 2 ? 1 : 0;
+        n.push(up ? 0 : Math.cos(a), up, up ? 0 : Math.sin(a));
       };
       v(k, i), v(k + 1, i + 1), v(k, i + 1);
       v(k, i), v(k + 1, i), v(k + 1, i + 1);
@@ -142,7 +148,7 @@ export class Lamps {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('at', new InstancedBufferAttribute(new Float32Array(field.lamps.flatMap((l) => [l.x, l.groundY + PATH_LAMP.height, l.z])), 3));
+    g.setAttribute('at', new InstancedBufferAttribute(new Float32Array(field.lamps.flatMap((l) => [l.x, l.groundY + l.height, l.z])), 3));
     this.look = new InstancedBufferAttribute(new Float32Array(n), 1);
     g.setAttribute('look', this.look);
     g.instanceCount = n;
@@ -157,13 +163,13 @@ export class Lamps {
 	vPower = look * beat * seen( at ) * mix( 0.7, 1.25, smoothstep( 6.0, 40.0, d ) );
 	// In front of its hood, on the same line of sight.
 	p.xyz *= 1.0 - min( 0.45, d * 0.3 ) / d;
-	p.xy += position.xy * max( 0.62, d * 0.0145 );
+	p.xy += position.xy * max( 0.7, d * 0.019 );
 	gl_Position = look > 0.0 ? projectionMatrix * p : vec4( 2.0, 2.0, 2.0, 1.0 );`,
       fragmentHead: 'varying vec2 vAt; varying float vPower;',
       fragment: /* glsl */ `
 	float r = length( vAt );
 	if ( r > 1.0 ) discard;
-	glow = vec3( 0.40, 0.64, 1.0 ) * ( exp( - r * r * 28.0 ) * 1.0 + pow( 1.0 - r, 2.2 ) * 0.34 ) * vPower;`,
+	glow = vec3( 0.40, 0.64, 1.0 ) * ( exp( - r * r * 24.0 ) * 1.15 + pow( 1.0 - r, 2.2 ) * 0.42 ) * vPower;`,
     }));
     this.stars.name = 'game:stars';
     this.stars.frustumCulled = false;
@@ -223,7 +229,10 @@ export class Lamps {
     this.field.lamps.forEach((l, i) => {
       const dark = this.level(i, now) < 0.05;
       this.look.array[i] = dark ? (wanted(i) ? 1 : 0.5) * up : 0;
-      if (dark && Math.hypot(l.x - x, l.z - z) < HOODS) this.hoods.setMatrixAt(this.hoods.count++, m.makeTranslation(l.x, l.groundY, l.z));
+      if (dark && Math.hypot(l.x - x, l.z - z) < HOODS) {
+        const [half, from, to] = HEADS[l.head] ?? HEADS.post!;
+        this.hoods.setMatrixAt(this.hoods.count++, m.makeScale(half, to - from, half).setPosition(l.x, l.groundY + l.height + from, l.z));
+      }
     });
     this.look.needsUpdate = true;
     this.hoods.instanceMatrix.needsUpdate = true;

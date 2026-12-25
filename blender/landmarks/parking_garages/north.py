@@ -26,7 +26,7 @@ BR = {1: (37.75, 40.6), -1: (-40.7, -37.8)}                                     
 EL = {1: (34.6, 36.6), -1: (-36.6, -34.6)}                                          # landings of the 10th Street towers
 CARS = {"S": (-37.8, -31.4), "N": (-24.4, -18.0)}
 BLUE, GOLD, NAVY = "#0d4f97", "#d9a12c", "#14305c"
-COLORS = {"wall": "#c9c5b6", "column": "#c4c0b1", "ceiling": "#b4b0a2", "deck": "#b3b2a0", "stair": "#cfccbf", "rail": "#5b5f60", "line": "#eceae0", "beam": "#b9b5a7",
+COLORS = {"wall": "#c9c5b6", "column": "#c4c0b1", "ceiling": "#b4b0a2", "deck": "#9d9d91", "stair": "#cfccbf", "rail": "#5b5f60", "line": "#eceae0", "beam": "#b9b5a7",
           "fin": "#332824", "block": "#b5c9c6", "back": "#7f7b71", "blue": BLUE, "gold": GOLD, "navy": NAVY}
 
 
@@ -207,9 +207,9 @@ def build(lod):
         S.wall(p, q, -1.5, L[1] - 0.3)
     dv = at(r, lerp(a0, a1, (door + 0.5) / 18))
     g.openings.append({"name": "Student Services Center (door does not open)", "kind": "lobby", "u": dv[0], "v": dv[1], "n": ((dv[0] - CX) / r, dv[1] / r), "width": 1.6, "z": 0.0})
-    wf = WF(at(r, 164.0), at(r, 188.0))
+    wf = WF(at(r, 139.0), at(r, 161.0))
     m.c(NAVY)
-    kit.letters(m, "STUDENT SERVICES CENTER", wf, wf.L / 2, 3.3, 0.36, "paint", depth=0.04, back=0.3)
+    kit.letters(m, "STUDENT SERVICES CENTER", wf, wf.L / 2, 3.32, 0.29, "paint", depth=0.04, back=0.26)
     # ---- fronts: parapets behind the fins, fins, pale blocks, blue strip
     EDGES = [("S", (U0, V0), (UN, V0)), ("e", (UN, V0), (UN, VS)), ("s", (UN, VS), (U1, VS)), ("E", (U1, VS), (U1, VN)), ("n", (U1, VN), (UN, VN)),
              ("e", (UN, VN), (UN, V1)), ("N", (UN, V1), (U0, V1)), ("W", (U0, V1), (U0, CV)), ("W", (U0, -CV), (U0, V0))]

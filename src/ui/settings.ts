@@ -24,6 +24,8 @@ export interface Settings {
   invertY: boolean;
   /** Any camera motion the player did not ask for: head bob, landing dips, lean, speed effects. */
   cameraSway: boolean;
+  /** See yourself from behind instead of through your own eyes. The view key changes it too. */
+  thirdPerson: boolean;
   /** Slider positions, 0 to 1, for `master` and each sound group. One that is not listed stands at 1. */
   volumes: Record<string, number>;
 }
@@ -33,7 +35,7 @@ export const SOUND_GROUPS = ['ambience', 'places', 'steps', 'ride', 'ui'] as con
 export const RANGE = { hours: [0, 24], fov: [50, 90], lookSpeed: [0.25, 3] } as const;
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const defaults = (): Settings => ({ quality: null, followClock: false, hours: null, fov: 65, lookSpeed: 1, invertY: false, cameraSway: !calm(), volumes: {} });
+export const defaults = (): Settings => ({ quality: null, followClock: false, hours: null, fov: 65, lookSpeed: 1, invertY: false, cameraSway: !calm(), thirdPerson: false, volumes: {} });
 
 const within = (v: unknown, [lo, hi]: readonly [number, number]): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
 
@@ -41,7 +43,7 @@ const within = (v: unknown, [lo, hi]: readonly [number, number]): number | null 
 export function clean(r: Record<string, unknown>): Partial<Settings> {
   const out: Partial<Settings> = {};
   if (r.quality === 'low' || r.quality === 'medium' || r.quality === 'high') out.quality = r.quality;
-  for (const k of ['followClock', 'invertY', 'cameraSway'] as const) if (typeof r[k] === 'boolean') out[k] = r[k];
+  for (const k of ['followClock', 'invertY', 'cameraSway', 'thirdPerson'] as const) if (typeof r[k] === 'boolean') out[k] = r[k];
   for (const k of ['hours', 'fov', 'lookSpeed'] as const) {
     const v = within(r[k], RANGE[k]);
     if (v !== null) out[k] = v;

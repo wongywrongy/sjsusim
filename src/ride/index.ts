@@ -57,6 +57,10 @@ export interface RideSystem extends GameSystem {
   firstPerson: boolean;
   /** What is on the screen this frame, for labs and tests. */
   readonly pose: BikePose | null;
+  /** The drawn bike, for whoever puts a rider's hands and feet on it (`onPart`). Null until the model is there. */
+  readonly rig: BikeRig | null;
+  /** The stand-in rider's shadow. A body that casts its own turns it off, now or before the model has loaded. */
+  setRiderShadow(on: boolean): void;
 }
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,6 +79,7 @@ export function createRideSystem(options: RideOptions = {}): RideSystem {
   let model: BikeModel | null = null;
   let rig: BikeRig | null = null;
   let shadow: RiderShadow | null = null;
+  let castRider = options.riderShadow !== false;
   let asked = false;
   let gone = false;
 
@@ -150,7 +155,7 @@ export function createRideSystem(options: RideOptions = {}): RideSystem {
       model = m;
       if (gone) return disposeBike(m);
       rig = new BikeRig(m);
-      if (options.riderShadow !== false) shadow = new RiderShadow(rig);
+      if (castRider) shadow = new RiderShadow(rig);
       app!.scene.add(rig.group);
     });
     void (app.track?.(load) ?? load).catch((e: unknown) => console.error('[ride] the bike model could not be loaded; riding goes on without it:', e));
@@ -190,7 +195,7 @@ export function createRideSystem(options: RideOptions = {}): RideSystem {
     const distance = Math.hypot(position.x - pose.x, position.y - pose.rearY, position.z - pose.z);
     lamp += ((riding ? ctx.time.night : 0) - lamp) * ease(dt, 0.4);
     rig?.draw(shown, { distance, own, lamps: lamp, reflections: ctx.scene.environment !== null });
-    shadow?.draw(riding && distance < 60);
+    shadow?.draw(castRider && riding && distance < 60);
     if (rig && distance < 40) marks.draw(shown, lamp, look);
     else marks.hide();
   }
@@ -209,6 +214,13 @@ export function createRideSystem(options: RideOptions = {}): RideSystem {
     },
     get pose() {
       return pose;
+    },
+    get rig() {
+      return rig;
+    },
+    setRiderShadow: (on) => {
+      castRider = on;
+      if (on && rig && !shadow) shadow = new RiderShadow(rig);
     },
     toggle: () => {
       wanted = true;

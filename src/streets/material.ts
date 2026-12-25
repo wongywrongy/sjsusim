@@ -65,7 +65,7 @@ float stMetal = 0.0;
 const FRAG = /* glsl */ `
 {
 	int ink = int( vStInk + 0.5 );
-	vec2 p = vStPos.xz;
+	vec2 p = vStPos.xz + vStPos.y * vec2( 1.1, 0.7 );   // height too, or the face of a painted curb wears in stripes
 	vec4 big = texture2D( uStNoise, p * 0.021 );
 	vec4 mid = texture2D( uStNoise, p * 0.17 + 0.31 );
 	vec4 fine = texture2D( uStNoise, p * 1.3 + 0.77 );
@@ -97,6 +97,8 @@ const FRAG = /* glsl */ `
 	} else {
 		if ( ink == ${INK.green} ) c = vec3( 0.062, 0.265, 0.128 );
 		else if ( ink == ${INK.yellow} ) c = vec3( 0.62, 0.36, 0.045 );
+		else if ( ink == ${INK.red} ) c = vec3( 0.4, 0.045, 0.035 );
+		else if ( ink == ${INK.blue} ) c = vec3( 0.03, 0.13, 0.4 );
 		else c = vec3( 0.6, 0.59, 0.55 );
 		// worn paint: chips the size of a hand, more of them in some stretches than others, and the stones showing through
 		float age = smoothstep( 0.25, 0.85, big.b * 0.6 + big.r * 0.4 );

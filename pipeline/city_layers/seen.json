@@ -2,7 +2,7 @@
  "about": "What the 2026 photo shows, checked by eye. World meters. place.py and merge.py read it.",
  "docks": [
   {"station": "San Jose City Hall", "x": -335.2, "z": -242.2, "bearing": 149, "note": "row of bikes 17 m long on the plaza"},
-  {"station": "7th at Santa Clara", "x": -68.0, "z": -425.0, "bearing": 151, "note": "row of bikes 11.5 m long on the sidewalk"}
+  {"station": "1st at San Carlos", "x": -320.0, "z": 464.9, "bearing": 150, "note": "marked row 17 m long in the street beside the west curb"}
  ],
  "remove": {
   "n5681153711": "no lamp there in 2026, only a litter bin 1.2 m away; it stood in the walking line",
@@ -12,5 +12,41 @@
   "n5681153706": [-325.1, 200.6], "n5681153707": [-314.0, 198.8], "n5681153709": [-282.6, 196.7],
   "n5681153712": [-328.6, 174.7], "n5681153713": [-325.0, 160.9], "n5681153716": [-302.8, 139.7],
   "n5681153717": [-291.8, 132.8], "n5681153718": [-283.2, 127.6]
+ },
+ "overture": {
+  "7b20722d": {"building": "industrial", "note": "two long white roofs in a yard"},
+  "e4a7d48e": {"building": "yes", "note": "gray roof and brown roof behind a house"},
+  "f72990c7": {"building": "garage", "note": "long brown roof"},
+  "bf41e0a5": {"building": "garage", "note": "dark roof in a back yard"},
+  "d40fcabd": {"building": "garage", "note": "hipped brown roof"},
+  "33f10052": {"building": "shed", "note": "narrow roof along a fence"},
+  "3d401d05": {"building": "shed", "note": "flat brown roof in a vehicle yard"},
+  "bddd7278": {"building": "garage", "note": "gray roof, half under a tree"},
+  "cbf7dedd": {"building": "garage", "note": "gray roof"},
+  "6784c0c2": {"building": "shed", "note": "brown roof against the white building"},
+  "63398371": {"building": "garage", "note": "gray roof, half under a tree"},
+  "0c2e1a6a": {"building": "garage", "note": "gray roof behind a parking lot"},
+  "f14e2f69": {"building": "shed", "note": "white ribbed roof"},
+  "f1f913e0": {"building": "shed", "note": "small flat roof"},
+  "d68793a0": {"building": "shed", "note": "green and brown roof between gardens"},
+  "ce4c50e8": {"note": "gone: lawn in 2026"},
+  "3d929c10": {"note": "gone: lawn in 2026"},
+  "6fa18cce": {"note": "gone: lawn in 2026"},
+  "f11e3e8c": {"note": "gone: lawn in 2026"},
+  "dd216855": {"note": "gone: parking lot in 2026"},
+  "4c99551c": {"note": "gone: bare ground in 2026"},
+  "2962e972": {"note": "gone: paving in 2026"},
+  "2ed51b07": {"note": "gone: grass in 2026"},
+  "c21acb02": {"note": "no roof of this shape, a gap between two houses"},
+  "c52dbe66": {"note": "walls without a roof"},
+  "18be315b": {"note": "a tree and a fence"},
+  "6a30924d": {"note": "parasols of a garden"},
+  "62ebe0bf": {"note": "parasols of a garden"},
+  "26719fa6": {"note": "round arbor of a garden"},
+  "faabfd47": {"note": "a tree"},
+  "485fb1fa": {"note": "a passage between houses"},
+  "db685afe": {"note": "not clear in the photo"},
+  "04190d33": {"note": "not clear in the photo"},
+  "9b4c946b": {"note": "play equipment under trees"}
  }
 }
