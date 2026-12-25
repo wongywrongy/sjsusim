@@ -28,6 +28,8 @@ const EVERYWHERE = 1e9;
 const NARROW = 200;
 /** An object casts in shadow views up to this many times its radius; beyond that its shadow is a few texels. */
 const CASTS_UP_TO = 400;
+/** A part that was to be drawn and hasn't been after this many frames is hidden by somebody else. */
+const HIDDEN_AFTER = 10;
 
 interface Part {
   mesh: Mesh;
@@ -259,10 +261,11 @@ export class ObjectLayer {
 
   cargo(item: ObjectItem, level: Fine, made: Loaded): Cargo {
     const textures = [...made.textures];
-    const parts = made.parts.map(({ mesh }) => ({ mesh, range: { ...mesh.geometry.drawRange }, culled: mesh.frustumCulled, after: mesh.onAfterRender, bytes: geometryBytes(mesh.geometry, new Set()), drawn: false, ready: false }));
+    const parts = made.parts.map(({ mesh }) => ({ mesh, culled: mesh.frustumCulled, before: mesh.onBeforeRender, after: mesh.onAfterRender, bytes: geometryBytes(mesh.geometry, new Set()), handed: false, frames: 0, drawn: false, ready: false }));
     const left = [...parts];
     item.levels[level] = made;
     if (!item.zone) this.choosePasses(item, level, made);
+    for (const p of made.parts) p.seen = false;
     for (const p of parts) {
       p.mesh.visible = false;
       p.mesh.castShadow = false;
@@ -280,19 +283,32 @@ export class ObjectLayer {
         }
         const p = left.shift();
         if (!p) return;
-        // Draw it once with no triangles: that uploads its buffers.
-        p.mesh.geometry.setDrawRange(0, 0);
+        // Draw it once with no triangles: that uploads its buffers. The range is empty during the draw only, because
+        // interiors cut doorways into these shapes and leave one alone whose range is not its own.
+        const { geometry } = p.mesh;
+        let range = { ...geometry.drawRange };
+        p.handed = true;
         p.mesh.frustumCulled = false;
         p.mesh.visible = true;
-        p.mesh.onAfterRender = () => (p.drawn = true);
+        p.mesh.onBeforeRender = () => {
+          range = { ...geometry.drawRange };
+          geometry.setDrawRange(0, 0);
+        };
+        p.mesh.onAfterRender = () => {
+          geometry.setDrawRange(range.start, range.count);
+          p.drawn = true;
+        };
       },
       done: () => {
         for (const p of parts) {
-          if (!p.drawn || p.ready) continue;
+          if (!p.handed || p.ready) continue;
+          // Interiors hide the doors of the outside model, and what is hidden is never drawn. Waiting for it would keep
+          // the whole building simple for as long as the player is near; it uploads whenever it is drawn after all.
+          if (!p.drawn && ++p.frames <= HIDDEN_AFTER) continue;
           p.ready = true;
-          p.mesh.geometry.setDrawRange(p.range.start, p.range.count);
           p.mesh.frustumCulled = p.culled;
           p.mesh.visible = false;
+          p.mesh.onBeforeRender = p.before;
           p.mesh.onAfterRender = p.after;
         }
         if (textures.length > 0 || left.length > 0 || parts.some((p) => !p.ready)) return false;
@@ -400,7 +416,7 @@ export class ObjectLayer {
       item.fading = false;
       for (const p of old) {
         p.mesh.material = p.solid;
-        p.mesh.visible = false;
+        p.seen = p.mesh.visible = false; // whoever makes it visible again: not to the camera
         p.mesh.castShadow = false;
       }
       for (const p of next) {

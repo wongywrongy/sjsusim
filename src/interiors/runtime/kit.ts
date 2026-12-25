@@ -4,7 +4,7 @@
  */
 import {
   type BufferAttribute, BufferGeometry, CompressedArrayTexture, type CompressedPixelFormat, DataArrayTexture, Float32BufferAttribute, Int16BufferAttribute, Int8BufferAttribute,
-  LinearFilter, LinearMipmapLinearFilter, type Mesh, type Object3D, RGBAFormat, RepeatWrapping, SRGBColorSpace, type Texture, Uint8BufferAttribute, UnsignedByteType, Vector3, type WebGLRenderer,
+  LinearFilter, LinearMipmapLinearFilter, type Mesh, type Object3D, RGBAFormat, RepeatWrapping, SRGBColorSpace, Texture, Uint8BufferAttribute, UnsignedByteType, Vector3,
 } from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { AppContext } from '../../app/context';
@@ -163,46 +163,47 @@ async function loadPictures(app: AppContext, kit: KitData): Promise<{ texture: T
   return webpPictures(app, have, small ? 512 : 1024);
 }
 
-/** Uncompressed: for the time while the pictures are being made. */
+/** Uncompressed. Decoded beside the main thread and handed to the graphics card one a frame, so walking up to a door never stalls. */
 async function webpPictures(app: AppContext, paths: string[], size: number): Promise<{ texture: Texture; bytes: number }> {
-  const data = new Uint8Array(size * size * 4 * paths.length);
-  for (let i = 0; i < data.length; i += 4) data.set([188, 188, 188, 128], i);
-  await Promise.all(
-    paths.map(async (p, i) => {
-      if (!app.assets.has(p)) return;
-      // colour without its alpha multiplied in: the alpha holds the relief
-      const bmp = await createImageBitmap(new Blob([await app.assets.buffer(p)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size });
-      data.set(await pixels(bmp, app.renderer), i * size * size * 4);
-      bmp.close();
-    }),
+  // colour without its alpha multiplied in: the alpha holds the relief
+  const plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+  const bitmaps = await Promise.all(
+    paths.map(async (p) =>
+      app.assets.has(p)
+        ? createImageBitmap(new Blob([await app.assets.buffer(p)]), { ...plain, resizeWidth: size, resizeHeight: size })
+        : createImageBitmap(new ImageData(new Uint8ClampedArray(new Uint32Array(size * size).fill(0x80bcbcbc).buffer), size, size), plain),
+    ),
   );
-  const t = new DataArrayTexture(data, size, size, paths.length);
+  const t = new DataArrayTexture(null, size, size, paths.length);
   t.format = RGBAFormat;
   t.type = UnsignedByteType;
   t.colorSpace = SRGBColorSpace;
   finish(t, app);
   t.generateMipmaps = true;
-  return { texture: t, bytes: data.length * 1.33 };
+  t.source.dataReady = false; // room for the layers and their smaller copies, nothing in it yet
+  try {
+    app.renderer.initTexture(t);
+    const at = new Vector3();
+    for (const [i, bmp] of bitmaps.entries()) {
+      await nextFrame();
+      t.generateMipmaps = i === bitmaps.length - 1;
+      app.renderer.copyTextureToTexture(new Texture(bmp), t, null, at.set(0, 0, i));
+    }
+  } catch (e) {
+    t.dispose();
+    throw e;
+  } finally {
+    for (const bmp of bitmaps) bmp.close();
+  }
+  return { texture: t, bytes: size * size * 4 * paths.length * 1.33 };
 }
 
-/** Reads a bitmap back through WebGL, because a 2D canvas would multiply the alpha in and lose colour. */
-async function pixels(bmp: ImageBitmap, renderer: WebGLRenderer): Promise<Uint8Array> {
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  const tex = gl.createTexture();
-  const fb = gl.createFramebuffer();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  const out = new Uint8Array(bmp.width * bmp.height * 4);
-  gl.readPixels(0, 0, bmp.width, bmp.height, gl.RGBA, gl.UNSIGNED_BYTE, out);
-  gl.deleteFramebuffer(fb);
-  gl.deleteTexture(tex);
-  renderer.resetState();
-  return out;
-}
+/** The timer is for a tab in the background, where no frames come. */
+const nextFrame = () =>
+  new Promise<void>((done) => {
+    requestAnimationFrame(() => done());
+    setTimeout(done, 100);
+  });
 
 function finish(t: Texture, app: AppContext): void {
   t.wrapS = t.wrapT = RepeatWrapping;

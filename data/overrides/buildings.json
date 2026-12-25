@@ -79,7 +79,8 @@
       [[195.664,-169.9],[195.779,-171.134],[194.544,-171.25],[194.429,-170.015]],
       [[194.734,-175.785],[194.101,-176.851],[193.035,-176.219],[193.667,-175.152]],
       [[180.415,-166.131],[181.75,-164.978],[183.309,-164.154],[183.266,-164.043],[181.682,-164.879],[180.327,-166.05]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/engineering.json","status":"approximate","tier":3}
   },
   "r5325236": {
     "skip": true
@@ -109,7 +110,8 @@
       [[87.46,141.18],[87.72,141.03],[85.41,137.17],[85.15,137.32]],
       [[110.01,64.32],[128.76,53.11],[128.71,53.02],[109.96,64.23]],
       [[135.03,49.36],[142.45,44.92],[142.4,44.84],[134.98,49.27]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/spartan_complex.json","status":"approximate","tier":3}
   },
   "w1020998411": {
     "baseY": -1.12,
@@ -150,7 +152,8 @@
     "height": 13.78,
     "model": {"lod1Path":"models/landmarks/rec_center_lod1.glb","path":"models/landmarks/rec_center.glb"},
     "name": "Spartan Recreation and Aquatic Center",
-    "roof": {"shape":"complex"}
+    "roof": {"shape":"complex"},
+    "interior": {"path":"data/interiors/rec_center.json","status":"approximate","tier":1}
   },
   "w1078136776": {
     "skip": true
@@ -179,7 +182,8 @@
       [[316.73,-102.58],[316.9,-102.68],[316.8,-102.86],[316.63,-102.75]],
       [[321.94,-105.67],[322.11,-105.77],[322.01,-105.94],[321.84,-105.84]],
       [[318.75,-99.18],[318.92,-99.29],[318.82,-99.46],[318.64,-99.36]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/art_building.json","status":"approximate","tier":3}
   },
   "w25774628": {
     "baseY": 0.07,
@@ -195,7 +199,8 @@
       [[10.576,9.107],[11.262,8.695],[11.696,9.416],[11.01,9.829]],
       [[6.292,11.685],[6.978,11.273],[7.412,11.994],[6.726,12.407]]
     ] },
-    "model": {"lod1Path":"models/landmarks/tower_hall_lod1.glb","path":"models/landmarks/tower_hall.glb"}
+    "model": {"lod1Path":"models/landmarks/tower_hall_lod1.glb","path":"models/landmarks/tower_hall.glb"},
+    "interior": {"path":"data/interiors/morris_dailey.json","status":"approximate","tier":1}
   },
   "w25774647": {
     "baseY": -0.12,
@@ -206,7 +211,8 @@
       [[67.591,39.705],[67.849,39.55],[65.537,35.69],[65.279,35.844]],
       [[68.281,39.536],[67.873,39.433],[67.511,39.65],[67.409,40.058],[67.625,40.419],[68.034,40.522],[68.395,40.305],[68.497,39.897]]
     ] },
-    "model": {"lod1Path":"models/landmarks/dwight_bentel_hall_lod1.glb","path":"models/landmarks/dwight_bentel_hall.glb"}
+    "model": {"lod1Path":"models/landmarks/dwight_bentel_hall_lod1.glb","path":"models/landmarks/dwight_bentel_hall.glb"},
+    "interior": {"path":"data/interiors/dwight_bentel_hall.json","status":"approximate","tier":3}
   },
   "w25774674": {
     "height": 12.2,
@@ -214,7 +220,8 @@
     "model": {"path":"models/landmarks/central_classroom.glb","lod1Path":"models/landmarks/central_classroom_lod1.glb"},
     "collision": { "type": "polygons", "polygons": [
       [[138.72,7.82],[136.61,4.25],[133.23,6.25],[123.1,-10.8],[126.64,-12.87],[125.02,-15.59],[113.98,-9.09],[111.71,-12.91],[111.49,-12.77],[108.21,-18.3],[119.32,-24.85],[100.59,-56.37],[97.64,-54.63],[96.91,-55.86],[97.77,-56.37],[96.54,-58.44],[95.68,-57.93],[94.94,-59.17],[86.08,-53.96],[81.42,-61.82],[109.44,-78.32],[117.59,-64.61],[116.9,-64.2],[117.87,-62.56],[118.56,-62.97],[154.94,-1.72]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/central_classroom.json","status":"approximate","tier":3}
   },
   "w25774678": {
     "baseY": 0.53,
@@ -231,7 +238,8 @@
       [[141.67,178.99],[141.527,178.75],[141.767,178.606],[141.911,178.847]],
       [[137.996,172.823],[137.853,172.582],[138.094,172.439],[138.237,172.68]],
       [[134.323,166.655],[134.18,166.415],[134.42,166.272],[134.563,166.512]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/macquarrie_hall.json","status":"approximate","tier":3}
   },
   "w25774691": {
     "baseY": -1.75,
@@ -263,14 +271,16 @@
     "height": 19.42,
     "model": {"lod1Path":"models/landmarks/event_center_lod1.glb","path":"models/landmarks/event_center.glb"},
     "name": "Provident Credit Union Event Center",
-    "roof": {"shape":"complex"}
+    "roof": {"shape":"complex"},
+    "interior": {"path":"data/interiors/event_center.json","status":"approximate","tier":1}
   },
   "w25774728": {
     "baseY": -0.5,
     "model": {"path":"models/landmarks/music_building.glb","lod1Path":"models/landmarks/music_building_lod1.glb"},
     "collision": { "type": "polygons", "polygons": [
       [[183.538,-30.387],[184.447,-28.857],[185.986,-29.772],[187.77,-26.772],[186.265,-25.877],[186.501,-25.482],[188.005,-26.376],[189.64,-23.626],[188.136,-22.731],[188.371,-22.336],[189.875,-23.23],[191.659,-20.231],[190.12,-19.316],[191.03,-17.786],[191.503,-18.067],[197.569,-7.864],[211.459,-16.123],[208.863,-20.49],[221.223,-27.839],[230.78,-11.765],[247.163,-21.506],[213.618,-77.846],[197.201,-68.084],[206.64,-52.209],[194.314,-44.88],[191.795,-49.118],[177.913,-40.864],[183.985,-30.652]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/music_building.json","status":"approximate","tier":3}
   },
   "w25774737": {
     "baseY": -0.3,
@@ -418,7 +428,8 @@
       [[-98.436,134.331],[-96.747,137.166],[-95.983,136.711],[-97.671,133.875]],
       [[-106.087,129.593],[-103.355,134.181],[-99.282,131.756],[-102.014,127.168]],
       [[-86.234,104.24],[-92.578,93.586],[-94.03,94.451],[-87.686,105.105]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/washington_square_hall.json","status":"approximate","tier":3}
   },
   "w25774770": {
     "baseY": -0.44,
@@ -428,7 +439,8 @@
       [[-25.568,-147.513],[-25.145,-147.762],[-25.638,-148.598],[-26.06,-148.349]],
       [[-39.315,-114.426],[-37.937,-115.238],[-38.8,-116.703],[-40.178,-115.891]],
       [[-29.029,-116.075],[-26.186,-117.75],[-27.658,-120.249],[-30.501,-118.574]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/dudley_moorhead_hall.json","status":"approximate","tier":3}
   },
   "w25774774": {
     "baseY": -0.54,
@@ -447,7 +459,8 @@
     "model": {"path":"models/landmarks/hugh_gillis_hall.glb","lod1Path":"models/landmarks/hugh_gillis_hall_lod1.glb"},
     "collision": { "type": "polygons", "polygons": [
       [[-120.082,-44.269],[-117.438,-45.848],[-119.196,-48.793],[-80.189,-72.08],[-78.446,-69.161],[-70.813,-73.718],[-72.556,-76.638],[-71.946,-77.001],[-77.174,-85.759],[-76.161,-86.364],[-86.567,-103.794],[-87.649,-103.149],[-97.624,-119.857],[-94.61,-121.657],[-99.347,-129.59],[-102.386,-127.776],[-102.002,-127.132],[-144.023,-102.045],[-142.665,-99.77],[-146.099,-97.719],[-147.458,-99.995],[-148.582,-99.323],[-148.998,-100.019],[-152.2,-98.107],[-147.484,-90.207],[-144.702,-91.868],[-135.035,-75.674],[-146.454,-68.857],[-144.814,-66.109],[-149.107,-63.546],[-139.624,-47.662],[-139.195,-47.918],[-137.155,-44.501],[-124.67,-51.954]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/hugh_gillis_hall.json","status":"approximate","tier":3}
   },
   "w25774796": {
     "collision": { "type": "polygons", "polygons": [
@@ -478,7 +491,8 @@
     ] },
     "height": 39.06,
     "levels": 8,
-    "model": {"lod1Path":"models/landmarks/king_library_lod1.glb","path":"models/landmarks/king_library.glb"}
+    "model": {"lod1Path":"models/landmarks/king_library_lod1.glb","path":"models/landmarks/king_library.glb"},
+    "interior": {"path":"data/interiors/king_library.json","status":"approximate","tier":1}
   },
   "w25774831": {
     "baseY": 0,
@@ -540,7 +554,8 @@
       [[284.206,-180.7],[284.55,-180.904],[284.346,-181.248],[284.002,-181.044]],
       [[288.766,-183.402],[289.11,-183.606],[288.906,-183.95],[288.562,-183.746]]
     ] },
-    "model": {"lod1Path":"models/landmarks/student_union_lod1.glb","path":"models/landmarks/student_union.glb"}
+    "model": {"lod1Path":"models/landmarks/student_union_lod1.glb","path":"models/landmarks/student_union.glb"},
+    "interior": {"path":"data/interiors/student_union.json","status":"approximate","tier":1}
   },
   "w25774833": {
     "baseY": -1.81,
@@ -548,7 +563,8 @@
     "model": {"path":"models/landmarks/business_tower.glb","lod1Path":"models/landmarks/business_tower_lod1.glb"},
     "collision": { "type": "polygons", "polygons": [
       [[380.977,-186.047],[405.277,-200.553],[395.282,-217.296],[370.982,-202.791]]
-    ] }
+    ] },
+    "interior": {"path":"data/interiors/business_tower.json","status":"approximate","tier":3}
   },
   "w25780815": {
     "baseY": 0.31,
@@ -621,7 +637,8 @@
       [[37.7,-69.464],[37.872,-69.567],[37.769,-69.738],[37.598,-69.636]],
       [[103.864,-109.183],[103.692,-109.081],[103.794,-108.909],[103.966,-109.012]]
     ] },
-    "model": {"lod1Path":"models/landmarks/clark_hall_lod1.glb","path":"models/landmarks/clark_hall.glb"}
+    "model": {"lod1Path":"models/landmarks/clark_hall_lod1.glb","path":"models/landmarks/clark_hall.glb"},
+    "interior": {"path":"data/interiors/clark_hall.json","status":"approximate","tier":3}
   },
   "w411545037": {
     "baseY": -0.25,

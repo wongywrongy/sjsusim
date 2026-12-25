@@ -105,6 +105,7 @@ describe('who casts for a landmark', () => {
       const root = await item.load[level]!({ glb: async () => new Group().add(part) } as unknown as ZoneFiles);
       const cargo = layer.cargo(item, level, inspect(root));
       while (cargo.nextBytes() > 0) cargo.next();
+      (part.onBeforeRender as () => void)();
       (part.onAfterRender as () => void)();
       expect(cargo.done()).toBe(true);
       item.state[level] = 'ready';
@@ -127,5 +128,29 @@ describe('who casts for a landmark', () => {
     expect([passes(full), passes(light)]).toEqual(['110', '001']);
     layer.drop(item, 1);
     expect(passes(full)).toBe('111');
+  });
+});
+
+describe('a part that somebody else hides', () => {
+  it('does not keep its building waiting, and is back when it is shown', async () => {
+    const layer = objects();
+    const item = layer.addModel(placement('w1'), () => 1000);
+    const [wall, door] = [mesh('wall', std()), mesh('door_main', std())];
+    const root = await item.load[0]!({ glb: async () => new Group().add(wall, door) } as unknown as ZoneFiles);
+    const cargo = layer.cargo(item, 0, inspect(root));
+    while (cargo.nextBytes() > 0) cargo.next();
+    const whole = { ...wall.geometry.drawRange };
+    door.visible = false; // interiors, before the first draw
+    (wall.onBeforeRender as () => void)();
+    expect(wall.geometry.drawRange.count).toBe(0); // uploads, draws nothing
+    (wall.onAfterRender as () => void)();
+    expect(wall.geometry.drawRange).toEqual(whole);
+    let frames = 0;
+    while (!cargo.done() && frames < 100) frames++;
+    expect(frames).toBeLessThan(20);
+    door.visible = true; // the player has left the building
+    expect(door.intersectsFrustum(new Frustum())).toBe(false); // but this version is not on screen yet
+    layer.show(item, 0, true);
+    expect([wall.visible, door.visible, door.geometry.drawRange]).toEqual([true, true, whole]);
   });
 });

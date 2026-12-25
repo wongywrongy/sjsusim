@@ -26,6 +26,8 @@ You need no code. The rest of this page is how to make a model that fits, and ho
   On a Mac the last line starts with `.venv/bin/python`. This puts the Python packages in the folder `.venv`. The step that moves
   the bushes around your building needs them.
 - [Blender](https://www.blender.org/), or any other program that exports GLB files. The steps below were tested with Blender 5.3.
+  In another program: in the finished GLB +X is east, +Y is up, -Z is north, and (0, 0, 0) is the building's `anchor` in
+  `public/data/manifest.json`, at ground level.
 
 ## 1. Find the building's id
 
@@ -33,12 +35,12 @@ The id is the building's number in OpenStreetMap with a letter in front: `w` for
 
 Open [openstreetmap.org](https://www.openstreetmap.org/#map=18/37.3352/-121.8832), right-click the building, choose
 "Query features" and click the building in the list. The address then ends in `/way/25774806`, so the id is `w25774806`. For
-`/relation/22496` it is `r22496`.
+`/relation/22496` it is `r22496`. A few buildings that OpenStreetMap lacks start with `ovf`; they work the same way.
 
-Or list every campus building with its id:
+Or list the campus buildings that have no model of their own yet:
 
 ```
-node -e "for (const b of JSON.parse(fs.readFileSync('public/data/manifest.json')).buildings) if (b.campus) console.log(b.id, b.name ?? '(no name)')"
+node -e "for (const b of JSON.parse(fs.readFileSync('public/data/manifest.json')).buildings) if (b.campus && !b.model) console.log(b.id, b.name ?? '(no name)')"
 ```
 
 ## 2. Make the model
@@ -113,6 +115,7 @@ Use small letters, numbers and `_`. The simple version has the same name plus `_
 ## 4. Edit one entry
 
 Open `data/overrides/buildings.json` and add your building. If its id is already in the file, add only the `model` line to that entry.
+Paste a new entry right after the first `{`, as it stands here. (At the very end of the file it must not end with a comma.)
 
 ```json
   "w25774806": {
@@ -140,7 +143,7 @@ What else you can put in the entry:
 npm run data
 ```
 
-It takes about two minutes. It builds the map files again, then the plants, the generated buildings and the ground around yours.
+It takes two to five minutes, longest the first time. It builds the map files again, then the plants, the generated buildings and the ground around yours.
 Look for these lines:
 
 ```
@@ -170,6 +173,8 @@ It should say `PASS`. A warning about the height or the outline is a hint, not a
 http://localhost:5173/?pos=45,50&look=150,0
 ```
 
+For your own building use its `anchor` in `public/data/manifest.json`: the first and third number, moved about 20 m away.
+
 Walk around it. Look for gaps at the ground, doors that are buried, and walls you can walk through.
 
 ## 7. Add a credit
@@ -182,8 +187,13 @@ Everything that ships needs a credit, your own work too. Make a file `credits/la
 - `public/models/landmarks/faculty_offices.glb`: our own model, made in Blender.
 ```
 
+Name the program you used.
+
 That line also covers the `_lod1` file. If you used someone else's texture, add a table row for it with name, author, license and
 URL. The top of `tools/build-credits.mjs` shows how. Then run `npm run credits`. It must not list your building's files.
+
+If you commit your work, take everything `git status` lists: your GLB files, the credits file, `buildings.json` and the map files
+the command rebuilt.
 
 ## If something goes wrong
 
@@ -202,4 +212,4 @@ URL. The top of `tools/build-credits.mjs` shows how. Then run `npm run credits`.
 | `python` is not found | On a Mac it may be called `python3` | Use `python3` to make `.venv`. Then run `source .venv/bin/activate` once in the same window: after that, `python` works there |
 
 To undo everything, delete your entry from `data/overrides/buildings.json` and run `npm run data` again. The generated building
-comes back. Then delete your GLB files and your credits file.
+comes back. Then delete your GLB files and your credits file, and run `npm run credits` once more.

@@ -201,6 +201,7 @@
 },
 "changed": [{"ring": [[28.58, 208.67], [95.64, 168.83], [133.43, 232.46], [66.37, 272.29]], "since": 2026, "note": "Building site of the science building until 2025; tiles.py takes no older photo here"}],
 "trees": [
+ {"at": [230.74, -368.14], "skip": true, "note": "plane 13.8 m: would stand in the way into the North Garage"},
  {"at": [309.21, 157.8], "skip": true, "note": "elm 8.9 m: no crown in the 2024, 2025 and 2026 photos"},
  {"at": [-110.13, 63.95], "skip": true, "note": "pistache 9.0 m: no crown in the 2024, 2025 and 2026 photos"},
  {"at": [-144.78, -85.79], "skip": true, "note": "elm 12.4 m: no crown in the 2024, 2025 and 2026 photos"},

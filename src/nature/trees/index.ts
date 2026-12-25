@@ -114,6 +114,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
   const stats: TreeStats = {
     trees: 0, kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0, draws: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0, peakDraws: 0, peakTriangles: 0, near: 0, mid: 0, far: 0, scale: 1, textureMB: 0, geometryMB: 0, downloadMB: 0,
   };
+  root.userData.stats = stats; // for the QA tools: the running game keeps its tree system to itself
 
   async function start(app: AppContext): Promise<void> {
     const { assets, renderer } = app;

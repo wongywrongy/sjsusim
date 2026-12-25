@@ -6,9 +6,9 @@ draws its asphalt from the same lines. build.py moves trunks out of it, validate
 is left that the rule would move.
 
 The rule is the one of offStreet() in src/streets/surface.ts: a trunk in the roadway goes GAP meters
-behind the nearest curb, along the shortest line to it. It stays where it is when that would move it
-more than MAX_MOVE (lidar positions are the middle of the crown, and a crown that far out over the
-street says little about its trunk), or when the place behind the curb is a building or more road.
+behind the nearest curb, along the shortest line to it (lidar positions are the middle of the crown, so
+the trunk is a guess anyway). build.py leaves the tree out when that would move it more than MAX_MOVE,
+or when the place behind the curb is a building or more road.
 
 FILE = None switches the step off (selftest.py does that: its cases bring no streets).
 """
@@ -19,7 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "src" / "streets" / "carriageway.json"
 GAP = 0.75          # m behind the curb
-MAX_MOVE = 4.0      # m: a trunk that would move further stays
+MAX_MOVE = 6.5      # m: a tree that would move further is left out
+# Trees whose place behind the curb is the middle of a walkway (tools/nav/check.py names them): left out too.
+ON_A_WALK = {"t-30027_-14139", "t17074_-43962", "t66035_-23515"}
 ROW = 4.0           # m: rows of the index for "inside"
 CELL = 8.0          # m: cells of the index for "nearest curb"; no curb is looked for further away than this
 

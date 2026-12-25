@@ -38,8 +38,8 @@ twelve generated ones (tier 3). None is finished: all 17 count as approximate. T
 | Joe West Hall, Washburn Hall | 2 | not started | single rooms only | none | `interior-tier2.md` | |
 | Interdisciplinary Science Building | 2 | not started | none | drawings only, no photo | `interior-tier2.md` | |
 | Hammer Theatre | 2 | not started | seating map, and room sizes as text | small pictures of each room | `interior-tier2.md` | |
-| Clark Hall | 3 | approximate | none | two rooms (100H and 412), not used | none | Generated: one real door, then an invented lobby, hallway and two classrooms on the ground floor. Everything else is shut |
-| Dudley Moorhead, Hugh Gillis, MacQuarrie, Central Classroom, Dwight Bentel, Music, Washington Square, Art, Business Tower, Engineering, Spartan Complex | 3 | approximate | none | none | none | The same as Clark Hall, with the same rooms in four color schemes. Only the door, its floor height and the outline of the building are real |
+| Clark Hall | 3 | approximate | none | two rooms (100H and 412), not used | none | Generated, rooms invented: one real door, then a lobby, a hallway and two classrooms on the ground floor. Everything else is shut |
+| Dudley Moorhead, Hugh Gillis, MacQuarrie, Central Classroom, Dwight Bentel, Music, Washington Square, Art, Business Tower, Engineering, Spartan Complex | 3 | approximate | none | none | none | Generated, rooms invented, the same as in Clark Hall in four color schemes. Only the door, its floor height and the outline of the building are real |
 | Sweeney Hall | 3 | not started | none | one room | none | No door where the generated rooms fit inside the outline |
 | Duncan, Boccardo, Industrial Studies, Uchida, Science | 3 | not started | none | none | none | No door where the generated rooms fit inside the outline |
 | Student Wellness Center | 3 | not started | none | none | none | Not tried |

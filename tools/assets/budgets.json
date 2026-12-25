@@ -128,6 +128,7 @@
       { "match": "models/nature/plants/plants.glb", "triangles": 15000, "aboutMB": 0.5, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/streets/furniture.glb", "triangles": 15000, "aboutMB": 0.5, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*_lod2.glb", "triangles": 300, "aboutMB": 0.1, "draws": 1, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/nature/trees/*_near.glb", "triangles": 15000, "aboutMB": 1, "draws": 3, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.4, "draws": 2, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*.glb", "triangles": 40000, "aboutMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
       { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },

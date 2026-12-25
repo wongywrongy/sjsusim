@@ -1254,8 +1254,9 @@ def roof_colors(entries, derived_dir, messages):
 
 
 def clear_roadway(trees, entries, terrain, messages):
-    """Trunks that stand in a roadway go behind the nearest curb (roadway.py has the rule). -> report"""
-    rep = {"inRoad": 0, "moved": 0, "kept": [], "crowded": 0}
+    """Trunks that stand in a roadway go behind the nearest curb (roadway.py has the rule); those with no place there
+    are left out: nothing grows in the asphalt. -> report"""
+    rep = {"inRoad": 0, "moved": 0, "dropped": [], "crowded": 0}
     road = roadway.load(messages)
     if road is None:
         return None
@@ -1268,14 +1269,16 @@ def clear_roadway(trees, entries, terrain, messages):
             continue
         rep["inRoad"] += 1
         move, to = out
-        if to is not None and move <= roadway.MAX_MOVE:
+        if to is not None and move <= roadway.MAX_MOVE and t["id"] not in roadway.ON_A_WALK:
             x, z = rxz(to[0]), rxz(to[1])
             if not road.inside(x, z) and not in_building(x, z):
                 t["x"], t["z"], t["y"] = x, z, ry(terrain.at(x, z))
                 rep["moved"] += 1
                 moved.append(t)
                 continue
-        rep["kept"].append(t["id"])
+        rep["dropped"].append(t["id"])
+    gone = set(rep["dropped"])
+    trees[:] = [t for t in trees if t["id"] not in gone]
     cells = {}
     for t in trees:
         cells.setdefault((math.floor(t["x"] / 2), math.floor(t["z"] / 2)), []).append(t)
@@ -1932,8 +1935,8 @@ def print_stats(s):
     print("  by species: %s" % s["treesBySpecies"])
     if s.get("treesOffRoad"):
         r = s["treesOffRoad"]
-        print("  trunks in a roadway: %d, moved behind the curb: %d (%d of them now within 1 m of another tree), kept (more than %.0f m to move, or nowhere to go): %d"
-              % (r["inRoad"], r["moved"], r["crowded"], roadway.MAX_MOVE, len(r["kept"])))
+        print("  trunks in a roadway: %d, moved behind the curb: %d (%d of them now within 1 m of another tree), left out (more than %.1f m to move, or nowhere to go): %d"
+              % (r["inRoad"], r["moved"], r["crowded"], roadway.MAX_MOVE, len(r["dropped"])))
     print("roof colors from the city photos: %d buildings" % s.get("roofColors", 0))
     sp = s["treeSpecies"]
     if s["treesAdded"] or sp:
