@@ -8,33 +8,53 @@ Collected 2026-12-24 from public pages. Run `python tools/fetch_refs.py` to down
 
 ## Coverage
 
-| Building | Floor plans | 3D tour | Photos | Tier |
-|---|---|---|---|---|
-| King Library | All 9 levels | Self-guided tour page | Good | 1 |
-| Student Union | All 3 levels | Video tour | Good | 1 |
-| Event Center | Seating charts | None found | Good | 1 |
-| Spartan Rec and Aquatic Center | None found | Video | Good | 1 |
-| Tower Hall / Morris Dailey Auditorium | None found | None found | Some | 1 |
-| Campus Village B | All floors and units | Yes | Tours | 2 |
-| Campus Village A | Floors 1 to 6 and unit | Yes | Tours | 2 |
-| Campus Village C | Units only | Yes | Tours | 2 |
-| Campus Village 2 | Units only | Yes | Tours | 2 |
-| Joe West, Washburn | Units only | Yes | Tours | 2 |
-| Interdisciplinary Science Building | One lab view | None found | Good | 2 |
-| Hammer Theatre | Not found yet | None found | Not found yet | 2 |
-| Clark Hall | None found | None found | Two rooms | 3 |
-| Sweeney Hall | None found | None found | One room | 3 |
-| Engineering, Duncan, MacQuarrie, Boccardo, Business Tower, Dudley Moorhead, Washington Square, Hugh Gillis, Central Classroom, Science, Art, Music, Industrial Studies, Uchida, Spartan Complex, Student Wellness Center | None found | None found | None found | 3 |
+Last checked 2026-12-24 against `refs/`, `docs/modeling/interior-*.md` and `public/data/interiors/`.
+
+**You can't walk into any building in the main game yet.** Three interiors have rooms, but the interiors system is not in the list the game starts
+(`src/app/systems.ts`). Until it is, look at them on the lab pages: `/labs/interiors/` and `/labs/interiors-morris_dailey/`.
+
+| Status | Means |
+|---|---|
+| **done** | Every public room is built, matches its plan or photos, and you can walk in from outside. |
+| **approximate** | Something is built, but part of it is missing or guessed. Every tier 3 interior ends here, because it comes from a kit. |
+| **not started** | There is nothing to load: no file for it in `public/data/interiors/`. Notes or measurements may exist. |
 
 - **Tier 1:** model the real interior.
 - **Tier 2:** model the real lobby and shared spaces, plus one sample room.
-- **Tier 3:** build from a kit of classrooms, hallways and stairwells. Label it as approximate in the manifest until Kyle takes photos.
+- **Tier 3:** build from a kit of classrooms, hallways and stairwells. Label it as approximate in the manifest.
+
+"Plan" and "Photos inside" say what we have saved in `refs/` to work from.
+
+| Building | Tier | Status | Plan | Photos inside | Modeling note | Now |
+|---|---|---|---|---|---|---|
+| Student Union | 1 | approximate | all three levels | good, but none of the bowling center, theater, bookstore or food court | `interior-student-union.md` | The atrium is built on three levels. The other rooms are missing, and all 19 outside doors are set to stay shut |
+| King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8 are built. The atrium, the escalators and the reading room follow photos; where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing. Its doors are in `king_library_index.json`, not yet in the shared `index.json` |
+| Tower Hall: Morris Dailey Auditorium | 1 | approximate | none | three, all toward the stage | `interior-morris-dailey.md` | The hall, stage, balcony, lobby and upper foyer are built, and the main entrance is set to open. No photo shows the lobby, the foyer, the rear wall or the balcony, so those are guesses. The rest of Tower Hall is closed |
+| Event Center | 1 | not started | none, and no seating chart | arena and concourse | `interior-event-center.md` | |
+| Spartan Recreation and Aquatic Center | 1 | not started | none | good; where the rooms are is worked out from sight lines | `interior-rec-center.md` | |
+| Campus Village B | 2 | not started | whole floors with a scale bar, and units | none | `interior-tier2.md` | |
+| Campus Village A | 2 | not started | whole floors with a scale bar, and one unit | one room | `interior-tier2.md` | |
+| Campus Village C, Campus Village 2 | 2 | not started | single rooms only | none | `interior-tier2.md` | |
+| Joe West Hall, Washburn Hall | 2 | not started | single rooms only | none | `interior-tier2.md` | |
+| Interdisciplinary Science Building | 2 | not started | none | drawings only, no photo | `interior-tier2.md` | |
+| Hammer Theatre | 2 | not started | seating map, and room sizes as text | small pictures of each room | `interior-tier2.md` | |
+| Clark Hall | 3 | not started | none | two rooms (100H and 412) | none | |
+| Sweeney Hall | 3 | not started | none | one room | none | |
+| Engineering, Duncan, MacQuarrie, Boccardo, Business Tower, Dudley Moorhead, Washington Square, Hugh Gillis, Central Classroom, Science, Art, Music, Industrial Studies, Dwight Bentel, Uchida, Spartan Complex, Student Wellness Center | 3 | not started | none | none | none | Needs the Classroom Search Tool, by hand, and a visit |
+
+The housing buildings and the Student Union also have 3D or video tours to look at in a browser. The links are below.
+Spartan Village on the Paseo is off the map, so it has no tier. We have plans of three of its floors.
+
+What to photograph, where to stand, and which pages to save by hand: `docs/CAPTURE_LIST.md`.
+
+**Keep this table up to date.** Change the status when a file lands in `public/data/interiors/` or a building's doors start to open
+(`"opens": true` in `public/data/interiors/index.json`).
 
 ## Tier 1
 
 ### King Library
 - 475,000+ sq ft. Eight floors plus a mezzanine and lower level. Opened August 2003.
-- An atrium rises eight stories above a ground-floor promenade. The promenade has the children's room, new-book browsing, a cafe, information desk, circulation desk and self-checkout.
+- An atrium rises above a ground-floor promenade. (An older text says eight stories. The survey and the photos show five, 24.3 m.) The promenade has the children's room, new-book browsing, a cafe, information desk, circulation desk and self-checkout.
 - Escalators run from the ground to floor 4. Floors 1 to 4 are the busy public ones: reference, teen center, periodicals, computers, group study rooms.
 - Floor 5: special collections, including the Beethoven Center.
 - Floors 6 to 8: university book stacks. The Grand Reading Room on 8 is quiet, richly furnished, with views over campus and the hills.
@@ -162,7 +182,7 @@ Eight floors, about 157,000 sq ft. Chemistry and biology teaching and research l
 
 ## Follow-up findings (references agent, 2026-12-24)
 
-Added below the original text; nothing above was changed. The modeling notes built from these are in `docs/modeling/` (`interior-student-union.md`, `interior-king-library.md`, `interior-morris-dailey.md`, `interior-event-center.md`, `interior-rec-center.md`, `interior-tier2.md`), and what is still missing is ranked in `docs/modeling/GAPS.md`.
+The modeling notes built from these are in `docs/modeling/` (`interior-student-union.md`, `interior-king-library.md`, `interior-morris-dailey.md`, `interior-event-center.md`, `interior-rec-center.md`, `interior-tier2.md`), and what is still missing is ranked in `docs/modeling/GAPS.md`.
 
 ### The eight leads
 1. **Classroom Search Tool.** [read: title only, "SJSU AAD Classroom Search"] The report is drawn by a script, so nothing can be read or saved without a browser. Kyle: open it, filter by building, and screenshot or export the table.
@@ -200,21 +220,3 @@ Added below the original text; nothing above was changed. The modeling notes bui
 ### Sources that turned out thin
 - `refs/science-building-isb/`: only the 23 files with `ISB` in the name show the building. The rest came from the architect's and builder's pages and show other projects.
 - `refs/campus-village-2/`: half the files are the builder's unrelated press pictures.
-
-### Coverage now
-The table at the top is from before the downloads and could not be edited. This is what `refs/` holds today.
-
-| Building | Floor plans saved | Inside photos saved | Modeling note |
-|---|---|---|---|
-| King Library | none: the nine floor maps must be saved by hand | atrium, eighth floor, lift lobby, special collections | `interior-king-library.md` |
-| Student Union | all three levels | good | `interior-student-union.md` |
-| Event Center | none, and no seating chart | arena bowl and concourse | `interior-event-center.md` |
-| Spartan Recreation and Aquatic Center | none | good; room positions worked out from sight lines | `interior-rec-center.md` |
-| Morris Dailey Auditorium | none | three, all looking at the stage | `interior-morris-dailey.md` |
-| Campus Village B and A | whole floors, with scale bars | none (browser tours only) | `interior-tier2.md` |
-| Campus Village C and 2, Joe West, Washburn | single rooms only | none (browser tours only) | `interior-tier2.md` |
-| Interdisciplinary Science Building | none | renderings only | `interior-tier2.md` |
-| Hammer Theatre | seating map; room sizes as text | small pictures of each room | `interior-tier2.md` |
-| Spartan Village on the Paseo | three floors | none (browser tours only) | `interior-tier2.md` |
-| Clark Hall, Sweeney Hall | none | two rooms, one room | none |
-| Every other building | none | none | none; needs the Classroom Search Tool, by hand |
