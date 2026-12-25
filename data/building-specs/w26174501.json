@@ -1,0 +1,53 @@
+{
+  "style": "contemporary corrugated metal",
+  "wallColor": "#2f527f",
+  "trimColor": "#26416a",
+  "roofColor": "#aeb4b3",
+  "groundFloorHeight": 5.0,
+  "windows": { "type": "none" },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "none" },
+      "note": "Plaza front (Paseo de San Antonio). Two leaning blue corrugated blocks, 24 m high, left and right of a lower blue part, 14 m high, with a roof terrace; the grey inner face of the left block shows between them. A yellow square high on the left block, a thin orange-red arc across the right one, two or three small lime-green windows, and a tall green blade on the right edge. A big window in a leaning blue frame, with the theatre name under it, hangs over the entrance. Ground floor: light grey concrete with poster cases; a restaurant with black awnings at the left end; glazed lobby on blue round posts at the right end."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "none" },
+      "note": "Towards the parking lot. A concrete ground floor 5 m high with the restaurant's windows under black awnings; the blue block stands behind it. In the block a slanting opening shows a grey concrete grid of four fields, about 10 m wide, with a pink ring, a light blue bar and a yellow quarter circle."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "none" },
+      "note": "3rd Street: plain grey-brown stucco or concrete, 5 m high, with the blue blocks far behind. Shop windows for about 8 m at the left (south) corner and about 10 m at the right end, a dark door, and a wide roll-up loading door right of the middle (position within about 4 m)."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "none" },
+      "note": "Towards the Alquist Building. Right end, at 3rd Street: up six steps, white double doors in a glass front, with the theatre's sign and a video screen above and a slanting grey metal wall behind. The left part is the bare flank of the blue block with the glazed lobby below it."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.688, "width": 5.0, "kind": "lobby" },
+    { "bearingDeg": 149, "along": 0.89, "width": 2.0, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.7, "width": 6.0, "kind": "garage" }
+  ],
+  "features": [
+    "leaning blue corrugated metal blocks with slanting edges, 24 m high, over a 5 m concrete ground floor",
+    "yellow square high on the left block of the plaza front",
+    "thin orange-red arc across the right block of the plaza front",
+    "tall green blade on the plaza front's right edge",
+    "slanting opening with a grey concrete grid, a pink ring and a yellow quarter circle on the parking-lot side",
+    "small lime-green square windows, scattered",
+    "roof terrace with a rail between the two blocks"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Hammer_Theatre,_San_Jose,_California_01.jpg (parking-lot side)",
+    "https://commons.wikimedia.org/wiki/File:Hammer_Theatre,_San_Jose,_California_03.jpg (plaza side)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_Repertory_Theatre_-_San_Jose,_CA_-_DSC03958.JPG (plaza side in the sun, 2012)",
+    "Wikimedia Commons, Mapillary frames of jleistman20 on 3rd Street, 2020-01-10, 18:50:09 and 18:50:12 (59 and 149 sides)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (blocks 24 m, middle 14 m, ground floor 5 m)"
+  ]
+}

@@ -1,0 +1,579 @@
+/**
+ * Street furniture as a game system: benches, picnic tables, lamp posts, bike racks, bins and bollards
+ * at the mapped places (place.ts), standing on the drawn ground, drawn as instances.
+ *
+ *   - What stands where is plain data (`furnitureItems`, items.ts). It is filled from the map files
+ *     alone, before and whether or not a model arrives, and so are the outlines nobody walks through.
+ *   - Each kind has a near model and a far model. The far ones (78 kB together) load at the start; a
+ *     kind's near model loads the first time something of that kind comes close, and the far model is
+ *     drawn until it has arrived.
+ *   - One draw call per kind and level that has something to show: `update()` sorts the items into the
+ *     two by their distance to the eye, and rewrites the instance buffers only when that changes.
+ *   - One material for everything. The models carry their look in the vertices: colour (albedo x ambient
+ *     occlusion), metalness and roughness in the two texture coordinates, and an alpha that is 1 only on
+ *     the lamp globe, which glows when the lamps are on.
+ */
+import { type BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, type IUniform, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, QualityLevel, XZ } from '../../../shared/types';
+import { downloadBytes, fetchBuffer, fetchJson, fetchList, hasFile, track } from '../data';
+import { currentGround, whenGround } from '../ground/current';
+import type { GroundHit } from '../ground/query';
+import type { GroundClip } from '../ground/view';
+import { groundLampLights } from '../lamps';
+import { FURNITURE_KINDS, furnitureItems, type FurnitureItem, type FurnitureKind } from './items';
+import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, nextLevel, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
+import { emptyReport, placeFurniture, type PlaceInput, type PlaceReport } from './place';
+
+export interface FurnitureSystemOptions {
+  /** Place only what stands inside this circle (the lab). */
+  clip?: GroundClip | null;
+  /**
+   * More items to draw besides the mapped ones (the lab's showcase row). They are stood on the ground
+   * like the others but get no collider and are not added to `furnitureItems`.
+   */
+  extra?: FurnitureItem[];
+  /** Add an outline per item to `world.collision` so nobody walks through a bench. Default true. */
+  colliders?: boolean;
+}
+
+/** What `scene.getObjectByName('nature:furniture').userData` holds. Kept up to date in place. */
+export interface FurnitureStats {
+  /** Mapped items on the whole map (the length of `furnitureItems`), and by kind. */
+  placed: number;
+  placedByKind: Record<FurnitureKind, number>;
+  /** Items this system draws: the placed ones inside the circle plus the extra ones. */
+  items: Record<FurnitureKind, number>;
+  extra: number;
+  /** Instances in the picture now, per level of detail and per kind as [near model, far model]. */
+  drawn: { lod0: number; lod1: number };
+  drawnByKind: Record<FurnitureKind, [number, number]>;
+  /** Triangles and draw calls of the main pass, before the camera's own culling. */
+  triangles: number;
+  drawCalls: number;
+  /** Instanced meshes that also go into each shadow pass, and their triangles (once per pass, at most). */
+  shadowCasters: number;
+  shadowTriangles: number;
+  /** Vertex and index data of the loaded models, and the instance matrices. */
+  geometryBytes: number;
+  instanceBytes: number;
+  /** Bytes downloaded from models/nature/furniture/ so far, and the files. */
+  downloadBytes: number;
+  files: string[];
+  /** Mapped things left out, by kind and reason; things drawn with a stand-in model; points moved off a walk. */
+  skipped: Record<string, number>;
+  standIns: Record<string, number>;
+  moved: number;
+  maxMove: number;
+  /** Wide items with a foot over a curb or a step (ids, 12 at most). */
+  hanging: number;
+  hangingIds: string[];
+  /** Outlines added to the collision world by this system. */
+  colliders: number;
+  /** What the heights were read from. */
+  standsOn: 'drawn ground' | 'groundAt' | 'nothing yet';
+  /** Meters beyond which nothing is drawn, and how lit the lamp globes are (0 to 1). */
+  far: number;
+  lampLevel: number;
+}
+
+const DIR = 'models/nature/furniture/';
+const INDEX = `${DIR}furniture.json`;
+const LOD_KEYS = ['lod0', 'lod1'] as const;
+
+/** Meters from the eye within which the near model is drawn. Small things are swapped closer. */
+const NEAR_RANGE: Record<FurnitureKind, number> = { bench: 25, picnic_table: 25, lamp_post: 25, waste_bin: 25, bike_rack: 15, bollard: 15 };
+/** Nothing is drawn beyond this, per quality level. */
+const FAR_RANGE: Record<QualityLevel, number> = { low: 120, medium: 250, high: 350 };
+/** A camera that moves further than this in one frame was put somewhere else: levels start afresh, so a view looks the same however it was reached. */
+const JUMP = 10;
+
+/**
+ * The lamp globes follow `ctx.time.night`: dark below the first value, fully lit above the second. The
+ * same span the Light track switches its lamp light on over (sun 1.2 degrees up to 2.4 degrees down).
+ */
+const LAMPS_ON: [number, number] = [0.14, 0.55];
+/** Radiance of a lit globe, before its own near-white colour: the warm white of the path lamps, far above what the tone mapping shows as white. */
+const GLOW: [number, number, number] = [7.8, 5.64, 3.48];
+
+interface ModelInfo {
+  files?: { lod0?: string; lod1?: string };
+  bbox?: { min?: number[]; max?: number[] };
+}
+
+interface Bucket {
+  mesh: InstancedMesh;
+  geometry: BufferGeometry;
+  triangles: number;
+  bytes: number;
+}
+
+type LoadState = 'none' | 'loading' | 'ready' | 'failed';
+
+interface KindState {
+  kind: FurnitureKind;
+  bands: LodBands;
+  box: Footprint;
+  files: [string | null, string | null];
+  items: FurnitureItem[];
+  /** 16 numbers per item. */
+  matrices: Float32Array;
+  /** HIDDEN, NEAR or FAR per item: what its distance asks for. */
+  levels: Int8Array;
+  /** [near model, far model]. */
+  buckets: [Bucket | null, Bucket | null];
+  state: [LoadState, LoadState];
+  drawn: [number, number];
+  /** The items changed: fill the buckets again whatever the levels say. */
+  stale: boolean;
+}
+
+/** The shell's collision world, reached without importing the shell. */
+interface Walls {
+  addRing(id: string, ring: XZ[]): void;
+}
+
+/** Outlines already added, per collision world: it has no way to take one out again, so none is added twice. */
+const walled = new WeakMap<object, Set<string>>();
+
+const IDENTITY = new Matrix4();
+const NEEDED = ['position', 'normal', 'uv', 'color'];
+
+/** The one geometry of a model file: its meshes in the file's own frame, merged when there are several. */
+function geometryOf(root: Object3D): BufferGeometry {
+  root.updateMatrixWorld(true);
+  const parts: BufferGeometry[] = [];
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    const g = m.matrixWorld.equals(IDENTITY) ? m.geometry : m.geometry.clone().applyMatrix4(m.matrixWorld);
+    for (const name of Object.keys(g.attributes)) if (!NEEDED.includes(name)) g.deleteAttribute(name);
+    for (const name of NEEDED) if (!g.getAttribute(name)) throw new Error(`a mesh has no "${name}" attribute`);
+    if (g.getAttribute('color').itemSize !== 4) throw new Error('vertex colours have no alpha (the lamp mask)');
+    parts.push(g);
+    // the file's own material is not used
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
+  });
+  if (parts.length === 0) throw new Error('no mesh inside');
+  if (parts.length === 1) return parts[0]!;
+  const merged = mergeGeometries(parts, false);
+  if (!merged) throw new Error('its meshes have different vertex layouts');
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+/** The footprint furniture.json gives for a model, or null when it is missing or makes no sense. */
+function footprintOf(bbox: ModelInfo['bbox']): Footprint | null {
+  const min = bbox?.min;
+  const max = bbox?.max;
+  if (!min || !max) return null;
+  const box: Footprint = { minX: Number(min[0]), maxX: Number(max[0]), minZ: Number(min[2]), maxZ: Number(max[2]) };
+  return Number.isFinite(box.minX + box.maxX + box.minZ + box.maxZ) && box.maxX > box.minX && box.maxZ > box.minZ ? box : null;
+}
+
+function bytesOf(g: BufferGeometry): number {
+  let n = g.index ? g.index.array.byteLength : 0;
+  for (const a of Object.values(g.attributes)) n += (a.array as ArrayBufferView).byteLength;
+  return n;
+}
+
+/**
+ * One opaque material for all furniture. Metalness and roughness come from the texture coordinates, the
+ * glow from the colour's alpha. It must stay opaque: that is what makes three write an alpha of 1 whatever
+ * the vertex alpha says.
+ */
+function createMaterial(glow: IUniform<Vector3>): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ vertexColors: true });
+  material.name = 'nature:furniture';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['uFurnGlow'] = glow;
+    const put = (source: string, find: string, text: string): string => {
+      if (!source.includes(find)) {
+        console.error(`[nature] furniture material: "${find}" is not in this three.js shader; metal, roughness or lamp glow will be wrong`);
+        return source;
+      }
+      return source.replace(find, text);
+    };
+    let v = shader.vertexShader;
+    v = put(v, '#include <common>', '#include <common>\nvarying vec2 vFurn;');
+    v = put(v, '#include <color_vertex>', '#include <color_vertex>\n\tvFurn = uv;');
+    shader.vertexShader = v;
+    let f = shader.fragmentShader;
+    f = put(f, '#include <common>', '#include <common>\nvarying vec2 vFurn;\nuniform vec3 uFurnGlow;');
+    f = put(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( vFurn.y, 0.05, 1.0 );');
+    f = put(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vFurn.x, 0.0, 1.0 );');
+    f = put(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR_ALPHA\n\ttotalEmissiveRadiance += uFurnGlow * vColor.rgb * vColor.a;\n#endif');
+    shader.fragmentShader = f;
+  };
+  material.customProgramCacheKey = () => 'nature-furniture-1';
+  return material;
+}
+
+const countByKind = (): Record<FurnitureKind, number> => ({ bench: 0, picnic_table: 0, lamp_post: 0, bike_rack: 0, waste_bin: 0, bollard: 0 });
+
+const emptyStats = (far: number): FurnitureStats => ({
+  placed: 0,
+  placedByKind: countByKind(),
+  items: countByKind(),
+  extra: 0,
+  drawn: { lod0: 0, lod1: 0 },
+  drawnByKind: { bench: [0, 0], picnic_table: [0, 0], lamp_post: [0, 0], bike_rack: [0, 0], waste_bin: [0, 0], bollard: [0, 0] },
+  triangles: 0,
+  drawCalls: 0,
+  shadowCasters: 0,
+  shadowTriangles: 0,
+  geometryBytes: 0,
+  instanceBytes: 0,
+  downloadBytes: 0,
+  files: [],
+  skipped: {},
+  standIns: {},
+  moved: 0,
+  maxMove: 0,
+  hanging: 0,
+  hangingIds: [],
+  colliders: 0,
+  standsOn: 'nothing yet',
+  far,
+  lampLevel: 0,
+});
+
+export function createFurnitureSystem(options: FurnitureSystemOptions = {}): GameSystem {
+  /** Goes up on every init() and dispose(): work started for an earlier run drops its result. */
+  let run = 0;
+  let group: Group | null = null;
+  let material: MeshStandardMaterial | null = null;
+  let kinds: KindState[] = [];
+  let quality: QualityLevel = 'medium';
+  let stats = emptyStats(FAR_RANGE.medium);
+  let report: PlaceReport = emptyReport();
+  let filled = false;
+  let data: Pick<PlaceInput, 'points' | 'areas' | 'paths'> = { points: [], areas: [], paths: [] };
+  const glow: IUniform<Vector3> = { value: new Vector3() };
+  /** Where the eye was at the last update(); NaN makes the next one sort everything afresh. */
+  const eye = new Vector3(Number.NaN, 0, 0);
+  const at = new Vector3();
+  const loader = new GLTFLoader();
+  const hit: GroundHit = { y: 0, surf: 0, weight: 1, nx: 0, ny: 1, nz: 0 };
+  const stand: Stand = { y: 0, gap: 0 };
+
+  const writeStats = (): void => {
+    let triangles = 0;
+    let drawCalls = 0;
+    let shadowCasters = 0;
+    let shadowTriangles = 0;
+    let geometryBytes = 0;
+    let instanceBytes = 0;
+    stats.drawn.lod0 = 0;
+    stats.drawn.lod1 = 0;
+    for (const k of kinds) {
+      stats.items[k.kind] = k.items.length;
+      stats.drawnByKind[k.kind] = [k.drawn[0], k.drawn[1]];
+      stats.drawn.lod0 += k.drawn[0];
+      stats.drawn.lod1 += k.drawn[1];
+      for (const lod of [NEAR, FAR] as const) {
+        const b = k.buckets[lod];
+        if (!b) continue;
+        geometryBytes += b.bytes;
+        instanceBytes += (b.mesh.instanceMatrix.array as Float32Array).byteLength;
+        const n = k.drawn[lod];
+        if (n === 0) continue;
+        drawCalls++;
+        triangles += n * b.triangles;
+        if (b.mesh.castShadow) {
+          shadowCasters++;
+          shadowTriangles += n * b.triangles;
+        }
+      }
+    }
+    stats.triangles = triangles;
+    stats.drawCalls = drawCalls;
+    stats.shadowCasters = shadowCasters;
+    stats.shadowTriangles = shadowTriangles;
+    stats.geometryBytes = geometryBytes;
+    stats.instanceBytes = instanceBytes;
+    stats.downloadBytes = downloadBytes(DIR);
+    stats.files = kinds.flatMap((k) => k.files.filter((f, lod): f is string => f !== null && k.state[lod] === 'ready')).sort();
+  };
+
+  /** Put a kind's items into its two instanced meshes by their levels. */
+  const fill = (k: KindState): void => {
+    const near = k.buckets[NEAR];
+    const far = k.buckets[FAR];
+    const toNear = near ? (near.mesh.instanceMatrix.array as Float32Array) : null;
+    const toFar = far ? (far.mesh.instanceMatrix.array as Float32Array) : null;
+    const from = k.matrices;
+    let n0 = 0;
+    let n1 = 0;
+    for (let i = 0; i < k.items.length; i++) {
+      const level = k.levels[i]!;
+      if (level === HIDDEN) continue;
+      // the far model stands in for a near model that is still on its way
+      const to = level === NEAR && toNear ? toNear : toFar;
+      if (!to) continue;
+      const o = (to === toNear ? n0++ : n1++) * 16;
+      for (let j = 0; j < 16; j++) to[o + j] = from[i * 16 + j]!;
+    }
+    k.drawn = [n0, n1];
+    for (const [b, n] of [[near, n0], [far, n1]] as const) {
+      if (!b) continue;
+      b.mesh.count = n;
+      b.mesh.visible = n > 0;
+      if (n === 0) continue;
+      b.mesh.instanceMatrix.clearUpdateRanges();
+      b.mesh.instanceMatrix.addUpdateRange(0, n * 16);
+      b.mesh.instanceMatrix.needsUpdate = true;
+      b.mesh.computeBoundingSphere();
+    }
+    k.stale = false;
+  };
+
+  const makeBucket = (k: KindState, lod: 0 | 1, geometry: BufferGeometry): Bucket => {
+    const mesh = new InstancedMesh(geometry, material!, Math.max(1, k.items.length));
+    mesh.name = `furniture:${k.kind}:${LOD_KEYS[lod]}`;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.matrixAutoUpdate = false;
+    // Near models cast and receive. Far ones only receive, but a lamp post is tall enough for its shadow to be missed.
+    mesh.castShadow = lod === NEAR || (k.kind === 'lamp_post' && quality !== 'low');
+    mesh.receiveShadow = true;
+    group!.add(mesh);
+    return { mesh, geometry, triangles: (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3, bytes: bytesOf(geometry) };
+  };
+
+  /** Download one model of a kind and put it to use. Never rejects; the promise ends when the model is in the scene. */
+  const load = (ctx: GameContext, k: KindState, lod: 0 | 1): Promise<void> => {
+    if (k.state[lod] !== 'none') return Promise.resolve();
+    k.state[lod] = 'loading';
+    const mine = run;
+    const file = k.files[lod];
+    return track(
+      ctx,
+      (async () => {
+        try {
+          if (!file) throw new Error('furniture.json does not list it');
+          const gltf = await loader.parseAsync(await fetchBuffer(ctx, DIR + file), '');
+          const geometry = geometryOf(gltf.scene);
+          if (mine !== run || !group) {
+            geometry.dispose();
+            return;
+          }
+          k.buckets[lod] = makeBucket(k, lod, geometry);
+          k.state[lod] = 'ready';
+          fill(k);
+          writeStats();
+        } catch (e) {
+          if (mine !== run) return;
+          k.state[lod] = 'failed';
+          console.warn(`[nature] furniture: ${file ?? `${k.kind} ${LOD_KEYS[lod]}`} is not usable (${(e as Error).message})${lod === NEAR ? '; the far model is drawn instead' : ''}`);
+        }
+      })(),
+    );
+  };
+
+  /**
+   * Place everything from the map data, stand it on the ground as it is now and hand the items to the
+   * kinds. Run at the start, and again when the drawn ground arrives after this system.
+   */
+  const arrange = (ctx: GameContext): void => {
+    const ground = currentGround();
+    report = emptyReport();
+    const input: PlaceInput = { ...data };
+    if (ground) input.surfaceAt = (x, z) => (ground.sample(x, z, hit) ? hit.surf : null);
+    const placed = placeFurniture(input, report);
+    const heightAt = ground ? (x: number, z: number): number => ground.heightAt(x, z) : (x: number, z: number): number => ctx.groundAt(x, z);
+    const hanging: string[] = [];
+    const stoodOn = (it: FurnitureItem, box: Footprint): number => {
+      standOn(heightAt, it, box, stand);
+      if (stand.gap > 0) hanging.push(it.id);
+      return Math.round(stand.y * 1000) / 1000;
+    };
+    const boxOf = (kind: FurnitureKind): Footprint => kinds.find((k) => k.kind === kind)?.box ?? FOOTPRINTS[kind];
+
+    stats.placedByKind = countByKind();
+    for (const it of placed) {
+      it.y = stoodOn(it, boxOf(it.kind));
+      stats.placedByKind[it.kind]++;
+    }
+    furnitureItems.length = 0;
+    for (const it of placed) furnitureItems.push(it);
+    filled = true;
+
+    const clip = options.clip ?? null;
+    const shown = clip ? placed.filter((it) => Math.hypot(it.x - clip.x, it.z - clip.z) <= clip.radius) : placed;
+    // The caller's extra items are left as they are: copies are stood on the ground.
+    const extra = (options.extra ?? []).filter((e) => FURNITURE_KINDS.includes(e.kind) && Number.isFinite(e.x) && Number.isFinite(e.z)).map((e) => ({ ...e }));
+    for (const e of extra) e.y = stoodOn(e, boxOf(e.kind));
+
+    for (const k of kinds) {
+      k.items = [...shown, ...extra].filter((it) => it.kind === k.kind);
+      k.matrices = new Float32Array(k.items.length * 16);
+      k.items.forEach((it, i) => writeMatrix(k.matrices, i * 16, it.x, it.y, it.z, it.bearing));
+      k.levels = new Int8Array(k.items.length).fill(HIDDEN);
+      k.stale = true;
+      for (const lod of [NEAR, FAR] as const) {
+        const b = k.buckets[lod];
+        if (!b || b.mesh.instanceMatrix.count >= k.items.length) continue;
+        // more items than the mesh was made for: a new mesh on the same geometry
+        group?.remove(b.mesh);
+        b.mesh.dispose();
+        b.mesh = makeBucket(k, lod, b.geometry).mesh;
+      }
+    }
+    eye.x = Number.NaN; // the next update() sorts everything afresh
+
+    if (options.colliders !== false) {
+      const walls = (ctx as { world?: { collision?: Partial<Walls> } }).world?.collision;
+      if (walls && typeof walls.addRing === 'function') {
+        let done = walled.get(walls);
+        if (!done) walled.set(walls, (done = new Set()));
+        for (const it of shown) {
+          if (done.has(it.id)) continue;
+          done.add(it.id);
+          walls.addRing(`furniture:${it.id}`, footprintRing(it, boxOf(it.kind)));
+          stats.colliders++;
+        }
+      }
+    }
+
+    // The Light track's lamp list gets the heights the posts now stand at.
+    groundLampLights(ctx);
+
+    stats.placed = placed.length;
+    stats.extra = extra.length;
+    stats.skipped = report.skipped;
+    stats.standIns = report.standIns;
+    stats.moved = report.moved;
+    stats.maxMove = report.maxMove;
+    stats.hanging = hanging.length;
+    stats.hangingIds = hanging.slice(0, 12);
+    stats.standsOn = ground ? 'drawn ground' : 'groundAt';
+    writeStats();
+  };
+
+  return {
+    id: 'nature-furniture',
+
+    async init(ctx) {
+      const mine = ++run;
+      quality = ctx.quality;
+      stats = emptyStats(FAR_RANGE[quality]);
+      group = new Group();
+      group.name = 'nature:furniture';
+      group.userData = stats;
+      group.matrixAutoUpdate = false;
+      ctx.scene.add(group);
+      material = createMaterial(glow);
+
+      const [index, points, areas, paths] = await track(
+        ctx,
+        Promise.all([
+          hasFile(ctx, INDEX)
+            ? fetchJson<{ models?: Record<string, ModelInfo | undefined> }>(ctx, INDEX).catch((e: Error) => {
+                console.warn(`[nature] furniture: ${INDEX} is not usable (${e.message}); nothing is drawn`);
+                return null;
+              })
+            : Promise.resolve(null),
+          fetchList<PointFeature>(ctx, 'data/points.json', 'nature'),
+          fetchList<AreaFeature>(ctx, 'data/areas.json', 'nature'),
+          fetchList<PathFeature>(ctx, 'data/paths.json', 'nature'),
+        ]),
+      );
+      if (mine !== run) return;
+      data = { points, areas, paths };
+
+      const far = FAR_RANGE[quality];
+      kinds = FURNITURE_KINDS.map((kind): KindState => {
+        const info = index?.models?.[kind];
+        return {
+          kind,
+          bands: lodBands(Math.min(NEAR_RANGE[kind], far), far),
+          box: footprintOf(info?.bbox) ?? FOOTPRINTS[kind],
+          files: [info?.files?.lod0 ?? null, info?.files?.lod1 ?? null],
+          items: [],
+          matrices: new Float32Array(0),
+          levels: new Int8Array(0),
+          buckets: [null, null],
+          state: ['none', 'none'],
+          drawn: [0, 0],
+          stale: false,
+        };
+      });
+
+      arrange(ctx);
+      // The far models of the kinds that have something to show; near models wait until something is close.
+      // Not awaited: the game goes on, and screenshots wait for them through track().
+      for (const k of kinds) if (k.items.length > 0) void load(ctx, k, FAR);
+
+      // No drawn ground yet (the ground system starts later, or does not run): stand everything again when it comes.
+      if (!currentGround()) {
+        void whenGround().then(() => {
+          if (mine !== run) return;
+          arrange(ctx);
+          for (const k of kinds) if (k.items.length > 0) void load(ctx, k, FAR);
+        });
+      }
+    },
+
+    update(_dt, ctx) {
+      if (!group) return;
+      // Lamp globes: a plain function of how dark it is, so a picture at an hour looks the same however the hour was reached.
+      const t = Math.min(1, Math.max(0, (ctx.time.night - LAMPS_ON[0]) / (LAMPS_ON[1] - LAMPS_ON[0])));
+      const level = t * t * (3 - 2 * t);
+      glow.value.set(GLOW[0] * level, GLOW[1] * level, GLOW[2] * level);
+      stats.lampLevel = Math.round(level * 1000) / 1000;
+      if (!group.visible) return;
+
+      const p = ctx.camera.getWorldPosition(at);
+      const jumped = !(eye.distanceToSquared(p) < JUMP * JUMP);
+      eye.copy(p);
+      let changed = false;
+      for (const k of kinds) {
+        let differs = k.stale;
+        let close = false;
+        const levels = k.levels;
+        for (let i = 0; i < k.items.length; i++) {
+          const it = k.items[i]!;
+          const dx = it.x - p.x;
+          const dy = it.y - p.y;
+          const dz = it.z - p.z;
+          const next = nextLevel(jumped ? HIDDEN : levels[i]!, dx * dx + dy * dy + dz * dz, k.bands);
+          if (next !== levels[i]) {
+            levels[i] = next;
+            differs = true;
+          }
+          if (next === NEAR) close = true;
+        }
+        if (close && k.state[NEAR] === 'none') void load(ctx, k, NEAR);
+        if (differs) {
+          fill(k);
+          changed = true;
+        }
+      }
+      if (changed) writeStats();
+    },
+
+    dispose() {
+      run++;
+      for (const k of kinds) {
+        for (const b of k.buckets) {
+          if (!b) continue;
+          b.mesh.removeFromParent();
+          b.mesh.dispose();
+          b.geometry.dispose();
+        }
+        k.buckets = [null, null];
+      }
+      kinds = [];
+      group?.removeFromParent();
+      group = null;
+      material?.dispose();
+      material = null;
+      data = { points: [], areas: [], paths: [] };
+      if (filled) furnitureItems.length = 0;
+      filled = false;
+    },
+  };
+}

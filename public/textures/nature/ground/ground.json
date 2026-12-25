@@ -1,0 +1,159 @@
+{
+ "note": "Written by labs/nature/tools/build-textures.mjs. Do not edit.",
+ "sizes": [
+  "1k",
+  "512"
+ ],
+ "layers": [
+  {
+   "name": "grass",
+   "tile": 1.4,
+   "source": "ambientcg:Grass001",
+   "author": "Lennart Demes (ambientCG)",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.0472,
+    0.0849,
+    0.0183
+   ],
+   "meanRoughness": 0.544,
+   "files": {
+    "512": {
+     "albedo": "grass_albedo_512.webp",
+     "nrm": "grass_nrm_512.webp",
+     "bytes": 203040
+    },
+    "1k": {
+     "albedo": "grass_albedo_1k.webp",
+     "nrm": "grass_nrm_1k.webp",
+     "bytes": 907692
+    }
+   }
+  },
+  {
+   "name": "concrete",
+   "tile": 2,
+   "source": "polyhaven:brushed_concrete_03",
+   "author": "Amal Kumar",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.1304,
+    0.0985,
+    0.0657
+   ],
+   "meanRoughness": 0.858,
+   "files": {
+    "512": {
+     "albedo": "concrete_albedo_512.webp",
+     "nrm": "concrete_nrm_512.webp",
+     "bytes": 158592
+    },
+    "1k": {
+     "albedo": "concrete_albedo_1k.webp",
+     "nrm": "concrete_nrm_1k.webp",
+     "bytes": 740422
+    }
+   }
+  },
+  {
+   "name": "pavers",
+   "tile": 1.98,
+   "source": "polyhaven:herringbone_brick_03",
+   "author": "Charlotte Baglioni",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.1804,
+    0.0927,
+    0.0611
+   ],
+   "meanRoughness": 0.928,
+   "files": {
+    "512": {
+     "albedo": "pavers_albedo_512.webp",
+     "nrm": "pavers_nrm_512.webp",
+     "bytes": 88386
+    },
+    "1k": {
+     "albedo": "pavers_albedo_1k.webp",
+     "nrm": "pavers_nrm_1k.webp",
+     "bytes": 644030
+    }
+   }
+  },
+  {
+   "name": "asphalt",
+   "tile": 4.04,
+   "source": "polyhaven:asphalt_04",
+   "author": "Jenelle van Heerden, Sergej Majboroda",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.2281,
+    0.2131,
+    0.2017
+   ],
+   "meanRoughness": 0.931,
+   "files": {
+    "512": {
+     "albedo": "asphalt_albedo_512.webp",
+     "nrm": "asphalt_nrm_512.webp",
+     "bytes": 114398
+    },
+    "1k": {
+     "albedo": "asphalt_albedo_1k.webp",
+     "nrm": "asphalt_nrm_1k.webp",
+     "bytes": 665588
+    }
+   }
+  },
+  {
+   "name": "mulch",
+   "tile": 2,
+   "source": "polyhaven:wood_chips",
+   "author": "eye-candy.xyz",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.0778,
+    0.0383,
+    0.0105
+   ],
+   "meanRoughness": 0.878,
+   "files": {
+    "512": {
+     "albedo": "mulch_albedo_512.webp",
+     "nrm": "mulch_nrm_512.webp",
+     "bytes": 253444
+    },
+    "1k": {
+     "albedo": "mulch_albedo_1k.webp",
+     "nrm": "mulch_nrm_1k.webp",
+     "bytes": 1006354
+    }
+   }
+  },
+  {
+   "name": "soil",
+   "tile": 2,
+   "source": "polyhaven:dirt",
+   "author": "Charlotte Baglioni",
+   "license": "CC0-1.0",
+   "meanLinear": [
+    0.1101,
+    0.0751,
+    0.0432
+   ],
+   "meanRoughness": 0.944,
+   "files": {
+    "512": {
+     "albedo": "soil_albedo_512.webp",
+     "nrm": "soil_nrm_512.webp",
+     "bytes": 137522
+    },
+    "1k": {
+     "albedo": "soil_albedo_1k.webp",
+     "nrm": "soil_nrm_1k.webp",
+     "bytes": 629056
+    }
+   }
+  }
+ ]
+}

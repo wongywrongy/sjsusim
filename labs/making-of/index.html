@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Making of: the layers of a picture</title>
+    <link rel="icon" href="data:," />
+    <script>
+      window.__ready = false;
+    </script>
+    <style>
+      #layers { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 8px 6px; border-radius: 12px; background: rgba(8, 12, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); z-index: 6; font-size: 13px; color: #dfe5ec; }
+      #layers p { margin: 0 0 6px; padding: 0 6px; text-align: center; opacity: 0.85; min-height: 1.4em; }
+      #layers div { display: flex; gap: 4px; align-items: center; }
+      #layers button, #layers select { font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+      #layers select { background: rgba(255, 255, 255, 0.08); margin-right: 6px; }
+      #layers option { color: #111; }
+      #layers button:hover { background: rgba(255, 255, 255, 0.1); }
+      #layers button[aria-pressed="true"] { background: #7fd6e8; color: #06222a; }
+    </style>
+  </head>
+  <body>
+    <!--app-shell-->
+    <div id="layers" hidden><p></p><div></div></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -58,8 +58,7 @@ export function setMode(s: PlayerState, id: string, world: PlayerWorld): void {
 
 /** Put a walking player on the nearest free ground to (x, z). Returns false if the whole neighbourhood is solid. */
 export function placeOnGround(s: PlayerState, x: number, z: number, world: PlayerWorld): boolean {
-  const b = world.bounds;
-  const spot = world.collision.nearestFree(clamp(x, b.minX, b.maxX), clamp(z, b.minZ, b.maxZ), PLAYER.radius);
+  const spot = standingSpot(world, x, z);
   if (!spot) return false;
   s.x = spot.x;
   s.z = spot.z;
@@ -69,15 +68,57 @@ export function placeOnGround(s: PlayerState, x: number, z: number, world: Playe
   return true;
 }
 
+const outside = (world: PlayerWorld, x: number, z: number) => x < world.bounds.minX || x > world.bounds.maxX || z < world.bounds.minZ || z > world.bounds.maxZ;
+
+/** The nearest spot to (x, z) where a player can stand: inside the world and clear of every wall. Null if there is none. */
+function standingSpot(world: PlayerWorld, x: number, z: number): { x: number; z: number } | null {
+  const b = world.bounds;
+  const cx = clamp(x, b.minX, b.maxX);
+  const cz = clamp(z, b.minZ, b.maxZ);
+  // Look as far as the world is wide, whatever its size.
+  const reach = Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ);
+  const spot = world.collision.nearestFree(cx, cz, PLAYER.radius, reach);
+  // Next to a building on the edge, the nearest free spot can lie outside the world. Then only spots inside count.
+  return spot && outside(world, spot.x, spot.z) ? (nearestFreeInside(world, cx, cz, reach) ?? spot) : spot;
+}
+
+/**
+ * The same search as CollisionWorld.nearestFree, in rings around a point inside the world, skipping every spot outside
+ * it. The way back from a spot inside to that point stays inside, so walking back along it needs no second look.
+ */
+function nearestFreeInside(world: PlayerWorld, x: number, z: number, reach: number): { x: number; z: number } | null {
+  const b = world.bounds;
+  const free = (px: number, pz: number) => world.collision.isFree(px, pz, PLAYER.radius);
+  for (let r = 0.25; r <= reach; r = r * 1.25 + 0.1) {
+    const n = Math.max(12, Math.min(96, Math.ceil((2 * Math.PI * r) / 0.75)));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const px = x + Math.sin(a) * r;
+      const pz = z - Math.cos(a) * r;
+      if (px < b.minX || px > b.maxX || pz < b.minZ || pz > b.maxZ || !free(px, pz)) continue;
+      // Walk back toward the wanted point as far as it stays free.
+      let lo = 0;
+      let hi = 1;
+      for (let k = 0; k < 12; k++) {
+        const mid = (lo + hi) / 2;
+        if (free(x + (px - x) * mid, z + (pz - z) * mid)) hi = mid;
+        else lo = mid;
+      }
+      return { x: x + (px - x) * hi, z: z + (pz - z) * hi };
+    }
+  }
+  return null;
+}
+
 // ---------- walk ----------
 
 export const walk: MovementMode = {
   id: 'walk',
 
   enter(s, world) {
-    // Coming out of free flight: never start walking from inside a wall, and never from under the ground.
-    if (!world.collision.isFree(s.x, s.z, PLAYER.radius)) {
-      const spot = world.collision.nearestFree(s.x, s.z, PLAYER.radius);
+    // Coming out of free flight: never start walking from inside a wall, from outside the world or from under the ground.
+    if (outside(world, s.x, s.z) || !world.collision.isFree(s.x, s.z, PLAYER.radius)) {
+      const spot = standingSpot(world, s.x, s.z);
       if (spot) {
         s.x = spot.x;
         s.z = spot.z;

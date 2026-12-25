@@ -104,7 +104,7 @@ export function createModelSystem(): GameSystem {
       item.fallback = true;
       stats.failed++;
       const b = new MeshBuilder();
-      if (item.p.entry) addEntry(b, item.p.entry);
+      if (item.p.entry) addEntry(b, item.p.entry, app?.groundAt);
       else if (item.p.outline) extrudePolygon(b, { outer: item.p.outline }, item.p.y - 0.5, item.p.y + 0.8, [0.35, 0.34, 0.32], [0.4, 0.39, 0.37]);
       if (b.triangleCount > 0) {
         fallbackMaterial ??= placeholderMaterial();

@@ -1,0 +1,65 @@
+{
+  "style": "academic_historic",
+  "wallColor": "#cbbea5",
+  "trimColor": "#9c5c48",
+  "roofColor": "#b9644a",
+  "storeys": 2,
+  "storeyHeight": 4.2,
+  "windows": {
+    "type": "punched",
+    "bay": 2.35,
+    "width": 1.3,
+    "height": 2.3,
+    "sill": 0.7,
+    "frameColor": "#d3caa2",
+    "glassTint": "#3a4144"
+  },
+  "sides": [
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 2.35, "width": 1.3, "height": 2.3, "sill": 0.7, "frameColor": "#d3caa2", "glassTint": "#3a4144" },
+      "note": "Lawn side, left to right: a 9 m two-storey end with an arched door at the corner and 4 windows per floor; an 8 m stage block about 12 m high with a coped gable and ivy; 24 m of assembly hall with windows about 2.7 m wide and 5 m high and the round brick arch; an open gap; then the 31 m two-storey east block. Its middle is set back 3 m between two hipped ends, with 5 windows per floor over plain framed panels, a terrace with a low wall and 4 steps. The right-hand end has one narrow window per floor and the letters DWIGHT BENTEL HALL. The 2024 map marks the accessible entrance at along 0.45, the brick arch."
+    },
+    {
+      "bearingDeg": 239,
+      "blank": true,
+      "note": "West end, 15 m: no windows. Rough stucco between sloping corner buttresses, a brick base with a diamond pattern about 1.2 m high and a patterned brick frieze under the eaves. The 21 m wall facing the inner gap was not seen."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 1.95, "width": 1.0, "height": 2.4, "sill": 1.2, "frameColor": "#d9c9a4", "glassTint": "#3a4144" },
+      "note": "Main front, along the walk and lawn towards Paseo de San Antonio. The left (campus-east) 31 m is a formal front with a round arch, 2.6 m wide, in its middle: chevron brickwork with green tile diamonds around it, 5 wide steps, a ramp from the right, a row of narrow windows above. On each side of the arch a plain panel with a narrow slot and a small brick-and-tile picture field, then 4 windows per floor, 1.8 m apart: arched tops upstairs, framed stucco panels between the floors (right half seen, left half assumed the same). The next 40 m are plainer: upstairs groups of 4 to 6 tall windows with dark red-brown posts, downstairs groups of 2 to 4 narrow ones, a grey door up a few steps at the left end and a tall red brick portal with a small arched door in the middle; ivy further right."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.197, "width": 2.6, "kind": "double" },
+    { "bearingDeg": 329, "along": 0.415, "width": 0.9, "kind": "single" },
+    { "bearingDeg": 329, "along": 0.58, "width": 1.6, "kind": "single" },
+    { "bearingDeg": 149, "along": 0.47, "width": 2.4, "kind": "double" },
+    { "bearingDeg": 149, "along": 0.02, "width": 1.5, "kind": "double" },
+    { "bearingDeg": 149, "along": 0.73, "width": 1.0, "kind": "single" },
+    { "bearingDeg": 149, "along": 0.875, "width": 1.0, "kind": "single" }
+  ],
+  "features": [
+    "low hipped roofs of red clay tile with wide dark eaves",
+    "rough grey-tan roughcast stucco, partly covered in ivy",
+    "brick base about 1.2 m high with a row of cream, red and green diamonds",
+    "on the lawn side a round arch in fanned red brick, 5 m across, on brick posts with white curved capitals",
+    "on the north front a second round arch in a field of chevron brickwork with green tile diamonds, up 5 wide steps",
+    "green gutters and downpipes under the dark eaves",
+    "thin red brick lines frame the wall panels",
+    "tall cream wood windows with a row of small panes on top",
+    "stage block with a coped stucco gable rising about 3 m above the eaves"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/Category:Dwight_Bentel_Hall_(San_Jos%C3%A9_State_University) (DSC03881 south-west corner, DSC03884 brick arch, DSC03885 wall detail, DSC03940 and Dwight_Bentel_Hall.JPG east block)",
+    "https://events.sjsu.edu/dbh (campus calendar photo along the 329 side)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (built 1911, extended 1920)",
+    "lidar CA_SantaClaraCounty_2020_A20 (eaves about 8.5 m, ridges 11 to 12 m)"
+  ]
+}

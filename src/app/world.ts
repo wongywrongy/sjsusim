@@ -7,8 +7,24 @@ import { CollisionWorld, collisionFromBuildings } from '../player/collision';
 import type { PlayerWorld } from '../player/sim';
 import { Heightfield } from './heightfield';
 
+/** Where a new player stands and which way they look. */
+export interface Spawn {
+  x: number;
+  z: number;
+  yawDeg: number;
+  pitchDeg: number;
+}
+
+/**
+ * A manifest as this code reads it: with the start point the data may name. `spawn` is not in shared/types.ts yet,
+ * so it is read here as an optional extra: "spawn": { "x": -22, "z": 56, "yawDeg": 20, "pitchDeg": 2 }.
+ */
+export type WorldManifest = Manifest & { spawn?: Spawn };
+
 export interface World extends PlayerWorld {
   manifest: Manifest;
+  /** From the manifest if it names one; else the campus default if that lies in this world; else its middle. */
+  spawn: Spawn;
   /** Hero props (statue, fountains) from props.json. Their collision outlines are in `collision` as "prop:<id>". */
   props: HeroProp[];
   heightfield: Heightfield;
@@ -17,9 +33,14 @@ export interface World extends PlayerWorld {
   hasData: boolean;
 }
 
-/** Tower Lawn, south-west of Tower Hall, looking toward the tower. */
+/**
+ * The campus start until the manifest names one: Tower Lawn, south-west of Tower Hall, looking toward the tower.
+ * Read `world.spawn`, not this: other data can start elsewhere.
+ */
 export const DEFAULT_SPAWN = { x: -22, z: 56, yawDeg: 20, pitchDeg: 2 } as const;
 export const DEFAULT_HOURS = 13.5;
+/** Ground kept around the outermost building when the data has no terrain to give the world its size. */
+const FLAT_MARGIN = 100;
 
 export function emptyManifest(): Manifest {
   return { version: 1, y0: 0, buildings: [] };
@@ -32,8 +53,8 @@ const isRing = (r: unknown): boolean => Array.isArray(r) && r.length >= 3 && r.e
  * Check a parsed manifest.json and drop entries the game can't use, with a reason each. Throws only if the file as a
  * whole is not a manifest. Geodata validates strictly on its side; this keeps a bad entry from taking the game down.
  */
-export function checkManifest(json: unknown): { manifest: Manifest; dropped: string[] } {
-  const m = json as Partial<Manifest> | null;
+export function checkManifest(json: unknown): { manifest: WorldManifest; dropped: string[] } {
+  const m = json as Partial<WorldManifest> | null;
   if (!m || typeof m !== 'object' || !Array.isArray(m.buildings)) throw new Error('manifest.json: expected { version, y0, buildings: [...] }');
   if (m.version !== 1) throw new Error(`manifest.json: version ${String(m.version)} is not supported (expected 1)`);
   const dropped: string[] = [];
@@ -57,22 +78,54 @@ export function checkManifest(json: unknown): { manifest: Manifest; dropped: str
     seen.add(e.id!);
     buildings.push(e as BuildingEntry);
   }
-  return { manifest: { version: 1, y0: isNum(m.y0) ? m.y0 : 0, buildings }, dropped };
+  const manifest: WorldManifest = { version: 1, y0: isNum(m.y0) ? m.y0 : 0, buildings };
+  if (m.spawn !== undefined) {
+    const s = m.spawn as Partial<Spawn> | null;
+    if (s && isNum(s.x) && isNum(s.z)) manifest.spawn = { x: s.x, z: s.z, yawDeg: isNum(s.yawDeg) ? s.yawDeg : 0, pitchDeg: isNum(s.pitchDeg) ? s.pitchDeg : 0 };
+    else dropped.push('spawn: expected { x, z, yawDeg?, pitchDeg? }');
+  }
+  return { manifest, dropped };
 }
 
+/** Flat ground under everything the data places, for data without terrain. Null when it places nothing. */
+function flatUnder(buildings: BuildingEntry[], props: HeroProp[]): Heightfield | null {
+  const box = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
+  const grow = (x: number, z: number) => {
+    if (x < box.minX) box.minX = x;
+    if (x > box.maxX) box.maxX = x;
+    if (z < box.minZ) box.minZ = z;
+    if (z > box.maxZ) box.maxZ = z;
+  };
+  for (const b of buildings) for (const poly of b.footprint) for (const [x, z] of poly.outer) grow(x, z);
+  for (const p of props) {
+    grow(p.x, p.z);
+    for (const [x, z] of p.collision ?? []) grow(x, z);
+  }
+  if (box.minX > box.maxX) return null;
+  return Heightfield.flatOver({ minX: box.minX - FLAT_MARGIN, minZ: box.minZ - FLAT_MARGIN, maxX: box.maxX + FLAT_MARGIN, maxZ: box.maxZ + FLAT_MARGIN });
+}
+
+/**
+ * The size of the world is the size of its terrain. Without terrain it is whatever the buildings and props cover,
+ * and with no data at all the flat square around the origin. Nothing here knows how big the campus is.
+ */
 export function buildWorld(manifest: Manifest | null, heightfield: Heightfield | null, props: HeroProp[] = []): World {
-  const hf = heightfield ?? Heightfield.flat();
-  const mf = manifest ?? emptyManifest();
+  const mf: WorldManifest = manifest ?? emptyManifest();
+  const hf = heightfield ?? flatUnder(mf.buildings, props) ?? Heightfield.flat();
   const margin = Math.min(2, hf.meta.cell);
   const collision = collisionFromBuildings(mf.buildings);
   for (const p of props) if (p.collision) collision.addRing(`prop:${p.id}`, p.collision);
+  const bounds = { minX: hf.meta.minX + margin, minZ: hf.meta.minZ + margin, maxX: hf.maxX - margin, maxZ: hf.maxZ - margin };
+  const inside = (p: { x: number; z: number }) => p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
+  const spawn: Spawn = mf.spawn ?? (inside(DEFAULT_SPAWN) ? { ...DEFAULT_SPAWN } : { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2, yawDeg: 0, pitchDeg: 0 });
   return {
     manifest: mf,
+    spawn,
     props,
     heightfield: hf,
     collision,
     groundAt: hf.heightAt,
-    bounds: { minX: hf.meta.minX + margin, minZ: hf.meta.minZ + margin, maxX: hf.maxX - margin, maxZ: hf.maxZ - margin },
+    bounds,
     hasData: manifest !== null || heightfield !== null,
   };
 }

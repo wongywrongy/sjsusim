@@ -1,0 +1,12 @@
+{
+  "style": "industrial service enclosure",
+  "windows": { "type": "none" },
+  "features": [
+    "small service structure, 8 x 3 m, in the fenced yard behind University Technology Services",
+    "no photo found: only its outline and a height of about 4 m are known"
+  ],
+  "confidence": "guess",
+  "sources": [
+    "lidar CA_SantaClaraCounty_2020_A20 (3.5 to 4.3 m where no tree covers it)"
+  ]
+}

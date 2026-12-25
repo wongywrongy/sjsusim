@@ -6,7 +6,13 @@ Strict: unknown keys, wrong types, wrong ring winding, closed rings, NaN,
 duplicate ids, a terrain.bin of the wrong size... are all errors.
 Independent of build.py on purpose: it re-derives winding with its own code
 and re-reads the raw building list to make sure nothing was dropped.
+The FacadeSpec, HeroProp and model shapes come from specs.py, the same mirror
+build.py uses to refuse bad input files.
 Pure standard library.
+
+Warnings (not errors): material, style and species keys that pipeline/README.md
+does not list, rings that cross themselves, keys in props.json that HeroProp
+does not have (that file is a copy of the lead's data/overrides/props.json).
 """
 import json
 import math
@@ -16,8 +22,26 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rules  # noqa: E402
+import specs  # noqa: E402
+
 PUBLIC = ROOT / "public" / "data"
 RAW = ROOT / "data" / "raw"
+OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
+
+
+def skipped_ids():
+    """Buildings the lead takes out of the manifest: {"<id>": {"skip": true}} in data/overrides/buildings.json."""
+    if not OVERRIDES.exists():
+        return set()
+    try:
+        data = json.loads(OVERRIDES.read_text(encoding="utf-8-sig"))
+    except ValueError:
+        return set()
+    if not isinstance(data, dict):
+        return set()
+    return {k for k, v in data.items() if not k.startswith("_") and isinstance(v, dict) and v.get("skip") is True}
 
 TIERS = {"landmark", "campus", "backdrop"}
 HEIGHT_SOURCES = {"lidar", "osm:height", "osm:levels", "building:part", "default", "override"}
@@ -27,8 +51,8 @@ LANDMARKS = {"w25774628", "w25774796", "w25774831", "w25774723", "w25774741", "w
              "w594034896", "w411542659"}
 
 ENTRY_KEYS = {"id", "name", "kind", "tier", "campus", "anchor", "footprint", "baseY", "height", "heightSource",
-              "levels", "roof", "parts", "material", "collision", "model", "interior", "sources", "qa"}
-ENTRY_REQUIRED = ENTRY_KEYS - {"parts", "model", "interior", "qa"}
+              "levels", "roof", "parts", "material", "collision", "model", "facade", "interior", "sources", "qa"}
+ENTRY_REQUIRED = ENTRY_KEYS - {"parts", "model", "facade", "interior", "qa"}
 
 
 class Report:
@@ -197,10 +221,16 @@ def check_entry(rep, e):
                     rep.err(pw, "need height > minHeight >= 0")
                 if "roof" in p and p["roof"] not in ROOF_SHAPES:
                     rep.err(pw, "bad roof %r" % (p["roof"],))
+                elif is_num(p["height"]) and p["height"] > 200:
+                    rep.warn(pw, "part top %s m is very tall" % p["height"])
     m = e["material"]
     if check_keys(rep, w + ".material", m, {"wall", "roof", "style"}, {"wall", "roof"}):
         if not all(is_str(v) and v for v in m.values()):
             rep.err(w, "material values must be non-empty strings")
+        else:
+            for key, known in (("wall", rules.WALL_KEYS), ("roof", rules.ROOF_KEYS), ("style", rules.STYLE_KEYS)):
+                if key in m and m[key] not in known:
+                    rep.warn(w, "material %s key %r is not in the documented list" % (key, m[key]))
     c = e["collision"]
     if not isinstance(c, dict) or c.get("type") not in ("footprint", "polygons", "none"):
         rep.err(w, "bad collision")
@@ -213,16 +243,17 @@ def check_entry(rep, e):
     elif set(c) != {"type"}:
         rep.err(w, "collision has unknown keys")
     if "model" in e:
-        mo = e["model"]
-        if check_keys(rep, w + ".model", mo, {"path", "rotationYDeg", "scale", "shapeFinal", "baked"}, {"path"}):
-            if not is_str(mo["path"]):
-                rep.err(w, "model.path must be a string")
-            for k in ("rotationYDeg", "scale"):
-                if k in mo and not is_num(mo[k]):
-                    rep.err(w, "model.%s must be a number" % k)
-            for k in ("shapeFinal", "baked"):
-                if k in mo and not isinstance(mo[k], bool):
-                    rep.err(w, "model.%s must be boolean" % k)
+        errs, extra = specs.model_problems(e["model"])
+        for msg in errs:
+            rep.err(w, msg)
+        if extra:
+            rep.err(w + ".model", "unknown keys %s" % extra)
+    if "facade" in e:
+        errs, extra = specs.facade_problems(e["facade"])
+        for msg in errs:
+            rep.err(w + ".facade", msg)
+        if extra:
+            rep.err(w + ".facade", "unknown keys %s" % extra)
     if "interior" in e:
         it = e["interior"]
         if check_keys(rep, w + ".interior", it, {"tier", "status", "path"}, {"tier", "status"}):
@@ -282,18 +313,32 @@ def validate():
                     check_entry(rep, e)
                 ids = unique_ids(rep, "manifest", man["buildings"])
                 raw = json.loads((RAW / "buildings.json").read_text(encoding="utf-8"))["elements"]
-                want = {("w" if e["type"] == "way" else "r") + str(e["id"]) for e in raw}
+                in_raw = {("w" if e["type"] == "way" else "r") + str(e["id"]) for e in raw}
+                skipped = skipped_ids() & in_raw
+                want = in_raw - skipped
                 if want - ids:
                     rep.err("manifest", "%d raw buildings are missing: %s" % (len(want - ids), sorted(want - ids)[:10]))
-                if ids - want:
-                    rep.err("manifest", "ids not in the raw data: %s" % sorted(ids - want)[:10])
+                if ids - in_raw:
+                    rep.err("manifest", "ids not in the raw data: %s" % sorted(ids - in_raw)[:10])
+                if ids & skipped:
+                    rep.err("manifest", "entries an override marks \"skip\" are still there: %s" % sorted(ids & skipped)[:10])
                 by_id = {e.get("id"): e for e in man["buildings"] if isinstance(e, dict)}
                 for lid in sorted(LANDMARKS):
+                    if lid in skipped:
+                        continue
                     if lid not in by_id:
                         rep.err("manifest", "landmark %s missing" % lid)
                     elif by_id[lid].get("tier") != "landmark":
                         rep.err("manifest", "%s should be tier landmark" % lid)
+                for e in man["buildings"]:
+                    for s in (e.get("sources") or []) if isinstance(e, dict) else []:
+                        if isinstance(s, str) and s.startswith(("inside:", "duplicate-of:")):
+                            lost = [i for i in s.split(":", 1)[1].split("+") if i not in ids]
+                            if lost:
+                                rep.warn("manifest[%s]" % e.get("id"), "marker %r points at %s, which has no entry" % (s, ", ".join(lost)))
                 info["buildings"] = len(man["buildings"])
+                if skipped:
+                    info["skippedByOverride"] = len(skipped)
 
     # ---- terrain ----
     tm = load(rep, "terrain.json")
@@ -380,6 +425,26 @@ def validate():
                 rep.err("areas.json", "expected exactly one campus outline, found %d" % n_campus)
             info["areas"] = len(areas)
 
+    # ---- props (a copy of the lead's data/overrides/props.json, sorted by id) ----
+    prop_ids = set()
+    props = load(rep, "props.json")
+    if props is not None:
+        if not isinstance(props, list):
+            rep.err("props.json", "must be an array")
+        else:
+            for i, q in enumerate(props):
+                w = "props[%s]" % (q.get("id") if isinstance(q, dict) and is_str(q.get("id")) else i)
+                errs, extra = specs.prop_problems(q)
+                for msg in errs:
+                    rep.err(w, msg)
+                if extra:
+                    rep.warn(w, "keys that HeroProp does not have: %s" % extra)
+            ids_in_order = [q.get("id") for q in props if isinstance(q, dict) and is_str(q.get("id"))]
+            if ids_in_order != sorted(ids_in_order):
+                rep.err("props.json", "must be sorted by id")
+            prop_ids = unique_ids(rep, "props.json", props)
+            info["props"] = len(props)
+
     # ---- points ----
     pts = load(rep, "points.json")
     if pts is not None:
@@ -398,9 +463,13 @@ def validate():
                 if not all(is_num(f[k]) for k in ("x", "y", "z")):
                     rep.err(w, "x, y, z must be numbers")
                 check_tags(rep, w, f["tags"])
-            if "victory_salute" not in ids:
+            # the statue is a point until the lead adds a hand-made prop with the same id; never both, never neither
+            if "victory_salute" in prop_ids:
+                if "victory_salute" in ids:
+                    rep.err("points.json", "victory_salute is in props.json, so it must not also be a point")
+            elif "victory_salute" not in ids:
                 rep.err("points.json", "the Olympic Black Power Statue (id victory_salute) is missing")
-            elif next(f for f in pts if f.get("id") == "victory_salute").get("kind") != "statue":
+            elif next(f for f in pts if isinstance(f, dict) and f.get("id") == "victory_salute").get("kind") != "statue":
                 rep.err("points.json", "victory_salute must have kind 'statue'")
             info["points"] = len(pts)
 
@@ -421,6 +490,8 @@ def validate():
                     rep.err(w, "implausible size: height %s, crownRadius %s" % (t["height"], t["crownRadius"]))
                 if "species" in t and not (is_str(t["species"]) and t["species"]):
                     rep.err(w, "species must be a non-empty string")
+                elif "species" in t and t["species"] not in rules.TREE_KEYS:
+                    rep.warn(w, "species key %r is not in the documented list" % (t["species"],))
                 if t["source"] not in TREE_SOURCES:
                     rep.err(w, "bad source %r" % (t["source"],))
             info["trees"] = len(trees)

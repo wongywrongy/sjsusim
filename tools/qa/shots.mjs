@@ -6,14 +6,14 @@
 //   --out DIR          Where relative "file" paths go. Default .tmp/qa/shots/<list name>
 //   --base URL         Site the pictures are taken from. Default http://127.0.0.1:5170 (the shared dev server)
 //   --only a,b         Only shots whose name or file contains one of these
-//   --times 13,22      Views only: take each view at these hours instead of the ones in the list
+//   --times 13,night   Views only: take each view at these hours, or the times of day the list names (day, golden, night)
 //   --size 1920x1080   Default size for shots that don't set their own
 //   --wait MS          Extra settle time for every shot
 //   --quality LEVEL    Views only: low | medium | high
 //   --sheet [FILE]     Also write a labeled contact sheet (default <out>/_sheet.jpg)
 //   --json FILE        Write what happened per shot: errors, camera position, draw calls, timing
 //   --allow-errors     Report console errors but don't fail
-//   --strict-views     Fail a shot if the camera had to be moved out of a wall
+//   --strict-views     Fail a shot if the camera had to be moved out of a wall. Always on for lists with "strict": true (views)
 //   --ready-timeout MS (60000)   --timeout MS (whole run; default 90 s + 20 s per shot)
 //
 // A list is an array of shots, or { "defaults": {...}, "shots": [...] }. A shot:
@@ -22,9 +22,10 @@
 //   file   output picture, .png .jpg or .webp      name   label for the sheet; names the file if "file" is missing
 //   size   "1280x720"    wait   ms    eval   JavaScript (or a list) to run before the picture    fresh   true = reload first
 //
-// When is a page reused? The game moves with window.__game, so every view at one quality shares one load. On other pages,
-// shots with the same url share the load, so evals add up; "fresh": true starts clean. A lab that defines
-// window.__shot = async (query) => {...} also gets url changes that differ only in the query without a reload.
+// When is a page reused? The game moves without a reload (window.__view): urls that differ only in pos, look, time and fly
+// share one load. A lab page can do the same by defining `window.__shot = async (query) => {...}`; it gets the whole query
+// as an object, { cam: "2", time: "9" }. On other pages, shots with the same url share the load, so evals add up.
+// "fresh": true starts clean.
 //
 // Exit codes: 0 ok, 1 console or page errors, 2 usage, 3 not on the 4090, 4 a page never got ready, 5 a page didn't load,
 //             75 gave up waiting for the GPU lock, 124 hard timeout.
@@ -57,17 +58,52 @@ export function viewQuery(v) {
   return q;
 }
 
+/**
+ * Times of day as [{ id, hours }]. A list names them, e.g. { "id": "golden", "beforeSunset": 1 }; the sunset comes from
+ * the game's own sun (src/app/sun.ts). On the command line: hours ("13,22") or names from the list ("day,night").
+ */
+export async function resolveTimes(listTimes = [], wanted = null) {
+  const named = [];
+  for (const t of listTimes) {
+    if (typeof t === 'number') named.push({ id: clock(t), hours: t });
+    else if (t.hours !== undefined) named.push({ id: t.id ?? clock(t.hours), hours: t.hours });
+    else named.push({ id: t.id, hours: (await sunsetHours()) - t.beforeSunset });
+  }
+  if (!wanted) return named;
+  return wanted.map((w) => {
+    const hit = named.find((t) => t.id === w);
+    if (hit) return hit;
+    const hours = Number(w);
+    if (w === '' || !Number.isFinite(hours)) throw new QaError(`--times: "${w}" is neither an hour nor one of ${named.map((t) => t.id).join(', ') || '(this list names none)'}`, 2);
+    return { id: clock(hours), hours };
+  });
+}
+
+async function sunsetHours() {
+  const { register } = await import('tsx/esm/api');
+  register();
+  const { sunPosition } = await import(pathToFileURL(join(root, 'src/app/sun.ts')).href);
+  let lo = 12;
+  let hi = 24;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (sunPosition(mid).elevation > 0) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(lo * 100) / 100;
+}
+
 /** Turn a parsed list into plain jobs. Throws QaError(2) with the shot's name on anything wrong. */
 export function planShots(list, opts = {}) {
   const spec = Array.isArray(list) ? { shots: list } : list;
   const defaults = { ...(spec.defaults ?? {}) };
   let shots = (spec.shots ?? spec.views ?? []).map((s) => ({ ...defaults, ...s }));
   if (!shots.length) throw new QaError('the list has no shots', 2);
-  const times = opts.times ?? spec.times;
-  if (times?.length) shots = shots.flatMap((s) => (s.view && viewQuery(s.view).get('time') === null ? times.map((t) => ({ ...s, time: t.hours ?? t, timeName: t.name })) : [s]));
+  const times = opts.times;
+  if (times?.length) shots = shots.flatMap((s) => (s.view && viewQuery(s.view).get('time') === null ? times.map((t) => ({ ...s, time: t.hours, timeId: t.id })) : [s]));
   const used = new Set();
   const jobs = shots.map((s, i) => {
-    const label = s.name ?? s.file ?? `shot ${i + 1}`;
+    const label = s.id ?? s.name ?? s.file ?? `shot ${i + 1}`;
     const base = opts.base ?? DEV_SERVER;
     let url = s.url ?? '/';
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = !url.startsWith('/') && existsSync(resolve(url)) ? pathToFileURL(resolve(url)).href : new URL(url, base.endsWith('/') ? base : base + '/').href;
@@ -76,7 +112,7 @@ export function planShots(list, opts = {}) {
     if (s.time !== undefined) u.searchParams.set('time', String(s.time));
     const quality = s.quality ?? opts.quality;
     if (quality) u.searchParams.set('quality', quality);
-    const stamp = s.time !== undefined ? `_${clock(Number(s.time))}` : '';
+    const stamp = s.time !== undefined ? `_${s.timeId ?? clock(Number(s.time))}` : '';
     let file = s.file ?? `${String(label).replace(/[^\w.-]+/g, '_').toLowerCase()}${stamp}.png`;
     if (s.file && stamp && times?.length) file = file.replace(/(\.\w+)$/, `${stamp}$1`);
     if (!/\.(png|jpe?g|webp)$/i.test(file)) throw new QaError(`${label}: "file" must end in .png, .jpg or .webp`, 2);
@@ -84,8 +120,8 @@ export function planShots(list, opts = {}) {
     if (used.has(file.toLowerCase())) throw new QaError(`${label}: two shots write ${file}`, 2);
     used.add(file.toLowerCase());
     return {
-      name: s.name ?? basename(file, extname(file)),
-      label: `${s.title ?? s.name ?? basename(file, extname(file))}${s.time !== undefined ? `  ${s.timeName ?? ''} ${clock(Number(s.time)).replace(/(\d\d)$/, ':$1')}` : ''}`,
+      name: basename(file, extname(file)),
+      label: `${s.title ?? s.name ?? basename(file, extname(file))}${s.time !== undefined ? `, ${s.timeId && !/^\d+$/.test(s.timeId) ? s.timeId + ' ' : ''}${clock(Number(s.time)).replace(/(\d\d)$/, ':$1')}` : ''}`,
       url: u.href.replace(/%2C/gi, ','),
       file,
       size: sizeOf(s.size ?? opts.size ?? [1920, 1080], label),
@@ -93,7 +129,10 @@ export function planShots(list, opts = {}) {
       evals: s.eval === undefined ? [] : [].concat(s.eval),
       fresh: s.fresh === true,
       allowErrors: s.allowErrors === true || opts.allowErrors === true,
-      viewId: s.id ?? s.name,
+      viewId: s.id ?? s.name ?? label,
+      timeId: s.timeId ?? null,
+      subject: s.subject ?? null,
+      aerial: s.aerial === true,
     };
   });
   const only = opts.only;
@@ -113,21 +152,6 @@ export function loadList(name) {
 }
 
 // ---------- in the page ----------
-
-/** Move the game's camera without a reload, by the same rules as its URL parameters. Returns what it did. */
-function moveInPage({ pos, look, time, fly }) {
-  const g = window.__game;
-  let snapped = 0;
-  if (pos) {
-    const [x, y, z] = pos.length === 3 ? pos : [pos[0], null, pos[1]];
-    const eye = g.ctx.groundAt(x, z) + 1.65;
-    if (fly || (y !== null && y > eye + 0.5)) g.controller.flyTo(x, y ?? eye, z);
-    else snapped = g.controller.teleport(x, z) ?? 0;
-  }
-  if (look) g.look(look[0], look[1] ?? 0);
-  if (time !== null) g.setTime(time);
-  return snapped;
-}
 
 /** Resolve after a few frames with nothing new arriving: no change in geometries, textures or shader programs. */
 function settleInPage({ frames, timeout, neverReady }) {
@@ -161,9 +185,11 @@ function readInPage() {
 
 /**
  * Take every job's picture in one browser. Returns one result per job; a bad shot is recorded and the rest go on.
- * `hooks.onCapture(job, pngBuffer, result, page)` runs under the lock right after each picture; keep it short.
+ * Hooks for tools that measure as well as look, all run under the lock, so keep them short: onContext(context) before
+ * the first page, onOpen(page) after each page load, onCapture(job, pngBuffer, result, page) after each picture,
+ * onEnd(page, result) at the end, while the last page is still open (null if there is none).
  */
-export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFrames = 4, strictViews = false, log = () => {}, onCapture } = {}) {
+export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFrames = 4, strictViews = false, log = () => {}, onContext, onOpen, onCapture, onEnd } = {}) {
   const results = [];
   const writes = [];
   let page = null;
@@ -177,6 +203,7 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
   const context = await browser.newContext({ viewport: { width: jobs[0].size[0], height: jobs[0].size[1] }, deviceScaleFactor: 1 });
   // Other agents save files all the time. Swallow Vite's reload socket so the page can't be reloaded in mid-batch.
   await context.routeWebSocket(/^wss?:\/\/[^/]+\/\?token=/, () => {});
+  if (onContext) await onContext(context);
 
   const keyOf = (job) => {
     const u = new URL(job.url);
@@ -221,6 +248,7 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
     }
     await page.evaluate((t) => { window.__qaPage = t; }, id);
     cdp = await context.newCDPSession(page);
+    if (onOpen) await onOpen(page);
     pageKey = keyOf(job);
     pageUrl = job.url;
     result.loaded = true;
@@ -236,16 +264,14 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
     const url = new URL(job.url);
     let reuse = false;
     if (page && !job.fresh && (await alive())) {
-      const canMove = await page.evaluate(() => ({ game: typeof window.__game?.controller?.teleport === 'function' && typeof window.__game?.look === 'function', shot: typeof window.__shot === 'function' }));
+      const hook = await page.evaluate(() => (typeof window.__view === 'function' ? '__view' : typeof window.__shot === 'function' ? '__shot' : ''));
+      const canMove = hook !== '';
       const samePath = pageUrl && new URL(pageUrl).origin + new URL(pageUrl).pathname === url.origin + url.pathname;
-      reuse = pageUrl === job.url || (canMove.game && pageKey === keyOf(job)) || (canMove.shot && samePath);
+      const isGame = url.pathname === '/' || /\/index\.html$/.test(url.pathname);
+      reuse = pageUrl === job.url || (canMove && (pageKey === keyOf(job) || (samePath && !isGame)));
       if (reuse) {
         await resize(job);
-        if (canMove.shot) await page.evaluate((q) => window.__shot(q), Object.fromEntries(url.searchParams));
-        else if (canMove.game) {
-          const nums = (k) => url.searchParams.get(k)?.split(',').map(Number) ?? null;
-          await page.evaluate(moveInPage, { pos: nums('pos'), look: nums('look'), time: url.searchParams.has('time') ? Number(url.searchParams.get('time')) : null, fly: url.searchParams.get('fly') === '1' });
-        }
+        if (canMove && pageUrl !== job.url) await page.evaluate(([h, q]) => (h === '__view' ? window.__view(q) : window.__shot(Object.fromEntries(new URLSearchParams(q)))), [hook, url.search.slice(1)]);
         pageUrl = job.url;
       }
     }
@@ -313,6 +339,11 @@ export async function takeShots(browser, jobs, { readyTimeout = 60_000, settleFr
     for (const e of [...new Set(result.errors)].slice(0, 8)) log(`     ${e}`);
     for (const w of [...new Set(result.warnings)].slice(0, 4)) log(`     warning: ${w}`);
   }
+  if (onEnd) {
+    const last = { name: 'end', errors: [], warnings: [] };
+    current = last;
+    await onEnd(page && (await alive()) ? page : null, last);
+  }
   current = null;
   await context.close().catch(() => {});
   return { results, written: Promise.all(writes) };
@@ -365,6 +396,18 @@ export async function contactSheet(items, out, { columns = 3, width = 640, title
   return out;
 }
 
+/** Contact sheets for shot results, at most 12 pictures on each so they stay readable. Returns the files. */
+export async function contactSheets(results, out, { columns = 3, title = '', perSheet = columns * 4 } = {}) {
+  const items = results.map((r) => ({ file: r.file, label: r.label, note: r.stats ? `${r.stats.calls} calls  ${(r.stats.triangles / 1000).toFixed(0)}k tris` : '', bad: !r.ok }));
+  const pages = Math.ceil(items.length / perSheet);
+  const files = [];
+  for (let p = 0; p < pages; p++) {
+    const file = pages === 1 ? out : out.replace(/(\.\w+)$/, `_${p + 1}$1`);
+    files.push(await contactSheet(items.slice(p * perSheet, (p + 1) * perSheet), file, { columns, title: pages === 1 ? title : `${title}  (${p + 1} of ${pages})` }));
+  }
+  return files;
+}
+
 // ---------- command line ----------
 
 function parseArgs(args) {
@@ -383,7 +426,7 @@ function parseArgs(args) {
   if (o.list === null) throw new QaError('usage: node tools/qa/shots.mjs <list.json | set name | -> [options], see tools/qa/README.md', 2);
   for (const k of ['wait', 'readyTimeout', 'timeout']) if (o[k] !== undefined && !Number.isFinite((o[k] = Number(o[k])))) throw new QaError(`--${k} needs a number`, 2);
   if (o.only) o.only = o.only.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-  if (o.times) o.times = o.times.split(',').map(Number);
+  if (o.times) o.times = o.times.split(',').map((s) => s.trim());
   return o;
 }
 
@@ -392,6 +435,8 @@ async function main() {
   const o = parseArgs(process.argv.slice(2));
   const { list, title } = loadList(o.list);
   o.out = resolve(o.out ?? join(root, '.tmp', 'qa', 'shots', title));
+  o.times = await resolveTimes(list.times, o.times);
+  o.strictViews ||= list.strict === true;
   const jobs = planShots(list, o);
   if (!jobs.length) throw new QaError(`--only ${o.only} matches none of the shots`, 2);
   // Fail before queueing, not after ten minutes in the queue.
@@ -432,9 +477,8 @@ async function main() {
   const mean = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
   const failed = results.filter((r) => !r.ok);
   if (o.sheet) {
-    const sheet = o.sheet === true ? join(o.out, '_sheet.jpg') : resolve(o.sheet);
-    await contactSheet(results.map((r) => ({ file: r.file, label: r.label, note: r.stats ? `${r.stats.calls} calls  ${(r.stats.triangles / 1000).toFixed(0)}k tris` : '', bad: !r.ok })), sheet, { columns: list.times && !o.times ? list.times.length : 3, title });
-    log(`sheet: ${sheet}`);
+    const files = await contactSheets(results, o.sheet === true ? join(o.out, '_sheet.jpg') : resolve(o.sheet), { columns: o.times.length > 1 ? o.times.length : 3, title: list.title ?? title });
+    log(`sheet: ${files.join(', ')}`);
   }
   if (o.json) {
     mkdirSync(dirname(resolve(o.json)), { recursive: true });

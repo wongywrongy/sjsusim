@@ -1,0 +1,686 @@
+{
+ "fsd:132562": {
+  "title": "Industrial Fan.aif",
+  "author": "alexmol",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/132562/",
+  "file": "audio.wav",
+  "bytes": 1261022,
+  "sha256": "0cd79867f71137e86cbc6be5a451135ac8375095b5268b33fc6030f318593cfa"
+ },
+ "fsd:156969": {
+  "title": "fountain",
+  "author": "martats",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/156969/",
+  "file": "audio.wav",
+  "bytes": 2540366,
+  "sha256": "bfc9cf68355a484a56bbba049ac3e951a5ed42ff892c3562bc20076f737b4cfa"
+ },
+ "fsd:166289": {
+  "title": "mco_walk_b03.wav",
+  "author": "Fantozzi",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/166289/",
+  "file": "audio.wav",
+  "bytes": 231950,
+  "sha256": "597256c2b9023a7914b8946c97e291bb7fe6086a51576b6f607f788fd49d6834"
+ },
+ "fsd:184609": {
+  "title": "HWY-I90.wav",
+  "author": "davenatale",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/184609/",
+  "file": "audio.wav",
+  "bytes": 1861710,
+  "sha256": "1d60d22f30acf61d5b98002f9ae0aad3f6ae1261e12a95ee7b4dbd683e506e36"
+ },
+ "fsd:18619": {
+  "title": "alley way at night.aif",
+  "author": "Walter_Odington",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/18619/",
+  "file": "audio.wav",
+  "bytes": 1995602,
+  "sha256": "3d209a94b7269405b4f9cec72c70583f50d36570159bd7570ab986aedb8d57e7"
+ },
+ "fsd:201734": {
+  "title": "AMIZET_Hugo_2013_2014_son5.wav",
+  "author": "univ_lyon3",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/201734/",
+  "file": "audio.wav",
+  "bytes": 877638,
+  "sha256": "84803707732c866ede83c2ae46455edaa4296dbfb4c6447d1250c495fc38ef9e"
+ },
+ "fsd:218301": {
+  "title": "Bike tire on dirt road.wav",
+  "author": "SpliceSound",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/218301/",
+  "file": "audio.wav",
+  "bytes": 2164990,
+  "sha256": "366a7a4c3b90284114fa218a205f5f23262f93b14bdac10f3cd101a433647599"
+ },
+ "fsd:233465": {
+  "title": "Car by Med Smart Car DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/233465/",
+  "file": "audio.wav",
+  "bytes": 721100,
+  "sha256": "e971b6124d94abe1c9b0c34f8f5a787e0f0d561399b0fa5ccfb73a99a9b9c463"
+ },
+ "fsd:233467": {
+  "title": "Car by med Civic DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/233467/",
+  "file": "audio.wav",
+  "bytes": 1659162,
+  "sha256": "04e5a828f3217da64af8fb5dd4bd42accf36ea43941b71437edb85184ea9256b"
+ },
+ "fsd:233469": {
+  "title": "Car by med 80's Van DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/233469/",
+  "file": "audio.wav",
+  "bytes": 1754806,
+  "sha256": "def4501846b5f6b8aa49768789a9d208beb8efef39967f40a95b2c4a257bbf00"
+ },
+ "fsd:233471": {
+  "title": "Car by med Toyota SUV 2 DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/233471/",
+  "file": "audio.wav",
+  "bytes": 1269222,
+  "sha256": "091dc25904be4d2185be106e7ecb5ddd2c77e3c908ab73ebbcb7522e60534f64"
+ },
+ "fsd:235541": {
+  "title": "highway_BG.wav",
+  "author": "simosco",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/235541/",
+  "file": "audio.wav",
+  "bytes": 2561924,
+  "sha256": "81fb2f0ba5e7bc74d0ccc3bd131418c643a8b208fccb01f49780b3c2e82475f2"
+ },
+ "fsd:237336": {
+  "title": "Car by slow HOnda Civic DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/237336/",
+  "file": "audio.wav",
+  "bytes": 1500978,
+  "sha256": "341a2f19359faacd992495945319a78c61222354589e3d458e45eeb0c1bc9936"
+ },
+ "fsd:237337": {
+  "title": "Car by slow DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/237337/",
+  "file": "audio.wav",
+  "bytes": 1264782,
+  "sha256": "b5d5df29830720665360c02f4bc784e4c9a23de0747a1dec721a4c1d8f3b1cbb"
+ },
+ "fsd:237339": {
+  "title": "Car by slow Acura DonFX.wav",
+  "author": "Donmann",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/237339/",
+  "file": "audio.wav",
+  "bytes": 1603982,
+  "sha256": "7bd8223132d874e180a669354a20b0ac79f582cf3e2c6e1f46fc1e76f756d6db"
+ },
+ "fsd:251962": {
+  "title": "Jet Plane 6 (cleanest recording)",
+  "author": "cliftonmcarlson",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/251962/",
+  "file": "audio.wav",
+  "bytes": 2152104,
+  "sha256": "1bf7d6c168dfbd4579c2c31c8cd7fd76a743ba43f1b366c1af4db36414cc585f"
+ },
+ "fsd:251964": {
+  "title": "Jet Plane 4",
+  "author": "cliftonmcarlson",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/251964/",
+  "file": "audio.wav",
+  "bytes": 2096924,
+  "sha256": "6001e99eebc4e941bd8f63f19d90f398b619df7a8d67b21f7dc1171a5bd1db2b"
+ },
+ "fsd:253628": {
+  "title": "Compressors #2.ogg",
+  "author": "KingBowser",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/253628/",
+  "file": "audio.wav",
+  "bytes": 2488014,
+  "sha256": "e32a3bb044ec9a36ddbfef4c6839cbb468f2317f277b025d7c8d7c09c8863989"
+ },
+ "fsd:257697": {
+  "title": "RUNNING 2.wav",
+  "author": "vmgraw",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/257697/",
+  "file": "audio.wav",
+  "bytes": 493350,
+  "sha256": "91acb21bb11668a1898b6365627dee41fa6a82a377cff26b7204139faf4e94aa"
+ },
+ "fsd:257700": {
+  "title": "RUNNING 1.wav",
+  "author": "vmgraw",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/257700/",
+  "file": "audio.wav",
+  "bytes": 547252,
+  "sha256": "4b7d1d9e599c44113c5a28ae019a3f10c25d2b7691962a296cb2e063eda94a06"
+ },
+ "fsd:262603": {
+  "title": "Bike Tire on Cement.wav",
+  "author": "EricTuten",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/262603/",
+  "file": "audio.wav",
+  "bytes": 666306,
+  "sha256": "13a03956185b86d4d3a22aea8acd112f9233cb0d424eea412d46438a2ad93c98"
+ },
+ "fsd:267903": {
+  "title": "bike_brake_gravel.aif",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267903/",
+  "file": "audio.wav",
+  "bytes": 1105068,
+  "sha256": "fd281a4919c644e63ee3481ee429b7e15732fa781af746e35891a65173661c70"
+ },
+ "fsd:267904": {
+  "title": "bike_brake2.wav",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267904/",
+  "file": "audio.wav",
+  "bytes": 1129268,
+  "sha256": "837707e3abaf7965cf4b12ead62b1ee6e9376b33a3e2f6efc16e5c4c43221c1b"
+ },
+ "fsd:267906": {
+  "title": "bike_cvrk2.aif",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267906/",
+  "file": "audio.wav",
+  "bytes": 1433194,
+  "sha256": "788bb86b3e0fa73463cf40ae6ee7b44349a1e6166281224976041f8558a2dcee"
+ },
+ "fsd:267918": {
+  "title": "bike_thumps_front.wav",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267918/",
+  "file": "audio.wav",
+  "bytes": 1171584,
+  "sha256": "403edf144422fb08ee6a8d96de79d4beff6f618fabf53abafb797d82de71adab"
+ },
+ "fsd:267919": {
+  "title": "bike_thump.wav",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267919/",
+  "file": "audio.wav",
+  "bytes": 296128,
+  "sha256": "a486fcf3ca4910e4f84934d7e1a92054a0c33609188954b9f3128f1e32f05a1c"
+ },
+ "fsd:267920": {
+  "title": "bike_thump2.wav",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267920/",
+  "file": "audio.wav",
+  "bytes": 117786,
+  "sha256": "2b2985e64bfa0e63c3e21ade6127dfd01ca8c1ce75f41c75ea22b042efb3da2d"
+ },
+ "fsd:267921": {
+  "title": "tire_thump.wav",
+  "author": "ChemiCatz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/267921/",
+  "file": "audio.wav",
+  "bytes": 522130,
+  "sha256": "b4f0e2b5a3e8d74d2a07894f101a4d83cea2d76749d4034a4886d53e72179900"
+ },
+ "fsd:272380": {
+  "title": "Footsteps On Sidewalk.wav",
+  "author": "danhelbling",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/272380/",
+  "file": "audio.wav",
+  "bytes": 420498,
+  "sha256": "469d9d4ac533b6985472d824f950c70ac1e21eb641f5bc3f274b845b849a8c13"
+ },
+ "fsd:273113": {
+  "title": "paving_10c_startassneakers_run.wav",
+  "author": "sturmankin",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/273113/",
+  "file": "audio.wav",
+  "bytes": 2447396,
+  "sha256": "9998f4e72b65f2cb484154546f891d5bfd836200d1bb37a06e6acd9ed1caea5a"
+ },
+ "fsd:273115": {
+  "title": "paving_11c_sneakers_run.wav",
+  "author": "sturmankin",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/273115/",
+  "file": "audio.wav",
+  "bytes": 2232852,
+  "sha256": "4d59d2cc4618ebd292108e761163c0d61bf89db255c0205db221b854316c1564"
+ },
+ "fsd:274349": {
+  "title": "Crowd Noise 1.wav",
+  "author": "iamazerrad",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/274349/",
+  "file": "audio.wav",
+  "bytes": 1301028,
+  "sha256": "1806cb5f791059bf8c605c65307f75067e6f550dada69b43b28d6bc8d5f20113"
+ },
+ "fsd:274480": {
+  "title": "bike-wheel-torque-looped.flac",
+  "author": "yurkobb",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/274480/",
+  "file": "audio.wav",
+  "bytes": 1577742,
+  "sha256": "3f76656638bfde17c4e0844e1cd2433fb174b173b8712c0df2e65519617fa57a"
+ },
+ "fsd:275164": {
+  "title": "Car Passing Suburb",
+  "author": "robotjay",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/275164/",
+  "file": "audio.wav",
+  "bytes": 954744,
+  "sha256": "93fce827814f8369c6fcdc37582ecd0d9f1dd66c5a34a257d9acd43a15055b28"
+ },
+ "fsd:276279": {
+  "title": "fountain, stream, water",
+  "author": "blukotek",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/276279/",
+  "file": "audio.wav",
+  "bytes": 806086,
+  "sha256": "5cb5dfcbacaf7f1ca97d751be9bcc0804d9b09ff023838c68b61f8ceba4dab0d"
+ },
+ "fsd:3186": {
+  "title": "PassingMotorCycle01.wav",
+  "author": "Pingel",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/3186/",
+  "file": "audio.wav",
+  "bytes": 2325594,
+  "sha256": "d9bdae8f9a251f57a244f291e3dfc7cb10ce03136be876b2cc9cc72e5b4e2e46"
+ },
+ "fsd:319184": {
+  "title": "traffic.wav",
+  "author": "jjjeahh",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/319184/",
+  "file": "audio.wav",
+  "bytes": 2569452,
+  "sha256": "6b2e4928ca860383bb12df737225c3914728841c156dfb42e1892487221ef2e6"
+ },
+ "fsd:344573": {
+  "title": "City_Ambience_Cars_Night.wav",
+  "author": "kmyers1316",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/344573/",
+  "file": "audio.wav",
+  "bytes": 1985872,
+  "sha256": "303947cde3059cd328601e80ee05c2134886ad01bb6dfbb9d1b5439262e6f9c0"
+ },
+ "fsd:353178": {
+  "title": "bus pass.wav",
+  "author": "allanh15",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/353178/",
+  "file": "audio.wav",
+  "bytes": 2596686,
+  "sha256": "6f5a32589316625c598825dcd16ab512c2df8bae990db15abf81ebd1d2939157"
+ },
+ "fsd:353799": {
+  "title": "Footsteps_6_Dirt_shoe.wav",
+  "author": "monte32",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/353799/",
+  "file": "audio.wav",
+  "bytes": 555738,
+  "sha256": "b55fe1014d72754e66b61e6c392f1a4d607b8748490cdf340a4442146cd37e1c"
+ },
+ "fsd:360702": {
+  "title": "Large_crowd_far_away_stereo.wav",
+  "author": "eguobyte",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/360702/",
+  "file": "audio.wav",
+  "bytes": 1008684,
+  "sha256": "4b0dc909ded0403ca0e8e7782cac12d2384ac6b74d01d6bb74519233643f3460"
+ },
+ "fsd:386793": {
+  "title": "engine_idle_loop_1.wav",
+  "author": "RichieMcMullen",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/386793/",
+  "file": "audio.wav",
+  "bytes": 777128,
+  "sha256": "ef3431c8187e79908ef0d5bb7d73aff73285f5fcd9b4a060a8289dd9fff31eb8"
+ },
+ "fsd:387955": {
+  "title": "Water, mall fountain",
+  "author": "giddster",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/387955/",
+  "file": "audio.wav",
+  "bytes": 2579278,
+  "sha256": "d68f499b80f13f3ca7c61494b5f07f80a04c0d7482183eacf1e0175645142f6e"
+ },
+ "fsd:391969": {
+  "title": "splashes on pool",
+  "author": "ssierra1202",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/391969/",
+  "file": "audio.wav",
+  "bytes": 623870,
+  "sha256": "16777ab239d5f01d521f5a0d61b2fcfb956072a6d93919ed3796b3f2656af5e3"
+ },
+ "fsd:399070": {
+  "title": "Crowd Waiting Menin Gate 2016.wav",
+  "author": "Stitlown",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/399070/",
+  "file": "audio.wav",
+  "bytes": 1056748,
+  "sha256": "2992d84263799f6fb1bd16626c955091b943e4c71745c3bc794f8ce03f948824"
+ },
+ "fsd:399137": {
+  "title": "pool-2.mp3",
+  "author": "derpmuffin",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/399137/",
+  "file": "audio.wav",
+  "bytes": 933838,
+  "sha256": "3ec7bfe182c7d7df5a20da368bebb815bc677c5bed34e34e0248502b63d90f8d"
+ },
+ "fsd:405139": {
+  "title": "Autumn leaves falling on forest floor, fly nearby",
+  "author": "Mjeno",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/405139/",
+  "file": "audio.wav",
+  "bytes": 2403010,
+  "sha256": "d269609bd99578aa284ddeaed86334743fa3b1a46bb07f70e29257f183841203"
+ },
+ "fsd:426315": {
+  "title": "Grass.wav",
+  "author": "MTJohnson",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/426315/",
+  "file": "audio.wav",
+  "bytes": 919006,
+  "sha256": "0676c4c82883c687226a1ce3985eba0a2947a1e276609ea91e13711d93351703"
+ },
+ "fsd:429802": {
+  "title": "Pasos Tierra.wav",
+  "author": "Camilo_Vargas13",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/429802/",
+  "file": "audio.wav",
+  "bytes": 722694,
+  "sha256": "559ed5df4372b1760f46018dd468c3ecb56c0f7800f5d6546381ac2668d7c5cd"
+ },
+ "fsd:52285": {
+  "title": "leaving walk.aif",
+  "author": "trip2000",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/52285/",
+  "file": "audio.wav",
+  "bytes": 835662,
+  "sha256": "04d8dbc7b20041d05341952dc85cdae4d136058a94058abb4b66efa17e4f7d1c"
+ },
+ "fsd:78969": {
+  "title": "Bikebell1.wav",
+  "author": "RoofDog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/78969/",
+  "file": "audio.wav",
+  "bytes": 278616,
+  "sha256": "6c9c97e1ee962a14c57e1bb17ff82a7eb104c5c5c3bd0ebcda9c81c5e6bc417b"
+ },
+ "fsd:78970": {
+  "title": "Bikebell2.wav",
+  "author": "RoofDog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/78970/",
+  "file": "audio.wav",
+  "bytes": 193254,
+  "sha256": "dc560f3d0e326ee3bd9789cc3e8a0730ad61fb74bf5c97efefd4422a1aa0382c"
+ },
+ "fsd:78978": {
+  "title": "Kickstand.wav",
+  "author": "RoofDog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/78978/",
+  "file": "audio.wav",
+  "bytes": 551760,
+  "sha256": "581359f2788486180c6221caa86c24bd08e69d92b0a03268250a01ba1a40af4c"
+ },
+ "fsd:78979": {
+  "title": "Kickstand2.wav",
+  "author": "RoofDog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/s/78979/",
+  "file": "audio.wav",
+  "bytes": 300610,
+  "sha256": "53f0a3bbb57afce560c3af522d43a015cf7e15607bfcd2d1d138286ca3b06d1b"
+ },
+ "inat:105272654": {
+  "title": "Bewick's Wren (Thryomanes bewickii), sound 348023",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/105272654",
+  "file": "audio.wav",
+  "bytes": 1880470,
+  "sha256": "47972f2742d510dc4a013d25621ff76f1fe738ac752003be3750770f52d5c7ca"
+ },
+ "inat:105555376": {
+  "title": "Bewick's Wren (Thryomanes bewickii), sound 349680",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/105555376",
+  "file": "audio.wav",
+  "bytes": 4282490,
+  "sha256": "51100f82cbebd04e23b7200bd8d045ab96abf07b1ad4e65b9595cf888bcc3243"
+ },
+ "inat:114706753": {
+  "title": "California Towhee (Melozone crissalis), sound 420365",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/114706753",
+  "file": "audio.wav",
+  "bytes": 534922,
+  "sha256": "870324e73711a1a44fb021a91ebea579eab263beb205dced8a1a8bf69c51d89b"
+ },
+ "inat:114862074": {
+  "title": "Northern Mockingbird (Mimus polyglottos), sound 421792",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/114862074",
+  "file": "audio.wav",
+  "bytes": 7005346,
+  "sha256": "b8e049ac1f79d75978a1c23080685d1dcbabed735feaef73ac2cdb44139fe4fd"
+ },
+ "inat:139066933": {
+  "title": "Field Crickets (Gryllinae), sound 772689",
+  "author": "August Frisk",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/139066933",
+  "file": "audio.wav",
+  "bytes": 2659372,
+  "sha256": "b70f587dd32fb0f9dc3a5cb63bfeeeac9b1482d035c54510d6cd206bccac2914"
+ },
+ "inat:156151149": {
+  "title": "American Robin (Turdus migratorius), sound 653005",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/156151149",
+  "file": "audio.wav",
+  "bytes": 5318106,
+  "sha256": "5775f7851f2702be4e82e65e10ae7bec85f4ddc1d032e16e16148879ddd2cbf4"
+ },
+ "inat:156152515": {
+  "title": "House Finch (Haemorhous mexicanus), sound 653017",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/156152515",
+  "file": "audio.wav",
+  "bytes": 3838768,
+  "sha256": "598eab20bc614a18d7af29d1744207c45b26620289934f8a490cd09be13321ea"
+ },
+ "inat:159294211": {
+  "title": "American Robin (Turdus migratorius), sound 678115",
+  "author": "Daniel Das",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/159294211",
+  "file": "audio.mp3",
+  "bytes": 526478,
+  "sha256": "09f56a1e99a1437e8ad0856551b8e2def7e48c4a3075c43242644518d112838e"
+ },
+ "inat:168206860": {
+  "title": "Mourning Dove (Zenaida macroura), sound 743820",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/168206860",
+  "file": "audio.wav",
+  "bytes": 3806840,
+  "sha256": "8c8a801987387b1516daf4c5a5debbf25bbe882296763bd8573ca552e801781e"
+ },
+ "inat:168207290": {
+  "title": "House Finch (Haemorhous mexicanus), sound 743824",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/168207290",
+  "file": "audio.wav",
+  "bytes": 2513004,
+  "sha256": "0014630561b3ec005e99dd929e36531ae82ef54dbab46aab8990f037243e0a9f"
+ },
+ "inat:178798925": {
+  "title": "Variable Field Cricket (Gryllus lineaticeps), sound 794296",
+  "author": "August Frisk",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/178798925",
+  "file": "audio.wav",
+  "bytes": 2587692,
+  "sha256": "0aafa4a7ce8b58ba4d4b523c2da11b0b91dfffa599f4b73523a4275efc2df573"
+ },
+ "inat:262539099": {
+  "title": "Dark-eyed Junco (Junco hyemalis), sound 1312251",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/262539099",
+  "file": "audio.wav",
+  "bytes": 3467370,
+  "sha256": "ff9fabf2a098a86ce6904940015e71719279f773ea6d0379f9537a5e1dd0eef4"
+ },
+ "inat:269766526": {
+  "title": "Lesser Goldfinch (Spinus psaltria), sound 1370177",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/269766526",
+  "file": "audio.wav",
+  "bytes": 5439788,
+  "sha256": "91058aae18b6d62eabb4c9c6a69c5478553e563b4c154d96f49e0c06b7a64e84"
+ },
+ "inat:354852715": {
+  "title": "Crickets (Gryllidea), sound 1899361",
+  "author": "Daniel Das",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/354852715",
+  "file": "audio.m4a",
+  "bytes": 207057,
+  "sha256": "f2be0f670bd5704dc22f90e00fcfc1a92f05331b02e35f2fd6ae1d36ba184c67"
+ },
+ "inat:3760704": {
+  "title": "Black Phoebe (Sayornis nigricans), sound 7179",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/3760704",
+  "file": "audio.wav",
+  "bytes": 160258,
+  "sha256": "72ebdc481cf9eec91e6b4a46f2cecbf0ffdcb70770ce10a8b493c1bed238a338"
+ },
+ "inat:3885686": {
+  "title": "Mourning Dove (Zenaida macroura), sound 7458",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/3885686",
+  "file": "audio.wav",
+  "bytes": 507994,
+  "sha256": "ee1bee6a716dbc7d475aa3386c53807405386e89c245bd78fa0d16a9701c4eda"
+ },
+ "inat:412718954": {
+  "title": "Crickets (Gryllidea), sound 2219074",
+  "author": "swabluu",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/412718954",
+  "file": "audio.m4a",
+  "bytes": 138039,
+  "sha256": "e92c2a332108cf7a4af9318d99cf24af5f2d2b1553b1d2cfc1fda34311d1073f"
+ },
+ "inat:74305686": {
+  "title": "Dark-eyed Junco (Junco hyemalis), sound 190495",
+  "author": "Heibudas",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/74305686",
+  "file": "audio.m4a",
+  "bytes": 45016,
+  "sha256": "9136ee75cfc847efd03f0f20cd43dfc73b6115d9b11e24d4b28fb081d0ce30b8"
+ },
+ "inat:94729734": {
+  "title": "Anna's Hummingbird (Calypte anna), sound 305075",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/94729734",
+  "file": "audio.wav",
+  "bytes": 11543102,
+  "sha256": "1c65aa11b1167af472a5cb76e4532a42a84e2e4902b9a6822f907328fae2ce53"
+ },
+ "inat:96408387": {
+  "title": "Black Phoebe (Sayornis nigricans), sound 310274",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/96408387",
+  "file": "audio.wav",
+  "bytes": 909232,
+  "sha256": "fdde5f9f4b28d60310bc5b041b6474b9f758e526170ef847a862294886f58947"
+ },
+ "inat:97252941": {
+  "title": "Chestnut-backed Chickadee (Poecile rufescens), sound 313158",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/97252941",
+  "file": "audio.wav",
+  "bytes": 7485364,
+  "sha256": "2765fd894c963df31a2b4ba395671680a7b312ec63634aabdc8739e639faf3b4"
+ },
+ "inat:98548950": {
+  "title": "American Crow (Corvus brachyrhynchos), sound 317633",
+  "author": "Anne Parsons",
+  "license": "CC0 1.0",
+  "url": "https://www.inaturalist.org/observations/98548950",
+  "file": "audio.wav",
+  "bytes": 965286,
+  "sha256": "30d6d2e2b16d10611b5ed6a960fdb83ba2788571ebd41d108434b7702e1b8d93"
+ }
+}

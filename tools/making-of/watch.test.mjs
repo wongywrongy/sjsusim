@@ -36,7 +36,7 @@ function put(rel, data, when = old) {
   writeFileSync(p, data);
   utimesSync(p, when, when);
 }
-const pass = () => spawnSync(process.execPath, [watch, '--once', '--root', root], { encoding: 'utf8' });
+const pass = (...more) => spawnSync(process.execPath, [watch, '--once', '--root', root, ...more], { encoding: 'utf8' });
 const captures = () => readFileSync(join(root, 'making-of/raw/log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.hash);
 const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
 const shadow = (...a) => execFileSync('git', [`--git-dir=${join(root, 'making-of/raw/history.git')}`, ...a], { encoding: 'utf8' }).trim();
@@ -88,6 +88,8 @@ describe('watcher', () => {
     put('.tmp/landmarks/innocent-name.png', png(9, 9, 77)); //      byte copy of refs/tower/photo.jpg
     put('.tmp/landmarks/half.png', png(64, 64, 3).subarray(0, 60)); // no end marker yet
     put('.tmp/nature/dl/grass/color.png', png(3, 3, 4)); //           somebody else's texture
+    put('.tmp/trees/dl_src/bark.png', png(3, 3, 5));
+    put('.tmp/qa/run/dist/textures/wall.png', png(3, 3, 6)); //       a copy of the built game
     pass();
     expect(captures()).toHaveLength(before);
     put('.tmp/landmarks/half.png', png(64, 64, 3));
@@ -95,6 +97,18 @@ describe('watcher', () => {
     expect(captures()).toHaveLength(before + 1);
     expect(isReference('.tmp/refs/x.png')).toBe(true);
     expect(isReference('.tmp/app/first.png')).toBe(false);
+  });
+
+  it('stops copying at the cap, says so, deletes nothing, and goes on when there is room again', () => {
+    const before = captures();
+    put('.tmp/app/late.png', png(20, 20, 9));
+    pass('--cap-gb', '0.0000001');
+    expect(captures()).toEqual(before);
+    expect(readFileSync(join(root, 'making-of/raw/log.jsonl'), 'utf8')).toMatch(/"warning":"[^"]*no more pictures/);
+    for (const r of before) expect(statSync(join(root, 'making-of/raw', r.file)).size).toBe(r.bytes);
+    pass();
+    expect(captures()).toHaveLength(before.length + 1);
+    expect(pass('--cap-gb', 'lots').status).toBe(2);
   });
 
   it('snapshots the source without changing one byte of the project\'s own .git', () => {

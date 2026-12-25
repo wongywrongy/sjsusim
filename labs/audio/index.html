@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Sound lab</title>
+    <script>
+      window.__ready = false;
+    </script>
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Sound lab</h1>
+      <p><strong>Nobody has listened to any of this yet.</strong> Every sound was chosen and set by measurement and by its spectrogram. Start with the three walks.</p>
+    </header>
+    <main>
+      <section aria-labelledby="h-walks">
+        <h2 id="h-walks">Listen first</h2>
+        <div id="walks" class="walks"></div>
+      </section>
+      <section aria-labelledby="h-world">
+        <h2 id="h-world">On campus</h2>
+        <div class="world">
+          <div class="stage">
+            <canvas id="map" tabindex="0" aria-label="Map of campus. Click to walk there, Shift and click to jump there."></canvas>
+            <p id="where" class="where" aria-live="off">Click the map to walk there. Shift and click to jump.</p>
+          </div>
+          <div class="panel" id="panel"></div>
+        </div>
+      </section>
+      <section aria-labelledby="h-files">
+        <h2 id="h-files">Recordings</h2>
+        <p id="total"></p>
+        <div id="files" class="files"></div>
+      </section>
+      <section aria-labelledby="h-cues">
+        <h2 id="h-cues">Menus and games</h2>
+        <p>Made in code (<code>src/audio/synth.ts</code>), nothing to download or credit. In the game: <code>sound.play('confirm')</code>.</p>
+        <div id="cues" class="cues"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

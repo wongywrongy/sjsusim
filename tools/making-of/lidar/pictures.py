@@ -2,6 +2,7 @@
 
     making-of/.venv/Scripts/python.exe tools/making-of/lidar/pictures.py stills   wide and top views, three colorings, 4K
     making-of/.venv/Scripts/python.exe tools/making-of/lidar/pictures.py orbit    36 s around Tower Hall, 1080p video
+    making-of/.venv/Scripts/python.exe tools/making-of/lidar/pictures.py web      a light 720p copy of that video and a poster for the page
     making-of/.venv/Scripts/python.exe tools/making-of/lidar/pictures.py spots    the "same spot" cameras of views.json
     add --preview for small, fast versions in .tmp/making-of/preview/
 
@@ -47,7 +48,7 @@ def stills():
         # From the south-west corner, over 4th Street. The campus fills the frame, the city falls away.
         "wide": (aim((-330, 400, 655), (182, 0, -2), 33, size), f"Main campus, {n / 1e6:.0f} million laser points, flown in 2020"),
         # Straight down through a long lens, turned so the street grid sits square in the frame.
-        "top": (Camera(178, 1650 + Y0, 12, -30.8, -90, fov=30, size=size), "Main campus from straight above. Black shapes are pools: water swallows the laser"),
+        "top": (Camera(178, 1650 + Y0, 12, -30.8, -90, fov=30, size=size), "Main campus from straight above. The black patches near the right are swimming pools: water swallows the laser"),
     }
     for name, (cam, title) in views.items():
         t = time.time()
@@ -111,6 +112,31 @@ def orbit():
         print(f"{p.relative_to(ROOT)}  {p.stat().st_size / 1e6:.0f} MB")
 
 
+def web():
+    """720p, a few percent of the size, with the caption drawn again on a darker foot so it reads over bright points."""
+    from PIL import Image
+    src, part = PICS / "lidar" / "orbit_tower_hall.mp4", 12
+    tmp = ROOT / ".tmp" / "making-of" / "captions"
+    tmp.mkdir(parents=True, exist_ok=True)
+    args, graph, last = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src)], "[0:v]null[v0];", "[v0]"
+    # height 0 to 12 s, class 12 to 24 s, strength 24 to 36 s and again for the first moment, because the video loops.
+    shows = [("strength", 0, 0), ("height", 0, part), ("class", part, 2 * part), ("strength", 2 * part, None)]
+    for i, (m, a, b) in enumerate(shows, 1):
+        f = tmp / f"{m}.png"
+        caption(Image.new("RGBA", (1920, 1080), (0, 0, 0, 0)), "Tower Hall", mode=m, note=MODES[m]).save(f)
+        args += ["-loop", "1", "-framerate", "30", "-t", "36", "-i", str(f)]
+        fades = ([f"fade=t=in:st={a}:d=1.6:alpha=1"] if i > 1 else []) + ([f"fade=t=out:st={b}:d=1.6:alpha=1"] if b is not None else [])
+        graph += f"[{i}:v]format=rgba,{','.join(fades)}[c{i}];{last}[c{i}]overlay=shortest=1[v{i}];"
+        last = f"[v{i}]"
+    out_file = PICS / "web" / "orbit_tower_hall.mp4"
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*args, "-filter_complex", f"{graph}{last}scale=1280:-2:flags=area,format=yuv420p[out]", "-map", "[out]",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "29", "-movflags", "+faststart", str(out_file)], check=True)
+    # What the page shows until the video runs.
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "5", "-i", str(out_file), "-frames:v", "1", str(PICS / "lidar" / "orbit_poster.png")], check=True)
+    print(f"{out_file.relative_to(ROOT)}  {out_file.stat().st_size / 1e6:.0f} MB")
+
+
 def world_is_flat():
     p = ROOT / "public" / "data" / "terrain.json"
     return json.loads(p.read_text(encoding="utf-8")).get("source") != "lidar" if p.exists() else True
@@ -147,7 +173,7 @@ def recount(xyz, cells):
 
 
 if __name__ == "__main__":
-    jobs = {"stills": stills, "orbit": orbit, "spots": spots}
+    jobs = {"stills": stills, "orbit": orbit, "web": web, "spots": spots}
     asked = [a for a in sys.argv[1:] if a in jobs]
     if not asked:
         raise SystemExit(__doc__)

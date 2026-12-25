@@ -1,0 +1,60 @@
+{
+  "style": "academic",
+  "wallColor": "#c9ab7c",
+  "trimColor": "#e4decb",
+  "roofColor": "#a6a8a3",
+  "storeys": 3,
+  "storeyHeight": 3.55,
+  "windows": {
+    "type": "ribbon",
+    "bay": 3.6,
+    "width": 1.2,
+    "height": 2.2,
+    "sill": 1.05,
+    "frameColor": "#6b4033",
+    "glassTint": "#39424a"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "bay": 3.6, "width": 1.2, "height": 2.2, "sill": 1.05, "frameColor": "#6b4033", "glassTint": "#39424a" },
+      "note": "Entrance side, facing Hugh Gillis Hall. Left end: a plain ochre stair block, 9 m wide and standing 2 m forward, with the letters DUDLEY MOORHEAD HALL on the blank part and a full-height glazed slot 3 m wide above the double door at its right. Then 51 m of ribbon windows on three floors; cream horizontal louvre panels about 1.3 m high hang in front of the top of every row."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 7.8, "width": 1.15, "height": 2.4, "sill": 0.9, "frameColor": "#c9c6bd", "glassTint": "#4a5257" },
+      "note": "Left end is the Instructional Resources Center: a 9 m cream stair block, blank towards 59 with a bronze sign and a grey double door, its courtyard side fully glazed with patterned metal screens; then an 8 m brown end wall with one ribbon of 6 panes per upper floor and red-framed shopfront glazing with a red double door below. The back of the open court has dark ribbon windows with dark red frames and brown spandrels. The north wing's end (right) was not seen."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 3.6, "width": 1.15, "height": 2.2, "sill": 0.9, "frameColor": "#c9c6bd", "glassTint": "#4a5257" },
+      "note": "Two walls. The court side of the Instructional Resources Center: continuous ribbon windows on both upper floors under cream slabs that stand out 1.5 m, a mostly blank brown ground floor with letters. The 57 m wall on San Fernando Street was not seen. The 2024 map marks an accessible entrance on the court side near its east end."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.129, "width": 2.9, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.154, "width": 1.8, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.263, "width": 1.9, "kind": "double" }
+  ],
+  "features": [
+    "C-shaped, 3 storeys, flat roof, court open to the campus-east side",
+    "ochre-tan stucco on the main wings, cream and brown on the south-east wing",
+    "cream projecting slabs over every storey, about 1.5 m deep on the south-east wing",
+    "horizontal sunshade louvres in cream over each window row on the campus-west side",
+    "plain stair blocks at the wing ends with a full-height strip of glass",
+    "dark red-brown window frames, brown bands below the windows",
+    "windowless plant room about 3.5 m high on the roof of the south-east wing"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/Category:Buildings_of_San_Jos%C3%A9_State_University (Dudley Moorhead Hall DSC03892, 2012: 239 side)",
+    "https://events.sjsu.edu/dmh (campus calendar photo: stair block and louvres at the north end of the 239 side)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (Instructional Resources Center, about 2025: east end and court)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 10.7 m, plant room 14.3 m)"
+  ]
+}

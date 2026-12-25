@@ -1,0 +1,61 @@
+{
+  "style": "academic_modern",
+  "wallColor": "#c6cccd",
+  "trimColor": "#d3d8d5",
+  "roofColor": "#a8aaab",
+  "storeys": 8,
+  "storeyHeight": 4.75,
+  "groundFloorHeight": 5.6,
+  "windows": {
+    "type": "curtain",
+    "bay": 3.35,
+    "width": 1.68,
+    "frameColor": "#33474a",
+    "glassTint": "#2f5a60"
+  },
+  "sides": [
+    {
+      "bearingDeg": 321,
+      "windows": { "type": "curtain", "bay": 3.35, "width": 1.68, "frameColor": "#33474a", "glassTint": "#2f5a60" },
+      "note": "Campus-east half of the front on Paseo de San Carlos. All glass with thin white fins the full height, every 1.7 m. The front bends in and out like a shallow wave. An open stair stands behind the glass, lit yellow at night on all floors."
+    },
+    {
+      "bearingDeg": 336,
+      "windows": { "type": "curtain", "bay": 3.35, "width": 1.68, "frameColor": "#33474a", "glassTint": "#2f5a60" },
+      "note": "Campus-west half of the same wave, ending in a rounded corner. Under that corner the ground floor is cut back behind round dark grey columns, with a glazed lobby."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 3.35, "width": 1.7, "height": 4.4, "sill": 0.1, "frameColor": "#33474a", "glassTint": "#2f5a60" },
+      "note": "Lawn side. Floors 2 to 7: upright stripes of glass and silver metal panel, 1.7 m wide with some of 0.85 m, shifted a little on every floor. The top floor is one dark glass band with fins and stands out slightly. The last 10 m on the right are all glass and turn the rounded corner. The ground floor is set back behind dark columns under a low skirt of dark glass."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 3.35, "width": 1.7, "height": 4.4, "sill": 0.1, "frameColor": "#33474a", "glassTint": "#2f5a60" },
+      "note": "Alley side towards the West Garage. Same glass and silver stripes on the upper floors, above a dark grey metal-panel base with wall lights, service doors and a fenced plant yard."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen. Faces the end of Duncan Hall about 9 m away."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 59, "along": 0.841, "width": 3.0, "kind": "lobby" }
+  ],
+  "features": [
+    "8 storeys, both campus-north corners rounded, front on the paseo curved like a shallow wave",
+    "dark blue-green glass with thin white vertical fins",
+    "irregular upright stripes of glass and silver metal panel on the two long sides",
+    "set-back ground floor behind dark grey columns, under a low skirt of dark glass",
+    "open stair behind the glass front, glowing yellow at night",
+    "mechanical level behind a grey louvred screen with rounded corners, about 4 m high, with a row of exhaust stacks",
+    "stair and lift shafts stand out at the campus-west side and at the south-east corner"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.flad.com/work/?page=san-jose-state-university-ISB (architect's photos: 59 side, north-west corner, front at night)",
+    "https://www.mccarthy.com/projects/sjsu-interdisciplinary-science-building (builder's drone photos: front, 59 and 239 sides, roof)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (viewpoint 9, 2023: seen from South 4th Street)",
+    "lidar CA_SantaClaraCounty_2020_A20 (topped out but unfinished: roof 40.2 m, shafts 42 to 46 m)"
+  ]
+}

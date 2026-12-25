@@ -42,6 +42,10 @@ export interface PlayerCommand {
 /** Tunables. The Player track owns the feel from here on; change numbers, not call sites. */
 export const PLAYER = {
   radius: 0.35,
+  /** Top of the head above the feet: what has to fit under a beam or through a doorway. */
+  height: 1.8,
+  /** Tallest step climbed without jumping. */
+  stepUp: 0.4,
   eyeHeight: 1.65,
   walkSpeed: 2.4,
   runSpeed: 6.0,

@@ -7,10 +7,14 @@
 //   <url|file>         http(s)://, file:// or a path to a local .html file.
 //   --view "<view>" <png>
 //                      One more screenshot from the same page load; repeat it for as many views as you need. Everyone
-//                      shares one GPU queue, so prefer this to running the tool once per view. After the first
-//                      screenshot the tool calls `await window.__view("<view>")` in the page and shoots again.
-//                      The game takes the same text as its URL: --view "pos=190,820,-60&look=0,-90&time=9" top.png
-//                      A lab page can define `window.__view = async (text) => { ... }` and give it any meaning.
+//                      shares one GPU queue, so prefer this to running the tool once per view. The view is written
+//                      like the query string: --view "pos=190,820,-60&look=0,-90&time=9" top.png
+//                      The game moves there by itself (window.__view) and shows what a page load with that query
+//                      shows: a view without `time` is at the default hour, not at the last view's.
+//                      A lab page takes part by defining
+//                      `window.__shot = async (query) => { ... }`; it gets the view as an object, { pos: "190,820,-60",
+//                      look: "0,-90", time: "9" }, the same hook tools/qa/shots.mjs uses.
+//                      For a whole batch of pictures, tools/qa/shots.mjs is quicker still (see tools/qa/README.md).
 //   --size WxH         Viewport in CSS pixels; the PNG has exactly this size (device scale factor 1). Default 1920x1080.
 //   --eval "js"        Runs in the page after it is ready and before --wait. A returned value is printed as JSON.
 //                      Promises are awaited. Quotes, & and % are safe: arguments never pass through a shell.
@@ -172,6 +176,9 @@ async function run(o) {
       args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu', ...o.chromeArgs],
     });
     const context = await browser.newContext({ viewport: { width: o.size[0], height: o.size[1] }, deviceScaleFactor: 1 });
+    // Other agents save files all the time, and the dev server tells every open page to reload when a file it uses
+    // changes. Keep that message channel shut, so the page can't be reloaded in the middle of a shot.
+    await context.routeWebSocket(/^wss?:\/\/[^/]+\/\?token=/, () => {});
     const page = await context.newPage();
 
     // 1. Prove which adapter WebGL is on, from our own canvas with default attributes.
@@ -273,12 +280,14 @@ async function run(o) {
     for (const view of o.views) {
       let timer;
       try {
-        if (!(await page.evaluate(() => typeof window.__view === 'function'))) {
-          errors.push(`--view "${view.text}": this page does not define window.__view(text), so it has one view per load`);
+        const hook = await page.evaluate(() => (typeof window.__view === 'function' ? '__view' : typeof window.__shot === 'function' ? '__shot' : ''));
+        if (!hook) {
+          errors.push(`--view "${view.text}": this page defines neither window.__view(text) nor window.__shot(query), so it has one view per load`);
           continue;
         }
-        const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`window.__view did not finish in ${o.readyTimeout} ms`)), o.readyTimeout); });
-        await Promise.race([page.evaluate((text) => window.__view(text), view.text), late]);
+        const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`window.${hook} did not finish in ${o.readyTimeout} ms`)), o.readyTimeout); });
+        const move = hook === '__view' ? page.evaluate((text) => window.__view(text), view.text) : page.evaluate((query) => window.__shot(query), Object.fromEntries(new URLSearchParams(view.text.replace(/^[^?]*\?/, ''))));
+        await Promise.race([move, late]);
         log(`view: ${view.text}`);
       } catch (e) {
         errors.push(`--view "${view.text}" failed: ${String(e.message).split('\n')[0]}`);

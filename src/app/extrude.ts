@@ -150,6 +150,18 @@ export interface Volume {
 /** Walls start this far below baseY so nothing shows under them on a slope. */
 export const SKIRT = 1.5;
 
+/** The lowest ground along a ring, looked at about every `step` meters and at every corner. */
+export function lowestAlong(ring: XZ[], groundAt: (x: number, z: number) => number, step = 2): number {
+  let low = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % ring.length]!;
+    const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+    for (let k = 0; k < n; k++) low = Math.min(low, groundAt(p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n));
+  }
+  return low;
+}
+
 /**
  * The boxes to draw for one manifest entry: its footprint up to `height`, or its `parts` where the entry has them.
  * Parts are `building:part` volumes measured from baseY. If they cover most of the footprint they replace it

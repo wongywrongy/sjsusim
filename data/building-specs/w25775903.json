@@ -1,0 +1,45 @@
+{
+  "style": "mid-century stucco classroom block",
+  "wallColor": "#dfe0d9",
+  "trimColor": "#e9eae2",
+  "roofColor": "#c4c4c0",
+  "storeys": 2,
+  "storeyHeight": 4.2,
+  "windows": { "type": "none" },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "none" },
+      "note": "Entrance side, facing Clark Hall, 18 m and without windows. Upper half: smooth off-white stucco panels with thin vertical joints and a thin light metal edge at the top. Lower half: long thin concrete blocks painted pale grey (#b9bbb3). Left of the middle a deep blue barrel awning, about 5 m wide, carries the words University Technology Services; under it four glazed door leaves in white frames, up a concrete ramp with black pipe rails. An orange-brown slatted fence closes the yard at the left corner."
+    },
+    {
+      "bearingDeg": 329,
+      "note": "Not seen. Faces the court of Dudley Moorhead Hall, 14 m away. Its left half is a low angled part, about 3 m high, in front of the 8.4 m hall."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen. 32 m long, behind tall trees; a fenced service yard with a small separate structure (w791962171) lies in front of its left end."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "Not seen. Looks across the lawn towards the King Library."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 59, "along": 0.236, "width": 3.8, "kind": "double" }
+  ],
+  "features": [
+    "plain windowless box about 8.4 m high with a flat roof",
+    "deep blue barrel awning over the doors",
+    "off-white stucco above, pale grey painted blocks below",
+    "concrete ramp with black pipe rails in front of the doors",
+    "low angled part, 3 m high, on the campus-north side"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:University_Technology_Services_(San_Jos%C3%A9_State_University)_-_DSC03910.JPG (59 side, 2012)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (Computer Center, built 1955)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 8.4 m, low part about 3 m)"
+  ]
+}

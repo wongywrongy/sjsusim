@@ -1,0 +1,22 @@
+{
+  "style": "canopy",
+  "wallColor": "#82766c",
+  "trimColor": "#6a5f57",
+  "roofColor": "#8f8a83",
+  "storeys": 1,
+  "storeyHeight": 4.7,
+  "windows": { "type": "none" },
+  "features": [
+    "entrance roof of the King Library towards the campus plaza, not a building of its own",
+    "deep brown-bronze metal panel edge, about 1.2 m high, folded in the middle so its lower half leans inwards",
+    "white capitals DR. MARTIN LUTHER KING, JR. LIBRARY on the plaza side",
+    "narrow strip along the south and west foot of the library tower, wide triangle at the doors",
+    "glass pyramid standing on the roof in front of the glass wedge of the tower",
+    "open underneath, with the glazed library doors set back below it"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/Category:Dr._Martin_Luther_King_Jr._Library (plaza side with the canopy, several photos)",
+    "lidar CA_SantaClaraCounty_2020_A20 (canopy top 4.7 to 5.1 m; the 38 m also reported here is the library tower)"
+  ]
+}

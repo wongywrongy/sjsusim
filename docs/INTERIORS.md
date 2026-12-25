@@ -159,3 +159,62 @@ Eight floors, about 157,000 sq ft. Chemistry and biology teaching and research l
 6. **Interactive campus map:** https://map.sjsu.edu/
 7. **Spartan Village on the Paseo tours:** https://www.sjsu.edu/housing/housing-options/our-buildings/svp/svp-virtualtours.php
 8. **Hammer Theatre:** https://hammertheatre.com/
+
+## Follow-up findings (references agent, 2026-12-24)
+
+Added below the original text; nothing above was changed. The modeling notes built from these are in `docs/modeling/` (`interior-student-union.md`, `interior-king-library.md`, `interior-morris-dailey.md`, `interior-event-center.md`, `interior-rec-center.md`, `interior-tier2.md`), and what is still missing is ranked in `docs/modeling/GAPS.md`.
+
+### The eight leads
+1. **Classroom Search Tool.** [read: title only, "SJSU AAD Classroom Search"] The report is drawn by a script, so nothing can be read or saved without a browser. Kyle: open it, filter by building, and screenshot or export the table.
+2. **Lecture room layouts.** [found] Behind SJSU sign-in, with the hub at https://sites.google.com/sjsu.edu/assm/home/classrooms [found]. [read] https://www.sjsu.edu/provost/abso/academic-sched-space-mgmt/classrooms.php : rooms are either University Lecture Rooms or College Managed Lecture Rooms; lecture rooms are unlocked 7:00 to 22:30 on weekdays and 8:00 to 19:00 on Saturday; "All classroom furniture must remain in its assigned room and follow the posted layout." So each lecture room has its layout posted inside: a photo of that sheet is a furniture plan.
+3. **Supported classrooms list.** [read] The page no longer lists any room. It points to a lecture room list at https://www.sjsu.edu/academicscheduling/docs/Dept_Copy_University_lecture_room_list_.pdf , which now returns a general page, not a list [read].
+4. **2017 Facility Development Plan.** [read: text of the PDF saved in `refs/campus-general/`] Science Building and Washington Square Hall are two storeys. On San Fernando Street four of the five academic buildings are three storeys or less and Engineering is four. Duncan Hall: eight storeys counting the mechanical penthouse, 1967. Business Tower: nine storeys, small footprint, 1971. King Library: eight storeys, 2003. Campus Village 2: ten storeys. Campus Village B: fifteen. Two five-storey concrete garages fill most of the south-west frontage. Heating is by steam through underground tunnels. The section "Density: Increasing Building Heights" (page 42 in its contents list) has a map of building heights by storey band. Paseo de San Antonio runs four blocks, from Market Street to 4th Street.
+5. **Official virtual tour.** [read] The page links to https://tours.vntpoint.com/san-jose-state-university/ [read: drawn by a script, stops not readable]. Look at it in a browser; take nothing from it. [read] https://www.sjsu.edu/soar/explore-visit/video-tours.php lists five video tours: university housing, Student Union, King Library, Spartan Recreation and Aquatic Center, Hammer Theatre. The videos are probably on https://www.youtube.com/channel/UC1iapmTfp-JInSrEDhz2YcQ [found].
+6. **Interactive campus map.** [read: empty shell] Drawn by a script; no building list, photo or plan can be read from it.
+7. **Spartan Village on the Paseo.** [read] https://www.sjsu.edu/housing/housing-options/our-buildings/svp/svp-virtualtours.php lists eleven tours on vividmediavirtualtours.com/3d-model/ followed by `sjsu-svp-main-lobby`, `sjsu-sky-bridge-lounge`, `sjsu-svp-dining-cafe`, `sjsu-svp-gaming-room`, `sjsu-svp-kitchen`, `sjsu-svp-study-room`, `sjsu-svp-gym`, `sjsu-double-room-bathroom`, `sjsu-triple-room-bathroom`, `sjsu-quad-room-half-bathroom`, `sjsu-quad-room-bathroom` (each ending `/fullscreen/`) [found]. [read] https://www.sjsu.edu/housing/housing-options/our-buildings/svp/svp-floorplans.php : plans for the ground-floor lobby, second-floor amenities and a typical residential floor (3 to 14), as images in https://www.sjsu.edu/housing/pics/cv6/ (`SVP_L1_Feb24.png`, `SVP L2 Floor Plan_Feb24.png`, `SVP_ResFloors_Feb24.png`), now in the fetch script. The building is off the main campus, to the west along Paseo de San Antonio; "about four blocks" is my inference from the paseo's length in the Facility Development Plan, not a statement on the housing pages.
+8. **Hammer Theatre.** [read] https://hammertheatre.com/rentals/ : main auditorium 516 seats (orchestra 158, parterre 189, balcony 163); proscenium 41 ft wide, stage 34 ft deep, pit adding 12 ft at the centre; studio 52 x 35 ft, up to 120 people; roof terrace up to 120; main lobby up to 80 with a concessions counter, can open to the paseo; balcony lobby over the paseo; café 36 x 20 ft; lounge 36 x 13 ft. Seating map: https://hammertheatre.com/wp-content/uploads/2023/09/2023-Updated-Final-Sobrato-Auditorium-Seating-Map.pdf [found]. Both are in the fetch script.
+
+### King Library
+- [read] https://library.sjsu.edu/floor-plan now redirects to https://booking.sjlibrary.org/maps/location/king?mode=places . Each floor map (https://booking.sjlibrary.org/map/622 and the eight others listed above) is a drawing loaded from `d68g328n4ug0e.cloudfront.net`, and that host's robots.txt forbids scripts. The tour's floor pictures (`self-guidedtour`, `lowerlevel`, `1stfloor`, `2nd`, `4thfloor`, `5th`, `8th`, all `.png`, on `d2jv02qf7xgjwx.cloudfront.net/customers/830/images/`) are forbidden the same way. Kyle: screenshot each in a browser into `refs/king-library/`.
+- [read: architect photos now in `refs/king-library/`] The atrium is a tall narrow slot about 9 m wide with stacked escalators on one side and wood-faced balconies on the other; the eighth-floor reading room sits under the long sloping raised roof.
+
+### Morris Dailey Auditorium
+- [read] https://events.sjsu.edu/md : 781 seats, "lecture hall and event venue". Three photos from it and from https://events.sjsu.edu/event/economic-summit are in `refs/tower-hall/` (names start `ea042358`, `1aaedad3`, `5d6ef291`). They show the stage end and both side walls: red curtain in a plain white frame, tall arched windows over exit doors, a relief frieze, dark wood panelling, pendant lanterns, black seats on a gentle slope, a balcony at the rear.
+- No plan, no balcony view, no lobby photo found. The historic stage photo on calisphere (listed above) answers scripts with a bot check.
+
+### Spartan Recreation and Aquatic Center
+- [read: `SJSU-Case-Study` PDF in `refs/rec-center/`] 128,000 sq ft; finished 16 April 2019; Gensler with Hunt Construction; a 50 m competition pool with diving platforms and a recreation pool; three full courts plus a multi-purpose activity court; a 1/8-mile running track on the second floor, hung from the roof; climbing wall and bouldering area; five workout spaces; four studios; team and community locker rooms.
+- [read] https://spartanrecreation.com/srac : 20,000 sq ft of cardio and strength equipment, a study lounge, a sundeck and barbecue area by the recreation pool.
+- No floor plan exists on the public pages [read: spartanrecreation.com/facilities, /srac]. The old facility-maps page (sjsu.edu/spartanrec/facilities/maps/) is gone (404) [read]. The athleticbusiness.com gallery refuses scripts (403).
+
+### Event Center
+- [read] https://en.wikipedia.org/wiki/Provident_Credit_Union_Event_Center : ground broken 1 October 1986, opened 8 September 1989, cost 31 million dollars.
+
+### Housing
+- [read: plans in `refs/campus-village-a/` and `-b/`] The whole-floor plans of Campus Village A and B carry scale bars (A: 1 inch = 24 ft; B: 1 inch = 56 ft) and a north arrow, so rooms can be sized from them.
+
+### Public art on the grounds
+- [read] https://www.sjsu.edu/ha-public-art-tour/public-art/index.php lists twelve works, each with a page in the same folder: `arch-dignity.php`, `black-power.php`, `alebrijes.php`, `harumo-sato.php`, `muwekma.php`, `sophie.php`, `urban-rooms.php`, `textile-murals.php`, `commemoration-pueblo.php`, `100-block.php`, `japanese-memorial.php`, `man-fire.php`. The works belong to their artists: place a stand-in, do not copy them.
+- [read] https://en.wikipedia.org/wiki/Arch_of_Dignity,_Equality,_and_Justice : by Judy Baca, 2008; plaster arch with five tile mosaics and a stacked glass eagle. Wikipedia gives 25 ft; the lidar shows 6.7 m (22 ft). Details in `docs/modeling/campus-grounds.md`.
+
+### Sources that turned out thin
+- `refs/science-building-isb/`: only the 23 files with `ISB` in the name show the building. The rest came from the architect's and builder's pages and show other projects.
+- `refs/campus-village-2/`: half the files are the builder's unrelated press pictures.
+
+### Coverage now
+The table at the top is from before the downloads and could not be edited. This is what `refs/` holds today.
+
+| Building | Floor plans saved | Inside photos saved | Modeling note |
+|---|---|---|---|
+| King Library | none: the nine floor maps must be saved by hand | atrium, eighth floor, lift lobby, special collections | `interior-king-library.md` |
+| Student Union | all three levels | good | `interior-student-union.md` |
+| Event Center | none, and no seating chart | arena bowl and concourse | `interior-event-center.md` |
+| Spartan Recreation and Aquatic Center | none | good; room positions worked out from sight lines | `interior-rec-center.md` |
+| Morris Dailey Auditorium | none | three, all looking at the stage | `interior-morris-dailey.md` |
+| Campus Village B and A | whole floors, with scale bars | none (browser tours only) | `interior-tier2.md` |
+| Campus Village C and 2, Joe West, Washburn | single rooms only | none (browser tours only) | `interior-tier2.md` |
+| Interdisciplinary Science Building | none | renderings only | `interior-tier2.md` |
+| Hammer Theatre | seating map; room sizes as text | small pictures of each room | `interior-tier2.md` |
+| Spartan Village on the Paseo | three floors | none (browser tours only) | `interior-tier2.md` |
+| Clark Hall, Sweeney Hall | none | two rooms, one room | none |
+| Every other building | none | none | none; needs the Classroom Search Tool, by hand |

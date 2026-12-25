@@ -4,7 +4,7 @@ Read from the official plan, dated October 2026: `refs/student-union/SU_Floorpla
 Marks: **[plan]** read from the plan, **[seen]** in a photo, **[est]** estimate, **[guess]**.
 
 ## Plan box and how to place it
-Positions are in a box laid over the OSM outline `w25774831`: **u** runs along the length from the west end (0 to 203 m), **v** from the south line northward (0 to 68 m).
+Positions are in a box laid over the OSM outline `w25774831`: **u** runs along the length from the west end (0 to 203 m), **v** from the south line northward (0 to 68 m). Box origin and its accuracy (good to about 1 m): see the header of `student-union.md`.
 World east = 156.4 + 0.857 u - 0.515 v. World north = 56.0 + 0.515 u + 0.857 v.
 Scale check: the plan was fitted to the outline at both ends (9.15 px per metre); sizes are good to about 1 m.
 The OSM outline of the centre block is the concrete frame. The glass walls sit 3 to 6 m inside it [plan against outline].

@@ -1,0 +1,59 @@
+{
+  "style": "academic_historic",
+  "wallColor": "#e4dfd7",
+  "trimColor": "#d9d3c8",
+  "roofColor": "#b2604c",
+  "storeys": 2,
+  "storeyHeight": 4.2,
+  "groundFloorHeight": 5.6,
+  "windows": {
+    "type": "punched",
+    "bay": 2.4,
+    "width": 1.4,
+    "height": 2.9,
+    "sill": 1.0,
+    "frameColor": "#9db0a0",
+    "glassTint": "#4b5553"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 3.0, "width": 1.7, "height": 2.9, "sill": 1.0, "frameColor": "#9db0a0", "glassTint": "#4b5553" },
+      "note": "South 4th Street front, half hidden by old pepper trees. Left (north): 29 m of wide sage-green windows on two floors. Then the entrance bay, 6 m wide with sloping buttresses: 9 steps, a round arch about 2.6 m wide framed in small coloured tiles, a carved stone balustrade above it, a double round-headed window in a brick arch, and a low gable filled with teal and gold glazed tile. Right: 9 m of blank wall with the blue letters SAN JOSE STATE UNIVERSITY, a carved ornament and an iron trellis."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 2.2, "width": 1.3, "height": 2.9, "sill": 1.0, "frameColor": "#9db0a0", "glassTint": "#4b5553" },
+      "note": "Side along Paseo de San Antonio. Left 28 m: windows in groups of three on both floors, ornamental panels between the upper ones, and a ramp down to a row of basement openings under the brick base. Middle: a 14 m wing stands 4 to 5 m forward, with round-headed windows, sloping buttresses and a gabled tile roof. Right 23 m not seen."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 3.0, "width": 1.6, "height": 3.1, "sill": 0.9, "frameColor": "#b4c1b4", "glassTint": "#5a625f" },
+      "note": "The 23 m east end by the lawn: tall ground-floor windows, 2 panes wide and 3 high under a small moulding; the upper floor is blank near the corner. Copper-brown downpipes. The 2024 map marks the accessible entrance at along 0.7, in the courtyard."
+    },
+    {
+      "bearingDeg": 329,
+      "note": "Courtyard side, not seen. The north end joins the Science Building."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.779, "width": 2.6, "kind": "double" }
+  ],
+  "features": [
+    "low hipped roofs of red clay tile around a flat middle, short eaves with small rafter ends",
+    "white hand-trowelled stucco on a red brick base about 1.5 m high",
+    "thin string course between the two floors",
+    "entrance bay with a shallow gable of teal and gold glazed tile above a double round-headed window",
+    "carved stone balustrade on brackets over the round entrance arch",
+    "sloping corner buttresses on the entrance bay and on the south wing",
+    "blue metal letters on the blank wall right of the entrance",
+    "brown downpipes with funnel heads, iron wall lanterns beside the door"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (viewpoint 8, 2023: 239 and 149 sides; text on the tile murals and the loading ramp)",
+    "https://commons.wikimedia.org/wiki/Category:Washington_Square_Hall (239 side: two photos of 2012 named Natural Science Building, one of 2016)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 60: entrance; page 36: 59 side)",
+    "lidar CA_SantaClaraCounty_2020_A20 (eaves about 10 m, ridges 12 to 13 m)"
+  ]
+}

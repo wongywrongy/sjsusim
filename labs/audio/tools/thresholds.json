@@ -1,0 +1,48 @@
+{
+  "_": "Pass numbers for the sound checks. Written before any sound was tuned (24 Dec 2026); tune the sounds, not these.",
+  "budget": {
+    "publicAudioBytes": 4000000
+  },
+  "peaks": {
+    "_": "preLimiterDb: float peak of the mix before the safety stage. truePeakDb: ffmpeg ebur128 true peak of the final output.",
+    "preLimiterDb": -3.0,
+    "truePeakDb": -1.0,
+    "dcOffset": 0.002
+  },
+  "walks": {
+    "_": "Integrated loudness window per walk (LUFS). The street corner is meant to be louder than the lawn. spreadLu is the largest allowed gap between any two walks.",
+    "lawn-1000": [-36, -26],
+    "corner-1700": [-28, -19],
+    "paseo-2100": [-38, -27],
+    "spreadLu": 12,
+    "ambienceStepLuPerSecond": 3.0,
+    "ambienceStepOnStreetLuPerSecond": 5.0,
+    "shortTermRangeLu": 14
+  },
+  "places": {
+    "_": "The ambience alone, standing still at a set of campus places at the same hour: quietest to loudest.",
+    "spreadLu": 16,
+    "floorLufs": -46
+  },
+  "clicks": {
+    "_": "At every scheduled fade or segment change, the transient measure within 6 ms may not exceed this percentile of the same layer's own background. A hard cut inserted on purpose must exceed it.",
+    "percentile": 99.9,
+    "marginDb": 3.0
+  },
+  "takes": {
+    "_": "In the shipped files: loudest sample within 3 ms of where a one-shot starts or ends, and in the silence between two of them, against the peak of that one-shot. A one-shot that starts or ends above this clicks.",
+    "edgeDb": -30,
+    "gapDb": -50
+  },
+  "loops": {
+    "_": "Peak of the autocorrelation of band envelopes at lags over 2 s, in a long render of each sustained layer. A plain loop of the same file scores near 1 and must fail.",
+    "maxAutocorrelation": 0.5,
+    "minControlAutocorrelation": 0.8,
+    "maxSegmentLevelStepLu": 3.0
+  },
+  "frame": {
+    "_": "Average and 99th percentile of update() in milliseconds, headless Chrome on this PC. A phone is taken as about 6 times slower.",
+    "meanMs": 0.1,
+    "p99Ms": 1.0
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "style": "mid-century stucco classroom block",
+  "wallColor": "#d8c1a6",
+  "trimColor": "#cdb8a3",
+  "roofColor": "#9fa19b",
+  "storeys": 2,
+  "storeyHeight": 3.45,
+  "groundFloorHeight": 3.4,
+  "windows": {
+    "type": "ribbon",
+    "bay": 4.8,
+    "width": 1.2,
+    "height": 2.0,
+    "sill": 0.75,
+    "frameColor": "#44736b",
+    "glassTint": "#38444a"
+  },
+  "sides": [
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "bay": 4.6, "width": 1.15, "height": 2.1, "sill": 0.9, "frameColor": "#44736b", "glassTint": "#38444a" },
+      "note": "Main front on the walk. The left (south) 25 m is flat wall with one window band per floor, six panes or more of 1.1 m each and 1.7 m high, ending 2.5 m before the frame. From there to the north corner, 31 m, both floors are one deep frame: the roof and a thin light slab between the floors stand out about 1.5 m, end walls close it, and behind it run unbroken window bands over dark teal panels (#335c59). The main entrance is at the left end of this frame, up 4 steps: four white glazed door leaves, 3.5 m together, under the letters ADMINISTRATION. The 2024 map marks the accessible entrance here."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "ribbon", "bay": 4.8, "width": 1.2, "height": 1.6, "sill": 0.9, "frameColor": "#44736b", "glassTint": "#38444a" },
+      "note": "Parking side. The left (west) 6.5 m is blank wall; then 40 m of window bands on both floors, and in front of each band five or six long horizontal light louvers, about 1.2 m high together, hanging from the roof edge and from the floor slab. A thin end wall closes the row at the right. The court side of the north wing has the same louvers."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "none" },
+      "note": "Ends of the two wings and the open court between them. The south-west end, 9 m wide, is blank wall with the letters ADMINISTRATION, a recessed glass door at its left, a plain service door at its right and one small louver near the roof. The court walls and the end of the north wing were not seen. The 2024 map marks the accessible entrance at this end."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 4.8, "width": 1.2, "height": 2.0, "sill": 0.75, "frameColor": "#44736b", "glassTint": "#38444a" },
+      "note": "San Fernando Street side, behind street trees (seen in part, October 2026): the same deep frame with a light slab between the floors, window bands and teal panels; the left (east) end is flat tan wall with one teal-framed window at the ground floor. The north wing is the Career Center on the 2024 map."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 59, "along": 0.481, "width": 3.5, "kind": "double" },
+    { "bearingDeg": 239, "along": 0.866, "width": 2.5, "kind": "double" }
+  ],
+  "features": [
+    "low two-floor C-shaped block with a flat roof and a thin grey edge strip at the top",
+    "deep projecting frame around long window bands, with a thin light slab between the floors",
+    "long horizontal louvers as sunshades in front of the windows on the south side",
+    "dark teal panels below the upper windows and teal window frames",
+    "pinkish tan stucco, blank at the wing ends"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:Administration_Building_(San_Jos%C3%A9_State_University)_-_DSC03909.JPG (south-west corner, 2012)",
+    "https://events.sjsu.edu/adm (campus calendar photo, straight view of the 59 side with the entrance)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (postcard of the 1960s: 59 side; built 1957)",
+    "https://commons.wikimedia.org/wiki/File:Flock_Camera_-_SJSU_-_San_Fernando_St_(1).jpg (part of the 329 side, October 2026: still standing)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 7.1 m)"
+  ]
+}

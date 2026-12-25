@@ -1,0 +1,461 @@
+/**
+ * The ground material: one MeshStandardMaterial for every surface class, so the whole ground is one
+ * shader program and one draw call per chunk.
+ *
+ * How a pixel gets its look:
+ *   - the vertex carries a surface id; uniform tables give that surface its texture layer, real-world
+ *     tile size, target colour and flags (surfaces.ts LOOKS);
+ *   - texture coordinates come from the world position, turned to the street grid, so paving joints
+ *     and brick courses line up with the streets and no UV attribute is stored;
+ *   - two texture arrays hold all layers: albedo (sRGB) and "nrm" (normal x, normal y, roughness);
+ *   - the albedo is divided by the layer's mean colour and multiplied by the surface's target colour,
+ *     so a photo only supplies the pattern and every surface keeps a chosen, physically plausible colour;
+ *   - surfaces with no structure (grass, asphalt, mulch, soil) blend two samples whose offsets follow a
+ *     slow noise, which removes the visible repeat; structured ones (brick, brushed concrete) tile as laid;
+ *   - a small tiling noise texture drives slow brightness drift, dry patches in lawns and ripples on water;
+ *   - concrete gets scored joints computed in the shader (anti-aliased), with a small tint per slab;
+ *   - a lawn gets mowing stripes and, in its 0.3 m edge band, a ragged strip of bare earth.
+ *
+ * Until the textures arrive the ground shows the flat target colours, so the campus is never blank.
+ * Lights, shadows (sun cascades included) and fog are three's own: this only patches where the
+ * material's colour, roughness and normal come from.
+ */
+import { DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
+import type { GameContext, QualityLevel } from '../../../shared/types';
+import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
+import { hash2i, unit } from '../util/hash';
+import { LAWN_SOIL_COLOR, LOOKS, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
+
+/** Parts of the look that can be switched off one by one (lab: ?gm=<sum>), and that low quality drops. */
+export const FEATURE = { textures: 1, normals: 2, stochastic: 4, joints: 8, lawn: 16, water: 32, macro: 64 } as const;
+export const ALL_FEATURES = 127;
+
+const DEFINE: Record<keyof typeof FEATURE, string> = { textures: 'G_TEX', normals: 'G_NORMALS', stochastic: 'G_STOCH', joints: 'G_JOINTS', lawn: 'G_LAWN', water: 'G_WATER', macro: 'G_MACRO' };
+const LAYERS = TEX_NAMES.length;
+const DIR = 'textures/nature/ground/';
+const NOISE_SIZE = 128;
+
+/**
+ * Which files each quality level reads and the edge, in pixels, of the texture arrays it makes of them.
+ * Six RGBA layers with mipmaps take 2.1 MB at 256 px, 8.4 MB at 512 px and 33.6 MB at 1024 px, so the three
+ * levels hold 10.5, 41.9 and 67.1 MB: inside the ground's share of 16, 65 and 130 MB (tools/assets/budgets.json).
+ * Colour gets the pixels first; the normal and roughness array runs one size down on low and medium.
+ */
+const TEXTURE_PLAN: Record<QualityLevel, { albedo: { file: string; px: number }; nrm: { file: string; px: number } }> = {
+  low: { albedo: { file: '512', px: 512 }, nrm: { file: '512', px: 256 } },
+  medium: { albedo: { file: '1k', px: 1024 }, nrm: { file: '512', px: 512 } },
+  high: { albedo: { file: '1k', px: 1024 }, nrm: { file: '1k', px: 1024 } },
+};
+
+interface TextureManifest {
+  sizes: string[];
+  layers: { name: string; tile: number; meanLinear: [number, number, number]; files: Record<string, { albedo: string; nrm: string; bytes: number }> }[];
+}
+
+export interface GroundMaterial {
+  material: MeshStandardMaterial;
+  /** Feature bits in use right now. */
+  readonly features: number;
+  setFeatures(mask: number): void;
+  /** Bytes the textures take on the GPU, mipmaps included. */
+  textureBytes(): number;
+  /** Sky radiance reflected by water, linear. */
+  setSky(r: number, g: number, b: number): void;
+  setTime(seconds: number): void;
+  /** True once the texture arrays are in use; false if they could not be loaded and the flat colours stay. */
+  loaded: Promise<boolean>;
+  dispose(): void;
+}
+
+const VERT_PARS = /* glsl */ `
+attribute vec4 aSurf;
+flat varying vec3 vGSurf;
+varying float vGEdge;
+varying vec3 vGPos;
+`;
+
+const VERT_MAIN = /* glsl */ `
+vGSurf = vec3( aSurf.x, aSurf.z, 0.0 );
+vGEdge = aSurf.y * ( 1.0 / 255.0 );
+vGPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+`;
+
+const FRAG_PARS = /* glsl */ `
+uniform sampler2DArray uGAlbedo;
+uniform sampler2DArray uGNrm;
+uniform sampler2D uGNoise;
+uniform vec4 uGSurf[ ${SURF_COUNT} ];   // layer, repeats per meter, flags, joint spacing (m)
+uniform vec3 uGColor[ ${SURF_COUNT} ];  // target albedo, linear
+uniform vec4 uGRough[ ${SURF_COUNT} ];  // roughness at map 0, at map 1, texture contrast kept
+uniform vec3 uGGain[ ${LAYERS} ];       // 1 / mean albedo of the layer
+uniform vec2 uGRot;                     // cos, sin of the street grid bearing
+uniform vec3 uGSoil;
+uniform vec3 uGSky;
+uniform float uGTime;
+flat varying vec3 vGSurf;
+varying float vGEdge;
+varying vec3 vGPos;
+
+float gHash( vec2 p ) {
+	return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+}
+// A different place in the texture for each pattern index.
+vec2 gOffset( float i ) {
+	return fract( vec2( 0.7548777, 0.5698403 ) * ( i * 3.0 + 1.0 ) );
+}
+`;
+
+/** Replaces <map_fragment>. Leaves gAlbedo, gRough, gN (tangent-space normal xy) and gSky for later chunks. */
+const FRAG_SURFACE = /* glsl */ `
+int gId = int( vGSurf.x + 0.5 );
+vec4 gS = uGSurf[ gId ];
+vec4 gR = uGRough[ gId ];
+vec3 gAlbedo = uGColor[ gId ];
+float gRough = mix( gR.x, gR.y, 0.7 );
+vec2 gN = vec2( 0.0 );
+float gSky = 0.0;
+int gFlags = int( gS.z + 0.5 );
+bool gWall = vGSurf.y > 0.5;
+vec3 gNw = inverseTransformDirection( normalize( vNormal ), viewMatrix );
+// Meters along the street grid: x toward grid east, y toward grid south. Walls: along the wall, down.
+vec2 gGrid = gWall
+	? vec2( vGPos.x * gNw.z - vGPos.z * gNw.x, - vGPos.y )
+	: vec2( vGPos.x * uGRot.x - vGPos.z * uGRot.y, vGPos.x * uGRot.y + vGPos.z * uGRot.x );
+vec2 gDx = dFdx( gGrid );
+vec2 gDy = dFdy( gGrid );
+vec2 gFw = abs( gDx ) + abs( gDy ) + 1e-6;
+#if defined( G_MACRO ) || defined( G_STOCH ) || defined( G_LAWN )
+	vec4 gNa = texture( uGNoise, gGrid * 0.0137 );
+	vec4 gNb = texture( uGNoise, gGrid * 0.0885 + vec2( 0.37, 0.11 ) );
+#else
+	vec4 gNa = vec4( 0.5 );
+	vec4 gNb = vec4( 0.5 );
+#endif
+
+#ifdef G_TEX
+{
+	float layer = gS.x;
+	vec2 uv = gGrid * gS.y;
+	vec2 dx = gDx * gS.y;
+	vec2 dy = gDy * gS.y;
+	vec4 ta;
+	vec4 tn;
+	#ifdef G_STOCH
+	if ( ( gFlags & 1 ) != 0 ) {
+		// The slow noise picks a pattern index per place; neighbours in index are cross-faded.
+		float l = gNa.r * 8.0;
+		float i = floor( l );
+		float f = l - i;
+		vec2 ua = uv + gOffset( i );
+		vec2 ub = uv + gOffset( i + 1.0 );
+		vec4 a = textureGrad( uGAlbedo, vec3( ua, layer ), dx, dy );
+		vec4 b = textureGrad( uGAlbedo, vec3( ub, layer ), dx, dy );
+		float w = smoothstep( 0.2, 0.8, f - 0.1 * dot( a.rgb - b.rgb, vec3( 1.0 ) ) );
+		ta = mix( a, b, w );
+		tn = mix( textureGrad( uGNrm, vec3( ua, layer ), dx, dy ), textureGrad( uGNrm, vec3( ub, layer ), dx, dy ), w );
+	} else
+	#endif
+	{
+		ta = textureGrad( uGAlbedo, vec3( uv, layer ), dx, dy );
+		tn = textureGrad( uGNrm, vec3( uv, layer ), dx, dy );
+	}
+	gAlbedo *= mix( vec3( 1.0 ), ta.rgb * uGGain[ int( layer + 0.5 ) ], gR.z );
+	gRough = mix( gR.x, gR.y, tn.b );
+	#ifdef G_NORMALS
+		gN = tn.rg * 2.0 - 1.0;
+	#endif
+}
+#endif
+
+#ifdef G_MACRO
+	gAlbedo *= mix( 0.87, 1.13, gNa.g * 0.6 + gNb.g * 0.4 );
+#endif
+
+#ifdef G_JOINTS
+if ( ( gFlags & 2 ) != 0 && ! gWall ) {
+	float sp = gS.w;
+	vec2 q = gGrid / sp;
+	vec2 cell = floor( q );
+	vec2 fq = q - cell;
+	vec2 d = min( fq, 1.0 - fq ) * sp;      // meters to the nearest joint, each way
+	const float W = 0.010;                  // a tooled joint is about 10 mm wide
+	vec2 cov = clamp( ( W * 0.5 - d ) / gFw + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), W / gFw );
+	float joint = max( cov.x, cov.y );
+	float seen = clamp( sp / ( max( gFw.x, gFw.y ) * 3.0 ), 0.0, 1.0 );   // slabs smaller than 3 pixels: no tint
+	float h = gHash( cell );
+	float h2 = gHash( cell + 17.3 );
+	gAlbedo *= 1.0 + ( h - 0.5 ) * 0.07 * seen;
+	gAlbedo.r *= 1.0 + ( h2 - 0.5 ) * 0.03 * seen;
+	gAlbedo.b *= 1.0 - ( h2 - 0.5 ) * 0.03 * seen;
+	gAlbedo *= 1.0 - 0.6 * joint;
+	gRough = mix( gRough, 0.97, joint );
+	#ifdef G_NORMALS
+		// the two walls of the groove lean toward its middle
+		vec2 side = step( 0.5, fq ) * 2.0 - 1.0;
+		gN += vec2( side.x * cov.x, - side.y * cov.y ) * 0.45;
+	#endif
+}
+#endif
+
+#ifdef G_LAWN
+if ( ( gFlags & 4 ) != 0 ) {
+	// Mowing: neighbouring passes of a 1.4 m deck lean opposite ways and catch the light differently.
+	float tri = abs( fract( gGrid.y / 2.8 ) - 0.5 ) * 4.0 - 1.0;
+	float seen = clamp( 1.4 / ( gFw.y * 3.0 ), 0.0, 1.0 );
+	gAlbedo *= 1.0 + 0.06 * clamp( tri * 6.0, - 1.0, 1.0 ) * seen;
+	// thirsty patches
+	float dry = smoothstep( 0.58, 0.9, gNa.b * 0.7 + gNb.b * 0.3 );
+	gAlbedo = mix( gAlbedo, gAlbedo * vec3( 1.35, 1.12, 0.8 ), dry * 0.55 );
+	// the cut edge: a ragged strip of bare earth, then thin grass
+	if ( vGEdge < 0.999 ) {
+		float ragged = vGEdge * 0.3 + ( gNb.r - 0.5 ) * 0.10 + ( gNb.a - 0.5 ) * 0.05;
+		float bare = 1.0 - smoothstep( 0.03, 0.09, ragged );
+		float thin = ( 1.0 - smoothstep( 0.05, 0.3, ragged ) ) * 0.45;
+		gAlbedo = mix( gAlbedo, uGSoil * ( 0.75 + 0.5 * gNb.g ), max( bare, thin ) );
+		gRough = mix( gRough, 1.0, bare );
+	}
+}
+#endif
+
+#ifdef G_WATER
+if ( ( gFlags & 8 ) != 0 && ! gWall ) {
+	vec2 px = dFdx( vGPos.xz );
+	vec2 py = dFdy( vGPos.xz );
+	vec2 r1 = textureGrad( uGNoise, vGPos.xz * 0.11 + vec2( 0.013, 0.007 ) * uGTime, px * 0.11, py * 0.11 ).rg - 0.5;
+	vec2 r2 = textureGrad( uGNoise, vGPos.xz * 0.27 - vec2( 0.011, - 0.017 ) * uGTime, px * 0.27, py * 0.27 ).ba - 0.5;
+	gN = ( r1 + r2 ) * 0.16;
+	gRough = 0.07;
+	gSky = 1.0;
+}
+#endif
+
+if ( gWall ) gAlbedo *= mix( 0.72, 1.0, vGEdge );   // grime at the foot of a curb or riser
+diffuseColor.rgb = gAlbedo;
+`;
+
+/** Replaces <normal_fragment_maps>: tangent frame from the street grid (or the wall), no UV derivatives. */
+const FRAG_NORMAL = /* glsl */ `
+{
+	vec3 t = gWall ? vec3( gNw.z, 0.0, - gNw.x ) : vec3( uGRot.x, 0.0, - uGRot.y );
+	t = normalize( t - gNw * dot( gNw, t ) );
+	vec3 b = cross( gNw, t );
+	vec2 nxy = clamp( gN, - 0.95, 0.95 );
+	vec3 nw = normalize( t * nxy.x + b * nxy.y + gNw * sqrt( max( 0.05, 1.0 - dot( nxy, nxy ) ) ) );
+	normal = normalize( ( viewMatrix * vec4( nw, 0.0 ) ).xyz );
+}
+`;
+
+const FRAG_EMISSIVE = /* glsl */ `
+#ifdef G_WATER
+if ( gSky > 0.0 ) {
+	float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
+	float fres = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
+	totalEmissiveRadiance += uGSky * fres;
+	diffuseColor.rgb *= 1.0 - fres;
+}
+#endif
+`;
+
+/** Four channels of tiling value noise, two octaves each. */
+function makeNoise(): DataTexture {
+  const size = NOISE_SIZE;
+  const data = new Uint8Array(size * size * 4);
+  const lattice = (x: number, y: number, period: number, seed: number): number => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const at = (i: number, j: number): number => unit(hash2i(((i % period) + period) % period, ((j % period) + period) % period, seed));
+    const a = at(xi, yi);
+    const b = at(xi + 1, yi);
+    const c = at(xi, yi + 1);
+    const d = at(xi + 1, yi + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  for (let c = 0; c < 4; c++) {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const v = y / size;
+        const n = 0.68 * lattice(u * 16, v * 16, 16, 101 + c * 7) + 0.32 * lattice(u * 32, v * 32, 32, 211 + c * 7);
+        // value noise bunches around 0.5: stretch it so the full range is used
+        data[(y * size + x) * 4 + c] = Math.max(0, Math.min(255, Math.round(255 * (0.5 + (n - 0.5) * 1.7))));
+      }
+    }
+  }
+  const t = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.colorSpace = NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Decode one image file to RGBA bytes, top row first, with no colour management. */
+async function decode(ctx: GameContext, path: string, px: number): Promise<Uint8ClampedArray> {
+  const blob = await fetchBlob(ctx, path);
+  const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const canvas: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(px, px) : Object.assign(document.createElement('canvas'), { width: px, height: px });
+  const c2d = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
+  if (!c2d) throw new Error('no 2D canvas to decode textures with');
+  c2d.drawImage(bitmap, 0, 0, px, px);
+  bitmap.close();
+  return c2d.getImageData(0, 0, px, px).data;
+}
+
+function arrayTexture(data: Uint8Array, px: number, srgb: boolean, anisotropy: number): DataArrayTexture {
+  const t = new DataArrayTexture(data, px, px, LAYERS);
+  t.format = RGBAFormat;
+  t.type = UnsignedByteType;
+  t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = anisotropy;
+  // The pixels are only needed for the upload: let the 2 to 25 MB go afterwards.
+  t.onUpdate = () => {
+    (t.image as { data: Uint8Array | null }).data = null;
+  };
+  t.needsUpdate = true;
+  return t;
+}
+
+export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted: number = ALL_FEATURES): GroundMaterial {
+  const quality = ctx.quality;
+  // Low: one sample per surface instead of two, and no ripples.
+  const allowed = quality === 'low' ? ALL_FEATURES & ~FEATURE.stochastic : ALL_FEATURES;
+  const plan = TEXTURE_PLAN[quality];
+
+  const surf = new Float32Array(SURF_COUNT * 4);
+  const color = new Float32Array(SURF_COUNT * 3);
+  const rough = new Float32Array(SURF_COUNT * 4);
+  for (let s = 0; s < SURF_COUNT; s++) {
+    const l = LOOKS[s as SurfId];
+    surf.set([l.layer, 1 / l.tile, l.flags, l.joint || 1], s * 4);
+    color.set(l.color, s * 3);
+    rough.set([l.rough[0], l.rough[1], l.contrast, 0], s * 4);
+  }
+  const gain = new Float32Array(LAYERS * 3).fill(1);
+  const noise = makeNoise();
+  const blank = (srgb: boolean): DataArrayTexture => {
+    const t = new DataArrayTexture(new Uint8Array(4 * LAYERS).fill(128), 1, 1, LAYERS);
+    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  const uniforms = {
+    uGAlbedo: { value: blank(true) },
+    uGNrm: { value: blank(false) },
+    uGNoise: { value: noise },
+    uGSurf: { value: surf },
+    uGColor: { value: color },
+    uGRough: { value: rough },
+    uGGain: { value: gain },
+    uGRot: { value: [Math.cos(gridAngle), Math.sin(gridAngle)] },
+    uGSoil: { value: [...LAWN_SOIL_COLOR] },
+    uGSky: { value: [0.33, 0.42, 0.6] },
+    uGTime: { value: 0 },
+  };
+
+  const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  material.name = 'nature:ground';
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <map_fragment>', FRAG_SURFACE)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
+  };
+
+  let texturesOn = false;
+  let features = 0;
+  let textureBytes = Math.round((NOISE_SIZE * NOISE_SIZE * 4 * 4) / 3);
+  const baseDefines = { ...material.defines };
+  const apply = (mask: number): void => {
+    let m = mask & allowed;
+    if (!texturesOn) m &= ~(FEATURE.textures | FEATURE.normals | FEATURE.stochastic);
+    if (!(m & FEATURE.textures)) m &= ~(FEATURE.normals | FEATURE.stochastic);
+    if (m === features && material.version > 0) return;
+    features = m;
+    const defines: Record<string, unknown> = { ...baseDefines };
+    for (const key of Object.keys(FEATURE) as (keyof typeof FEATURE)[]) if (m & FEATURE[key]) defines[DEFINE[key]] = '';
+    material.defines = defines;
+    material.needsUpdate = true;
+  };
+  let wantedNow = wanted;
+  let disposed = false;
+  apply(wanted);
+
+  const loaded = (async (): Promise<boolean> => {
+    try {
+      if (!hasFile(ctx, `${DIR}ground.json`)) throw new Error('ground.json is not there (run labs/nature/tools/build-textures.mjs)');
+      const manifest = await fetchJson<TextureManifest>(ctx, `${DIR}ground.json`);
+      const byName = new Map(manifest.layers.map((l) => [l.name, l]));
+      const pa = plan.albedo.px;
+      const pn = plan.nrm.px;
+      const albedo = new Uint8Array(pa * pa * 4 * LAYERS);
+      const nrm = new Uint8Array(pn * pn * 4 * LAYERS);
+      await Promise.all(
+        TEX_NAMES.map(async (name, i) => {
+          const layer = byName.get(name);
+          const fa = layer?.files[plan.albedo.file]?.albedo;
+          const fn = layer?.files[plan.nrm.file]?.nrm;
+          if (!layer || !fa || !fn) throw new Error(`layer "${name}" has no ${plan.albedo.file} or ${plan.nrm.file} files`);
+          const [a, n] = await Promise.all([decode(ctx, DIR + fa, pa), decode(ctx, DIR + fn, pn)]);
+          albedo.set(a, i * pa * pa * 4);
+          nrm.set(n, i * pn * pn * 4);
+          for (let c = 0; c < 3; c++) gain[i * 3 + c] = 1 / Math.max(0.004, layer.meanLinear[c]!);
+        }),
+      );
+      if (disposed) return false;
+      const anisotropy = anisotropyOf(ctx);
+      const old = [uniforms.uGAlbedo.value, uniforms.uGNrm.value];
+      uniforms.uGAlbedo.value = arrayTexture(albedo, pa, true, anisotropy);
+      uniforms.uGNrm.value = arrayTexture(nrm, pn, false, anisotropy);
+      for (const t of old) t.dispose();
+      textureBytes += Math.round((pa * pa * 4 * LAYERS * 4) / 3) + Math.round((pn * pn * 4 * LAYERS * 4) / 3);
+      texturesOn = true;
+      apply(wantedNow);
+      return true;
+    } catch (e) {
+      console.warn(`[nature] ground textures not loaded, flat colours stay: ${(e as Error).message}`);
+      return false;
+    }
+  })();
+
+  return {
+    material,
+    get features() {
+      return features;
+    },
+    setFeatures(mask) {
+      wantedNow = mask;
+      apply(mask);
+    },
+    textureBytes: () => textureBytes,
+    setSky(r, g, b) {
+      uniforms.uGSky.value[0] = r;
+      uniforms.uGSky.value[1] = g;
+      uniforms.uGSky.value[2] = b;
+    },
+    setTime(seconds) {
+      uniforms.uGTime.value = seconds;
+    },
+    loaded,
+    dispose() {
+      disposed = true;
+      uniforms.uGAlbedo.value.dispose();
+      uniforms.uGNrm.value.dispose();
+      noise.dispose();
+      material.dispose();
+    },
+  };
+}

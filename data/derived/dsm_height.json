@@ -1,0 +1,19 @@
+{
+ "cell": 0.5,
+ "content": "highest lidar return of any class (noise classes excluded) minus ground.npy; trees and roofs included; cells without a return take the median of their neighbours, else 0",
+ "depth": 2139,
+ "dtype": "float32, little-endian",
+ "file": "dsm_height.npy",
+ "frame": "world frame of shared/coords.py: meters, origin Tower Hall, +X east, -Z north",
+ "indexOrder": "array[iz, ix] (C order, row-major); flat index = iz * width + ix",
+ "lidar": "USGS 3DEP CA_SantaClaraCounty_2020_A20",
+ "minX": -440.0,
+ "minZ": -597.0,
+ "registration": "node: sample (ix, iz) is at x = minX + ix*cell, z = minZ + iz*cell and summarizes the lidar points within cell/2 of it. Nearest sample to a point: ix = round((x - minX)/cell), iz = round((z - minZ)/cell). Row 0 is the north edge.",
+ "shiftApplied": {
+  "dx": -0.64,
+  "dz": -0.15
+ },
+ "units": "meters above the ground raster",
+ "width": 2547
+}

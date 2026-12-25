@@ -1,0 +1,103 @@
+<!-- The page's first bytes: colors, type, the 3D canvas and the opening screen. No script or data file is needed to show
+     it. vite.config.ts puts this in place of the "app-shell" comment in index.html; ui.ts adds it to lab pages.
+     The plan is drawn by labs/ui/tools/plan.mjs. Everything after the opening screen is styled in ui.css. -->
+<style>
+  @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/ui/fonts/barlow-500.woff2) format("woff2"); }
+  @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/ui/fonts/barlow-600.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url(/ui/fonts/barlow-semi-condensed-600.woff2) format("woff2"); }
+  /* Vietnamese letters, fetched only when one is on screen (names on the map). */
+  @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/ui/fonts/barlow-500-vi.woff2) format("woff2"); unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB; }
+  @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/ui/fonts/barlow-600-vi.woff2) format("woff2"); unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url(/ui/fonts/barlow-semi-condensed-600-vi.woff2) format("woff2"); unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB; }
+  @font-face { font-family: "Barlow Stand-in"; src: local("Arial"), local("Helvetica"), local("Roboto"); size-adjust: 94%; ascent-override: 106%; descent-override: 21%; line-gap-override: 0%; }
+
+  :root {
+    --sign: #123c33; --sign-2: #1b4f44; --deep: #0b2a23; --text: #f4f8f3; --soft: #bcd3c8; --line: #7ba698; --you: #ffa45c; --on-you: #0b241e;
+    --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+    --pad: clamp(1.25rem, 3.2vw, 3rem);
+    --slab: min(34rem, 60vw);
+    color-scheme: dark;
+  }
+  :root[data-night] { --sign: #0b2a23; --sign-2: #143b32; --deep: #071d18; --text: #e3ece6; --soft: #a5c1b5; --line: #688f82; --you: #f79a52; --on-you: #081c17; }
+
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); }
+  body { color: var(--text); font: 500 1rem/1.4 Barlow, "Barlow Stand-in", system-ui, sans-serif; }
+  @supports (-webkit-touch-callout: none) { html { -webkit-text-size-adjust: 100%; } }
+  [hidden] { display: none !important; }
+  a { color: inherit; text-underline-offset: 0.2em; }
+  button { font: inherit; color: inherit; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  #open { position: fixed; inset: 0; z-index: 5; background: var(--deep); }
+  #open > .sign { position: absolute; inset: 0 auto 0 0; width: var(--slab); box-sizing: border-box; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; background: var(--sign); padding: calc(var(--st) + var(--pad)) var(--pad) calc(var(--sb) + var(--pad)) calc(var(--sl) + var(--pad)); container-type: inline-size; }
+  #open > .sign > * { flex: none; }
+  #open > .sign > .gap { flex: 1 0 1rem; }
+  #open h1 { margin: 0; font-weight: 600; font-size: 5.5rem; font-size: min(25cqi, 13vh); line-height: 0.92; letter-spacing: -0.02em; }
+  #open .lead { margin: min(1.5rem, 2.75vh) 0 min(2rem, 3.5vh); font-size: 1.375rem; line-height: 1.3; color: var(--soft); max-width: 22em; text-wrap: balance; }
+  #open .how { margin: min(1.5rem, 2.75vh) 0 min(2.25rem, 4vh); min-height: 3.625rem; color: var(--soft); }
+  #open small { display: block; font-size: 0.875rem; line-height: 1.45; color: var(--soft); text-wrap: balance; }
+
+  .go { position: relative; flex: none; display: block; width: 100%; min-height: 4.75rem; padding: 0; border: 0; border-radius: 0.25rem; overflow: hidden; background: var(--sign-2); color: var(--text); font-size: 1.625rem; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; touch-action: manipulation; }
+  .go > span { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.75rem; padding: 0.75rem 1.5rem; }
+  .go b { font-weight: 600; font-feature-settings: "tnum"; }
+  /* The same label again in dark, cut off where the loaded part ends, so it reads on both colors. */
+  .go > .full { position: absolute; inset: 0; background: var(--you); color: var(--on-you); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); transition: clip-path 0.2s linear; }
+  .go svg { width: 1.75rem; height: 1.75rem; flex: none; }
+  #start { position: sticky; bottom: 0; z-index: 1; } /* in sight even when large text makes the sign scroll */
+  :focus-visible { outline: 0.1875rem solid var(--text); outline-offset: 0.1875rem; }
+
+  .plan { position: absolute; left: var(--slab); right: 0; top: 0; bottom: 0; width: calc(100% - var(--slab)); height: 100%; padding: 2.5rem; box-sizing: border-box; transition: opacity 0.35s; }
+  .p-ground { fill: #0f352d; } .p-lawn { fill: #17473a; } .p-lot { fill: #245b4d; }
+  .p-way, .p-done, .p-you { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .p-way { stroke: var(--line); stroke-width: 3; stroke-dasharray: 0.1 9; }
+  .p-done { stroke: var(--you); stroke-width: 6; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--n, 0)); transition: stroke-dashoffset 0.2s linear; }
+  .p-you { stroke: var(--you); stroke-width: 21; stroke-dasharray: 0 2; stroke-dashoffset: calc(0 - var(--n, 0)); transition: stroke-dashoffset 0.2s linear; }
+
+  /* The world is there: only the sign stays, and the scene around it takes clicks and taps. */
+  #open.ready { background: none; pointer-events: none; }
+  #open.ready > .sign { pointer-events: auto; }
+  #open.ready > .plan { opacity: 0; }
+  #open.ready .osm { visibility: hidden; } /* from now on it stands on the scene */
+
+  @media (max-width: 60rem) and (min-aspect-ratio: 1) { :root { --slab: min(27rem, 60vw); } }
+  @media (max-height: 34rem) and (min-aspect-ratio: 1) {
+    #open h1 { font-size: 2.25rem; font-size: min(12cqi, 11vh); line-height: 1; }
+    #open .lead { font-size: 1rem; margin: 0.5rem 0 0; }
+    #open .how { margin: 0.875rem 0 1rem; }
+    #open small { font-size: 0.75rem; }
+    .go, .go > span { min-height: 3.5rem; } .go { font-size: 1.25rem; }
+    .plan { padding: 1rem; }
+  }
+  @media (max-aspect-ratio: 1) {
+    :root { --slab: 100vw; --pad: clamp(1.25rem, 5vw, 3rem); }
+    #open { display: flex; flex-direction: column; }
+    #open > .sign { position: static; flex: 0 1 auto; max-height: calc(100% - var(--st) - 4rem); padding-top: var(--pad); }
+    #open > .sign > .gap { flex-basis: 0; }
+    #open h1 { font-size: 3.5rem; font-size: 17cqi; }
+    #open .lead { font-size: 1.125rem; margin: 0.625rem 0 1.25rem; }
+    #open .how { margin: 1.125rem 0; }
+    #open small { font-size: 0.8125rem; }
+    .go { font-size: 1.375rem; } .go > span { padding-inline: 20px; gap: 0.5rem; }
+    .plan { position: static; flex: 1 1 0; min-height: 0; width: 100%; height: auto; padding: calc(var(--st) + 1.25rem) 1.25rem 1.25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { #open *, .plan { transition: none !important; } }
+</style>
+
+<canvas id="view" tabindex="0" aria-label="3D view of the campus"></canvas>
+
+<main id="open" aria-labelledby="open-title">
+  <!-- plan:start --><svg class="plan" viewBox="-340 -290 680 580" aria-hidden="true"><path class="p-ground" d="M-320 -269l1 344l3 17l-6 9l1 170l643-3l-4-527l-317-12z"/><path class="p-lawn" d="M-208 -93v13h-9v54h58l1-47h-19v-20zM-113 -118l-1 54l47 1l7-15l-2-26l-9 1v-9l-13-7zM-208 -113v12l31 1v-24h24l4-4l-36-26h-32v41zM-96 76h-21v20h21zM-120 78l-41 9l41 8zM-284 -94l25-2l5-11l28-1l-1-28l-57-1zM-151 -131h7l1-49l-70 2zM-103 -151l-28-1v21h27zM209 98l11 39l5-4v-35zM210 262h15v-59zM273 235l17 17l6-6v-33zM-280 -47l25-1v-16l-13 1v-8h-12zM-240 -81l-5 2v22h22v-24zM74 228l24 22v-33zM222 -214h-10v41h11z"/><path class="p-lot" d="M188 -2v11h11v-64h-19l1 37h-42l-1-37h-18v53zM-173 -112l4 30l6 1v4l32-5v-4l7-1v-16h-7v-9h-20v-6l-21 1zM-143 -36v3l32 1l1-15h5v21l9-3l22 3v-32l-71 1v6h-7v15zM-26 -19h9v-90h-32v10h10l3 5l1 37h-13v10h13l-4 4v19zM-124 158l1-51l-30-1l-1 53zM280 -54v25h-37v24h59v-49zM274 61l26-1l1-44h-59v45zM16 30h10l1 9l9-9h12l-7 13l1 20h-13v10h-13v7l141-1v-13l11 2l-1-30h-6l-4-29l-78 1v6h-63zM199 63v-42h-21v42zM73 -19v-36h-19v18l-31-5v39l31-5v18h19zM188 -152l10 2l3-9v-90h-4v-11h-62v28h37v18h-36v23h36l1 20h-37v19zM230 108l2 53h17l1-44h40l2-17l-2-3h-52l-8 2zM277 254l-4-9h-23v-35h-5v-6l-12 1l-1 54l9 4l32-1zM264 168l1 37l7 7l27 2l-4 1l4 12h-4v11h4l-4 11l4 2h-4v14h15l4-16v-10h-4l4-1v-11h-4l4-12h-4l4-11l-4-1h5v-8l-24-3l4-11l-4-10l24-2v-8h-5l4-1v-11h-4l4-1v-10h-4l4-1v-11h-4l4-1l-1-21l-14-2l-4 12l4 12h-4v11l4 1h-4v10l4 1l-4 4l-23-1l-8 7zM166 256v-56h-43l1 56zM177 207v47l14-3l9 7v-60l-9 7l-14-3zM-21 177v-4h-16v-4h-6v4l-89 1v-4h-6v4h-15l1 87h15v4h6v-4l88-1l1 5h6v-5h15zM-180 224h-6v-25h6v-25h-84v25h46v26h-46v23h84zM-298 267h23l-3-160l-35 2l1 158zM-280 -79h-14v11h-9v44h28l1 5h14l1-5l24-1v-23l-45 1zM-102 -194l4-2v-9h-4v-8h-33v-24l37 1l4-18l-64 1l2 59zM-23 -199v-57h-50l-3 15h38v18h-26v16h-6v8zM-229 -196v-3l55 3l3-63l-61 1l4 28l-19 3l1 22h14zM-302 -242v13l-12 6l12 26v31l15 1l8 19l24-1l-7-14l31-3l-16-34l-7 3l-5-10l6-3v-44l-19 1l-2-4l-3 4h-24zM-167 0l60-1l5-7h-5v-6h-64l1 14zM116 -121l-15-1v-9l-85-1l-4 41l104 10v9l8 6l54-1l2-5l2 4h31l-3-14h6v-5l-33-8v-35l-5-5h-57zM294 -54v-8h8v-23h-32v23h19v8zM-102 -158v-18l-16-4l-1 4l-15 1v18zM-207 9l-2-23l-14 2l3 23zM73 -16h6v23h18v-7h8l1-56h-23v37l-4-3zM259 -209h-27v14h77v-36h-6l1 8h-34l1 14zM255 -223v-19h-6l-1-21l-17 1l1 40zM-21 259h11l1-82h-12zM307 73v-10h-31v10zM294 -112l1-21l-13-4l-1 25zM-88 -161v22l7-1l1 8l8 3l64-4l-1-6h8v-31h-7v-7l-73 1v6h-7zM248 -99l-4-11h4v-7h-18v18zM-15 4h-30l-2 58l30 3zM-294 -68v-11h14v8h12v8l20 1l-1-16h5l-1-27h-7v15h-33v-56l-17-4l-5 14l3 57l2 11zM204 145l-3-48h-26l-2 15h16v14l-14-1l-1 48h30l2-15h-17v-14zM-306 55l7-2l1 10h21v-10l48 3l-1-35h-4v-4h-29v-14h-14l-1-17h-21v24l-8-1zM157 22v-13l-78 1v6l-18 13v32l18 19l78-1l4-57zM-254 -151l13-13l-21 3l7 14l-24 1l-10-19l9 20h26zM-261 164l20-3l1 4h13l-4-4l2-52l-4-6l-30 4zM23 98l-1 12l-9 1v70h35l-1-17l4-7l75-6l-2-54zM160 111v-14h-36l4 2v12zM160 172h-38l1 8h38zM-82 161h61l1-46h-7l-2-12l-51-1l-2 41h-6v14zM-73 120l43-2v25l-43-1zM13 -254v78l7 2l-9 2l1 23h16v10l19-1l6-9h34l8 9l9-4l2-9l13 4l1-111l-24-3v3h-79v6zM74 -213v30h16v9h-67v-2h13v-55h37zM-220 40l1 25l72-2v6h13l5-2v-4h76l2-49l-52-3v13h-4v-11h-10v5h-27v-5l-49 1v22l-27-1zM62 240l25 24l11-7l-36-32l10-6l-7-7l-10 11l-30-28l-7 11l30 28l-12 9l12 12z"/><path class="p-way" d="M227 181l-5-13l-14-72h-219l-39-10l3-84h-30l-31-23h-50l1-53h-19"/><path class="p-done" pathLength="1" d="M227 181l-5-13l-14-72h-219l-39-10l3-84h-30l-31-23h-50l1-53h-19"/><path class="p-you" pathLength="1" d="M227 181l-5-13l-14-72h-219l-39-10l3-84h-30l-31-23h-50l1-53h-19"/></svg><!-- plan:end -->
+  <div class="sign">
+    <h1 id="open-title">SJSU Campus Walk</h1>
+    <p class="lead" id="open-lead">San Jos&eacute; State University, on foot.</p>
+    <div class="gap"></div>
+    <button id="start" class="go" type="button" onclick="this.dataset.armed = 1">
+      <span><i id="start-action" style="font-style: normal">Loading</i><b id="start-value"></b></span>
+      <span class="full" aria-hidden="true"></span>
+    </button>
+    <div id="open-progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div>
+    <div id="start-help" class="how"></div>
+    <small id="open-note">Unofficial student project. Not affiliated with San Jos&eacute; State University.</small>
+    <small class="osm">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</small>
+  </div>
+</main>

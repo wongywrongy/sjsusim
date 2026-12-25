@@ -7,7 +7,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import type { BuildingEntry, GameSystem } from '../../shared/types';
 import { type AppContext, PLACEHOLDER } from './context';
-import { MeshBuilder, type RGB, entryVolumes, extrudePolygon } from './extrude';
+import { MeshBuilder, type RGB, entryVolumes, extrudePolygon, lowestAlong } from './extrude';
 
 /** Meters. Buildings are merged per tile so the renderer can skip tiles that are off screen. */
 const TILE = 192;
@@ -50,11 +50,24 @@ function hash01(id: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-export function addEntry(out: MeshBuilder, e: BuildingEntry): void {
+/** Walls reach this far below the lowest ground along their outline. */
+const BELOW_GROUND = 0.3;
+
+/**
+ * Add one entry's boxes. With `groundAt`, walls are carried down to the ground wherever it falls away below the
+ * entry's base (a sunken plaza, a ramp, a hillside), so no building shows a gap under its walls.
+ */
+export function addEntry(out: MeshBuilder, e: BuildingEntry, groundAt?: (x: number, z: number) => number): void {
   const gain = 0.93 + 0.14 * hash01(e.id);
   const wall = linear(WALL[e.material?.wall] ?? WALL.default!, gain);
   const roof = linear(ROOF[e.material?.roof] ?? ROOF.default!, gain);
-  for (const v of entryVolumes(e)) extrudePolygon(out, v.polygon, v.y0, v.y1, wall, roof, v.floating);
+  for (const v of entryVolumes(e)) {
+    let y0 = v.y0;
+    if (groundAt && !v.floating) {
+      for (const ring of [v.polygon.outer, ...(v.polygon.holes ?? [])]) y0 = Math.min(y0, lowestAlong(ring, groundAt) - BELOW_GROUND);
+    }
+    extrudePolygon(out, v.polygon, y0, v.y1, wall, roof, v.floating);
+  }
 }
 
 export function toMesh(b: MeshBuilder, material: MeshStandardMaterial): Mesh {
@@ -96,7 +109,7 @@ export function createPlaceholderBuildings(): GameSystem {
         const key = `${Math.floor(e.anchor[0] / TILE)},${Math.floor(e.anchor[2] / TILE)}`;
         let b = tiles.get(key);
         if (!b) tiles.set(key, (b = new MeshBuilder()));
-        addEntry(b, e);
+        addEntry(b, e, app.groundAt);
         count++;
       }
       let triangles = 0;

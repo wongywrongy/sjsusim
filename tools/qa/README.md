@@ -1,6 +1,73 @@
 # QA tools
 
-Run everything from the repo root. The shared dev server (http://127.0.0.1:5170) must be up; don't start your own.
+Run everything from the repo root.
+
+| I want to | Command |
+|---|---|
+| check everything and get a report | `node tools/qa/run.mjs`, then open `.tmp/qa/report.md` |
+| take several screenshots | `node tools/qa/shots.mjs list.json --out .tmp/<track> --sheet` |
+| look at the 12 fixed viewpoints | `node tools/qa/shots.mjs views --sheet --out .tmp/<track>/views` |
+| check my landmark model before it is placed | `node tools/qa/check-models.mjs --only <name> --out .tmp/<track>/qa` |
+| look for floating, sunk, flickering or black things | `node tools/qa/check-pictures.mjs --only <view> --times day --out .tmp/<track>/qa` |
+| do the same on a lab page that runs the game | `node tools/qa/check-pictures.mjs --page "labs/perf/?hud=0" --out .tmp/<track>/qa` |
+| look for loose parts in all generated buildings | `node tools/qa/check-facades.mjs --only "<name>" --out .tmp/<track>/qa` |
+| see whether people can walk everywhere | `node tools/qa/player.mjs --out .tmp/<track>/qa` |
+| know whether the checks can be trusted | `node tools/qa/selftest.mjs` |
+
+Give `--out` a folder of your own: without it, results go into `.tmp/qa/part`, where the next agent overwrites them.
+Everything that opens a browser queues for the GPU by itself, so never wrap these commands in `lock-run.mjs`.
+
+## The full run: `run.mjs`
+
+```
+node tools/qa/run.mjs                          everything, about a minute plus waiting for the GPU
+node tools/qa/run.mjs --only pictures,views    some parts; the report says what was left out
+node tools/qa/run.mjs --site DIR --out DIR     check a finished build; DIR/report.md is its report
+```
+
+It builds the game into `.tmp/qa/run/dist` (never into `dist/`) and checks that one copy, so files saved meanwhile change
+nothing. Exit code 1 if anything failed or didn't run. The report lists failures and warnings worst first, with links to the pictures, what changed
+since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.json` holds the same for scripts.
+
+| Part | Script | What it looks at | GPU |
+|---|---|---|---|
+| `build` | `check-build.mjs` | builds, nothing from `refs/`, the file list is right, total download | |
+| `code` | `check-code.mjs` | type errors and failing unit tests, by folder | |
+| `views` | `check-views.mjs` | the 12 cameras stand where a person can stand, with a clear view of their subject | |
+| `player` | `player.mjs` | a scripted player walks every footpath and pushes into every wall of the campus, in Node, about a million steps | |
+| `source` | `compare_source.py` | outlines, heights, ground, paths and trees against OpenStreetMap and the lidar survey | |
+| `models` | `check-models.mjs` | each GLB against its footprint, the lidar, the collision outline and `tools/assets/budgets.json`; loose parts that hang in the air | |
+| `facades` | `check-facades.mjs` | every generated building, built by the facade kit in Node: loose storeys and rails, walls that end above the ground | |
+| `pictures` | `check-pictures.mjs` | 36 pictures; floating, sunk and hanging things, flicker, missing textures, black or blown-out areas, budgets | yes |
+| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | yes |
+| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | yes |
+
+Each part also works alone, with the same options: `--site DIR` (a finished build, which it serves itself), or `--url BASE`
+and `--pub DIR` (default: the shared dev server and `public/`), and `--out DIR`. It prints its findings and writes
+`<out>/<part>.json`.
+
+**What it can't tell you:** whether it looks real or like San José State, the frame rate (this PC has a 4090), Safari,
+phones, and flicker or black areas far from the 12 viewpoints. Open the pictures.
+
+### Can it be trusted? `selftest.mjs`
+
+Copies the finished build to `.tmp/qa/fault/dist`, plants a floating box, a building moved by 5 m, a console error, a
+model 5 m off its footprint and a prop without its file, and runs the same command on the copy. Each one has to show up as
+a failure that names it, and things that are fine must stay quiet. `check-pictures.mjs --plant` and `player.mjs --plant`
+do the same for their own detectors. Run it after changing a check.
+
+### Reading a finding
+
+- "not placed yet": the model is not in the manifest or in `props.json`, so it can only warn. `--only <name>` judges it
+  like the finished thing.
+- "the survey says": the lidar of 2020. Buildings built later are marked.
+- "hangs 0.75 m above what is under it": the piece touches nothing (nothing within 12 cm). The close-up looks at its lower
+  edge. One line per building, because one cause usually shows up many times.
+- "in the simplified models shown from afar": posts and small parts are left out there on purpose, so this only warns. With
+  streaming, only the buildings near a viewpoint are in full detail; the search repeats from up to five places.
+- Something that floats on purpose (a balloon, a sign on a wire): set `userData.floats = true` on the object.
+- "surfaces fight for the same place": two surfaces closer together than the depth buffer can tell apart. Move one by a
+  few centimeters, delete the hidden one, or use `polygonOffset`.
 
 ## Take several screenshots at once: `shots.mjs`
 
@@ -62,9 +129,14 @@ echo '[{"file":"a.png","view":"?pos=-22,56&look=20"}]' | node tools/qa/shots.mjs
 ### The fixed viewpoints
 
 ```
-node tools/qa/shots.mjs views --sheet                             all 12 at 3 times of day: 36 pictures
-node tools/qa/shots.mjs views --only tower,statue --times 13      just these, at one hour
+node tools/qa/shots.mjs views --sheet                                 all 12 at 3 times of day: 36 pictures
+node tools/qa/shots.mjs views --only tower,statue --times 13          just these, at one hour
+node tools/qa/shots.mjs views --only clark --times day,golden,night   the named times: 13:00, 1 h before sunset, 22:00
 ```
+
+They live in `views.json`: position, direction, the subject, and where the person stands. The list is strict: if a camera
+had to be moved out of a wall, the shot fails. After moving one, run `node tools/qa/check-views.mjs --out .tmp/<track>/qa`,
+which draws all cameras on a map and measures how much of the picture the subject fills and how much of it is hidden.
 
 ### Options
 
@@ -75,4 +147,5 @@ node tools/qa/shots.mjs views --only tower,statue --times 13      just these, at
 Exit codes: 0 ok, 1 console or page errors, 2 usage, 3 not on the 4090, 4 never ready, 5 page didn't load, 75 gave up
 waiting for the lock, 124 timeout. One bad shot doesn't stop the others.
 
-A warning "the camera was moved 7 m out of a wall" means your `pos` is inside a building. Pick another spot.
+A warning "the camera was moved 7 m out of a wall" means your `pos` is inside a building. Pick another spot. With
+`--strict-views`, and always for the fixed viewpoints, it is a failure.

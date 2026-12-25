@@ -1,6 +1,6 @@
 # Event Center arena interior: modeling note (tier 1)
 
-No floor plan or seating chart was found. Everything here is from photos and two text sources; sizes are estimates against the basketball court (28.7 x 15.2 m) and the OSM arena box (100 x 70 m outside, 17.3 m high).
+No floor plan or seating chart was found. Everything here is from photos and two text sources; sizes are estimates against the basketball court (28.7 x 15.2 m) and the arena outline (100 x 70 m outside; flat roof 18.5 m above ground by lidar, sloping down to 9.5 m along the south and north walls).
 Marks: **[seen]** in a photo, **[text]** from a source that was opened, **[est]** estimate, **[guess]**.
 
 ## Capacity [text]
@@ -10,8 +10,8 @@ Marks: **[seen]** in a photo, **[text]** from a source that was opened, **[est]*
 - One large rectangular hall, long axis east-west like the box around it [guess from the outline]. A flat event floor in the middle, about 46 x 30 m with the stands pulled out [est].
 - **Seating on all four sides** in straight banks, no curve at the corners; the corner banks are angled [seen `EVENT_CENTER_ARENA_-c87e4a.png`]. Each long side has five or six sections separated by stepped aisles; about 22 to 26 rows from floor to concourse [seen `Stadium-Scenics-02430-92b68d.jpg`].
 - The lower 8 to 10 rows are pull-out stands on black steel frames; the upper rows are fixed on concrete steps. For a stage show the west or east end bank is closed and a stage is built in front of it, with flat chairs on the floor.
-- **The concourse is at the top of the seating.** People come in from the west stairs at that level, about 4.5 m above the paseo [est from the stair], walk around the ring and go down the aisles to their seats. No tunnels through the stands were seen.
-- The event floor is therefore near or slightly below outside ground level [guess].
+- **The concourse is at the top of the seating.** People come in from the west stairs at that level, about 6.3 m above the paseo [lidar: the terrace at the top of the west stairs; see `event-center.md`], walk around the ring and go down the aisles to their seats. No tunnels through the stands were seen.
+- The event floor is therefore probably 2 to 3 m below outside ground level [guess: 22 to 26 rows of about 0.38 m below a concourse at 6.3 m].
 - Section signs on the concourse wall read like "SECTIONS 13-19" with an arrow; pylons on the south or north side carry 15, 16, 17, 18 [seen]. So sections run in one sequence around the ring, about 20 in all [est].
 
 ## The hall [seen `Stadium-Scenics-02430-92b68d.jpg`, `IMG_4027-11d23b.jpg`, `ca8cc2_e8e689db...`]

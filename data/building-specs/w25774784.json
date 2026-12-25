@@ -1,0 +1,55 @@
+{
+  "style": "academic",
+  "wallColor": "#e2e4e2",
+  "trimColor": "#cfd3d3",
+  "roofColor": "#cfcfcb",
+  "storeys": 2,
+  "storeyHeight": 3.9,
+  "groundFloorHeight": 6.2,
+  "windows": {
+    "type": "ribbon",
+    "bay": 6.4,
+    "width": 1.6,
+    "height": 1.5,
+    "sill": 1.4,
+    "frameColor": "#c4c9ca",
+    "glassTint": "#5b646a"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "bay": 6.4, "width": 1.6, "height": 1.5, "sill": 1.4, "frameColor": "#c4c9ca", "glassTint": "#5b646a" },
+      "note": "San Fernando Street front. Upper floor: white panels 1.6 m wide with one continuous ribbon of windows between them. Lower floor: plain white wall with two groups of about 8 tall multi-pane windows, 1.0 m wide, 2 m high and 1.6 m apart, sill about 1.9 m up; blank in between. In the middle a dark red-brown panel strip 5 m wide with the door and a few steps. Both ends are projecting blocks clad in dark red-brown panels (#7a4a42) with white joint lines; next to the right-hand one is a dark open recess about 4 m wide."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Not seen. Faces Dudley Moorhead Hall. The 2024 map marks the accessible entrance at along 0.72."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen. Lawn side. The 2024 map marks an accessible entrance at along 0.36."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "Not seen. Back of the stage and auditorium, close to the King Library."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.46, "width": 1.8, "kind": "double" }
+  ],
+  "features": [
+    "theatre building: two storeys around a windowless hall, flat roofs at several heights",
+    "white panel front with one long ribbon of windows upstairs and a mostly blank ground floor",
+    "dark red-brown panel blocks at both ends of the street front and a red-brown strip over the door",
+    "stage house, a windowless box about 19 m high and 13 by 21 m, on the campus-west half of the roof",
+    "second windowless box about 13 m high on the campus-east half"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (pages 18 and 52: San Fernando Street side, 2017)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (built 1954, page 206)",
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (architect Ralph Wyckoff)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 10 to 11 m, stage house 18.8 m)"
+  ]
+}

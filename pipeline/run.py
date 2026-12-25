@@ -2,13 +2,16 @@
 
     python pipeline/run.py            build public/data/ from data/raw/ + data/derived/, then validate
     python pipeline/run.py --lidar    first rebuild data/derived/ from the LAZ tiles in data/lidar/
-                                      (needs .venv, see pipeline/README.md), then build as above
+                                      (needs .venv, see pipeline/README.md), then build as above,
+                                      then measure the result against the lidar (as --fit)
+    python pipeline/run.py --fit      only measure public/data/manifest.json against the lidar roof
+                                      surface -> data/derived/reports/volume-fit.md (needs .venv)
     python pipeline/run.py --check    only validate public/data/ against shared/types.ts
     python pipeline/run.py --hashes   print the SHA-256 of every file in public/data/
 
 The default build is pure standard library (any Python 3.9+, no packages, no
-network) and byte-reproducible. Only --lidar needs numpy and friends; it
-re-runs itself inside .venv.
+network) and byte-reproducible. Only --lidar and --fit need numpy and friends;
+they re-run themselves inside .venv.
 """
 import hashlib
 import os
@@ -42,17 +45,15 @@ def print_hashes(directory):
         print("  %s  %9d  %s" % (digest, size, name))
 
 
-def run_lidar_stage(argv):
-    """Rebuild data/derived/ from the tiles. Runs inside .venv (re-executes itself if needed)."""
-    in_venv = Path(sys.executable).resolve() == VENV_PY.resolve()
-    if not in_venv:
-        if not VENV_PY.exists():
-            sys.stderr.write(SETUP_HINT)
-            return 2
-        # -I: isolated (the tiles are downloaded data); -X utf8: the console is cp1252 on Windows
-        cmd = [str(VENV_PY), "-I", "-X", "utf8", str(Path(__file__).resolve()), "--lidar-inner"] + argv
-        return subprocess.run(cmd, cwd=str(ROOT)).returncode
-    return 0
+def run_in_venv(inner_flag, argv):
+    """Run one of the numpy stages (--lidar-inner, --fit-inner) with the .venv interpreter."""
+    if not VENV_PY.exists():
+        sys.stderr.write(SETUP_HINT)
+        return 2
+    # -I: isolated (the tiles are downloaded data); -X utf8: the console is cp1252 on Windows
+    cmd = [str(VENV_PY), "-I", "-X", "utf8", str(Path(__file__).resolve()), inner_flag] + argv
+    sys.stdout.flush()      # keep our lines ahead of the child's when the output goes to a file
+    return subprocess.run(cmd, cwd=str(ROOT)).returncode
 
 
 def main(argv):
@@ -71,16 +72,19 @@ def main(argv):
         import validate
         return validate.main()
 
-    if "--lidar-inner" in args:
+    if "--lidar-inner" in args or "--fit-inner" in args:
         try:
-            from lidar import stage
+            from lidar import fit, stage
         except ImportError as exc:
             sys.stderr.write("lidar stage cannot start: %s\n%s" % (exc, SETUP_HINT))
             return 2
+        if "--fit-inner" in args:
+            return fit.main()
         return stage.main([a for a in argv if a != "--lidar-inner"])
+    if "--fit" in args:
+        return run_in_venv("--fit-inner", [])
     if "--lidar" in args:
-        rest = [a for a in argv if a != "--lidar"]
-        code = run_lidar_stage(rest)
+        code = run_in_venv("--lidar-inner", [a for a in argv if a != "--lidar"])
         if code != 0:
             return code
 
@@ -92,6 +96,9 @@ def main(argv):
     code = validate.main()
     print("== sha256 of public/data ==")
     print_hashes(public)
+    if "--lidar" in args and code == 0:
+        print("== volume fit against the lidar ==")
+        code = run_in_venv("--fit-inner", [])
     return code
 
 

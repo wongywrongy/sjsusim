@@ -1,0 +1,311 @@
+/**
+ * The picture chain for high quality. The normal path (medium, low) needs none of this: every material applies haze and
+ * film curve itself and draws straight to the canvas. Here the scene is drawn into a high dynamic range target first,
+ * which buys three things: contact shadows in corners from the depth buffer, a small lens glow around lamps and sun
+ * glints, and edges that are averaged before the film curve is undone, so thin bright window frames do not crawl.
+ *
+ *   const picture = new Picture(renderer, scene, { samples: 4, occlusion: true, glow: 0.035 });
+ *   picture.install();          // from now on renderer.render(scene, camera) to the canvas goes through the chain
+ *   picture.dispose();          // back to normal
+ *
+ * createLight() does this when the quality level asks for it. Passes: scene, occlusion, blur, glow (down and up), film.
+ */
+import {
+  type Camera, ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoColorSpace, type Object3D, type PerspectiveCamera, RGBAFormat, RGFormat, type Texture,
+  UnsignedIntType, Vector2, WebGLRenderTarget, type WebGLRenderer,
+} from 'three';
+import { Pass } from './pass';
+import { U, lcU, samplers, setU, shared } from './uniforms';
+
+export interface PictureOptions {
+  /** Samples per pixel for edges. */
+  samples: number;
+  /** Screen-space occlusion in corners and where things touch. */
+  occlusion: boolean;
+  /** Share of the light that the lens spreads around. 0 = off. */
+  glow: number;
+}
+
+const OCCLUSION = /* glsl */ `
+varying vec2 vUv;
+uniform highp sampler2D depth;
+uniform vec4 lens;   // tan of half the view angles, near, far
+uniform vec2 pixel;  // of the full picture
+float dist( vec2 uv ) {
+	float d = textureLod( depth, uv, 0.0 ).r;
+	return lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
+}
+vec3 at( vec2 uv ) {
+	float z = dist( uv );
+	return vec3( ( uv * 2.0 - 1.0 ) * lens.xy * z, - z );
+}
+void main() {
+	vec3 p = at( vUv );
+	float z = - p.z;
+	if ( z > 220.0 ) {
+		gl_FragColor = vec4( 1.0, z, 0.0, 1.0 );
+		return;
+	}
+	// The surface's direction from its neighbours, on the side without an edge.
+	vec3 r = at( vUv + vec2( pixel.x, 0.0 ) ) - p, l = p - at( vUv - vec2( pixel.x, 0.0 ) );
+	vec3 t = at( vUv + vec2( 0.0, pixel.y ) ) - p, b = p - at( vUv - vec2( 0.0, pixel.y ) );
+	vec3 n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) );
+	// Reach: 0.9 m near the player, growing with distance so that eaves and doorways still show 60 m away.
+	float reach = 0.9 + 0.018 * z;
+	vec2 span = min( reach / z / lens.xy * 0.5, vec2( 0.09, 0.09 * lens.x / lens.y ) );
+	float noise = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
+	float turn = noise * 1.04719755;
+	float start = fract( noise * 7.13 );
+	float sum = 0.0;
+	for ( int i = 0; i < 6; i ++ ) {
+		float a = turn + float( i ) * 1.04719755;
+		vec2 dir = vec2( cos( a ), sin( a ) ) * span;
+		float top = 0.0;
+		for ( int k = 0; k < 4; k ++ ) {
+			float s = ( float( k ) + start + 0.15 ) * 0.25;
+			vec3 v = at( vUv + dir * s * s ) - p;
+			float d2 = dot( v, v );
+			float rise = dot( v, n ) / sqrt( d2 + 1e-6 );
+			top = max( top, ( rise - 0.09 ) * clamp( 1.0 - d2 / ( reach * reach ), 0.0, 1.0 ) );
+		}
+		sum += top;
+	}
+	gl_FragColor = vec4( 1.0 - clamp( sum / 6.0 * 1.25, 0.0, 0.9 ), z, 0.0, 1.0 );
+}
+`;
+
+const BLUR = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D source;
+uniform vec2 pixel;
+void main() {
+	vec2 c = textureLod( source, vUv, 0.0 ).rg;
+	vec2 sum = vec2( c.r, 1.0 ) * 0.5;
+	for ( int y = 0; y < 4; y ++ ) for ( int x = 0; x < 4; x ++ ) {
+		vec2 s = textureLod( source, vUv + ( vec2( x, y ) - 1.5 ) * pixel, 0.0 ).rg;
+		float w = smoothstep( 0.035, 0.008, abs( s.g / c.g - 1.0 ) );
+		sum += vec2( s.r, 1.0 ) * w;
+	}
+	gl_FragColor = vec4( sum.x / sum.y, c.g, 0.0, 1.0 );
+}
+`;
+
+const UNPACK = /* glsl */ `
+vec3 unpack( vec3 c ) {
+	return c / max( 1.0 - max( max( c.r, c.g ), c.b ), 0.012 );
+}
+`;
+
+const DOWN = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D source;
+uniform vec2 pixel;
+uniform float first;
+${UNPACK}
+vec3 get( vec2 o ) {
+	vec3 c = textureLod( source, vUv + o * pixel, 0.0 ).rgb;
+	return first > 0.5 ? unpack( c ) : c;
+}
+void main() {
+	vec3 a = get( vec2( - 1.0, - 1.0 ) ), b = get( vec2( 1.0, - 1.0 ) ), c = get( vec2( - 1.0, 1.0 ) ), d = get( vec2( 1.0, 1.0 ) );
+	// First step: very bright single pixels count less, or they would flicker as big blobs.
+	vec4 w = first > 0.5 ? 1.0 / ( 1.0 + vec4( dot( a, vec3( 0.33 ) ), dot( b, vec3( 0.33 ) ), dot( c, vec3( 0.33 ) ), dot( d, vec3( 0.33 ) ) ) ) : vec4( 1.0 );
+	gl_FragColor = vec4( ( a * w.x + b * w.y + c * w.z + d * w.w ) / dot( w, vec4( 1.0 ) ), 1.0 );
+}
+`;
+
+const UP = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D source;  // the smaller picture
+uniform sampler2D same;    // the picture of this size
+uniform vec2 pixel;
+uniform float spread;
+vec3 get( float x, float y ) {
+	return textureLod( source, vUv + vec2( x, y ) * pixel, 0.0 ).rgb;
+}
+void main() {
+	vec3 c = get( 0.0, 0.0 ) * 4.0 + ( get( 1.0, 0.0 ) + get( - 1.0, 0.0 ) + get( 0.0, 1.0 ) + get( 0.0, - 1.0 ) ) * 2.0
+		+ get( 1.0, 1.0 ) + get( - 1.0, 1.0 ) + get( 1.0, - 1.0 ) + get( - 1.0, - 1.0 );
+	gl_FragColor = vec4( mix( textureLod( same, vUv, 0.0 ).rgb, c / 16.0, spread ), 1.0 );
+}
+`;
+
+const FILM = /* glsl */ `
+#include <common>
+varying vec2 vUv;
+uniform sampler2D source;
+uniform sampler2D halo;
+uniform float glow;
+uniform float exposure;
+${UNPACK}
+void main() {
+	vec3 c = unpack( textureLod( source, vUv, 0.0 ).rgb );
+	if ( glow > 0.0 ) c = mix( c, textureLod( halo, vUv, 0.0 ).rgb, glow );
+	gl_FragColor = vec4( c / exposure, 1.0 );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}
+`;
+
+const plain = (w: number, h: number, format: typeof RGBAFormat | typeof RGFormat = RGBAFormat) =>
+  new WebGLRenderTarget(w, h, {
+    type: HalfFloatType, format, colorSpace: NoColorSpace, depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping,
+  });
+const uniform = <T>(value: T) => ({ value });
+
+export class Picture {
+  private readonly target: WebGLRenderTarget;
+  private readonly rough = plain(1, 1, RGFormat);
+  private readonly smooth = plain(1, 1, RGFormat);
+  private readonly down: WebGLRenderTarget[] = [];
+  private readonly up: WebGLRenderTarget[] = [];
+  private readonly lens = uniform([1, 1, 0.1, 1000]);
+  private readonly pixel = uniform(new Vector2());
+  private readonly occlusion: Pass;
+  private readonly blur: Pass;
+  private readonly shrink: Pass;
+  private readonly grow: Pass;
+  private readonly film: Pass;
+  private readonly size = new Vector2();
+  private readonly last = new Matrix4();
+  private original: WebGLRenderer['render'] | null = null;
+  private busy = false;
+  /** Frames since the occlusion map was last unusable (start, new size, cut). */
+  private fresh = 0;
+
+  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Object3D, private readonly options: PictureOptions) {
+    const depth = new DepthTexture(1, 1, UnsignedIntType);
+    depth.minFilter = depth.magFilter = NearestFilter;
+    this.target = new WebGLRenderTarget(1, 1, {
+      type: HalfFloatType, format: RGBAFormat, colorSpace: NoColorSpace, samples: options.samples, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, depthTexture: depth,
+      storeMultisampledDepthBuffer: options.occlusion, resolveDepthBuffer: options.occlusion,
+    });
+    this.target.texture.name = 'light:picture';
+    const tex = () => uniform<Texture | null>(null);
+    this.occlusion = new Pass('occlusion', OCCLUSION, { depth: uniform(depth as Texture), lens: this.lens, pixel: this.pixel });
+    this.blur = new Pass('occlusion blur', BLUR, { source: uniform(this.rough.texture as Texture), pixel: uniform(new Vector2()) });
+    this.shrink = new Pass('glow down', DOWN, { source: tex(), pixel: uniform(new Vector2()), first: uniform(0) });
+    this.grow = new Pass('glow up', UP, { source: tex(), same: tex(), pixel: uniform(new Vector2()), spread: uniform(0.6) });
+    this.film = new Pass('film', FILM, { source: uniform(this.target.texture as Texture), halo: tex(), glow: uniform(options.glow), exposure: uniform(1) }, {}, true);
+  }
+
+  /** Point the materials at the occlusion map. Before the first material is built. */
+  share(): void {
+    if (this.options.occlusion) samplers.lcAO.value = shared(this.smooth.texture);
+  }
+
+  /** Megabytes of screen buffers at the current size. */
+  get megabytes(): number {
+    const p = this.size.x * this.size.y;
+    return ((p * 12 * Math.max(1, this.options.samples) + p * 12 + (p / 4) * 4 * 2 + (this.options.glow > 0 ? (p / 4) * 8 * 1.33 * 2 : 0)) / 1e6);
+  }
+
+  /** Take over `renderer.render` for this scene. Every other call (other scenes, render targets) stays as it is. */
+  install(): void {
+    if (this.original) return;
+    const { renderer } = this;
+    const original = renderer.render;
+    this.original = original;
+    renderer.render = (s: Object3D, c: Camera) => {
+      if (this.busy || s !== this.scene || renderer.getRenderTarget() !== null || !(c as PerspectiveCamera).isPerspectiveCamera) original.call(renderer, s, c);
+      else this.render(c as PerspectiveCamera);
+    };
+  }
+
+  /** The view jumped: last frame's occlusion is of no use. */
+  cut(): void {
+    this.fresh = 0;
+  }
+
+  private resize(): void {
+    this.renderer.getDrawingBufferSize(this.size);
+    const { x: w, y: h } = this.size;
+    if (this.target.width === w && this.target.height === h) return;
+    this.fresh = 0;
+    this.target.setSize(w, h);
+    const hw = Math.max(1, w >> 1);
+    const hh = Math.max(1, h >> 1);
+    this.rough.setSize(hw, hh);
+    this.smooth.setSize(hw, hh);
+    this.pixel.value.set(1 / w, 1 / h);
+    (this.blur.uniforms.pixel!.value as Vector2).set(1 / hw, 1 / hh);
+    for (const t of [...this.down, ...this.up]) t.dispose();
+    this.down.length = this.up.length = 0;
+    if (this.options.glow > 0) {
+      for (let i = 1; i <= 6; i++) {
+        const a = Math.max(2, w >> i);
+        const b = Math.max(2, h >> i);
+        this.down.push(plain(a, b));
+        if (i < 6) this.up.push(plain(a, b));
+      }
+    }
+  }
+
+  /** Draw the scene through the chain, to the canvas. */
+  render(camera: PerspectiveCamera): void {
+    const { renderer } = this;
+    this.busy = true;
+    this.resize();
+    const exposure = renderer.toneMappingExposure;
+    const night = U.NIGHT * 4 + 3;
+    const strength = U.BAKED * 4 + 3;
+    lcU[night] = exposure;
+    lcU[strength] = this.options.occlusion && this.fresh > 0 ? 1 : 0;
+    try {
+      renderer.setRenderTarget(this.target);
+      this.original ? this.original.call(renderer, this.scene, camera) : renderer.render(this.scene, camera);
+      lcU[night] = 0;
+      if (this.options.occlusion) this.occlude(camera);
+      if (this.options.glow > 0) this.spread();
+      renderer.setRenderTarget(null);
+      this.film.uniforms.exposure!.value = exposure;
+      this.film.render(renderer, null);
+    } finally {
+      lcU[night] = 0;
+      renderer.setRenderTarget(null);
+      this.busy = false;
+    }
+    this.fresh++;
+  }
+
+  private occlude(camera: PerspectiveCamera): void {
+    const e = camera.projectionMatrix.elements;
+    this.lens.value = [1 / e[0]!, 1 / e[5]!, camera.near, camera.far];
+    this.occlusion.render(this.renderer, this.rough);
+    this.blur.render(this.renderer, this.smooth);
+    // The next frame finds its points in this picture through this matrix.
+    const m = this.last.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+    setU(U.PREV, m[0]!, m[4]!, m[8]!, m[12]!);
+    setU(U.PREV + 1, m[1]!, m[5]!, m[9]!, m[13]!);
+    setU(U.PREV + 2, m[3]!, m[7]!, m[11]!, m[15]!);
+  }
+
+  private spread(): void {
+    const { shrink, grow } = this;
+    let from: WebGLRenderTarget = this.target;
+    this.down.forEach((t, i) => {
+      shrink.uniforms.source!.value = from.texture;
+      (shrink.uniforms.pixel!.value as Vector2).set(1 / from.width, 1 / from.height);
+      shrink.uniforms.first!.value = i === 0 ? 1 : 0;
+      shrink.render(this.renderer, t);
+      from = t;
+    });
+    for (let i = this.up.length - 1; i >= 0; i--) {
+      grow.uniforms.source!.value = from.texture;
+      grow.uniforms.same!.value = this.down[i]!.texture;
+      (grow.uniforms.pixel!.value as Vector2).set(1 / from.width, 1 / from.height);
+      grow.render(this.renderer, this.up[i]!);
+      from = this.up[i]!;
+    }
+    this.film.uniforms.halo!.value = from.texture;
+  }
+
+  dispose(): void {
+    if (this.original) this.renderer.render = this.original;
+    this.original = null;
+    lcU[U.BAKED * 4 + 3] = 0;
+    for (const t of [this.target, this.rough, this.smooth, ...this.down, ...this.up]) t.dispose();
+    this.target.depthTexture?.dispose();
+    for (const p of [this.occlusion, this.blur, this.shrink, this.grow, this.film]) p.dispose();
+  }
+}

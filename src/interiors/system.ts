@@ -1,0 +1,248 @@
+/**
+ * INTERIORS as a system of the game.
+ *
+ *   import { createInteriorSystem } from '../interiors';     // after buildings and models in src/app/systems.ts
+ *   createInteriorSystem()
+ *
+ * Outdoors, away from every door, it costs one small JSON file and a distance check. Near a door it loads that
+ * building: first the data (floors, walls, doors: `indoors`), then what is seen (runtime/, downloaded on first use).
+ * Until the rooms behind a door can be seen, the door stays shut; then its leaves move for whoever comes near.
+ */
+import type { Object3D } from 'three';
+import type { GameContext, GameSystem } from '../../shared/types';
+import type { AppContext } from '../app/context';
+import { checkIndex, checkKit } from './data';
+import { Indoors } from './indoors';
+import { type FloorSource, createWorldQuery, installStoreys } from './player/storeys';
+import type { InteriorVisual } from './runtime/visual';
+import type { Space } from './space';
+import { Stream } from './stream';
+import type { InteriorIndexEntry, KitData } from './types';
+
+export interface InteriorOptions {
+  /** Open buildings even where the exterior is still the generated stand-in. For labs. */
+  always?: boolean;
+  /** Path of the index, relative to public/. */
+  index?: string;
+}
+
+export interface InteriorStats {
+  building: string;
+  phase: string;
+  room: string;
+  zones: string[];
+  triangles: number;
+  furniture: number;
+  textureMB: number;
+  geometryMB: number;
+  lightMs: number;
+  readyMs: number;
+}
+
+export interface InteriorSystem extends GameSystem {
+  /** Floors, walls, doors, rooms and spots of every loaded building, for anybody. Set when init has run. */
+  indoors: Indoors | null;
+  /** What is on screen now, by building id. */
+  visuals: Map<string, InteriorVisual>;
+  /** Called when a building's rooms can be seen, and when they are gone again. */
+  onChange: ((id: string, shown: boolean) => void) | null;
+  /** Bring a building in now, wherever the player is, and keep it. Resolves when it can be seen. */
+  hold(id: string): Promise<Space>;
+  release(id: string): void;
+  stats(): InteriorStats[];
+}
+
+const ME = 'player view';
+const OPEN_AT = 3.2;
+const OPEN_TIME = 0.65;
+
+interface Building {
+  entry: InteriorIndexEntry;
+  stream: Stream;
+  space: Space | null;
+  visual: InteriorVisual | null;
+  /** Counts loads, so one that finishes after the player has left is thrown away. */
+  turn: number;
+  held: boolean;
+  /** 0 shut .. 1 open, per door with moving leaves. Plain data. */
+  leaves: Record<string, number>;
+  drawn: Record<string, number>;
+  hidden: Object3D[];
+  look: number;
+  started: number;
+  readyMs: number;
+  waiting: ((s: Space) => void)[];
+}
+
+export function createInteriorSystem(options: InteriorOptions = {}): InteriorSystem {
+  let app: AppContext;
+  let kit: KitData | null = null;
+  const buildings: Building[] = [];
+  const visuals = new Map<string, InteriorVisual>();
+
+  const self: InteriorSystem = {
+    id: 'interiors',
+    indoors: null,
+    visuals,
+    onChange: null,
+
+    async init(ctx: GameContext) {
+      app = ctx as AppContext;
+      const path = options.index ?? 'data/interiors/index.json';
+      if (!app.assets.has(path)) return;
+      const index = checkIndex(await app.assets.json(path));
+      kit = app.assets.has(index.kit) ? checkKit(await app.assets.json(index.kit)) : null;
+      // Only until src/interiors/player/floors.patch is applied; afterwards this just sets world.floors.
+      const floors: FloorSource = {
+        near: (x, z) => self.indoors?.near(x, z) ?? false,
+        floorAt: (x, z, top) => self.indoors?.floorAt(x, z, top) ?? null,
+        riserAt: (x, z, top) => self.indoors?.riserAt(x, z, top) ?? 0,
+      };
+      const collision = installStoreys(app.world, floors);
+      self.indoors = new Indoors(index, kit, collision, (x, z) => app.world.groundAt(x, z), (p) => app.assets.json(p));
+      app.query = createWorldQuery(app.world as unknown as Parameters<typeof createWorldQuery>[0]);
+      for (const entry of index.buildings) {
+        const model = app.manifest.buildings.find((b) => b.id === entry.id)?.model;
+        if (!options.always && !model) continue;
+        const doors = entry.doors.filter((d) => d.opens).map((d) => [d.x, d.z] as [number, number]);
+        buildings.push({ entry, stream: new Stream(doors, entry.outline), space: null, visual: null, turn: 0, held: false, leaves: {}, drawn: {}, hidden: [], look: 0, started: 0, readyMs: 0, waiting: [] });
+      }
+      // Start with the building the player stands in or next to, so the first picture has it.
+      const p = app.player.position;
+      await Promise.all(buildings.filter((b) => b.stream.update(p.x, p.z) === 'load').map((b) => app.track(load(b))));
+    },
+
+    step(dt) {
+      const p = app.player.position;
+      for (const b of buildings) {
+        const event = b.held ? null : b.stream.update(p.x, p.z);
+        if (event === 'load') void app.track(load(b));
+        else if (event === 'unload') unload(b);
+        if (!b.space) continue;
+        for (const d of b.space.data.doors) {
+          if (!d.leaf || d.kind === 'shut') continue;
+          const [x, z] = b.space.frame.point((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
+          const someone = b.visual !== null && Math.abs(p.y - d.h) < 1.5 && Math.hypot(p.x - x, p.z - z) < OPEN_AT;
+          const now = b.leaves[d.id] ?? 0;
+          b.leaves[d.id] = Math.max(0, Math.min(1, now + (someone ? dt : -dt * 0.7) / OPEN_TIME));
+        }
+      }
+    },
+
+    update() {
+      for (const b of buildings) {
+        const v = b.visual;
+        if (!v) continue;
+        for (const [id, open] of Object.entries(b.leaves)) {
+          if (b.drawn[id] === open) continue;
+          b.drawn[id] = open;
+          v.setDoor(id, open);
+        }
+        v.update();
+        if (--b.look <= 0) {
+          b.look = 30;
+          hideExterior(b);
+        }
+      }
+    },
+
+    async hold(id) {
+      const b = buildings.find((o) => o.entry.id === id);
+      if (!b) throw new Error(`no interior for ${id}`);
+      b.held = true;
+      if (b.visual && b.space) return b.space;
+      if (b.stream.phase === 'far') {
+        b.stream.phase = 'loading';
+        void app.track(load(b));
+      }
+      return new Promise((resolve) => b.waiting.push(resolve));
+    },
+
+    release(id) {
+      const b = buildings.find((o) => o.entry.id === id);
+      if (b) b.held = false;
+    },
+
+    stats() {
+      const c = app.camera.position;
+      return buildings.map((b) => ({
+        building: b.entry.id,
+        phase: b.stream.phase,
+        room: b.space?.roomAt(c.x, c.y - 1, c.z)?.id ?? '',
+        zones: b.visual?.stats.shown ?? [],
+        triangles: Math.round(b.visual?.stats.triangles ?? 0),
+        furniture: b.visual?.stats.furniture ?? 0,
+        textureMB: b.visual?.stats.textureMB ?? 0,
+        geometryMB: b.visual?.stats.geometryMB ?? 0,
+        lightMs: b.visual?.stats.lightMs ?? 0,
+        readyMs: b.readyMs,
+      }));
+    },
+
+    dispose() {
+      for (const b of buildings) unload(b);
+      buildings.length = 0;
+    },
+  };
+
+  async function load(b: Building): Promise<void> {
+    const turn = ++b.turn;
+    b.started = performance.now();
+    try {
+      const space = await self.indoors!.enter(b.entry.id, ME);
+      if (turn !== b.turn) return;
+      b.space = space;
+      for (const d of space.data.doors) if (d.outside) space.setDoor(d.id, false);
+      if (!kit) throw new Error('kit.json is missing');
+      const { InteriorVisual } = await import('./runtime/visual');
+      const level = app.settings.level;
+      const visual = await InteriorVisual.load(app, space, kit, { detail: level !== 'low', mirror: false });
+      if (turn !== b.turn) {
+        visual.dispose();
+        return;
+      }
+      b.visual = visual;
+      visuals.set(b.entry.id, visual);
+      app.scene.add(visual.group);
+      hideExterior(b);
+      for (const d of space.data.doors) if (d.outside) space.setDoor(d.id, true);
+      b.stream.loaded();
+      b.readyMs = Math.round(performance.now() - b.started);
+      self.onChange?.(b.entry.id, true);
+      for (const w of b.waiting.splice(0)) w(space);
+    } catch (e) {
+      console.error(`[interiors] ${b.entry.id} could not be loaded:`, e);
+      b.stream.failed();
+      unload(b);
+    }
+  }
+
+  function unload(b: Building): void {
+    b.turn++;
+    b.visual?.dispose();
+    if (b.visual) self.onChange?.(b.entry.id, false);
+    b.visual = null;
+    visuals.delete(b.entry.id);
+    for (const o of b.hidden) o.visible = true;
+    b.hidden = [];
+    b.leaves = {};
+    b.drawn = {};
+    b.space = null;
+    self.indoors?.leave(b.entry.id, ME);
+  }
+
+  /** The exterior model's stand-ins for what is now really there: plain floors behind the glass, shut door leaves. */
+  function hideExterior(b: Building): void {
+    const names = b.space?.data.hideExterior ?? [];
+    if (!names.length || !b.visual) return;
+    app.scene.traverse((o) => {
+      if (!o.visible || !o.name || o === b.visual!.group) return;
+      if (names.some((n) => o.name.startsWith(n))) {
+        o.visible = false;
+        b.hidden.push(o);
+      }
+    });
+  }
+
+  return self;
+}

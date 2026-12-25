@@ -1,0 +1,338 @@
+"""Collects the ways into buildings for public/data/nav/doors.json. Pure standard library.
+
+Four sources, the best one wins where two mean the same door:
+  model  blender/landmarks/*/dims.json: where the building's own model has its doors (that list is complete)
+  map    entrance nodes, places where a walkway meets the outline, places where a driveway enters a garage
+  photo  entrances read from photos in data/building-specs/*.json
+  guess  nothing known: the wall that faces the closest walkway
+
+Door numbers live in door-ids.json. A door keeps its number as long as something still puts it in the same place, so
+new models and specs can arrive in any order. Never renumber that file by hand: interiors point at these ids.
+"""
+import json
+import math
+
+import geo
+from osm import ROOT
+
+REGISTRY = ROOT / "tools" / "nav" / "door-ids.json"
+RANK = {"model": 0, "map": 1, "photo": 2, "guess": 3}
+SAME = 4.0             # two sources this close on one side of a building mean the same door
+KEEP_ID = 3.0          # a door that moved less than this is still the same door
+RAISED = 2.0           # floor this far above or below the campus ground: reached by an outside stair
+
+
+def rings(b):
+    for poly in b["polys"]:
+        for ring in poly:
+            yield poly, ring
+
+
+def normal(poly, a, b):
+    """Outward normal of the edge a-b."""
+    d = geo.unit(a, b)
+    n = (-d[1], d[0])
+    mid = geo.lerp(a, b, 0.5)
+    return (-n[0], -n[1]) if geo.in_poly((mid[0] + n[0] * 0.05, mid[1] + n[1] * 0.05), poly) else n
+
+
+def on_wall(b, p, toward=None, width=1.0):
+    """The place on the outline nearest to p, and the bearing you face walking out. `toward` breaks ties at corners."""
+    best = None
+    for poly, ring in rings(b):
+        n = len(ring)
+        for i in range(n):
+            u, v = ring[i], ring[(i + 1) % n]
+            L = geo.dist(u, v)
+            if L < 0.8:
+                continue
+            d, t = geo.seg_dist(p, u, v)
+            nrm = normal(poly, u, v)
+            face = nrm[0] * toward[0] + nrm[1] * toward[1] if toward else 0.0
+            score = d - 0.9 * face - 0.02 * min(L, 10.0)
+            if best is None or score < best[0] - 1e-9:
+                half = min(width / 2 + 0.15, L / 2)
+                s = min(L - half, max(half, t * L))
+                best = (score, geo.lerp(u, v, s / L), geo.bearing(*nrm), d)
+    return best[1:] if best else None
+
+
+def from_models(m, notes):
+    """Doors the landmark models publish. The files differ, so read what is there and say what was skipped."""
+    out, complete = [], set()
+    for f in sorted((ROOT / "blender" / "landmarks").glob("*/dims.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            notes["model file skipped"].append((f.parent.name, str(exc)[:60]))
+            continue
+        doors = d.get("doors")
+        rows = [dict(v, name=k) for k, v in sorted(doors.items())] if isinstance(doors, dict) else doors if isinstance(doors, list) else []
+        rows = [r for r in rows if isinstance(r, dict)]
+        if not rows:
+            notes["model file skipped"].append((f.parent.name, "no list of doors in it"))
+            continue
+        rot = math.radians((d.get("frame") or {}).get("rotationDeg", 0.0))
+        got = []
+        for r in rows:
+            c = r.get("centreWorld")
+            x, z = (c[0], c[2]) if c else (r.get("x"), r.get("z"))
+            if x is None or z is None or r.get("outside") is False:
+                notes["model door skipped"].append((f.parent.name, r.get("name") or r.get("id")))
+                continue
+            if "bearingDeg" in r:
+                bearing = float(r["bearingDeg"])
+            else:
+                u, v = r["outwardGrid"]
+                bearing = geo.bearing(u * math.cos(rot) - v * math.sin(rot), -(u * math.sin(rot) + v * math.cos(rot)))
+            floor = r.get("floorY", r.get("sill", r.get("y", 0.0))) or 0.0
+            bid = r["id"].split(":")[0] if ":" in str(r.get("id", "")) else d.get("id")
+            if bid is None:
+                bid = min(m.buildings, key=lambda b: min(geo.ring_dist((x, z), ring)[0] for _, ring in rings(b)))["id"]
+            got.append({"building": bid, "p": (x, z), "bearing": bearing, "width": float(r.get("clearWidth") or r.get("width") or 1.8), "source": "model",
+                        "id": r["id"] if ":" in str(r.get("id", "")) else None, "name": r.get("name"), "raised": abs(floor) > RAISED, "floor": floor})
+        complete |= {g["building"] for g in got}
+        out += got
+    return out, complete
+
+
+def from_map(m, walk, R):
+    out = []
+    near = geo.Grid(30.0)
+    for i, b in enumerate(m.buildings):
+        for _, ring in rings(b):
+            near.add(i, geo.bounds(ring))
+    for n in sorted(m.ntags):
+        t = m.ntags[n]
+        if "entrance" not in t and "door" not in t:
+            continue
+        if t.get("indoor") in ("door", "yes") or t.get("entrance") in ("emergency", "exit", "no") or t.get("level", "0") != "0":
+            continue
+        p = m.nodes[n]
+        found = [(min(geo.ring_dist(p, ring)[0] for _, ring in rings(m.buildings[i])), m.buildings[i]["open"], i) for i in near.near(geo.grow((*p, *p), 2.0))]
+        found = [x for x in found if x[0] < 1.6 and not x[1]]
+        if not found:
+            continue            # campus gates carry the same tag
+        b = m.buildings[min(found)[2]]
+        kind = t["entrance"] if "entrance" in t else "yes"
+        width = float(t["width"]) if t.get("width", "").replace(".", "", 1).isdigit() else 1.9 if kind == "main" else 1.8 if b["campus"] and kind == "yes" else 1.0
+        # the walkway that arrives here shows which way the door faces
+        toward = None
+        for w, (nodes, tags) in m.ways.items():
+            if n in nodes and tags.get("highway") in ("footway", "path", "pedestrian", "steps", "service"):
+                k = nodes.index(n)
+                for q in (k - 1, k + 1):
+                    if 0 <= q < len(nodes) and not any(geo.in_poly(geo.lerp(p, m.nodes[nodes[q]], 0.5), poly) for poly in b["polys"]):
+                        toward = geo.unit(p, m.nodes[nodes[q]])
+        q, bearing, _ = on_wall(b, p, toward, width)
+        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": n if n in walk.at_node and walk.at_node[n] else None})
+    for e in walk.entries:
+        b = m.building(e["building"])
+        if e["through"] < 1.5 and not b["campus"]:
+            continue
+        if e["node"] not in walk.at_node or not walk.at_node[e["node"]]:
+            continue
+        eid = next(iter(walk.at_node[e["node"]]))
+        ed = walk.edges[eid]
+        other = ed["points"][1] if ed["a"] == e["node"] else ed["points"][-2]
+        width = 1.8 if b["campus"] else 1.0
+        q, bearing, _ = on_wall(b, e["p"], geo.unit(e["p"], other), 0.4)
+        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": e["node"]})
+    # where cars drive in
+    for k in sorted(R.ends_as, key=str):
+        if R.ends_as[k] != "mouth" or not R.ends[k] or k not in R.xz:
+            continue
+        i, side = R.ends[k][0]
+        if not any(l["chain"] == i for l in R.lanes.values()):
+            continue
+        p = R.xz[k]
+        d = geo.heading(R.chains[i].out(side), 0.0, 3.0)
+        found = [(min(geo.ring_dist(p, ring)[0] for _, ring in rings(m.buildings[x])), x) for x in near.near(geo.grow((*p, *p), 3.0))]
+        if not found or min(found)[0] > 2.5:
+            continue
+        b = m.buildings[min(found)[1]]
+        if b["campus"] or b["style"] == "parking_garage":
+            width = max(3.0, min(6.0, R.chains[i].section.total()))
+            q, bearing, _ = on_wall(b, p, d, width)
+            out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "cars": True})
+    return out
+
+
+def from_photos(m, notes):
+    """Entrances of the building specs, placed the way the facade kit does (src/facade/core/plan.ts, locateEntrance)."""
+    out = []
+    for f in sorted((ROOT / "data" / "building-specs").glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        spec = d.get("facade", d)
+        b = next((x for x in m.buildings if x["id"] == f.stem), None)
+        for h in spec.get("entrances") or []:
+            if b is None:
+                notes["spec without a building"].append((f.stem,))
+                continue
+            at = locate(b, h["bearingDeg"], h["along"])
+            if at is None:
+                notes["photo entrance without a wall"].append((f.stem, h["bearingDeg"], h["along"]))
+                continue
+            out.append({"building": b["id"], "p": at[0], "bearing": at[1], "width": float(h.get("width") or 1.8), "cars": h.get("kind") == "garage", "wide": h.get("kind") in ("lobby", "arcade"),
+                        "source": "photo" if spec.get("confidence") == "photo" else "guess"})
+    return out
+
+
+def locate(b, bearing_deg, along):
+    n = geo.from_bearing(bearing_deg)
+    tx, tz = n[1], -n[0]
+    outer = [poly[0] for poly in b["polys"]]
+    ts = [p[0] * tx + p[1] * tz for ring in outer for p in ring]
+    lo, hi = min(ts), max(ts)
+    target = lo + along * (hi - lo)
+    best = None
+    for poly in b["polys"]:
+        ring = poly[0]
+        for i in range(len(ring)):
+            u, v = ring[i], ring[(i + 1) % len(ring)]
+            L = geo.dist(u, v)
+            nrm = normal(poly, u, v)
+            facing = nrm[0] * n[0] + nrm[1] * n[1]
+            if L < 1.4 or facing < 0.64:
+                continue
+            ta, tb = u[0] * tx + u[1] * tz, v[0] * tx + v[1] * tz
+            if ta > tb:
+                u, v, ta, tb = v, u, tb, ta
+            if tb - ta < 1e-6:
+                continue
+            miss = ta - target if target < ta else target - tb if target > tb else 0.0
+            out = (u[0] + v[0]) / 2 * n[0] + (u[1] + v[1]) / 2 * n[1]
+            score = -100 * miss + out + facing
+            if best is None or score > best[0] + 1e-9:
+                best = (score, geo.lerp(u, v, min(1.0, max(0.0, (target - ta) / (tb - ta)))), geo.bearing(*nrm))
+    return best[1:] if best else None
+
+
+def guess(b, walk):
+    """The wall that faces the closest walkway."""
+    grid = walk.index()
+    main = walk.parts()[0]
+    best = None
+    for poly, ring in rings(b):
+        for i in range(len(ring)):
+            u, v = ring[i], ring[(i + 1) % len(ring)]
+            L = geo.dist(u, v)
+            if L < 1.8:
+                continue
+            nrm = normal(poly, u, v)
+            p = geo.lerp(u, v, 0.5)
+            out = (p[0] + nrm[0] * 0.5, p[1] + nrm[1] * 0.5)
+            hit = walk.closest(out, grid, 60.0, lambda e: walk.edges[e]["a"] in main, fences=False)
+            if not hit:
+                continue
+            d, _, _, q = hit
+            face = nrm[0] * (q[0] - p[0]) + nrm[1] * (q[1] - p[1])
+            score = d + (15.0 if face <= 0 else 0.0) - 0.2 * min(L, 30.0)
+            if best is None or score < best[0] - 1e-9:
+                best = (score, p, geo.bearing(*nrm))
+    if best is None:
+        return None
+    return {"building": b["id"], "p": best[1], "bearing": best[2], "width": 1.8, "source": "guess"}
+
+
+def merge(rows):
+    """One entry per real door: the best source wins, the others lend what it lacks."""
+    rows = sorted(rows, key=lambda d: (d["building"], RANK[d["source"]], d.get("node") is None, round(d["p"][0], 2), round(d["p"][1], 2)))
+    out = []
+    for d in rows:
+        twin = None
+        for o in out:
+            if o["building"] != d["building"] or bool(o.get("cars")) != bool(d.get("cars")):
+                continue
+            gap = geo.dist(o["p"], d["p"])
+            turn = abs(geo.angle_diff(o["bearing"], d["bearing"]))
+            reach = SAME if not (d.get("wide") or o.get("wide")) else max(SAME, max(d["width"], o["width"]) / 2 + 3.0)
+            if d.get("cars"):
+                reach = 8.0
+            if d["source"] == o["source"] and d["source"] in ("photo", "model"):
+                reach = 0.5         # one source never lists a door twice
+            if gap < reach and turn < 60 or gap < (1.2 if d["source"] == "photo" else 2.6):
+                twin = o
+                break
+        if twin is None:
+            out.append(dict(d))
+            continue
+        if d["source"] == "photo" and twin["source"] == "map":
+            twin["width"] = d["width"]
+            twin["wide"] = d.get("wide")
+        if twin.get("node") is None and d.get("node") is not None and d["source"] == "map" and twin["source"] == "map":
+            twin["node"] = d["node"]
+    return out
+
+
+def number(rows):
+    """Gives every door its id, from the registry where it is known."""
+    reg = json.loads(REGISTRY.read_text(encoding="utf-8")) if REGISTRY.exists() else {}
+    for bid in sorted({d["building"] for d in rows}):
+        mine = [d for d in rows if d["building"] == bid]
+        known = reg.setdefault(bid, [])
+        fixed = {int(d["id"].split(":")[1]): d for d in mine if d.get("id")}
+        # a number the model hands out belongs to the model's door
+        known[:] = [k for k in known if k["n"] not in fixed]
+        for n, d in fixed.items():
+            known.append({"n": n, "x": 0.0, "z": 0.0})
+            d["n"] = n
+        pairs = []
+        for i, d in enumerate(mine):
+            if "n" in d:
+                continue
+            for k in known:
+                if k["n"] in fixed:
+                    continue
+                if d.get("name") and k.get("name"):
+                    if d["name"] == k["name"]:
+                        pairs.append((-1.0, i, k["n"]))
+                elif geo.dist(d["p"], (k["x"], k["z"])) <= KEEP_ID:
+                    pairs.append((round(geo.dist(d["p"], (k["x"], k["z"])), 3), i, k["n"]))
+        taken = set(fixed)
+        for _, i, n in sorted(pairs):
+            if "n" not in mine[i] and n not in taken:
+                mine[i]["n"] = n
+                taken.add(n)
+        nxt = max([k["n"] for k in known] + [0]) + 1
+        for d in sorted((d for d in mine if "n" not in d), key=lambda d: (RANK[d["source"]], d.get("name") or "", round(d["p"][0], 2), round(d["p"][1], 2))):
+            d["n"] = nxt
+            known.append({"n": nxt, "x": 0.0, "z": 0.0})
+            nxt += 1
+        for d in mine:
+            d["id"] = "%s:%d" % (bid, d["n"])
+            k = next(k for k in known if k["n"] == d["n"])
+            k.update({"x": round(d["p"][0], 2) + 0.0, "z": round(d["p"][1], 2) + 0.0})
+            if d.get("name"):
+                k["name"] = d["name"]
+        known.sort(key=lambda k: k["n"])
+    rows_text = ",\n".join(' "%s": [\n%s\n ]' % (b, ",\n".join("  " + json.dumps(k, ensure_ascii=False, sort_keys=True) for k in reg[b])) for b in sorted(reg) if reg[b])
+    REGISTRY.write_text("{\n" + rows_text + "\n}\n", encoding="utf-8", newline="\n")
+
+
+def collect(m, walk, R, notes):
+    models, complete = from_models(m, notes)
+    rows = models + [d for d in from_map(m, walk, R) + from_photos(m, notes) if d["building"] not in complete]
+    for x in m.overrides["doors"]:
+        b = m.building(x["building"])
+        q, bearing, _ = on_wall(b, (x["x"], x["z"]), geo.from_bearing(x["bearingDeg"]) if "bearingDeg" in x else None, x.get("width", 1.8))
+        rows.append({"building": b["id"], "p": q, "bearing": bearing, "width": x.get("width", 1.8), "source": x.get("source", "photo")})
+    out = merge(rows)
+    # a building with nothing but a car entrance still needs a way in on foot
+    have = {d["building"] for d in out if not d.get("cars")}
+    for b in m.buildings:
+        if not b["campus"] or b["id"] in have:
+            continue
+        if b["open"]:
+            notes["no walls, no door"].append((b["id"], b["name"] or b["kind"]))
+            continue
+        if b["style"] == "parking_garage" and any(d["building"] == b["id"] for d in out):
+            pass
+        g = guess(b, walk)
+        if g:
+            out.append(g)
+        else:
+            notes["no door found"].append((b["id"], b["name"]))
+    number(out)
+    out.sort(key=lambda d: (d["building"], d["n"]))
+    return out

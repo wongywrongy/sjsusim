@@ -5,9 +5,9 @@
  *   const game = await startApp({ replace: { 'light-placeholder': myLight }, add: [myDebugSystem] });
  *
  *   1. renderer and UI            2. asset index, manifest, terrain, props (or the flat fallback)
- *   3. world: ground + collision  4. player spawn from the URL, the `view` option or Tower Lawn
+ *   3. world: ground + collision  4. player start from the URL, the `view` option or the data's spawn
  *   5. systems: the list in systems.ts, changed by `replace` and `add`
- *   6. loop: input -> fixed-step player -> systems.update -> render -> stats
+ *   6. loop (loop.ts): input -> 60 Hz steps: player, then systems.step -> systems.update -> render -> stats
  *
  * `window.__ready` turns true after frames have been drawn with every tracked load settled.
  * `window.__stats` holds the last frame's renderer counts. `window.__game` is the handle this returns.
@@ -16,23 +16,25 @@ import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
 import type { GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta } from '../../shared/types';
 import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
-import { PLAYER } from '../player/state';
+import { createWorldQuery } from '../player/query';
+import { FIXED_DT, PLAYER } from '../player/state';
 import { Assets } from './assets';
 import { type Composition, composeSystems } from './compose';
-import { type AppContext, PLACEHOLDER, QUALITY } from './context';
+import { type AppContext, PLACEHOLDER, QUALITY, type StepClock } from './context';
 import { Heightfield } from './heightfield';
-import { type ViewParams, formatView, parseParams } from './params';
+import { SystemRunner, connectSteps, runFrame } from './loop';
+import { type ViewParams, formatView, mergeView, parseParams } from './params';
 import { checkProps, resolveModels, resolveProps } from './placements';
 import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
 import { nightFactor, sunPosition, wrapHours } from './sun';
 import { systems as defaultSystems } from './systems';
 import { UI } from './ui';
-import { DEFAULT_HOURS, DEFAULT_SPAWN, type World, buildWorld, checkManifest } from './world';
+import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
 
 export interface StartOptions extends Composition {
   /**
    * The view to start from when the URL does not give one, written like the query string:
-   * `'pos=-22,56&look=20,2&time=18'`. The URL still wins, field by field.
+   * `'pos=-22,56&look=20,2&time=18'`. The URL still wins, field by field, and so does every later goto().
    */
   view?: string;
 }
@@ -47,14 +49,19 @@ export interface Game {
   teleport(x: number, z: number): void;
   /** Compass yaw and pitch in degrees. */
   look(yawDeg: number, pitchDeg?: number): void;
+  /** The same function as `ctx.setTime`: the one place the time of day is set. */
   setTime(hours: number): void;
   /** The query string that reproduces the current view. */
   view(): string;
   /**
    * Jump to a view written like the query string (`'pos=190,820,-60&look=0,-90&time=9'`). Resolves once it has been
    * drawn with nothing still loading, so a screenshot taken then shows it. Also `window.__view`.
+   * A view is complete, as in the URL: what it leaves out goes back to the start value (the `view` option, then the
+   * data's spawn at 13:30), not to what the last view had. So the picture is the one a page load with that query gives.
    */
   goto(query: string): Promise<void>;
+  /** True while a tracked load is running or its result has not been drawn yet. Screenshot tools wait for false. */
+  busy(): boolean;
 }
 
 // The first two are what tools/shot.mjs reads on any page, lab pages included, so they are typed loosely here:
@@ -79,21 +86,13 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
     return started;
   }
   window.__ready = false;
-  const params = parseParams(location.search);
-  if (options.view) {
-    const d = parseParams(`?${options.view.replace(/^\?/, '')}`);
-    for (const p of d.problems) params.problems.push(`startApp view: ${p}`);
-    if (!params.pos && d.pos) {
-      params.pos = d.pos;
-      params.fly ||= d.fly;
-    }
-    params.look ??= d.look;
-    params.time ??= d.time;
-    params.quality ??= d.quality;
-  }
+  const url = parseParams(location.search);
+  const home = options.view ? parseParams(`?${options.view.replace(/^\?/, '')}`) : null;
+  for (const p of home?.problems ?? []) url.problems.push(`startApp view: ${p}`);
+  const params = mergeView(url, home);
   const ui = new UI(params);
   for (const p of params.problems) console.warn(`[app] ${p}`);
-  started = boot(options, params, ui).catch((e: unknown) => {
+  started = boot(options, params, home, ui).catch((e: unknown) => {
     console.error('[app] could not start:', e);
     ui.fatal(e instanceof Error ? e.message : String(e));
     throw e;
@@ -154,7 +153,8 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
   return buildWorld(await manifest, await terrain, await props);
 }
 
-async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<Game> {
+/** `params` is the URL on top of the `view` option; `home` is that option alone, which goto() falls back to as well. */
+async function boot(options: StartOptions, params: ViewParams, home: ViewParams | null, ui: UI): Promise<Game> {
   const level: QualityLevel = params.quality ?? (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium');
   const settings = QUALITY[level];
 
@@ -182,15 +182,30 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
   const world = await loadWorld(assets, params);
 
   // ---------- context ----------
-  const time = { hours: wrapHours(params.time ?? DEFAULT_HOURS), night: 0, sunDir: new Vector3(0, 1, 0) };
-  const syncTime = () => {
-    time.hours = wrapHours(time.hours);
+  const time = { hours: DEFAULT_HOURS, night: 0, sunDir: new Vector3(0, 1, 0) };
+  let timeSet = Number.NaN;
+  let timeWarned = false;
+  /** The one place the time of day is set: the URL, goto(), the debug keys, labs and tools all end up here. */
+  const setTime = (hours: number): void => {
+    if (!Number.isFinite(hours)) {
+      if (!timeWarned) console.warn(`[app] setTime(${hours}) ignored: the time of day is a number of hours.`);
+      timeWarned = true;
+      time.hours = Number.isFinite(timeSet) ? timeSet : DEFAULT_HOURS;
+      return;
+    }
+    time.hours = wrapHours(hours);
     const s = sunPosition(time.hours);
     time.sunDir.set(s.x, s.y, s.z);
     time.night = nightFactor(s.elevation);
+    timeSet = time.hours;
   };
-  syncTime();
+  /** A lab or system that writes ctx.time.hours itself is taken through setTime before a step or a frame reads the sun. */
+  const syncTime = (): void => {
+    if (time.hours !== timeSet) setTime(time.hours);
+  };
+  setTime(params.time ?? DEFAULT_HOURS);
 
+  const clock: StepClock = { dt: FIXED_DT, tick: 0, alpha: 0 };
   const pending = new Set<Promise<unknown>>();
   const ctx: AppContext = {
     scene,
@@ -198,10 +213,14 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
     renderer,
     manifest: world.manifest,
     quality: level,
-    groundAt: world.groundAt,
+    // Asked through `world` on every call, so a track that swaps world.groundAt changes the player and the systems alike.
+    groundAt: (x, z) => world.groundAt(x, z),
     player: { position: new Vector3(), velocity: new Vector3() },
     time,
+    query: createWorldQuery(world),
     world,
+    clock,
+    setTime,
     assets,
     settings,
     params,
@@ -226,8 +245,13 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
       if (moved > 0.05) console.warn(`[app] (${pos.x}, ${pos.z}) is inside a building or outside the map; standing ${moved.toFixed(1)} m away at (${controller.state.x.toFixed(2)}, ${controller.state.z.toFixed(2)}).`);
     }
   };
-  controller.setView((params.look?.yaw ?? DEFAULT_SPAWN.yawDeg) * DEG, (params.look?.pitch ?? DEFAULT_SPAWN.pitchDeg) * DEG);
-  place(params.pos ?? { x: DEFAULT_SPAWN.x, y: null, z: DEFAULT_SPAWN.z }, params.fly);
+  /** Show a view in full. What it leaves out is the start value (the data's spawn, 13:30), never what the last view had. */
+  const show = (v: ViewParams): void => {
+    setTime(v.time ?? DEFAULT_HOURS);
+    controller.setView((v.look?.yaw ?? world.spawn.yawDeg) * DEG, (v.look?.pitch ?? world.spawn.pitchDeg) * DEG);
+    place(v.pos ?? { x: world.spawn.x, y: null, z: world.spawn.z }, v.fly);
+  };
+  show(params);
   controller.apply(camera, ctx.player.position, ctx.player.velocity);
 
   // ---------- systems ----------
@@ -274,8 +298,8 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
   input.onKey = (code) => {
     if (!debug) return;
     if (code === 'KeyF') controller.toggleFly();
-    else if (code === 'BracketRight') time.hours += 0.5;
-    else if (code === 'BracketLeft') time.hours -= 0.5;
+    else if (code === 'BracketRight') setTime(time.hours + 0.5);
+    else if (code === 'BracketLeft') setTime(time.hours - 0.5);
     else if (code === 'KeyP') {
       const q = game.view();
       console.info(`[app] view: ${location.origin}${location.pathname}${q}`);
@@ -288,6 +312,8 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
   stats.systems = systemReport;
   const describeWorld = () => ({
     hasData: world.hasData,
+    bounds: world.bounds,
+    spawn: world.spawn,
     terrain: { source: world.heightfield.meta.source, width: world.heightfield.meta.width, depth: world.heightfield.meta.depth, cell: world.heightfield.meta.cell, ...scene.getObjectByName(PLACEHOLDER.terrain)?.userData },
     buildings: { inManifest: world.manifest.buildings.length, walls: world.collision.wallCount, generated: scene.getObjectByName(PLACEHOLDER.buildings)?.userData ?? null },
     props: world.props.length,
@@ -310,46 +336,47 @@ async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<
     systems: running.map((s) => s.id),
     teleport: (x, z) => void controller.teleport(x, z),
     look: (yawDeg, pitchDeg = 0) => controller.setView(yawDeg * DEG, pitchDeg * DEG),
-    setTime: (hours) => {
-      time.hours = hours;
-    },
+    setTime,
     view: () => formatView(controller.eye(), controller.state.yaw, controller.state.pitch, time.hours, level),
     goto: (query) => {
       const v = parseParams(`?${query.replace(/^\?/, '')}`);
       for (const p of v.problems) console.warn(`[app] goto: ${p}`);
       if (v.quality && v.quality !== level) console.warn(`[app] goto: quality is fixed at start (${level}); "${v.quality}" needs a page load.`);
-      if (v.time !== null) time.hours = v.time;
-      if (v.look) controller.setView(v.look.yaw * DEG, v.look.pitch * DEG);
-      if (v.pos) place(v.pos, v.fly);
+      show(mergeView(v, home));
       return whenSettled();
     },
+    busy: () => pending.size > 0 || settled < 3,
   };
   window.__stats = stats;
   window.__game = game;
   window.__view = game.goto;
 
   // ---------- the loop ----------
+  // The order is in loop.ts. Each 60 Hz step: the player, then every system's step(). Then every update(), then the picture.
+  const runner = new SystemRunner(running, ctx);
+  connectSteps(controller, runner, () => {
+    // In step() the player is exactly where the simulation has it; update() gets the smoothed position below.
+    const s = controller.state;
+    ctx.player.position.set(s.x, s.y, s.z);
+    ctx.player.velocity.set(s.vx, s.vy, s.vz);
+    clock.tick++;
+    syncTime();
+  });
+  const placeCamera = (dt: number): void => {
+    controller.apply(camera, ctx.player.position, ctx.player.velocity, dt);
+    clock.alpha = controller.alpha;
+    syncTime();
+  };
+
   let last = performance.now();
   let frame = 0;
   let hudAt = 0;
-  const failedUpdates = new Set<string>();
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
 
-    controller.update(dt);
-    controller.apply(camera, ctx.player.position, ctx.player.velocity, dt);
-    syncTime();
-    for (const sys of running) {
-      if (!sys.update || failedUpdates.has(sys.id)) continue;
-      try {
-        sys.update(dt, ctx);
-      } catch (e) {
-        failedUpdates.add(sys.id);
-        console.error(`[app] system "${sys.id}" threw in update and was switched off:`, e);
-      }
-    }
+    runFrame(dt, controller, runner, placeCamera);
 
     renderer.info.reset();
     renderer.render(scene, camera);

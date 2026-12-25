@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { BuildingEntry, Manifest, PathFeature, TerrainMeta, XZ } from '../../shared/types';
 import { Heightfield } from '../app/heightfield';
-import { DEFAULT_SPAWN, type World, buildWorld, checkManifest } from '../app/world';
+import { type World, buildWorld, checkManifest } from '../app/world';
 import { EPS } from './collision';
 import { placeOnGround, stepPlayer } from './sim';
 import { PLAYER, type PlayerState, createPlayerState, emptyCommand } from './state';
@@ -206,7 +206,7 @@ function realWorld(): { world: World; path: XZ[]; pathName: string; targets: str
   const hf = Heightfield.fromFiles(JSON.parse(readFileSync(dataUrl('terrain.json'), 'utf8')) as TerrainMeta, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
   const world = buildWorld(manifest, hf);
 
-  // The path: the clear footpath of at least 80 m that starts closest to the spawn on Tower Lawn.
+  // The path: the clear footpath of at least 80 m that starts closest to where this data starts a player.
   let path: XZ[] = [];
   let pathName = '';
   if (existsSync(dataUrl('paths.json'))) {
@@ -214,7 +214,7 @@ function realWorld(): { world: World; path: XZ[]; pathName: string; targets: str
     let best = Infinity;
     for (const p of paths) {
       if (!['footway', 'pedestrian', 'path', 'cycleway'].includes(p.kind) || p.points.length < 3 || pathLength(p.points) < 80) continue;
-      const d = Math.hypot(p.points[0]![0] - DEFAULT_SPAWN.x, p.points[0]![1] - DEFAULT_SPAWN.z);
+      const d = Math.hypot(p.points[0]![0] - world.spawn.x, p.points[0]![1] - world.spawn.z);
       if (d < best && pathIsClear(world, p.points)) {
         best = d;
         path = p.points;

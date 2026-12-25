@@ -10,8 +10,8 @@ export const isImage = (name) => EXT.test(name);
  */
 export const isReference = (relPath) => relPath.split(/[\\/]/).some((part) => /ref/i.test(part));
 
-/** Material an agent fetched from somewhere (texture packs and their previews). Someone else's work, not a picture of the build. */
-export const isDownload = (relPath) => relPath.split(/[\\/]/).slice(0, -1).some((part) => /^(dl|downloads?)$/i.test(part));
+/** Material an agent fetched from somewhere (texture packs and their previews), or a copy of the built game. No picture of the build. */
+export const isDownload = (relPath) => relPath.split(/[\\/]/).slice(0, -1).some((part) => /^(dl([-_].*)?|downloads?|tex-src|dist)$/i.test(part));
 
 const isPng = (b) => b.length > 24 && b.readUInt32BE(0) === 0x89504e47;
 const isJpg = (b) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8;

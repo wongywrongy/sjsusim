@@ -1,0 +1,55 @@
+{
+  "style": "mid-century stucco classroom block",
+  "wallColor": "#dcdad2",
+  "trimColor": "#d3d1c9",
+  "roofColor": "#8e8f88",
+  "storeys": 2,
+  "storeyHeight": 3.3,
+  "groundFloorHeight": 3.2,
+  "windows": {
+    "type": "punched",
+    "bay": 3.15,
+    "width": 2.0,
+    "height": 1.1,
+    "sill": 0.95,
+    "frameColor": "#b7bab8",
+    "glassTint": "#3d454b"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 3.15, "width": 2.0, "height": 1.1, "sill": 0.95, "frameColor": "#b7bab8", "glassTint": "#3d454b" },
+      "note": "Long front toward the campus walk. On both floors sliding windows alternate with flush sage-green panels (#869a98), so each floor reads as one long band; below the ground floor band the wall is terracotta (#8d6552). Large plain white wall above and between. At the left (east) end an open corner porch, about 2.6 m wide, with one round sage-green post, the double doors inside it and the steel letters FACULTY OFFICES above. The 2024 map marks the accessible entrance on this side near the same end."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "none" },
+      "note": "East end: plain white wall with the porch opening at its right corner and, in the middle, the terracotta stair tower standing 4.5 m out and about 2 m higher than the roof. The tower has one sliding window per floor on its 329 side only."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Back side toward the Spartan Complex. Not seen."
+    },
+    {
+      "bearingDeg": 239,
+      "note": "West end, 13 m, behind big trees. Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.085, "width": 2.4, "kind": "double" }
+  ],
+  "features": [
+    "tall terracotta-red stair tower at the east end, about 9 m high",
+    "long low two-floor block with a flat roof and plain off-white stucco walls",
+    "sage-green panels between the windows on both floors",
+    "terracotta wall below the ground floor windows",
+    "open corner porch with a single round sage-green post"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (north-east corner, about 2025; built 1958, architect Harold C. Guilkey)",
+    "https://www.sjsu.edu/map/ (campus map 2024: accessible entrance)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 7.1 m, stair tower 9 to 10 m)"
+  ]
+}

@@ -1,0 +1,12 @@
+[
+ {"id": "4th_sanfernando", "name": "4th and San Fernando", "junction": "n281149293", "x": -249, "z": -65, "half": 36},
+ {"id": "7th_sanfernando", "name": "7th and San Fernando", "junction": "n3614216323", "x": 38, "z": -233, "half": 36},
+ {"id": "10th_sancarlos", "name": "10th and San Carlos", "junction": "n3614216332", "x": 507, "z": -85, "half": 36},
+ {"id": "4th_sancarlos", "name": "4th and San Carlos", "junction": "n3614216342", "x": -61, "z": 249, "half": 36},
+ {"id": "10th_sanfernando", "name": "10th and San Fernando", "junction": "n281149296", "x": 308, "z": -405, "half": 42},
+ {"id": "7th_sansalvador", "name": "7th and San Salvador", "junction": "n3614216337", "x": 321, "z": 243, "half": 36},
+ {"id": "4th_santaclara", "name": "4th and Santa Clara", "junction": "n65466410", "x": -369, "z": -270, "half": 42},
+ {"id": "11th_sansalvador", "name": "11th and San Salvador", "junction": "n65529254", "x": 692, "z": 23, "half": 42},
+ {"id": "3rd_sanfernando", "name": "3rd and San Fernando", "junction": "n65551811", "x": -343, "z": -8, "half": 36},
+ {"id": "4th_paseo", "name": "4th at Paseo de San Antonio (crosswalk)", "junction": "", "x": -111, "z": 163, "half": 36}
+]

@@ -25,8 +25,14 @@ export class Heightfield {
 
   /** The no-data world: a flat square at Y = 0, centred on the origin. */
   static flat(size = 1400, cell = 100): Heightfield {
-    const n = Math.round(size / cell) + 1;
-    return new Heightfield({ minX: -size / 2, minZ: -size / 2, cell, width: n, depth: n, minY: 0, maxY: 0, source: 'flat' }, new Float32Array(n * n));
+    return Heightfield.flatOver({ minX: -size / 2, minZ: -size / 2, maxX: size / 2, maxZ: size / 2 }, cell);
+  }
+
+  /** Flat ground at Y = 0 that covers a rectangle, wherever it lies: for data that comes without terrain. */
+  static flatOver(box: { minX: number; minZ: number; maxX: number; maxZ: number }, cell = 100): Heightfield {
+    const width = Math.max(2, Math.ceil((box.maxX - box.minX) / cell) + 1);
+    const depth = Math.max(2, Math.ceil((box.maxZ - box.minZ) / cell) + 1);
+    return new Heightfield({ minX: box.minX, minZ: box.minZ, cell, width, depth, minY: 0, maxY: 0, source: 'flat' }, new Float32Array(width * depth));
   }
 
   /** From the two files Geodata writes. Throws with a clear message if they don't match each other. */

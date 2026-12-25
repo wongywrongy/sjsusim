@@ -3,6 +3,7 @@
 OSM `w25774831`. Original building opened fall 1969 [text], by Ernest Kump [text]; west and east wings by Perkins and Will, finished 2016 [text]. Interior: `interior-student-union.md`.
 Marks: **[seen]** in a photo, **[text]** from a source that was opened, **[est]** my estimate, **[OSM]** from `data/raw`, **[lidar]** roof height above ground read from `data/derived/dsm_height.npy` (2020).
 Plan box for the lidar positions: origin (156.4, 56.0), `u` 0-203 m along the building from its west end, `v` 0-68 m northward. World east = 156.4 + 0.857u - 0.515v, north = 56.0 + 0.515u + 0.857v.
+Accuracy: the lidar numbers in this note were read against this origin, so the formula gives true world positions for them. Converted exactly as `shared/coords.py` does, the outline's own south-west box corner is at (156.7, 56.1), 0.3 m away. Treat plan positions here as good to about 1 m and take exact edges from the manifest footprint and the lidar grid.
 
 ## Recognizable at a glance
 1. A raw concrete block in the middle: huge columns that branch into brackets and carry layers of deep overhanging beams.

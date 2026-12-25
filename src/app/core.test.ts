@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Polygon, TerrainMeta, XZ } from '../../shared/types';
-import { MeshBuilder, extrudePolygon, polygonArea, signedAreaMap } from './extrude';
+import { addEntry } from './buildings';
+import { MeshBuilder, SKIRT, extrudePolygon, lowestAlong, polygonArea, signedAreaMap } from './extrude';
 import { Heightfield } from './heightfield';
-import { formatView, parseParams } from './params';
+import { formatView, mergeView, parseParams } from './params';
 import { nightFactor, sunPosition } from './sun';
 import { buildWorld, checkManifest } from './world';
 
@@ -109,6 +110,19 @@ describe('url parameters', () => {
     expect(parseParams('?ui=1').ui).toBe('on');
   });
 
+  it('lays one view over another field by field, and a position brings its own fly flag', () => {
+    const lab = parseParams('?pos=5,40,6&fly=1&look=90,-10&time=18');
+    expect(mergeView(parseParams(''), lab)).toMatchObject({ pos: { x: 5, y: 40, z: 6 }, fly: true, look: { yaw: 90, pitch: -10 }, time: 18 });
+    // The URL names a spot on the ground: the lab's "fly" belonged to the lab's position and does not come along.
+    expect(mergeView(parseParams('?pos=1,2'), lab)).toMatchObject({ pos: { x: 1, y: null, z: 2 }, fly: false, look: { yaw: 90, pitch: -10 }, time: 18 });
+    expect(mergeView(parseParams('?time=9&look=0'), lab)).toMatchObject({ pos: { x: 5, y: 40, z: 6 }, fly: true, look: { yaw: 0, pitch: 0 }, time: 9 });
+    expect(mergeView(parseParams('?fly=1'), parseParams('?pos=3,4'))).toMatchObject({ pos: { x: 3, y: null, z: 4 }, fly: true });
+    const url = parseParams('?pos=1,2&time=7');
+    expect(mergeView(url, null)).toBe(url);
+    expect(mergeView(url, lab)).not.toBe(url);
+    expect(url.look).toBeNull(); // the URL's own record is left alone
+  });
+
   it('round-trips through formatView', () => {
     const q = formatView({ x: -22.004, y: 1.65, z: 56.129 }, 380 * deg, -5.04 * deg, 13.5, 'medium');
     expect(q).toBe('?pos=-22,1.65,56.13&look=20,-5&time=13.5&quality=medium');
@@ -197,6 +211,46 @@ describe('extrusion', () => {
     extrudePolygon(m, { outer: [[0, 0], [1, 1]] }, 0, 5, [1, 1, 1], [1, 1, 1]);
     extrudePolygon(m, { outer }, 5, 5, [1, 1, 1], [1, 1, 1]);
     expect(m.vertexCount).toBe(0);
+  });
+});
+
+describe('stand-in buildings on sloping ground', () => {
+  const entry = {
+    id: 'w1',
+    name: 'On a slope',
+    kind: 'university',
+    tier: 'campus',
+    campus: true,
+    anchor: [5, 5, 5],
+    footprint: [{ outer: [[0, 10], [10, 10], [10, 0], [0, 0]] }],
+    baseY: 5,
+    height: 6,
+    heightSource: 'lidar',
+    roof: { shape: 'flat' },
+    material: { wall: 'concrete', roof: 'roof_gravel' },
+    collision: { type: 'footprint' },
+    sources: ['test'],
+  } as unknown as Parameters<typeof addEntry>[1];
+  // Level with the base on the west side, 4 m lower on the east side.
+  const slope = (x: number) => 5 - 0.4 * Math.max(0, x);
+
+  it('finds the lowest ground along an outline, between corners too', () => {
+    expect(lowestAlong([[0, 0], [10, 0], [10, 10], [0, 10]], slope)).toBeCloseTo(1, 6);
+    const dip = (x: number, z: number) => (Math.abs(x - 5) < 1.1 && z === 0 ? -3 : 0);
+    expect(lowestAlong([[0, 0], [10, 0], [10, 10], [0, 10]], dip)).toBe(-3);
+  });
+
+  it('carries the walls down to the ground where it falls away, and no further than the skirt where it does not', () => {
+    const plain = new MeshBuilder();
+    addEntry(plain, entry);
+    expect(plain.bounds().min[1]).toBeCloseTo(5 - SKIRT, 6); // 3.5: a 2.5 m gap on the east side
+    const grounded = new MeshBuilder();
+    addEntry(grounded, entry, slope);
+    expect(grounded.bounds().min[1]).toBeLessThanOrEqual(1 - 0.3 + 1e-9);
+    expect(grounded.bounds().max[1]).toBeCloseTo(11, 6);
+    const level = new MeshBuilder();
+    addEntry(level, entry, () => 5);
+    expect(level.bounds().min[1]).toBeCloseTo(5 - SKIRT, 6);
   });
 });
 

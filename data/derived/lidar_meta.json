@@ -1,0 +1,613 @@
+{
+ "alignment": {
+  "applied": {
+   "dx": -0.64,
+   "dz": -0.15
+  },
+  "coarse": {
+   "global": {
+    "dx": -0.671357156082207,
+    "dz": -0.17771878686931777,
+    "lidarBuildingCells": 2125498,
+    "osmFootprintCells": 1644890,
+    "overlapAtBest": 0.9815379751837509,
+    "overlapAtZero": 0.9760038665199496
+   },
+   "method": "overlap of the lidar building-class mask (0.5 m cells) with rasterized OSM footprints, searched over +-6.0 m, parabola-refined",
+   "perBuildingAll": {
+    "madDx": 0.09543918918918914,
+    "madDz": 0.08333333333333334,
+    "medianDx": -0.65625,
+    "medianDz": -0.16666666666666666,
+    "n": 505,
+    "p10Dx": -0.8214285714285714,
+    "p10Dz": -0.3269230769230769,
+    "p90Dx": -0.38632478632478623,
+    "p90Dz": 0.10745554035567732
+   },
+   "perBuildingHandMapped": {
+    "madDx": 0.22495701301891424,
+    "madDz": 0.08198380566801619,
+    "medianDx": -0.6822033898305084,
+    "medianDz": -0.19736842105263158,
+    "n": 47,
+    "p10Dx": -1.25,
+    "p10Dz": -0.5656716417910448,
+    "p90Dx": -0.24333333333333335,
+    "p90Dz": 0.06375126390293215
+   },
+   "perBuildingImport": {
+    "madDx": 0.09375,
+    "madDz": 0.08333333333333334,
+    "medianDx": -0.65625,
+    "medianDz": -0.16666666666666666,
+    "n": 458,
+    "p10Dx": -0.7971243042671613,
+    "p10Dz": -0.2961038961038961,
+    "p90Dx": -0.3957983193277311,
+    "p90Dz": 0.10539215686274518
+   }
+  },
+  "fine": {
+   "atSearchEdge": false,
+   "dx": -0.6414479619845906,
+   "dz": -0.14806361445552468,
+   "fineCell": 0.125,
+   "insideAtBest": 0.7907110104095174,
+   "insideAtStart": 0.7907110104095174,
+   "points": 2321049,
+   "span": 0.6,
+   "step": 0.1
+  },
+  "meaning": "meters added to lidar x (east) and z (south) so that lidar roofs land on the OSM footprints",
+  "measured": {
+   "dx": -0.64,
+   "dz": -0.15,
+   "length": 0.66
+  },
+  "residualAfterCorrection": {
+   "global": {
+    "dx": -0.0012281076463049978,
+    "dz": 0.056593036000337237,
+    "lidarBuildingCells": 2125426,
+    "osmFootprintCells": 1644890,
+    "overlapAtBest": 0.9818376912741885,
+    "overlapAtZero": 0.9818376912741885
+   },
+   "method": "overlap of the lidar building-class mask (0.5 m cells) with rasterized OSM footprints, searched over +-2.0 m, parabola-refined",
+   "perBuildingAll": {
+    "madDx": 0.15,
+    "madDz": 0.11904761904761904,
+    "medianDx": 0.0,
+    "medianDz": 0.08333333333333333,
+    "n": 503,
+    "p10Dx": -0.25,
+    "p10Dz": -0.25,
+    "p90Dx": 0.25,
+    "p90Dz": 0.25
+   },
+   "perBuildingHandMapped": {
+    "madDx": 0.3071581196581197,
+    "madDz": 0.15342899107445485,
+    "medianDx": -0.09375,
+    "medianDz": -0.000897487036298366,
+    "n": 46,
+    "p10Dx": -0.75,
+    "p10Dz": -0.34191176470588236,
+    "p90Dx": 0.3193548387096774,
+    "p90Dz": 0.2375
+   },
+   "perBuildingImport": {
+    "madDx": 0.1388888888888889,
+    "madDz": 0.11403508771929825,
+    "medianDx": 0.0,
+    "medianDz": 0.08333333333333333,
+    "n": 457,
+    "p10Dx": -0.25,
+    "p10Dz": -0.24285714285714283,
+    "p90Dx": 0.25,
+    "p90Dz": 0.25
+   }
+  },
+  "rule": "applied when the shift is at least 0.4 m and the per-building spread (MAD) is under half of it"
+ },
+ "buildings": {
+  "builtAfterLidar": [
+   "w1069200162",
+   "w1078071070",
+   "w1303384145"
+  ],
+  "measured": 841,
+  "notMeasured": [
+   "w1460567278",
+   "w363686744",
+   "w371657545",
+   "w371657555",
+   "w372288738",
+   "w372288781",
+   "w692101113",
+   "w758181699",
+   "w776799504",
+   "w781468579",
+   "w781468580",
+   "w791962171",
+   "w791964719",
+   "w798410848"
+  ],
+  "roofShapes": {
+   "complex": 68,
+   "flat": 232,
+   "gabled": 287,
+   "hipped": 219,
+   "pyramidal": 17,
+   "shed": 18
+  },
+  "total": 858
+ },
+ "classHistogram": {
+  "1": 11285034,
+  "17": 2091,
+  "18": 3866,
+  "2": 21921320,
+  "3": 889010,
+  "4": 7083537,
+  "5": 7165805,
+  "6": 22654939,
+  "7": 14111
+ },
+ "crs": {
+  "compound": "NAD83(2011) / California zone 3 (ftUS) + NAVD88 height - Geoid18 (ftUS)",
+  "horizontal": "NAD83(2011) / California zone 3 (ftUS) (EPSG:6420)",
+  "horizontalUnit": "US survey foot = 0.3048006096 m",
+  "readFrom": "the LAS header of every tile; all tiles agree: True",
+  "vertical": "NAVD88 height (ftUS) (EPSG:6360)",
+  "verticalUnit": "US survey foot = 0.3048006096 m"
+ },
+ "dataset": "USGS 3DEP CA_SantaClaraCounty_2020_A20",
+ "density": {
+  "cellsWithReturns": 0.9963,
+  "groundCellsWithReturns": 0.529,
+  "pointsPerSquareMeter": 31.22
+ },
+ "flightDate": "2020-04-15",
+ "missingTiles": [],
+ "pointsInWorldBox": 46770546,
+ "pointsTotal": 71019713,
+ "statue": {
+  "baseArea": 5.75,
+  "baseHeight": 1.13,
+  "bodyArea": 4.0,
+  "candidates": 2,
+  "confidence": "high",
+  "criteria": "unclassified returns 3.5 to 8.5 m above the ground over 1 to 15 m2, not under a tree, not near a building, at most a quarter of the ring 4 to 8 m around it occupied",
+  "distanceFromPublished": 9.02,
+  "figureAxisAzimuthDeg": 14.0,
+  "figureSpacing": 2.23,
+  "figures": [
+   {
+    "top": 5.03,
+    "x": 62.01,
+    "z": -28.67
+   },
+   {
+    "top": 4.4,
+    "x": 61.47,
+    "z": -26.5
+   }
+  ],
+  "found": true,
+  "lidarTop": 5.03,
+  "nextCandidateDistance": 31.8,
+  "points": 148,
+  "published": {
+   "heightM": 6.7,
+   "lat": 37.33556,
+   "lon": -121.8825,
+   "x": 66.29,
+   "z": -35.23
+  },
+  "rivals": 0,
+  "searchRadius": 60.0,
+  "x": 61.71,
+  "z": -27.45
+ },
+ "tiles": [
+  {
+   "bytes": 129474350,
+   "crs": {
+    "geographicEpsg": 6318,
+    "geographicName": "NAD83(2011)",
+    "horizontalEpsg": 6420,
+    "horizontalName": "NAD83(2011) / California zone 3 (ftUS)",
+    "horizontalUnit": "US survey foot",
+    "horizontalUnitMeters": 0.30480060960121924,
+    "name": "NAD83(2011) / California zone 3 (ftUS) + NAVD88 height - Geoid18 (ftUS)",
+    "verticalEpsg": 6360,
+    "verticalName": "NAVD88 height (ftUS)",
+    "verticalUnit": "US survey foot",
+    "verticalUnitMeters": 0.30480060960121924
+   },
+   "file": "USGS_LPC_CA_SantaClaraCounty_2020_A20_15759450.laz",
+   "kept": 9659028,
+   "lasVersion": "1.4",
+   "localCorners": [
+    [
+     -606.23,
+     773.73
+    ],
+    [
+     155.65,
+     762.44
+    ],
+    [
+     144.41,
+     0.49
+    ],
+    [
+     -617.55,
+     11.78
+    ]
+   ],
+   "nativeMaxs": [
+    6159999.999,
+    1947499.999,
+    370.04200000000003
+   ],
+   "nativeMins": [
+    6157500.0,
+    1945000.0,
+    51.785000000000004
+   ],
+   "pointFormat": 6,
+   "points": 17356390,
+   "projectionFitMaxErrorM": 5.093544274270353e-07,
+   "systemIdentifier": "Leica TerrainMapper",
+   "withheld": 3478
+  },
+  {
+   "bytes": 132887075,
+   "crs": {
+    "geographicEpsg": 6318,
+    "geographicName": "NAD83(2011)",
+    "horizontalEpsg": 6420,
+    "horizontalName": "NAD83(2011) / California zone 3 (ftUS)",
+    "horizontalUnit": "US survey foot",
+    "horizontalUnitMeters": 0.30480060960121924,
+    "name": "NAD83(2011) / California zone 3 (ftUS) + NAVD88 height - Geoid18 (ftUS)",
+    "verticalEpsg": 6360,
+    "verticalName": "NAVD88 height (ftUS)",
+    "verticalUnit": "US survey foot",
+    "verticalUnitMeters": 0.30480060960121924
+   },
+   "file": "USGS_LPC_CA_SantaClaraCounty_2020_A20_15759475.laz",
+   "kept": 12030691,
+   "lasVersion": "1.4",
+   "localCorners": [
+    [
+     -617.55,
+     11.78
+    ],
+    [
+     144.41,
+     0.49
+    ],
+    [
+     133.15,
+     -761.46
+    ],
+    [
+     -628.87,
+     -750.18
+    ]
+   ],
+   "nativeMaxs": [
+    6159999.999,
+    1949999.999,
+    497.249
+   ],
+   "nativeMins": [
+    6157500.0,
+    1947500.0,
+    -45.763
+   ],
+   "pointFormat": 6,
+   "points": 17657208,
+   "projectionFitMaxErrorM": 5.105909021521267e-07,
+   "systemIdentifier": "Leica TerrainMapper",
+   "withheld": 3924
+  },
+  {
+   "bytes": 136243741,
+   "crs": {
+    "geographicEpsg": 6318,
+    "geographicName": "NAD83(2011)",
+    "horizontalEpsg": 6420,
+    "horizontalName": "NAD83(2011) / California zone 3 (ftUS)",
+    "horizontalUnit": "US survey foot",
+    "horizontalUnitMeters": 0.30480060960121924,
+    "name": "NAD83(2011) / California zone 3 (ftUS) + NAVD88 height - Geoid18 (ftUS)",
+    "verticalEpsg": 6360,
+    "verticalName": "NAVD88 height (ftUS)",
+    "verticalUnit": "US survey foot",
+    "verticalUnitMeters": 0.30480060960121924
+   },
+   "file": "USGS_LPC_CA_SantaClaraCounty_2020_A20_16009450.laz",
+   "kept": 10880481,
+   "lasVersion": "1.4",
+   "localCorners": [
+    [
+     155.65,
+     762.44
+    ],
+    [
+     917.54,
+     751.23
+    ],
+    [
+     906.36,
+     -10.72
+    ],
+    [
+     144.41,
+     0.49
+    ]
+   ],
+   "nativeMaxs": [
+    6162499.999,
+    1947499.999,
+    298.176
+   ],
+   "nativeMins": [
+    6160000.0,
+    1945000.0,
+    80.397
+   ],
+   "pointFormat": 6,
+   "points": 17538224,
+   "projectionFitMaxErrorM": 5.10400430134701e-07,
+   "systemIdentifier": "Leica TerrainMapper",
+   "withheld": 5412
+  },
+  {
+   "bytes": 146952217,
+   "crs": {
+    "geographicEpsg": 6318,
+    "geographicName": "NAD83(2011)",
+    "horizontalEpsg": 6420,
+    "horizontalName": "NAD83(2011) / California zone 3 (ftUS)",
+    "horizontalUnit": "US survey foot",
+    "horizontalUnitMeters": 0.30480060960121924,
+    "name": "NAD83(2011) / California zone 3 (ftUS) + NAVD88 height - Geoid18 (ftUS)",
+    "verticalEpsg": 6360,
+    "verticalName": "NAVD88 height (ftUS)",
+    "verticalUnit": "US survey foot",
+    "verticalUnitMeters": 0.30480060960121924
+   },
+   "file": "USGS_LPC_CA_SantaClaraCounty_2020_A20_16009475.laz",
+   "kept": 14200346,
+   "lasVersion": "1.4",
+   "localCorners": [
+    [
+     144.41,
+     0.49
+    ],
+    [
+     906.36,
+     -10.72
+    ],
+    [
+     895.18,
+     -772.68
+    ],
+    [
+     133.15,
+     -761.46
+    ]
+   ],
+   "nativeMaxs": [
+    6162499.999,
+    1949999.999,
+    274.442
+   ],
+   "nativeMins": [
+    6160000.0,
+    1947500.0,
+    61.031
+   ],
+   "pointFormat": 6,
+   "points": 18467891,
+   "projectionFitMaxErrorM": 5.102191063798104e-07,
+   "systemIdentifier": "Leica TerrainMapper",
+   "withheld": 5163
+  }
+ ],
+ "trees": {
+  "bySource": {
+   "city": 643,
+   "lidar": 4069
+  },
+  "bySpecies": {
+   "ash": 74,
+   "birch": 23,
+   "broadleaf_large": 688,
+   "broadleaf_medium": 1163,
+   "broadleaf_small": 991,
+   "camphor": 17,
+   "conifer": 3,
+   "crape_myrtle": 179,
+   "cypress": 7,
+   "elm": 85,
+   "eucalyptus": 19,
+   "ginkgo": 36,
+   "jacaranda": 24,
+   "magnolia": 46,
+   "maple": 34,
+   "oak": 19,
+   "olive": 1,
+   "palm_date": 20,
+   "palm_fan": 364,
+   "pear": 31,
+   "pistache": 52,
+   "plane": 794,
+   "redwood": 31,
+   "sweetgum": 11
+  },
+  "bySpeciesInCampus": {
+   "ash": 1,
+   "birch": 1,
+   "broadleaf_large": 128,
+   "broadleaf_medium": 330,
+   "broadleaf_small": 220,
+   "camphor": 4,
+   "crape_myrtle": 3,
+   "elm": 1,
+   "ginkgo": 4,
+   "palm_date": 7,
+   "palm_fan": 131,
+   "plane": 41,
+   "redwood": 15
+  },
+  "canopyShareOfBox": 0.1942,
+  "city": {
+   "addedPlantedAfterFlight": 6,
+   "crownsSplit": 287,
+   "file": "sanjose_street_trees.geojson",
+   "lidarTreesGivenSpecies": 1017,
+   "living": 2901,
+   "noCanopyInLidar": 249,
+   "positionCorrection": {
+    "dx": -2.03,
+    "dz": -0.17,
+    "method": "median lidar minus inventory over fan palms both sources agree on (mutual nearest neighbours within 5 m)",
+    "tiePointMad": [
+     0.93,
+     0.97
+    ],
+    "tiePoints": 45
+   },
+   "records": 3360,
+   "residualLidarMinusCity": {
+    "medianDistance": 2.14,
+    "medianDx": 0.34,
+    "medianDz": -0.35,
+    "n": 1083
+   },
+   "shapeGuessVsInventory": {
+    "ash|broadleaf_large": 1,
+    "ash|broadleaf_medium": 29,
+    "ash|broadleaf_small": 23,
+    "ash|palm_fan": 1,
+    "birch|broadleaf_large": 1,
+    "birch|broadleaf_medium": 5,
+    "birch|broadleaf_small": 9,
+    "birch|palm_fan": 1,
+    "camphor|broadleaf_large": 1,
+    "camphor|broadleaf_medium": 10,
+    "camphor|broadleaf_small": 3,
+    "conifer|broadleaf_medium": 3,
+    "crape_myrtle|broadleaf_large": 2,
+    "crape_myrtle|broadleaf_medium": 52,
+    "crape_myrtle|broadleaf_small": 59,
+    "cypress|broadleaf_medium": 2,
+    "elm|broadleaf_large": 12,
+    "elm|broadleaf_medium": 28,
+    "elm|broadleaf_small": 20,
+    "elm|palm_fan": 1,
+    "eucalyptus|broadleaf_large": 2,
+    "eucalyptus|broadleaf_medium": 1,
+    "eucalyptus|palm_fan": 1,
+    "ginkgo|broadleaf_large": 2,
+    "ginkgo|broadleaf_medium": 15,
+    "ginkgo|broadleaf_small": 4,
+    "jacaranda|broadleaf_large": 1,
+    "jacaranda|broadleaf_medium": 13,
+    "jacaranda|broadleaf_small": 1,
+    "jacaranda|palm_fan": 1,
+    "magnolia|broadleaf_large": 2,
+    "magnolia|broadleaf_medium": 16,
+    "magnolia|broadleaf_small": 7,
+    "magnolia|palm_fan": 1,
+    "maple|broadleaf_large": 1,
+    "maple|broadleaf_medium": 13,
+    "maple|broadleaf_small": 11,
+    "maple|redwood": 1,
+    "oak|broadleaf_large": 3,
+    "oak|broadleaf_medium": 4,
+    "olive|broadleaf_medium": 1,
+    "palm_date|broadleaf_medium": 3,
+    "palm_date|palm_date": 1,
+    "palm_fan|broadleaf_large": 15,
+    "palm_fan|broadleaf_medium": 12,
+    "palm_fan|broadleaf_small": 3,
+    "palm_fan|palm_date": 1,
+    "palm_fan|palm_fan": 40,
+    "pear|broadleaf_medium": 10,
+    "pear|broadleaf_small": 7,
+    "pistache|broadleaf_large": 1,
+    "pistache|broadleaf_medium": 11,
+    "pistache|broadleaf_small": 14,
+    "plane|broadleaf_large": 238,
+    "plane|broadleaf_medium": 251,
+    "plane|broadleaf_small": 21,
+    "plane|palm_fan": 10,
+    "plane|redwood": 6,
+    "redwood|broadleaf_large": 1,
+    "redwood|palm_fan": 1,
+    "redwood|redwood": 1,
+    "sweetgum|broadleaf_large": 2,
+    "sweetgum|broadleaf_medium": 4
+   },
+   "treesFromSplitCrowns": 637,
+   "underALidarCrown": 1725
+  },
+  "crownRadiusPercentiles": {
+   "max": 9.2,
+   "p10": 1.4,
+   "p50": 3.1,
+   "p90": 5.2
+  },
+  "heightPercentiles": {
+   "max": 47.0,
+   "p10": 5.2,
+   "p50": 11.5,
+   "p90": 19.6
+  },
+  "inCampus": 886,
+  "lidarTrees": 4356,
+  "method": {
+   "crownCut": 0.35,
+   "minCrownArea": 3.0,
+   "minHeight": 3.0,
+   "smoothingSigmaM": 0.6,
+   "topWindowM": 1.5
+  },
+  "rejected": {
+   "crown under 3 m2 (pole, stray returns)": 435,
+   "lower than 3 m": 8,
+   "small blob on a mapped street lamp": 0,
+   "small crown hugging a building": 34,
+   "taller than 55 m": 0,
+   "thin line (wire, hedge line, wall edge)": 30
+  },
+  "topsAfterMerging": 4863,
+  "topsFound": 5757,
+  "trees": 4712
+ },
+ "worldBox": {
+  "cell": 0.5,
+  "depth": 2139,
+  "maxX": 833.0,
+  "maxZ": 472.0,
+  "minX": -440.0,
+  "minZ": -597.0,
+  "width": 2547
+ },
+ "y0": {
+  "cells": 4082,
+  "groundAtOrigin": 26.357,
+  "method": "median of the lidar ground cells (cells with ground returns) in a ring 1 to 8 m outside the Tower Hall footprint (w25774628)",
+  "navd88Meters": 26.33,
+  "p10": 26.228,
+  "p90": 26.476
+ }
+}

@@ -1,0 +1,61 @@
+{
+  "style": "academic_historic",
+  "wallColor": "#ece6d6",
+  "trimColor": "#d8ccb4",
+  "roofColor": "#a5684a",
+  "storeys": 2,
+  "storeyHeight": 4.0,
+  "windows": {
+    "type": "punched",
+    "bay": 2.4,
+    "width": 0.95,
+    "height": 2.2,
+    "sill": 1.0,
+    "frameColor": "#ddd5c4",
+    "glassTint": "#3b4448"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 2.4, "width": 0.95, "height": 2.2, "sill": 1.0, "frameColor": "#ddd5c4", "glassTint": "#3b4448" },
+      "note": "Lawn side and main face. Left to right: the 9 m gable end of a one-storey hall with three tall round-headed windows, each about 1.1 by 4 m with a red brick surround and a blue-grey patterned tile panel below, and a round medallion above; the bell tower, 5 m wide, with the main door in a round arch at its foot; a 37 m two-storey wing with single and paired sash windows, rhythm slightly irregular; a low one-storey wing; the low south part (not seen). The 2024 map marks the accessible entrance at along 0.23."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 1.9, "width": 0.8, "height": 2.3, "sill": 0.9, "frameColor": "#ddd5c4", "glassTint": "#3b4448" },
+      "note": "Long side towards the palm walk (Paseo de Cesar Chavez): two rows of narrow sash windows in groups of 2, 4 and 5, about 1.15 m apart inside a group, downpipes between the groups, a hedge and a low stepped wall in front. Recessed door with a ramp near the north end, at along 0.81."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 1.4, "width": 0.6, "height": 2.4, "sill": 0.9, "frameColor": "#ddd5c4", "glassTint": "#3b4448" },
+      "note": "Left: the 12 m two-storey end of the main wing with 4 narrow windows on each side of a round-headed door, on both floors, and an oval brick medallion with the letters CENTRAL CLASSROOM BUILDING. Right: the 20 m side of the one-storey hall with 3 pairs of narrow windows."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen. The 2024 map marks an accessible entrance at along 0.70."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.125, "width": 2.4, "kind": "double" },
+    { "bearingDeg": 59, "along": 0.807, "width": 1.8, "kind": "double" },
+    { "bearingDeg": 329, "along": 0.19, "width": 1.2, "kind": "single" }
+  ],
+  "features": [
+    "low hipped and gabled roofs of red clay tile with short eaves and a brown board under them",
+    "square bell tower about 16 m high with a small hipped tile roof and twin round-arched openings near the top",
+    "slim white chimney about 18.5 m high against the tower, with a small tiled cap",
+    "small iron railing on brackets below the twin arches of the tower",
+    "gabled hall with three tall round-headed windows framed in red brick, patterned tile panels below them",
+    "smooth warm-white stucco, flat walls",
+    "main door in a deep round arch at the foot of the tower"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/Category:Central_Classroom_Building (photos of 2012: 239 side, tower, hall, name medallion)",
+    "https://commons.wikimedia.org/wiki/File:SJSU_(3432792709).jpg (gable end with the three round-headed windows, 2009)",
+    "https://commons.wikimedia.org/wiki/File:SJSU_Central_Classroom_Building.JPG (329 and 239 sides)",
+    "https://commons.wikimedia.org/wiki/File:El_paseo_de_chavez_(50017847917).jpg (59 side and its door, 2020)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 58)",
+    "lidar CA_SantaClaraCounty_2020_A20 (north wing ridge about 12.3 m, tower 16 m, south part 7 to 8 m)"
+  ]
+}

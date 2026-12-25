@@ -1,0 +1,158 @@
+/**
+ * Loading the tree files that blender/nature/trees/build.py writes: the list of models, the pictures (KTX2, which stay
+ * compressed on the graphics card) and the models (GLB).
+ *
+ * All pictures of one kind live in one texture array, so that every species can be drawn with the same material. The
+ * arrays are filled layer by layer as files arrive.
+ */
+import {
+  type BufferGeometry, CompressedArrayTexture, type CompressedPixelFormat, type CompressedTexture, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping,
+  SRGBColorSpace, type TextureDataType, type WebGLRenderer,
+} from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import type { Assets } from '../../app/assets';
+import type { VariantSize } from './placement';
+
+export const MODELS = 'models/nature/trees/';
+export const TEXTURES = 'textures/nature/trees/';
+
+/** One built tree, as listed in trees.json. */
+export interface TreeVariant extends VariantSize {
+  name: string;
+  /** Layer of its leaves, and of its bark (counted after all leaf layers). */
+  leaf: number;
+  bark: number;
+  /** Trunk thickness at breast height, meters. */
+  dbh: number;
+  /** Near and middle model. */
+  triangles: [number, number];
+  /** For each of the three heights a picture was taken from: half width, lowest and highest point in meters. */
+  far: [number, number, number][];
+  /** Where its pictures are: page, x, y in pixels of a 1024 page. */
+  at: { level: [number, number, number]; raised: [number, number, number] };
+}
+
+export interface TreeManifest {
+  leaf: { sheets: string[] };
+  bark: { sheets: string[] };
+  far: { pages: number; levelPages: number };
+  variants: TreeVariant[];
+}
+
+/** Runs a few loads at a time, the most urgent first. */
+export class LoadQueue {
+  private readonly waiting: { urgency: number; run: () => Promise<void> }[] = [];
+  private active = 0;
+  private closed = false;
+
+  constructor(private readonly width: number) {}
+
+  /** Smaller numbers go first. */
+  add<T>(urgency: number, load: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.waiting.push({ urgency, run: () => load().then(resolve, reject) });
+      this.next();
+    });
+  }
+  close(): void {
+    this.closed = true;
+    this.waiting.length = 0;
+  }
+  private next(): void {
+    if (this.closed || this.active >= this.width || this.waiting.length === 0) return;
+    let best = 0;
+    for (let i = 1; i < this.waiting.length; i++) if (this.waiting[i]!.urgency < this.waiting[best]!.urgency) best = i;
+    const [job] = this.waiting.splice(best, 1);
+    this.active++;
+    void job!.run().finally(() => {
+      this.active--;
+      this.next();
+    });
+  }
+}
+
+/** Decodes KTX2 files for this graphics card. Close it when everything is loaded: it holds workers and memory. */
+export class PictureLoader {
+  private readonly loader: KTX2Loader;
+  bytes = 0;
+
+  constructor(private readonly assets: Assets, renderer: WebGLRenderer) {
+    this.loader = new KTX2Loader().detectSupport(renderer);
+  }
+  async load(path: string): Promise<CompressedTexture> {
+    const file = await this.assets.buffer(path);
+    this.bytes += file.byteLength;
+    return new Promise((resolve, reject) => this.loader.parse(file, (t) => resolve(t as CompressedTexture), (e) => reject(e instanceof Error ? e : new Error(`${path}: ${String(e)}`))));
+  }
+  close(): void {
+    this.loader.dispose();
+  }
+}
+
+/** A texture array filled one layer at a time. The first picture decides size and format. */
+export class PictureStack {
+  texture: CompressedArrayTexture | null = null;
+  /** On the graphics card, with all smaller sizes. */
+  bytes = 0;
+
+  constructor(
+    private readonly layers: number,
+    /** Largest sizes to leave out: 1 halves the width. */
+    private readonly drop: number,
+    private readonly options: { color: boolean; repeat: boolean; anisotropy: number; name: string },
+  ) {}
+
+  put(layer: number, picture: CompressedTexture): void {
+    const mips = picture.mipmaps!.slice(Math.min(this.drop, picture.mipmaps!.length - 1));
+    const top = mips[0]!;
+    if (!this.texture) {
+      const data = mips.map((m) => ({ data: new Uint8Array(m.data.byteLength * this.layers), width: m.width, height: m.height }));
+      const t = new CompressedArrayTexture(data as never, top.width, top.height, this.layers, picture.format as CompressedPixelFormat, picture.type as TextureDataType);
+      t.name = `trees:${this.options.name}`;
+      t.minFilter = LinearMipmapLinearFilter;
+      t.magFilter = LinearFilter;
+      if (this.options.repeat) t.wrapS = t.wrapT = RepeatWrapping;
+      t.colorSpace = this.options.color ? SRGBColorSpace : NoColorSpace;
+      t.anisotropy = this.options.anisotropy;
+      this.texture = t;
+      this.bytes = data.reduce((n, m) => n + m.data.byteLength, 0);
+    }
+    const t = this.texture;
+    if (picture.format !== t.format || top.width !== t.image.width) throw new Error(`${this.options.name} ${layer}: pictures of one array must have the same size and format`);
+    mips.forEach((m, i) => {
+      const to = t.mipmaps![i]!.data as unknown as Uint8Array;
+      to.set(new Uint8Array(m.data.buffer, m.data.byteOffset, m.data.byteLength), layer * m.data.byteLength);
+    });
+    t.addLayerUpdate(layer);
+    t.needsUpdate = true;
+  }
+  dispose(): void {
+    this.texture?.dispose();
+    this.texture = null;
+  }
+}
+
+/** The one mesh in a tree GLB. */
+export async function loadModel(assets: Assets, renderer: WebGLRenderer, path: string): Promise<{ geometry: BufferGeometry; bytes: number; download: number }> {
+  const file = await assets.buffer(path);
+  const { parseGLB } = await import('../../app/gltf');
+  const root = await parseGLB(file, renderer, assets.url(MODELS));
+  let geometry: BufferGeometry | null = null;
+  root.traverse((o) => {
+    if ((o as Mesh).isMesh) {
+      geometry = (o as Mesh).geometry;
+      const m = (o as Mesh).material;
+      for (const one of Array.isArray(m) ? m : [m]) one.dispose();
+    }
+  });
+  if (!geometry) throw new Error(`${path}: no mesh inside`);
+  return { geometry, bytes: geometryBytes(geometry), download: file.byteLength };
+}
+
+function geometryBytes(g: BufferGeometry): number {
+  const buffers = new Map<ArrayBufferLike, number>();
+  const count = (a: ArrayBufferView) => buffers.set(a.buffer, Math.max(buffers.get(a.buffer) ?? 0, a.byteLength));
+  for (const a of Object.values(g.attributes)) count(('data' in a ? a.data.array : a.array) as unknown as ArrayBufferView);
+  if (g.index) count(g.index.array as unknown as ArrayBufferView);
+  return [...buffers.values()].reduce((n, b) => n + b, 0);
+}

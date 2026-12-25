@@ -1,0 +1,358 @@
+/**
+ * HAND-MADE MODELS AND ZONES: manifest entries with `model`, hero props, and whatever other tracks add with `addZone`
+ * (interiors). One loader, one memory ceiling, one way of coming and going for all of them.
+ *
+ * Models follow the same rules as src/app/models.ts (placement, lod1 distance, what to draw when a file won't load),
+ * plus what streaming adds: nearest first, unloading, one texture at a time, and a plain block in a building's place
+ * until its first file is there.
+ */
+import { type BufferGeometry, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
+import { MeshBuilder, extrudePolygon } from '../app/extrude';
+import type { Placement } from '../app/placements';
+import type { Cargo } from './cargo';
+import type { Fader, Lane } from './fade';
+import { type Fine, type Item, type Level, makeItem } from './planner';
+import type { Zone, ZoneFiles } from './zones';
+
+export const MODEL_POOL = 'models';
+/** For models without a light version: full detail at every distance, as the manifest contract says. */
+const EVERYWHERE = 1e9;
+
+interface Part {
+  mesh: Mesh;
+  /** The material it came with; fades put another one on for a moment. */
+  solid: Material | Material[];
+  casts: boolean;
+}
+
+export interface Loaded {
+  root: Object3D;
+  parts: Part[];
+  /** Not the shared ones. */
+  textures: Texture[];
+  geometryBytes: number;
+  textureBytes: number;
+  triangles: number;
+}
+
+type Load = (files: ZoneFiles) => Promise<Object3D>;
+
+export interface ObjectItem extends Item {
+  /** For messages. */
+  readonly label: string;
+  readonly placement: Placement | null;
+  readonly zone: Zone | null;
+  /** File per level, for messages and the asset index. */
+  readonly paths: readonly [string | null, string | null];
+  readonly load: readonly [Load | null, Load | null];
+  readonly holder: Group;
+  readonly levels: [Loaded | null, Loaded | null];
+  /** The plain block that stands in until a file has arrived. */
+  block: Mesh | null;
+}
+
+const isShared = (o: { userData?: Record<string, unknown> }): boolean => o.userData?.shared === true;
+
+/** RGBA with mipmaps, or the sum of the compressed mipmaps. */
+export function textureBytes(t: Texture): number {
+  const mips = (t as unknown as { mipmaps?: { data?: { byteLength?: number } }[] }).mipmaps;
+  if ((t as { isCompressedTexture?: boolean }).isCompressedTexture && mips?.length) return mips.reduce((s, m) => s + (m.data?.byteLength ?? 0), 0);
+  const image = t.image as { width?: number; height?: number } | null;
+  return Math.round((image?.width ?? 0) * (image?.height ?? 0) * 4 * (t.generateMipmaps ? 4 / 3 : 1));
+}
+
+function geometryBytes(g: BufferGeometry, seen: Set<unknown>): number {
+  let sum = 0;
+  for (const a of [g.index, ...Object.values(g.attributes)]) {
+    if (!a) continue;
+    const data = (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data : a;
+    if (seen.has(data)) continue;
+    seen.add(data);
+    sum += (data.array as ArrayBufferView).byteLength;
+  }
+  return sum;
+}
+
+/** What a loaded object consists of and weighs. Shared geometry and textures are drawn but not counted. */
+export function inspect(root: Object3D): Loaded {
+  const parts: Part[] = [];
+  const textures = new Set<Texture>();
+  const buffers = new Set<unknown>();
+  let bytes = 0;
+  let triangles = 0;
+  root.traverse((o) => {
+    // Lines and points are drawn, and freed, like meshes.
+    const mesh = o as Mesh;
+    if (!mesh.isMesh && !(o as { isLine?: boolean }).isLine && !(o as { isPoints?: boolean }).isPoints) return;
+    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow });
+    const g = mesh.geometry;
+    if (!isShared(g)) bytes += geometryBytes(g, buffers);
+    if (mesh.isMesh) triangles += ((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3) * ((mesh as { count?: number }).count ?? 1);
+    for (const m of [mesh.material].flat()) for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture && !isShared(v as Texture)) textures.add(v as Texture);
+  });
+  const list = [...textures];
+  return { root, parts, textures: list, geometryBytes: bytes, textureBytes: list.reduce((s, t) => s + textureBytes(t), 0), triangles: Math.round(triangles) };
+}
+
+export class ObjectLayer {
+  readonly group = new Group();
+  readonly items: ObjectItem[] = [];
+  private blockMaterial: ReturnType<typeof placeholderMaterial> | null = null;
+  private readonly fader: Fader;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene: Scene;
+  private readonly camera: PerspectiveCamera;
+
+  constructor(fader: Fader, renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+    this.fader = fader;
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+  }
+
+  /** A GLB, or two. `sizeOf` = download size of a file, from the asset index. */
+  addModel(p: Placement, sizeOf: (path: string) => number): ObjectItem {
+    const r = Math.max(1, p.radius);
+    const top = p.entry ? p.entry.height + (p.entry.roof?.ridgeHeight ?? 0) : 4;
+    const holder = new Group();
+    holder.name = `model:${p.id}`;
+    holder.position.set(p.x, p.y, p.z);
+    holder.rotation.set(0, p.rotationY, 0);
+    holder.scale.setScalar(p.scale);
+    this.group.add(holder);
+    // GPU size before the file is known: compressed geometry and pictures grow roughly tenfold.
+    const guess = (path: string | null): number => (path ? sizeOf(path) * 10 : 0);
+    // A model a student walks around in counts for more than a bench: meters of shape that a plain block lacks.
+    const shape = Math.max(0.6, Math.min(6, r / 6));
+    const glb = (path: string | null): Load | null =>
+      path === null
+        ? null
+        : async (files) => {
+            const root = await files.glb(path);
+            root.traverse((o) => {
+              if ((o as Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+            });
+            return root;
+          };
+    const item: ObjectItem = Object.assign(
+      makeItem({
+        id: p.id,
+        pool: MODEL_POOL,
+        box: [p.x - r, p.y, p.z - r, p.x + r, p.y + top, p.z + r],
+        near: p.lod1Path ? p.lod1Distance : EVERYWHERE,
+        mid: EVERYWHERE,
+        size: [guess(p.path), guess(p.lod1Path)],
+        gain: p.lod1Path ? [0.4, shape] : [shape, shape],
+        state: p.lod1Path ? ['idle', 'idle'] : ['idle', 'absent'],
+      }),
+      { label: p.label, placement: p, zone: null, paths: [p.path, p.lod1Path] as const, load: [glb(p.path), glb(p.lod1Path)] as const, holder, levels: [null, null] as ObjectItem['levels'], block: null },
+    );
+    if (p.entry) this.addBlock(item);
+    this.items.push(item);
+    return item;
+  }
+
+  addZone(zone: Zone): ObjectItem {
+    const holder = new Group();
+    holder.name = `zone:${zone.id}`;
+    this.group.add(holder);
+    const item: ObjectItem = Object.assign(
+      makeItem({
+        id: zone.id,
+        pool: MODEL_POOL,
+        box: zone.box,
+        reach: zone.distance ? (x, y, z) => zone.distance!(x, y, z) : undefined,
+        keep: zone.keep ?? zone.within * 1.2 + 15,
+        near: -1,
+        mid: zone.within,
+        size: [0, zone.bytes],
+        gain: [0, zone.gain ?? 4],
+        state: ['absent', 'idle'],
+      }),
+      { label: `zone "${zone.id}"`, placement: null, zone, paths: [null, null] as const, load: [null, (files: ZoneFiles) => zone.load(files)] as const, holder, levels: [null, null] as ObjectItem['levels'], block: null },
+    );
+    this.items.push(item);
+    return item;
+  }
+
+  remove(item: ObjectItem): void {
+    for (const l of [0, 1] as const) this.drop(item, l);
+    item.holder.removeFromParent();
+    const at = this.items.indexOf(item);
+    if (at >= 0) this.items.splice(at, 1);
+  }
+
+  private addBlock(item: ObjectItem): void {
+    const p = item.placement;
+    if (!p) return;
+    const b = new MeshBuilder();
+    if (p.entry) addEntry(b, p.entry);
+    else if (p.outline) extrudePolygon(b, { outer: p.outline }, p.y - 0.5, p.y + 0.8, [0.35, 0.34, 0.32], [0.4, 0.39, 0.37]);
+    if (b.triangleCount === 0) return;
+    this.blockMaterial ??= placeholderMaterial();
+    item.block = toMesh(b, this.blockMaterial);
+    item.block.name = `block:${item.id}`;
+    this.group.add(item.block);
+  }
+
+  /** A file would not load twice in a row. Returns what is shown instead, for the console. */
+  gaveUp(item: ObjectItem, level: Fine): string {
+    if (item.zone) return 'It stays empty.';
+    const other: Fine = level === 0 ? 1 : 0;
+    if (item.state[other] !== 'absent' && item.failures[other] < 2) {
+      if (level === 1) item.near = EVERYWHERE; // no light version after all: the full model at every distance
+      return level === 1 ? 'Using the full model at every distance.' : 'Using lod1 at every distance.';
+    }
+    if (item.block) return 'Drawing a plain block instead.';
+    this.addBlock(item);
+    return item.block ? 'Drawing a plain block on its outline instead.' : 'Left out.';
+  }
+
+  /** Weigh what has been loaded and compile its programs. Nothing is on the GPU or on screen yet. */
+  async prepare(item: ObjectItem, level: Fine, root: Object3D): Promise<Loaded> {
+    const made = inspect(root);
+    if (made.triangles === 0 && !item.zone) throw new Error('the file has no triangles');
+    root.updateMatrixWorld(true);
+    // What it will be drawn with, then the fade versions. A second lane would use the same programs.
+    const lane = this.fader.lanes[0]!;
+    try {
+      await this.renderer.compileAsync(root, this.camera, this.scene);
+      this.dress(made.parts, lane, 'in');
+      await this.renderer.compileAsync(root, this.camera, this.scene);
+    } catch (e) {
+      console.warn(`[stream] ${item.label}: could not compile ahead of time:`, e);
+    }
+    for (const p of made.parts) p.mesh.material = p.solid;
+    item.size[level] = made.geometryBytes + made.textureBytes;
+    return made;
+  }
+
+  cargo(item: ObjectItem, level: Fine, made: Loaded): Cargo {
+    const textures = [...made.textures];
+    const parts = made.parts.map(({ mesh }) => ({ mesh, range: { ...mesh.geometry.drawRange }, culled: mesh.frustumCulled, after: mesh.onAfterRender, bytes: geometryBytes(mesh.geometry, new Set()), drawn: false, ready: false }));
+    const left = [...parts];
+    item.levels[level] = made;
+    for (const p of parts) {
+      p.mesh.visible = false;
+      p.mesh.castShadow = false;
+    }
+    item.holder.add(made.root);
+    made.root.updateMatrixWorld(true);
+    let closed = false;
+    return {
+      nextBytes: () => (textures[0] ? Math.max(1, textureBytes(textures[0])) : left[0] ? Math.max(1, left[0].bytes) : 0),
+      next: () => {
+        const t = textures.shift();
+        if (t) {
+          this.renderer.initTexture(t);
+          return;
+        }
+        const p = left.shift();
+        if (!p) return;
+        // Draw it once with no triangles: that uploads its buffers.
+        p.mesh.geometry.setDrawRange(0, 0);
+        p.mesh.frustumCulled = false;
+        p.mesh.visible = true;
+        p.mesh.onAfterRender = () => (p.drawn = true);
+      },
+      done: () => {
+        for (const p of parts) {
+          if (!p.drawn || p.ready) continue;
+          p.ready = true;
+          p.mesh.geometry.setDrawRange(p.range.start, p.range.count);
+          p.mesh.frustumCulled = p.culled;
+          p.mesh.visible = false;
+          p.mesh.onAfterRender = p.after;
+        }
+        if (textures.length > 0 || left.length > 0 || parts.some((p) => !p.ready)) return false;
+        if (!closed) {
+          closed = true;
+          // The decoded pictures are on the GPU now; a 2048 px one also holds 16 MB of main memory until it is closed.
+          for (const t of made.textures) (t.image as Partial<ImageBitmap> | null)?.close?.();
+        }
+        return true;
+      },
+      discard: () => this.drop(item, level),
+    };
+  }
+
+  /** Free a level: every geometry, material and texture that is not marked as shared. */
+  drop(item: ObjectItem, level: Fine): void {
+    const made = item.levels[level];
+    if (!made) return;
+    item.zone?.onFree?.();
+    item.levels[level] = null;
+    made.root.removeFromParent();
+    for (const { mesh, solid } of made.parts) {
+      if (!isShared(mesh.geometry)) mesh.geometry.dispose();
+      for (const m of [solid].flat()) {
+        this.fader.forget(m);
+        if (!isShared(m)) m.dispose();
+      }
+      (mesh as { dispose?: () => void }).dispose?.(); // instanced and skinned meshes hold buffers of their own
+    }
+    for (const t of made.textures) t.dispose();
+  }
+
+  private parts(item: ObjectItem, level: Level): Part[] {
+    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true }] : [];
+    return item.levels[level]?.parts ?? [];
+  }
+
+  private dress(list: Part[], lane: Lane, side: 'in' | 'out'): void {
+    for (const p of list) p.mesh.material = Array.isArray(p.solid) ? p.solid.map((m) => lane.material(m, side)) : lane.material(p.solid, side);
+  }
+
+  /** Change the level on screen, with a crossfade unless `cut`. False: no fade lane is free, ask again next frame. */
+  show(item: ObjectItem, level: Level, cut: boolean): boolean {
+    if (item.shown === level || item.fading) return true;
+    const old = this.parts(item, item.shown);
+    const next = this.parts(item, level);
+    const tell = (): void => {
+      const made = level === 2 ? null : item.levels[level];
+      if (made) item.zone?.onShow?.(made.root);
+    };
+    const settle = (): void => {
+      item.fading = false;
+      for (const p of old) {
+        p.mesh.material = p.solid;
+        p.mesh.visible = false;
+        p.mesh.castShadow = false;
+      }
+      for (const p of next) {
+        p.mesh.material = p.solid;
+        p.mesh.visible = true;
+        p.mesh.castShadow = p.casts;
+      }
+    };
+    if (cut) {
+      item.shown = level;
+      settle();
+      tell();
+      return true;
+    }
+    return this.fader.start({
+      begin: (lane) => {
+        item.shown = level;
+        item.fading = true;
+        this.dress(old, lane, 'out');
+        this.dress(next, lane, 'in');
+        for (const p of next) p.mesh.visible = true;
+        tell();
+      },
+      end: settle,
+    });
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    for (const it of this.items) {
+      for (const l of [0, 1] as const) this.drop(it, l);
+      it.block?.geometry.dispose();
+    }
+    if (this.blockMaterial) this.fader.forget(this.blockMaterial);
+    this.blockMaterial?.dispose();
+    this.items.length = 0;
+  }
+}

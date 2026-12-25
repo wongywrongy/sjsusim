@@ -1,0 +1,378 @@
+/**
+ * Grass blades on the lawns around the camera: one mesh, one draw call, no shadows cast.
+ *
+ * WHERE the blades stand is field.ts: a fixed pattern in the world, made tile by tile from the lawn
+ * triangles of the drawn ground, so a blade is the same on every visit and stands exactly on the ground.
+ * This file DRAWS them:
+ *   - one blade is one triangle, drawn as one instance of a three-vertex template. Its four numbers
+ *     (root x, y, z and a packed rank, yaw, height, tint) are the only data sent per blade;
+ *   - the vertex shader grows it: height by how alive it is at its distance from the camera (the same
+ *     curve field.ts packs by), width a little wider far away so thin grass still covers, a lean of its
+ *     own plus the mowing stripe's plus the wind's;
+ *   - the fade at the ring's edge is blades shrinking into the ground and thinning out. Nothing is
+ *     transparent and nothing is cut by alpha, so there is no sorting and no popping;
+ *   - colour is the lawn material's own (same drift, stripes and dry patches, from a copy of its noise),
+ *     times a green of the blade's own, darker at the root and lighter and yellower at the tip. The normal
+ *     points almost straight up on both faces, so the blades take the sun and the shadows as the lawn does.
+ *
+ * Every frame costs a uniform. Blades are copied to the GPU again only when the camera has moved 0.2 m,
+ * turned 5 degrees or new tiles were made, and tiles are made a few thousand cells per frame, by distance
+ * moved, never by the clock. Off on low quality: init() adds nothing and update() does nothing.
+ */
+import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
+import type { GameSystem, PathFeature } from '../../../shared/types';
+import { fetchList, track } from '../data';
+import { streetGridAngle } from '../ground/classify';
+import { currentGround } from '../ground/current';
+import type { GroundQuery } from '../ground/query';
+import { LAWN_COLOR } from '../ground/surfaces';
+import { advanceWind, releaseWind, WIND_GLSL, windUniforms } from '../wind';
+import { GrassField, PACK_MARGIN, PACK_SLACK, PRESETS, STRIDE, viewPlanes, type GrassPreset, type GrassView } from './field';
+import { lawnNoiseData, NOISE_SIZE } from './noise';
+
+export interface GrassSystemOptions {
+  /** Blades per square meter at the player's feet; default by quality. The triangle budget holds either way. */
+  density?: number;
+  /** Blades only inside this circle (the lab, which draws part of the ground). */
+  clip?: { x: number; z: number; radius: number } | null;
+}
+
+/** What `userData` of the scene object "nature:grass" holds, kept current. */
+export interface GrassStats {
+  /** Blades and triangles drawn right now (one triangle per blade). */
+  blades: number;
+  triangles: number;
+  /** Tiles those blades come from. */
+  tiles: number;
+  /** 1 while blades are drawn, 0 while there are none (no lawn near, or the camera is high above). */
+  drawCalls: number;
+  /** Bytes on the GPU: the blade buffer at its full size and the template. */
+  geometryBytes: number;
+  textureBytes: number;
+  /** Meters from the camera at which the last blade has shrunk to nothing. */
+  radius: number;
+  /** Blades per square meter at the camera's feet, and the most blades ever drawn. */
+  density: number;
+  maxBlades: number;
+  /** Below 1 when the view held more blades than the budget and every tile was thinned by this factor. */
+  keepScale: number;
+  /** Blades kept in memory for the tiles around the camera, and their bytes (not on the GPU). */
+  storedBlades: number;
+  storedBytes: number;
+}
+
+/** Nominal blade height in meters: with the per-blade factor of 0.75 to 1.3 a mown lawn of 4 to 7 cm. */
+const HEIGHT = 0.055;
+/** Blade width at the root as a share of the cell edge (so fewer blades are wider), and its limits in meters. */
+const WIDTH_PER_CELL = 0.3;
+const WIDTH_MIN = 0.004;
+const WIDTH_MAX = 0.012;
+/** Extra width per meter of distance: far blades are few, each has to cover more. */
+const WIDEN = 0.25;
+/** A blade grows from nothing to full height while this share (1 / GROW) of the ranks wakes after it. */
+const GROW = 8;
+/** Tip offset per unit of height: a lean of the blade's own, toward the mower's travel, and per unit of wind push. */
+const LEAN_OWN = 0.35;
+const LEAN_MOWN = 0.22;
+const LEAN_WIND = 1.0;
+/** How far the shading normal follows the lean (0 = straight up). */
+const NORMAL_TILT = 0.3;
+/** Brightness at the root and at the tip, relative to the lawn's colour. */
+const TONE_ROOT = 0.78;
+const TONE_TIP = 1.16;
+/** A camera that moved further than this in one frame was teleported: fill the ring at once. */
+const JUMP = 2.5;
+
+const VERT_PARS = /* glsl */ `
+attribute vec4 aBlade;       // root x, y, z; rank, yaw, height and tint packed (field.ts packBlade)
+uniform vec3 uGrassCam;      // camera, world
+uniform vec4 uGrassRing;     // radius, 1 / ( radius - near ), falloff, keepScale
+uniform vec4 uGrassShape;    // height (m), root width (m), widening per meter, growth rate
+uniform vec4 uGrassLean;     // own, mown, wind, normal tilt
+uniform vec2 uGrassTone;     // brightness at the root, at the tip
+uniform vec2 uGrassRot;      // cos, sin of the street grid bearing: the lawn material's uGRot
+uniform vec3 uGrassColor;
+uniform sampler2D uGrassNoise;
+varying vec3 vGrassColor;
+`;
+
+/** Replaces <beginnormal_vertex>. Leaves gPos (the vertex, world) for <begin_vertex> and sets objectNormal. */
+const VERT_BLADE = /* glsl */ `
+vec3 gRoot = aBlade.xyz;
+float gQ = aBlade.w;
+float gRank = mod( gQ, 256.0 );
+gQ = floor( gQ / 256.0 );
+float gYaw = mod( gQ, 256.0 );
+gQ = floor( gQ / 256.0 );
+float gTall = 0.4 + 0.06 * mod( gQ, 16.0 );
+float gTint = floor( gQ / 16.0 ) / 15.0;
+float gRand = fract( gYaw * 0.61803 );
+
+// How alive: field.ts keepAt() again (not clamped at 1, so that inside "near" the last ranks finish growing).
+float gDist = distance( gRoot, uGrassCam );
+float gU = clamp( ( uGrassRing.x - gDist ) * uGrassRing.y, 0.0, 1.5 );
+float gKeep = pow( gU, uGrassRing.z ) * uGrassRing.w;
+float gAlive = clamp( ( gKeep - ( gRank + 0.5 ) / 256.0 ) * uGrassShape.w, 0.0, 1.0 );
+
+// The lawn's colour at the root: ground/material.ts, G_MACRO and G_LAWN, line for line.
+vec2 gGrid = vec2( gRoot.x * uGrassRot.x - gRoot.z * uGrassRot.y, gRoot.x * uGrassRot.y + gRoot.z * uGrassRot.x );
+vec4 gNa = textureLod( uGrassNoise, gGrid * 0.0137, 0.0 );
+vec4 gNb = textureLod( uGrassNoise, gGrid * 0.0885 + vec2( 0.37, 0.11 ), 0.0 );
+vec3 gCol = uGrassColor * mix( 0.87, 1.13, gNa.g * 0.6 + gNb.g * 0.4 );
+float gStripe = clamp( ( abs( fract( gGrid.y / 2.8 ) - 0.5 ) * 4.0 - 1.0 ) * 6.0, - 1.0, 1.0 );
+gCol *= 1.0 + 0.06 * gStripe;
+float gDry = smoothstep( 0.58, 0.9, gNa.b * 0.7 + gNb.b * 0.3 );
+gCol = mix( gCol, gCol * vec3( 1.35, 1.12, 0.8 ), gDry * 0.55 );
+// a green of its own, then root to tip
+gCol *= 0.86 + 0.28 * gTint;
+gCol *= mix( vec3( 0.94, 1.0, 1.05 ), vec3( 1.07, 1.0, 0.9 ), gRand );
+float gAlong = position.y;
+vGrassColor = gCol * mix( uGrassTone.x, uGrassTone.y, gAlong ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
+
+// Shape. The blade turns its flat side to the camera (to within a third of a turn, by blade), so none is edge-on.
+float gH = uGrassShape.x * gTall * gAlive;
+float gW = uGrassShape.y * ( 0.4 + 0.6 * gAlive ) * ( 1.0 + uGrassShape.z * gDist );
+float gAngle = gYaw * ( 6.2831853 / 256.0 );
+vec2 gLean = vec2( cos( gAngle ), sin( gAngle ) ) * uGrassLean.x
+	+ vec2( uGrassRot.x, - uGrassRot.y ) * ( gStripe * uGrassLean.y )   // neighbouring mower passes lean opposite ways
+	+ windAt( gRoot.xz ) * uGrassLean.z;
+vec3 gUp = normalize( vec3( gLean.x, 1.0, gLean.y ) );
+vec2 gTo = uGrassCam.xz - gRoot.xz;
+float gToLen = length( gTo );
+vec2 gView = gToLen > 1e-4 ? gTo / gToLen : vec2( 1.0, 0.0 );
+float gTurn = ( gRand - 0.5 ) * 1.2;
+vec2 gSide = vec2( - gView.y, gView.x ) * cos( gTurn ) + gView * sin( gTurn );
+vec3 gPos = gRoot + vec3( gSide.x, 0.0, gSide.y ) * ( position.x * gW ) + gUp * ( gAlong * gH );
+
+vec3 objectNormal = normalize( vec3( gLean.x * uGrassLean.w, 1.0, gLean.y * uGrassLean.w ) );
+`;
+
+/** The lawn material's noise once more (noise.ts says why); only its largest mip is read, in the vertex shader. */
+function makeNoise(): DataTexture {
+  const t = new DataTexture(lawnNoiseData(), NOISE_SIZE, NOISE_SIZE, RGBAFormat, UnsignedByteType);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem {
+  let group: Group | null = null;
+  let mesh: Mesh | null = null;
+  let geometry: InstancedBufferGeometry | null = null;
+  let material: MeshStandardMaterial | null = null;
+  let noise: DataTexture | null = null;
+  let blades: InstancedBufferAttribute | null = null;
+  let preset: GrassPreset | null = null;
+  let stats: GrassStats | null = null;
+  let field: GrassField | null = null;
+  let bound: GroundQuery | null = null;
+  let gridAngle = 0;
+  let noiseData: Uint8Array | null = null;
+  let gone = false;
+
+  const uniforms = {
+    uGrassCam: { value: new Vector3() },
+    uGrassRing: { value: [10, 0.125, 2.5, 1] },
+    uGrassShape: { value: [HEIGHT, 0.008, WIDEN, GROW] },
+    uGrassLean: { value: [LEAN_OWN, LEAN_MOWN, LEAN_WIND, NORMAL_TILT] },
+    uGrassTone: { value: [TONE_ROOT, TONE_TIP] },
+    uGrassRot: { value: [1, 0] },
+    uGrassColor: { value: [...LAWN_COLOR] },
+    uGrassNoise: { value: null as DataTexture | null },
+  };
+
+  // where the camera was: last frame, when tiles were last planned, and when blades were last packed
+  const last = new Vector3();
+  const planned = new Vector3();
+  const packedAt = new Vector3();
+  const packedDir = new Vector3();
+  let packedFov = 0;
+  let packedAspect = 0;
+  let fresh = true;
+  const planes = new Float64Array(12);
+  const view: GrassView = { x: 0, y: 0, z: 0, planes };
+  const sphere = new Sphere();
+  const turnLimit = Math.cos(PACK_MARGIN * 0.9);
+
+  /** Start over on a ground (or on none). */
+  const bind = (ground: GroundQuery | null): void => {
+    bound = ground;
+    field = null;
+    fresh = true;
+    if (ground && preset) {
+      field = new GrassField(preset, ground, noiseData ? { data: noiseData, cos: Math.cos(gridAngle), sin: Math.sin(gridAngle) } : null);
+      field.clip = options.clip ?? null;
+    }
+    if (mesh) mesh.visible = false;
+    if (geometry) geometry.instanceCount = 0;
+    if (stats) Object.assign(stats, { blades: 0, triangles: 0, tiles: 0, drawCalls: 0, keepScale: 1, storedBlades: 0, storedBytes: 0 });
+  };
+
+  const self: GameSystem = {
+    id: 'nature-grass',
+
+    async init(ctx) {
+      if (ctx.quality === 'low') return;
+      const base = PRESETS[ctx.quality];
+      preset = options.density !== undefined && options.density > 0 ? { ...base, density: options.density } : base;
+
+      // The lawn material turns its stripes and its noise to the street grid; the blades must turn with it.
+      const paths = await track(ctx, fetchList<PathFeature>(ctx, 'data/paths.json', 'nature'));
+      if (gone) return;
+      gridAngle = streetGridAngle(paths);
+      noiseData = lawnNoiseData();
+      noise = makeNoise();
+
+      const cell = 1 / Math.sqrt(preset.density);
+      const width = Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, WIDTH_PER_CELL * cell));
+      uniforms.uGrassRing.value = [preset.radius, 1 / (preset.radius - preset.near), preset.falloff, 1];
+      uniforms.uGrassShape.value = [HEIGHT, width, WIDEN, GROW];
+      uniforms.uGrassRot.value = [Math.cos(gridAngle), Math.sin(gridAngle)];
+      uniforms.uGrassNoise.value = noise;
+
+      geometry = new InstancedBufferGeometry();
+      // One triangle: x is across the blade (-0.5 .. 0.5), y along it (0 root, 1 tip). The shader does the rest.
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0]), 3));
+      blades = new InstancedBufferAttribute(new Float32Array(preset.maxBlades * STRIDE), STRIDE);
+      blades.setUsage(DynamicDrawUsage);
+      geometry.setAttribute('aBlade', blades);
+      geometry.instanceCount = 0;
+      geometry.boundingSphere = sphere;
+
+      material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, side: DoubleSide });
+      material.name = 'nature:grass';
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms, windUniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\n${WIND_GLSL}\n${VERT_PARS}`)
+          .replace('#include <beginnormal_vertex>', VERT_BLADE)
+          .replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGrassColor;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vGrassColor;')
+          // the normal is the lawn's on both faces of a blade: undo the flip a double-sided material gives the back
+          .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );\nnonPerturbedNormal = normal;');
+      };
+
+      mesh = new Mesh(geometry, material);
+      mesh.name = 'nature:grass:blades';
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = true; // against `sphere`, kept around the ring
+      mesh.matrixAutoUpdate = false;
+      mesh.visible = false;
+
+      // The group is what other code switches on and off; the mesh inside is switched by this system.
+      group = new Group();
+      group.name = 'nature:grass';
+      group.matrixAutoUpdate = false;
+      group.add(mesh);
+      stats = {
+        blades: 0,
+        triangles: 0,
+        tiles: 0,
+        drawCalls: 0,
+        geometryBytes: blades.array.byteLength + 36,
+        textureBytes: NOISE_SIZE * NOISE_SIZE * 4,
+        radius: preset.radius,
+        density: preset.density,
+        maxBlades: preset.maxBlades,
+        keepScale: 1,
+        storedBlades: 0,
+        storedBytes: 0,
+      };
+      group.userData = stats;
+      ctx.scene.add(group);
+    },
+
+    update(dt, ctx) {
+      if (!group || !mesh || !geometry || !blades || !preset || !stats) return;
+      advanceWind(dt, self);
+      const ground = currentGround();
+      if (ground !== bound) bind(ground);
+      if (!field) return;
+
+      const cam = ctx.camera;
+      cam.updateMatrixWorld();
+      const m = cam.matrixWorld.elements;
+      const x = m[12]!;
+      const y = m[13]!;
+      const z = m[14]!;
+      uniforms.uGrassCam.value.set(x, y, z);
+      // the camera looks down its own -Z
+      let fx = -m[8]!;
+      let fy = -m[9]!;
+      let fz = -m[10]!;
+      const fl = Math.hypot(fx, fy, fz) || 1;
+      fx /= fl;
+      fy /= fl;
+      fz /= fl;
+
+      const jumped = fresh || last.distanceToSquared(uniforms.uGrassCam.value) > JUMP * JUMP;
+      last.set(x, y, z);
+      let repack = jumped;
+      if (jumped || planned.distanceToSquared(last) >= PACK_SLACK * PACK_SLACK) {
+        field.manage(x, y, z);
+        planned.copy(last);
+        repack = true;
+      }
+      if (field.backlog && field.work(x, z, jumped ? Infinity : preset.cellsPerFrame) > 0) repack = true;
+      const fov = cam.getEffectiveFOV();
+      if (!repack) repack = packedAt.distanceToSquared(last) >= PACK_SLACK * PACK_SLACK || fx * packedDir.x + fy * packedDir.y + fz * packedDir.z < turnLimit || fov !== packedFov || cam.aspect !== packedAspect;
+      fresh = false;
+      if (!repack) return;
+
+      viewPlanes(m, fov, cam.aspect, PACK_MARGIN, planes);
+      view.x = x;
+      view.y = y;
+      view.z = z;
+      const count = field.pack(view, blades.array as Float32Array, PACK_SLACK);
+      packedAt.copy(last);
+      packedDir.set(fx, fy, fz);
+      packedFov = fov;
+      packedAspect = cam.aspect;
+      geometry.instanceCount = count;
+      if (count > 0) {
+        blades.clearUpdateRanges();
+        blades.addUpdateRange(0, count * STRIDE);
+        blades.needsUpdate = true;
+      }
+      mesh.visible = count > 0;
+      uniforms.uGrassRing.value[3] = field.keepScale;
+      sphere.center.copy(last);
+      sphere.radius = preset.radius + PACK_SLACK + 0.5;
+
+      const stored = field.stored;
+      stats.blades = count;
+      stats.triangles = count;
+      stats.tiles = field.packedTiles;
+      stats.drawCalls = count > 0 ? 1 : 0;
+      stats.keepScale = field.keepScale;
+      stats.storedBlades = stored.blades;
+      stats.storedBytes = stored.bytes;
+    },
+
+    dispose() {
+      gone = true;
+      releaseWind(self);
+      group?.removeFromParent();
+      geometry?.dispose();
+      material?.dispose();
+      noise?.dispose();
+      group = null;
+      mesh = null;
+      geometry = null;
+      material = null;
+      noise = null;
+      blades = null;
+      field = null;
+      bound = null;
+      stats = null;
+    },
+  };
+  return self;
+}

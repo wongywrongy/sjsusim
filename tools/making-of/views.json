@@ -1,17 +1,17 @@
 {
-  "comment": "Fixed cameras. Don't move one once checkpoints use it: the timelapse needs the same frame every time. x east, z south (meters). height is above the ground at x, z; left out = standing on the ground. yaw is a compass bearing, pitch 0 is level.",
+  "comment": "Fixed cameras. Don't move one once checkpoints use it: the timelapse needs the same frame every time. x east, z south (meters). height is above the ground at x, z; left out = standing on the ground. yaw is a compass bearing, pitch 0 is level. Most street-level spots are the QA agent's (tools/qa/views.json), copied so that a change there can't move these.",
   "fov": 65,
   "time": 13.5,
   "quality": "high",
   "views": [
-    { "id": "tower-hall-lawn", "title": "Tower Hall lawn", "x": -22, "z": 56, "yaw": 12, "pitch": 6 },
+    { "id": "tower-hall-lawn", "title": "Tower Hall from the lawn", "x": -43.5, "z": 40, "yaw": 42, "pitch": 9 },
     { "id": "whole-campus", "title": "Whole campus, straight down", "x": 178, "z": 12, "height": 560, "yaw": 329.2, "pitch": -90 },
-    { "id": "4th-san-fernando", "title": "4th and San Fernando", "x": -252, "z": -68, "yaw": 114, "pitch": 8 },
-    { "id": "student-union", "title": "Student Union", "x": 158, "z": -48, "yaw": 25, "pitch": 5 },
-    { "id": "7th-street-paseo", "title": "7th Street paseo", "x": 172, "z": -10, "yaw": 331, "pitch": 2 },
-    { "id": "campus-village", "title": "Campus Village", "x": 452, "z": 24, "yaw": 90, "pitch": 14 },
-    { "id": "king-library", "title": "King Library", "x": -95, "z": 40, "yaw": 316, "pitch": 10 },
-    { "id": "statue-lawn", "title": "Statue lawn", "x": 58, "z": -49, "yaw": 150, "pitch": 6 }
+    { "id": "4th-san-fernando", "title": "4th and San Fernando", "x": -264.5, "z": -68.5, "yaw": 103, "pitch": 9 },
+    { "id": "student-union", "title": "Student Union", "x": 160, "z": -50, "yaw": 8, "pitch": 7 },
+    { "id": "7th-street-paseo", "title": "7th Street paseo", "x": 198, "z": 36, "yaw": 329, "pitch": 3 },
+    { "id": "campus-village", "title": "Campus Village", "x": 452, "z": 53, "yaw": 66, "pitch": 11 },
+    { "id": "king-library", "title": "King Library from the plaza", "x": -58, "z": 4, "yaw": 284, "pitch": 11 },
+    { "id": "statue-lawn", "title": "Statue lawn", "x": 62, "z": -43, "yaw": 172, "pitch": 6 }
   ],
   "passes": ["tower-hall-air", "tower-hall-lawn"],
   "sameSpot": [

@@ -1,0 +1,60 @@
+{
+  "style": "academic",
+  "wallColor": "#e6e4da",
+  "trimColor": "#eceae1",
+  "roofColor": "#c3c2bb",
+  "storeys": 6,
+  "storeyHeight": 4.05,
+  "groundFloorHeight": 4.8,
+  "windows": {
+    "type": "punched",
+    "bay": 1.76,
+    "width": 1.55,
+    "height": 3.3,
+    "sill": 0.1,
+    "frameColor": "#8f938f",
+    "glassTint": "#1d2229"
+  },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "punched", "bay": 1.76, "width": 1.55, "height": 3.3, "sill": 0.1, "frameColor": "#8f938f", "glassTint": "#1d2229" },
+      "note": "Main face, towards Paseo de San Carlos. Egg-crate: 12 full-height columns, 7.04 m apart, the first and last 3.5 m in from the corners. Each bay has 3 fins about 1 m deep that make 4 cells: about 1.4, 2.1, 2.1 and 1.4 m wide, black glass at the back. The ground floor is an open arcade. The 2024 map marks the accessible entrance at along 0.58."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "punched", "bay": 1.76, "width": 1.55, "height": 3.3, "sill": 0.1, "frameColor": "#8f938f", "glassTint": "#1d2229" },
+      "note": "Same egg-crate and arcade towards East San Salvador Street, behind a lawn and a dark metal railing. The 2024 map marks the accessible entrance at along 0.44."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "slit", "bay": 24, "width": 1.9, "height": 3.4, "sill": 0.3, "frameColor": "#8f938f", "glassTint": "#1d2229" },
+      "note": "West ends of the two bars: blank concrete panels with fine joint lines and one dark window per upper floor, stacked in the middle of each 24 m end. The ground floor is set back under them, with no corner columns. Between the bars is an open court 46 m deep with tall trees; the court faces have the same egg-crate."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Not seen. Two more bar ends of the same size, with an 8 to 9 m high block between them, set back about 6.5 m."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 329, "along": 0.58, "width": 14, "kind": "arcade" }
+  ],
+  "features": [
+    "H-shaped: two parallel bars, 84.5 m long and 24 to 25 m deep, joined by a narrow core",
+    "white concrete egg-crate: deep vertical fins and floor slabs, dark glass about 1 m back, 5 equal upper floors",
+    "plain white parapet band about 1.35 m high above the top windows",
+    "open ground-floor arcade: white column fronts with dark navy sides, glass lobby doors at the back",
+    "4 wide steps up to the arcade from the paseo, black handrails, planters and clusters of white globe lamps",
+    "blank concrete end walls with a single stack of dark slit windows",
+    "core about 34 m high between the bars and a low plant room on the south bar, both set back from the faces"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.metrosiliconvalley.com/?p=20183980 (postcard, about 1970: south face, west end walls, court)",
+    "https://commons.wikimedia.org/wiki/File%3AMapillary_%28300131908311565%2C_afnmcbalam9bsqxpd3ztzn%29_%28jleistman20%29_2020-01-10_18H48M35S734.jpg (street photo from San Salvador St, 2020: south-west corner)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (Facilities Development Plan 2017, pages 18, 48 and 60: south, north and arcade photos)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (built 1967, H-shaped, page 205)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (bar roofs 26 to 27 m, core 34 m)"
+  ]
+}

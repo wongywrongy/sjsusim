@@ -1,0 +1,24 @@
+{
+  "title": "Fixed viewpoints",
+  "strict": true,
+  "defaults": { "size": "1920x1080" },
+  "times": [
+    { "id": "day", "hours": 13 },
+    { "id": "golden", "beforeSunset": 1 },
+    { "id": "night", "hours": 22 }
+  ],
+  "views": [
+    { "id": "tower_hall_lawn", "title": "Tower Hall from Tower Lawn", "view": { "pos": [-43.5, 40], "look": [42, 9] }, "subject": "w25774628", "stands": "path corner on Tower Lawn, 40 m in front of the main (WSW) facade" },
+    { "id": "olympic_statue", "title": "Olympic Black Power Statue", "view": { "pos": [62.5, -49.5], "look": [165, 5] }, "subject": "victory_salute", "stands": "round paved spot in front of the statue, which faces campus north" },
+    { "id": "4th_and_san_fernando", "title": "4th and San Fernando", "view": { "pos": [-264.5, -68.5], "look": [103, 9] }, "subject": "w25774796", "stands": "north-west corner of the crossing, looking across it to King Library" },
+    { "id": "student_union", "title": "Student Union", "view": { "pos": [160, -50], "look": [8, 7] }, "subject": "w25774831", "stands": "beside the 7th Street paseo, facing the curved south front" },
+    { "id": "7th_street_paseo", "title": "7th Street paseo (Paseo de Cesar E. Chavez)", "view": { "pos": [198, 36], "look": [329, 3] }, "subject": "w411545037", "stands": "middle of the paseo, looking campus north along it, Student Wellness Center on the left" },
+    { "id": "campus_village", "title": "Campus Village", "view": { "pos": [452, 53], "look": [66, 11] }, "subject": "w25774742", "stands": "plaza between buildings A and C, facing the B tower" },
+    { "id": "king_library_plaza", "title": "King Library from the plaza", "view": { "pos": [-76, 11], "look": [290, 12] }, "subject": "w25774796", "stands": "path at the lawn edge of the plaza, facing the campus entrance" },
+    { "id": "event_center", "title": "Event Center", "view": { "pos": [204, 45], "look": [58, 6] }, "subject": "w25774723", "stands": "7th Street paseo, facing the west front" },
+    { "id": "clark_hall", "title": "Clark Hall", "view": { "pos": [68, -43], "look": [349, 9] }, "subject": "w411542659", "stands": "lawn edge south of the plaza, facing the main (south) entrance" },
+    { "id": "paseo_de_san_carlos", "title": "Paseo de San Carlos", "view": { "pos": [70, 181], "look": [59, 3] }, "subject": "r7974256", "stands": "south walkway, looking campus east along the paseo" },
+    { "id": "engineering_san_fernando", "title": "Engineering from San Fernando", "view": { "pos": [48, -254], "look": [112, 6] }, "subject": "r22601", "stands": "north-east corner of 7th and San Fernando, across the street" },
+    { "id": "overhead", "title": "Whole campus from above, north up", "view": { "pos": [152, 640, 1], "look": [0, -89.9] }, "subject": "w25775883", "stands": "straight down, for comparison with the map", "aerial": true }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "style": "academic",
+  "wallColor": "#e6dfd6",
+  "trimColor": "#9a6a58",
+  "roofColor": "#c6c6c1",
+  "storeys": 3,
+  "storeyHeight": 4.0,
+  "groundFloorHeight": 5.7,
+  "windows": {
+    "type": "punched",
+    "bay": 2.07,
+    "width": 1.2,
+    "height": 1.6,
+    "sill": 1.0,
+    "frameColor": "#b9b8b0",
+    "glassTint": "#414b52"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "punched", "bay": 2.07, "width": 1.2, "height": 1.6, "sill": 1.0, "frameColor": "#b9b8b0", "glassTint": "#414b52" },
+      "note": "South 4th Street front, left to right: an 11 m part whose two upper floors stand on round navy columns over a raised open porch with 10 wide steps, with one row of windows under a rose-brown hood and below it 4 small windows in thick rose-brown frames; a windowless navy block (#1a305c), 16 m wide, 10 m high and 2.5 m forward, with the steel letters SAN JOSE STATE UNIVERSITY low on its right; then 40 m of cream wing with three rows of 19 windows, each row under one long thin hood, small vent slots above the hoods and basement vents at the lawn. Then the low link to Washington Square Hall. The 2024 map marks the accessible entrance at along 0.33."
+    },
+    {
+      "bearingDeg": 329,
+      "note": "North end, by the King Library: a windowless rose-brown stair block (#ac8572), 9 m wide and a little higher than the roof, next to blank cream wall; at its foot a yard wall of rough terracotta blocks with grey metal double doors. The 29 m courtyard wall further back was not seen."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "punched", "bay": 2.07, "width": 1.2, "height": 1.6, "sill": 1.0, "frameColor": "#b9b8b0", "glassTint": "#414b52" },
+      "note": "Courtyard and lawn side. In front stands the low red-brown part, 4 to 5 m high with a cream roof edge: from the left a 16 m block, 7 m high and without windows, a 9 m porch on navy posts with glazed doors behind a long concrete ramp, then 18 m of wall with one window band in dark blue frames (panes 0.9 m wide, 1.7 m high, sill 1.7 m). Above it rises the windowless cream end wall of the south wing, 14 m high. The 53 m courtyard wall of the main wing was only glimpsed through trees: window rows under a thin hood as on the street side."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Mostly hidden behind Washington Square Hall. Not seen."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.12, "width": 8, "kind": "arcade" },
+    { "bearingDeg": 59, "along": 0.232, "width": 3.5, "kind": "double" }
+  ],
+  "features": [
+    "cream stucco, 3 storeys, flat roof with a thin red-brown edge",
+    "long thin sunshade hoods over every window row, rose-brown underneath",
+    "big windowless navy block with steel letters in front of the street side",
+    "raised open entrance porch on round navy posts with wide steps and black railings",
+    "windowless rose-brown stair block at the north end",
+    "terracotta ramp walls and a wall of rough patterned terracotta blocks beside the steps",
+    "low one-storey parts 4 to 7 m high at the south-east"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.preservation.org/e8-2025/sjsu-campus-modernism (north-west corner and front, about 2025; built 1955, architect Edwin Shomate)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (viewpoint 2, 2023: 239 side)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 36: south-east part)",
+    "https://events.sjsu.edu/sci (campus calendar photo from above, by Tower Hall: 59 side)",
+    "https://commons.wikimedia.org/wiki/File:NexCity_Camera_-_S_4th_St_(1).jpg (239 side from the south, October 2026: still standing)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 13.9 m, stair block about 15 m, navy block 10 m)"
+  ]
+}

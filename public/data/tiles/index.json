@@ -1,0 +1,8 @@
+{"format":1,"tileSize":96,"regionTiles":8,"kit":"e7f4dda7d7199ea1","regions":[
+{"id":"x-1z-1","box":[-429.4,-2.2,-553.4,14.5,86.4,22],"buildings":90,"info":{"file":"regions/x-1z-1.json","hash":"ad90a939","bytes":10394},"far":{"file":"far/x-1z-1.bin","hash":"3472e988","bytes":170389,"gpu":1162354,"vertices":32843,"triangles":18563,"draws":22}},
+{"id":"x-1z0","box":[-416.3,-0.8,-43.8,12.7,87.5,461.5],"buildings":44,"info":{"file":"regions/x-1z0.json","hash":"36a98e66","bytes":6660},"far":{"file":"far/x-1z0.bin","hash":"addd56e8","bytes":133601,"gpu":938388,"vertices":26430,"triangles":15438,"draws":16}},
+{"id":"x0z-1","box":[-29.4,-1.9,-586.3,781.5,41.6,67.6],"buildings":419,"info":{"file":"regions/x0z-1.json","hash":"cfb4cc35","bytes":30384},"far":{"file":"far/x0z-1.bin","hash":"68c5153e","bytes":580170,"gpu":3692816,"vertices":104803,"triangles":56520,"draws":47}},
+{"id":"x0z0","box":[-35.7,-1.2,-63,778.2,57.6,441.9],"buildings":278,"info":{"file":"regions/x0z0.json","hash":"3197065c","bytes":22372},"far":{"file":"far/x0z0.bin","hash":"f1e32eb0","bytes":369323,"gpu":2370910,"vertices":67280,"triangles":36325,"draws":39}},
+{"id":"x1z-1","box":[757.6,0.3,-520.7,799.8,11.4,3.5],"buildings":19,"info":{"file":"regions/x1z-1.json","hash":"ab0951af","bytes":2585},"far":{"file":"far/x1z-1.bin","hash":"88a08156","bytes":26627,"gpu":155954,"vertices":4441,"triangles":2307,"draws":6}},
+{"id":"x1z0","box":[755.2,0.1,-2.2,822.2,12.2,343],"buildings":8,"info":{"file":"regions/x1z0.json","hash":"aa129c86","bytes":1238},"far":{"file":"far/x1z0.bin","hash":"5bb2d7cf","bytes":10459,"gpu":63670,"vertices":1805,"triangles":985,"draws":3}}
+]}

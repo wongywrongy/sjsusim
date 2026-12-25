@@ -1,0 +1,140 @@
+/**
+ * The parts of standing furniture that need no three.js: how a bearing turns a model, the outline a
+ * body may not walk into, the height its feet stand at, and which level of detail it is drawn at.
+ *
+ * The drawn matrix and the collision outline come from the same two lines of trigonometry (`toWorld`
+ * and `writeMatrix`), so what blocks the way is what is seen.
+ */
+import type { XZ } from '../../../shared/types';
+import type { FurnitureKind } from './items';
+
+const RAD = Math.PI / 180;
+
+/** The footprint of a model around its origin, in its own frame: +X to its left hand side, +Z its front. */
+export interface Footprint {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/**
+ * Footprints as built (furniture.json has the same numbers and wins when it loads). They are here so
+ * that the outlines exist without a model file.
+ */
+export const FOOTPRINTS: Record<FurnitureKind, Footprint> = {
+  bench: { minX: -0.907, maxX: 0.907, minZ: -0.3287, maxZ: 0.3307 },
+  picnic_table: { minX: -0.955, maxX: 0.955, minZ: -0.955, maxZ: 0.955 },
+  lamp_post: { minX: -0.192, maxX: 0.192, minZ: -0.192, maxZ: 0.192 },
+  bike_rack: { minX: -0.425, maxX: 0.425, minZ: -0.075, maxZ: 0.075 },
+  waste_bin: { minX: -0.308, maxX: 0.308, minZ: -0.308, maxZ: 0.308 },
+  bollard: { minX: -0.125, maxX: 0.125, minZ: -0.125, maxZ: 0.125 },
+};
+
+interface Standing {
+  x: number;
+  z: number;
+  bearing: number;
+}
+
+/**
+ * World (x, z) of a point (lx, lz) of a model that stands at `item` with its front (+Z) turned to the
+ * item's compass bearing. The same turn as `rotation.y = Math.PI - bearing * Math.PI / 180`.
+ */
+export function toWorld(item: Standing, lx: number, lz: number): XZ {
+  const t = Math.PI - item.bearing * RAD;
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  return [item.x + lx * c + lz * s, item.z - lx * s + lz * c];
+}
+
+/** The same turn as a column-major 4x4 at `out[o..o+15]`: an upright model with its origin at (x, y, z). */
+export function writeMatrix(out: Float32Array, o: number, x: number, y: number, z: number, bearing: number): void {
+  const t = Math.PI - bearing * RAD;
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  out[o] = c;
+  out[o + 1] = 0;
+  out[o + 2] = -s;
+  out[o + 3] = 0;
+  out[o + 4] = 0;
+  out[o + 5] = 1;
+  out[o + 6] = 0;
+  out[o + 7] = 0;
+  out[o + 8] = s;
+  out[o + 9] = 0;
+  out[o + 10] = c;
+  out[o + 11] = 0;
+  out[o + 12] = x;
+  out[o + 13] = y;
+  out[o + 14] = z;
+  out[o + 15] = 1;
+}
+
+/** The footprint as a ring in the world: four corners, for CollisionWorld.addRing. */
+export function footprintRing(item: Standing, box: Footprint): XZ[] {
+  return [toWorld(item, box.minX, box.minZ), toWorld(item, box.maxX, box.minZ), toWorld(item, box.maxX, box.maxZ), toWorld(item, box.minX, box.maxZ)];
+}
+
+/** Footprints reaching further than this from the origin have feet apart: the ground is read under each corner. */
+export const WIDE_FOOTPRINT = 0.4;
+/** Where the feet stand: this far in from the corners of the footprint. */
+const FEET_INSET = 0.9;
+/** A foot more than this below the middle hangs over a curb or a step; the thing is not lowered for it. */
+export const MAX_SINK = 0.08;
+
+export interface Stand {
+  /** Height the model's origin is put at. */
+  y: number;
+  /** How far the lowest foot hangs in the air, in meters; 0 when every foot is on or in the ground. */
+  gap: number;
+}
+
+/**
+ * The height a thing stands at. Narrow things (posts, bins, bollards) stand on the ground under their
+ * middle. Wide ones are lowered until their lowest foot touches, so that no leg hangs in the air on a
+ * slope, but by MAX_SINK at most: over a curb the middle rules and `gap` says how far a foot hangs.
+ */
+export function standOn(heightAt: (x: number, z: number) => number, item: Standing, box: Footprint, out: Stand = { y: 0, gap: 0 }): Stand {
+  const mid = heightAt(item.x, item.z);
+  out.y = mid;
+  out.gap = 0;
+  if (Math.max(-box.minX, box.maxX, -box.minZ, box.maxZ) < WIDE_FOOTPRINT) return out;
+  let low = mid;
+  for (let k = 0; k < 4; k++) {
+    const p = toWorld(item, (k & 1 ? box.maxX : box.minX) * FEET_INSET, (k & 2 ? box.maxZ : box.minZ) * FEET_INSET);
+    const h = heightAt(p[0], p[1]);
+    if (Number.isFinite(h) && h < low) low = h;
+  }
+  if (mid - low <= MAX_SINK) out.y = low;
+  else out.gap = mid - low;
+  return out;
+}
+
+// ---------- levels of detail ----------
+
+/** Not drawn, the near model, the far model. */
+export const HIDDEN = -1;
+export const NEAR = 0;
+export const FAR = 1;
+
+/** Squared distances at which an item changes level; coming closer and going away differ so nothing flickers on the line. */
+export interface LodBands {
+  nearIn: number;
+  nearOut: number;
+  farIn: number;
+  farOut: number;
+}
+
+export function lodBands(near: number, far: number): LodBands {
+  const sq = (v: number): number => v * v;
+  return { nearIn: sq(near * 0.9), nearOut: sq(near * 1.1), farIn: sq(far * 0.97), farOut: sq(far * 1.03) };
+}
+
+/** The level an item is drawn at, from the level it has now and its squared distance to the eye. */
+export function nextLevel(now: number, d2: number, b: LodBands): number {
+  if (now === HIDDEN) return d2 >= b.farIn ? HIDDEN : d2 < b.nearIn ? NEAR : FAR;
+  if (d2 > b.farOut) return HIDDEN;
+  if (now === NEAR) return d2 > b.nearOut ? FAR : NEAR;
+  return d2 < b.nearIn ? NEAR : FAR;
+}

@@ -78,6 +78,23 @@ export function parseParams(search: string): ViewParams {
   return out;
 }
 
+/**
+ * A view with its gaps filled from another, field by field. A position brings its own fly flag along.
+ * This is how the URL sits on top of a lab's `view` option, at start and for every later goto().
+ */
+export function mergeView(view: ViewParams, under: ViewParams | null): ViewParams {
+  if (!under) return view;
+  const out: ViewParams = { ...view };
+  if (!out.pos && under.pos) {
+    out.pos = under.pos;
+    out.fly = view.fly || under.fly;
+  }
+  out.look ??= under.look;
+  out.time ??= under.time;
+  out.quality ??= under.quality;
+  return out;
+}
+
 const round = (v: number, digits: number) => {
   const s = v.toFixed(digits);
   return s.includes('.') ? s.replace(/\.?0+$/, '') : s;

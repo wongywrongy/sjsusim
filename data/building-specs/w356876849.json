@@ -1,0 +1,55 @@
+{
+  "style": "contemporary civic wing, split stone",
+  "wallColor": "#8f8578",
+  "trimColor": "#d8dcde",
+  "roofColor": "#a0a4a2",
+  "storeys": 3,
+  "storeyHeight": 4.7,
+  "groundFloorHeight": 4.9,
+  "windows": { "type": "ribbon", "width": 1.5, "height": 1.2, "sill": 1.6, "frameColor": "#c9cdcc", "glassTint": "#3c4a4c" },
+  "sides": [
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "ribbon", "width": 1.5, "height": 1.0, "sill": 1.8, "frameColor": "#c9cdcc", "glassTint": "#3c4a4c" },
+      "note": "Plaza side: one long concave wall of rough split grey-brown stone, about 12 m high, with a single thin window band. White panel storeys (#d8dcde) stand behind and above it, and a white steel pergola follows the curve in front."
+    },
+    {
+      "bearingDeg": 14,
+      "windows": { "type": "ribbon", "width": 1.5, "height": 1.0, "sill": 1.8, "frameColor": "#c9cdcc", "glassTint": "#3c4a4c" },
+      "note": "West part of the same concave stone wall, near 4th Street, where the curve turns towards the rotunda. Same stone and same thin window band."
+    },
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "curtain", "width": 3.0, "frameColor": "#dfe3e3", "glassTint": "#4d625c" },
+      "note": "4th Street, 55 m. Not stone: two glazed floors behind long white horizontal louvers jut out over a set-back glazed ground floor on slim square white posts, about 9 m apart. At the left (plaza) end a tall white panel wall with the words San Jose City Hall and an open passage beside it. The Patent and Trademark Office sign hangs at the left corner."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "none" },
+      "note": "Towards the 5th Street paseo: plain light concrete (#ccc5b2) with a tall glass slot behind thin horizontal blades near the campus-south corner. A bridge with green frosted glass, under a stone-topped curved wall, leads from here to the tower; one can walk below it."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "The long part was not seen; it faces a parking garage 5 m away. The campus-east corner is plain light concrete."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.29, "width": 1.0, "kind": "single" },
+    { "bearingDeg": 239, "along": 0.53, "width": 1.8, "kind": "double" }
+  ],
+  "features": [
+    "long concave wall of rough split stone on the plaza side",
+    "white metal panel storeys set back above the stone",
+    "white steel pergola along the curve",
+    "long white horizontal louvers in front of the glass on 4th Street",
+    "curved strip of roof lights behind the stone wall"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:United_States_Patent_and_Trademark_Office,_San_Jose_City_Hall,_San_Jose,_California.jpg (239 side)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_2023-07-16_(1).jpg (plaza side, from a distance)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_exterior_-_San_Jose,_CA_-_DSC03896.JPG (59 side and bridge, 2012)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 14.4 m, rooms on the roof 19 to 22 m)"
+  ]
+}

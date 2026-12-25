@@ -2,6 +2,7 @@
 
 OSM `w411542659`. Positions are metres from the Tower Hall origin as (east, north). "Campus north" is true bearing 329°, "campus east" 59°.
 Plan box: origin (37.7, 59.7), `u` 0-87 m campus east, `v` 0-47 m campus north.
+Accuracy: the lidar numbers in this note were read against this origin, so the formula gives true world positions for them. Converted exactly as `shared/coords.py` does, the outline's own south-west box corner is at (37.7, 60.0), 0.3 m away. Treat plan positions here as good to about 1 m and take exact edges from the manifest footprint and the lidar grid.
 World east = 37.7 + 0.857u - 0.515v, world north = 59.7 + 0.515u + 0.857v.
 
 ## What makes it recognizable

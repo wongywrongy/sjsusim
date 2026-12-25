@@ -1,0 +1,340 @@
+{
+  "attributes": {
+    "COLOR_0": "RGBA: rgb = linear albedo x vertex ambient occlusion (0.6..1), a = emissive mask (lamp globe only)",
+    "NORMAL": "split normals: flat parts flat, tubes and turned parts smooth",
+    "TEXCOORD_0": "data, not texture coordinates: u = metalness, v = roughness"
+  },
+  "format": 1,
+  "frame": {
+    "front": "+Z",
+    "origin": "centre of the footprint, on the ground",
+    "units": "m",
+    "up": "+Y"
+  },
+  "material": "furniture",
+  "models": {
+    "bench": {
+      "bbox": {
+        "max": [
+          0.907,
+          0.85,
+          0.3307
+        ],
+        "min": [
+          -0.907,
+          0.0,
+          -0.3287
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.907,
+            0.849,
+            0.3287
+          ],
+          "min": [
+            -0.907,
+            0.0,
+            -0.3287
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.907,
+            0.85,
+            0.3307
+          ],
+          "min": [
+            -0.907,
+            0.0,
+            -0.3287
+          ]
+        }
+      },
+      "files": {
+        "lod0": "bench_lod0.glb",
+        "lod1": "bench_lod1.glb"
+      },
+      "name": "bench",
+      "triangles": {
+        "lod0": 1888,
+        "lod1": 320
+      },
+      "vertices": {
+        "lod0": 1710,
+        "lod1": 576
+      }
+    },
+    "bike_rack": {
+      "bbox": {
+        "max": [
+          0.425,
+          0.875,
+          0.075
+        ],
+        "min": [
+          -0.425,
+          0.0,
+          -0.075
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.425,
+            0.875,
+            0.075
+          ],
+          "min": [
+            -0.425,
+            0.0,
+            -0.075
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.425,
+            0.875,
+            0.065
+          ],
+          "min": [
+            -0.425,
+            0.0,
+            -0.065
+          ]
+        }
+      },
+      "files": {
+        "lod0": "bike_rack_lod0.glb",
+        "lod1": "bike_rack_lod1.glb"
+      },
+      "name": "bike_rack",
+      "triangles": {
+        "lod0": 822,
+        "lod1": 140
+      },
+      "vertices": {
+        "lod0": 726,
+        "lod1": 96
+      }
+    },
+    "bollard": {
+      "bbox": {
+        "max": [
+          0.125,
+          0.95,
+          0.125
+        ],
+        "min": [
+          -0.125,
+          0.0,
+          -0.125
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.125,
+            0.95,
+            0.125
+          ],
+          "min": [
+            -0.125,
+            0.0,
+            -0.125
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.084,
+            0.95,
+            0.084
+          ],
+          "min": [
+            -0.084,
+            0.0,
+            -0.084
+          ]
+        }
+      },
+      "files": {
+        "lod0": "bollard_lod0.glb",
+        "lod1": "bollard_lod1.glb"
+      },
+      "name": "bollard",
+      "triangles": {
+        "lod0": 392,
+        "lod1": 56
+      },
+      "vertices": {
+        "lod0": 333,
+        "lod1": 49
+      }
+    },
+    "lamp_post": {
+      "bbox": {
+        "max": [
+          0.192,
+          4.5,
+          0.192
+        ],
+        "min": [
+          -0.192,
+          0.0,
+          -0.192
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.192,
+            4.5,
+            0.192
+          ],
+          "min": [
+            -0.192,
+            0.0,
+            -0.192
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.187,
+            4.5,
+            0.187
+          ],
+          "min": [
+            -0.187,
+            0.0,
+            -0.187
+          ]
+        }
+      },
+      "files": {
+        "lod0": "lamp_post_lod0.glb",
+        "lod1": "lamp_post_lod1.glb"
+      },
+      "light": [
+        0.0,
+        3.98,
+        0.0
+      ],
+      "name": "lamp_post",
+      "triangles": {
+        "lod0": 2350,
+        "lod1": 260
+      },
+      "vertices": {
+        "lod0": 1805,
+        "lod1": 205
+      }
+    },
+    "picnic_table": {
+      "bbox": {
+        "max": [
+          0.955,
+          0.754,
+          0.955
+        ],
+        "min": [
+          -0.955,
+          0.0,
+          -0.955
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.955,
+            0.754,
+            0.955
+          ],
+          "min": [
+            -0.955,
+            0.0,
+            -0.955
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.955,
+            0.75,
+            0.955
+          ],
+          "min": [
+            -0.955,
+            0.0,
+            -0.955
+          ]
+        }
+      },
+      "files": {
+        "lod0": "picnic_table_lod0.glb",
+        "lod1": "picnic_table_lod1.glb"
+      },
+      "name": "picnic_table",
+      "triangles": {
+        "lod0": 3228,
+        "lod1": 334
+      },
+      "vertices": {
+        "lod0": 3329,
+        "lod1": 308
+      }
+    },
+    "waste_bin": {
+      "bbox": {
+        "max": [
+          0.308,
+          1.0,
+          0.308
+        ],
+        "min": [
+          -0.308,
+          0.0,
+          -0.308
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.308,
+            1.0,
+            0.308
+          ],
+          "min": [
+            -0.308,
+            0.0,
+            -0.308
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.308,
+            1.0,
+            0.308
+          ],
+          "min": [
+            -0.308,
+            0.0,
+            -0.308
+          ]
+        }
+      },
+      "files": {
+        "lod0": "waste_bin_lod0.glb",
+        "lod1": "waste_bin_lod1.glb"
+      },
+      "name": "waste_bin",
+      "triangles": {
+        "lod0": 1790,
+        "lod1": 172
+      },
+      "vertices": {
+        "lod0": 1880,
+        "lod1": 189
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+ "baseArea": 5.75,
+ "baseHeight": 1.13,
+ "bodyArea": 4.0,
+ "candidates": 2,
+ "confidence": "high",
+ "criteria": "unclassified returns 3.5 to 8.5 m above the ground over 1 to 15 m2, not under a tree, not near a building, at most a quarter of the ring 4 to 8 m around it occupied",
+ "distanceFromPublished": 9.02,
+ "figureAxisAzimuthDeg": 14.0,
+ "figureSpacing": 2.23,
+ "figures": [
+  {
+   "top": 5.03,
+   "x": 62.01,
+   "z": -28.67
+  },
+  {
+   "top": 4.4,
+   "x": 61.47,
+   "z": -26.5
+  }
+ ],
+ "found": true,
+ "lidarTop": 5.03,
+ "nextCandidateDistance": 31.8,
+ "points": 148,
+ "published": {
+  "heightM": 6.7,
+  "lat": 37.33556,
+  "lon": -121.8825,
+  "x": 66.29,
+  "z": -35.23
+ },
+ "rivals": 0,
+ "searchRadius": 60.0,
+ "x": 61.71,
+ "z": -27.45
+}

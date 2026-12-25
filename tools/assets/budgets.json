@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "about": "Limits every track works toward. MB = 1,000,000 bytes. 'share' splits the total between tracks: stay inside yours, ask the lead before borrowing. 'people+cars' is held back for later: nobody may use it now, so an empty campus must stay under the limit minus that share.",
+  "targets": {
+    "low": "recent phone, 720p, 30 fps",
+    "medium": "MacBook Air (16 GB), 1080p, 60 fps",
+    "high": "desktop with its own graphics card, 1440p, 60 fps"
+  },
+  "limits": {
+    "drawCalls": {
+      "low": 250,
+      "medium": 600,
+      "high": 1400,
+      "unit": "draw calls per frame, every pass included (shadow cascades, depth, post)",
+      "measure": "window.__stats.calls",
+      "why": "One three.js draw costs roughly 8-10 us of browser CPU on an M-series laptop and 25 us on a phone, so 600 is about 6 ms of a 16.7 ms frame and 250 is about 6 ms of a phone's 33 ms.",
+      "share": {
+        "low": { "buildings": 60, "landmarks": 35, "nature": 60, "ground": 15, "light": 10, "ride+player": 15, "people+cars": 35, "game": 10, "backdrop": 5, "reserve": 5 },
+        "medium": { "buildings": 150, "landmarks": 90, "nature": 120, "ground": 30, "light": 20, "ride+player": 35, "people+cars": 100, "game": 25, "backdrop": 10, "reserve": 20 },
+        "high": { "buildings": 330, "landmarks": 220, "nature": 320, "ground": 60, "light": 40, "ride+player": 70, "people+cars": 250, "game": 40, "backdrop": 20, "reserve": 50 }
+      }
+    },
+    "triangles": {
+      "low": 500000,
+      "medium": 1800000,
+      "high": 5000000,
+      "unit": "triangles submitted per frame, every pass included (a tree in two shadow cascades counts three times)",
+      "measure": "window.__stats.triangles",
+      "why": "Leaves the GPU most of its time for pixels: 1.8 M at 60 fps is 108 M triangles a second, a small part of what an M1 can set up, and a phone at 30 fps gets a tenth of that rate because it also throttles when warm.",
+      "share": {
+        "low": { "buildings": 140000, "landmarks": 65000, "nature": 115000, "ground": 40000, "light": 0, "ride+player": 25000, "people+cars": 100000, "game": 5000, "backdrop": 10000, "reserve": 0 },
+        "medium": { "buildings": 500000, "landmarks": 300000, "nature": 430000, "ground": 120000, "light": 5000, "ride+player": 70000, "people+cars": 300000, "game": 25000, "backdrop": 30000, "reserve": 20000 },
+        "high": { "buildings": 1300000, "landmarks": 800000, "nature": 1300000, "ground": 350000, "light": 10000, "ride+player": 150000, "people+cars": 800000, "game": 90000, "backdrop": 100000, "reserve": 100000 }
+      }
+    },
+    "simulationMs": {
+      "low": 4,
+      "medium": 3,
+      "high": 3,
+      "unit": "main-thread milliseconds per drawn frame in step(), every system and every tick of that frame together",
+      "measure": "performance.now() around step() with the CPU slowed 4x (Chrome's performance panel does that), divided by the slowdown the target needs",
+      "why": "A MacBook Air frame is 16.7 ms: about 5.5 for 600 draws, 2 for loading, 2 for update(), 3 for step(), and the rest for the browser and for bad luck. A phone draws at 30 fps, so its 4 ms cover two ticks: 2 ms each.",
+      "share": {
+        "low": { "ride+player": 0.8, "people+cars": 2, "game": 0.7, "reserve": 0.5 },
+        "medium": { "ride+player": 0.6, "people+cars": 1.5, "game": 0.5, "reserve": 0.4 },
+        "high": { "ride+player": 0.6, "people+cars": 1.5, "game": 0.5, "reserve": 0.4 }
+      }
+    },
+    "textureMB": {
+      "low": 120,
+      "medium": 400,
+      "high": 900,
+      "unit": "MB on the GPU with mipmaps, shadow maps included, screen buffers not",
+      "measure": "node tools/assets/check.mjs (per file); width x height x bytes per pixel x 1.33",
+      "why": "Phones close a browser tab at roughly 1 GB in total and screen buffers already take 100 MB; a laptop shares its 16 GB with everything else. A 2048 px WebP or PNG costs 22 MB here, the same picture as KTX2 costs 3 to 6 MB.",
+      "share": {
+        "low": { "landmarks": 33, "facade": 10, "ground": 16, "nature": 22, "light": 12, "ride+player": 8, "people+cars": 13, "backdrop": 6 },
+        "medium": { "landmarks": 120, "facade": 45, "ground": 65, "nature": 50, "light": 50, "ride+player": 15, "people+cars": 40, "backdrop": 15 },
+        "high": { "landmarks": 280, "facade": 100, "ground": 130, "nature": 110, "light": 120, "ride+player": 30, "people+cars": 100, "backdrop": 30 }
+      }
+    },
+    "geometryMB": {
+      "low": 70,
+      "medium": 180,
+      "high": 400,
+      "unit": "MB of vertex and index buffers on the GPU",
+      "measure": "sum of attribute and index byteLength; window.__stream.stats.geometryMB for buildings",
+      "why": "Every generated building at full detail would be 200 MB, so streaming keeps a ring of it. 180 MB holds that ring, two or three full landmarks and instanced trees, and still loads fast on shared laptop memory.",
+      "share": {
+        "low": { "buildings": 30, "landmarks": 14, "nature": 8, "ground": 6, "ride+player": 4, "people+cars": 5, "backdrop": 2, "reserve": 1 },
+        "medium": { "buildings": 75, "landmarks": 38, "nature": 20, "ground": 12, "ride+player": 6, "people+cars": 15, "backdrop": 4, "reserve": 10 },
+        "high": { "buildings": 170, "landmarks": 85, "nature": 50, "ground": 25, "ride+player": 12, "people+cars": 35, "backdrop": 8, "reserve": 15 }
+      }
+    },
+    "beforeWalkMB": {
+      "low": 8,
+      "medium": 15,
+      "high": 20,
+      "unit": "MB over the network (as sent, so after gzip or brotli where the host does it) before the player can move",
+      "measure": "node tools/assets/measure-load.mjs",
+      "why": "50 Mbps is 6.25 MB a second and a slowed CPU needs 3 to 4 of the 10 seconds to parse, decode and upload. 15 MB takes 2.4 s on that line and 6 s on a shared 20 Mbps one. Anything not needed at the spawn point loads after.",
+      "share": {
+        "low": { "code": 1, "terrain+manifest": 2, "buildings": 2, "landmarks": 0.8, "ground": 0.8, "facade": 0.4, "nature": 0.6, "light": 0.2, "ride+player": 0.2, "people+cars": 0 },
+        "medium": { "code": 1, "terrain+manifest": 2, "buildings": 3.5, "landmarks": 2.5, "ground": 2.5, "facade": 1.5, "nature": 1.2, "light": 0.4, "ride+player": 0.4, "people+cars": 0 },
+        "high": { "code": 1, "terrain+manifest": 2, "buildings": 4.5, "landmarks": 4, "ground": 3.5, "facade": 2, "nature": 2, "light": 0.5, "ride+player": 0.5, "people+cars": 0 }
+      }
+    },
+    "totalMB": {
+      "low": 50,
+      "medium": 120,
+      "high": 220,
+      "unit": "MB over the network after exploring the whole outdoor campus",
+      "measure": "node tools/assets/measure-load.mjs --tour",
+      "why": "Free static hosting usually allows about 100 GB a month: 120 MB is 800 full visits. It is also 20 s of a 50 Mbps line, and phones pay for their data.",
+      "share": {
+        "low": { "code": 2, "terrain+manifest": 3, "buildings": 12, "landmarks": 12, "nature": 7, "ground": 2, "facade": 1, "light": 1, "ride+player": 3, "people+cars": 4, "backdrop": 3 },
+        "medium": { "code": 2, "terrain+manifest": 3, "buildings": 20, "landmarks": 44, "nature": 15, "ground": 6, "facade": 6, "light": 2, "ride+player": 5, "people+cars": 12, "backdrop": 5 },
+        "high": { "code": 2, "terrain+manifest": 3, "buildings": 22, "landmarks": 95, "nature": 28, "ground": 12, "facade": 12, "light": 3, "ride+player": 10, "people+cars": 25, "backdrop": 8 }
+      }
+    }
+  },
+  "streaming": {
+    "low": { "mainThreadMs": 2, "downloads": 4 },
+    "medium": { "mainThreadMs": 2, "downloads": 6 },
+    "high": { "mainThreadMs": 3, "downloads": 8 },
+    "why": "Loading may use 2 ms of a frame at most; more than that shows as a stutter while running."
+  },
+  "files": {
+    "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside.",
+    "models": [
+      { "match": "models/landmarks/*_lod1.glb", "triangles": 15000, "bytesMB": 1, "draws": 4, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/landmarks/*.glb", "triangles": 200000, "bytesMB": 6, "draws": 12, "texturePx": 2048, "textureMB": 45, "needsLod1": true },
+      { "match": "models/nature/furniture/*_lod1.glb", "triangles": 800, "bytesMB": 0.05, "draws": 2, "texturePx": 512, "textureMB": 2 },
+      { "match": "models/nature/furniture/*.glb", "triangles": 5000, "bytesMB": 0.3, "draws": 3, "texturePx": 1024, "textureMB": 6, "needsLod1": true },
+      { "match": "models/nature/**/*_lod2.glb", "triangles": 300, "bytesMB": 0.1, "draws": 1, "texturePx": 1024, "textureMB": 6 },
+      { "match": "models/nature/**/*_lod1.glb", "triangles": 3000, "bytesMB": 0.4, "draws": 2, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/nature/**/*.glb", "triangles": 15000, "bytesMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
+      { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "bytesMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },
+      { "match": "models/ride/**/*.glb", "triangles": 30000, "bytesMB": 1.5, "draws": 6, "texturePx": 1024, "textureMB": 12, "needsLod1": true },
+      { "match": "models/**/*_lod1.glb", "triangles": 5000, "bytesMB": 0.5, "draws": 3, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/**/*.glb", "triangles": 50000, "bytesMB": 2, "draws": 8, "texturePx": 2048, "textureMB": 24, "needsLod1": true }
+    ],
+    "textures": [
+      { "match": "textures/**/*_2k.*", "px": 2048, "bytesMB": 1.6 },
+      { "match": "textures/**/*_512.*", "px": 512, "bytesMB": 0.2 },
+      { "match": "textures/light/**", "px": 2048, "bytesMB": 2 },
+      { "match": "textures/**", "px": 1024, "bytesMB": 0.7 }
+    ]
+  }
+}

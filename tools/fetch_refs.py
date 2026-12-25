@@ -159,7 +159,6 @@ SOURCES = {
         # exterior
         CAT + "Robert_D._Clark_Hall",
         "https://events.sjsu.edu/cl",
-        "https://libguides.sjsu.edu/specialcollections/blog/SJSU-Libraries-Present-and-Past",
         "https://library.sjsu.edu/library-history/1923-1997",
         "https://www.sjsu.edu/people/annette.nellen/website/SJSULibraryHistory.html",
         "https://calisphere.org/item/6ad3c1dad952a029f2c7cb6babb0e734/",
@@ -169,7 +168,8 @@ SOURCES = {
         CAT + "Paseo_de_César_Chávez", CAT + "Paseo_de_San_Carlos", CAT + "Gates_of_San_José_State_University",
         CAT + "Arch_of_Dignity,_Equality,_and_Justice", CAT + "Public_art_at_San_José_State_University",
         CAT + "Campus_of_San_José_State_University", CAT + "Plaques_in_San_José_State_University",
-        ART,
+        ART, ART + "public-art/index.php", ART + "public-art/arch-dignity.php",
+        WIKI + "Arch_of_Dignity,_Equality,_and_Justice",
     ],
     "rec-center": [
         "https://www.gensler.com/projects/san-jose-state-university-spartan-recreation-and-aquatic",
@@ -195,7 +195,16 @@ SOURCES = {
         "https://www.sjsu.edu/isb/index.php",
     ],
     "sweeney-hall": ["https://www.sjsu.edu/education/student-resources/sac-room.php"],
-    "hammer-theatre": ["https://hammertheatre.com/", CAT + "Hammer_Theatre"],
+    "hammer-theatre": [
+        "https://hammertheatre.com/", CAT + "Hammer_Theatre",
+        "https://hammertheatre.com/rentals/",  # every room with seats and sizes, and interior photos
+        "https://hammertheatre.com/wp-content/uploads/2023/09/2023-Updated-Final-Sobrato-Auditorium-Seating-Map.pdf",
+    ],
+    "spartan-village-paseo": [  # off the main campus, to the west along Paseo de San Antonio
+        HO + "pics/cv6/SVP_L1_Feb24.png", HO + "pics/cv6/SVP%20L2%20Floor%20Plan_Feb24.png",
+        HO + "pics/cv6/SVP_ResFloors_Feb24.png",
+        OB + "svp/svp-floorplans.php",
+    ],
     "other-buildings": [  # exteriors of the ordinary academic buildings, for the facade kit
         CAT + "Buildings_of_San_José_State_University", CAT + "Central_Classroom_Building",
         CAT + "Engineering_Building_(San_José_State_University)", CAT + "Dwight_Bentel_Hall_(San_José_State_University)",
@@ -314,8 +323,10 @@ def main():
     old = list(csv.DictReader(index.open(encoding="utf-8"))) if index.exists() else []
     rows = list({(r["building"], r["url"]): r for r in old}.values())  # one row per link: the latest
     listed = {(b, u) for b, urls in SOURCES.items() for u in urls}
+    read_clean = {(r["building"], r["url"]) for r in rows if r["status"] == "page"}  # pages last read with no failure
     rows = [r for r in rows if not (r["status"].startswith("failed") and (
-        NOISE.search(r["url"]) or (r["building"], r["found_on"] or r["url"]) not in listed))]  # noise, or a source since removed
+        NOISE.search(r["url"]) or (r["building"], r["found_on"] or r["url"]) not in listed  # noise, or a source since removed
+        or (r["building"], r["found_on"]) in read_clean))]  # or an old failure on a page that has since been read in full
     if len(rows) != len(old):
         with index.open("w", newline="", encoding="utf-8") as f:
             out = csv.DictWriter(f, fields)
@@ -396,6 +407,11 @@ def main():
         c = counts.get(b, {"saved": 0, "failed": 0})
         print(f"{b:24} {c['saved']:3}  {c['failed']:6}")
     latest = {(r["building"], r["url"]): r for r in rows}
+    if len(latest) != len(rows):  # a link tried again was logged again: keep one row per link, the latest
+        with index.open("w", newline="", encoding="utf-8") as f:
+            out = csv.DictWriter(f, fields)
+            out.writeheader()
+            out.writerows(latest.values())
     failed = [r for r in latest.values() if r["status"].startswith("failed")]
     todo = [r for r in failed if not DEAD.search(r["status"])]
     lines = ["Links the script could not save. Open each in a browser and save it into refs/<building>/.",

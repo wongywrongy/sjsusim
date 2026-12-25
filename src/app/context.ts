@@ -2,7 +2,7 @@
  * What the app shell hands to systems. `GameContext` (shared/types.ts) is the contract; `AppContext` is the same
  * object with the shell's extras on it. A system that wants an extra does `const app = ctx as AppContext`.
  */
-import type { GameContext, QualityLevel } from '../../shared/types';
+import type { GameContext, QualityLevel, WorldQuery } from '../../shared/types';
 import type { Assets } from './assets';
 import type { ViewParams } from './params';
 import type { World } from './world';
@@ -31,9 +31,27 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
   high: { level: 'high', maxPixels: 2560 * 1440, antialias: true, shadows: true, shadowMapSize: 4096, shadowDistance: 350, terrainTriangles: 700_000, viewDistance: 4000, anisotropy: 8 },
 };
 
+/** The fixed clock that step() runs on. One for the whole game, however many things step. */
+export interface StepClock {
+  /** Seconds per step: 1/60. */
+  readonly dt: number;
+  /** Steps run so far. Inside step() it already counts the one being run. */
+  tick: number;
+  /**
+   * For update(): how far this frame is past the last step, 0 to 1. Draw what moves in steps at
+   * previous + (current - previous) * alpha.
+   */
+  alpha: number;
+}
+
 export interface AppContext extends GameContext {
-  /** Walls, ground heights and bounds as plain data. `world.collision.addWall()` is how a track adds a fence. */
+  /** Floors and walls for a body of any size. Always there in the game (optional only in the shared type). */
+  query: WorldQuery;
+  /** Walls, ground heights, bounds and the start point as plain data. `world.collision.addWall()` is how a track adds a fence. */
   world: World;
+  clock: StepClock;
+  /** The one place the time of day is set. `ctx.time` (hours, night, sunDir) is right as soon as this returns. */
+  setTime(hours: number): void;
   /** What exists under public/ and how to fetch it. */
   assets: Assets;
   settings: QualitySettings;

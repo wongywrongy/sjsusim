@@ -1,0 +1,56 @@
+{
+  "style": "contemporary metal panel rotunda",
+  "wallColor": "#c9ced0",
+  "trimColor": "#e2e5e6",
+  "windows": { "type": "ribbon", "width": 1.6, "height": 2.0, "sill": 0.9, "frameColor": "#d5d9da", "glassTint": "#3f5a5c" },
+  "sides": [
+    {
+      "bearingDeg": 9,
+      "windows": { "type": "curtain", "width": 1.8, "frameColor": "#e2e5e6", "glassTint": "#6fa3a1" },
+      "note": "Glass half, centre and north part (walls facing about 351 to 105 degrees). Pale blue-green glass from the first floor up into the dome, between white steel ribs that stand outside the glass. The ground floor is a white panel wall with a glazed foyer, about 6 m wide, just right of the middle."
+    },
+    {
+      "bearingDeg": 68,
+      "windows": { "type": "curtain", "width": 1.8, "frameColor": "#e2e5e6", "glassTint": "#6fa3a1" },
+      "note": "Glass half, part towards the tower. The exact edge between glass and panels on this side was not seen; about 105 degrees."
+    },
+    {
+      "bearingDeg": 142,
+      "note": "Not seen. Towards the tower; the bridge from the council wing arrives near here."
+    },
+    {
+      "bearingDeg": 194,
+      "windows": { "type": "ribbon", "width": 1.6, "height": 2.0, "sill": 0.9, "frameColor": "#d5d9da", "glassTint": "#3f5a5c" },
+      "note": "Panel half, towards the council wing. An open white steel stair runs up the drum here."
+    },
+    {
+      "bearingDeg": 258,
+      "windows": { "type": "ribbon", "width": 1.6, "height": 2.0, "sill": 0.9, "frameColor": "#d5d9da", "glassTint": "#3f5a5c" },
+      "note": "Panel half, towards 4th Street. From the ground up: a glass wall 4 m high, a ring of fine horizontal louvers, a glass band, louvers again, then a plain ring of silver-white panels and the dome."
+    },
+    {
+      "bearingDeg": 327,
+      "windows": { "type": "ribbon", "width": 1.6, "height": 2.0, "sill": 0.9, "frameColor": "#d5d9da", "glassTint": "#3f5a5c" },
+      "note": "Panel half, towards Santa Clara Street. The panels end in a straight upright edge at about 351 degrees, where the glass begins. A round white terrace juts out at first-floor level."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 236, "along": 0.61, "width": 1.0, "kind": "single" }
+  ],
+  "features": [
+    "round drum under a dome: 27 m across, dome springs at 19.5 m, top at 33.8 m",
+    "north-east half of drum and dome (facing 350 to 105 degrees) is blue-green glass between about 12 white steel ribs",
+    "south-west half of the dome is covered with fine horizontal metal louvers; small ring at the crown",
+    "silver-white metal panel drum on the plaza side",
+    "ring of fine horizontal louvers around the first floor on the plaza side"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_2023-07-16_(2).jpg (glass half, seen from 36 degrees, camera position in the file)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_2023-07-16_(1).jpg (from Santa Clara Street)",
+    "https://commons.wikimedia.org/wiki/File:USA-San_Jose-City_Hall-Rotunda-1.jpg (seen from 334 degrees, edge between glass and panels)",
+    "https://commons.wikimedia.org/wiki/File:USA-San_Jose-City_Hall-Rotunda-4.jpg (panel half, seen from 267 degrees, door)",
+    "USDA NAIP aerial photo, 2022-05-19 (which half of the dome is glass)",
+    "lidar CA_SantaClaraCounty_2020_A20"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "style": "parking garage, concrete",
+  "wallColor": "#c9c7c1",
+  "trimColor": "#d3d1cc",
+  "roofColor": "#b3b4ae",
+  "storeys": 4,
+  "storeyHeight": 3.15,
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "note": "South 4th Street front, 161 m. Bays about 6.4 m wide between flat double posts; in every bay and level one wide dark opening, 1.6 m high, with a narrow slot above it, framed by plain light concrete bands. The ground floor is open and set back behind a wire fence, hedge and ivy. The left (campus-north) end steps up in three stages and carries the letters SAN JOSE STATE UNIVERSITY WEST GARAGE. At 0.48 to 0.57 a block stands forward over the car entrance, with the letters ENTRANCE. At 0.57 to 0.60 a blank stair tower, 16 m high, open only towards 149, where white zigzag flights show."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Side towards Duncan Hall and the Interdisciplinary Science Building, only the left (campus-south) end seen: a blank stair tower panel, 14 to 16 m high, with the garage name and a banner frame, a yellow clearance bar and bollards at the driveway from San Salvador Street, then the same open bays as on 4th Street."
+    },
+    {
+      "bearingDeg": 329,
+      "blank": true,
+      "note": "San Carlos end, by the campus gate. Left (campus-east) corner: a stair tower with a blank concrete panel at the top and white-grey zigzag flights with bar rails below. Then mostly plain sloping-edged concrete wall behind trees."
+    },
+    {
+      "bearingDeg": 149,
+      "blank": true,
+      "note": "San Salvador Street end: tall blank concrete panels behind plane trees; at the right corner the open stair slot with white zigzag flights, at the left corner two or three open bays."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.515, "width": 7, "kind": "garage" }
+  ],
+  "features": [
+    "long light grey concrete garage, 161 by 40 m, four levels and an open roof deck",
+    "wide dark openings with a narrow slot above each one",
+    "flat double posts between the bays, set flush with the bands",
+    "blank stair towers with open zigzag stairs in white, at the middle of the street side and at two corners",
+    "roof deck with tall lamp posts and a solid concrete edge",
+    "ground floor open behind a wire fence and an ivy strip along 4th Street"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (page 123, 2023: campus-north end in the sun)",
+    "https://commons.wikimedia.org/wiki/File:Mapillary_(518746629304444,_afnmcbalam9bsqxpd3ztzn)_(jleistman20)_2020-01-10_18H40M40S341.jpg (239 side; the next frames of the same drive show the car entrance, the stair tower and the south end)",
+    "Wikimedia Commons, Mapillary frames of the same drive along San Salvador Street, 2020 (149 end and the left end of the 59 side)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (12.6 m, stair towers up to 16.0 m)"
+  ]
+}

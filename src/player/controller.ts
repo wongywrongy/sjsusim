@@ -1,8 +1,11 @@
 /**
  * Glue between input, the fixed-step simulation and the camera.
  *
- *   update(dt)   read input once, run as many 60 Hz steps as the frame needs
+ *   update(dt)   read input once, run as many 60 Hz steps as the frame needs; after each one, `onStep`
  *   apply(...)   place the camera between the last two steps, so motion is smooth at any display rate
+ *
+ * This is where the fixed 60 Hz clock lives. The app hangs every system's step() on `onStep`, so the player and the
+ * world advance together, player first, and there is one clock however many things step on it.
  *
  * `state` is the authoritative PlayerState (plain data). For multiplayer, send `state` or the commands from
  * `input.poll()`; nothing in here needs to change.
@@ -18,6 +21,8 @@ export class PlayerController {
   state: PlayerState = createPlayerState();
   /** The command used for the most recent steps. */
   command: PlayerCommand;
+  /** Called after each fixed step of the player, with the step length in seconds. */
+  onStep: ((dt: number) => void) | null = null;
   private prev: PlayerState = createPlayerState();
   private accumulator = 0;
   private eyeY = Number.NaN;
@@ -35,16 +40,25 @@ export class PlayerController {
     while (this.accumulator >= FIXED_DT) {
       this.prev = clonePlayerState(this.state);
       stepPlayer(this.state, this.command, this.world, FIXED_DT);
-      this.accumulator -= FIXED_DT;
+      this.accumulator -= FIXED_DT; // before the hook: a teleport in there empties the accumulator itself
+      this.onStep?.(FIXED_DT);
     }
     // The view never waits for a tick.
     this.state.yaw = this.command.yaw;
     this.state.pitch = this.command.pitch;
   }
 
+  /**
+   * How far the present is past the last fixed step, 0 to 1. Anything that moves in steps is drawn at
+   * previous + (current - previous) * alpha, as `apply` does for the camera.
+   */
+  get alpha(): number {
+    return this.accumulator / FIXED_DT;
+  }
+
   /** Feet position and velocity for GameContext.player, and the camera at eye height. */
   apply(camera: PerspectiveCamera, position: Vector3, velocity: Vector3, dt = 0): void {
-    const a = this.accumulator / FIXED_DT;
+    const a = this.alpha;
     const p = this.prev;
     const s = this.state;
     const x = p.x + (s.x - p.x) * a;

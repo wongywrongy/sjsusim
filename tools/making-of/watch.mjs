@@ -3,6 +3,7 @@
 //
 //   node tools/making-of/watch.mjs                 run until stopped
 //   node tools/making-of/watch.mjs --minutes 120   stop by itself after two hours
+//   node tools/making-of/watch.mjs --cap-gb 20     room for making-of/raw/, instead of 5 GB
 //   node tools/making-of/watch.mjs --once          one pass, then exit
 //   node tools/making-of/watch.mjs --stop          ask the running one to finish cleanly
 //   node tools/making-of/watch.mjs --status        what it has captured
@@ -10,11 +11,12 @@
 // Every 15 s   new or changed pictures in .tmp/<track>/ and shots/ -> making-of/raw/<track>/<date-time>_<name>
 //              Each version once (by content), one line each in log.jsonl. Half-written files wait for the next pass.
 //              Skipped: anything with "ref" in a file or folder name, byte copies of files in refs/, download folders
-//              (dl/, downloads/), the recorder's own scratch.
+//              (dl/, dl_*/, downloads/, tex-src/), copies of the built game (dist/), the recorder's own scratch.
 // Every 5 min  a commit of the source into making-of/raw/history.git (its own repository; the project's .git is never touched)
 //              and a row in metrics.csv.
 //
-// Nothing is ever deleted. At 4 GB it warns, at 5 GB it stops copying and snapshotting and only keeps writing metrics.
+// Nothing is ever deleted. At 4 GB (80% of the cap) it warns, at 5 GB it stops copying and snapshotting and only keeps
+// writing metrics.
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -33,8 +35,9 @@ const files = { log: join(raw, 'log.jsonl'), notes: join(raw, 'watch.log'), pid:
 
 const POLL_MS = 15_000;
 const SLOW_MS = 5 * 60_000;
-const WARN_BYTES = 4 * 1024 ** 3;
-const STOP_BYTES = 5 * 1024 ** 3;
+const STOP_BYTES = Number(value('--cap-gb', 5)) * 1024 ** 3;
+const WARN_BYTES = STOP_BYTES * 0.8;
+if (!(STOP_BYTES > 0)) { console.error('--cap-gb needs a number above 0'); process.exit(2); }
 const SETTLE_MS = 1500; //          a file changed more recently than this may still be being written
 const DAMAGED_AFTER = 20; //        passes to wait for a picture's end marker before giving up on that version
 const OWN_TRACK = 'making-of'; //   the recorder's own scratch, full of test frames
@@ -226,7 +229,7 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { 
 /** Windows reuses process numbers, so a live pid only counts if that watcher has also written its heartbeat lately. */
 const running = () => { const p = readPid(); return p && alive(p.pid) && Date.now() - p.beat < 5 * 60_000 ? p : null; };
 
-const me = { pid: process.pid, started: local(new Date()), beat: Date.now() };
+const me = { pid: process.pid, started: local(new Date()), beat: Date.now(), cap: STOP_BYTES };
 const beat = () => { me.beat = Date.now(); try { writeFileSync(files.pid, JSON.stringify(me)); } catch { /* locked for a moment */ } };
 
 function acquire() {
@@ -274,7 +277,7 @@ function status() {
   measureRaw();
   const lines = existsSync(files.csv) ? readFileSync(files.csv, 'utf8').trim().split('\n').length - 1 : 0;
   console.log(p ? `running: pid ${p.pid} since ${p.started}, last pass ${Math.round((Date.now() - p.beat) / 1000)} s ago` : 'not running');
-  console.log(`${captured} pictures, ${lines} rows of numbers, ${mb(rawBytes)} of ${mb(STOP_BYTES)} used`);
+  console.log(`${captured} pictures, ${lines} rows of numbers, ${mb(rawBytes)} of ${mb(p?.cap ?? STOP_BYTES)} used`);
   if (existsSync(files.notes)) console.log(readFileSync(files.notes, 'utf8').trim().split('\n').slice(-6).map((l) => `  ${l}`).join('\n'));
   return 0;
 }

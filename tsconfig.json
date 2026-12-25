@@ -20,6 +20,6 @@
     "useDefineForClassFields": true,
     "skipLibCheck": true
   },
-  "include": ["src", "shared", "labs", "vite.config.ts"],
+  "include": ["src", "shared", "labs", "tests", "vite.config.ts"],
   "exclude": ["node_modules", "dist", ".tmp", "refs", "data", ".venv"]
 }

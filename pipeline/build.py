@@ -2,14 +2,25 @@
 
 Pure standard library, so `npm run data` works with any Python 3.9+ and no
 packages. The heavy lidar work lives in pipeline/lidar/ and only runs with
-`python pipeline/run.py --lidar`; its results are small files in data/derived/
-that this module merges in.
+`python pipeline/run.py --lidar`; its results are files in data/derived/
+that this module merges in:
+
+    ground.npy + ground.json   -> terrain.bin / terrain.json (every second node, minus y0)
+    buildings.json             -> height, roof, parts and qa of every manifest entry
+    trees.json                 -> trees.json
+    statue.json                -> the victory_salute point
+
+Also merged here: data/building-specs/<id>.json (facade facts, as `facade`),
+data/overrides/buildings.json (hand edits, last) and data/overrides/props.json
+(copied to public/data/props.json).
 
 Same input, same bytes: sorted keys, fixed rounding (coords.r), no timestamps,
 no unseeded randomness, '\n' newlines, little-endian float32.
 """
+import ast
 import json
 import math
+import struct
 import sys
 from array import array
 from pathlib import Path
@@ -22,14 +33,29 @@ import coords  # noqa: E402
 import geom  # noqa: E402
 import osm  # noqa: E402
 import rules  # noqa: E402
+import specs  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 DERIVED = ROOT / "data" / "derived"
 OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
+PROPS_SRC = ROOT / "data" / "overrides" / "props.json"
+SPECS_DIR = ROOT / "data" / "building-specs"
 
 ND_XZ = osm.ND_XZ   # 1 cm
 ND_Y = 2            # 1 cm
 LIDAR_SOURCE = "lidar:CA_SantaClaraCounty_2020_A20"
+LIDAR_NAME = "USGS 3DEP CA_SantaClaraCounty_2020_A20"
+
+#: a lidar wall top lower than this above baseY is not taken as a building height (m)
+MIN_LIDAR_HEIGHT = 1.5
+#: parts thinner than this are left out (m)
+MIN_PART = 0.3
+#: a building with this share of its footprint inside a larger one is marked "inside:<id>" ...
+NESTED_SHARE = 0.9
+#: ... and a building whose footprint is covered to this share by such buildings is their duplicate
+DUPLICATE_SHARE = 0.9
+#: overall height of the Victory Salute statue in meters (22 ft, as published); the lidar only sees the heads
+STATUE_HEIGHT_M = 6.7
 
 #: terrain cell size in meters
 TERRAIN_CELL = 1.0
@@ -68,7 +94,7 @@ def write_text(path, text):
 
 def write_array(path, items):
     """A top-level JSON array, one element per line (small diffs, still valid JSON)."""
-    write_text(path, "[\n" + ",\n".join(dumps(i) for i in items) + "\n]\n")
+    write_text(path, ("[\n" + ",\n".join(dumps(i) for i in items) + "\n]\n") if items else "[]\n")
 
 
 def ring_out(ring):
@@ -98,6 +124,31 @@ def world_box(buildings):
             math.ceil(x1 + WORLD_MARGIN), math.ceil(z1 + WORLD_MARGIN))
 
 
+def read_npy(path):
+    """Minimal .npy reader for the rasters of the lidar stage: 2D, little-endian float32, C order.
+
+    -> (rows, columns, array('f')). No numpy needed.
+    """
+    data = Path(path).read_bytes()
+    if data[:6] != b"\x93NUMPY":
+        raise ValueError("%s is not a .npy file" % path)
+    if data[6] == 1:
+        hlen, off = struct.unpack("<H", data[8:10])[0], 10
+    else:
+        hlen, off = struct.unpack("<I", data[8:12])[0], 12
+    head = ast.literal_eval(data[off:off + hlen].decode("latin-1"))
+    shape = tuple(head.get("shape", ()))
+    if head.get("descr") != "<f4" or head.get("fortran_order") or len(shape) != 2:
+        raise ValueError("%s: expected a 2D little-endian float32 array in C order, got %r" % (path, head))
+    a = array("f")
+    a.frombytes(data[off + hlen:])
+    if sys.byteorder != "little":
+        a.byteswap()
+    if len(a) != shape[0] * shape[1]:
+        raise ValueError("%s: %d values, expected %d x %d" % (path, len(a), shape[0], shape[1]))
+    return shape[0], shape[1], a
+
+
 class Terrain:
     """Node-registered height grid: sample (ix, iz) sits at (minX + ix*cell, minZ + iz*cell).
 
@@ -118,22 +169,33 @@ class Terrain:
         return cls(x0, z0, TERRAIN_CELL, w, d, None, "flat")
 
     @classmethod
-    def from_derived(cls, derived_dir, y0):
-        """data/derived/terrain.bin (float32 LE, NAVD88 meters) + terrain.json sidecar, or None."""
-        meta_p = derived_dir / "terrain.json"
-        bin_p = derived_dir / "terrain.bin"
-        if not (meta_p.exists() and bin_p.exists()):
+    def from_ground(cls, derived_dir, y0):
+        """The lidar ground raster -> the game terrain, or None when data/derived/ has no raster.
+
+        data/derived/ground.npy holds NAVD88 meters on a 0.5 m node grid. The terrain is every
+        second node of it (1 m), minus y0, rounded to the millimeter (so the file compresses).
+        """
+        meta_p = derived_dir / "ground.json"
+        npy_p = derived_dir / "ground.npy"
+        if not (meta_p.exists() and npy_p.exists()):
             return None
         meta = json.loads(meta_p.read_text(encoding="utf-8"))
-        a = array("f")
-        a.frombytes(bin_p.read_bytes())
-        if sys.byteorder != "little":
-            a.byteswap()
-        if len(a) != meta["width"] * meta["depth"]:
-            raise ValueError("data/derived/terrain.bin does not match its sidecar")
+        depth, width, a = read_npy(npy_p)
+        if (width, depth) != (meta["width"], meta["depth"]):
+            raise ValueError("data/derived/ground.npy does not match its sidecar ground.json")
+        step = int(round(TERRAIN_CELL / meta["cell"]))
+        if step < 1 or abs(step * meta["cell"] - TERRAIN_CELL) > 1e-9:
+            raise ValueError("ground raster cell %r does not divide the terrain cell %r" % (meta["cell"], TERRAIN_CELL))
         y0f = float(y0)
-        h = array("f", (v - y0f for v in a))
-        return cls(meta["minX"], meta["minZ"], meta["cell"], meta["width"], meta["depth"], h, "lidar")
+        h = array("f")
+        for iz in range(0, depth, step):
+            h.extend([round(v - y0f, 3) for v in a[iz * width:(iz + 1) * width:step]])
+        w = len(range(0, width, step))
+        d = len(range(0, depth, step))
+        return cls(meta["minX"], meta["minZ"], TERRAIN_CELL, w, d, h, "lidar")
+
+    def box(self):
+        return (self.min_x, self.min_z, self.min_x + (self.width - 1) * self.cell, self.min_z + (self.depth - 1) * self.cell)
 
     def at(self, x, z):
         if self.h is None:
@@ -217,43 +279,121 @@ def attach_parts(buildings, areas):
     return attached, unattached
 
 
-def part_record(part, parent_kind, parent_height):
-    """OSM building:part -> manifest part. Heights are above the parent's baseY (OSM convention)."""
-    t = part["tags"]
-    h = rules.parse_number(t.get("height"))
-    kind = t.get("building:part")
-    kind = parent_kind if kind in (None, "yes") else kind
-    if h is None:
-        lv = rules.parse_levels(t)
-        h = lv * rules.storey_height(kind) if lv else parent_height
-    mh = rules.parse_number(t.get("min_height"))
+def part_min_height(tags, kind):
+    mh = rules.parse_number(tags.get("min_height"))
     if mh is None:
-        ml = rules.parse_number(t.get("building:min_level"))
+        ml = rules.parse_number(tags.get("building:min_level"))
         mh = ml * rules.storey_height(kind) if ml else 0.0
-    if h is None or h <= mh:
-        return None
-    rec = {"footprint": polygon_out(part["polygon"]), "minHeight": ry(mh), "height": ry(h)}
-    shape = rules.ROOF_SHAPE_FROM_TAG.get((t.get("roof:shape") or "").lower())
-    if shape:
-        rec["roof"] = shape
-    return rec
+    return max(mh, 0.0)
 
 
-def base_y(polys, terrain):
-    """Lowest ground along the outline, so generated walls never float above the terrain."""
-    if terrain.h is None:
-        return 0.0
-    lo = None
+def part_records(parts, parent_kind, parent_height, L, rel):
+    """OSM building:part volumes and lidar roof levels -> manifest parts.
+
+    Heights are above the parent's baseY. `L` is the building's lidar record when its numbers
+    are used (else None); `rel` turns one of its absolute elevations into meters above baseY.
+
+    - An OSM part keeps its outline and its min_height; its top is the lidar roof level over it
+      when there is one, else its height / building:levels tags. An OSM part that holds several
+      lidar roof levels ("split") is replaced by those levels.
+    - What the OSM parts leave uncovered comes from the lidar as "remainder" pieces, cut into
+      their roof levels too; on a pitched building the remainder carries the building's roof shape.
+    - A flat-roofed building without OSM parts is cut into its lidar roof levels (minHeight 0;
+      together they cover the footprint), plus rooftop boxes (minHeight = the roof they stand on).
+    -> (records, any from OSM, any from lidar)
+    """
+    out = []
+    items = (L.get("parts") or []) if L else []
+    by_osm = {it["osmId"]: it for it in items if it.get("osmId")}
+    from_osm = from_lidar = False
+    for part in parts:
+        t = part["tags"]
+        kind = t.get("building:part")
+        kind = parent_kind if kind in (None, "yes") else kind
+        mh = part_min_height(t, kind)
+        shape = rules.ROOF_SHAPE_FROM_TAG.get((t.get("roof:shape") or "").lower())
+        it = by_osm.get(part["id"])
+        if it is not None and it.get("split"):
+            # the lidar found several roof levels inside this outline: they follow below, in its place
+            from_osm = True
+            continue
+        top = None
+        if it is not None and it.get("topElev") is not None and rel(it["topElev"]) - mh >= MIN_PART:
+            top = rel(it["topElev"])
+            shape = it.get("roof") or shape
+            from_lidar = True
+        else:
+            h = rules.parse_number(t.get("height"))
+            if h is None:
+                lv = rules.parse_levels(t)
+                h = lv * rules.storey_height(kind) if lv else parent_height
+            if h is not None and h - mh >= MIN_PART:
+                top = h
+        if top is None:
+            continue
+        rec = {"footprint": polygon_out(part["polygon"]), "minHeight": ry(mh), "height": ry(top)}
+        if shape:
+            rec["roof"] = shape
+        out.append(rec)
+        from_osm = True
+    # one lidar level over the whole footprint is the building itself, not a part
+    single_level = bool(L) and L.get("partsFrom") == "lidar" and L.get("levels") == 1
+    for it in items:
+        if it.get("osmId") or it.get("topElev") is None:
+            continue
+        top = rel(it["topElev"])
+        if it.get("equipment"):
+            mh = rel(it["baseElev"])
+            if mh < MIN_PART:
+                continue
+        else:
+            if single_level:
+                continue
+            mh = 0.0
+        if top - mh < MIN_PART:
+            continue
+        rec = {"footprint": polygon_out(it["polygon"]), "minHeight": ry(mh), "height": ry(top)}
+        if it.get("roof") and not it.get("equipment"):
+            rec["roof"] = it["roof"]      # what is left of a pitched building keeps the building's roof
+        out.append(rec)
+        from_lidar = True
+    return out, from_osm, from_lidar
+
+
+def outline_ground(polys, terrain):
+    """Terrain heights along the outline (every 2 m, holes included), sorted."""
+    ys = []
     for p in polys:
         for ring in [p["outer"]] + list(p.get("holes") or []):
             for (x, z) in geom.densify_ring(ring, 2.0):
-                y = terrain.at(x, z)
-                if lo is None or y < lo:
-                    lo = y
-    return lo if lo is not None else 0.0
+                ys.append(terrain.at(x, z))
+    ys.sort()
+    return ys
 
 
-def make_entry(b, campus_poly, parts, terrain, lidar):
+def base_y(polys, terrain):
+    """Ground level of a building: the median terrain height along its outline.
+
+    The median, not the lowest point: a light well, a loading ramp or a sunken court beside a wall
+    (the Student Union has one 3.8 m deep) must not sink the whole building, its doors and its
+    hand-made model. Where the ground dips below baseY the walls have to continue downwards.
+    The app's placeholder boxes do that themselves (they look up the lowest ground along each
+    ring); the facade kit and hand-made models cannot see the terrain, so reports/heights.md
+    lists every building whose ground drops more than 1.5 m below baseY.
+    """
+    if terrain.h is None:
+        return 0.0
+    ys = outline_ground(polys, terrain)
+    return median(ys) if ys else 0.0
+
+
+def azimuth_out(deg):
+    a = coords.r(deg % 180.0, 1)
+    return 0.0 if a >= 180.0 else a
+
+
+def make_entry(b, campus_poly, parts, terrain, lidar, y0, info):
+    """One manifest entry. `info[id]` receives the unrounded numbers behind it, for reports/heights.md."""
     tags = b["tags"]
     bid = b["id"]
     polys = b["polygons"]
@@ -265,22 +405,29 @@ def make_entry(b, campus_poly, parts, terrain, lidar):
     levels = rules.parse_levels(tags)
     sources = ["osm:%s" % bid]
     qa = {}
+    y_base = base_y(polys, terrain)
+    ground = outline_ground(polys, terrain) if terrain.h is not None else [0.0]
 
-    # ---- height: OSM height, else levels, else building:part, else default ----
+    def rel(elev):
+        return elev - y0 - y_base
+
+    # ---- height without lidar: OSM height, else levels, else building:part, else default ----
     osm_h = rules.parse_number(tags.get("height"))
     if osm_h is not None and osm_h <= 0:
         osm_h = None
     part_tops = [rules.parse_number(p["tags"].get("height")) for p in parts]
     part_tops = [h for h in part_tops if h]
+    levels_h = levels * rules.storey_height(kind) if levels else None
     if osm_h is not None:
         height, hsrc = osm_h, "osm:height"
         qa["osmHeight"] = ry(osm_h)
     elif levels:
-        height, hsrc = levels * rules.storey_height(kind), "osm:levels"
+        height, hsrc = levels_h, "osm:levels"
     elif part_tops:
         height, hsrc = max(part_tops), "building:part"
     else:
         height, hsrc = rules.default_height(kind, area), "default"
+    fallback = hsrc
 
     # ---- roof from tags (lidar replaces it below) ----
     shape = rules.ROOF_SHAPE_FROM_TAG.get((tags.get("roof:shape") or "").lower())
@@ -288,36 +435,76 @@ def make_entry(b, campus_poly, parts, terrain, lidar):
     guess_style = rules.pick_style(bid, tags, kind, area, height, in_campus, tier)
     if shape is None and guess_style == "house":
         roof = {"shape": "gabled"}
-    y_base = base_y(polys, terrain)
 
-    # ---- lidar: wall top, roof shape, roof levels ----
-    lidar_parts = []
+    # ---- lidar: wall top, roof shape, ridge ----
+    rec = {"area": area, "osmTag": osm_h, "levels": levels, "levelsHeight": levels_h, "fallback": fallback,
+           "eleTag": rules.parse_number(tags.get("ele")), "roofTopElev": None, "groundElev": None,
+           "dip": y_base - ground[0], "rise": ground[-1] - y_base, "gone": False, "stepped": False,
+           "lidarUsed": False, "wall": None, "roofTop": None, "top": None, "ridge": None, "why": "no lidar data",
+           "roofMedian": None, "wallShare": None, "deck": False, "yard": None}
+    info[bid] = rec
     L = lidar.get(bid) if lidar else None
+    used = False
     if L:
         qa["lidarPoints"] = int(L.get("points", 0))
-        if L.get("height") is not None:
-            qa["lidarHeight"] = ry(L["height"])
         if L.get("builtAfterLidar"):
             qa["builtAfterLidar"] = True
-        if L.get("use"):
-            height, hsrc = L["height"], "lidar"
+        rec["gone"] = bool(L.get("goneInLidar"))
+        rec["stepped"] = bool(L.get("stepped"))
+        rec["deck"] = bool(L.get("deck"))
+        rec["yard"] = L.get("yardArea")
+        wall = L.get("wallTopElev")
+        # the number that corresponds to OSM's height tag: the top of the roof without masts and antennas
+        roof_top = L.get("p90Elev", wall if wall is not None else L.get("unclassifiedTopElev"))
+        if roof_top is not None and rel(roof_top) > 0:
+            qa["lidarHeight"] = ry(rel(roof_top))
+            rec["roofTop"] = rel(roof_top)
+            rec["roofTopElev"] = roof_top
+        rec["groundElev"] = L.get("groundElev")
+        if wall is not None:
+            rec["wall"] = rel(wall)
+        if L.get("topElev") is not None:
+            rec["top"] = rel(L["topElev"])
+        if L.get("p50Elev") is not None:
+            rec["roofMedian"] = rel(L["p50Elev"])
+        rec["wallShare"] = L.get("wallShare")
+        r = L.get("roof") or {}
+        if r.get("ridgeElev") is not None:
+            rec["ridge"] = rel(r["ridgeElev"])
+        if not L.get("use"):
+            rec["why"] = "lidar not used: %s" % (L.get("reason") or "no roof found")
+        elif wall is None or rel(wall) < MIN_LIDAR_HEIGHT:
+            rec["why"] = "lidar not used: its wall top is under %.1f m" % MIN_LIDAR_HEIGHT
+        else:
+            used = True
+            height, hsrc = rel(wall), "lidar"
             sources.append(LIDAR_SOURCE)
-            r = L.get("roof") or {}
-            if r.get("shape"):
-                roof = {"shape": r["shape"]}
-                if r.get("ridgeHeight") is not None:
-                    roof["ridgeHeight"] = ry(r["ridgeHeight"])
-                if r.get("ridgeAzimuthDeg") is not None:
-                    roof["ridgeAzimuthDeg"] = coords.r(r["ridgeAzimuthDeg"], 1)
-            lidar_parts = L.get("parts") or []
+            roof = {"shape": r.get("shape") or "flat"}
+            if rec["ridge"] is not None and rec["ridge"] > height + 0.05:
+                roof["ridgeHeight"] = ry(rec["ridge"])
+            if r.get("ridgeAzimuthDeg") is not None:
+                roof["ridgeAzimuthDeg"] = azimuth_out(r["ridgeAzimuthDeg"])
+            if L.get("basis") == "unclassified":
+                rec["why"] = "lidar, unclassified returns (canopy-like structure)"
+            elif "ridgeHeight" in roof:
+                rec["why"] = "lidar: eave of the %s roof" % roof["shape"]
+            else:
+                rec["why"] = "lidar: most common level of the %s roof" % roof["shape"]
+    rec["lidarUsed"] = used
 
-    # ---- pitched roof without a measured ridge: assume a pitch along the long axis ----
-    if roof["shape"] in ("gabled", "hipped") and "ridgeHeight" not in roof:
+    # ---- pitched roof without a measured ridge: assume a pitch across the short side ----
+    if not used and roof["shape"] in ("gabled", "hipped"):
         pts = [q for p in polys for q in p["outer"]]
         long_side, short_side, az = geom.min_area_rect(pts)
         rise = min(math.tan(math.radians(rules.DEFAULT_PITCH_DEG)) * short_side / 2.0, 3.0)
-        roof["ridgeHeight"] = ry(height + rise)
-        roof["ridgeAzimuthDeg"] = coords.r(az, 1)
+        if hsrc == "osm:height":
+            # OSM's height tag is the top of the roof (reports/heights.md), so the walls end one rise lower
+            rise = min(rise, 0.4 * height)
+            roof["ridgeHeight"] = ry(height)
+            height -= rise
+        else:
+            roof["ridgeHeight"] = ry(height + rise)
+        roof["ridgeAzimuthDeg"] = azimuth_out(az)
 
     style = rules.pick_style(bid, tags, kind, area, height, in_campus, tier)
     material = rules.pick_material(bid, tags, style, roof["shape"])
@@ -339,15 +526,9 @@ def make_entry(b, campus_poly, parts, terrain, lidar):
         "collision": {"type": "none"} if kind == "roof" else {"type": "footprint"},
         "sources": sources,
     }
-    out_parts = []
-    for p in parts:
-        rec = part_record(p, kind, height)
-        if rec:
-            out_parts.append(rec)
-    if out_parts:
+    out_parts, from_osm, _ = part_records(parts, kind, height, L if used else None, rel)
+    if from_osm:
         sources.append("osm:building:part")
-    for p in lidar_parts:
-        out_parts.append(p)
     if out_parts:
         entry["parts"] = out_parts
     if qa:
@@ -355,22 +536,183 @@ def make_entry(b, campus_poly, parts, terrain, lidar):
     return entry
 
 
+def numeric_id(bid):
+    return (bid[0] != "w", int(bid[1:]))
+
+
+def find_nested(buildings):
+    """Buildings that OSM draws on top of each other.
+
+    -> (duplicates {id: [ids of the buildings that together repeat it]},
+        inside {id: id of the larger building it lies in})
+    """
+    items = [(b["id"], geom.polygons_bbox(b["polygons"]), geom.polygons_area(b["polygons"]), b["polygons"]) for b in buildings]
+    area = {i[0]: i[2] for i in items}
+    inside = {}
+    for ia, bba, aa, pa in items:
+        best = None
+        for ib, bbb, ab, pb in items:
+            if ia == ib or not geom.bbox_overlap(bba, bbb):
+                continue
+            if ab < aa or (ab == aa and numeric_id(ib) > numeric_id(ia)):
+                continue
+            if geom.overlap_fraction(pa, pb, target=64) >= NESTED_SHARE:
+                key = (ab, numeric_id(ib))
+                if best is None or key < best[0]:
+                    best = (key, ib)
+        if best is not None:
+            inside[ia] = best[1]
+    children = {}
+    for kid, parent in inside.items():
+        children.setdefault(parent, []).append(kid)
+    duplicates = {}
+    for parent in sorted(children, key=numeric_id):
+        kids = sorted(children[parent], key=numeric_id)
+        if sum(area[k] for k in kids) >= DUPLICATE_SHARE * area[parent]:
+            duplicates[parent] = kids
+            for k in kids:
+                del inside[k]
+    return duplicates, inside
+
+
+def mark_nested(entries, duplicates, inside):
+    """Tell the game about doubled footprints without a contract change: a marker in `sources`."""
+    by_id = {e["id"]: e for e in entries}
+    for bid, kids in duplicates.items():
+        e = by_id[bid]
+        e["sources"].append("duplicate-of:" + "+".join(kids))
+        e["collision"] = {"type": "none"}        # the buildings it repeats already collide
+    for bid, parent in inside.items():
+        by_id[bid]["sources"].append("inside:" + parent)
+
+
+def merge_specs(entries, specs_dir):
+    """data/building-specs/<id>.json (FacadeSpec in shared/types.ts) -> entry["facade"].
+
+    A file that does not match the type is skipped and reported. Keys the type does not have
+    are dropped and reported; the rest of that file is used.
+    -> {"folder": bool, "merged": [id], "skipped": [(file, reason)], "dropped": [(file, [keys])]}
+    """
+    rep = {"folder": specs_dir.is_dir(), "merged": [], "skipped": [], "dropped": []}
+    if not rep["folder"]:
+        return rep
+    by_id = {e["id"]: e for e in entries}
+    for path in sorted(specs_dir.glob("*.json"), key=lambda q: q.name):
+        bid = path.stem
+        try:
+            spec = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            rep["skipped"].append((path.name, "not readable as JSON: %s" % exc))
+            continue
+        if bid not in by_id:
+            rep["skipped"].append((path.name, "no building has the id %r" % bid))
+            continue
+        errs, extra = specs.facade_problems(spec)
+        if errs:
+            rep["skipped"].append((path.name, "; ".join(errs)))
+            continue
+        if extra:
+            rep["dropped"].append((path.name, extra))
+        by_id[bid]["facade"] = specs.strip_unknown(spec)
+        by_id[bid]["sources"].append("building-spec")
+        rep["merged"].append(bid)
+    return rep
+
+
+def load_props(path, messages):
+    """data/overrides/props.json (HeroProp[], lead-owned, may be missing) -> list sorted by id.
+
+    A copy: nothing is filled in. Entries without a usable id, name, path, x or z are left out
+    and reported; so is the second of two entries with the same id.
+    """
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        messages.append("data/overrides/props.json is not readable as JSON (%s): props.json written empty" % exc)
+        return []
+    if not isinstance(data, list):
+        messages.append("data/overrides/props.json must be a list of props: props.json written empty")
+        return []
+    out = []
+    seen = set()
+    for i, prop in enumerate(data):
+        label = "props.json[%d]%s" % (i, " (%s)" % prop["id"] if isinstance(prop, dict) and isinstance(prop.get("id"), str) else "")
+        errs, extra = specs.prop_problems(prop)
+        if errs:
+            messages.append("%s left out: %s" % (label, "; ".join(errs)))
+            continue
+        if prop["id"] in seen:
+            messages.append("%s left out: an earlier prop has the same id" % label)
+            continue
+        if extra:
+            messages.append("%s has keys that HeroProp in shared/types.ts does not: %s (copied as they are)" % (label, extra))
+        seen.add(prop["id"])
+        out.append(prop)
+    out.sort(key=lambda q: q["id"])
+    return out
+
+
 def deep_merge(base, patch):
+    """Dicts merge deeply, lists and plain values replace, null removes the field."""
     for k, v in patch.items():
-        if isinstance(v, dict) and isinstance(base.get(k), dict):
+        if v is None:
+            base.pop(k, None)
+        elif isinstance(v, dict) and isinstance(base.get(k), dict):
             deep_merge(base[k], v)
         else:
             base[k] = v
     return base
 
 
+def follow_height(e, patch, old_height, old_ridge):
+    """An override changed `height`: make the roof and the parts agree with it, so the change shows.
+
+    Where ground parts cover the footprint the game draws the parts and never the box at `height`,
+    so an override of `height` alone would change nothing on screen.
+    -> text for the report, or None when nothing had to follow.
+    """
+    h = e.get("height")
+    if isinstance(h, bool) or not isinstance(h, (int, float)) or h <= 0:
+        return None                     # the validator reports it
+    delta = h - old_height
+    if abs(delta) < 0.005:
+        return None
+    notes = []
+    roof = e.get("roof") if isinstance(e.get("roof"), dict) else {}
+    roof_patch = patch.get("roof") if isinstance(patch.get("roof"), dict) else {}
+    if old_ridge is not None and "ridgeHeight" in roof and "ridgeHeight" not in roof_patch:
+        roof["ridgeHeight"] = ry(old_ridge + delta)          # a pitched roof keeps its rise
+        notes.append("ridge moved with it to %s m" % num(roof["ridgeHeight"], 2))
+    parts = e.get("parts")
+    if parts and "parts" not in patch:
+        if any(q["minHeight"] < 0.5 or q["minHeight"] + delta < 0.5 for q in parts):
+            del e["parts"]
+            notes.append("its %d parts were dropped: they are roof levels measured for a height of %s m and would hide the "
+                         "new one (put `parts` in the override to keep or replace them)" % (len(parts), num(old_height, 2)))
+        else:
+            for q in parts:
+                q["minHeight"] = ry(q["minHeight"] + delta)
+                q["height"] = ry(q["height"] + delta)
+            notes.append("its %d roof boxes moved %+.2f m with the roof" % (len(parts), delta))
+    return "; ".join(notes) or None
+
+
 def apply_overrides(entries, messages):
-    """data/overrides/buildings.json: {id: {field: value}}. Dicts merge deeply, lists replace."""
+    """data/overrides/buildings.json: {id: {field: value}}. Dicts merge deeply, lists replace, null removes.
+
+    Two keys are instructions rather than fields:
+    - "skip": true takes the entry out of the manifest (a model elsewhere already contains it).
+    - "height" without "parts": the roof and the parts follow, see follow_height().
+
+    -> {"changed": [ids], "skipped": [ids], "notes": [text for the report]}
+    """
+    out = {"changed": [], "skipped": [], "notes": []}
     if not OVERRIDES.exists():
-        return 0
-    data = json.loads(OVERRIDES.read_text(encoding="utf-8"))
+        return out
+    data = json.loads(OVERRIDES.read_text(encoding="utf-8-sig"))
     by_id = {e["id"]: e for e in entries}
-    n = 0
     for bid in sorted(data):
         patch = data[bid]
         if bid.startswith("_") or not isinstance(patch, dict):
@@ -379,15 +721,50 @@ def apply_overrides(entries, messages):
         if e is None:
             messages.append("override for unknown building id %s ignored" % bid)
             continue
+        if patch.get("skip") is True:
+            out["skipped"].append(bid)
+            continue
+        patch = {k: v for k, v in patch.items() if k != "skip"}
+        if not patch:
+            continue
+        old_height = e["height"]
+        old_ridge = e["roof"].get("ridgeHeight")
         deep_merge(e, json.loads(json.dumps(patch)))
         if "height" in patch and "heightSource" not in patch:
             e["heightSource"] = "override"
+        if "height" in patch:
+            note = follow_height(e, patch, old_height, old_ridge)
+            if note:
+                out["notes"].append("%s: `height` %s to %s m, %s" % (bid, num(old_height, 2), num(e["height"], 2), note))
         if "override" not in e["sources"]:
             e["sources"].append("override")
         if "baseY" in patch and "anchor" not in patch:
             e["anchor"][1] = e["baseY"]
-        n += 1
-    return n
+        out["changed"].append(bid)
+    return out
+
+
+def drop_skipped(entries, info, duplicates, inside, skipped, messages):
+    """Take the entries an override marks "skip" out of everything that is written.
+
+    -> (entries, duplicates, inside) without them. Markers on the entries that stay never point at
+    an entry that is gone.
+    """
+    gone = set(skipped)
+    if not gone:
+        return entries, duplicates, inside
+    entries = [e for e in entries if e["id"] not in gone]
+    for bid in gone:
+        info.pop(bid, None)
+    for e in entries:
+        e["sources"] = [s for s in e["sources"] if not (s.startswith("inside:") and s[len("inside:"):] in gone)]
+    for bid, kids in duplicates.items():
+        if bid not in gone and any(k in gone for k in kids):
+            messages.append("%s is marked duplicate-of %s, but %s is skipped by an override: check that it is still drawn somewhere"
+                            % (bid, "+".join(kids), ", ".join(k for k in kids if k in gone)))
+    duplicates = {k: v for k, v in duplicates.items() if k not in gone}
+    inside = {k: v for k, v in inside.items() if k not in gone and v not in gone}
+    return entries, duplicates, inside
 
 
 # ----------------------------------------------------------------------------
@@ -473,15 +850,17 @@ def build_points(points, terrain, statue):
         if t.get("name"):
             f["name"] = t["name"]
         out.append(f)
-    out.append(statue)
+    if statue is not None:
+        out.append(statue)
     return out
 
 
 def victory_salute(terrain, derived_dir):
     """The Olympic Black Power Statue is not in the OSM extract, so it is added here.
 
-    Position: the published coordinates, replaced by the lidar-confirmed spot when
-    data/derived/statue.json exists (written by the lidar stage).
+    Position: the published coordinates, replaced by the spot the lidar stage found
+    (data/derived/statue.json) when it found one. The point is left out of points.json
+    once data/overrides/props.json has a prop with the id "victory_salute".
     """
     lat, lon = VICTORY_SALUTE_LATLON
     x, z = coords.to_local(lat, lon)
@@ -492,6 +871,8 @@ def victory_salute(terrain, derived_dir):
         "alt_name": "Olympic Black Power Statue",
         "subject": "Tommie Smith and John Carlos, 1968 Olympics",
         "tourism": "artwork",
+        "height": "%.1f" % STATUE_HEIGHT_M,
+        "source:height": "published (22 ft, to the raised fists)",
         "source:position": "published coordinates 37.33556,-121.88250 (approximate)",
     }
     p = derived_dir / "statue.json"
@@ -499,9 +880,11 @@ def victory_salute(terrain, derived_dir):
         s = json.loads(p.read_text(encoding="utf-8"))
         if s.get("found"):
             x, z = s["x"], s["z"]
-            tags["source:position"] = "lidar (USGS CA_SantaClaraCounty_2020_A20), near published 37.33556,-121.88250"
-            tags["height"] = "%.1f" % s["height"]
+            tags["source:position"] = ("lidar (%s): two figures on a plinth, %.1f m from the published point "
+                                       "37.33556,-121.88250" % (LIDAR_NAME, s.get("distanceFromPublished", 0.0)))
             tags["position:confidence"] = s.get("confidence", "medium")
+            if s.get("lidarTop") is not None:
+                tags["lidar:top"] = "%.2f" % s["lidarTop"]
     x, z = rxz(x), rxz(z)
     return {"id": "victory_salute", "kind": "statue", "name": "Victory Salute",
             "x": x, "y": ry(terrain.at(x, z)), "z": z, "tags": tags}
@@ -539,6 +922,321 @@ def build_trees(points, terrain, derived_dir, messages):
 
 
 # ----------------------------------------------------------------------------
+# Reports (data/derived/reports/)
+# ----------------------------------------------------------------------------
+
+def median(values):
+    v = sorted(values)
+    n = len(v)
+    if n == 0:
+        return None
+    return v[n // 2] if n % 2 else 0.5 * (v[n // 2 - 1] + v[n // 2])
+
+
+def num(v, nd=1):
+    """A number for a report table. Rounded to the centimeter first, like the manifest, so that
+    a wall top of 13.7499 does not print as 13.7 next to a kept height of 13.75 -> 13.8."""
+    if v is None:
+        return ""
+    s = "%.*f" % (nd, ry(v) + 1e-9 if nd < ND_Y else v)
+    return s[1:] if s.startswith("-") and float(s) == 0 else s
+
+
+def cell(text):
+    return str(text if text is not None else "").replace("|", "/").replace("\n", " ")
+
+
+def table(head, rows):
+    lines = ["| " + " | ".join(head) + " |", "|" + "|".join("---" for _ in head) + "|"]
+    lines += ["| " + " | ".join(cell(c) for c in row) + " |" for row in rows]
+    return lines
+
+
+#: the buildings the brief asked about by name
+NAMED_CHECK = [
+    ("w25774628", "Tower Hall"), ("w25774723", "Event Center"), ("w25774763", "Duncan Hall"),
+    ("w25774831", "Student Union"), ("w411545037", "Student Wellness Center"), ("r13509190", "North Parking Garage"),
+    ("w1078071070", "Interdisciplinary Science Building"),
+]
+
+
+def heights_report(entries, info, lidar, y0, duplicates, inside, overridden):
+    """reports/heights.md: OSM against lidar, the value kept for every campus building, and why."""
+    by_id = {e["id"]: e for e in entries}
+    L = ["# Building heights: OSM against lidar", "",
+         "Generated by `pipeline/build.py` (`npm run data`). Do not edit; it is rewritten on every run.", ""]
+    if not lidar:
+        L += ["`data/derived/buildings.json` is missing, so no building has a lidar height. "
+              "Run `python pipeline/run.py --lidar` (see `pipeline/README.md`).", ""]
+    L += ["- Lidar: %s, flown 2020-04-15. y0 = %s m NAVD88." % (LIDAR_NAME, num(y0, 2)),
+          "- All heights are meters above the building's `baseY`: the median ground height along its outline.",
+          "- `height` in the manifest is the top of the walls: the eave of a pitched roof, the most common roof level "
+          "of a flat one (parapets, usually 0.3 to 1 m more, are not included). `roof.ridgeHeight` is the ridge.",
+          "- *roof top* below is the 90th percentile of the lidar roof surface (antennas and masts left out). "
+          "It is what OSM's `height` tag corresponds to, and it is stored as `qa.lidarHeight`; `qa.osmHeight` is the tag.",
+          ""]
+
+    # ---- counts ----
+    def count_by(key, sel):
+        c = {}
+        for e in sel:
+            c[e[key]] = c.get(e[key], 0) + 1
+        return c
+    campus = [e for e in entries if e["campus"] or e["tier"] != "backdrop"]
+    L += ["## Where each height comes from", ""]
+    all_c, cam_c = count_by("heightSource", entries), count_by("heightSource", campus)
+    order = ["lidar", "osm:height", "osm:levels", "building:part", "default", "override"]
+    L += table(["heightSource", "all %d buildings" % len(entries), "campus and landmark buildings (%d)" % len(campus)],
+               [[k, all_c.get(k, 0), cam_c.get(k, 0)] for k in order if all_c.get(k) or cam_c.get(k)])
+    tiers = count_by("tier", entries)
+    L += ["", "Tiers: " + ", ".join("%s %d" % (k, tiers.get(k, 0)) for k in ("landmark", "campus", "backdrop")) + ".", ""]
+
+    # ---- which lidar number is OSM's height? ----
+    both = [(bid, r) for bid, r in info.items() if r["osmTag"] is not None and r["lidarUsed"] and r["roofTop"] is not None]
+    if both:
+        L += ["## What OSM's `height` tag measures", "",
+              "%d buildings have both an OSM `height` tag and a lidar measurement. Difference = OSM tag minus lidar." % len(both), ""]
+        rows = []
+        stats = [("wall top (kept as `height`)", "wall"), ("roof top, 90th percentile (`qa.lidarHeight`)", "roofTop"),
+                 ("ridge (pitched roofs only)", "ridge"), ("highest 1% of the roof", "top")]
+        for label, key in stats:
+            d = [r["osmTag"] - r[key] for _, r in both if r[key] is not None]
+            if not d:
+                continue
+            ad = [abs(v) for v in d]
+            rows.append([label, len(d), "%+.2f" % median(d), num(median(ad), 2),
+                         "%d%%" % round(100.0 * sum(1 for v in ad if v <= 0.5) / len(ad)),
+                         "%d%%" % round(100.0 * sum(1 for v in ad if v <= 1.0) / len(ad)),
+                         "%d%%" % round(100.0 * sum(1 for v in ad if v <= 2.0) / len(ad))])
+        L += table(["lidar number", "buildings", "median difference (m)", "median absolute difference (m)", "within 0.5 m", "within 1 m", "within 2 m"], rows)
+        flat = [r["osmTag"] - r["wall"] for bid, r in both if by_id[bid]["roof"]["shape"] == "flat" and r["wall"] is not None]
+        pit = [r["osmTag"] - r["wall"] for bid, r in both if "ridgeHeight" in by_id[bid]["roof"] and r["wall"] is not None]
+        L += ["",
+              "So the OSM tag (a bulk import: nearly all of them carry two decimals) is the top of the roof, not the top of the walls. "
+              "On flat roofs the two agree (median OSM minus lidar wall top %s m over %d buildings); on pitched roofs the tag sits "
+              "%s m above the lidar eave (median over %d buildings). That is why `height` (wall top) is lower than `qa.osmHeight` on houses, "
+              "and why buildings without lidar that have a guessed pitched roof get `height` = tag minus the assumed rise."
+              % ("%+.2f" % median(flat) if flat else "n/a", len(flat), num(median(pit), 2) if pit else "n/a", len(pit)), ""]
+
+    # ---- independent check of the absolute elevations ----
+    ele = [(r["eleTag"], r) for r in info.values() if r["eleTag"] is not None and r["lidarUsed"] and r["roofTopElev"] is not None]
+    if len(ele) >= 20:
+        d_roof = sorted(t - r["roofTopElev"] for t, r in ele)
+        d_gnd = sorted((t - r["osmTag"]) - r["groundElev"] for t, r in ele if r["osmTag"] is not None and r["groundElev"] is not None)
+        n = len(d_roof)
+        L += ["## Independent check of the elevations (vertical datum, feet to meters, y0)", "",
+              "%d imported buildings also carry an `ele` tag: the elevation of the roof top in meters above sea level. "
+              "It was not used anywhere in the pipeline, so it checks the lidar's absolute elevations (NAVD88 from US survey feet):" % n, "",
+              "- OSM `ele` minus lidar roof top (absolute): median %+.2f m, 10th to 90th percentile %+.2f to %+.2f m."
+              % (median(d_roof), d_roof[n // 10], d_roof[(9 * n) // 10])]
+        if d_gnd:
+            m = len(d_gnd)
+            L += ["- OSM `ele` minus `height` (the ground the import assumed) minus lidar ground at the outline: median %+.2f m, "
+                  "10th to 90th percentile %+.2f to %+.2f m (%d buildings)." % (median(d_gnd), d_gnd[m // 10], d_gnd[(9 * m) // 10], m)]
+        L += [""]
+
+    # ---- the named buildings ----
+    L += ["## The buildings named in the brief", ""]
+    rows = []
+    for bid, label in NAMED_CHECK:
+        e = by_id.get(bid)
+        r = info.get(bid)
+        if e is None or r is None:
+            rows.append([bid, label, "", "", "", "", "", "not in the data"])
+            continue
+        rows.append([bid, e["name"] or label, num(r["osmTag"]), num(r["wall"]), num(r["ridge"]), num(r["top"]),
+                     "%s (%s)" % (num(e["height"]), e["heightSource"]), r["why"]])
+    L += table(["id", "name", "OSM tag", "lidar wall top", "lidar ridge", "lidar highest 1%", "kept `height`", "why"], rows)
+    L += [""]
+
+    # ---- every campus building ----
+    L += ["## Campus and landmark buildings (%d)" % len(campus), "",
+          "Sorted by name. *levels x storey* is `building:levels` times the storey height for the kind (`pipeline/rules.py`). "
+          "*diff* is OSM minus lidar on like terms: the tag against the roof top where there is a tag, else levels x storey against the wall top.", ""]
+    rows = []
+    for e in sorted(campus, key=lambda e: ((e["name"] or "~").lower(), numeric_id(e["id"]))):
+        r = info[e["id"]]
+        if r["osmTag"] is not None and r["roofTop"] is not None:
+            diff = "%+.1f" % (r["osmTag"] - r["roofTop"])
+        elif r["levelsHeight"] is not None and r["wall"] is not None:
+            diff = "%+.1f" % (r["levelsHeight"] - r["wall"])
+        else:
+            diff = ""
+        rows.append([e["id"], e["name"] or "(no name, %s)" % e["kind"], e["tier"], num(r["osmTag"]),
+                     "" if r["levels"] is None else "%g" % r["levels"], num(r["levelsHeight"]), num(r["wall"]), num(r["roofTop"]),
+                     num(r["ridge"]), diff, num(e["height"]), e["heightSource"], r["why"]])
+    L += table(["id", "name", "tier", "OSM tag", "levels", "levels x storey", "lidar wall top", "lidar roof top", "lidar ridge",
+                "diff", "kept `height`", "source", "why"], rows)
+    L += [""]
+
+    # ---- one number against several roof levels ----
+    lv = []
+    for e in campus:
+        r = info[e["id"]]
+        if e["heightSource"] != "lidar" or r["roofMedian"] is None or "ridgeHeight" in e["roof"]:
+            continue
+        tops = sorted(p["height"] for p in e.get("parts", []) if p["minHeight"] < 0.5)
+        boxes = sum(1 for p in e.get("parts", []) if p["minHeight"] >= 0.5)
+        lv.append((abs(r["roofMedian"] - e["height"]), e, r, tops, boxes))
+    if lv:
+        shown = sorted((t for t in lv if t[0] > 1.0), key=lambda t: (-t[0], numeric_id(t[1]["id"])))
+        L += ["## `height` against the roof levels", "",
+              "`height` is one number, and a roof often has several levels. For a flat or complex roof `height` is the "
+              "**most common level**: the highest bar of a histogram of the roof surface in 0.25 m steps. It is not the median "
+              "of the roof. On a building with two or three decks the median and the mean land between the decks, at a height "
+              "where there may be no roof at all, so a wall drawn that high fits none of them. The most common level is a real "
+              "deck and the wall under it is right.", "",
+              "The other levels are in `parts`. Parts with `minHeight` 0 divide the footprint into its roof levels, each with "
+              "its own `height`; a sloping roof inside such a building is cut into steps of 2.5 m. Parts with a higher "
+              "`minHeight` are boxes standing on a roof. Wherever ground parts exist they cover the footprint, so draw the "
+              "parts, not one box at `height`.", "",
+              "Campus and landmark buildings with a flat or complex roof whose median roof height is more than 1 m away from "
+              "`height`: %d of %d (in the others one level holds most of the roof). *at that level* is the share of the roof "
+              "within 0.75 m of `height`; *roof top* is the 90th percentile (`qa.lidarHeight`)." % (len(shown), len(lv)), ""]
+        rows = []
+        for _, e, r, tops, boxes in shown:
+            rows.append([e["id"], e["name"] or "(no name, %s)" % e["kind"], num(e["height"]),
+                         "" if r["wallShare"] is None else "%d%%" % round(100.0 * r["wallShare"]), num(r["roofMedian"]), num(r["roofTop"]),
+                         len(tops) if tops else "none: one level", "%s to %s" % (num(tops[0]), num(tops[-1])) if tops else "", boxes or ""])
+        L += table(["id", "name", "`height`", "roof at that level", "roof median", "roof top", "ground parts", "their tops", "roof boxes"], rows)
+        L += ["", "A consumer that can draw only one box for a building in this table gets the smaller error from the median. "
+              "Rows with no ground parts are too small to be cut into levels (under 300 m2 on campus) or have a lower wing "
+              "that is too small to count as a level.", ""]
+
+    # ---- ground along the outline ----
+    dips = sorted(r["dip"] for r in info.values())
+    deep = [(bid, r) for bid, r in info.items() if r["dip"] > 1.5]
+    if dips and dips[-1] > 0:
+        n = len(dips)
+        L += ["## Ground along the outline", "",
+              "`baseY` is the median ground height along the outline. How far the ground drops below it somewhere along the walls: "
+              "median %.2f m, 90%% of the buildings under %.2f m, largest %.2f m. The buildings below have ground more than 1.5 m "
+              "under `baseY` (sunken courts, ramps, light wells), so their walls must continue well below `baseY`. The app's "
+              "placeholder boxes already follow the terrain down; the facade kit and hand-made models have to be told."
+              % (median(dips), dips[(9 * n) // 10], dips[-1]), ""]
+        if deep:
+            L += table(["id", "name", "tier", "`baseY`", "lowest ground under `baseY` (m)", "highest ground over `baseY` (m)"],
+                       [[bid, by_id[bid]["name"] or "(%s)" % by_id[bid]["kind"], by_id[bid]["tier"], num(by_id[bid]["baseY"], 2), num(r["dip"], 2), num(r["rise"], 2)]
+                        for bid, r in sorted(deep, key=lambda t: (-t[1]["dip"], numeric_id(t[0])))])
+            L += [""]
+
+    # ---- storey heights ----
+    per_kind = {}
+    for bid, r in info.items():
+        if r["levels"] and r["lidarUsed"] and r["wall"] is not None:
+            per_kind.setdefault(by_id[bid]["kind"], []).append(r["wall"] / r["levels"])
+    if per_kind:
+        L += ["## Storey heights: lidar wall top divided by `building:levels`", ""]
+        L += table(["kind", "buildings", "median m per level (lidar)", "assumed in `rules.py`"],
+                   [[k, len(v), num(median(v), 2), num(rules.storey_height(k), 1)] for k, v in sorted(per_kind.items(), key=lambda kv: (-len(kv[1]), kv[0]))])
+        L += [""]
+
+    # ---- worst disagreements ----
+    worst = sorted(both, key=lambda t: (-abs(t[1]["osmTag"] - t[1]["roofTop"]), numeric_id(t[0])))[:25]
+    if worst:
+        L += ["## Worst disagreements between the OSM tag and the lidar roof top", "",
+              "All %d buildings with both numbers, largest first. The lidar value is kept in every row: it is a direct "
+              "measurement of the roof on 2020-04-15, checked against the footprints (see `reports/lidar.md`), while the tag "
+              "comes from an older import. A large positive difference usually means the building was replaced by a lower one or the "
+              "tag belongs to a neighbour; a large negative one that floors were added or the tag was a guess." % len(both), ""]
+        rows = []
+        for bid, r in worst:
+            e = by_id[bid]
+            rows.append([bid, e["name"] or "(%s)" % e["kind"], e["tier"], num(r["osmTag"]), num(r["roofTop"]), "%+.1f" % (r["osmTag"] - r["roofTop"]),
+                         num(r["wall"]), "%s (%s)" % (num(e["height"]), e["heightSource"]), e["roof"]["shape"],
+                         "%d" % e.get("qa", {}).get("lidarPoints", 0)])
+        L += table(["id", "name", "tier", "OSM tag", "lidar roof top", "difference", "lidar wall top", "kept `height`", "roof", "lidar points"], rows)
+        L += [""]
+
+    # ---- lidar not used ----
+    unused = [(bid, r) for bid, r in info.items() if not r["lidarUsed"]]
+    L += ["## Buildings without a lidar height (%d)" % len(unused), ""]
+    if unused:
+        rows = []
+        for bid, r in sorted(unused, key=lambda t: numeric_id(t[0])):
+            e = by_id[bid]
+            rows.append([bid, e["name"] or "(%s)" % e["kind"], e["tier"], "yes" if e.get("qa", {}).get("builtAfterLidar") else "",
+                         num(r["roofTop"]), "%s (%s)" % (num(e["height"]), e["heightSource"]), r["why"]])
+        L += table(["id", "name", "tier", "`qa.builtAfterLidar`", "lidar roof top, if any", "kept `height`", "why"], rows)
+        L += ["", "Fallback order: OSM `height` tag, `building:levels` x storey height, tallest `building:part`, default for the kind.", ""]
+    gone = [(bid, r) for bid, r in info.items() if r["gone"]]
+    if gone:
+        L += ["### Probably not there any more (%d)" % len(gone), "",
+              "Open ground on the day of the flight under a footprint that OSM has had since before it. They are kept "
+              "(every OSM building has an entry) with a fallback height, and are not flagged `qa.builtAfterLidar`. "
+              "Worth a look by the lead: " + ", ".join("%s (%.0f m2)" % (bid, r["area"]) for bid, r in sorted(gone, key=lambda t: numeric_id(t[0]))) + ".", ""]
+    stepped = [(bid, r) for bid, r in info.items() if r["stepped"]]
+    if stepped:
+        L += ["### Two roof levels read as one roof (%d)" % len(stepped), "",
+              "These first looked pitched, but the high part is a second level (a tower over wings, or a taller neighbour "
+              "hanging over the outline), so they are stored as `complex` without a ridge and `height` is the most common level. "
+              "`qa.lidarHeight` (the 90th percentile) can be the upper level: "
+              + ", ".join("%s%s" % (bid, " " + by_id[bid]["name"] if by_id[bid]["name"] else "") for bid, r in sorted(stepped, key=lambda t: numeric_id(t[0]))) + ".", ""]
+
+    decks = [(bid, r) for bid, r in info.items() if r["deck"] and r["lidarUsed"]]
+    if decks:
+        L += ["### A flat deck with a sloping roof on part of it (%d)" % len(decks), "",
+              "The roof-shape test called these pitched, but far more of the roof lies at the eave level than one slope "
+              "would leave there. On campus they are stored as `complex` with roof levels in `parts`: the deck at its "
+              "height, the sloping part as steps of 2.5 m. A true slope there needs a hand model or a part that can say "
+              "which way it falls: "
+              + ", ".join("%s%s" % (bid, " " + by_id[bid]["name"] if by_id[bid]["name"] else "") for bid, r in sorted(decks, key=lambda t: numeric_id(t[0]))) + ".", ""]
+    yards = [(bid, r) for bid, r in info.items() if r["yard"] and r["lidarUsed"] and by_id[bid].get("parts")]
+    if yards:
+        L += ["### Open yards inside a footprint (%d)" % len(yards), "",
+              "At least 100 m2 of the outline has no roof over it and shows open ground between whatever stands there "
+              "(a service yard, a court). It is stored as a ground part as high as what stands in it, at least 2.4 m, so the "
+              "yard reads as a low walled block beside the building and not as part of the main volume: "
+              + ", ".join("%s%s (%.0f m2)" % (bid, " " + by_id[bid]["name"] if by_id[bid]["name"] else "", r["yard"])
+                          for bid, r in sorted(yards, key=lambda t: numeric_id(t[0]))) + ".", ""]
+
+    # ---- overlapping footprints ----
+    if duplicates or inside:
+        L += ["## Footprints drawn twice in OSM", "",
+              "The contract has no field for this, so the entries carry a marker in `sources`.", ""]
+        rows = []
+        for bid in sorted(duplicates, key=numeric_id):
+            rows.append([bid, by_id[bid]["name"] or "", "duplicate-of:" + "+".join(duplicates[bid]),
+                         "repeats those buildings; `collision` set to none; do not draw it as well as them"])
+        for bid in sorted(inside, key=numeric_id):
+            rows.append([bid, by_id[bid]["name"] or "", "inside:" + inside[bid], "lies inside that larger building"])
+        L += table(["id", "name", "marker in `sources`", "meaning"], rows)
+        L += [""]
+    if overridden["changed"] or overridden["skipped"]:
+        L += ["## Overrides", ""]
+        if overridden["changed"]:
+            L += ["`data/overrides/buildings.json` changed: " + ", ".join(sorted(overridden["changed"], key=numeric_id)) + ".", ""]
+        if overridden["skipped"]:
+            L += ["Taken out of the manifest by `\"skip\": true` (a model elsewhere contains them): "
+                  + ", ".join(sorted(overridden["skipped"], key=numeric_id)) + ". They are in none of the tables above.", ""]
+        if overridden["notes"]:
+            L += ["An override of `height` is followed by the rest of the entry, so the change shows: roof boxes move with the "
+                  "roof, a pitched roof keeps its rise, and roof levels (parts standing on the ground) are dropped unless the "
+                  "override gives `parts` too.", ""]
+            L += ["- " + n for n in overridden["notes"]]
+            L += [""]
+    return "\n".join(L).rstrip("\n") + "\n"
+
+
+def specs_report(rep):
+    L = ["# Building specs merged into the manifest", "",
+         "Generated by `pipeline/build.py` (`npm run data`). Source: `data/building-specs/<id>.json`, type `FacadeSpec` in `shared/types.ts`.", ""]
+    if not rep["folder"]:
+        L += ["`data/building-specs/` does not exist yet: nothing to merge.", ""]
+        return "\n".join(L)
+    L += ["- merged as `facade`: %d" % len(rep["merged"]),
+          "- skipped (do not match the type): %d" % len(rep["skipped"]),
+          "- used after dropping keys the type does not have: %d" % len(rep["dropped"]), ""]
+    if rep["skipped"]:
+        L += ["## Skipped", ""] + table(["file", "problem"], [[f, why] for f, why in rep["skipped"]]) + [""]
+    if rep["dropped"]:
+        L += ["## Keys dropped", ""] + table(["file", "keys"], [[f, ", ".join(keys)] for f, keys in rep["dropped"]]) + [""]
+    if rep["merged"]:
+        L += ["## Merged", "", ", ".join(rep["merged"]), ""]
+    return "\n".join(L).rstrip("\n") + "\n"
+
+
+# ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
 
@@ -549,7 +1247,12 @@ def load_lidar_buildings(derived_dir):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False):
+def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
+    """Write the game files into out_dir and the two reports into reports_dir (default: derived_dir/reports).
+
+    The spec, props and override inputs are the module-level SPECS_DIR, PROPS_SRC and OVERRIDES
+    (selftest.py points them at fixtures).
+    """
     messages = []
     buildings, problems = osm.load_buildings()
     messages.extend(problems)
@@ -559,13 +1262,38 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False):
     y0 = coords.Y0
 
     box = world_box(buildings)
-    terrain = Terrain.from_derived(derived_dir, y0) or Terrain.flat(box)
+    terrain = Terrain.from_ground(derived_dir, y0)
+    if terrain is None:
+        terrain = Terrain.flat(box)
+        messages.append("no data/derived/ground.npy: flat terrain (run python pipeline/run.py --lidar)")
+    elif tuple(float(v) for v in box) != terrain.box():
+        messages.append("the lidar ground raster covers %s but the data now needs %s: re-run python pipeline/run.py --lidar"
+                        % (terrain.box(), box))
     lidar = load_lidar_buildings(derived_dir)
+    if lidar:
+        missing = [b["id"] for b in buildings if b["id"] not in lidar]
+        if missing:
+            messages.append("%d buildings have no record in data/derived/buildings.json (re-run --lidar): %s" % (len(missing), missing[:8]))
+        meta_p = derived_dir / "lidar_meta.json"
+        if meta_p.exists():
+            measured = json.loads(meta_p.read_text(encoding="utf-8")).get("y0", {}).get("navd88Meters")
+            if measured is not None and abs(measured - y0) > 0.005:
+                messages.append("shared/frame.json has y0 = %s but the lidar stage measured %s beside Tower Hall" % (y0, measured))
     campus_poly = find_campus(areas)
     parts, unattached = attach_parts(buildings, areas)
 
-    entries = [make_entry(b, campus_poly, parts.get(b["id"], []), terrain, lidar) for b in buildings]
-    n_over = apply_overrides(entries, messages)
+    info = {}
+    entries = [make_entry(b, campus_poly, parts.get(b["id"], []), terrain, lidar, y0, info) for b in buildings]
+    duplicates, inside = find_nested(buildings)
+    mark_nested(entries, duplicates, inside)
+    spec_rep = merge_specs(entries, SPECS_DIR)
+    for f, why in spec_rep["skipped"]:
+        messages.append("data/building-specs/%s skipped: %s" % (f, why))
+    for f, keys in spec_rep["dropped"]:
+        messages.append("data/building-specs/%s: keys not in FacadeSpec dropped: %s" % (f, ", ".join(keys)))
+    overridden = apply_overrides(entries, messages)
+    entries, duplicates, inside = drop_skipped(entries, info, duplicates, inside, overridden["skipped"], messages)
+    props = load_props(PROPS_SRC, messages)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     write_text(out_dir / "manifest.json",
@@ -577,30 +1305,49 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False):
     area_feats, skipped = build_areas(areas, ways, {b["id"] for b in buildings}, messages)
     write_array(out_dir / "areas.json", area_feats)
     statue = victory_salute(terrain, derived_dir)
-    point_feats = build_points(points, terrain, statue)
+    statue_is_prop = any(q["id"] == statue["id"] for q in props)
+    point_feats = build_points(points, terrain, None if statue_is_prop else statue)
     write_array(out_dir / "points.json", point_feats)
     trees, n_osm_trees, n_osm_kept = build_trees(points, terrain, derived_dir, messages)
     write_array(out_dir / "trees.json", trees)
+    write_array(out_dir / "props.json", props)
+
+    reports = reports_dir if reports_dir is not None else derived_dir / "reports"
+    write_text(reports / "heights.md", heights_report(entries, info, lidar, y0, duplicates, inside, overridden))
+    write_text(reports / "building-specs.md", specs_report(spec_rep))
 
     stats = {
         "buildings": len(entries),
         "byTier": count(e["tier"] for e in entries),
         "byHeightSource": count(e["heightSource"] for e in entries),
+        "byHeightSourceCampus": count(e["heightSource"] for e in entries if e["campus"] or e["tier"] != "backdrop"),
         "byRoof": count(e["roof"]["shape"] for e in entries),
         "byStyle": count(e["material"]["style"] for e in entries),
         "campusFlag": sum(1 for e in entries if e["campus"]),
         "withParts": sum(1 for e in entries if e.get("parts")),
+        "parts": sum(len(e.get("parts") or []) for e in entries),
+        "builtAfterLidar": [e["id"] for e in entries if e.get("qa", {}).get("builtAfterLidar")],
         "osmPartsAttached": sum(len(v) for v in parts.values()),
         "osmPartsUnattached": [u[0] for u in unattached],
-        "overridesApplied": n_over,
+        "duplicates": {k: duplicates[k] for k in sorted(duplicates, key=numeric_id)},
+        "inside": {k: inside[k] for k in sorted(inside, key=numeric_id)},
+        "specs": {"merged": len(spec_rep["merged"]), "skipped": len(spec_rep["skipped"]), "dropped": len(spec_rep["dropped"]),
+                  "folder": spec_rep["folder"]},
+        "overridesApplied": len(overridden["changed"]),
+        "overridesSkipped": list(overridden["skipped"]),
+        "overrideNotes": list(overridden["notes"]),
+        "osmBuildings": len(buildings),
+        "props": [q["id"] for q in props],
         "paths": len(paths), "areas": len(area_feats), "areasSkipped": skipped,
         "areasByKind": count(f["kind"] for f in area_feats),
         "points": len(point_feats), "pointsByKind": count(f["kind"] for f in point_feats),
         "trees": len(trees), "treesBySource": count(t["source"] for t in trees),
         "treesBySpecies": count(t.get("species", "(none)") for t in trees),
+        "treesInCampus": sum(1 for t in trees if geom.point_in_polygon(t["x"], t["z"], campus_poly)),
         "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept,
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
-        "statue": {"x": statue["x"], "y": statue["y"], "z": statue["z"], "source": statue["tags"]["source:position"]},
+        "statue": {"x": statue["x"], "y": statue["y"], "z": statue["z"], "source": statue["tags"]["source:position"],
+                   "in": "props.json" if statue_is_prop else "points.json"},
         "messages": messages,
     }
     if not quiet:
@@ -616,23 +1363,39 @@ def count(it):
 
 
 def print_stats(s):
-    print("buildings: %d   (campus flag: %d, with parts: %d)" % (s["buildings"], s["campusFlag"], s["withParts"]))
+    print("buildings: %d   (campus flag: %d, with parts: %d, parts: %d)" % (s["buildings"], s["campusFlag"], s["withParts"], s["parts"]))
     print("  by tier:         %s" % s["byTier"])
     print("  by heightSource: %s" % s["byHeightSource"])
+    print("     campus and landmark buildings only: %s" % s["byHeightSourceCampus"])
     print("  by roof shape:   %s" % s["byRoof"])
     print("  by style:        %s" % s["byStyle"])
+    print("  flagged qa.builtAfterLidar: %d %s" % (len(s["builtAfterLidar"]), s["builtAfterLidar"]))
     print("  OSM building:part attached: %d, unattached: %d %s"
           % (s["osmPartsAttached"], len(s["osmPartsUnattached"]), s["osmPartsUnattached"]))
-    print("  overrides applied: %d" % s["overridesApplied"])
+    print("  drawn twice in OSM: duplicates %s, inside another %s" % (s["duplicates"], s["inside"]))
+    sp = s["specs"]
+    print("  building specs: %s" % ("merged %d, skipped %d, with dropped keys %d" % (sp["merged"], sp["skipped"], sp["dropped"])
+                                    if sp["folder"] else "data/building-specs/ does not exist yet"))
+    print("  overrides applied: %d; entries removed by \"skip\": %d %s (%d OSM buildings, %d entries)"
+          % (s["overridesApplied"], len(s["overridesSkipped"]), s["overridesSkipped"], s["osmBuildings"], s["buildings"]))
+    for m in s["overrideNotes"]:
+        print("    %s" % m)
     print("paths: %d   areas: %d (skipped %s)   points: %d" % (s["paths"], s["areas"], s["areasSkipped"], s["points"]))
-    print("trees: %d %s (OSM trees: %d, kept: %d)" % (s["trees"], s["treesBySource"], s["osmTrees"], s["osmTreesKept"]))
+    print("trees: %d %s, %d inside the campus outline (OSM trees: %d, kept: %d)"
+          % (s["trees"], s["treesBySource"], s["treesInCampus"], s["osmTrees"], s["osmTreesKept"]))
+    print("  by species: %s" % s["treesBySpecies"])
     t = s["terrain"]
-    print("terrain: %s, %d x %d cells of %g m, origin (%g, %g), Y %g..%g, y0 = %g m NAVD88"
+    print("terrain: %s, %d x %d nodes every %g m, origin (%g, %g), Y %g..%g, y0 = %g m NAVD88"
           % (t["source"], t["width"], t["depth"], t["cell"], t["minX"], t["minZ"], t["minY"], t["maxY"], s["y0"]))
+    print("props: %d %s" % (len(s["props"]), s["props"]))
     print("statue: %s" % s["statue"])
     for m in s["messages"]:
         print("  note: %s" % m)
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
     build()

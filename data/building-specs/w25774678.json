@@ -1,0 +1,58 @@
+{
+  "style": "academic",
+  "wallColor": "#e9e5d8",
+  "trimColor": "#c9a184",
+  "roofColor": "#a3a6a0",
+  "storeys": 5,
+  "storeyHeight": 4.0,
+  "windows": {
+    "type": "ribbon",
+    "bay": 7.3,
+    "width": 1.55,
+    "height": 3.2,
+    "sill": 0.3,
+    "frameColor": "#a9aca8",
+    "glassTint": "#46545c"
+  },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "bay": 7.3, "width": 1.55, "height": 3.2, "sill": 0.3, "frameColor": "#a9aca8", "glassTint": "#46545c" },
+      "note": "Main long face. 8 deep salmon-tan columns make 7 bays of about 7.3 m. Each upper storey is glazed from floor to ceiling, 4 to 5 panes per bay: narrow clear panes above, blue-grey opaque panes (#9aaab5) below. A green metal-mesh screen about 1 m high hangs about 1 m in front of the top of every upper storey, bay by bay. Ground floor: plain walls at both ends; from the third to the last bay a low canopy with a white double door, a run of dark shopfront glass and an open lit passage near the right end. The 2024 map marks the accessible entrance at along 0.31."
+    },
+    {
+      "bearingDeg": 329,
+      "blank": true,
+      "note": "End wall: blank off-white concrete with vertical joint lines, and one tall recess with open stair landings stacked behind it. Low on the right-hand panel stand the letters MAC QUARRIE HALL. A dark brown pierced-block screen with a gate closes the corner towards the 239 side."
+    },
+    {
+      "bearingDeg": 59,
+      "note": "Not seen. The plan is symmetrical, so the same glazed bays are likely. The 2024 map marks the accessible entrance at along 0.70."
+    },
+    {
+      "bearingDeg": 149,
+      "note": "Not seen. Probably an end wall like the 329 side."
+    }
+  ],
+  "entrances": [
+    { "bearingDeg": 239, "along": 0.46, "width": 1.9, "kind": "double" }
+  ],
+  "features": [
+    "5-storey slab, 31 by 55 m, flat roof",
+    "deep salmon-tan columns the full height of the long face, off-white parapet above",
+    "green metal-mesh sunshade screens hung in front of every upper storey",
+    "blue-grey opaque glass panels below the windows, white band under the first upper storey",
+    "low canopy of light grey ribbed metal on red-orange steel posts along most of the ground floor",
+    "blank end wall with an open stair recess",
+    "long plant room about 4 m high and 10 m wide down the middle of the roof"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/Category:Buildings_of_San_Jos%C3%A9_State_University (MacQuarrie Hall photos of 2006, 2011 and 2012: 239 and 329 sides)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU_Facility_Development_Plan_2017.pdf (page 15: 239 side)",
+    "https://www.mccarthy.com/projects/sjsu-interdisciplinary-science-building (drone photo, about 2023: 239 side with the canopy, roof plant)",
+    "https://www.sjsu.edu/campusmasterplan/docs/SJSU%20CMP%20Draft%20EIR.pdf (built 1965)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (roof 20.2 m, plant room 24.2 m)"
+  ]
+}

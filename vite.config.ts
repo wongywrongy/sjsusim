@@ -1,10 +1,12 @@
 // Vite + Vitest config for the whole repo. App-shell-owned.
 //
-//   npm run dev            game at http://localhost:5173/, lab pages at /labs/<track>/   (strict port: it fails if 5173 is taken)
-//   npx vite --port 5181   a second server for another agent; it gets its own dep cache (node_modules/.vite-5181)
+//   The lead runs the one shared dev server (npx vite --port 5170): game at http://127.0.0.1:5170/, lab pages at
+//   /labs/<track>/. In the swarm, use that one and don't start another.
+//   npm run dev            the same on port 5173, for working alone (strict port: it fails if 5173 is taken)
 //   npm run build          game only, into dist/, then the refs/ leak check
 //   LABS=1 npm run build   also builds every labs/<track>/index.html
-//   PUBLIC_DIR=some/folder npx vite --port 5183   serve another folder as public/ (test worlds; see src/app/README.md)
+//   PUBLIC_DIR=some/folder with any of the above: use another folder as public/ (a test world)
+//   Each port has its own dependency cache (node_modules/.vite-<port>), so two servers never fight over one.
 //
 // Two things the app relies on that this file provides, in dev and in the build:
 //   /asset-index.json   { "data/manifest.json": 123456, ... }  every file under public/ with its size in bytes.
@@ -135,8 +137,8 @@ export default defineConfig(({ command }) => ({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'shared/**/*.test.ts', 'labs/**/*.test.ts', 'tools/**/*.test.{ts,mjs}', 'tests/**/*.test.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/.tmp/**', '**/refs/**', '**/.venv/**', '**/data/**'],
+    include: ['src/**/*.test.ts', 'shared/**/*.test.ts', 'labs/**/*.test.ts', 'tools/**/*.test.{ts,mjs}', 'tests/**/*.test.{ts,mjs}'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.tmp/**', '**/.venv/**'],
     testTimeout: 30_000,
     // Memory on the build machine is tight and many agents run tests at once.
     maxWorkers: 4,

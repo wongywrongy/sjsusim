@@ -1,0 +1,52 @@
+{
+  "style": "contemporary high-rise, metal panel",
+  "wallColor": "#e4e6e5",
+  "trimColor": "#eceeed",
+  "roofColor": "#a3a5a1",
+  "storeys": 18,
+  "storeyHeight": 4.22,
+  "groundFloorHeight": 4.3,
+  "windows": { "type": "ribbon", "width": 1.5, "height": 2.1, "sill": 1.0, "frameColor": "#c9cdcc", "glassTint": "#4a6063" },
+  "sides": [
+    {
+      "bearingDeg": 239,
+      "windows": { "type": "ribbon", "width": 1.5, "height": 2.1, "sill": 1.0, "frameColor": "#c9cdcc", "glassTint": "#4a6063" },
+      "note": "Plaza front. Window bands on every floor between white metal bands. In front of the middle, from about the fourth floor to the top, a big concave screen of fine horizontal metal louvers; an opening in it shows eight to ten curved shades. At the left (campus north) a free-standing white lift tower, 86 m high, with one full-height glass slot. At the foot a curved wall of rough split stone with an open white steel stair and a bridge at first-floor level. No door was seen."
+    },
+    {
+      "bearingDeg": 59,
+      "windows": { "type": "ribbon", "width": 1.5, "height": 2.1, "sill": 1.0, "frameColor": "#c9cdcc", "glassTint": "#33474b" },
+      "note": "6th Street side. Flat white wall with window bands and thin light shelves; five upright blades at the top floors; a stack of small box terraces near the right (north) end beside a glass corner. In front of the left two thirds stands a plain concrete part only 14 m high (17 m deep, 60 m long). At the right corner a white box of three floors juts out over a tall glass lobby."
+    },
+    {
+      "bearingDeg": 149,
+      "windows": { "type": "none" },
+      "blank": true,
+      "note": "End wall of plain concrete, warm beige in the sun (#d2cab4), with wide horizontal joints. One full-height glass slot with thin horizontal louvers left of the middle and one thin upright blade beside it."
+    },
+    {
+      "bearingDeg": 329,
+      "windows": { "type": "none" },
+      "blank": true,
+      "note": "Santa Clara Street end. Concrete like the other end, with one tall narrow dark louver slot. Only the left (campus-east) corner is glass, over the entrance lobby; the door itself was not seen."
+    }
+  ],
+  "features": [
+    "white metal bands and glass bands on the two long sides",
+    "closed concrete end walls, warm beige (#d2cab4), each with one full-height dark slot",
+    "big concave screen of fine horizontal metal louvers in front of the plaza side",
+    "free-standing white lift tower, 86 m high, at the north-west corner",
+    "rough split stone at the foot of the plaza side (#a69c86)",
+    "plain concrete part 14 m high in front of the 6th Street side"
+  ],
+  "confidence": "photo",
+  "sources": [
+    "https://commons.wikimedia.org/wiki/File:USA-San_Jose-City_Hall-Tower-1.jpg (239 side, 2007)",
+    "https://commons.wikimedia.org/wiki/File:USA-San_Jose-City_Hall-Tower-3.jpg (59 side and 329 end, 2009)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_exterior_-_San_Jose,_CA_-_DSC03894.JPG (149 end, 2012)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall_exterior_-_San_Jose,_CA_-_DSC03900.JPG (louver screen, 2012)",
+    "https://commons.wikimedia.org/wiki/File:San_Jose_City_Hall,_From_4th_Street.jpg (239 side, 2007)",
+    "USDA NAIP aerial photo, 2022-05-19 (roof colour)",
+    "lidar CA_SantaClaraCounty_2020_A20 (76 m, lift tower 86 m, low part 14 m)"
+  ]
+}
