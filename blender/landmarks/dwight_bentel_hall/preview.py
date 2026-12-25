@@ -19,6 +19,7 @@ for p in (os.path.abspath(os.path.join(HERE, "..", "..")), HERE):
 
 import model as M  # noqa: E402
 from lib import footprint, lidar, mats, paths, render as R  # noqa: E402
+import views  # noqa: E402
 from views import VIEWS, REVIEW, PATCHES  # noqa: E402
 
 YZERO = 26.33                       # NAVD88 height of world Y = 0
@@ -72,7 +73,7 @@ def render(names, samples=24, size=(960, 540), tag="", mode="cpu", far=False, cl
         w = lambda q: (*fr.grid_to_blender(q[0], q[1]), q[2])  # noqa: E731
         cam = R.camera("cam_" + n, w(eye), w(tgt), lens=lens)
         f = os.path.join(out, "%s_%s%s.png" % (M.NAME, n, tag))
-        R.still(f, cam, mode=mode, size=size, samples=samples, exposure=-3.15, look="AgX - Medium High Contrast", threads=12)
+        R.still(f, cam, mode=mode, size=size, samples=samples, exposure=getattr(views, "EXPOSURE", -3.15), look="AgX - Medium High Contrast", threads=12)
         done.append(f)
     return done
 

@@ -77,7 +77,7 @@ Long tiled auditorium roof with deep eaves (about 2 to 2.5 m beyond the wall [es
 ## Unknown or contradictory
 - **Tower height:** settled by lidar: ridge 27.4 m, eave ledge 20.3 m. (OSM's part says 25.4 m; the Commons category files it under 27 m.) An earlier version of this note guessed an eave of 19 m and a ridge of 25.5 m.
 - **Roofs:** the first version described full gabled tile roofs over the auditorium. Lidar shows a flat roof behind tile slopes; photos from the ground cannot show that. The east block does have a real gable.
-- **Ivy:** summer photos from 2012 and 2017 show the tower's lower two thirds under ivy; 2009 and the newest photos show bare stucco. Modeled bare is the safe choice. Kyle: is there ivy now?
+- **Ivy:** summer photos from 2012 and 2017 show the tower's lower two thirds under ivy; 2009 and the newest photos show bare stucco. Modeled bare is the safe choice. Owner: is there ivy now?
 - **North (NNW) and rear (ENE) faces: no photo at all.** Do not invent detail there; plain stucco, plinth and tile roof until photographed.
 - Storey count inside the tower, and what the tower-top room is: unknown.
 - Wikipedia gives 1910, Spanish Colonial Revival, architects Sellon and Hemmings [text]; the 1910 magazine plates credit the State Engineering Department [text].

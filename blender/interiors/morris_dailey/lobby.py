@@ -146,7 +146,9 @@ def entrance(B):
         k = -z * e[1] + math.sqrt(fr ** 2 - (z * e[0]) ** 2)
         C.ray(w, c, t + 0.12, math.radians(deg), 0.0 if deg == 90 else 0.05, k, 0.05, 0.01, d)
     B.stop(w.p(c - r), w.p(c + r), t, F.L_CEIL, clear=True)
-    B.window(w.at(c, LO + 1.75, -0.06), w.dir(0, 0, -1), 2.9, 2.6, 0.5)
+    for i in range(3):                                      # in nine parts: one strong source this close would blind the cells beside it
+        for j in range(3):
+            B.window(w.at(c + (i - 1) * 0.95, LO + 0.6 + j * 0.9, -0.06), w.dir(0, 0, -1), 0.9, 0.8, 0.35)
     C.exit_sign(w, c, t + 0.12 + 1.02, -0.05)
     B.door("%s:%d" % (B.id, F.door_numbers()["portal_main"]), "swing", (F.DOOR_U, F.AX - hw), (F.DOOR_U, F.AX + hw), LO, dh, (-1.0, 0.0), "lobby", outside=True, name="Main entrance",
            leaf="md_leaf_glass", source="photo")
@@ -249,7 +251,7 @@ def stair(B, sg):
     C.panelling(k, 0, k.L, LO, WAIN, small=0)
     # around the opening in the foyer's floor
     edge = F.L_CEIL
-    parapet(foot, UP, end, UP, X_IN, X_OUT, edge, "a", caps=(0.15, 0.15))
+    parapet(foot, UP, end, UP, X_IN, X_OUT, edge, "a", caps=(0.185, 0.185))
     face([(foot, v(X_OUT), UP), (end, v(X_OUT), UP), (end, v(X_OUT), UP + RAIL), (foot, v(X_OUT), UP + RAIL)], (0, -sg, 0), C.WALL)
     for u0, u1, x0, x1 in ((end, end - 0.15, 0.0, X_OUT), (foot, foot + 0.15, X_WALL, X_OUT)):
         to = 1 if u1 < u0 else -1

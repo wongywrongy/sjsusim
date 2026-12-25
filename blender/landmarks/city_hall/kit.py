@@ -53,6 +53,18 @@ def library(prefix, specs, folder, far=False):
     return out, size
 
 
+def merge_far(mesh, specs):
+    """The far model folds some materials into others (specs[key]["far"]), so it needs fewer draw calls."""
+    for k, s in specs.items():
+        if s.get("far") and k in mesh.mats:
+            a, b = mesh.mats.index(k), mesh.slot(s["far"])
+            mesh.fmat = [b if i == a else i for i in mesh.fmat]
+    used = sorted(set(mesh.fmat))
+    mesh.mats = [mesh.mats[i] for i in used]
+    mesh.fmat = [used.index(i) for i in mesh.fmat]
+    mesh._slot = {n: i for i, n in enumerate(mesh.mats)}
+
+
 # ------------------------------------------------------------------------------------------------- output
 def export(track_file, name, objs, extras=False):
     """Float GLB from Blender, packed by pack.mjs. Returns a budget line."""
@@ -92,7 +104,7 @@ def override(base, name, rings, **more):
 
 
 # ------------------------------------------------------------------------------------------------- preview
-def terrain(ax, az, base, half_size=110.0, step=2.0, color="#8d8a80"):
+def terrain(ax, az, base, half_size=200.0, step=2.5, color="#8d8a80"):
     ras = lidar.Raster("ground")
     xs = np.arange(ax - half_size, ax + half_size + 0.1, step)
     zs = np.arange(az - half_size, az + half_size + 0.1, step)
@@ -142,5 +154,5 @@ def shoot(name, ax, az, base, views, skip, tag="", samples=16, size=(960, 640), 
         R.sky(sun_elevation=sel, sun_azimuth=saz)
         cam = R.camera("cam_" + label, (ex - ax, az - ez, eh), (tx - ax, az - tz, th), lens=lens)
         f = os.path.join(out, "%s_%s%s.png" % (name, label, tag))
-        files.append(R.still(f, cam, mode="cpu", size=size, samples=samples, exposure=-3.15, look="AgX - Medium High Contrast", threads=threads))
+        files.append(R.still(f, cam, mode="cpu", size=size, samples=samples, exposure=-3.55, look="AgX - Medium High Contrast", threads=threads))
     return R.sheet(files, paths.scratch("three_buildings", "%s%s.jpg" % (name, tag)), labels=list(views), cols=cols, cell=(size[0] * 2 // 3, size[1] * 2 // 3))

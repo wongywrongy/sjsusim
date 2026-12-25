@@ -54,7 +54,7 @@ The real monument invites people onto the empty step. The brief says not climbab
 
 ## Unknown or contradictory
 - Height: 22 ft, 23 ft and "seven metres" in different sources; lidar and photos give about 6.0 to 6.2 m to the top of Smith's fist.
-- Facing is good to about 8° and the plaque position to about 3 m. One photo from Kyle along the podium axis fixes both.
+- Facing is good to about 8° and the plaque position to about 3 m. One photo from the owner along the podium axis fixes both.
 - Podium depth (2.0 m) is the weakest size: the lidar cells are 0.5 m.
 - The back of the figures above the waist is only seen small.
 

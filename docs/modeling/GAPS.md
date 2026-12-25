@@ -1,7 +1,7 @@
 # Gaps: what the references do not show
 
-Ranked by how much one visit from Kyle would improve the result. Each line says where to stand and what must be in the frame. This list seeds `docs/CAPTURE_LIST.md`.
-Phone photos are fine: landscape, level, whole subject in frame with some ground and sky, then one closer. Put them in `refs/<building>/` with `kyle` in the name. They stay look-only like everything else in `refs/`.
+Ranked by how much one visit from the owner would improve the result. Each line says where to stand and what must be in the frame. This list seeds `docs/CAPTURE_LIST.md`.
+Phone photos are fine: landscape, level, whole subject in frame with some ground and sky, then one closer. Put them in `refs/<building>/` with `own` in the name. They stay look-only like everything else in `refs/`.
 "North side" below means the side toward San Fernando Street, "south" toward San Salvador, "west" toward 4th Street, "east" toward 10th Street.
 
 ## A. Ten minutes at a browser (worth more than any single photo)

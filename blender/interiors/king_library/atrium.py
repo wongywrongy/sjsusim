@@ -55,7 +55,7 @@ def build(B):
         for v in (F.ROW_SW, F.ROW_NE):
             top = h - F.SLAB if u < 0 else roof(u) - 0.4
             C.column(B, u, v, F.H["2"] - 0.9, top, block=False)
-            B.block(C.ring_of(u - 0.38, v - 0.38, u + 0.38, v + 0.38), F.H["2"] - 0.9, top)
+            C.post(B, C.ring_of(u - 0.38, v - 0.38, u + 0.38, v + 0.38), F.H["2"] - 0.9, top)
     upper(B)
     for i, (lo, hi) in enumerate(F.ESC):
         for k, v in enumerate(F.ESC_V):
@@ -82,7 +82,7 @@ def upper(B):
         v0, v1 = NE - (NE - SW) * i / k, NE - (NE - SW) * (i + 1) / k
         m.upright((E - 0.05, v0 - 0.02), (E - 0.05, v1 + 0.02), h6 + 0.45, F.SKY["to"] + 0.1, ("backglass", "#a9d3dc"))
     B.stop((E, NE), (E, SW), h6 - 1, F.SKY["to"] + 0.2, clear=True)
-    B.window((E + C.OUT, (SW + NE) / 2, 24.8), (-1, 0, 0), 1, 1, 14 * 0.3)
+    B.window((E + 1.4, (SW + NE) / 2, 24.8), (-1, 0, 0), 1, 1, 14 * 0.3)
     # sides: floors 6 and 7 look into the court through glass; the glass follows the roof
     for a, b, d in (((M, NE), (E, NE), 1), ((E, SW), (M, SW), -1)):
         n = along(a, b)[1]
@@ -113,7 +113,7 @@ def upper(B):
     for i in range(3):
         for j in range(2):
             u, v = M + (E - M) * (i + 0.5) / 3, SW + (NE - SW) * (j + 0.5) / 2
-            B.window((u - nu * C.OUT, v, roof(u) - nh * C.OUT), (nu, 0, nh), 1, 1, s * (NE - SW) / 6 * 0.62)
+            B.window((u - nu * 1.7, v, roof(u) - nh * 1.7), (nu, 0, nh), 1, 1, s * (NE - SW) / 6 * 0.62)
 
 
 def opening_guards(B, lv):
@@ -208,7 +208,7 @@ def stairs(B):
         B.room("stair.%s" % a, "stairs", rect(u0, v0 + w, u1, v1), lo - (0.3 if i == 0 else 0), hi, "Stairs")
         for z, (u, v, nu, nv) in ((r["h1"] + 2.5, (u1 - 0.05, v1 - 0.9, -1, 0)), (r["h2"] + 2.5, (u0 + 0.05, v1 - 0.9, 1, 0))):
             m.box(u - 0.04, v - 0.35, z - 0.09, u + 0.04, v + 0.35, z + 0.09, "lamp_soft")
-            B.light("globe", (u + nu * 0.35, v, z), 3200, 3300)
+            B.light("globe", (u + nu * 0.35, v, z), 5200, 3300)
         # guard of the well where the floor meets it
         well0, well1 = u0 + w + 0.06, u1 - w - 0.06
         C.guard(B, [(well1, v0 + w - 0.06), (well0, v0 + w - 0.06)], lo)

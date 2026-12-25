@@ -18,6 +18,7 @@
  *   q=low|medium|high              texture quality
  *   env=1                          build an environment map from the sky (the game's stand-in light has none)
  *   merge=0                        one group per building instead of one merged batch
+ *   set=demo                       made-up buildings for the FacadeSpec extras: wall per side, span, pairs, strips
  *   hints=0                        do not use street hints for the front side
  *   doors=0                        ignore public/data/nav/doors.json: the kit places every entrance itself
  *   spec=0                         ignore entry.facade (the per-building specs), show the style presets only
@@ -108,6 +109,35 @@ function loadPaths(): Promise<PathFeature[] | null> {
   return pathsOnce;
 }
 
+/**
+ * Made-up buildings that show what a FacadeSpec can ask for beyond the shared type: a wall material and
+ * colour per side, a rule for a stretch of a side (`span`), windows in pairs, strips through the storeys.
+ */
+function demoEntries(): BuildingEntry[] {
+  const rect = (w: number, d: number): [number, number][] => [[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]];
+  const u: [number, number][] = [[-30, 20], [-15, 20], [-15, 0], [15, 0], [15, 20], [30, 20], [30, -15], [-30, -15]];
+  const make = (id: string, name: string, outer: [number, number][], facade: Record<string, unknown>): BuildingEntry => ({
+    id, name, kind: 'university', tier: 'campus', campus: true, anchor: [0, 0, 0], footprint: [{ outer }], baseY: 0, height: 14, heightSource: 'osm:height', levels: null,
+    roof: { shape: 'flat' }, material: { wall: 'concrete', roof: 'roof_gravel', style: 'academic' }, collision: { type: 'footprint' }, sources: ['demo'],
+    facade: { confidence: 'guess', ...facade } as BuildingEntry['facade'],
+  });
+  return [
+    make('demo-sides', 'a wall per side', rect(40, 20), {
+      wallColor: '#d8cfc0',
+      sides: [{ bearingDeg: 180, wallColor: '#b5968a' }, { bearingDeg: 0, wall: 'brick' }, { bearingDeg: 90, wall: 'metal_panel', wallColor: '#6a7a88', blank: true }],
+    }),
+    make('demo-span', 'two walls with one bearing', u, {
+      wallColor: '#c9b089',
+      sides: [{ bearingDeg: 180, span: [0, 0.3], wall: 'brick', blank: true }, { bearingDeg: 180, span: [0.7, 1], wall: 'metal panel', wallColor: '#6a7a88' }],
+    }),
+    make('demo-pairs', 'windows in pairs', rect(40, 20), { windows: { type: 'punched', width: 0.8, height: 1.8, bay: 4, group: 2, groupGap: 0.25 } }),
+    make('demo-through', 'strips through the storeys', rect(40, 20), {
+      windows: { type: 'punched', width: 1.2, bay: 4 },
+      sides: [{ bearingDeg: 180, windows: { type: 'slit', width: 0.7, bay: 3, through: true } }, { bearingDeg: 90, windows: { type: 'punched', width: 2.2, bay: 5, through: true } }],
+    }),
+  ];
+}
+
 function pick(manifest: Manifest, p: Params): BuildingEntry[] {
   const byId = new Map(manifest.buildings.map((b) => [b.id, b]));
   const ids = p.str('ids');
@@ -135,6 +165,7 @@ function pick(manifest: Manifest, p: Params): BuildingEntry[] {
     return [...seen.values()];
   }
   if (set === 'specs') return manifest.buildings.filter((b) => !!b.facade && !b.model?.path).slice(0, p.num('n', 12));
+  if (set === 'demo') return demoEntries();
   const five = list(FIVE);
   return five.length > 0 ? five : manifest.buildings.slice(0, 5);
 }

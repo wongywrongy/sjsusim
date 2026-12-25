@@ -16,6 +16,7 @@ does not have (that file is a copy of the lead's data/overrides/props.json).
 """
 import json
 import math
+import os
 import re
 import struct
 import sys
@@ -25,10 +26,108 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rules  # noqa: E402
 import specs  # noqa: E402
+import structures  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 RAW = ROOT / "data" / "raw"
 OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
+LANDMARKS_DIR = ROOT / "blender" / "landmarks"
+#: `model.path`, `lod1Path` and the paths of props are files under this folder. None switches that check off.
+ASSETS = ROOT / "public"
+#: A door may sit this far above or below the floor or ground in front of it (m), read this far out (m).
+DOOR_STEP = 0.4
+DOOR_REACH = 0.5
+_listing = {}
+
+
+def asset_problem(rel):
+    """Why `rel` is not a file under ASSETS, or None. Upper and lower case count, as they do on the web host."""
+    if ASSETS is None or not isinstance(rel, str) or not rel:
+        return None
+    parts = rel.split("/")
+    if "\\" in rel or any(q in ("", ".", "..") for q in parts) or ":" in parts[0]:
+        return "is not a plain path below public/"
+    here = ASSETS
+    for q in parts:
+        if str(here) not in _listing:
+            try:
+                _listing[str(here)] = set(os.listdir(here))
+            except OSError:
+                _listing[str(here)] = set()
+        if q not in _listing[str(here)]:
+            return "is not a file in public/"
+        here = here / q
+    return None if here.is_file() else "is not a file in public/"
+
+
+def check_assets(rep, where, obj):
+    for k in ("path", "lod1Path"):
+        why = asset_problem(obj.get(k)) if isinstance(obj, dict) else None
+        if why:
+            rep.err(where, "%s %r %s" % (k, obj[k], why))
+
+
+def ground_at(tm, vals, x, z):
+    """Bilinear height of terrain.bin at (x, z)."""
+    w, d = tm["width"], tm["depth"]
+    fx = min(max((x - tm["minX"]) / tm["cell"], 0.0), w - 1.0)
+    fz = min(max((z - tm["minZ"]) / tm["cell"], 0.0), d - 1.0)
+    ix, iz = min(int(fx), w - 2), min(int(fz), d - 2)
+    tx, tz = fx - ix, fz - iz
+    i = iz * w + ix
+    return (vals[i] * (1 - tx) + vals[i + 1] * tx) * (1 - tz) + (vals[i + w] * (1 - tx) + vals[i + w + 1] * tx) * tz
+
+
+def check_doors(rep, info, man, ground, structs):
+    """Warn when a door of public/data/nav/doors.json is more than DOOR_STEP above or below what lies in front of it.
+
+    doors.json has no height. A door's height is the `y` of the same door id in interiors/index.json
+    (world Y), or else the `baseY` of its building. In front of it: the terrain DOOR_REACH out along
+    the door's bearing, or a structure floor under that point or under the door itself, whichever is
+    nearest in height. Never an error: both files belong to other tracks and may be missing or stale.
+    """
+    try:
+        doors = json.loads((PUBLIC / "nav" / "doors.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(doors, list) or ground is None or not isinstance(man, dict) or not isinstance(man.get("buildings"), list):
+        return
+    inside = {}
+    try:
+        index = json.loads((PUBLIC / "interiors" / "index.json").read_text(encoding="utf-8"))
+        for b in index.get("buildings") or []:
+            for d in b.get("doors") or []:
+                if isinstance(d, dict) and is_num(d.get("y")):
+                    inside[d.get("id")] = d["y"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    base = {e.get("id"): e.get("baseY") for e in man["buildings"] if isinstance(e, dict)}
+    floors = [(q.get("building"), f) for q in structs for f in q.get("floors", [])]
+    tm, vals = ground
+    off, checked = [], 0
+    for d in doors:
+        if not (isinstance(d, dict) and all(is_num(d.get(k)) for k in ("x", "z", "bearingDeg"))):
+            continue
+        y, src = (inside[d.get("id")], "interior") if d.get("id") in inside else (base.get(d.get("building")), "baseY")
+        if not is_num(y):
+            continue
+        checked += 1
+        b = math.radians(d["bearingDeg"])
+        px, pz = d["x"] + math.sin(b) * DOOR_REACH, d["z"] - math.cos(b) * DOOR_REACH
+        best = (abs(ground_at(tm, vals, px, pz) - y), ground_at(tm, vals, px, pz), "ground")
+        for bid, f in floors:
+            for qx, qz in ((px, pz), (d["x"], d["z"])):
+                if in_ring(qx, qz, f["ring"]):
+                    h = structures.height_at(f, qx, qz)
+                    best = min(best, (abs(h - y), h, "floor %r of %s" % (f["id"], bid)))
+        if best[0] > DOOR_STEP:
+            off.append((best[0], "doors[%s]" % d.get("id"), "door at Y %.2f (%s), %s in front at %.2f: %.2f m %s"
+                        % (y, src, best[2], best[1], best[0], "above it" if y > best[1] else "below it")))
+    off.sort(key=lambda q: (-q[0], q[1]))
+    for _, where, msg in off:
+        rep.warn(where, msg)
+    info["doors"] = "%d checked, %d more than %.1f m off the ground in front" % (checked, len(off), DOOR_STEP)
+
 
 
 def skipped_ids():
@@ -287,6 +386,7 @@ def check_entry(rep, e):
         errs, extra = specs.model_problems(e["model"])
         for msg in errs:
             rep.err(w, msg)
+        check_assets(rep, w + ".model", e["model"])
         if extra:
             rep.err(w + ".model", "unknown keys %s" % extra)
     if "facade" in e:
@@ -338,6 +438,8 @@ def unique_ids(rep, name, items):
 def validate():
     rep = Report()
     info = {}
+    _listing.clear()
+    ground = None
 
     # ---- manifest ----
     man = load(rep, "manifest.json")
@@ -411,6 +513,8 @@ def validate():
                     if abs(lo - tm["minY"]) > 2e-3 or abs(hi - tm["maxY"]) > 2e-3:
                         rep.err("terrain.json", "minY/maxY %s..%s do not match the data %s..%s" % (tm["minY"], tm["maxY"], lo, hi))
                     info["terrain"] = "%dx%d %s Y %.2f..%.2f" % (tm["width"], tm["depth"], tm["source"], lo, hi)
+                    if all(is_num(tm[k]) for k in ("minX", "minZ", "cell")) and tm["cell"] > 0:
+                        ground = (tm, vals)
 
     # ---- paths ----
     paths = load(rep, "paths.json")
@@ -478,6 +582,7 @@ def validate():
                 errs, extra = specs.prop_problems(q)
                 for msg in errs:
                     rep.err(w, msg)
+                check_assets(rep, w, q)
                 if extra:
                     rep.warn(w, "keys that HeroProp does not have: %s" % extra)
             ids_in_order = [q.get("id") for q in props if isinstance(q, dict) and is_str(q.get("id"))]
@@ -504,20 +609,48 @@ def validate():
                 if not all(is_num(f[k]) for k in ("x", "y", "z")):
                     rep.err(w, "x, y, z must be numbers")
                 check_tags(rep, w, f["tags"])
-            # the statue is a point until the lead adds a hand-made prop with the same id; never both, never neither.
-            # A prop with another id on the same spot leaves the point (the directory and QA read it);
-            # the point then names that prop in tags.prop.
+            # The statue is always a point (the directory and QA read it). When a prop draws it, with the same
+            # id or another one on the same spot, the point names that prop in tags.prop.
             for f in pts:
                 if isinstance(f, dict) and isinstance(f.get("tags"), dict) and "prop" in f["tags"] and f["tags"]["prop"] not in prop_ids:
                     rep.err("points[%s]" % f.get("id"), "tags.prop names %r, which is not in props.json" % (f["tags"]["prop"],))
-            if "victory_salute" in prop_ids:
-                if "victory_salute" in ids:
-                    rep.err("points.json", "victory_salute is in props.json, so it must not also be a point")
-            elif "victory_salute" not in ids:
+            statue = next((f for f in pts if isinstance(f, dict) and f.get("id") == "victory_salute"), None)
+            if statue is None:
                 rep.err("points.json", "the Olympic Black Power Statue (id victory_salute) is missing")
-            elif next(f for f in pts if isinstance(f, dict) and f.get("id") == "victory_salute").get("kind") != "statue":
+            elif statue.get("kind") != "statue":
                 rep.err("points.json", "victory_salute must have kind 'statue'")
+            elif "victory_salute" in prop_ids and (statue.get("tags") or {}).get("prop") != "victory_salute":
+                rep.err("points.json", "victory_salute is in props.json, so the point must name it in tags.prop")
             info["points"] = len(pts)
+
+    # ---- structures (merged from blender/landmarks/<name>/structure.json) ----
+    for msg in structures.load(LANDMARKS_DIR)[2]:
+        rep.err("structures", msg)
+    st = load(rep, "structures.json")
+    good_structs = []
+    if st is not None:
+        if not (isinstance(st, dict) and set(st) == {"structures"} and isinstance(st["structures"], list)):
+            rep.err("structures.json", 'must be {"structures": [...]}')
+        else:
+            known = prop_ids | ({e.get("id") for e in man["buildings"] if isinstance(e, dict)}
+                                if isinstance(man, dict) and isinstance(man.get("buildings"), list) else set())
+            names = [q.get("building") for q in st["structures"] if isinstance(q, dict)]
+            if names != sorted(set(names)):
+                rep.err("structures.json", "must hold one structure per building, sorted by building")
+            for q in st["structures"]:
+                w = "structures[%s]" % (q.get("building") if isinstance(q, dict) else "?")
+                if not check_keys(rep, w, q, {"building", "floors", "walls", "blocks"}, {"building", "floors", "walls", "blocks"}):
+                    continue
+                try:
+                    structures.parse(q, w)
+                except ValueError as exc:
+                    rep.err(w, str(exc))
+                    continue
+                good_structs.append(q)
+                if q["building"] not in known:
+                    rep.err(w, "building %r is neither a manifest entry nor a prop" % (q["building"],))
+            info["structures"] = len(st["structures"])
+    check_doors(rep, info, man, ground, good_structs)
 
     # ---- trees ----
     trees = load(rep, "trees.json")
@@ -556,14 +689,21 @@ def validate():
 
 def main():
     rep, info = validate()
+    if "--doors" in sys.argv:
+        for wmsg in rep.warnings:
+            if wmsg.startswith("doors["):
+                print(wmsg)
+        return 0
     kinds = {}
     for wmsg in rep.warnings:
         k = wmsg.split(": ", 1)[1].split(" ")[0:3]
         kinds[" ".join(k)] = kinds.get(" ".join(k), 0) + 1
-    for wmsg in rep.warnings[:12]:
+    doors = [m for m in rep.warnings if m.startswith("doors[")]
+    rest = [m for m in rep.warnings if not m.startswith("doors[")]
+    for wmsg in rest[:12] + doors[:8]:
         print("  warning: %s" % wmsg)
-    if len(rep.warnings) > 12:
-        print("  ... %d warnings in total" % len(rep.warnings))
+    if len(rest) > 12 or len(doors) > 8:
+        print("  ... %d warnings in total, %d of them doors (python pipeline/validate.py --doors lists them all)" % (len(rep.warnings), len(doors)))
     for e in rep.errors[:60]:
         print("  ERROR: %s" % e)
     if len(rep.errors) > 60:

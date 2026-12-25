@@ -24,6 +24,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   page.on('pageerror', (e) => errors.push(String(e)));
   const t0 = Date.now();
   await page.goto('http://127.0.0.1:5170/labs/interiors-morris_dailey/?at=outside' + (o.query ? `&${o.query}` : ''), { timeout: 90_000 });

@@ -288,7 +288,7 @@ def porch(k):
         k.box(a, b, v, v1, GROUND, z, C["concrete"], "panel", skip="bs")
         for i in range(3):
             k.box(a, b, v1 + run * i, v1 + run * (i + 1), GROUND, z - rise * (i + 1), C["concrete"], "panel", skip="bs")
-        for u in (a + 0.06, (a + b) / 2, b - 0.06):
+        for u in (a + 0.06, -17.35, b - 0.06):
             parts.railing(k, [(u, v + 0.08, z), (u, v1, z), (u, v1 + 3 * run, z - 3 * rise)], 0.92, 0.16, small=True)
     k.tag = t
 

@@ -9,7 +9,7 @@ import {
 import { mixKey } from './palette';
 import type { Opening, Run, Volume } from './plan';
 import { Rng } from './rng';
-import { runFrame, topAt, type EmitCtx } from './walls';
+import { matOn, runFrame, runWall, topAt, type EmitCtx } from './walls';
 
 const NO_BACK = FACE_ALL & ~FACE_BACK;
 
@@ -73,9 +73,9 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
   const minimal = ctx.detail <= -1;
   // An open railing drawn as a panel stands for pickets with the wall showing between them, so it
   // takes a colour between the two; in the rail colour it would read as a black box.
-  const panelMat = b.solid ? b.mat : mixKey(b.railMat, ctx.plan.spec.wall, b.railMat, 0.4);
   for (const run of vol.runs) {
     if (run.hidden) continue;
+    const panelMat = b.solid ? matOn(ctx.plan.spec, run, b.mat) : mixKey(b.railMat, runWall(ctx.plan.spec, run), b.railMat, 0.4);
     const f = runFrame(vol, run);
     for (const o of run.openings) {
       if (!o.balcony) continue;

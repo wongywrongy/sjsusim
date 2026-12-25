@@ -43,7 +43,7 @@ export const VIEWS: Record<string, View> = {
   special5: at(3.0, -1.6, '5', 176, 0),
   stacks6: at(-12, -12.1, '6', 182, 0),
   stackaisle: at(-22.35, -13.4, '6', -90, 0),
-  carrels6: at(-28.2, -24.6, '6', 12, -4),
+  carrels6: at(-35.3, -23.9, '6', -14, -6),
   court6: at(3.2, -2.6, '6', 12, 6),
   bridge7: at(33.8, 2.4, '7', 200, 2),
   reading8: at(-8.6, 2.8, '8', 192, 8),

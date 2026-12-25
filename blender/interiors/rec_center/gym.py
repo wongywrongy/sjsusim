@@ -139,12 +139,12 @@ def corridor(B):
     m.flat(ring, G, C.STONE)
     s = lambda u: E - u
     shut = [("change_1", 8.2, 9.8, "Changing rooms"), ("change_2", 14.2, 15.8, "Changing rooms"), ("change_family", 20.0, 21.0, "Family changing room"), ("office_1", 27.0, 28.0, "Offices"),
-            ("office_2", 33.0, 34.0, "Offices"), ("service", 39.0, 40.6, "Service")]
-    gaps = [Gap(s(b), s(a), G, 2.4) for _, a, b, _ in shut] + [Gap(s(48.6), s(46.8), G, 2.5), Gap(s(F.PASSAGE[2]), s(F.PASSAGE[0]), G, 3.0)]
+            ("office_2", 33.0, 34.0, "Offices"), ("service", 39.0, 40.6, "Service"), ("passage", 52.2, 53.4, "Service")]
+    gaps = [Gap(s(b), s(a), G, 2.4) for _, a, b, _ in shut] + [Gap(s(48.6), s(46.8), G, 2.5)]
     wall(B, (E, CS), (4.0, CS), G, CEIL, C.WHITE, gaps, base=C.BASE, t=0.15)
     for id, a, b, name in shut:
         door_shut(B, id, (b, CS), (a, CS), G, 2.23, "closed", "corridor", name, C.WOOD)
-        B.prop("plate_room" if "office" in id or id == "service" else "plate_wc", b + 0.35, CS + 0.01, 1.55, yaw=90)
+        B.prop("plate_room" if "office" in id or id in ("service", "passage") else "plate_wc", b + 0.35, CS + 0.01, 1.55, yaw=90)
     B.door("multi_door", "swing", (48.6, CS - 0.07), (46.8, CS - 0.07), G, 2.33, (0, -1), "multipurpose", "corridor", name="Multipurpose room", leaf="leaf_glass", zone="cardio", level="ground")
     m.box(46.8, CS - 0.15, 2.5, 48.6, CS, 2.56, C.FRAME, skip="EW")
     m.flat([(W, -0.7), (4.0, -0.7), (4.0, CS), (E, CS), (E, 2.6), (W, 2.6)], CEIL, C.CEILING, up=False)
@@ -152,7 +152,7 @@ def corridor(B):
     for i in range(5):                                              # a turquoise band along the wall above the doors
         m.upright((E - 11 * i, CS + 0.006), (max(4.0, E - 11 * (i + 1)), CS + 0.006), 3.2, 3.6, (C.TURQ, C.TURQ2, C.TURQ3)[i % 3])
     for u in (12.0, 24.2, 36.6):
-        B.prop("rc_woodbench", u, CS + 0.45, yaw=0)
+        B.prop("rc_woodbench", u, CS + 0.45, yaw=90)
 
 
 def upper(B):

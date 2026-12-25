@@ -14,7 +14,7 @@ VENEER = ("oak", "#dfa066")            # honey-coloured columns and counters
 CHERRY = ("oak", "#ad6440")            # red-brown bands, reading-room ceiling
 STEEL = "steel"
 DARK = ("satin", "#1b1e20")
-CEILING = ("acoustic", "#c3c6c6")      # grey perforated metal between the lights
+CEILING = ("acoustic", "#cfd2d2")      # grey perforated metal between the lights
 CARPET = ("carpet", "#8d8f8e")
 RUNNER = ("carpet", "#6a6d70")
 BLUECARPET = ("carpet", "#6f7c8a")
@@ -22,7 +22,8 @@ T_CREAM, T_GREY, T_BLUE = ("terrazzo", "#d3d0c6"), ("terrazzo", "#7f8386"), ("te
 FRAME = ("alu", "#aab0b2")
 SASH = ("satin", "#d5d8d8")
 PALEGLASS = ("backglass", "#c4dcd8")
-LITGLASS = ("lamp_soft", "#4f8ca0")     # glass with light behind it
+LITGLASS = ("lamp_soft", "#5f808c")     # glass with light behind it
+ABOVE = 0.3                             # sources stand this far above the ceiling they shine from, or they leave bright spots around them
 EYE = 0.5                               # lamps are written at half their real strength: the eye adapts to a bright building
 BASE = (("rubber", "#55585a"), 0.1, 0.01)
 CUT, CUT_V = 1.0, F.SW                  # long floors are cut here, along u and v: one mesh may span 64 m
@@ -177,16 +178,19 @@ def sash(m, P, s0, s1, z0, z1, o, step=1.45, rows=()):
         m.face([(*P(s0, o - t * 0.8), z + w), (*P(s1, o - t * 0.8), z + w), (*P(s1, o), z + w), (*P(s0, o), z + w)], SASH)
 
 
-OUT = 1.1                               # daylight starts this far outside the glass, or what stands right behind it would burn out
+def outside(area):
+    """How far outside a pane of this size its one source of daylight stands. At the glass itself, what is right behind would burn out."""
+    return 0.75 * math.sqrt(area / math.pi)
 
 
 def daylight(B, a, b, z0, z1, n, share):
     """One source of daylight per about 8 m of glass. Its power is area times share; the field takes it as one point."""
     L = math.dist(a, b)
     k = max(1, round(L / 8))
+    o = outside(L / k * (z1 - z0))
     for i in range(k):
         t = (i + 0.5) / k
-        B.window((a[0] + (b[0] - a[0]) * t - n[0] * OUT, a[1] + (b[1] - a[1]) * t - n[1] * OUT, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
+        B.window((a[0] + (b[0] - a[0]) * t - n[0] * o, a[1] + (b[1] - a[1]) * t - n[1] * o, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
 
 
 def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(), only=None, base=BASE, shelf=True, day=True, step=1.5, flush=None):
@@ -315,10 +319,16 @@ def core(B, box, lo, hi, surf=WHITE, doors=(), skip="", base=BASE, name="core"):
                       surf=("oak", "#d9a877"), frame=("satin", "#8a8f8f"))
 
 
+def post(B, ring, lo, hi):
+    """Stops bodies but not light: light cells whose middle falls into a column would turn the ceiling around it black."""
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        B.stop(a, b, lo, hi, clear=True)
+
+
 def column(B, u, v, lo, hi, w=0.76, surf=WHITE, block=True):
     B.m.box(u - w / 2, v - w / 2, lo, u + w / 2, v + w / 2, hi, surf, skip="TB")
     if block:
-        B.block(ring_of(u - w / 2, v - w / 2, u + w / 2, v + w / 2), lo - 0.2, hi)
+        post(B, ring_of(u - w / 2, v - w / 2, u + w / 2, v + w / 2), lo - 0.2, hi)
 
 
 def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None):
@@ -336,7 +346,7 @@ def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None):
         e = 0.03 / r
         q = [(u + (r + 0.004) * math.cos(a + s), v + (r + 0.004) * math.sin(a + s)) for s in (-e, e)]
         m.upright(q[0], q[1], lo + collar + 0.05, top - 0.05, "lamp_soft")
-    B.block([(u + r * math.cos(t * math.pi / 5), v + r * math.sin(t * math.pi / 5)) for t in range(10)], lo - 0.2, hi)
+    post(B, [(u + r * math.cos(t * math.pi / 5), v + r * math.sin(t * math.pi / 5)) for t in range(10)], lo - 0.2, hi)
 
 
 def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=6.2, kind="panel"):
@@ -351,13 +361,13 @@ def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=6.
     k_ = max(1, round(L / every))
     for i in range(k_):
         s = L * (i + 0.5) / k_
-        B.light(kind, (a[0] + d[0] * s, a[1] + d[1] * s, h - 0.06), lm * EYE * L / k_ / 1.2, k)
+        B.light(kind, (a[0] + d[0] * s, a[1] + d[1] * s, h + ABOVE), lm * EYE * L / k_ / 1.2, k)
 
 
 def spot_lamp(B, u, v, h, lm=1500, k=3200, light=True, r=0.09):
     B.m.face([(u + r * math.cos(-t * math.pi / 5), v + r * math.sin(-t * math.pi / 5), h - 0.004) for t in range(10)], "lamp")
     if light:
-        B.light("down", (u, v, h - 0.06), lm * EYE, k)
+        B.light("down", (u, v, h + ABOVE), lm * EYE, k)
 
 
 # ------------------------------------------------------------------------------------------------------- gallery edges

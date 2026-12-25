@@ -55,13 +55,13 @@ def louver(size, meters, lines, light, dark, seam=None, duty=0.6):
 
 def specs():
     white = T.tiles(512, 4, 4, (1.494, 1.0353), 0.006, ("#e3e6e7", "#dfe3e4", "#e6e9e9"), "#aab0b3", 5, tone=0.012, speckle=0.0)
-    con = T.concrete(512, (8.33, 8.33), "#cdc5b0", 4, mottle=0.06, joints=(8.33, 4.165), joint_width=0.06)
+    con = T.concrete(512, (8.33, 8.33), "#c6bb9f", 4, mottle=0.06, joints=(8.33, 4.165), joint_width=0.06)
     stone = T.tiles(512, 4, 8, (0.99, 0.49), 0.01, ("#b09873", "#a48c69", "#bda784", "#9a8566", "#c2b08e"), "#7a6a52", 9, offset=0.5, tone=0.09)
     return {
         "white": dict(tex=white, rough=0.42),
         "concrete": dict(tex=con, rough=0.88),
         "glass": dict(color="#33505c", rough=0.08, metal=0.85),
-        "louver": dict(tex=louver(512, (3.1, 4.165), 12, "#dfe3e3", "#7e898c", "#eef0f0"), rough=0.45),
+        "louver": dict(tex=louver(512, (3.1, 4.165), 12, "#b9c0c1", "#57646a", "#ccd2d2"), rough=0.5),
         "stone": dict(tex=stone, rough=0.92, far="concrete"),
         "dark": dict(color="#23282b", rough=0.6, far="glass"),
     }
@@ -72,7 +72,7 @@ def specs_rotunda():
     return {
         "white": dict(tex=white, rough=0.36, metal=0.15),
         "glass": dict(color="#4f8587", rough=0.07, metal=0.8),
-        "louver": dict(tex=louver(512, (4.0, 4.0), 14, "#d9dedd", "#7f9b9b", duty=0.55), rough=0.4, metal=0.1),
+        "louver": dict(tex=louver(512, (4.0, 4.0), 14, "#b9c3c2", "#4c7376", duty=0.5), rough=0.4, metal=0.1),
         "dark": dict(color="#2a3335", rough=0.5, far="glass"),
     }
 
@@ -215,7 +215,7 @@ def tower(lod):
 
 
 # -------------------------------------------------------------------------------------------------- rotunda
-CX, CY = 0.2, -0.3                                       # centre of the dome
+CX, CY = 0.2, 0.0                                        # centre of the dome
 
 
 def at(r, b, z, c=(CX, CY)):
@@ -226,6 +226,9 @@ def at(r, b, z, c=(CX, CY)):
 def shell(m, prof, b0, b1, n, mat, smooth=True, uv=None, c=(CX, CY)):
     """Skin of revolution from bearing b0 clockwise to b1; prof = [(radius, z)] going up."""
     m.loft([[at(r, b1 + (b0 - b1) * j / n, z, c) for j in range(n + 1)] for r, z in prof], mat, smooth=smooth, closed=False, uv_scale=uv)
+
+
+SHELL = [(16.35, 20.0), (16.2, 22.0), (15.6, 23.9), (14.5, 26.4), (12.5, 29.0), (10.0, 31.0), (7.0, 32.5), (3.5, 33.6), (0.3, 34.0)]   # lidar
 
 
 def dome(a, h, z0, n, t0=0.0, t1=88.0):
@@ -261,10 +264,10 @@ def rotunda(lod):
     glass = [(15.3, LOW), (15.3, 18.4)] + dome(15.3, 15.2, 18.4, 8 // f)[1:]
     shell(m, glass[1:], 0.0, 360.0, 40 // f, "glass")
     shell(m, glass[:2], D1 - 360.0, D0, 14 // f, "glass")
-    top = dome(16.15, 15.55, 18.5, 9 // (1 if lod == 0 else 2) + lod, 6.0, 89.0)
+    top = SHELL if lod == 0 else SHELL[::2]
     shell(m, top, S0, S1, 30 // f, "louver", uv=(4.0, 4.0))
     flat_ring(m, 15.2, top[0][0], top[0][1], S0, S1, 30 // f, "louver", False)
-    inner = dome(15.0, 15.0, 18.4, len(top) - 1, 6.0, 89.0)
+    inner = [(max(0.2, r - 1.3), z - (0.0 if z < 23 else 0.5)) for r, z in top]
     for b, s in ((S0, -1), (S1, 1)):                     # the cut edges of the shell
         t = math.radians(b)
         for i in range(len(top) - 1):
@@ -318,12 +321,12 @@ def rotunda(lod):
 
 
 VIEWS = {  # eye x, z, height; look x, z, height; lens; sun azimuth, elevation
-    "campus_San_Fernando": (-165, -128, 2, -205, -290, 34, 24, 210, 35),
-    "campus_4th_St": (-262, -100, 2, -215, -290, 34, 26, 210, 35),
-    "plaza_4th_St": (-335, -262, 2, -205, -300, 36, 20, 225, 40),
-    "Santa_Clara_St": (-255, -365, 2, -215, -280, 32, 18, 215, 45),
+    "campus_San_Fernando": (-165, -128, 2, -205, -290, 40, 32, 210, 35),
+    "photo_DSC03894": (-196, -186, 2, -222, -290, 38, 21, 215, 35),
+    "plaza_4th_St": (-318, -262, 2, -215, -295, 36, 22, 225, 40),
+    "Santa_Clara_St": (-268, -334, 2, -215, -285, 30, 17, 250, 45),
     "from_6th_St": (-90, -270, 40, -200, -290, 38, 24, 130, 40),
-    "sail_close": (-262, -315, 2, -205, -300, 42, 18, 225, 45),
+    "far_from_lawn": (-60, -20, 2, -205, -300, 40, 50, 210, 35),
 }
 
 
@@ -337,6 +340,8 @@ def main():
     for lod in (0, 1):
         for name, fn, sp, fr in (("city_hall", tower, specs(), bt["frame"]), ("city_hall_rotunda", rotunda, specs_rotunda(), plain)):
             m = fn(lod)
+            if lod:
+                kit.merge_far(m, sp)
             lib, size = kit.library(name, sp, os.path.join(TEX, name), far=lod == 1)
             m.to_object(fr, lib, scene.collection(name + ("_lod1" if lod else "")), tex_scale=size)
             objs[name, lod] = m.objects
@@ -352,7 +357,7 @@ def main():
     scene.save_blend(paths.landmark("city_hall", "city_hall.blend"))
     outline = lambda b: [[[round(x, 2), round(z, 2)] for x, z in b["ring"]]]  # noqa: E731
     kit.write_json(HERE, "override.json", {
-        "w%d" % TOWER: kit.override(bt["manifest"]["baseY"], "city_hall", outline(bt)),
+        "w%d" % TOWER: kit.override(bt["manifest"]["baseY"], "city_hall", outline(bt) + [kit.game(bt["frame"], [(E - 0.2, 24.5), (9.2, 24.5), (9.2, 36.0), (E - 0.2, 36.0)])]),
         "w%d" % ROTUNDA: kit.override(br["manifest"]["baseY"], "city_hall_rotunda", outline(br))})
     kit.write_json(HERE, "budgets.json", budgets)
     if "--no-preview" in args:

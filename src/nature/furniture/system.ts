@@ -3,7 +3,10 @@
  * at the mapped places (place.ts), standing on the drawn ground, drawn as instances.
  *
  *   - What stands where is plain data (`furnitureItems`, items.ts). It is filled from the map files
- *     alone, before and whether or not a model arrives, and so are the outlines nobody walks through.
+ *     and the ground alone, before and whether or not a model arrives, and so are the outlines nobody
+ *     walks through.
+ *   - Everything stands on the drawn ground. Posts, bins and bollards stand plumb on the ground under
+ *     their middle; benches, tables and rack hoops lean with a slope so that every foot touches (layout.ts).
  *   - Each kind has a near model and a far model. The far ones (78 kB together) load at the start; a
  *     kind's near model loads the first time something of that kind comes close, and the far model is
  *     drawn until it has arrived.

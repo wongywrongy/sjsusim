@@ -15,6 +15,7 @@ import { setGlassCasts } from '../stream/shadow';
 import { checkIndex, checkKit } from './data';
 import { Indoors } from './indoors';
 import { type FloorSource, createWorldQuery, installStoreys } from './player/storeys';
+import { cutGround, isGround } from './runtime/ground';
 import type { InteriorVisual } from './runtime/visual';
 import type { Space } from './space';
 import { Stream } from './stream';
@@ -69,6 +70,8 @@ interface Building {
   leaves: Record<string, number>;
   drawn: Record<string, number>;
   hidden: Object3D[];
+  /** Ground meshes already looked at, and how to give each its triangles back. */
+  ground: Map<Object3D, (() => void) | null>;
   look: number;
   started: number;
   readyMs: number;
@@ -106,7 +109,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
         const model = app.manifest.buildings.find((b) => b.id === entry.id)?.model;
         if (!options.always && !model) continue;
         const doors = entry.doors.filter((d) => d.opens).map((d) => [d.x, d.z] as [number, number]);
-        buildings.push({ entry, stream: new Stream(doors, entry.outline), space: null, visual: null, turn: 0, held: false, leaves: {}, drawn: {}, hidden: [], look: 0, started: 0, readyMs: 0, waiting: [] });
+        buildings.push({ entry, stream: new Stream(doors, entry.outline), space: null, visual: null, turn: 0, held: false, leaves: {}, drawn: {}, hidden: [], ground: new Map(), look: 0, started: 0, readyMs: 0, waiting: [] });
       }
       // Start with the building the player stands in or next to, so the first picture has it.
       const p = app.player.position;
@@ -227,17 +230,20 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     visuals.delete(b.entry.id);
     for (const o of b.hidden) o.visible = true;
     b.hidden = [];
+    for (const back of b.ground.values()) back?.();
+    b.ground.clear();
     b.leaves = {};
     b.drawn = {};
     b.space = null;
     self.indoors?.leave(b.entry.id, ME);
   }
 
-  /** The exterior model's stand-ins for what is now really there: plain floors behind the glass, shut door leaves. */
+  /** Stand-ins for what is now really there: plain floors behind the glass, shut door leaves, the ground under the house. */
   function hideExterior(b: Building): void {
     const names = b.space?.data.hideExterior ?? [];
-    if (!names.length || !b.visual) return;
+    if (!b.visual) return;
     app.scene.traverse((o) => {
+      if (isGround(o) && !b.ground.has(o)) b.ground.set(o, cutGround(o, b.entry.outline));
       if (!o.visible || !o.name || o === b.visual!.group) return;
       if (names.some((n) => o.name.startsWith(n))) {
         o.visible = false;

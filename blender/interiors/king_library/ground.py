@@ -201,7 +201,7 @@ def west(B):
     B.room("city_lobby", "lobby", LOBBY, -0.8, LOBBY_TOP, "Street lobby")
     B.room("cafe", "dining", rect(*CAFE), -0.9, TOP, "Cafe")
     B.room("children", "study", [p for p in intersect(RING, rect(-44.5, WALL_N, W_E, 42))[0]], -0.8, TOP, "Children's room")
-    B.room("lounge", "lounge", rect(-36.9, NE, W_E, WALL_N), -0.8, TOP, "New books")
+    B.room("lounge", "lounge", rect(-36.9, NE, W_E + 1.6, WALL_N), -0.8, TOP, "New books")
     B.room("spine_west", "corridor", rect(-36.94, SW, W_E, NE), -0.8, TOP, "Promenade")
     B.room("pickup", "service", rect(-36.94, -26.17, W_E, SW), -0.8, TOP, "Holds and self-checkout")
 
@@ -231,6 +231,7 @@ def middle(B):
     C.core(B, SERVICES, H1, TOP, C.WARM, doors=(("N", 1.2, 1.0, "Staff"), ("W", 1.4, 1.0, "Staff")), name="s1")
     C.core(B, CIRC, H1, TOP, C.VENEER, name="w1", base=None)
     C.core(B, F.CORES["c"], H1, TOP, doors=(("S", 2.0, 1.0, "Restroom"), ("S", 5.2, 1.0, "Restroom")), name="c1")
+    wall(B, (W_E, 32), (W_E, WALL_N + 0.15), H1, TOP, WHITE, t=0.15, base=C.BASE)      # the children's room ends here
     wall(B, (W_E, WALL_N), (4.2, WALL_N), H1, TOP, WHITE, [Gap(15.6, 16.6, H1, H1 + 2.14)], t=0.15, back=C.WARM, base=C.BASE)
     from ..kit.parts import door_shut
     door_shut(B, "n1.staff", (W_E + 15.6, WALL_N), (W_E + 16.6, WALL_N), H1, 2.14, "closed", name="Staff", surf=("oak", "#d9a877"))
@@ -257,6 +258,7 @@ def middle(B):
     C.lamp_row(B, (-13.4, 8.9), (3.4, 8.9), TOP)
     C.lamp_row(B, (-13.4, 5.6), (3.0, 5.6), TOP)
     C.lamp_row(B, (-4.6, 13.0), (3.0, 13.0), TOP)
+    C.lamp_row(B, (19.8, 15.8), (28.4, 15.8), TOP)
     for v in (5.6, 9.0, 11.8):
         C.lamp_row(B, (17.2 if v < 10 else 19.4, v), (E_W, v), TOP)
     # rooms
@@ -264,9 +266,9 @@ def middle(B):
     B.room("atrium_top", "atrium", rect(F.VOID_M, SW, F.VOID_E, NE), F.H["5"] - F.SLAB, F.SKY["from"], "Atrium", level="5")
     B.room("spine_mid", "corridor", rect(W_E, SW, E_W, NE), -0.8, TOP, "Promenade")
     B.room("escalators", "corridor", rect(3.0, NE, 17.2, 10.0), -0.8, TOP, "Escalators and lifts")
-    B.room("stair_hall", "corridor", rect(W_E, NE, 4.2, WALL_N), -0.8, TOP, "Stair hall")
+    B.room("stair_hall", "corridor", rect(W_E - 3, NE, 4.2, WALL_N), -0.8, TOP, "Stair hall")
     B.room("circulation", "service", rect(17.2, NE, E_W, 17.4), -0.8, TOP, "Circulation")
-    B.room("services", "service", rect(W_E, SERVICES[1], E_W, SW), -0.8, TOP, "University library services")
+    B.room("services", "service", rect(W_E, SERVICES[1], E_W + 6, SW), -0.8, TOP, "University library services")
     B.room("periodicals", "study", intersect(RING, rect(W_E - 4.5, -41, E_W, SERVICES[1]))[0], -0.8, TOP, "Periodicals")
 
 
@@ -332,4 +334,4 @@ def east(B):
     B.room("campus_lobby", "lobby", L_[:4] + [(42.17, 2.89), (36.2, 2.89), (36.2, SW)], -0.8, 9.9, "Campus lobby")
     B.room("passage", "corridor", rect(E_W, SW, 36.2, NE), -0.8, LOW, "Promenade")
     B.room("commons", "study", intersect(RING, rect(E_W, -27, 59, SW))[0], -0.8, TOP, "Computer commons")
-    B.room("browsing", "study", intersect(RING, rect(E_W, NE, 44, 24))[0], -0.8, TOP, "Browsing library")
+    B.room("browsing", "study", intersect(RING, rect(E_W - 6, NE, 44, 24))[0], -0.8, TOP, "Browsing library")

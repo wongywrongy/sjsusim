@@ -162,6 +162,7 @@ def door(m, wf, s, w, z0, z1, mat="door", depth=0.22, leaves=1, glazed=True, tra
     m.tag = "doors"
     if m.lod:
         m.quad(wf, h.s0, h.s1, z0, z1, 0.012, mat)
+        m.quad(wf, h.s0, h.s1, BOTTOM, z0, 0.012, "stone")
         return None
     m.reveal(wf, h, 0.0, -depth, "stucco", sill="stone")
     zt = z1 if transom is None else transom
@@ -1018,6 +1019,56 @@ def solids():
             ("brick portal steps", [(-8.79, 11.45), (-10.81, 11.45), (-10.81, 14.40), (-8.79, 14.40)], True),
             ("lawn terrace", [(T["u0"] - 0.05, -17.1), (T["u0"] - 0.05, T["v"] - 0.05), (s0, T["v"] - 0.05), (s0, T["v"] - 1.2), (s1, T["v"] - 1.2), (s1, T["v"] - 0.05), (T["u1"] + 0.05, T["v"] - 0.05), (T["u1"] + 0.05, -17.1), (27.9, -17.1), (27.9, -14.0), (12.4, -14.0), (12.4, -17.1)], True)]
     return out
+
+
+def structure():
+    """Outdoor floors, thin walls and solid blocks for structure.json, heights above baseY."""
+    c, h, T, R = C_E, STEPS_N["half"], TER, RAMP
+    lo, b = -1.1, C_E - STEPS_N["half"]
+    A, S, W = N_ARCH, S_ARCH, WALK
+    rect = lambda u0, v0, u1, v1: [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]          # noqa: E731
+    fl, walls, blocks = [], [], []
+
+    def flight(name, u0, u1, v, z0, z1, n, run, out):
+        """n risers from z1 (landing edge at v) down to z0; out: +1 toward 329, -1 toward 149."""
+        rise = (z1 - z0) / n
+        for k in range(1, n):
+            z = z1 - k * rise
+            a, e = sorted((v + out * (k - 1) * run, v + out * k * run))
+            fl.append({"id": "%s-%d" % (name, k), "ring": rect(u0, a, u1, e), "y": z, "riser": rise})
+            for u in (u0, u1):
+                walls.append((u, a, u, e, lo, z))
+
+    def level(name, ring, z):
+        fl.append({"id": name, "ring": ring, "y": z})
+        blocks.append((ring, lo, z - 0.02))
+
+    level("north-landing", [(c + h, 14.45), (c - h, 14.45), (c - h, 12.7), (c - 1.62, 12.7), (c - 1.62, 12.7 + A["back"]), (c + 1.62, 12.7 + A["back"]), (c + 1.62, 12.7), (c + h, 12.7)], FLOOR_N)
+    flight("north-steps", c - h, c + h, 14.45, -0.10, FLOOR_N, STEPS_N["n"], STEPS_N["run"], 1)
+    fl.append({"id": "north-ramp", "ring": rect(b - R["len"], 12.75, b, 14.40), "slope": ((b - R["len"], 13.5), 0.02, (b, 13.5), FLOOR_N)})
+    walls.append((b - R["len"], 14.40, b, 14.40, lo, FLOOR_N + 0.92))                 # railing of the ramp
+    blocks.append((rect(b - 2.1, 14.40, b, 14.74), lo, FLOOR_N + 0.02))
+    terr = [(T["u0"], T["v"]), (T["u1"], T["v"]), (T["u1"], -17.1), (27.9, -17.1), (27.9, -14.0), (12.4, -14.0), (12.4, -17.1), (T["u0"], -17.1)]
+    level("lawn-terrace", terr, TERRACE)
+    s0, s1 = T["steps"]
+    flight("terrace-steps", s0, s1, T["v"], -0.15, TERRACE, 4, 0.40, -1)
+    for a, e in ((T["u0"], s0), (s1, T["u1"])):
+        blocks.append((rect(a, T["v"], e, T["v"] + T["t"]), lo, T["top"]))
+    for a in (T["u0"], T["u1"] - T["t"]):
+        blocks.append((rect(a, T["v"], a + T["t"], -17.1), lo, T["top"]))
+    level("grey-door-landing", rect(2.48, 12.35, 3.72, 13.10), 1.25)
+    flight("grey-door-steps", 2.48, 3.72, 13.10, 0.0, 1.25, 8, 0.28, 1)
+    for a in (2.28, 3.72):
+        blocks.append((rect(a, 12.35, a + 0.2, 15.3), lo, 1.3))
+    level("brick-portal-landing", rect(-10.8, 11.45, -8.8, 13.35), 0.70)
+    flight("brick-portal-steps", -10.8, -8.8, 13.35, 0.0, 0.70, 4, 0.32, 1)
+    fl.append({"id": "lawn-arch-floor", "ring": rect(S["u"] - S["r"], -11.3, S["u"] + S["r"], -11.1 - S["back"]), "y": FLOOR_S})
+    v0, v1 = -11.1, W["v1"] - 0.9
+    fl.append({"id": "lawn-arch-walk", "ring": rect(S["u"] - W["off"], v1, S["u"] + W["off"], v0), "slope": ((S["u"], v1), 0.12, (S["u"], v0), FLOOR_S)})
+    blocks = [(ring, lo, 8.0 if name == "walls" else 1.05) for name, ring, needs in solids() if not needs] + blocks
+    u, d = S["u"], 0.07                                  # the 1 m ground lies up to 0.2 m above the walk to the brick arch
+    ground = [{"name": "walk to the brick arch", "ring": rect(u - W["off"] - 0.6, v1 - 0.5, u + W["off"] + 0.6, v0 + 0.5), "slope": ((u, v1), 0.12 - d, (u, v0), FLOOR_S - d)}]
+    return {"floors": fl, "walls": walls, "blocks": blocks, "terrain": ground}
 
 
 def collision():

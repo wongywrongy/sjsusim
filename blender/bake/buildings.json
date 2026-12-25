@@ -1,0 +1,6 @@
+{
+  "about": "What the bake has to know about a building and cannot see in its GLB. Keyed by manifest id. lamps: lenses that shine at night, named by material and vertex colour (linear); intensity = irradiance they give at 1 m, in the game's units.",
+  "w25774741": { "lamps": [{ "material": "cv_paint", "color": [0.85, 0.82, 0.70], "intensity": 0.6 }, { "material": "cv_paint", "color": [0.80, 0.78, 0.68], "intensity": 1.0 }] },
+  "w25774742": { "lamps": [{ "material": "cv_paint", "color": [0.85, 0.82, 0.70], "intensity": 0.6 }, { "material": "cv_paint", "color": [0.80, 0.78, 0.68], "intensity": 1.0 }] },
+  "w25774740": { "lamps": [{ "material": "cv_paint", "color": [0.85, 0.82, 0.70], "intensity": 0.6 }, { "material": "cv_paint", "color": [0.80, 0.78, 0.68], "intensity": 1.0 }] }
+}

@@ -49,8 +49,8 @@ describe('plates', () => {
   });
 });
 
-describe('the empty step', () => {
-  it('can be walked onto with the real statue standing there', () => {
+describe('the statue', () => {
+  it('cannot be climbed, the empty step included', () => {
     const { x, z } = PLATES.find((p) => p.id === 'podium')!.pose;
     const step = { x: 62.14, z: -29.57 };
     const me = { x, z };
@@ -60,7 +60,8 @@ describe('the empty step', () => {
       me.x = m.x;
       me.z = m.z;
     }
-    expect(Math.hypot(me.x - step.x, me.z - step.z)).toBeLessThan(0.4);
+    expect(Math.hypot(me.x - step.x, me.z - step.z)).toBeGreaterThan(0.6);
+    expect(free(me, 0.3)).toBe(true);
   });
 });
 

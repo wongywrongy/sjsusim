@@ -1,5 +1,5 @@
 {
-  "about": "Written by blender/landmarks/dwight_bentel_hall/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. raisedFloors are outdoor steps and landings in the model that the terrain does not have; their polygons in override.json are solid until the game can stand a player on them: y is one height, or [top, bottom] for steps and ramps.",
+  "about": "Written by blender/landmarks/dwight_bentel_hall/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. raisedFloors are outdoor steps and landings (also in structure.json, whose blocks replace the solid polygons of override.json once merged): y is one height, or [top, bottom] for steps and ramps.",
   "id": "w25774647",
   "frame": {"x": 62.45, "z": 24.6, "uAxisBearingDeg": 59.1, "vAxisBearingDeg": 329.1},
   "model": {"baseY": -0.12, "note": "model y = world Y - baseY"},
@@ -145,6 +145,6 @@
   ],
   "budgets": {
     "near": {"file": "public/models/landmarks/dwight_bentel_hall.glb", "MB": 3.11, "triangles": 56440, "drawCalls": 10, "textureMemoryMB": 40},
-    "far": {"file": "public/models/landmarks/dwight_bentel_hall_lod1.glb", "MB": 0.2, "triangles": 2352, "drawCalls": 3, "textureMemoryMB": 7.3}
+    "far": {"file": "public/models/landmarks/dwight_bentel_hall_lod1.glb", "MB": 0.2, "triangles": 2360, "drawCalls": 3, "textureMemoryMB": 7.3}
   }
 }

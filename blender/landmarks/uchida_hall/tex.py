@@ -18,17 +18,17 @@ W, H = 1024, 1024
 MU = 4.8                       # meters per repeat along U
 ROWS = {"TERRA": (0, 256), "GREEN": (256, 512), "RIBBON": (512, 672), "MIX": (672, 1024)}
 
-BRICKS = ["#74443a", "#683a32", "#7d4b3f", "#5f352e", "#6f4038", "#80503f"]
-TILES = ["#9a5a43", "#8c4f3b", "#a5644a", "#844a39", "#935640", "#ab6d52", "#7a4a3c"]
+BRICKS = ["#5f342c", "#552e27", "#673b31", "#4c2822", "#5a312a", "#6b4133"]
+TILES = ["#87492f", "#7a3f2a", "#925138", "#723b2a", "#81452f", "#995c40", "#69392c"]
 STUCCO = "#e4decf"
 
 #            colour     rough  metal
 SWATCHES = {
-    "white": ("#ebe7dc", 0.60, 0.0), "red": ("#c03a30", 0.55, 0.0), "reddark": ("#9c2f28", 0.60, 0.0), "alu": ("#c3c6c4", 0.42, 0.55), "glass": ("#2b3a44", 0.06, 0.90),
-    "blind": ("#b9b7ad", 0.55, 0.0), "frost": ("#a9b6b8", 0.35, 0.0), "door": ("#e6e4de", 0.45, 0.0), "bluegrey": ("#50606a", 0.55, 0.0), "dark": ("#100f0f", 1.0, 0.0),
-    "stuccoS": (STUCCO, 0.95, 0.0), "brickS": ("#69403a", 0.90, 0.0), "roofS": ("#b9b7b0", 0.90, 0.0), "soffit": ("#d9d4c8", 0.80, 0.0), "metal": ("#7f8587", 0.40, 0.70),
-    "tilered": ("#8d4a3b", 0.75, 0.0), "stone": ("#cfc8b8", 0.88, 0.0), "lamp": ("#efe6cf", 0.35, 0.0), "edge": ("#5c6468", 0.55, 0.30), "sage": ("#6d7a4a", 0.95, 0.0),
-    "plant": ("#9da19f", 0.70, 0.10), "sand": ("#c9b38f", 0.85, 0.0), "terraS": ("#a2645a", 0.70, 0.0), "tan": ("#a8a093", 0.92, 0.0), "black": ("#2a2b2c", 0.50, 0.30)}
+    "white": ("#ebe7dc", 0.60, 0.0), "red": ("#b3231c", 0.55, 0.0), "reddark": ("#8a1d18", 0.60, 0.0), "alu": ("#c3c6c4", 0.42, 0.55), "glass": ("#2b3a44", 0.06, 0.90),
+    "blind": ("#8f8f86", 0.55, 0.0), "frost": ("#a9b6b8", 0.35, 0.0), "door": ("#e6e4de", 0.45, 0.0), "bluegrey": ("#50606a", 0.55, 0.0), "dark": ("#100f0f", 1.0, 0.0),
+    "stuccoS": (STUCCO, 0.95, 0.0), "brickS": ("#57302a", 0.90, 0.0), "roofS": ("#b9b7b0", 0.90, 0.0), "soffit": ("#d9d4c8", 0.80, 0.0), "metal": ("#7f8587", 0.40, 0.70),
+    "tilered": ("#7a3a2e", 0.75, 0.0), "stone": ("#cfc8b8", 0.88, 0.0), "lamp": ("#efe6cf", 0.35, 0.0), "edge": ("#5c6468", 0.55, 0.30), "sage": ("#6d7a4a", 0.95, 0.0),
+    "plant": ("#9da19f", 0.70, 0.10), "sand": ("#c9b38f", 0.85, 0.0), "terraS": ("#8c4d45", 0.70, 0.0), "tan": ("#a8a093", 0.92, 0.0), "black": ("#2a2b2c", 0.50, 0.30)}
 SW_X, SW_Y, SW_N, SW_S = 784, 700, 5, 48
 
 
@@ -95,8 +95,8 @@ class Canvas:
 
 
 def r_terra():
-    c = Canvas(W, 256, MU / W, 1.2 / 256, 3, "#59332d")
-    cols = ("#a5665b", "#9d5f55", "#ab6c60", "#a2625a")
+    c = Canvas(W, 256, MU / W, 1.2 / 256, 3, "#4a2824")
+    cols = ("#8f4f47", "#874941", "#96564c", "#8c4c46")
     for j in range(2):
         for i in range(5):
             c.rect(i * 0.96 + 0.006, (i + 1) * 0.96 - 0.006, j * 0.6 + 0.006, (j + 1) * 0.6 - 0.006, cols[(i * 2 + j * 3) % 4], height=0.008, rough=0.68)
@@ -131,7 +131,7 @@ def pics():
            "glasswall": glazing(256, 300, 4.5, 6.0, (0.03, 1.5, 3.0, 4.47), (0.05, 2.75, 3.8, 5.9), 0.08, "#c3c6c4", 0.25)}
     c = Canvas(60, 168, 0.55 / 60, 1.53 / 168, 8, "#5f1f1b", 0.6)
     for j in range(6):
-        c.rect(0.02, 0.53, j * 0.255 + 0.03, (j + 1) * 0.255 - 0.01, "#c03a30", height=0.01, rough=0.55)
+        c.rect(0.02, 0.53, j * 0.255 + 0.03, (j + 1) * 0.255 - 0.01, "#b3231c", height=0.01, rough=0.55)
     out["louver"] = c
     c = Canvas(240, 140, 3.3 / 240, 2.0 / 140, 9, "#b8babb", 0.4, 0.5)
     for i in range(3):
@@ -205,7 +205,7 @@ def make(folder):
     st = tg.stucco(size=1024, meters=4.2, color=STUCCO, seed=71, dash=1.0, grain=0.6, mottle=0.035, relief=0.009, roughness=0.95)
     tg.save_set(st, folder, "stucco")
     tg.write_png(p("stucco_base_s.png"), half(st.base))
-    tg.save_set(tg.brick(size=(1024, 1024), across=8, courses=24, colors=BRICKS, mortar="#7b6c62", seed=73, relief=0.007, tone=0.09), folder, "brick")
+    tg.save_set(tg.brick(size=(1024, 1024), across=8, courses=24, colors=BRICKS, mortar="#675950", seed=73, relief=0.007, tone=0.09), folder, "brick")
     tg.save_set(shingles(), folder, "tile")
     tg.save_set(tg.concrete(size=(512, 512), meters=3.0, color="#c6c4bc", seed=77, mottle=0.06, joints=(0.75, 0.75), joint_width=0.012), folder, "roof")
 

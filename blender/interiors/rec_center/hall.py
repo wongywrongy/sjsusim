@@ -166,12 +166,12 @@ def walls(B):
     wall(B, (-36.9, -1.2), (-36.9, 8.45), G, CEIL, C.WHITE, base=C.BASE)
     a, b = (-28.0, -1.2), (-36.9, -1.2)
     s = lambda u: -28.0 - u
-    wall(B, a, b, G, CEIL, ("paint", "#3a6ea9"), [Gap(s(-29.0), s(-31.0), G, 2.5), Gap(s(-32.0), s(-36.0), 1.1, 3.0)], base=C.BASE, t=0.35)
+    wall(B, a, b, G, CEIL, ("paint", "#3a6ea9"), [Gap(s(-28.8), s(-32.2), 1.1, 3.0), Gap(s(-33.4), s(-35.4), G, 2.5)], base=C.BASE, t=0.35)
     m.upright((-28.0, -0.7), (-28.0, -1.2), G, CEIL, C.WHITE)
     B.stop((-28.0, -0.7), (-28.0, -1.2), G - 0.5, CEIL)
-    m.upright((-32.0, -1.35), (-36.0, -1.35), 1.1, 3.0, "glass")
-    B.stop((-32.0, -1.35), (-36.0, -1.35), 1.0, 3.0, clear=True)
-    B.door("court_door", "swing", (-31.0, -1.37), (-29.0, -1.37), G, 2.33, (0, -1), "court", "lounge", name="Multi-activity court", leaf="leaf_glass", zone="court", level="ground")
+    m.upright((-28.8, -1.35), (-32.2, -1.35), 1.1, 3.0, "glass")
+    B.stop((-28.8, -1.35), (-32.2, -1.35), 1.0, 3.0, clear=True)
+    B.door("court_door", "swing", (-35.4, -1.37), (-33.4, -1.37), G, 2.33, (0, -1), "court", "lounge", name="Multi-activity court", leaf="leaf_glass", zone="court", level="ground")
 
 
 def lobby(B):
@@ -282,7 +282,7 @@ def climbing(B):
             B.prop("chair_shell", u + 0.85 * math.cos(math.radians(q)), v + 0.85 * math.sin(math.radians(q)), yaw=q + 180)
     for k, (u, v) in enumerate(((-39.6, 18.6), (-38.7, 18.9), (-39.3, 17.7), (-31.0, 3.4), (-31.8, 2.7), (-30.8, 2.4), (-35.6, 1.4), (-35.0, 0.6))):
         B.prop("rc_hex", u, v, yaw=30 * k, tint="#f2b41b" if k % 3 else "#8b9094")
-    for u, v, y in ((-36.0, 14.2, 90), (-36.0, 11.6, 90), (-46.4, 9.4, 26)):
+    for u, v, y in ((-36.2, 16.4, 0), (-36.2, 11.6, 0), (-45.6, 9.2, -64)):
         B.prop("rc_woodbench", u, v, yaw=y)
     for u, v, y in ((-46.5, 18.2, 0), (-43.0, 18.4, 40), (-40.2, 18.2, 15), (-33.6, 13.8, 20), (-32.4, 8.4, 50)):
         B.prop("rc_tripendant", u, v, CEIL, yaw=y)
@@ -394,7 +394,6 @@ def upper(B):
     for u in (-45.8, -44.8):
         m.box(u - 0.03, 15.70, S, u + 0.03, 15.80, 9.07, C.BAR, skip="TB")
     m.box(-45.8, 15.70, 8.10, -44.8, 15.80, 8.20, C.BAR, skip="EW")
-    B.door("terrace_n", "swing", (-44.8, 15.72), (-45.8, 15.72), S, 2.45, (0, 1), "terrace_n", "second.west", name="North terrace", leaf="leaf_glass", zone="hall", level="second")
     m.upright((-50.6, 1.8), (-50.6, 3.66), 5.62, 10.16, C.WHITE)
     # the terrace itself is the exterior's; people stand on it here
     t = [(-50.40, 15.45), (-36.6, 15.45), (-36.6, 20.38), (-50.40, 20.38)]

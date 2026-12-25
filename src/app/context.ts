@@ -4,6 +4,7 @@
  */
 import type { GameContext, QualityLevel, WorldQuery } from '../../shared/types';
 import type { Assets } from './assets';
+import type { PlayerController } from '../player/controller';
 import type { ViewParams } from './params';
 import type { World } from './world';
 
@@ -50,6 +51,11 @@ export interface AppContext extends GameContext {
   /** Walls, ground heights, bounds and the start point as plain data. `world.collision.addWall()` is how a track adds a fence. */
   world: World;
   clock: StepClock;
+  /**
+   * The player of this screen: `.state` is the plain data, `.input` the keys and the view. A vehicle joins it here.
+   * Always there in the game; optional in the type so a lab page that builds a context of its own still compiles.
+   */
+  controller?: PlayerController;
   /** The one place the time of day is set. `ctx.time` (hours, night, sunDir) is right as soon as this returns. */
   setTime(hours: number): void;
   /** What exists under public/ and how to fetch it. */

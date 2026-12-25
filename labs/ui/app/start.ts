@@ -25,7 +25,7 @@ import { type AppContext, PLACEHOLDER, QUALITY, type StepClock } from '../../../
 import { Heightfield } from '../../../src/app/heightfield';
 import { SystemRunner, connectSteps, runFrame, startSystems } from '../../../src/app/loop';
 import { type ViewParams, formatView, mergeView, parseParams } from '../../../src/app/params';
-import { addModelsNotInData, checkProps, resolveModels, resolveProps } from '../../../src/app/placements';
+import { checkProps, resolveModels, resolveProps } from '../../../src/app/placements';
 import { createRenderer, emptyStats, fitRenderer, readStats } from '../../../src/app/renderer';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from '../../../src/app/sun';
@@ -109,7 +109,6 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         .then((json): Manifest => {
           const { manifest: m, dropped } = checkManifest(json);
           if (dropped.length) console.warn(`[app] manifest.json: ${dropped.length} entries dropped: ${dropped.slice(0, 8).join('; ')}`);
-          addModelsNotInData(m, assets);
           resolveModels(m, assets);
           return m;
         })

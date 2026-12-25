@@ -13,7 +13,6 @@ import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
 import { standIns } from '../../src/app/systems';
 import { createInteriorSystem } from '../../src/interiors';
-import { cutGround } from './ground-hole';
 import { VIEWS, type View } from './views';
 
 // The page is ready when the lab has moved to its view, not when the app has drawn its first picture somewhere else.
@@ -82,7 +81,6 @@ add.push(interiors);
 
 const game = await startApp({ systems: standIns(), replace, add, view: 'pos=233.2,-116&look=149,0&time=13' });
 const app = game.ctx as AppContext;
-cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
 
 /** Put the player on the floor at that height, and turn it. */
 function stand(x: number, y: number, z: number, yaw: number, pitch: number): void {

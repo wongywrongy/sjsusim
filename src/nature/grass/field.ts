@@ -43,8 +43,10 @@ export interface GrassPreset {
   /** Most blades drawn at once. One blade is one triangle, so this is the triangle budget. */
   maxBlades: number;
   /**
-   * Most cells looked at per frame while moving; a jump (first frame, teleport) is filled at once. The need
-   * grows with speed: about 600 a frame walking and 9,000 at 20 m/s (medium), so this covers a car.
+   * Most cells looked at per frame while moving; a jump (first frame, teleport) is filled at once. Tiles are
+   * planned every PACK_SLACK meters, and one such step asks for up to about 6,000 cells at medium and 15,000
+   * at high: the limit lets one frame make them all, so the lawn is never behind a walker. At 20 m/s (a car)
+   * nearly every frame works at the limit and still keeps up.
    */
   cellsPerFrame: number;
 }
@@ -250,17 +252,18 @@ export function viewPlanes(m: ArrayLike<number>, fovDeg: number, aspect: number,
   const LIMIT = 1.55;
   const av = Math.min(LIMIT, (fovDeg * Math.PI) / 360 + margin);
   const ah = Math.min(LIMIT, Math.atan(Math.tan((fovDeg * Math.PI) / 360) * aspect) + margin);
-  const set = (k: number, x: number, y: number, z: number): void => {
-    // camera axes are the matrix columns; the camera looks down its own -Z
-    out[k] = x * m[0]! + y * m[4]! + z * m[8]!;
-    out[k + 1] = x * m[1]! + y * m[5]! + z * m[9]!;
-    out[k + 2] = x * m[2]! + y * m[6]! + z * m[10]!;
-  };
-  set(0, -Math.cos(ah), 0, -Math.sin(ah));
-  set(3, Math.cos(ah), 0, -Math.sin(ah));
-  set(6, 0, -Math.cos(av), -Math.sin(av));
-  set(9, 0, Math.cos(av), -Math.sin(av));
+  turned(m, out, 0, -Math.cos(ah), 0, -Math.sin(ah));
+  turned(m, out, 3, Math.cos(ah), 0, -Math.sin(ah));
+  turned(m, out, 6, 0, -Math.cos(av), -Math.sin(av));
+  turned(m, out, 9, 0, Math.cos(av), -Math.sin(av));
   return out;
+}
+
+/** A direction in the camera's own axes (the matrix columns; it looks down its -Z) to world, into out[k..k+2]. */
+function turned(m: ArrayLike<number>, out: Float64Array, k: number, x: number, y: number, z: number): void {
+  out[k] = x * m[0]! + y * m[4]! + z * m[8]!;
+  out[k + 1] = x * m[1]! + y * m[5]! + z * m[9]!;
+  out[k + 2] = x * m[2]! + y * m[6]! + z * m[10]!;
 }
 
 interface Tile {
@@ -284,6 +287,16 @@ interface Tile {
 
 const EMPTY = new Float32Array(0);
 
+/**
+ * Tile buffers come in fixed sizes (blades: 32, then growing by the square root of two up to a full tile),
+ * so the buffer a tile gives back when it grows or falls out of range is the one the next tile of that size
+ * takes: a walk over a lawn makes no new buffers. This many given-back buffers are kept per size, and this
+ * many tile records.
+ */
+const SIZE_MIN = 32;
+const SPARE_MAX = 8;
+const IDLE_MAX = 256;
+
 export class GrassField {
   readonly layout: Layout;
   /** Factor on keepAt() in the last pack(): below 1 only when the blade budget had to cut. The shader needs it. */
@@ -296,7 +309,16 @@ export class GrassField {
   clip: { x: number; z: number; radius: number } | null = null;
   /** True while manage() has asked for cells that work() has not looked at yet. */
   backlog = false;
+  /** Bytes of tile buffers made new so far (given-back ones are used first): level while walking a lawn. */
+  allocated = 0;
+  /** The tiles by world cell, and the same tiles in a row (walked every frame, without an iterator). */
   private readonly tiles = new Map<number, Tile>();
+  private readonly list: Tile[] = [];
+  /** Buffer sizes in numbers, rising; given-back buffers by size; given-back tile records. */
+  private readonly sizes: number[] = [];
+  private readonly spare: Float32Array[][] = [];
+  private readonly idle: Tile[] = [];
+  private readonly held = { tiles: 0, blades: 0, bytes: 0 };
   /** Squared distance within which a blade of each rank can be alive (see setReach); [256] is 0. */
   private readonly reach2 = new Float64Array(257);
   private tris = new Float32Array(TRI * 64);
@@ -312,6 +334,13 @@ export class GrassField {
     tileTarget = TILE_TARGET,
   ) {
     this.layout = makeLayout(preset.density, seed, tileTarget);
+    const full = this.layout.n * this.layout.n;
+    for (let size = SIZE_MIN; ; size *= Math.SQRT2) {
+      const blades = Math.min(full, Math.ceil(size));
+      this.sizes.push(blades * STRIDE);
+      this.spare.push([]);
+      if (blades === full) break;
+    }
     this.visit = (t) => {
       if (t.surf !== SURF.lawn) return;
       const b = this.box;
@@ -338,17 +367,27 @@ export class GrassField {
     };
   }
 
-  /** Tiles that hold blades, blades held, and the bytes they take (not on the GPU). */
+  /**
+   * Tiles that hold blades, blades held, and the bytes of every buffer kept for them, given-back ones included
+   * (not on the GPU). The same object every time.
+   */
   get stored(): { tiles: number; blades: number; bytes: number } {
     let tiles = 0;
     let blades = 0;
     let bytes = 0;
-    for (const t of this.tiles.values()) {
+    const list = this.list;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i]!;
       if (t.count > 0) tiles++;
       blades += t.count;
       bytes += t.data.byteLength;
     }
-    return { tiles, blades, bytes };
+    for (let k = 0; k < this.spare.length; k++) bytes += this.spare[k]!.length * this.sizes[k]! * 4;
+    const held = this.held;
+    held.tiles = tiles;
+    held.blades = blades;
+    held.bytes = bytes;
+    return held;
   }
 
   /** Every stored blade of the tile that holds (x, z), for tests and debugging. */
@@ -357,8 +396,11 @@ export class GrassField {
     return t ? t.data.subarray(0, t.count * STRIDE) : EMPTY;
   }
 
+  /** Forget every tile and let go of the memory. */
   clear(): void {
     this.tiles.clear();
+    this.list.length = 0;
+    this.drop();
     this.packed = 0;
     this.packedTiles = 0;
     this.keepScale = 1;
@@ -367,6 +409,38 @@ export class GrassField {
 
   private key(tx: number, tz: number): number {
     return (tx + 1048576) * 2097152 + (tz + 1048576);
+  }
+
+  /** A buffer for at least `floats` numbers: a given-back one of the size that fits, or a new one. */
+  private take(floats: number): Float32Array {
+    const sizes = this.sizes;
+    let k = 0;
+    while (k < sizes.length - 1 && sizes[k]! < floats) k++;
+    const size = Math.max(sizes[k]!, floats);
+    const spare = this.spare[k]!;
+    if (spare.length > 0 && size === sizes[k]) return spare.pop()!;
+    this.allocated += size * 4;
+    return new Float32Array(size);
+  }
+
+  /** Hand a buffer back for the next tile that needs its size. */
+  private give(data: Float32Array): void {
+    const k = this.sizes.indexOf(data.length);
+    if (k >= 0 && this.spare[k]!.length < SPARE_MAX) this.spare[k]!.push(data);
+  }
+
+  /** A tile that is no longer in the map: keep its buffer and its record for the next one. */
+  private release(t: Tile): void {
+    this.give(t.data);
+    t.data = EMPTY;
+    t.count = 0;
+    if (this.idle.length < IDLE_MAX) this.idle.push(t);
+  }
+
+  /** Let go of everything kept for later. */
+  private drop(): void {
+    for (let k = 0; k < this.spare.length; k++) this.spare[k]!.length = 0;
+    this.idle.length = 0;
   }
 
   /** The lawn triangles that may touch the tile, into this.tris. */
@@ -404,15 +478,26 @@ export class GrassField {
     const tooHigh = y - this.source.heightAt(x, z) > R + 2;
     const clip = this.clip;
     this.backlog = false;
-    for (const t of this.tiles.values()) {
+    const list = this.list;
+    // backwards, so that the last tile can take the place of one that goes
+    for (let i = list.length - 1; i >= 0; i--) {
+      const t = list[i]!;
       const x0 = t.tx * tile;
       const z0 = t.tz * tile;
       const dx = Math.max(x0 - x, 0, x - x0 - tile);
       const dz = Math.max(z0 - z, 0, z - z0 - tile);
-      if (tooHigh || dx * dx + dz * dz > (R + 2 * tile) * (R + 2 * tile)) this.tiles.delete(t.key);
-      else t.want = t.done;
+      if (tooHigh || dx * dx + dz * dz > (R + 2 * tile) * (R + 2 * tile)) {
+        this.tiles.delete(t.key);
+        const end = list.pop()!;
+        if (i < list.length) list[i] = end;
+        this.release(t);
+      } else t.want = t.done;
     }
-    if (tooHigh) return;
+    if (tooHigh) {
+      // high above the lawn for who knows how long: keep nothing
+      this.drop();
+      return;
+    }
     const tx0 = Math.floor((x - R) / tile);
     const tx1 = Math.floor((x + R) / tile);
     const tz0 = Math.floor((z - R) / tile);
@@ -429,10 +514,22 @@ export class GrassField {
         if (!t) {
           const yc = this.source.heightAt(x0 + tile / 2, z0 + tile / 2);
           const th = hash2i(tx, tz, this.layout.seed ^ 0x2f6b);
-          t = { key, tx, tz, sym: th & 7, shift: (th >>> 3) % cells, empty: false, data: EMPTY, count: 0, done: 0, want: 0, yMin: yc - 0.1, yMax: yc + 0.1 };
+          t = this.idle.pop() ?? { key: 0, tx: 0, tz: 0, sym: 0, shift: 0, empty: false, data: EMPTY, count: 0, done: 0, want: 0, yMin: 0, yMax: 0 };
+          t.key = key;
+          t.tx = tx;
+          t.tz = tz;
+          t.sym = th & 7;
+          t.shift = (th >>> 3) % cells;
+          t.data = EMPTY;
+          t.count = 0;
+          t.done = 0;
+          t.want = 0;
+          t.yMin = yc - 0.1;
+          t.yMax = yc + 0.1;
           const outside = clip !== null && Math.hypot(x0 + tile / 2 - clip.x, z0 + tile / 2 - clip.z) > clip.radius;
           t.empty = outside || this.gather(t) === 0;
           this.tiles.set(key, t);
+          list.push(t);
         }
         if (t.empty) continue;
         const need = Math.ceil(keepAt(this.preset, Math.max(0, this.distance(t, x, y, z) - AHEAD)) * cells);
@@ -450,11 +547,13 @@ export class GrassField {
    */
   work(x: number, z: number, cells: number): number {
     const { tile } = this.layout;
+    const list = this.list;
     let used = 0;
     while (used < cells) {
       let best: Tile | null = null;
       let bestD = Infinity;
-      for (const t of this.tiles.values()) {
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i]!;
         if (t.want <= t.done) continue;
         const dx = (t.tx + 0.5) * tile - x;
         const dz = (t.tz + 0.5) * tile - z;
@@ -471,8 +570,9 @@ export class GrassField {
       const to = Math.min(best.want, best.done + (cells - used));
       const room = (best.count + (to - best.done)) * STRIDE;
       if (best.data.length < room) {
-        const grown = new Float32Array(Math.max(room, Math.ceil((best.data.length * 1.5) / STRIDE) * STRIDE));
-        grown.set(best.data.subarray(0, best.count * STRIDE));
+        const grown = this.take(room);
+        grown.set(best.data); // all of it, what lies past `count` too: cheaper than a view of the part in use
+        this.give(best.data);
         best.data = grown;
       }
       const before = best.count;
@@ -557,7 +657,9 @@ export class GrassField {
     let tiles = 0;
     let tested = 0;
     let o = 0;
-    for (const t of this.tiles.values()) {
+    const list = this.list;
+    for (let ti = 0; ti < list.length; ti++) {
+      const t = list[ti]!;
       if (t.count === 0) continue;
       // the box around the tile's blade roots, from the camera
       const x0 = t.tx * tile - cx;

@@ -643,33 +643,6 @@
 +  if (!view) views.set(s, (view = new PlayerView()));
 +  return view.from(world, s);
 +}
---- a/src/app/slots.test.ts
-+++ b/src/app/slots.test.ts
-@@ -263,8 +263,8 @@
-   const list = systems as GameSystem[];
- 
-   it('is the real game: light first, then ground, buildings, models, trees, backdrop, sound, under the ids labs replace', () => {
--    expect(list.map((s) => s.id)).toEqual(['light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio']);
--    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['light', 'nature', 'stream', 'trees', 'backdrop', 'audio']);
-+    expect(list.map((s) => s.id)).toEqual(['light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio', 'interiors']);
-+    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['light', 'nature', 'stream', 'trees', 'backdrop', 'audio', 'interiors']);
-     expect(list.every(isDefaultSlot)).toBe(true);
-   });
- 
---- a/src/app/systems.ts
-+++ b/src/app/systems.ts
-@@ -42,7 +42,10 @@
- // so the campus comes first (src/audio/README.md). `sound.bell()` from the same module is for the ride's `onBell`.
- const audio = createSlot({ id: 'audio', name: 'audio', load: async () => (await import('../audio')).default });
- 
--export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio];
-+// Insides of buildings, with floors, walls and doors for any body. Loads a building near its doors, nothing before.
-+const interiors = createSlot({ id: 'interiors', name: 'interiors', load: async () => (await import('../interiors')).createInteriorSystem() });
-+
-+export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio, interiors];
- 
- /**
-  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page
 --- a/src/app/world.ts
 +++ b/src/app/world.ts
 @@ -5,6 +5,7 @@

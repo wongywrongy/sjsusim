@@ -1,3 +1,4 @@
 [
-{"collision":[[60.0,-29.2],[63.4,-29.2],[63.4,-25.7],[60.0,-25.7]],"id":"statue","lod1Path":"models/landmarks/statue_lod1.glb","name":"Olympic Black Power Statue","path":"models/landmarks/statue.glb","x":61.71,"z":-27.45}
+{"collision":[[61.67,-31.33],[60.28,-25.42],[61.93,-25.03],[63.31,-30.95]],"id":"victory_salute","lod1Path":"models/landmarks/statue_lod1.glb","name":"Olympic Black Power Statue (Victory Salute, Rigo 23, 2005)","path":"models/landmarks/statue.glb","rotationYDeg":-13.21,"x":61.8,"z":-28.2},
+{"collision":[[63.69,-35.76],[63.51,-34.97],[64.3,-34.79],[64.48,-35.58]],"id":"victory_salute_plaque","name":"Victory Salute plaque","path":"models/landmarks/statue_plaque.glb","rotationYDeg":-13.21,"x":64.0,"z":-35.28}
 ]

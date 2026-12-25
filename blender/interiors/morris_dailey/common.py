@@ -35,13 +35,13 @@ VELVET = ("fabric", "#8e1420")
 BLACK = ("fabric", "#121214")
 CARPET = ("fabric", "#6b6256")                # the kit's carpet picture is a striped entrance mat; plain weave comes closer to the photos
 CARPET_D = ("fabric", "#37332f")
-CONCRETE = ("paint", "#85837b")
+CONCRETE = ("paint", "#6f6d66")
 STAGE_FLOOR = over("plank", "#3a2a20")
 BRASS = ("chrome", "#b88a3e")
 BRASS_M = ("alu", "#a57c3c")
 TILE = ("terrazzo", "#c8b99a")
 TILE_D = ("terrazzo", "#7a4a38")
-SOFFIT = ("paint", "#57524d")               # underside of the balcony
+SOFFIT = ("paint", "#6a645d")               # underside of the balcony
 GLOW = ("lamp_soft", "#19d25a")
 DOOR = over("oak", "#8a5a2e")               # the entrance leaves, as outside
 

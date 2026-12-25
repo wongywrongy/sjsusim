@@ -22,6 +22,18 @@ export interface EmitCtx {
   detail: Detail;
   /** See FacadeOptions.doorways. */
   doorways: 'leaf' | 'dark' | 'open';
+  /** The wall material of the run being emitted, when a FacadeSpec side rule gave it its own. */
+  wall?: string;
+}
+
+/** The wall material of a run: its own (a FacadeSpec side rule) or the style's. */
+export function runWall(spec: StyleSpec, run: Run): string {
+  return run.wall ?? spec.wall;
+}
+
+/** A material on a run: whatever is made of the style's wall is made of the run's wall there. */
+export function matOn(spec: StyleSpec, run: Run, mat: string): string {
+  return run.wall !== null && mat === spec.wall ? run.wall : mat;
 }
 
 /**
@@ -77,7 +89,10 @@ function topAt(run: Run, s: number): number {
 /** Wall material by height: plinth, wall, gable. */
 function wallMaterial(spec: StyleSpec, vol: Volume, run: Run): (t: number) => string {
   const baseH = vol.ground && run.baseT < 0.05 ? spec.baseH : 0;
-  return (t) => (t < baseH ? spec.baseMat : t > vol.H + 0.005 ? spec.gableWall : spec.wall);
+  const wall = runWall(spec, run);
+  const base = matOn(spec, run, spec.baseMat);
+  const gable = matOn(spec, run, spec.gableWall);
+  return (t) => (t < baseH ? base : t > vol.H + 0.005 ? gable : wall);
 }
 
 /** Ambient occlusion on a wall: dark at the ground, under eaves and in inside corners. */
@@ -130,7 +145,9 @@ export function emitWalls(ctx: EmitCtx, vol: Volume): void {
       material = (t) => above(t < mid ? mid : t);
     }
     panel.emit(ctx.w, f, material, wallAo(spec, vol, run, ctx.lod === 2));
+    if (run.wall !== null) ctx.wall = run.wall;
     for (const o of cut) emitOpening(ctx, f, o);
+    delete ctx.wall;
   }
 }
 
@@ -243,7 +260,7 @@ export function emitOpening(ctx: EmitCtx, f: Frame, o: Opening): void {
       return;
     }
     const r = o.kind === 'garage_door' ? 0.07 : 0.12;
-    reveals(w.part(spec.wall), f, o, r, true, true, false);
+    reveals(w.part(ctx.wall ?? spec.wall), f, o, r, true, true, false);
     ribbedQuad(w.part(mat), f, o, -r, scale, 0.85);
     if (ctx.detail >= 2) casing(w.part(o.kind === 'garage_door' ? spec.trim : 'door_metal'), f, o, 0.1, 0.022, false);
     return;
@@ -264,7 +281,7 @@ export function emitOpening(ctx: EmitCtx, f: Frame, o: Opening): void {
     const n = Math.max(1, Math.round((o.s1 - o.s0) / (sf ? sf.mullionEvery : 1.5)));
     const rows = o.t1 - o.t0 > 2.5 ? [o.t0 + (o.t1 - o.t0) * 0.78] : [];
     glazing(ctx, f, o, {
-      r: o.recess ?? 0.1, fw: 0.06, glass, frame: sf ? sf.frame : 'frame_alu', revealMat: spec.wall,
+      r: o.recess ?? 0.1, fw: 0.06, glass, frame: sf ? sf.frame : 'frame_alu', revealMat: ctx.wall ?? spec.wall,
       cols: evenSplits(o.s0, o.s1, n), rows, jambL: o.jambL, jambR: o.jambR, bottomReveal: true, uv,
     });
     return;
@@ -283,7 +300,7 @@ export function emitOpening(ctx: EmitCtx, f: Frame, o: Opening): void {
   else if (ws.rows > 2) rows.push(...evenSplits(o.t0, o.t1, ws.rows));
   const casingOut = ws.casing > 0 ? 0.022 : 0;
   glazing(ctx, f, o, {
-    r: ws.reveal, fw: ws.frameW, glass: ws.glass, frame: ws.frame, revealMat: ws.casing > 0 ? spec.trim : spec.wall,
+    r: ws.reveal, fw: ws.frameW, glass: ws.glass, frame: ws.frame, revealMat: ws.casing > 0 ? spec.trim : (ctx.wall ?? spec.wall),
     cols: evenSplits(o.s0, o.s1, nCols), rows, jambL: o.jambL, jambR: o.jambR, bottomReveal: true, uv,
   });
   if (ctx.detail >= 2 && ws.casing > 0 && o.kind === 'window') casing(w.part(spec.trim), f, o, ws.casing, casingOut, true);
@@ -291,7 +308,7 @@ export function emitOpening(ctx: EmitCtx, f: Frame, o: Opening): void {
     const e = 0.06 + ws.casing;
     const out = 0.05 + casingOut;
     const faces = FACE_FRONT | FACE_TOP | FACE_BOTTOM | (o.jambL ? FACE_LEFT : 0) | (o.jambR ? FACE_RIGHT : 0);
-    boxL(w.part(ws.sillMat), f, o.s0 - (o.jambL ? e : 0), o.s1 + (o.jambR ? e : 0), o.t0 - 0.07, o.t0, 0, out, ctx.detail >= 3 ? faces : FACE_FRONT | FACE_TOP, 0.7, 0.95);
+    boxL(w.part(ws.sillMat === spec.wall ? (ctx.wall ?? spec.wall) : ws.sillMat), f, o.s0 - (o.jambL ? e : 0), o.s1 + (o.jambR ? e : 0), o.t0 - 0.07, o.t0, 0, out, ctx.detail >= 3 ? faces : FACE_FRONT | FACE_TOP, 0.7, 0.95);
   }
   if (ctx.detail >= 3 && ws.lintel > 0 && o.kind === 'window') {
     boxL(w.part(ws.sillMat), f, o.s0 - 0.12, o.s1 + 0.12, o.t1, o.t1 + ws.lintel, 0, 0.03, FACE_FRONT | FACE_TOP | FACE_BOTTOM | FACE_LEFT | FACE_RIGHT, 0.85, 0.95);
@@ -400,7 +417,7 @@ function emitDoor(ctx: EmitCtx, f: Frame, o: Opening, d: DoorSpec, uv: (s: numbe
 
   const r = d.recess;
   const deep = ctx.detail >= 3;
-  reveals(w.part(spec.wall), f, o, r, o.jambL, o.jambR, false);
+  reveals(w.part(ctx.wall ?? spec.wall), f, o, r, o.jambL, o.jambR, false);
   // threshold
   quadL(w.part('concrete'), f, [o.s0, o.t0 + 0.012, 0], [o.s1, o.t0 + 0.012, 0], [o.s1, o.t0 + 0.012, -r], [o.s0, o.t0 + 0.012, -r], [0, 1, 0], [0.85, 0.85, 0.6, 0.6]);
 

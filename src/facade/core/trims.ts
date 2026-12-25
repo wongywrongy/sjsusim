@@ -6,16 +6,16 @@ import { miterDirs, type P2 } from './geom';
 import { FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_TOP, boxL, quadL, type PartBuf } from './mesh';
 import type { Run, Volume } from './plan';
 import type { BeltSpec } from './styles';
-import { footAo, runFrame, topAt, wallFoot, type EmitCtx } from './walls';
+import { footAo, matOn, runFrame, topAt, wallFoot, type EmitCtx } from './walls';
 
 /** One band from t0 to t1, standing `out` proud of the wall, around every ring of the volume. */
 export function sweepBand(ctx: EmitCtx, vol: Volume, t0: number, t1: number, out: number, mat: string, pad = 0.02): void {
   if (t1 - t0 < 0.01 || out < 0.004) return;
-  const part = ctx.w.part(mat);
   const miters = vol.rings.map((r) => miterDirs(r));
   for (const run of vol.runs) {
     if (run.hidden || run.length < 0.05) continue;
     if (run.baseT > t0 + 0.01) continue;
+    const part = ctx.w.part(matOn(ctx.plan.spec, run, mat));
     const topMin = Math.min(...run.top.map((p) => p.t));
     if (t1 > topMin + 0.3) continue;
     const ring = vol.rings[run.ring] as P2[];
@@ -114,9 +114,9 @@ export function emitBands(ctx: EmitCtx, vol: Volume): void {
 export function emitPilasters(ctx: EmitCtx, vol: Volume): void {
   const p = ctx.plan.spec.pilaster;
   if (!p || ctx.lod !== 0 || ctx.detail <= -1) return;
-  const part = ctx.w.part(p.mat);
   for (const run of vol.runs) {
     if (run.hidden || run.pilasters.length === 0) continue;
+    const part = ctx.w.part(matOn(ctx.plan.spec, run, p.mat));
     const f = runFrame(vol, run);
     const top = Math.min(...run.top.map((q) => q.t));
     for (const s of run.pilasters) {

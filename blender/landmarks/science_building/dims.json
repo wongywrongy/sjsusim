@@ -1,0 +1,25 @@
+{
+ "budgets": {
+  "science_building": {
+   "triangles": 17644,
+   "drawCalls": 7,
+   "MB": 0.57,
+   "textureMemoryMB": 5
+  },
+  "science_building_lod1": {
+   "triangles": 4286,
+   "drawCalls": 4,
+   "MB": 0.11,
+   "textureMemoryMB": 0.5
+  }
+ },
+ "doors": [
+  {
+   "name": "lobby, lawn side",
+   "at": [35.23,222.27],
+   "floorY": 0.57,
+   "bearingDeg": 59.0,
+   "width": 3.0
+  }
+ ]
+}

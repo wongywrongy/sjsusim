@@ -36,12 +36,14 @@ import geom  # noqa: E402
 import osm  # noqa: E402
 import rules  # noqa: E402
 import specs  # noqa: E402
+import structures  # noqa: E402
 
 PUBLIC = ROOT / "public" / "data"
 DERIVED = ROOT / "data" / "derived"
 OVERRIDES = ROOT / "data" / "overrides" / "buildings.json"
 PROPS_SRC = ROOT / "data" / "overrides" / "props.json"
 SPECS_DIR = ROOT / "data" / "building-specs"
+LANDMARKS_DIR = ROOT / "blender" / "landmarks"
 
 ND_XZ = osm.ND_XZ   # 1 cm
 ND_Y = 2            # 1 cm
@@ -1455,17 +1457,40 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     write_text(out_dir / "manifest.json",
                '{"buildings":[\n' + ",\n".join(dumps(e) for e in entries)
                + '\n],"version":1,"y0":' + dumps(coords.r(y0, 3)) + "}\n")
+    # Landmark structures: floors, walls and blocks go out as they are; their terrain patches change the
+    # ground from here on (terrain.bin, points, trees). Every baseY above was taken from the lidar ground,
+    # so a model's patches never move its own anchor.
+    structs, patches, struct_problems = structures.load(LANDMARKS_DIR)
+    messages.extend(struct_problems)
+    structures.write(out_dir / "structures.json", structs)
+    patched = structures.apply_patches(terrain, patches)
+    if patches and terrain.h is None:
+        messages.append("%d terrain patches not applied: the terrain is flat" % len(patches))
+    else:
+        idle = ["%s: %s" % (q["from"], q["name"]) for q in patched if q["nodes"] == 0]
+        if idle:
+            messages.append("%d terrain patches hold no terrain node (1 m grid) and change nothing: %s" % (len(idle), "; ".join(idle)))
     tmeta = terrain.write(out_dir)
     paths = build_paths(ways)
     write_array(out_dir / "paths.json", paths)
     area_feats, skipped = build_areas(areas, ways, {b["id"] for b in buildings}, messages)
     write_array(out_dir / "areas.json", area_feats)
     statue = victory_salute(terrain, derived_dir)
-    statue_is_prop = any(q["id"] == statue["id"] for q in props)
-    drawn_by = None if statue_is_prop else statue_prop(statue, props)
+    same = next((q for q in props if q["id"] == statue["id"]), None)
+    statue_is_prop = same is not None
+    if statue_is_prop:
+        # The prop draws it. The point stays for the directory and the picture check: at the prop's place, under its name.
+        statue["tags"]["position:lidar"] = "%s,%s" % (statue["x"], statue["z"])
+        statue["x"], statue["z"] = rxz(same["x"]), rxz(same["z"])
+        statue["y"] = ry(terrain.at(statue["x"], statue["z"]))
+        if same.get("name"):
+            statue["name"] = same["name"]
+        drawn_by = same["id"]
+    else:
+        drawn_by = statue_prop(statue, props)
     if drawn_by:
         statue["tags"]["prop"] = drawn_by
-    point_feats = build_points(points, terrain, None if statue_is_prop else statue)
+    point_feats = build_points(points, terrain, statue)
     write_array(out_dir / "points.json", point_feats)
     trees, n_osm_trees, n_osm_kept = build_trees(points, terrain, derived_dir, messages, entries)
     write_array(out_dir / "trees.json", trees)
@@ -1505,8 +1530,11 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "treesInCampus": sum(1 for t in trees if geom.point_in_polygon(t["x"], t["z"], campus_poly)),
         "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept,
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
+        "structures": {"buildings": len(structs), "floors": sum(len(q["floors"]) for q in structs),
+                       "walls": sum(len(q["walls"]) for q in structs), "blocks": sum(len(q["blocks"]) for q in structs),
+                       "patches": len(patched), "patchedNodes": sum(q["nodes"] for q in patched)},
         "statue": {"x": statue["x"], "y": statue["y"], "z": statue["z"], "source": statue["tags"]["source:position"],
-                   "in": "props.json" if statue_is_prop else "points.json", "drawnByProp": drawn_by},
+                   "in": "props.json and points.json" if statue_is_prop else "points.json", "drawnByProp": drawn_by},
         "messages": messages,
     }
     if not quiet:
@@ -1546,6 +1574,9 @@ def print_stats(s):
     t = s["terrain"]
     print("terrain: %s, %d x %d nodes every %g m, origin (%g, %g), Y %g..%g, y0 = %g m NAVD88"
           % (t["source"], t["width"], t["depth"], t["cell"], t["minX"], t["minZ"], t["minY"], t["maxY"], s["y0"]))
+    st = s["structures"]
+    print("structures: %d buildings, %d floors, %d walls, %d blocks; %d terrain patches set %d terrain nodes"
+          % (st["buildings"], st["floors"], st["walls"], st["blocks"], st["patches"], st["patchedNodes"]))
     print("props: %d %s" % (len(s["props"]), s["props"]))
     print("statue: %s" % s["statue"])
     for m in s["messages"]:

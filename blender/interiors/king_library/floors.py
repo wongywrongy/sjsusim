@@ -351,7 +351,7 @@ def fill(B, lv, plan, h, top):
                 lounge(B, *area, h, skip=skip2 + core)
 
 
-WARMLIGHT = ("lamp_soft", "#b99a68")
+WARMLIGHT = ("lamp_soft", "#a08a63")
 
 
 def warm_panels(B, u0, u1, h, top):
@@ -369,7 +369,7 @@ def warm_panels(B, u0, u1, h, top):
             m.flat(rect(x0 + 0.05, -4.9, x1 - 0.05, 2.37), z + 0.04, WHITE)
         for i in range(2):
             for v in (-3.1, 0.6):
-                B.light("panel", (a + (b - a) * (i + 0.5) / 2, v, z - 0.1), 4200 * C.EYE, 3000)
+                B.light("panel", (a + (b - a) * (i + 0.5) / 2, v, z + 0.3), 4200 * C.EYE, 3000)
 
 
 def corridor(B, h, top):

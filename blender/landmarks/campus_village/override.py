@@ -32,12 +32,12 @@ ring = lambda q: Polygon([p[:2] for p in q["ring"]]).buffer(0)
 
 def solids():
     """Ground-floor plans you can't enter, in each building's grid frame. Landings, stoops and soil stand above the ground
-    around them, and the game's ground doesn't climb them, so they count as solid."""
+    around them, so without structure.json (whose blocks replace these outlines) they count as solid."""
     A, B, C, Q = params.A, params.B, params.C, params.CV2
-    a = [ring(A), R(-13.4, -7.6, -21.6, -18.3)] + [R(c - 0.95, c + 0.95, -25.9, -21.9) for c in (-2.80, 10.50, 22.20, 16.32)] + [R(-6.2, 14.4, -24.15, -21.9), R(18.4, 28.6, -24.15, -21.9)]
+    a = [ring(A), R(-13.4, -7.6, -21.6, -18.3)] + [R(c - 0.95, c + 0.95, -25.9, -21.9) for c in (-2.80, 10.50, 22.20, 16.32)] + [R(x0, x1, -24.15, -21.9) for x0, x1 in A["beds"]] + [Polygon([(-17.85, 31.7), (-17.85, -24.9)] + A["terrace"]["corner"] + [(-12.68, -18.31), (-14.0, -18.31), (-14.0, 31.7)])]
     b = [ring(B), R(-31.80, -26.9, -13.2, 17.0), R(-15.2, -0.2, -11.15, 14.84), R(-0.3, 20.6, -2.2, 6.0)]
-    c = [ring(C), Polygon([(-2.86, -2.20), (0.15, -1.75), (2.35, -0.45), (3.55, 1.45), (3.85, 3.52), (-2.86, 3.52)]), R(-21.4, -13.2, 20.6, 22.4), R(-20.6, -14.0, 22.4, 24.0),
-         R(-23.2, -18.8, -31.8, -29.75), R(-23.2, -21.7, -40.8, -31.8)]
+    c = [ring(C), Polygon([(-2.86, -2.20), (0.15, -1.75), (2.35, -0.45), (3.55, 1.45), (3.85, 3.52), (-2.86, 3.52)]), R(-21.4, -13.2, 20.6, 22.4), R(-19.8, -13.4, 22.4, 24.0),
+         R(-23.2, -18.8, -31.8, -29.75), R(-23.2, -21.7, -37.6, -31.8)]
     # Campus Village 2: the glass line behind the piers; on the north, the west and the northern half of the east side brick
     # plinths close the bays, so there the outline runs along the piers
     g = Polygon([(-12.25, -29.60), (13.00, -29.60), (13.00, -29.00), (17.15, -29.00), (17.15, -22.30), (0.35, -22.30), (0.35, -11.50), (8.20, -9.67), (8.20, -7.47), (12.70, -7.47), (12.70, 9.48),

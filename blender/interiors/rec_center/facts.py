@@ -22,34 +22,32 @@ RECESS = 0.06                    # paving at the outer rim of the entrance reces
 # ---- the shell, from the exterior model [X]
 MAIN = ((-30.10, 29.70), (-34.45, 25.47))                           # line of the main doors
 MAIN_W, MAIN_HEAD = 5.76, 3.08
-OUTLINE = [(-34.6, 33.85), (-34.6, 32.8), (-30.1, 29.7), (-34.45, 25.47), (-35.43, 25.38), (-37.5, 26.2), (-37.5, 23.9), (-36.9, 23.9), (-36.9, 22.57), (-43.95, 20.94),
-           (-44.44, 20.73), (-44.44, 20.4), (-50.42, 20.4), (-50.42, -48.78), (-15.4, -48.78), (-15.4, -32.2),
-           (-19.4, -32.2), (-18.8, -29.0), (-17.7, -26.0), (-15.8, -24.0), (-13.0, -22.6), (-10.0, -21.9), (-6.0, -21.1), (-2.0, -20.55),
-           (4.1, -20.4), (43.1, -20.4), (43.1, -19.65), (61.2, -19.65), (61.2, -2.5), (59.55, -2.5), (59.55, 33.85)]
-LOWER = [(-19.4, -32.2), (-18.8, -29.0), (-17.7, -26.0), (-15.8, -24.0), (-13.0, -22.6), (-10.0, -21.9), (-6.0, -21.1), (-2.0, -20.55), (4.1, -20.4)]
-UPPER = [(-20.3, -48.2), (-19.2, -42.0), (-18.3, -36.0), (-17.6, -32.0), (-17.0, -29.0), (-16.0, -26.7), (-14.5, -25.0), (-13.0, -24.2),
-         (-10.0, -23.4), (-6.0, -22.75), (-2.0, -22.3), (2.0, -22.22), (43.1, -22.22)]
 ROWS = (4.88, 5.60, 6.52, 7.42, 8.32, 9.18, 10.05)
 RECESS_RING = [(-37.5, 26.2), (-35.43, 25.38), (-34.45, 25.47), (-30.1, 29.7), (-34.6, 32.8), (-34.6, 33.85), (-37.5, 33.85)]
 DECK = 0.17
 
-# outside doors: number, exterior object, a, b, out, head, opens (item of the leaves), room, name. Numbers 1 and 2 are those of data/nav/doors.json,
-# the others follow on. The exact line of the pool doors is read from dims.json.
-N1 = (-0.6971, 0.7170)
-DOORS = [
-    dict(n=1, obj="door_main", a=None, b=None, out=N1, head=2.58, leaf="rc_leaf_double", room="lobby", zone="hall", name="Main entrance", source="photo"),
-    dict(n=2, obj="door_southwest", a=(-50.42, -45.0), b=(-50.42, -45.85), out=(-1, 0), head=2.40, name="Offices", source="photo"),
-    dict(n=3, obj="door_north_a", a=(-22.05, 33.85), b=(-23.05, 33.85), out=(0, 1), head=3.0, name="Emergency exit", source="photo"),
-    dict(n=4, obj="door_north_b", a=(1.70, 33.85), b=(-0.80, 33.85), out=(0, 1), head=2.5, leaf="rc_leaf", room="gym", zone="gym", name="Gym exit to the paseo", source="photo"),
-    dict(n=5, obj="door_north_c", a=(4.20, 33.85), b=(1.70, 33.85), out=(0, 1), head=2.5, leaf="rc_leaf", room="gym", zone="gym", name="Gym exit to the paseo", source="photo"),
-    dict(n=6, obj="door_west", a=(-50.42, 11.6), b=(-50.42, 10.1), out=(-1, 0), head=2.55, leaf="rc_leaf", room="climbing", zone="hall", name="7th Street doors", source="photo"),
-    dict(n=7, obj="door_exit_west", a=(-50.42, -9.6), b=(-50.42, -10.6), out=(-1, 0), head=2.40, name="Emergency exit", source="photo"),
-    dict(n=8, obj="door_pool_a", near=(-18.9, -29.25), head=2.55, leaf="rc_leaf", room="south", zone="south", name="Pool deck", source="photo"),
-    dict(n=9, obj="door_pool_b", near=(-5.4, -21.0), head=2.55, leaf="rc_leaf", room="south", zone="south", name="Pool deck", source="photo"),
-    dict(n=10, obj="door_pool_e", a=(52.1, -19.65), b=(53.1, -19.65), out=(0, -1), head=2.40, leaf="rc_leaf", room="passage", zone="cardio", name="Pool deck", source="photo"),
-    dict(n=11, obj="door_fold", a=(44.6, -19.65), b=(48.7, -19.65), out=(0, -1), head=3.0, name="Multipurpose room, folding doors", source="photo"),
-]
-HIDE = ["stub_interior", "door_main_", "door_north_b", "door_north_c", "door_west", "door_pool_a", "door_pool_b", "door_pool_e", "door_terrace_n", "door_terrace_s"]
+# What each outside door of the exterior model leads to: name in dims.json -> (how it is used, room, zone, name).
+# "open": opens for whoever comes near. "up": a second-floor door to a terrace, an inside door here because one only gets there through the building.
+DOORS = {
+    "main": ("open", "lobby", "hall", "Main entrance"),
+    "north single": ("shut", "closed", None, "Emergency exit"),
+    "north pair 1": ("open", "gym", "gym", "Gym doors to the paseo"),
+    "north pair 2": ("open", "gym", "gym", "Gym doors to the paseo"),
+    "climbing terrace": ("up", "terrace_n", "hall", "North terrace"),
+    "climbing block west": ("open", "climbing", "hall", "7th Street doors"),
+    "west exit": ("shut", "closed", None, "Emergency exit"),
+    "south-west corner": ("shut", "closed", None, "Offices"),
+    "deck store 1": ("shut", "closed", None, "Pool store"),
+    "deck store 2": ("shut", "closed", None, "Pool store"),
+    "south terrace": ("up", "terrace_s", "south", "South terrace"),
+    "pool pair 1": ("open", "south", "south", "Pool deck"),
+    "pool pair 2": ("open", "south", "south", "Pool deck"),
+    "pool wall 1": ("shut", "closed", None, "Changing rooms"),
+    "pool wall 2": ("shut", "closed", None, "Service"),
+    "folding doors": ("shut", "closed", None, "Multipurpose room, folding doors"),
+    "passage": ("shut", "closed", None, "Service passage"),
+}
+HIDE = ["stub_interior", "door_main_", "door_north_b", "door_north_c", "door_west", "door_pool_a", "door_pool_b", "door_terrace_n", "door_terrace_s"]
 
 # ---- inside: walls and edges, all [G] unless noted
 WALL_N, WALL_E = 33.50, 59.20                                       # inner faces of the outer walls
@@ -63,22 +61,39 @@ STAIR = dict(foot=(-24.6, 17.65), w=2.6, n=16, tread=0.30, landing=1.6)         
 COURTS = (10.6, 28.0, 45.4)                                         # middle of the three basketball courts [N: three courts; P 35]
 MID_V = 16.6
 MULTI = (43.5, -19.30, 51.0, -2.75)
-PASSAGE = (51.35, -19.30, 53.9, -2.6)
 
 APPROXIMATE = ["The plan of the second floor and the exact line of every inside wall: no public floor plan was found.",
                "The place of the multi-activity court in the west wing, and that its goal is at the south end.",
                "Sizes and rows of the machines; where the studios, the corridor and the closed doors stand.",
                "The run of the track (about 205 m on the inside lane) between the columns.",
-               "The multipurpose room and the passage east of the pool: only their outside doors are known."]
+               "The multipurpose room behind the folding doors at the pool: only its outside doors are known."]
 
 
-def load():
-    """Door lines from the exterior's own facts file when it exists; its numbers must agree with the ones above."""
-    path = os.path.join(ROOT, "blender", "landmarks", "rec_center", "dims.json")
-    if not os.path.exists(path):
-        return None
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+with open(os.path.join(ROOT, "blender", "landmarks", "rec_center", "dims.json"), encoding="utf-8") as _f:
+    X = json.load(_f)                                               # the exterior model's own facts: doors, glass lines, outline
 
 
-X = load()
+def agree():
+    """The numbers copied above against the exterior's facts file."""
+    f = X["frame"]
+    bad = [k for k in ("x", "z", "yawDeg") if abs(f[k] - FRAME[k]) > 0.02]
+    bad += [l["id"] for l, m in zip(X["levels"], LEVELS) if abs(l["h"] - m[2]) > 0.01]
+    bad += [d["name"] for d in X["doors"] if d["name"] not in DOORS]
+    d = door("main")
+    bad += ["main doors"] * (max(abs(d["a"][0] + d["b"][0] - MAIN[0][0] - MAIN[1][0]), abs(d["a"][1] + d["b"][1] - MAIN[0][1] - MAIN[1][1])) > 0.2)
+    bad += ["paseo glass"] * (abs(glass("north band")["a"][1] - 34.55) > 0.05)
+    if bad:
+        raise ValueError("the exterior model has changed: " + ", ".join(bad))
+
+
+def door(name):
+    return next(d for d in X["doors"] if d["name"] == name)
+
+
+def glass(wall):
+    return next(g for g in X["glazing"] if g["wall"] == wall)
+
+
+OUTLINE = [tuple(p) for p in X["outline"]]
+LOWER = [tuple(p) for p in glass("pool side, ground floor")["path"]]
+UPPER = [tuple(p) for p in glass("pool side, curved band")["path"]] + [(4.1, -22.22)]

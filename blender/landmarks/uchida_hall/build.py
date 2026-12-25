@@ -106,14 +106,41 @@ def write_json(fr, base, budgets):
     floors = [dict(f, y=[round(base + y, 2) for y in f["y"]] if isinstance(f["y"], (list, tuple)) else round(base + f["y"], 2),
                    outline=[game(q) for q in f["outline"]]) for f in M.floors()]
     dims = {"about": "Written by blender/landmarks/%s/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. "
-                     "raisedFloors are outdoor steps and landings in the model that the terrain does not have; their polygons in override.json are solid until the game can stand a player on them: y is one height, or [top, bottom] for steps and ramps." % NAME,
+                     "raisedFloors are outdoor steps and landings (also in structure.json, whose blocks replace the solid polygons of override.json once merged): y is one height, or [top, bottom] for steps and ramps." % NAME,
             "id": KEY, "frame": {"x": fr.ax, "z": fr.az, "uAxisBearingDeg": bearing(fr, 1, 0), "vAxisBearingDeg": bearing(fr, 0, 1)},
             "model": {"baseY": base, "note": "model y = world Y - baseY"}, "doors": doors, "collisionPolygons": [{"index": i, "name": n, "solidUntilFloorsExist": f} for i, (n, _, f) in enumerate(M.solids())], "raisedFloors": floors, "estimated": M.GUESSED, "budgets": budgets}
     for name, data in (("override.json", over), ("dims.json", dims)):
         with open(os.path.join(HERE, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(compact(data) + "\n")
+    write_structure(fr, base)
     for d in doors:
         print("    door %-14s x %.2f z %.2f floor %.2f faces %.1f, %.2f m wide [%s]" % (d["name"], d["x"], d["z"], d["floorY"], d["bearingDeg"], d["width"], d["source"]))
+
+
+def write_structure(fr, base):
+    """structure.json: outdoor floors, thin walls and solid blocks in world meters (type Structure in shared/types.ts)."""
+    st = M.structure()
+    g = lambda q: [round(c, 3) + 0.0 for c in fr.grid_to_game(*q)]  # noqa: E731
+    y = lambda z: round(base + z, 2)  # noqa: E731
+
+    def level(f):
+        if "slope" in f:
+            a, za, b, zb = f["slope"]
+            return {"slope": [*g(a), y(za), *g(b), y(zb)]}
+        return {"y": y(f["y"])}
+
+    floors = []
+    for f in st["floors"]:
+        o = {"id": f["id"], "ring": [g(q) for q in f["ring"]], **level(f)}
+        if "riser" in f:
+            o["riser"] = round(f["riser"], 3)
+        floors.append(o)
+    out = {"building": KEY, "floors": floors, "walls": [[*g(w[:2]), *g(w[2:4]), y(w[4]), y(w[5])] for w in st["walls"]],
+           "blocks": [{"ring": [g(q) for q in r], "lo": y(a), "hi": y(b)} for r, a, b in st["blocks"]]}
+    if st.get("terrain"):
+        out["terrain"] = [{"name": t["name"], "ring": [g(q) for q in t["ring"]], **level(t)} for t in st["terrain"]]
+    with open(os.path.join(HERE, "structure.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(compact(out) + "\n")
 
 
 def main():

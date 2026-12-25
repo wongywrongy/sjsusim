@@ -2,8 +2,10 @@
  * The King Library from inside, in the real campus. Everything the game's URL understands works here, plus:
  *   ?at=<place>          start at a named place (views.ts): city, spine, atrium, escalator, stacks6, reading8, ...
  *   ?light=stand-in      the app shell's plain light instead of the Light track's
+ *   ?roof=open           sun through the one-sided roof, as in the game today
  *   ?with=nature,stream,trees,backdrop   run these tracks as well; without it the shell's plain stand-ins, which load fast
  */
+import { DoubleSide, type Material, type Mesh } from 'three';
 import type { GameSystem } from '../../shared/types';
 import type { SystemEntry } from '../../src/app/compose';
 import type { AppContext } from '../../src/app/context';
@@ -55,6 +57,16 @@ add.push(interiors);
 const game = await startApp({ systems: standIns(), replace, add, view: 'pos=-213,-52&look=100,3&time=13' });
 const app = game.ctx as AppContext;
 if (!wanted.has('nature')) cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
+
+/**
+ * The exterior is one-sided, and one-sided walls cast shadows with their backs only: the sun would shine through the roof
+ * onto the floors. Until the interiors system asks for both sides, the lab does. ?roof=open shows the game as it is.
+ */
+if (q.get('roof') !== 'open')
+  app.scene.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && /^king_library/.test(m.name)) for (const x of [m.material].flat() as Material[]) x.shadowSide = DoubleSide;
+  });
 
 async function show(v: View, time = 13): Promise<void> {
   const [x, y, z] = v.eye;

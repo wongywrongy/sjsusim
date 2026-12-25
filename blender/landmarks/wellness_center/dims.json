@@ -1,0 +1,79 @@
+{
+ "id": "w411545037",
+ "baseY": -0.25,
+ "doors": [
+  {
+   "name": "stair door in the south tower",
+   "x": 192.011,
+   "z": 71.932,
+   "bearingDeg": 59,
+   "width": 1.95,
+   "floorY": -0.2,
+   "topY": 2.2
+  },
+  {
+   "name": "south door under the glass box",
+   "x": 190.192,
+   "z": 64.627,
+   "bearingDeg": 59,
+   "width": 2.15,
+   "floorY": -0.2,
+   "topY": 2.5
+  },
+  {
+   "name": "main entrance",
+   "x": 178.815,
+   "z": 37.51,
+   "bearingDeg": 59,
+   "width": 2.2,
+   "floorY": -0.2,
+   "topY": 2.47
+  },
+  {
+   "name": "service door, guessed",
+   "x": 150.217,
+   "z": 45.146,
+   "bearingDeg": 239,
+   "width": 2.0,
+   "floorY": -0.2,
+   "topY": 2.15
+  },
+  {
+   "name": "service door, guessed",
+   "x": 160.793,
+   "z": 68.888,
+   "bearingDeg": 239,
+   "width": 2.0,
+   "floorY": -0.2,
+   "topY": 2.15
+  },
+  {
+   "name": "service door, guessed",
+   "x": 166.017,
+   "z": 77.591,
+   "bearingDeg": 239,
+   "width": 1.1,
+   "floorY": -0.2,
+   "topY": 2.15
+  }
+ ],
+ "guessed": [
+  "back (239), north end (329) and west half of the south end: same cream wall with slots, fins and crimson band",
+  "service doors at the back",
+  "rooms behind the glass",
+  "roof equipment (position from lidar, shape simple)",
+  "low part along the north end taken as solid"
+ ],
+ "budgets": {
+  "near": {
+   "triangles": 11421,
+   "drawCalls": 8,
+   "MB": 0.23
+  },
+  "far": {
+   "triangles": 1730,
+   "drawCalls": 1,
+   "MB": 0.04
+  }
+ }
+}

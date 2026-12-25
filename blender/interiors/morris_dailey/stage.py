@@ -3,6 +3,9 @@ from ..kit.mesh import rect
 from . import common as C, facts as F
 
 
+SET = 0.25                                  # how far the side drapes hang behind the edge of the opening
+
+
 def build(B):
     m = B.zone("hall")
     B.on("main")
@@ -22,7 +25,7 @@ def forestage(B):
     a = F.OPEN_W / 2
     o = a + F.FRAME_W
     m.flat([(F.U1, F.AX - o), (F.SPLAY_U, F.AX - a), (F.SPLAY_U, F.AX + a), (F.U1, F.AX + o)], h, C.STAGE_FLOOR, grain=(0, 1, 0))
-    m.flat(rect(F.SPLAY_U, F.WINGS[0], F.BACK_U, F.WINGS[1]), h, C.STAGE_FLOOR, grain=(0, 1, 0))
+    m.flat(rect(F.SPLAY_U, F.WINGS[0] - 0.4, F.BACK_U + 0.3, F.WINGS[1] + 0.4), h, C.STAGE_FLOOR, grain=(0, 1, 0))      # runs on under the drapes
     w = C.W(m, (F.APRON, F.APRON_N), (F.APRON, F.V0))
     C.panelling(w, 0, w.L, F.FRONT, h - 0.045, C.WOOD_L, small=0, cap=False, pitch=0.86, ends="L")
     w.bar(0, w.L, h - 0.045, h, -0.06, 0.0, C.WOOD_L, skip="", grain=w.dir(1, 0, 0))
@@ -76,15 +79,14 @@ def curtain(B):
     north = C.W(m, (u0, F.WINGS[1]), (u1, F.WINGS[1]))
     back = C.W(m, (u1, F.WINGS[1]), (u1, F.WINGS[0]))
     for i, w in enumerate((south, north, back)):
-        C.drape(w, 0, w.L, s, top, 0.0, C.BLACK, fold=0.30, depth=0.10, seed=40 + i, per=3)
+        # set back, so that no fold shows past the plaster
+        C.drape(w, -SET, w.L + SET, s, top + 0.02, SET if w is not back else 0.0, C.BLACK, fold=0.30, depth=0.10, seed=40 + i, per=3)
         B.stop(w.p(0, -0.1), w.p(w.L, -0.1), F.STAGE - 0.1, top)
-    C.drape(north, 0, 0.6, s, top, -0.12, C.VELVET, fold=0.20, depth=0.08, seed=44)
-    C.drape(south, south.L - 0.6, south.L, s, top, -0.12, C.VELVET, fold=0.20, depth=0.08, seed=45)
-    m.flat(rect(u0, F.WINGS[0], u1, F.WINGS[1]), top, C.BLACK, up=False)
+    m.flat(rect(u0 + 0.14, F.WINGS[0] - SET, u1, F.WINGS[1] + SET), top, C.BLACK, up=False)
     red = C.W(m, (u0 + 0.12, F.WINGS[1]), (u0 + 0.12, F.WINGS[0]))
-    C.drape(red, 0, red.L, top - 1.35, top, 0.0, C.VELVET, fold=0.24, depth=0.10, seed=50, both=True)
+    C.drape(red, -SET, red.L + SET, top - 1.35, top, 0.0, C.VELVET, fold=0.24, depth=0.10, seed=50, both=True)
     legs = C.W(m, (u0 + 0.34, F.WINGS[1]), (u0 + 0.34, F.WINGS[0]))
-    for i, (a, b) in enumerate(((0.0, 1.25), (legs.L - 1.25, legs.L))):
+    for i, (a, b) in enumerate(((-SET, 1.25), (legs.L - 1.25, legs.L + SET))):
         C.drape(legs, a, b, s, top - 0.6, 0.0, C.VELVET, fold=0.20, depth=0.11, seed=60 + i, both=True)
         B.stop(legs.p(a), legs.p(b), F.STAGE - 0.1, top, clear=True)
     # a blank screen

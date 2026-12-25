@@ -4,12 +4,14 @@ A building's inside is data: one JSON file says what you walk on, what stops you
 
 | | |
 |---|---|
-| Format, with every field explained | `types.ts` (stable: only optional fields may be added, and the agents building interiors are told) |
+| Format, with every field explained | `types.ts`. **Frozen**: only optional fields may be added, and the agents building interiors are told |
 | Check of a file, with readable errors | `data.ts` |
 | Floors, walls, doors, rooms, spots for any body | `space.ts`, `indoors.ts`; asked through `ctx.query` and `indoors` |
 | Loading near doors, moving leaves | `stream.ts`, `system.ts` (near 40 m, away 70 m) |
 | What you see: material, light, furniture | `runtime/`, `light/`: downloaded on the first approach |
-| Changes for `src/player` and `src/app` | `player/floors.patch`. **Status: not final yet.** Until then `player/storeys.ts` installs itself at start |
+| Is it walkable? | `audit.ts`: floods a building from its doors and names every gap, missing railing and place nobody can reach |
+| Changes for `src/player` and `src/app/world.ts` | `player/floors.patch` (`patch -p1`). **Status: final (24 Dec).** Works before it is applied too: `player/storeys.ts` installs itself at start |
+| In the game | a slot in `src/app/systems.ts`: `createSlot({ id: 'interiors', name: 'interiors', load: async () => (await import('../interiors')).createInteriorSystem() })`, last in the list |
 
 ## Add a building
 

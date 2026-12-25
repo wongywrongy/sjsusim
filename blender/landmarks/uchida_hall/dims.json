@@ -1,0 +1,159 @@
+{
+  "about": "Written by blender/landmarks/uchida_hall/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. raisedFloors are outdoor steps and landings (also in structure.json, whose blocks replace the solid polygons of override.json once merged): y is one height, or [top, bottom] for steps and ramps.",
+  "id": "w649334874",
+  "frame": {"x": -40.62, "z": 170.8, "uAxisBearingDeg": 58.9, "vAxisBearingDeg": 328.9},
+  "model": {"baseY": 0.16, "note": "model y = world Y - baseY"},
+  "doors": [
+    {
+      "id": "w649334874:1",
+      "name": "street",
+      "x": -57.14,
+      "z": 203.43,
+      "bearingDeg": 238.9,
+      "width": 1.86,
+      "floorY": 0.28,
+      "topY": 2.44,
+      "main": true,
+      "nodes": ["door_street_left", "door_street_right"],
+      "source": "photo",
+      "note": "in the brick porch beside the round bay"
+    },
+    {
+      "id": "w649334874:2",
+      "name": "lobby-east",
+      "x": -48.2,
+      "z": 145.47,
+      "bearingDeg": 328.9,
+      "width": 2.06,
+      "floorY": 0.19,
+      "topY": 2.36,
+      "main": true,
+      "nodes": ["door_lobby1_left", "door_lobby1_right"],
+      "source": "photo",
+      "note": "2014 glass lobby, north court"
+    },
+    {
+      "id": "w649334874:3",
+      "name": "lobby-west",
+      "x": -50.25,
+      "z": 146.71,
+      "bearingDeg": 328.9,
+      "width": 2.06,
+      "floorY": 0.19,
+      "topY": 2.36,
+      "main": true,
+      "nodes": ["door_lobby2_left", "door_lobby2_right"],
+      "source": "photo",
+      "note": "2014 glass lobby, north court"
+    },
+    {
+      "id": "w649334874:4",
+      "name": "link",
+      "x": -19.83,
+      "z": 185.82,
+      "bearingDeg": 148.9,
+      "width": 1.96,
+      "floorY": 0.21,
+      "topY": 2.36,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "beside the annex, toward the lawn"
+    },
+    {
+      "id": "w649334874:5",
+      "name": "north-west",
+      "x": -75.01,
+      "z": 167.67,
+      "bearingDeg": 328.9,
+      "width": 1.5,
+      "floorY": 0.26,
+      "topY": 2.36,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "small porch beside the north-west bay"
+    },
+    {
+      "id": "w649334874:6",
+      "name": "service",
+      "x": -85.25,
+      "z": 148.91,
+      "bearingDeg": 238.9,
+      "width": 2.6,
+      "floorY": 0.16,
+      "topY": 2.51,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "blue-grey double door of the north wing"
+    }
+  ],
+  "collisionPolygons": [
+    {"index": 0, "name": "hall", "solidUntilFloorsExist": false},
+    {"index": 1, "name": "north-west bay", "solidUntilFloorsExist": false},
+    {"index": 2, "name": "north aisle", "solidUntilFloorsExist": false},
+    {"index": 3, "name": "south aisle", "solidUntilFloorsExist": false},
+    {"index": 4, "name": "south-east bay", "solidUntilFloorsExist": false},
+    {"index": 5, "name": "south wing", "solidUntilFloorsExist": false},
+    {"index": 6, "name": "north wing", "solidUntilFloorsExist": false},
+    {"index": 7, "name": "north porch west", "solidUntilFloorsExist": false},
+    {"index": 8, "name": "lobby", "solidUntilFloorsExist": false},
+    {"index": 9, "name": "terrace", "solidUntilFloorsExist": false},
+    {"index": 10, "name": "annex", "solidUntilFloorsExist": false},
+    {"index": 11, "name": "buttress 1", "solidUntilFloorsExist": false},
+    {"index": 12, "name": "buttress 2", "solidUntilFloorsExist": false},
+    {"index": 13, "name": "buttress 3", "solidUntilFloorsExist": false},
+    {"index": 14, "name": "buttress 4", "solidUntilFloorsExist": false},
+    {"index": 15, "name": "buttress 5", "solidUntilFloorsExist": false},
+    {"index": 16, "name": "buttress 6", "solidUntilFloorsExist": false}
+  ],
+  "raisedFloors": [
+    {
+      "name": "street porch",
+      "y": 0.28,
+      "outline": [
+        [-58.671, 206.691],
+        [-58.195, 208.156],
+        [-58.007, 207.934],
+        [-57.729, 207.238],
+        [-57.538, 206.581],
+        [-57.325, 205.879],
+        [-57.025, 205.178],
+        [-56.49, 204.498],
+        [-57.833, 202.272],
+        [-58.133, 202.453],
+        [-60.816, 202.846]
+      ]
+    },
+    {"name": "north-west porch", "y": 0.26, "outline": [[-75.621, 168.214], [-74.243, 167.382], [-75.69, 164.985], [-77.068, 165.817]]},
+    {"name": "link porch", "y": 0.21, "outline": [[-20.286, 188.137], [-17.564, 186.494], [-18.468, 184.995], [-21.191, 186.639]]},
+    {
+      "name": "roof terrace",
+      "y": 4.36,
+      "outline": [
+        [-39.119, 154.709],
+        [-30.9, 149.749],
+        [-39.968, 134.723],
+        [-42.349, 135.81],
+        [-44.215, 137.17],
+        [-45.257, 138.733],
+        [-45.664, 140.672],
+        [-45.676, 142.49],
+        [-45.629, 143.922]
+      ]
+    }
+  ],
+  "estimated": [
+    "annex: 59 end, 329 wall of the one-floor strip, colour of the window frames (photos are older than the 2014 rebuild)",
+    "south gable colours (taken from the north gable)",
+    "court wall: window spacing beyond the two photographed columns",
+    "street wall north of the first buttress: upper window spacing",
+    "north-west porch: depth and doors",
+    "glass walls of the lobby toward the terrace"
+  ],
+  "budgets": {
+    "near": {"file": "public/models/landmarks/uchida_hall.glb", "MB": 1.54, "triangles": 17535, "drawCalls": 11, "textureMemoryMB": 34.7},
+    "far": {"file": "public/models/landmarks/uchida_hall_lod1.glb", "MB": 0.11, "triangles": 2495, "drawCalls": 3, "textureMemoryMB": 4.3}
+  }
+}

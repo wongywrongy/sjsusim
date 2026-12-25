@@ -24,7 +24,7 @@ import { type AppContext, PLACEHOLDER, QUALITY, type StepClock } from './context
 import { Heightfield } from './heightfield';
 import { SystemRunner, connectSteps, runFrame, startSystems } from './loop';
 import { type ViewParams, formatView, mergeView, parseParams } from './params';
-import { addModelsNotInData, checkProps, resolveModels, resolveProps } from './placements';
+import { checkProps, resolveModels, resolveProps } from './placements';
 import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from './sun';
@@ -118,7 +118,6 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         .then((json): Manifest => {
           const { manifest: m, dropped } = checkManifest(json);
           if (dropped.length) console.warn(`[app] manifest.json: ${dropped.length} entries dropped: ${dropped.slice(0, 8).join('; ')}`);
-          addModelsNotInData(m, assets);
           resolveModels(m, assets);
           return m;
         })
@@ -225,6 +224,8 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   const clock: StepClock = { dt: FIXED_DT, tick: 0, alpha: 0 };
   const pending = new Set<Promise<unknown>>();
+  const input = new PlayerInput(ui.canvas);
+  const controller = new PlayerController(world, input);
   const ctx: AppContext = {
     scene,
     camera,
@@ -238,6 +239,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     query: createWorldQuery(world),
     world,
     clock,
+    controller,
     setTime,
     assets,
     settings,
@@ -251,8 +253,6 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   };
 
   // ---------- player ----------
-  const input = new PlayerInput(ui.canvas);
-  const controller = new PlayerController(world, input);
   /** Same rule for the URL and for goto(): two numbers stand on the ground, three put the camera exactly there. */
   const place = (pos: { x: number; y: number | null; z: number }, fly: boolean): void => {
     const standingEye = world.groundAt(pos.x, pos.z) + PLAYER.eyeHeight;

@@ -42,9 +42,9 @@ export function interiorUniforms(surfaces: SurfaceTable, pictures: Texture) {
     iMirror: { value: null as Texture | null },
     /** Height of the mirrored floor, how strong, 1 / drawing buffer size. */
     iMirrorA: { value: new Vector4(0, 0, 1, 1) },
-    /** Contact shadows: one layer per level. */
+    /** How open the floor is, and whether there is one: touch.ts. One layer per floor height. */
     iTouch: { value: emptyLayers() as DataArrayTexture },
-    /** Lower corner u, v, cells per metre u, v. */
+    /** Lower corner u, v; one over the size in metres. */
     iTouchA: { value: new Vector4(0, 0, 1, 1) },
     /** Floor heights of the levels, lowest first; unused ones are very high. */
     iLevels: { value: new Vector4(1e4, 1e4, 1e4, 1e4) },
@@ -78,7 +78,7 @@ function emptyVolume(): Data3DTexture {
 }
 
 function emptyLayers(): DataArrayTexture {
-  const t = new DataArrayTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 1);
+  const t = new DataArrayTexture(new Uint8Array([255, 0, 255, 255]), 1, 1, 1);
   t.needsUpdate = true;
   return t;
 }
@@ -217,10 +217,10 @@ float iCorner( vec3 p, vec3 n ) {
 	int l = p.z > iLevels.w - 0.3 ? 3 : p.z > iLevels.z - 0.3 ? 2 : p.z > iLevels.y - 0.3 ? 1 : 0;
 	float up = p.z - iLevels[ l ];
 	vec2 uv = ( p.xy + n.xy * 0.10 - iTouchA.xy ) * iTouchA.zw;
-	float t = texture( iTouch, vec3( uv, float( l ) ) ).r;
+	vec2 t = texture( iTouch, vec3( uv, float( l ) ) ).rg;
 	float low = exp( - max( up, 0.0 ) * 5.0 );
-	float floorPart = mix( 1.0, t, low * step( 0.3, n.z ) );
-	float wallPart = 1.0 - 0.42 * exp( - max( up, 0.0 ) * 7.0 ) * ( 1.0 - abs( n.z ) );
+	float floorPart = mix( 1.0, t.r, low * step( 0.3, n.z ) );
+	float wallPart = 1.0 - 0.42 * t.g * exp( - max( up, 0.0 ) * 7.0 ) * ( 1.0 - abs( n.z ) );
 	return floorPart * wallPart;
 }
 `;
@@ -352,7 +352,7 @@ export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: 
 /** Lamps and sky for the time of day. `sunUp`: sine of the sun's elevation; `night`: 0 day, 1 night. */
 export function setHour(u: InteriorUniforms, sunUp: number, night: number, dusk: Color): void {
   const day = Math.max(0, Math.min(1, (sunUp + 0.06) / 0.5)) ** 0.7 * (1 - night);
-  u.iDayC.value.set(0.94, 0.98, 1.06).multiplyScalar(day * 4.2);
+  u.iDayC.value.set(0.94, 0.98, 1.06).multiplyScalar(day * 2.2);
   if (day > 0 && sunUp < 0.2) u.iDayC.value.multiply(new Vector3(dusk.r, dusk.g, dusk.b));
   // By day the lamps are on as well, but the eye has adapted to more light.
   const lamp = 1.08 - 0.1 * night;

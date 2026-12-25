@@ -21,11 +21,19 @@ import { createPlaceholderTerrain } from './terrain';
 
 export { type SystemEntry, resolveSystem } from './compose';
 
-// The light comes first: it sets up the shadows and the picture that everything after it is drawn into.
+// The bike (R gets on and off). First, because it places the camera that everything after it looks through.
+const ride = createSlot({
+  id: 'ride',
+  name: 'ride',
+  load: async () => (await import('../ride')).createRideSystem({ onBell: () => void import('../audio').then((m) => m.sound.bell()) }),
+});
+
+// The light sets up the shadows and the picture that everything after it is drawn into.
 const light = createSlot({ id: 'light-placeholder', name: 'light', load: async () => (await import('../light')).createLight(), standIn: () => [createPlaceholderLight()] });
 
 // Ground, street furniture and grass. Stand-in: the terrain mesh with a painted map.
-const nature = createSlot({ id: 'terrain-placeholder', name: 'nature', load: async () => (await import('../nature')).createNatureSystem(), standIn: () => [createPlaceholderTerrain()] });
+// `ownGroundAt`: walkers and wheels stand on the ground that is drawn (lowered streets, curbs), not 0.14 m above it.
+const nature = createSlot({ id: 'terrain-placeholder', name: 'nature', load: async () => (await import('../nature')).createNatureSystem({ ground: { ownGroundAt: true } }), standIn: () => [createPlaceholderTerrain()] });
 
 // Generated buildings with their facades, landmark models and hero props, loaded by distance. Stand-in: plain boxes.
 // `early`: it starts alongside the ground instead of after it. Neither needs the other, and it is mostly downloads.
@@ -42,7 +50,7 @@ const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', load: async () =
 // so the campus comes first (src/audio/README.md). `sound.bell()` from the same module is for the ride's `onBell`.
 const audio = createSlot({ id: 'audio', name: 'audio', load: async () => (await import('../audio')).default });
 
-export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio];
+export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, backdrop, audio];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

@@ -80,6 +80,12 @@ export interface WindowSpec {
   glass: string;
   frame: string;
   sillMat: string;
+  /** punched: this many windows side by side in each bay (pairs, threes); 1 when absent. */
+  group?: number;
+  /** Wall between the windows of a group, meters. */
+  groupGap?: number;
+  /** One strip per bay through every storey instead of a window per storey. */
+  through?: boolean;
 }
 
 export interface DoorSpec {

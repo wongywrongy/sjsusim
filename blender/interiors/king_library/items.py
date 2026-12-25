@@ -8,7 +8,7 @@ from ..kit.mesh import Mesh, rect
 STEEL, DARK = "steel", ("satin", "#26292c")
 SHELF, BACK = ("powder", "#d2cec2"), ("powder", "#8f8b80")
 WOOD = ("oak", "#d69a62")
-CHERRY = ("mahogany", "#d99a76")
+CHERRY = ("oak", "#a8623f")
 TOP = ("laminate", "#e4e3de")
 BOOKS = ["#6b2f2a", "#2f3f5c", "#3d5a45", "#8a7a55", "#25272b", "#a89b80", "#5b3b55", "#7a4a2a", "#39606b", "#b9b2a2", "#4b4f57", "#84352c"]
 
@@ -20,7 +20,7 @@ def mix(a, b, t):
 
 
 def plain(c):
-    return ("fabric", c)
+    return ("carpet", c)                                   # its fine lines, stood upright, pass for spines
 
 
 def _books(m, x, y0, y1, h, face, rng, simple=False):
@@ -28,10 +28,10 @@ def _books(m, x, y0, y1, h, face, rng, simple=False):
     y = y0
     end = y1 - (rng.random() * 0.25 if rng.random() < 0.5 else 0.02)
     while y < end - 0.05:
-        w = min(end - y, rng.choice((0.3, 0.5, 0.7)) if simple else rng.choice((0.10, 0.14, 0.2, 0.26, 0.3)))
-        t = 0.235 if simple else rng.choice((0.2, 0.22, 0.24, 0.26))
+        w = min(end - y, rng.choice((0.3, 0.5, 0.7)) if simple else rng.choice((0.05, 0.07, 0.09, 0.12, 0.16, 0.2)))
+        t = 0.235 if simple else rng.choice((0.19, 0.21, 0.225, 0.24, 0.26))
         a, b = ((x, y), (x, y + w)) if face > 0 else ((x, y + w), (x, y))
-        m.upright(a, b, h, h + t, plain(mix(rng.choice(BOOKS), "#5a5048", 0.6 if simple else 0.0)))
+        m.upright(a, b, h, h + t, plain(mix(rng.choice(BOOKS), "#5a5048", 0.6 if simple else 0.22)), grain=(0, 0, 1))
         if not simple and h < 1.7:
             q = [(x, y, h + t), (x, y + w, h + t), (x - face * 0.17, y + w, h + t), (x - face * 0.17, y, h + t)]
             m.face(q if face > 0 else q[::-1], plain("#cfc8b6"))

@@ -8,9 +8,10 @@ import {
   areaUp, cleanRing, convexHull, cornerTurn, dist, distPointSeg, edgeNormal, minAreaRect, oppositeOverlap, orient, pointInPoly, polyArea,
   rectAlong, ringCentroid, type P2, type Poly, type Rect as BRect,
 } from './geom';
+import { materialDef, tintKey } from './palette';
 import type { ProfilePoint, Rect } from './panel';
 import { hashString, mix32, Rng } from './rng';
-import { applyFacadeHints, readFacadeHints, sideFor, windowFromHints, type EntranceHint, type EntranceKind, type FacadeHints } from './spec';
+import { applyFacadeHints, readFacadeHints, sideFor, windowFromHints, type EntranceHint, type EntranceKind, type FacadeHints, type SideHint } from './spec';
 import { resolveStyle, type Dims, type DoorSpec, type StyleSpec, type WindowSpec } from './styles';
 
 export interface FacadeOptions {
@@ -108,6 +109,8 @@ export interface Run {
   blank: boolean;
   win: WindowSpec | null;
   bayW: number;
+  /** From a FacadeSpec side rule: this wall's own material key; null = the style's wall. */
+  wall: string | null;
 }
 
 export type RoofKind = 'flat' | 'gabled' | 'hipped' | 'shed' | 'pyramidal';
@@ -373,7 +376,7 @@ function buildRuns(vol: Volume, uSeed: number, hull: readonly P2[]): Run[] {
         ring: ri, edge: i, ax: a[0], az: a[1], bx: b[0], bz: b[1], nx: nn[0], nz: nn[1], length, uOff: u,
         turn0: cornerTurn(ring, i), turn1: cornerTurn(ring, (i + 1) % n),
         facing: ri === 0 ? 'side' : 'court', exposed, baseT: 0, footT: 0, top, bays: [], openings: [], pilasters: [], storefront: false, hidden: false,
-        blank: false, win: null, bayW: 0,
+        blank: false, win: null, bayW: 0, wall: null,
       });
       u += length;
     }
@@ -683,6 +686,30 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
   const refFloors = spec.key === 'canopy'
     ? []
     : planFloors(spec, startOf(ref), ref.deckT, levelHint, true, hints?.storeys != null);
+  // Where a wall stands on the frontage that faces a side's way: 0..1 from left to right seen from
+  // outside, over every outline on the ground (the measure of an entrance's `along`).
+  const frontage = new Map<SideHint, [number, number]>();
+  const alongSide = (side: SideHint, run: Run): number => {
+    const tx = side.nz;
+    const tz = -side.nx;
+    let ext = frontage.get(side);
+    if (!ext) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const v of volumes) {
+        if (!v.ground) continue;
+        for (const q of v.rings[0] as P2[]) {
+          const t = q[0] * tx + q[1] * tz;
+          if (t < lo) lo = t;
+          if (t > hi) hi = t;
+        }
+      }
+      ext = [lo, hi];
+      frontage.set(side, ext);
+    }
+    if (!(ext[1] > ext[0])) return 0.5;
+    return (((run.ax + run.bx) / 2) * tx + ((run.az + run.bz) / 2) * tz - ext[0]) / (ext[1] - ext[0]);
+  };
   for (const vol of volumes) {
     if (vol.roofbox || spec.key === 'canopy') vol.floors = [];
     else if (vol === ref) vol.floors = refFloors;
@@ -697,12 +724,20 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
     vol.runs = buildRuns(vol, uSeed, hull);
     if (vol.roofbox) continue;
     for (const run of vol.runs) {
-      const side = run.ring === 0 ? sideFor(hints, run.nx, run.nz) : null;
+      const side = run.ring === 0 ? sideFor(hints, run.nx, run.nz, (sd) => alongSide(sd, run)) : null;
       if (side) {
         if (side.blank || side.windows?.type === 'none') run.blank = true;
         else if (side.windows) {
           run.win = windowFromHints(spec.win, side.windows);
           if (side.windows.bay !== undefined) run.bayW = side.windows.bay;
+        }
+        if ((side.wall || side.wallColor) && spec.key !== 'parking_garage' && spec.key !== 'canopy') {
+          // another kind of wall only when the side names one; then its colour
+          // a key of the library is taken as it is; words ("brick") change the wall only when they name another kind than it is
+          let key = spec.wall;
+          if (side.wall && (side.wallExact || materialDef(side.wall).family !== materialDef(key).family)) key = side.wall;
+          if (side.wallColor) key = tintKey(key, side.wallColor);
+          if (key !== spec.wall) run.wall = key;
         }
       }
       layoutBays(run, spec);
@@ -1173,6 +1208,8 @@ function planOpenings(plan: BuildingPlan): void {
       const isFrontRun = run === plan.frontRun;
       const sf = vol.ground && spec.storefront && run.facing === 'front' && run.baseT < 0.1 && !run.win ? spec.storefront : null;
       run.storefront = !!sf;
+      /** Bays whose window runs up through the storeys (WindowSpec.through). */
+      const strips = new Map<number, Opening[]>();
 
       for (let f = 0; f < nFloors; f++) {
         const ft0 = floors[f] as number;
@@ -1374,24 +1411,43 @@ function planOpenings(plan: BuildingPlan): void {
             t1 = Math.min(t0 + ws.height, ft1 - Math.min(ws.minDrop, 0.3), topMin - 0.12);
             if (t1 - t0 < 0.45) continue;
           }
-          let s0: number;
-          let s1: number;
-          if (ws.mode === 'ribbon') {
-            s0 = bay.s0 + pilHalf;
-            s1 = bay.s1 - pilHalf;
-          } else {
-            const w = Math.min(ws.width, bw - Math.min(0.5, bw * 0.35));
-            if (w < 0.3) continue;
-            s0 = bc - w / 2;
-            s1 = bc + w / 2;
+          if (ws.through) {
+            // one strip per bay through the storeys: the window of a storey above lengthens the one below
+            const below = strips.get(bi);
+            if (below) {
+              const storeys = (below[0] as Opening).win ? ((below[0] as Opening).win as WindowSpec).rows + 1 : 2;
+              for (const o of below) {
+                o.t1 = t1;
+                o.win = { ...ws, rows: storeys, rowSplit: 0.5 };
+              }
+              continue;
+            }
           }
-          if (s1 - s0 < 0.4) continue;
-          const o = blankOpening('window', { s0, s1, t0, t1 }, f);
-          o.win = ws;
-          o.roomCol = col;
-          o.roomRow = roomRow;
-          o.ceilT = ceilT;
-          run.openings.push(o);
+          const spans: [number, number][] = [];
+          if (ws.mode === 'ribbon') spans.push([bay.s0 + pilHalf, bay.s1 - pilHalf]);
+          else {
+            // a group stands as a whole in the middle of the bay; it loses windows until it fits
+            const room = bw - Math.min(0.5, bw * 0.35);
+            const gap = ws.groupGap ?? 0.3;
+            let n = Math.max(1, ws.group ?? 1);
+            while (n > 1 && n * ws.width + (n - 1) * gap > room) n--;
+            const w = n > 1 ? ws.width : Math.min(ws.width, room);
+            if (w < 0.3) continue;
+            const total = n * w + (n - 1) * gap;
+            for (let k = 0; k < n; k++) spans.push([bc - total / 2 + k * (w + gap), bc - total / 2 + k * (w + gap) + w]);
+          }
+          const made: Opening[] = [];
+          for (const [s0, s1] of spans) {
+            if (s1 - s0 < 0.4) continue;
+            const o = blankOpening('window', { s0, s1, t0, t1 }, f);
+            o.win = ws.through ? { ...ws, rows: 1 } : ws;
+            o.roomCol = col;
+            o.roomRow = roomRow;
+            o.ceilT = ceilT;
+            run.openings.push(o);
+            made.push(o);
+          }
+          if (ws.through && made.length > 0) strips.set(bi, made);
         }
       }
       // Keep only openings that sit inside the wall and do not overlap an earlier one.

@@ -118,7 +118,7 @@ def side(B, north):
         for k, sg in enumerate((-1, 1)):
             a0, a1 = sorted((c + sg * (half - 0.03), c + sg * (r - 0.08)))
             C.drape(w, a0, a1, F.CAP + 0.05, spring - 0.1, -0.03, C.DRAPE, fold=0.10, depth=0.10, seed=int(c * 10) + k, flare=0.16, rows=3)
-        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), 2.0, F.CROWN - F.SILL - 0.3, 0.85)
+        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), F.WINDOW_W - 0.25, F.CROWN - F.SILL - 0.4, 0.9)
         # the exit below it
         f = lo(c)
         C.exit_doors(w, c, F.EXIT_W, f, F.EXIT_HEAD - 0.05)
@@ -192,10 +192,10 @@ def front(B):
         w.turn([(c + sg * (o - 0.02), lo, -n), (c + sg * (a + 0.02), lo, d - n), (c + sg * (a + 0.02), lo + 0.55, d - n), (c + sg * (o - 0.02), lo + 0.55, -n)], (-sg, 0, -1), C.PLASTER)
         w.turn([(c + sg * (o - 0.02), lo + 0.55, -n), (c + sg * (a + 0.02), lo + 0.55, d - n), (c + sg * a, lo + 0.55, d), (c + sg * o, lo + 0.55, 0)], (0, 1, 0), C.PLASTER)
         # inner edge, a flat band toward the curtain
-        w.turn([(c + sg * a, lo, d), (c + sg * a, F.OPEN_TOP, d), (c + sg * a, F.OPEN_TOP, d + 0.14), (c + sg * a, lo, d + 0.14)], (-sg, 0, 0), C.PLASTER)
+        w.turn([(c + sg * a, lo, d), (c + sg * a, F.OPEN_TOP, d), (c + sg * a, F.OPEN_TOP, d + 0.28), (c + sg * a, lo, d + 0.28)], (-sg, 0, 0), C.PLASTER)
         B.stops([w.p(c + sg * o), w.p(c + sg * a, d)], lo - 0.1, F.CEIL)
     w.turn([(c - o, top, 0), (c + o, top, 0), (c + a, F.OPEN_TOP, d), (c - a, F.OPEN_TOP, d)], (0, -1, -1), C.PLASTER)
-    w.turn([(c - a, F.OPEN_TOP, d), (c + a, F.OPEN_TOP, d), (c + a, F.OPEN_TOP, d + 0.14), (c - a, F.OPEN_TOP, d + 0.14)], (0, -1, 0), C.PLASTER)
+    w.turn([(c - a, F.OPEN_TOP, d), (c + a, F.OPEN_TOP, d), (c + a, F.OPEN_TOP, d + 0.28), (c - a, F.OPEN_TOP, d + 0.28)], (0, -1, 0), C.PLASTER)
     w.bar(c - o - 0.11, c + o + 0.11, top - 0.02, top + 0.11, -0.07, 0.0, C.PLASTER)
     C.panelling(w, 0, c - o - 0.16, F.FRONT, F.CAP)
     C.panelling(w, c + o + 0.16, w.L, F.STAGE, F.CAP)

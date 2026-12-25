@@ -44,27 +44,8 @@ const exists = (files: FileIndex, path: unknown): path is string => typeof path 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isRing = (r: unknown): r is XZ[] => Array.isArray(r) && r.length >= 3 && r.every((p) => Array.isArray(p) && isNum(p[0]) && isNum(p[1]));
 
-/**
- * STOPGAP, to go when the data catches up. Landmark models that exist in public/ but that neither the manifest nor
- * data/overrides/buildings.json names yet. A line here does nothing once the manifest entry has a model of its own.
- * The override that replaces the Tower Hall line:
- *   "w25774628": { "model": { "path": "models/landmarks/tower_hall.glb", "lod1Path": "models/landmarks/tower_hall_lod1.glb" } }
- */
-const MODELS_NOT_IN_DATA: Readonly<Record<string, string>> = {
-  w25774628: 'models/landmarks/tower_hall', // Tower Hall
-};
-
-/** Give the entries above their model, if the files are there. Call before resolveModels(). Returns the ids it changed. */
-export function addModelsNotInData(manifest: Manifest, files: FileIndex, list: Readonly<Record<string, string>> = MODELS_NOT_IN_DATA): string[] {
-  const changed: string[] = [];
-  for (const e of manifest.buildings) {
-    const base = list[e.id];
-    if (!base || e.model?.path || !exists(files, `${base}.glb`)) continue;
-    e.model = { path: `${base}.glb`, ...(exists(files, `${base}_lod1.glb`) ? { lod1Path: `${base}_lod1.glb` } : {}) };
-    changed.push(e.id);
-  }
-  return changed;
-}
+/** @deprecated The data names every model now. Does nothing; here only until labs/ui/app/start.ts stops importing it. */
+export const addModelsNotInData = (_manifest: Manifest, _files: FileIndex): string[] => [];
 
 /**
  * Call before anything draws. An entry whose `model.path` file is missing loses `model`, so the generated building is

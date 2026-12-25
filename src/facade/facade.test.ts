@@ -606,6 +606,79 @@ describe('FacadeSpec', () => {
     expect(doors.map((d) => d.id).sort()).toEqual(['spec-door:0', 'spec-door:1']);
   });
 
+  it('gives a side its own wall and colour, and a stretch of a side its own rule', () => {
+    // fields the shared type does not have yet: sides[].wall, sides[].wallColor, sides[].span
+    const spec = {
+      confidence: 'photo', wallColor: '#d8cfc0',
+      sides: [{ bearingDeg: 180, wallColor: '#aa3322' }, { bearingDeg: 0, wall: 'brick' }, { bearingDeg: 90, wall: 'metal_panel', wallColor: '#6a7a88', blank: true }],
+    } as unknown as FacadeSpec;
+    const e = campusBlock('side-walls', { facade: spec });
+    for (const lod of LODS) {
+      const r = buildFacade(e, { lod });
+      expect(inspect(r).problems, `lod ${lod}`).toEqual([]);
+      const tris = [...trianglesOf(r)].filter((t) => Math.max(t.ay, t.by, t.cy) > 3);
+      const on = (keep: (t: Tri) => boolean): Set<string> => new Set(tris.filter(keep).map((t) => t.part.material));
+      const south = on((t) => t.nz > 0.9 && [t.az, t.bz, t.cz].every((z) => Math.abs(z - 10) < 0.02));
+      const north = on((t) => t.nz < -0.9 && [t.az, t.bz, t.cz].every((z) => Math.abs(z + 10) < 0.02));
+      const east = on((t) => t.nx > 0.9 && [t.ax, t.bx, t.cx].every((x) => Math.abs(x - 20) < 0.02));
+      const west = on((t) => t.nx < -0.9 && [t.ax, t.bx, t.cx].every((x) => Math.abs(x + 20) < 0.02));
+      expect(south.has('concrete#aa3322') && !south.has('concrete#d8cfc0'), `south, lod ${lod}: ${[...south].join(' ')}`).toBe(true);
+      expect(north.has('brick_red') && !north.has('concrete#d8cfc0'), `north, lod ${lod}: ${[...north].join(' ')}`).toBe(true);
+      expect(east.has('metal_panel#6a7a88') && !east.has('concrete#d8cfc0'), `east, lod ${lod}: ${[...east].join(' ')}`).toBe(true);
+      expect(west.has('concrete#d8cfc0'), `west, lod ${lod}: ${[...west].join(' ')}`).toBe(true);
+      for (const m of inspect(r).materials) expect(FAMILIES).toContain(materialDef(m).family);
+    }
+    // a U open to the south: the two wing ends and the back of the court face the same way and differ
+    const u: XZ[] = [[-30, 20], [-15, 20], [-15, 0], [15, 0], [15, 20], [30, 20], [30, -15], [-30, -15]];
+    const spans = {
+      confidence: 'photo',
+      sides: [{ bearingDeg: 180, wallColor: '#c9b089' }, { bearingDeg: 180, span: [0, 0.3], wall: 'brick', blank: true }, { bearingDeg: 180, span: [0.7, 1], wall: 'metal panel', wallColor: '#6a7a88' }],
+    } as unknown as FacadeSpec;
+    const ue = entry('u-walls', [{ outer: u }], 14, { kind: 'university', tier: 'campus', campus: true, material: { wall: 'concrete', roof: 'roof_gravel', style: 'academic' }, facade: spans });
+    const plan = planBuilding(ue, { lod: 0 });
+    const facingSouth = (plan?.volumes ?? []).flatMap((v) => v.runs).filter((r) => r.nz > 0.9).sort((a, b) => a.ax + a.bx - (b.ax + b.bx));
+    expect(facingSouth.map((r) => r.wall)).toEqual(['brick_red', 'concrete#c9b089', 'metal_panel#6a7a88']);
+    expect(facingSouth.map((r) => r.blank)).toEqual([true, false, false]);
+    for (const lod of LODS) expect(inspect(buildFacade(ue, { lod })).problems, `u lod ${lod}`).toEqual([]);
+  });
+
+  it('sets windows in pairs and runs a strip of glass through the storeys', () => {
+    // fields the shared type does not have yet: windows.group, windows.groupGap, windows.through
+    const pairs = campusBlock('pairs', { facade: { confidence: 'photo', windows: { type: 'punched', width: 0.8, height: 1.8, bay: 4, group: 2, groupGap: 0.25 } } as unknown as FacadeSpec });
+    const single = campusBlock('pairs', { facade: { confidence: 'photo', windows: { type: 'punched', width: 0.8, height: 1.8, bay: 4 } } });
+    const windowsOf = (e: BuildingEntry) => (planBuilding(e, { lod: 0 })?.volumes ?? []).flatMap((v) => v.runs).map((r) => r.openings.filter((o) => o.kind === 'window'));
+    const two = windowsOf(pairs);
+    const one = windowsOf(single);
+    two.forEach((wins, i) => expect(wins.length).toBe((one[i] as unknown[]).length * 2));
+    // the two of a pair stand 0.25 m apart
+    const top = (two[0] ?? []).filter((o) => o.floor === 2).sort((a, b) => a.s0 - b.s0);
+    expect(top.length).toBeGreaterThan(3);
+    expect((top[1] as { s0: number }).s0 - (top[0] as { s1: number }).s1).toBeCloseTo(0.25, 3);
+    expect((top[0] as { s0: number; s1: number }).s1 - (top[0] as { s0: number }).s0).toBeCloseTo(0.8, 3);
+
+    const strips = campusBlock('strips', { facade: { confidence: 'photo', sides: [{ bearingDeg: 180, windows: { type: 'slit', width: 0.7, bay: 3, through: true } }] } as unknown as FacadeSpec });
+    const plan = planBuilding(strips, { lod: 0 });
+    const south = (plan?.volumes ?? []).flatMap((v) => v.runs).find((r) => r.nz > 0.9);
+    const floors = plan?.volumes[0]?.floors ?? [];
+    const wins = (south?.openings ?? []).filter((o) => o.kind === 'window');
+    expect(wins.length).toBeGreaterThan(5);
+    expect(wins.length).toBeLessThanOrEqual(south?.bays.length ?? 0);
+    // each runs from the ground storey past both floors above it
+    for (const o of wins) {
+      expect(o.t0).toBeLessThan(floors[1] as number);
+      expect(o.t1).toBeGreaterThan(floors[2] as number);
+    }
+    for (const e of [pairs, strips]) {
+      for (const lod of LODS) {
+        const r = buildFacadeDetailed(e, { lod });
+        const f = inspect(r);
+        expect(f.problems, `${e.id} lod ${lod}`).toEqual([]);
+        expect(f.degenerate + f.reversed, `${e.id} lod ${lod}`).toBe(0);
+        expect(r.triangles).toBeLessThanOrEqual(r.stats.budget);
+      }
+    }
+  });
+
   it('survives any spec on real outlines', () => {
     const pool = loadEntries().entries;
     const rnd = mulberry(20261224);

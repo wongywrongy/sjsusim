@@ -11,8 +11,8 @@ STEEL = ("powder", "#161617")
 PLY = ("satin", "#c9a878")
 END = C.over("mahogany", "#5f2c1b")
 PAD = C.over("mahogany", "#4c2417")
-FROST = ("lamp_soft", "#f4cd8c")
-AMBER = ("lamp_soft", "#e08a24")
+FROST = ("lamp_soft", "#efbd6c")
+AMBER = ("lamp_soft", "#d4701c")
 
 
 def plate(m, at, outline, t, front, back=None, edge=None, sides=None):

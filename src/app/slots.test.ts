@@ -262,9 +262,9 @@ describe('slots in a page\'s list', () => {
 describe('the default list', () => {
   const list = systems as GameSystem[];
 
-  it('is the real game: light first, then ground, buildings, models, trees, backdrop, sound, under the ids labs replace', () => {
-    expect(list.map((s) => s.id)).toEqual(['light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio']);
-    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['light', 'nature', 'stream', 'trees', 'backdrop', 'audio']);
+  it('is the real game: the ride, light, ground, buildings, models, trees, backdrop, sound, under the ids labs replace', () => {
+    expect(list.map((s) => s.id)).toEqual(['ride', 'light-placeholder', 'terrain-placeholder', 'buildings-placeholder', 'models', 'trees', 'backdrop', 'audio']);
+    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['ride', 'light', 'nature', 'stream', 'trees', 'backdrop', 'audio']);
     expect(list.every(isDefaultSlot)).toBe(true);
   });
 

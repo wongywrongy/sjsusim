@@ -9,6 +9,7 @@ import type { Space } from '../space';
 import type { DoorData, ZoneData } from '../types';
 import { type KitLooks, useKit } from './kit';
 import { type InteriorLook, type InteriorUniforms, applyField, interiorMaterial, interiorUniforms, setHour } from './material';
+import { touchMap } from './touch';
 
 export interface VisualStats {
   zones: number;
@@ -87,8 +88,9 @@ export class InteriorVisual {
     this.group.updateMatrixWorld(true);
     this.group.matrixAutoUpdate = false;
     this.uniforms.iGrid.value.copy(this.group.matrixWorld).invert();
-    const heights = space.data.levels.map((l) => l.h).sort((a, b) => a - b);
-    this.uniforms.iLevels.value.fromArray([0, 1, 2, 3].map((i) => heights[i] ?? 1e4));
+    const empty = this.uniforms.iTouch.value;
+    this.uniforms.iTouch.value = touchMap(space, this.uniforms.iLevels.value, this.uniforms.iTouchA.value);
+    empty.dispose();
     this.stats.textureMB = kit.textureBytes / 1e6;
   }
 
@@ -154,7 +156,7 @@ export class InteriorVisual {
     const { data } = this.space;
     const wanted = new Map<string, number>();
     for (const [item, rows] of Object.entries(data.props)) wanted.set(item, rows.length);
-    for (const d of data.doors) if (d.leaf) wanted.set(d.leaf, (wanted.get(d.leaf) ?? 0) + 2);
+    for (const d of data.doors) if (d.leaf) wanted.set(d.leaf, (wanted.get(d.leaf) ?? 0) + 4);
     let count = 0;
     const size = { solid: [0, 0] as [number, number], glass: [0, 0] as [number, number] };
     for (const [item, n] of wanted) {
@@ -240,6 +242,13 @@ export class InteriorVisual {
 
   /** A door with a leaf item: one leaf up to 1.3 m, else two. The item is modelled 1 m wide and stretched to fit. */
   private hang(d: DoorData): void {
+    // Wide openings have two pairs side by side, like the doors to the terrace.
+    if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 3.4) {
+      const m: [number, number] = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2];
+      this.hang({ ...d, b: m });
+      this.hang({ ...d, a: m });
+      return;
+    }
     const how = this.kit.kit.items[d.leaf!]?.opens ?? { swing: 88 };
     const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
     const k = L > 1.3 ? 2 : 1;
@@ -264,7 +273,7 @@ export class InteriorVisual {
   setDoor(id: string, open: number): void {
     const t = open * open * (3 - 2 * open);
     for (const l of this.leaves) {
-      if (l.door.id !== id) continue;
+      if (l.door.id !== id) continue; // half of a wide opening keeps the id of the whole
       const L = Math.hypot(l.door.b[0] - l.door.a[0], l.door.b[1] - l.door.a[1]);
       const k = L > 1.3 ? 2 : 1;
       const at = l.p.clone();

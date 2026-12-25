@@ -7,17 +7,35 @@
  * A value that fails its check is dropped and the preset's value stays.
  */
 import type { BuildingEntry, FacadeSpec, FacadeWindows } from '../../../shared/types';
-import { materialDef, parseHexColor, tintKey } from './palette';
+import { MATERIALS, materialDef, parseHexColor, tintKey } from './palette';
 import { ALIASES, STYLE_KEYS, type StyleKey, type StyleSpec, type WindowSpec } from './styles';
 
 export type EntranceKind = 'single' | 'double' | 'lobby' | 'arcade' | 'garage';
+
+/**
+ * FacadeWindows plus what the kit can also do and the shared type does not have yet (read when present):
+ * `group` windows side by side in each bay, `groupGap` meters of wall between them, and `through` for
+ * one strip per bay that runs past the floors.
+ */
+export type WindowHints = FacadeWindows & { group?: number; groupGap?: number; through?: boolean };
 
 export interface SideHint {
   /** Unit vector the wall faces, on the ground plane. */
   nx: number;
   nz: number;
   blank: boolean;
-  windows: FacadeWindows | null;
+  windows: WindowHints | null;
+  /** Wall material of this side (a base key) and its colour ('#rrggbb'); null: the building's. */
+  wall: string | null;
+  /** The spec gave a key of the material library, not words. */
+  wallExact: boolean;
+  wallColor: string | null;
+  /**
+   * The stretch of the frontage the rule is for: 0..1 from left to right, looking at the side from
+   * outside, measured over the whole outline like an entrance's `along`. 0 and 1: the whole side.
+   */
+  from: number;
+  to: number;
 }
 
 export interface EntranceHint {
@@ -41,7 +59,7 @@ export interface FacadeHints {
   storeys: number | null;
   storeyHeight: number | null;
   groundFloorHeight: number | null;
-  windows: FacadeWindows | null;
+  windows: WindowHints | null;
   sides: SideHint[];
   /** null: not given, the generator places entrances itself. */
   entrances: EntranceHint[] | null;
@@ -67,12 +85,17 @@ function bearingDir(deg: number): [number, number] {
   return [Math.sin(r), -Math.cos(r)];
 }
 
-function cleanWindows(v: unknown): FacadeWindows | null {
+function cleanWindows(v: unknown): WindowHints | null {
   if (!v || typeof v !== 'object') return null;
-  const w = v as Partial<FacadeWindows>;
+  const w = v as Partial<WindowHints>;
   const type = (WINDOW_TYPES as readonly string[]).includes(w.type as string) ? (w.type as FacadeWindows['type']) : null;
   if (!type) return null;
-  const out: FacadeWindows = { type };
+  const out: WindowHints = { type };
+  const group = num(w.group, 1, 6);
+  const groupGap = num(w.groupGap, 0.05, 3);
+  if (group !== null && Math.round(group) > 1) out.group = Math.round(group);
+  if (groupGap !== null) out.groupGap = groupGap;
+  if (w.through === true) out.through = true;
   const bay = num(w.bay, 0.8, 30);
   const width = num(w.width, 0.2, 30);
   const height = num(w.height, 0.25, 12);
@@ -128,6 +151,17 @@ function wallBaseFromText(raw: string): string | null {
   return null;
 }
 
+/** A side's `wall`: a material key of the library as it is, or words like the style text ("buff brick"). */
+function wallKeyFromText(text: string): { key: string; exact: boolean } | null {
+  const raw = text.trim().toLowerCase();
+  if (!raw || raw.length > 80) return null;
+  const key = raw.replace(/[\s-]+/g, '_');
+  const known = MATERIALS[key];
+  if (known && ['brick', 'concrete', 'stucco', 'siding', 'metal'].includes(known.family) && !/^(roof|glass|door|frame|trim|equip|awning)/.test(key)) return { key, exact: true };
+  const base = wallBaseFromText(raw);
+  return base ? { key: base, exact: false } : null;
+}
+
 function roofBaseFromText(raw: string): string | null {
   if (/(clay|red|spanish|terra.?cotta|barrel|mission).{0,12}tile|tile(d)? roof/.test(raw)) return 'roof_tile_red';
   if (/standing.?seam|metal roof/.test(raw)) return 'roof_metal';
@@ -154,8 +188,23 @@ export function readFacadeHints(entry: BuildingEntry): FacadeHints | null {
       const d = bearingDir(b);
       const windows = cleanWindows((it as { windows?: unknown }).windows);
       const blank = (it as { blank?: unknown }).blank === true;
-      if (!blank && !windows) continue;
-      sides.push({ nx: d[0], nz: d[1], blank, windows });
+      // not in the shared type yet, read when present: wall, wallColor, span
+      const more = it as { wall?: unknown; wallColor?: unknown; span?: unknown };
+      const named = typeof more.wall === 'string' ? wallKeyFromText(more.wall) : null;
+      const wall = named ? named.key : null;
+      const wallColor = hex(more.wallColor);
+      let from = 0;
+      let to = 1;
+      if (Array.isArray(more.span) && more.span.length === 2) {
+        const a = num(more.span[0], 0, 1);
+        const b = num(more.span[1], 0, 1);
+        if (a !== null && b !== null && b - a > 1e-6) {
+          from = a;
+          to = b;
+        }
+      }
+      if (!blank && !windows && !wall && !wallColor) continue;
+      sides.push({ nx: d[0], nz: d[1], blank, windows, wall, wallExact: named ? named.exact : false, wallColor, from, to });
     }
   }
   let entrances: EntranceHint[] | null = null;
@@ -198,8 +247,11 @@ export function readFacadeHints(entry: BuildingEntry): FacadeHints | null {
 }
 
 /** A style's window kit, changed to what the spec says. `curtain` is a ribbon from floor to ceiling. */
-export function windowFromHints(base: WindowSpec, fw: FacadeWindows): WindowSpec {
+export function windowFromHints(base: WindowSpec, fw: WindowHints): WindowSpec {
   const w: WindowSpec = { ...base };
+  delete w.group;
+  delete w.groupGap;
+  delete w.through;
   if (fw.type === 'punched') {
     w.mode = 'punched';
     if (base.mode === 'ribbon') {
@@ -240,22 +292,57 @@ export function windowFromHints(base: WindowSpec, fw: FacadeWindows): WindowSpec
   if (fw.sill !== undefined) w.sill = fw.sill;
   if (fw.frameColor) w.frame = tintKey(w.frame, fw.frameColor);
   if (fw.glassTint) w.glass = tintKey(w.glass, fw.glassTint);
+  if (fw.group !== undefined && fw.group > 1 && w.mode === 'punched') {
+    w.group = fw.group;
+    w.groupGap = fw.groupGap ?? 0.3;
+  }
+  if (fw.through && fw.type !== 'none') {
+    w.through = true;
+    w.sillBox = false;
+    w.lintel = 0;
+  }
   return w;
 }
 
-/** The spec rule for a wall facing (nx, nz): the side whose bearing is nearest, within 50 degrees. */
-export function sideFor(hints: FacadeHints | null, nx: number, nz: number): SideHint | null {
+/**
+ * The spec rule for a wall facing (nx, nz): the side whose bearing is nearest, within 50 degrees.
+ * `along` tells where the wall stands on the frontage of a side (0..1, see SideHint.from); with it a
+ * rule for a stretch of the side is laid over the rule for the whole side, field by field. Without
+ * it only rules for a whole side count.
+ */
+export function sideFor(hints: FacadeHints | null, nx: number, nz: number, along?: (side: SideHint) => number): SideHint | null {
   if (!hints) return null;
-  let best: SideHint | null = null;
-  let bestDot = 0.6428; // cos 50
+  let whole: SideHint | null = null;
+  let part: SideHint | null = null;
+  let wholeDot = 0.6428; // cos 50
+  let partDot = 0.6428;
   for (const s of hints.sides) {
     const d = nx * s.nx + nz * s.nz;
-    if (d > bestDot + 1e-9) {
-      bestDot = d;
-      best = s;
+    if (s.from <= 0 && s.to >= 1) {
+      if (d > wholeDot + 1e-9) {
+        wholeDot = d;
+        whole = s;
+      }
+      continue;
     }
+    if (!along || d <= partDot + 1e-9) continue;
+    const a = along(s);
+    if (a < s.from - 1e-6 || a > s.to + 1e-6) continue;
+    partDot = d;
+    part = s;
   }
-  return best;
+  if (!part) return whole;
+  if (!whole) return part;
+  const says = part.blank || part.windows !== null;
+  return {
+    nx: part.nx, nz: part.nz, from: part.from, to: part.to,
+    blank: says ? part.blank : whole.blank,
+    windows: says ? part.windows : whole.windows,
+    wall: part.wall ?? whole.wall,
+    wallExact: part.wall ? part.wallExact : whole.wallExact,
+    // a stretch that names its own wall does not take the colour meant for the rest of the side
+    wallColor: part.wallColor ?? (part.wall ? null : whole.wallColor),
+  };
 }
 
 const featured = (hints: FacadeHints, re: RegExp): boolean => hints.features.some((t) => re.test(t));
