@@ -1,0 +1,12 @@
+# Joe West Hall
+
+- `public/models/landmarks/joe_west.glb`: our own model, made for this project by `blender/landmarks/joe_west/build.py`.
+
+Every shape and texture is drawn by scripts in this repository. Nothing was downloaded into the model, and no photo is in it.
+
+## Measured from
+
+| Used for | Source | Author | License | URL |
+|---|---|---|---|---|
+| Building outline | OpenStreetMap | © OpenStreetMap contributors | ODbL 1.0 | https://www.openstreetmap.org/copyright |
+| Heights and roof shape | USGS 3DEP lidar, CA_SantaClaraCounty_2020_A20 | U.S. Geological Survey | Public domain | https://www.usgs.gov/3d-elevation-program |

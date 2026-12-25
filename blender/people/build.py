@@ -187,7 +187,12 @@ def calm_skin(path):
     g = c[..., 0] / (usual * (1.08 + 0.42 * over))
     much = (over > 0)[..., None]
     fixed = np.stack([c[..., 0], np.maximum(c[..., 1], g), np.maximum(c[..., 2], g * 0.72 * c[..., 2] / np.maximum(c[..., 1], 1e-3))], axis=-1)
-    pic[..., :3] = srgb(np.where(much, fixed, c))
+    fixed = np.where(much, fixed, c)
+    # The bronze skins are orange. A tan has the same hue as other skin and is darker.
+    mid = np.median(fixed[c[..., 0] > 0.02], axis=0)
+    if mid[0] > 0.3 and mid[0] / mid[1] > 2.05:
+        fixed = fixed * (np.array([0.5, 0.275, 0.165]) / mid)
+    pic[..., :3] = srgb(np.clip(fixed, 0, 1))
     _pictures[path] = pic
 
 

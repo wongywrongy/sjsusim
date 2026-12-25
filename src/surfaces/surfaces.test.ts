@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLASSES, SPECS, classOf, classUniforms, gridAngle } from './classes';
-import { wallDrops } from './enrol';
+import { Covers, wallDrops } from './enrol';
 import { PACK } from './pack';
 
 describe('surfaces', () => {
@@ -30,6 +30,21 @@ describe('surfaces', () => {
     const d = wallDrops(p, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     expect([...d.slice(0, 8)]).toEqual([3, 1, 3, 1, 0, 1, 0, 1]);
     expect([...d.slice(8)]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('knows a wall under a roof as dry, and a wall under a sill as wet', () => {
+    const wall = [0, 0, 0, 4, 0, 0, 4, 3, 0, 0, 3, 0];
+    const quad = [0, 1, 2, 0, 2, 3];
+    const roof = new Covers();
+    roof.add([0, 3, 0, 4, 3, 0, 4, 3, 2, 0, 3, 2], quad);
+    expect([...wallDrops(wall, quad, roof)]).toEqual([3, 0, 3, 0, 0, 0, 0, 0]);
+    const sill = new Covers();
+    sill.add([0, 3, 0, 4, 3, 0, 4, 3, 0.2, 0, 3, 0.2], quad);
+    expect([...wallDrops(wall, quad, sill)]).toEqual([3, 1, 3, 1, 0, 1, 0, 1]);
+    // A floor faces up: it covers nothing.
+    const floor = new Covers();
+    floor.add([0, 3, 0, 4, 3, 2, 4, 3, 0, 0, 3, 2], [0, 1, 2, 0, 3, 1]);
+    expect([...wallDrops(wall, quad, floor)]).toEqual([3, 1, 3, 1, 0, 1, 0, 1]);
   });
 
   it('finds the direction of the street grid', () => {

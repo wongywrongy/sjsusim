@@ -176,6 +176,7 @@ class Site:
         things = [Point(x, z).buffer(gap.get(k, 1.0)) for k, x, z in furniture]
         # a bench or a rack needs room in front, on whichever side
         signs = [Point(p["x"], p["z"]).buffer(1.2) for p in load("points.json") if p["kind"] in ("information", "statue", "memorial", "artwork", "fountain", "telephone", "atm", "vending_machine", "post_box", "library_dropoff", "bicycle_rental")]
+        signs += [Point(p["x"], p["z"]).buffer(0.9) for p in load("points.json") if p["kind"] in ("street_light", "traffic_signals", "parking_meter")]
         self.trees = load("trees.json")
         trunks = [Point(t["x"], t["z"]).buffer(0.55) for t in self.trees if X0 < t["x"] < X1 and Z0 < t["z"] < Z1]
         self.keep = shape_mask(walk + doors) | shape_mask(built + props) | shape_mask(things + signs + trunks)

@@ -142,7 +142,7 @@ const AFTER_LIGHT = /* glsl */ `
 	float sfRag = 0.15 + 0.6 * sfWear.b * sfWear.b;
 	float sfSplash = 1.0 - smoothstep( 0.0, sfRag, sfUp );
 	float sfLow = 1.0 - smoothstep( 0.0, 2.4, sfUp );
-	vec3 sfSoil = mix( vec3( 1.0 ), vec3( 0.6, 0.54, 0.46 ), sfB.w * sfSplash ) * ( 1.0 - 0.2 * sfB.w * sfLow );
+	vec3 sfSoil = mix( vec3( 1.0 ), vec3( 0.52, 0.46, 0.38 ), sfB.w * sfSplash ) * ( 1.0 - 0.25 * sfB.w * sfLow );
 	if ( sfC.w > 0.0 ) {
 		// Painted-over patches: one may sit in each 5.3 m of wall, between knee and head height.
 		vec2 sfCell = vec2( floor( sfUv.x / 5.3 ), floor( sfPlane * 0.5 + 0.5 ) );

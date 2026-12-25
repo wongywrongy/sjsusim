@@ -111,7 +111,7 @@ function wallMaterial(picture: CompressedTexture): MeshStandardMaterial {
 		vec3 p0 = dFdx( - vViewPosition ), p1 = dFdy( - vViewPosition );
 		vec3 r0 = cross( p1, normal ), r1 = cross( normal, p0 );
 		float det = dot( p0, r0 );
-		vec3 g = sign( det ) * ( dFdx( wallRough ) * r0 + dFdy( wallRough ) * r1 ) * 0.012;
+		vec3 g = sign( det ) * ( dFdx( wallRough ) * r0 + dFdy( wallRough ) * r1 ) * 0.006;
 		normal = normalize( abs( det ) * normal - g );
 	}`);
   };

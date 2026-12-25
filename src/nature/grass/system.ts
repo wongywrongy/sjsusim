@@ -25,7 +25,8 @@
  * spare), and tiles are made a few thousand cells per frame, by distance moved, never by the clock.
  * Off on low quality: init() adds nothing and update() does nothing.
  */
-import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3, type Texture } from 'three';
+import { CONTEXT_SKY_GLSL, sharedContext } from '../ground/context';
 import type { GameSystem } from '../../../shared/types';
 import { currentGround } from '../ground/current';
 import type { GroundQuery } from '../ground/query';
@@ -97,6 +98,11 @@ const NORMAL_TILT = 0.3;
  */
 const TONE_ROOT = 0.74;
 const TONE_TIP = 1.5;
+/** The blade's own tone shows in full up to the first distance (m) and is gone at the second. */
+const TONE_NEAR = 8;
+const TONE_FAR = 13;
+/** How much of the blade's own tone the sky's light keeps (the sun's keeps all of it). */
+const TONE_SHADE = 0.2;
 /** One side of a blade is this much darker and the other this much lighter at the root: the fold along its middle. */
 const FOLD = 0.12;
 /** A camera that moved further than this in one frame was teleported: fill the ring at once. */
@@ -114,7 +120,14 @@ uniform vec2 uGrassRot;      // cos, sin of the street grid bearing: the lawn ma
 uniform vec3 uGrassColor;
 uniform sampler2D uGrassNoise;
 varying vec3 vGrassColor;
+varying vec3 vGrassTone;     // the blade's own brightness, root to tip: for the sun's light (see the fragment shader)
+varying float vGrassSky;     // share of the sky's light that reaches the lawn here: ground/context.ts
 varying vec3 vGrassNormal;   // our own: three.js declares vNormal only when it does not shade flat
+#ifdef GRASS_CTX
+uniform sampler2D uGrassCtx; // the ground's context map and where it lies: ground/material.ts uGCtx*
+uniform vec4 uGrassCtxBox;
+uniform vec4 uGrassCtxScale;
+#endif
 `;
 
 /** Replaces <beginnormal_vertex>. Leaves gPos (the vertex, world) for <begin_vertex> and sets objectNormal. */
@@ -158,11 +171,21 @@ gCol = mix( gCol, gCol * vec3( 0.6, 0.84, 0.7 ), gClover * 0.75 );
 float gSoil = smoothstep( 0.7, 0.9, gNc.b * 0.5 + gNa.r * 0.5 ) * ( 0.25 + 0.45 * gNb.g );
 gAlive *= step( gSoil * 1.4, gDice );
 gCol = mix( gCol, gCol * vec3( 1.42, 1.16, 0.74 ), gSoil * 0.6 );
-// a green of its own, then root to tip
-gCol *= 0.8 + 0.4 * gTint;
-gCol *= mix( vec3( 0.92, 1.0, 1.06 ), vec3( 1.09, 1.0, 0.88 ), gRand );
+// The blade's colour is the lawn's under it. Its own green and its root-to-tip brightness go to the fragment
+// shader apart: there they scale the sun's light in full and the sky's only a little, so in shade a blade is as
+// bright as the lawn it stands on. Beyond ${TONE_NEAR.toFixed(1)} m they fade away, and the far tufts melt into the lawn.
 float gAlong = position.y;
-vGrassColor = gCol * mix( uGrassTone.x, uGrassTone.y, gAlong ) * ( 1.0 + uGrassTone.z * 2.0 * position.x ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
+vec3 gTone = ( 0.8 + 0.4 * gTint ) * mix( vec3( 0.92, 1.0, 1.06 ), vec3( 1.09, 1.0, 0.88 ), gRand );
+gTone *= mix( uGrassTone.x, uGrassTone.y, gAlong ) * ( 1.0 + uGrassTone.z * 2.0 * position.x ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
+vGrassTone = mix( gTone, vec3( 1.0 ), smoothstep( ${TONE_NEAR.toFixed(1)}, ${TONE_FAR.toFixed(1)}, gDist ) );
+vGrassColor = gCol;
+vGrassSky = 1.0;
+#ifdef GRASS_CTX
+{
+	vec4 gCx = textureLod( uGrassCtx, ( gRoot.xz - uGrassCtxBox.xy ) * uGrassCtxBox.zw, 0.0 );
+	vGrassSky = ${CONTEXT_SKY_GLSL('( gCx.g * uGrassCtxScale.z - uGrassCtxScale.w )', 'gCx.b')};
+}
+#endif
 
 // Shape. The blade turns its flat side to the camera (to within a third of a turn, by blade), so none is edge-on.
 // Few alive: each wider and a little taller. In the last stretch before the ring's end they sink into the ground.
@@ -221,7 +244,11 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
     uGrassRot: { value: [1, 0] },
     uGrassColor: { value: [...LAWN_COLOR] },
     uGrassNoise: { value: null as DataTexture | null },
+    uGrassCtx: { value: null as Texture | null },
+    uGrassCtxBox: { value: [0, 0, 1, 1] },
+    uGrassCtxScale: { value: [1, 0, 1, 0] },
   };
+  let contextVersion = -1;
 
   // where the camera was: last frame, when tiles were last planned, and when blades were last packed
   const last = new Vector3();
@@ -292,7 +319,9 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
           .replace('#include <begin_vertex>', 'vec3 transformed = gPos;')
           .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvGrassNormal = normalize( transformedNormal );');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vGrassColor;\nvarying vec3 vGrassNormal;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGrassColor;\nvarying vec3 vGrassTone;\nvarying float vGrassSky;\nvarying vec3 vGrassNormal;')
+          // the blade's own tone on the sun's light, a little of it on the sky's; the sky's share as the lawn has it
+          .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.directDiffuse *= vGrassTone;\nreflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vGrassTone, ${TONE_SHADE.toFixed(2)} ) * vGrassSky;\nreflectedLight.indirectSpecular *= vGrassSky;`)
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vGrassColor;')
           // the normal is the lawn's on both faces of a blade: undo the flip a double-sided material gives the back
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vGrassNormal );\nnonPerturbedNormal = normal;');
@@ -326,6 +355,17 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
 
     update(dt, ctx) {
       if (!mesh || !geometry || !blades || !preset || !stats) return;
+      if (material && contextVersion !== sharedContext.version) {
+        contextVersion = sharedContext.version;
+        uniforms.uGrassCtx.value = sharedContext.texture as Texture | null;
+        uniforms.uGrassCtxBox.value = sharedContext.box;
+        uniforms.uGrassCtxScale.value = sharedContext.scale;
+        const defines: Record<string, unknown> = { ...material.defines };
+        if (sharedContext.texture) defines.GRASS_CTX = '';
+        else delete defines.GRASS_CTX;
+        material.defines = defines;
+        material.needsUpdate = true;
+      }
       advanceWind(dt, self);
       const ground = currentGround();
       if (ground !== bound) bind(ground);

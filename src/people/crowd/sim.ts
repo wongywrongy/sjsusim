@@ -271,6 +271,8 @@ export class Crowd {
     // The last step before a crossing: wait for the light.
     let stop = 1;
     const left = e.length - p.s;
+    // Through the door and gone.
+    if (left < 0.7 && (p.dir > 0 ? e.b : e.a) === this.goals[p.goal]) p.seen = Math.min(p.seen, Math.max(0, left / 0.7));
     if (left < 0.9 && e.kind !== 'crossing') {
       const node = p.dir > 0 ? e.b : e.a;
       const k = node === this.goals[p.goal] ? -1 : this.ways[p.goal]![node]!;

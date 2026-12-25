@@ -26,14 +26,14 @@ const [SKIN, TOP, BOTTOM, SHOES, HAIR, PLAIN, EYES, UNDER] = [0, 1, 2, 3, 4, 5, 
 
 /** Triangles per part and level. Faces and hands get the most, see `importance`. */
 const TARGET = {
-  [SKIN]: [6500, 1100, 260, 60],
-  [TOP]: [2600, 750, 230, 70],
-  [BOTTOM]: [1800, 550, 190, 60],
-  [SHOES]: [1300, 240, 70, 24],
-  [HAIR]: [3600, 900, 220, 50],
-  [PLAIN]: [2200, 600, 150, 40],
-  [EYES]: [200, 60, 0, 0],
-  [UNDER]: [1200, 300, 80, 0],
+  [SKIN]: [6500, 2200, 600, 100],
+  [TOP]: [2600, 1400, 500, 110],
+  [BOTTOM]: [1800, 1000, 350, 90],
+  [SHOES]: [1300, 500, 150, 36],
+  [HAIR]: [3600, 1800, 500, 90],
+  [PLAIN]: [6000, 2400, 700, 120],
+  [EYES]: [200, 100, 0, 0],
+  [UNDER]: [4000, 1500, 450, 60],
 };
 
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);

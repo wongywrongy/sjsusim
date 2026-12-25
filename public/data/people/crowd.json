@@ -7,7 +7,7 @@
   "quiet": [{ "x": 61.8, "z": -28.2, "r": 9 }],
   "shown": {
     "low": { "people": 22, "far": 70, "levels": [0, 7, 20], "shadow": 0 },
-    "medium": { "people": 64, "far": 110, "levels": [2.6, 12, 32], "shadow": 26 },
+    "medium": { "people": 64, "far": 110, "levels": [0, 10, 30], "shadow": 26 },
     "high": { "people": 200, "far": 220, "levels": [7, 26, 70], "shadow": 60 }
   },
   "looks": [

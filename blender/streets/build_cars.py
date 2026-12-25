@@ -597,9 +597,17 @@ def wheel(c, a, lod, L):
             t = np.linspace(0, 2 * math.pi, 9)
             ring = lambda r, d=0.0: [(x + h + d, a - L / 2 + r * math.cos(v), R + r * math.sin(v)) for v in t]
             return flat([[(x + h, a - L / 2, R), p, q] for p, q in zip(ring(R), ring(R)[1:])], "rubber", (1, 0, 0)).add(
-                flat([[(x + h + 0.01, a - L / 2, R), p, q] for p, q in zip(ring(rr, 0.01)[::2], ring(rr, 0.01)[2::2])], "rim", (1, 0, 0)))
+                flat([[(x + h + 0.01, a - L / 2, R), p, q] for p, q in zip(ring(rr, 0.01)[::2], ring(rr, 0.01)[2::2])], "disc", (1, 0, 0)))
         s = lathe([(-h, R - 0.01), (h, R - 0.01), (h, rr)], 12, "rubber", **at)
-        return s.add(lathe([(h, rr), (h - 0.02, 0.001)], 12, "rim", **at))
+        s.add(lathe([(h, rr), (h - 0.02, 0.001)], 12, "rim", **at))
+        # the dark between the spokes
+        n = c["spokes"][0]
+        def g(r, t):
+            return (x + h - 0.02 * (1 - r / rr) + 0.004, a - L / 2 + r * math.cos(t), R + r * math.sin(t))
+        for k in range(n):
+            t, q = 2 * math.pi * (k + 0.5) / n + 0.3, math.pi / n
+            s.add(quad(g(0.34 * rr, t - 0.35 * q), g(0.88 * rr, t - 0.66 * q), g(0.88 * rr, t + 0.66 * q), g(0.34 * rr, t + 0.35 * q), "gap", (1, 0, 0)))
+        return s
     side = 36 if lod == 0 else 14
     if lod == 0:
         prof = [(-h + 0.01, rr), (-h - 0.004, rr + 0.03), (-h + 0.002, R - 0.045), (-h + 0.02, R - 0.008), (-h + 0.04, R),

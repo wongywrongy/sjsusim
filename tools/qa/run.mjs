@@ -5,8 +5,8 @@
 //   node tools/qa/run.mjs --only pictures,views  some parts; the report says which were left out
 //   node tools/qa/run.mjs --skip code            everything but
 //   node tools/qa/run.mjs --site DIR --out DIR   check a finished build instead of making one (the report goes into DIR)
-//   node tools/qa/run.mjs --final                the last checks before a release: `npm run build` into dist/ (or --site DIR), then
-//                                                the four contact sheets, the three browsers, the scripted player in the running
+//   node tools/qa/run.mjs --final                the last checks before a release, on the build in dist/ as it is
+//                                                (--build: `npm run build` first; --site DIR: another one): the four contact sheets, the three browsers, the scripted player in the running
 //                                                game, the map and the models against their sources. Report: .tmp/qa/final/report.md
 //   --jobs N   parts without GPU that may run at once. Default: as many as the free memory allows, at most 4
 //
@@ -14,7 +14,7 @@
 // nothing. Then two queues run side by side: parts that need no GPU, several at a time, and those that open a browser on the
 // 4090, one by one (--final: all at once). Each takes the GPU lock only while its browser is open. A part that crashes or checks nothing is never a pass.
 // Exit code: 0 nothing failed, 1 something did, 2 usage.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { run } from './lib/build.mjs';
@@ -34,6 +34,7 @@ const PARTS = [
   { id: 'facades', title: 'Generated buildings: loose storeys and walls in the air', run: js('check-facades.mjs') },
   { id: 'pictures', title: 'Fixed viewpoints and picture checks', run: js('check-pictures.mjs'), gpu: true },
   { id: 'sheets', title: 'The 12 fixed viewpoints: noon, golden hour, night; golden hour at high', run: js('sheets.mjs'), gpu: true, finalOnly: true },
+  { id: 'cost', title: 'Draw calls, triangles and memory at medium, against the budgets', run: js('cost.mjs'), gpu: true, finalOnly: true },
   { id: 'player_browser', title: 'Scripted player in the real browser, compared with Node', run: js('player-browser.mjs'), gpu: true },
   { id: 'browsers', title: 'Production build in Chrome, Edge and Firefox', run: js('browsers.mjs'), gpu: true },
 ];
@@ -41,12 +42,14 @@ const PARTS = [
 // ---------- arguments ----------
 
 const SCRATCH = join(root, '.tmp', 'qa');
-const FINAL = ['build', 'sheets', 'player_browser', 'browsers', 'source', 'models'];
+const FINAL = ['build', 'player_browser', 'browsers', 'sheets', 'cost', 'source', 'models'];
 const argv = process.argv.slice(2);
 const final = argv.includes('--final');
 if (final) argv.splice(argv.indexOf('--final'), 1);
+const release = final && argv.includes('--build'); // the real `npm run build`, into dist/
+if (release) argv.splice(argv.indexOf('--build'), 1);
 const o = { site: '', out: join(SCRATCH, final ? 'final/run' : 'run'), only: '', skip: '', jobs: 0, report: '' };
-const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N] [--final]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
+const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N] [--final [--build]]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
   if (!argv[i].startsWith('--') || !(k in o) || argv[i + 1] === undefined) usage(`don't understand "${argv[i]}"`);
@@ -58,10 +61,10 @@ o.out = resolve(o.out);
 const isDefault = o.out === join(SCRATCH, 'run');
 if (final) o.report ||= join(o.out, '..', 'report.md');
 o.report = resolve(o.report || (isDefault ? join(SCRATCH, 'report.md') : join(o.out, 'report.md')));
-if (o.site) { o.site = resolve(o.site); if (!existsSync(join(o.site, 'index.html'))) usage(`${o.site} is not a finished build: it has no index.html`); }
+if (final && !o.site) o.site = join(root, 'dist');
+if (release) mkdirSync(o.site, { recursive: true });
+else if (o.site) { o.site = resolve(o.site); if (!existsSync(join(o.site, 'index.html'))) usage(`${o.site} is not a finished build: it has no index.html`); }
 const chosen = PARTS.filter((p) => (o.only ? list(o.only).includes(p.id) : final ? FINAL.includes(p.id) : !p.finalOnly) && !list(o.skip).includes(p.id));
-const release = final && !o.site; // the real `npm run build`, into dist/
-if (release) o.site = join(root, 'dist');
 const dist = o.site || join(o.out, 'dist');
 if (!o.site && !chosen.some((p) => p.id === 'build') && chosen.some((p) => p.id !== 'code')) chosen.unshift(PARTS[0]); // the others need it
 
@@ -154,7 +157,7 @@ for (const f of readdirSync(o.out).filter((f) => /^[a-z_]+\.json$/.test(f))) {
 
 const order = [...PARTS.map((p) => p.id), ...[...results.keys()].filter((id) => !PARTS.some((p) => p.id === id))];
 const parts = order.filter((id) => results.has(id)).map((id) => results.get(id));
-const left = PARTS.filter((p) => !results.has(p.id));
+const left = PARTS.filter((p) => !results.has(p.id) && (!final || FINAL.includes(p.id)));
 const findings = parts.flatMap((r) => r.items.filter((i) => i.status !== 'pass').map((i) => ({ ...i, part: r.id }))).sort((a, b) => (b.status === 'fail') - (a.status === 'fail') || b.rank - a.rank);
 const fails = findings.filter((f) => f.status === 'fail');
 const warns = findings.filter((f) => f.status === 'warn');
@@ -170,7 +173,7 @@ const L = [];
 const verdict = failing.length ? `FAIL: ${failing.length} of ${parts.length} parts` : notrun.length ? `INCOMPLETE: ${notrun.length} of ${parts.length} parts did not run` : `PASS: all ${parts.length} parts${warns.length ? `, ${warns.length} warnings` : ''}`;
 L.push(`# QA report: ${verdict}`, '');
 L.push(`${time(started)}. Took ${secs(Date.now() - t0)}, of which ${sum('gpuSeconds').toFixed(0)} s held the GPU${sum('gpuWaitSeconds') > 1 ? ` and ${sum('gpuWaitSeconds').toFixed(0)} s waited for it` : ''}. ` +
-  (release ? 'Checked: `npm run build` of the state at that time, behind `vite preview`.' : o.site ? `Checked: the finished build in \`${relative(root, o.site).replace(/\\/g, '/')}\`.` : site && results.get('build') ? `Checked: a production build of the sources and data as they were at that time (${results.get('build').numbers.files} files, ${results.get('build').numbers.totalMB} MB).` : 'Checked: `public/` and the sources; the build failed or was left out.'), '');
+  (release ? 'Checked: `npm run build` of the state at that time, behind `vite preview`.' : o.site ? `Checked: the finished build${final ? ` of ${time(statSync(join(o.site, 'index.html')).mtime)}` : ''} in \`${relative(root, o.site).replace(/\\/g, '/')}\`.` : site && results.get('build') ? `Checked: a production build of the sources and data as they were at that time (${results.get('build').numbers.files} files, ${results.get('build').numbers.totalMB} MB).` : 'Checked: `public/` and the sources; the build failed or was left out.'), '');
 L.push('| Part | Result | Checked | Failed | Warnings | Time |', '|---|---|---:|---:|---:|---:|');
 for (const r of parts) L.push(`| ${md(r.title)} (\`${r.id}\`) | ${r.status === 'fail' || r.status === 'notrun' ? `**${WORD[r.status]}**` : WORD[r.status]} | ${r.checked.toLocaleString('en-US')} | ${r.fails} | ${r.warns} | ${r.seconds} s |`);
 for (const p of left) L.push(`| ${md(p.title)} (\`${p.id}\`) | **LEFT OUT** | 0 | | | |`);
@@ -181,6 +184,12 @@ if (table?.length) {
   L.push('', '## Positions and heights against OpenStreetMap and the lidar survey', '', 'In meters: typical / 90% are better than / worst.', '',
     '| | Buildings | Outline off | Roof shape off | Height off | Height within 1 m |', '|---|---:|---:|---:|---:|---:|');
   for (const t of table) L.push(`| ${md(t.group)} | ${t.buildings} | ${three(t.outline)} | ${three(t.fit)} | ${three(t.height)} | ${t.within1}% of ${t.measured} |`);
+}
+const cost = results.get('cost')?.numbers?.cost;
+if (cost?.length) {
+  const NAME = { calls: 'Draw calls, heaviest frame', triangles: 'Triangles, heaviest frame', textureMB: 'Textures, MB', geometryMB: 'Geometry, MB' };
+  L.push('', '## Cost at medium (measured, all passes)', '', '| | Worst | Where | Limit |', '|---|---:|---|---:|');
+  for (const c of cost) L.push(`| ${NAME[c.key]} | ${c.worst.toLocaleString('en-US')} | ${md(c.at)} | ${c.limit.toLocaleString('en-US')} |`);
 }
 L.push('', `## Failures, worst first (${fails.length})`, '');
 if (!fails.length) L.push(notrun.length ? 'None in the parts that ran.' : 'None.');

@@ -32,6 +32,7 @@ const SETS = {
     row_san_fernando: 'pos=20,-262&look=68,-6&time=15.5',
     garage_roof: 'pos=215.4,14.4,226&look=160,-10&time=15.5',
     garage_deck: 'pos=222,5.0,-432&look=60,-4&time=15.5',
+    garage_aisle: 'pos=194.5,4.85,-483.5&look=31,-4&time=15.5',
     garage_outside: 'pos=196,-360&look=20,6&time=15.5',
     night: 'pos=-211.5,-0.1&look=300,-8&time=21',
   },
@@ -70,18 +71,40 @@ try {
     const s = await page.evaluate(async () => {
       const frames = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
       const mine = window.__game.ctx.scene.children.filter((o) => o.name.startsWith('streets:'));
-      const read = () => ({ calls: window.__stats.calls, triangles: window.__stats.triangles });
+      // shadow layers refresh every few frames, so one frame says little: the quietest and the busiest of 24
+      const read = async () => {
+        const all = [];
+        for (let i = 0; i < 24; i++) {
+          await frames(1);
+          all.push({ calls: window.__stats.calls, triangles: window.__stats.triangles });
+        }
+        all.sort((a, b) => a.calls - b.calls);
+        return { ...all[0], most: all.at(-1) };
+      };
       await frames(3);
-      const all = read();
+      const all = await read();
       for (const g of mine) g.visible = false;
       await frames(3);
-      const none = read();
+      const none = await read();
       for (const g of mine) g.visible = true;
       await frames(2);
-      return { all, streets: { calls: all.calls - none.calls, triangles: all.triangles - none.triangles }, parts: mine.map((g) => [g.name, g.userData]), slots: window.__stats.systems };
+      return { all, streets: { calls: all.calls - none.calls, triangles: all.triangles - none.triangles, most: { calls: all.most.calls - none.most.calls, triangles: all.most.triangles - none.most.triangles } }, parts: mine.map((g) => [g.name, g.userData]), slots: window.__stats.systems };
     });
     console.log(name, JSON.stringify({ all: s.all, streets: s.streets, parts: s.parts }));
     if (name === Object.keys(views)[0]) console.log(JSON.stringify(s.slots));
+  }
+  // WALK="pos=..&look=..|.."  walks straight ahead for four seconds from each place and prints where that ends
+  for (const v of (process.env.WALK ?? '').split('|').filter(Boolean)) {
+    const at = () => page.evaluate(() => window.__game.ctx.player.position.toArray().map((n) => +n.toFixed(2)));
+    await page.evaluate((q) => window.__game.goto(q), v);
+    await page.waitForTimeout(500);
+    const from = await at();
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(4000);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ShiftLeft');
+    console.log('walk', v, JSON.stringify(from), '->', JSON.stringify(await at()));
   }
 } finally {
   await browser.close();

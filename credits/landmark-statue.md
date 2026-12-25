@@ -38,3 +38,8 @@ Pages consulted:
 - https://www.waymarking.com/waymarks/wm15H6P_The_Tommie_Smith_John_Carlos_Statue_San_Jose_CA
 - https://www.theclio.com/entry/41587
 - https://www.nbcbayarea.com/news/local/south-bay/black-power-salute-statues-restored/3578447/
+
+## The plaque on the lawn
+
+`public/models/landmarks/statue_plaque.glb` is our own model, made for this project by `blender/landmarks/statue/plaque.py`. Its size and layout
+were measured by hand from two photographs. The words are the ones on the real plaque. The letters are drawn as strokes by `glyphs.py`, not from a font.

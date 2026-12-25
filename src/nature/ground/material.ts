@@ -29,7 +29,7 @@ import { ClampToEdgeWrapping, DataArrayTexture, DataTexture, LinearFilter, Linea
 import type { GameContext, QualityLevel } from '../../../shared/types';
 import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
 import { hash2i, unit } from '../util/hash';
-import type { ContextIndex } from './context';
+import { CONTEXT_SKY_GLSL, sharedContext, type ContextIndex } from './context';
 import { groundLayer } from './layer';
 import { LAWN_SOIL_COLOR, LOOKS, PASEO_7TH, SURF, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
 
@@ -295,7 +295,8 @@ if ( gPave ) {
 	// the pixel's size along the slab's two axes, and meters to the nearest joint each way
 	vec2 fwv = abs( vec2( dot( gWx, pvE1 ), dot( gWx, pvE2 ) ) ) + abs( vec2( dot( gWy, pvE1 ), dot( gWy, pvE2 ) ) ) + 1e-6;
 	vec2 d = min( pvFq, 1.0 - pvFq ) * pvSp;
-	const float W = 0.016;                  // an open joint with its dirt is about 16 mm wide
+	float W = pvZone > 0.5 ? 0.016 : 0.008; // a sawn joint in a walk is 8 mm with its dirt, an open one on the paseo 16 mm
+	float jointDark = pvZone > 0.5 ? 0.78 : 0.4;
 	vec2 cov = clamp( ( W * 0.5 - d ) / fwv + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), W / fwv );
 	float joint = max( max( cov.x, cov.y ) * ( 1.0 - pvInlay ), pvInlayRim );
 	float seen = clamp( min( pvSp.x, pvSp.y ) / ( pvPx * 3.0 ), 0.0, 1.0 );   // slabs smaller than 3 pixels: no tint
@@ -327,8 +328,8 @@ if ( gPave ) {
 	#endif
 	// dirt gathers along the joints: a hand's width of darker concrete beside each
 	float grime = ( 1.0 - smoothstep( 0.0, 0.12, min( d.x, d.y ) ) ) * ( 0.35 + 0.65 * gNb.g );
-	gAlbedo *= 1.0 - 0.16 * grime * seen * ( 1.0 - pvInlay );
-	gAlbedo *= 1.0 - 0.78 * joint;
+	gAlbedo *= 1.0 - ( pvZone > 0.5 ? 0.16 : 0.07 ) * grime * seen * ( 1.0 - pvInlay );
+	gAlbedo *= 1.0 - jointDark * joint;
 	gRough = mix( gRough, 0.97, joint );
 	#ifdef G_NORMALS
 		// the two walls of the groove lean toward its middle
@@ -427,25 +428,22 @@ if ( ( gId == ${SURF.asphalt} || gId == ${SURF.road} || gId == ${SURF.parking} )
 	float toPlant = cx.r * uGCtxScale.x - uGCtxScale.y;      // meters to planted ground, negative inside it
 	float toWall = cx.g * uGCtxScale.z - uGCtxScale.w;       // meters to a building's wall, negative under the building
 	float crown = cx.b;
-	bool hard = ( gId >= ${SURF.concrete} && gId <= ${SURF.curb} ) || gId == ${SURF.court} || gId == ${SURF.steps} || gId == ${SURF.urban};
+	// curbs stay clean and light: they are what draws the street's edge
+	bool hard = ( gId >= ${SURF.concrete} && gId <= ${SURF.parking} ) || gId == ${SURF.court} || gId == ${SURF.steps} || gId == ${SURF.urban};
 	if ( hard && ! gWall ) {
-		// earth, mulch and leaves washed and kicked out of the beds: a ragged band a hand to two wide, and a damp
-		// darker meter behind it
-		float reach = mix( 0.07, 0.5, gNb.r * 0.6 + gNb.a * 0.4 );
+		// earth and leaves washed and kicked out of the beds: a ragged line, a finger to a hand wide, and faint
+		float reach = mix( 0.03, 0.14, gNb.r * 0.6 + gNb.a * 0.4 );
 		float dirt = ( 1.0 - smoothstep( 0.0, reach + pvPx, toPlant ) ) * reach / ( reach + pvPx );
-		gAlbedo *= 1.0 - 0.14 * ( 1.0 - smoothstep( 0.0, 1.1, toPlant ) );
-		gAlbedo = mix( gAlbedo, uGSoil * ( 0.8 + 0.5 * gNb.g ), dirt * ( 0.5 + 0.4 * gNb.b ) );
-		gRough = mix( gRough, 1.0, dirt * 0.6 );
+		gAlbedo = mix( gAlbedo, uGSoil * ( 0.8 + 0.5 * gNb.g ), dirt * ( 0.16 + 0.22 * gNb.b ) );
+		gRough = mix( gRough, 1.0, dirt * 0.4 );
 		// under a crown: fallen leaves and sap stain the paving
-		gAlbedo *= 1.0 - 0.1 * crown * ( 0.4 + 0.6 * gNa.b );
-	}
-	if ( ! gWall ) {
+		gAlbedo *= 1.0 - 0.07 * crown * ( 0.4 + 0.6 * gNa.b );
 		// the foot of a building: splashed and seldom swept
 		float foot = 1.0 - smoothstep( 0.0, 0.7, max( toWall, 0.0 ) );
-		gAlbedo *= 1.0 - 0.2 * foot * ( 0.5 + 0.5 * gNb.g );
+		gAlbedo *= 1.0 - 0.14 * foot * ( 0.5 + 0.5 * gNb.g );
 	}
-	// How much of the sky is left: half at the foot of a wall, all of it four meters out; less under a crown.
-	gAo = mix( 0.52, 1.0, sqrt( clamp( toWall * 0.25, 0.0, 1.0 ) ) ) * ( 1.0 - 0.28 * crown );
+	// How much of the sky is left (the grass blades take the same: grass/system.ts).
+	gAo = ${CONTEXT_SKY_GLSL('toWall', 'crown')};
 }
 #endif
 
@@ -697,6 +695,10 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
       t.minFilter = t.magFilter = LinearFilter;
       t.generateMipmaps = false;
       t.colorSpace = NoColorSpace;
+      // the pixels are only needed for the upload: let the 22 MB go afterwards
+      t.onUpdate = () => {
+        (t.image as { data: Uint8Array | null }).data = null;
+      };
       t.needsUpdate = true;
       uniforms.uGCtx.value?.dispose();
       uniforms.uGCtx.value = t;
@@ -704,11 +706,19 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
       uniforms.uGCtxScale.value = [255 * planted.unit, planted.zero * planted.unit, 255 * walls.unit, walls.zero * walls.unit];
       if (!contextOn) textureBytes += at.width * at.height * 4;
       contextOn = true;
+      sharedContext.texture = t;
+      sharedContext.box = uniforms.uGCtxBox.value;
+      sharedContext.scale = uniforms.uGCtxScale.value;
+      sharedContext.version++;
       apply(wantedNow);
     },
     loaded,
     dispose() {
       disposed = true;
+      if (sharedContext.texture === uniforms.uGCtx.value && sharedContext.texture) {
+        sharedContext.texture = null;
+        sharedContext.version++;
+      }
       uniforms.uGCtx.value?.dispose();
       groundLayer.materials.delete(recompile);
       uniforms.uGAlbedo.value.dispose();

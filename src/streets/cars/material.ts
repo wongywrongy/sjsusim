@@ -51,6 +51,7 @@ varying float vCarUp;
 float carRough;
 float carMetal;
 float carCoat;
+float carOpen;
 float carHash( vec2 p ) {
 	vec3 q = fract( vec3( p.xyx ) * 0.1031 );
 	q += dot( q, q.yzx + 33.33 );
@@ -69,15 +70,19 @@ const FRAG = /* glsl */ `
 	int slot = int( vCarSlot + 0.5 );
 	vec3 c = uCarColor[ slot ];
 	vec2 s = uCarSurf[ slot ];
-	bool flakes = vColor.a > 0.95;
-	float dirt = flakes ? vColor.a - 1.0 : vColor.a;
+	// the instance's fourth number: eighths of the sky a deck overhead takes away, times two, plus one for flakes, plus dirt
+	float roof = floor( vColor.a * 0.5 );
+	float rest = vColor.a - 2.0 * roof;
+	carOpen = 1.0 - roof / 8.0;
+	bool flakes = rest > 0.98;
+	float dirt = flakes ? rest - 1.0 : rest;
 	carCoat = 0.0;
 	if ( slot == 0 ) {
 		c = vColor.rgb;
 		s = flakes ? vec2( 0.38, 0.45 ) : vec2( 0.42, 0.0 );
 		carCoat = 1.0;
 	}
-	if ( slot != 12 && slot != 13 && slot != 3 && slot != 15 ) {
+	if ( slot != 12 && slot != 13 && slot != 3 && slot != 15 && slot != 16 ) {
 		// dust lies on what looks up, road film climbs from the sills and the wheels
 		vec2 p = vCarAt.xz * 2.6 + vCarAt.y * vec2( 1.7, 2.3 ) + vColor.rg * 57.0;
 		float n = 0.6 * carNoise( p ) + 0.4 * carNoise( p * 4.7 );
@@ -86,6 +91,7 @@ const FRAG = /* glsl */ `
 		float film = smoothstep( 0.78, 0.18, vCarAt.y ) * ( 0.35 + 0.5 * n + 0.35 * streak );
 		float d = clamp( dirt * ( 0.42 * lying + 0.8 * film + 0.05 * n ), 0.0, 0.8 );
 		if ( slot == 7 ) d *= 0.6;
+		if ( slot == 4 ) d *= 0.35;
 		c = mix( c, vec3( 0.235, 0.205, 0.17 ), d );
 		s = mix( s, vec2( 0.8, 0.0 ), d );
 		carCoat *= 1.0 - 0.9 * d;
@@ -98,8 +104,8 @@ const FRAG = /* glsl */ `
 
 const SHADE = /* glsl */ `#include <aomap_fragment>
 {
-	float sky = clamp( vCarSky * 1.12, 0.0, 1.0 );
-	float mirror = clamp( vCarSky * 1.9 - 0.25, 0.02, 1.0 );
+	float sky = clamp( vCarSky * 1.12, 0.0, 1.0 ) * carOpen;
+	float mirror = clamp( vCarSky * 1.9 - 0.25, 0.02, 1.0 ) * carOpen;
 	reflectedLight.indirectDiffuse *= sky;
 	reflectedLight.indirectSpecular *= mirror;
 	#ifdef USE_CLEARCOAT
@@ -142,7 +148,8 @@ export function createPaneMaterial(): MeshStandardMaterial {
       .replace('#include <common>', FRAG_PARS)
       .replace('#include <color_fragment>', /* glsl */ `
 	bool cover = int( vCarSlot + 0.5 ) == 8;
-	float dirt = vColor.a > 0.95 ? vColor.a - 1.0 : vColor.a;
+	float dirt = fract( vColor.a );
+	float carOpen = 1.0 - floor( vColor.a * 0.5 ) / 8.0;
 	vec2 p = vCarAt.xz * 3.1 + vCarAt.y * vec2( 2.7, 1.3 ) + vColor.rg * 57.0;
 	float d = dirt * ( 0.10 + 0.32 * carNoise( p * 1.6 ) * carNoise( p * 6.0 + 9.0 ) );
 	diffuseColor.rgb = vec3( 0.235, 0.205, 0.17 ) * d;
@@ -152,7 +159,7 @@ export function createPaneMaterial(): MeshStandardMaterial {
       .replace('#include <opaque_fragment>', /* glsl */ `
 	float edge = pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 5.0 );
 	float covers = clamp( diffuseColor.a + ( 0.04 + 0.96 * edge ) * ( 1.0 - diffuseColor.a ), 0.0, 1.0 );
-	gl_FragColor = vec4( outgoingLight, covers );`);
+	gl_FragColor = vec4( outgoingLight * carOpen, covers );`);
   };
   m.customProgramCacheKey = () => 'streets:cars:glass';
   return m;

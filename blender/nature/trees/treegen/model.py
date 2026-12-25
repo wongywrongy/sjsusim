@@ -83,6 +83,8 @@ def build(kind, i, info, rays=96):
         r = rng("tree", kind, i)
         grow = broadleaf.build if kind in BROADLEAF else conifer.build_column if spec.get("column") else conifer.build
         lines, cards = grow(spec, r, info)
+        if kind in BROADLEAF:  # no twigs on the bare trunk
+            cards = cards.take(np.nonzero(cards.foot[:, 2] > 0.7 * spec["base"])[0])
         vol = light.from_cards(cards, info)
         for level in range(3):
             m, used = fitted_wood(lines, spec, kind, i, level)

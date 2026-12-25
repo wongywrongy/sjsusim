@@ -23,8 +23,8 @@ Everything that opens a browser queues for the GPU by itself, so never wrap thes
 ```
 node tools/qa/run.mjs                          everything, about a minute plus waiting for the GPU
 node tools/qa/run.mjs --only pictures,views    some parts; the report says what was left out
-node tools/qa/run.mjs --final                  before a release: `npm run build` into dist/, then the parts sheets, player_browser,
-                                               browsers, source and models on it. With --site DIR it checks a finished build
+node tools/qa/run.mjs --final                  before a release, on the build in dist/ (--build makes it first, --site DIR takes
+                                               another): player_browser, browsers, sheets, cost, source and models
 node tools/qa/run.mjs --site DIR --out DIR     check a finished build; DIR/report.md is its report
 ```
 
@@ -43,6 +43,7 @@ since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.j
 | `facades` | `check-facades.mjs` | every generated building, built by the facade kit in Node: loose storeys and rails, walls that end above the ground | |
 | `pictures` | `check-pictures.mjs` | 36 pictures; floating, sunk and hanging things, flicker, missing textures, black or blown-out areas, budgets | yes |
 | `sheets` | `sheets.mjs` | only with `--final`: the 12 viewpoints at noon, golden hour and night (medium) and golden hour (high), one sheet each | yes |
+| `cost` | `cost.mjs` | only with `--final`: `tools/assets/measure-sum.mjs` on the build, against the budgets | yes |
 | `player_browser` | `player-browser.mjs` | real keys; runs into walls, trees, cars, masts and furniture; from the street through every door of the five interiors and back; is the drawn ground the ground you stand on? Then `player.mjs` with the walls of the running game | yes |
 | `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox at medium and high: errors, a short walk, four views compared, first download. Not Safari | yes |
 

@@ -207,9 +207,6 @@ vec3 lcAmbient( vec3 n ) {
 	float open = 1.0 - mix( 0.62, 0.4, day ) * lcCover;
 	float seen = dot( mix( seeSide, seeUp, up ), vec4( 0.25 ) );
 	lcFill = lcU[ LC_U_GROUND ].rgb * ( day * ( 1.0 - 0.7 * seen ) * ( 0.36 - 0.22 * n.y ) );
-	#ifdef LC_FOLIAGE
-		lcFill *= vec3( 1.3, 1.4, 1.0 );
-	#endif
 	vec4 a = seeUp * up * open;
 	vec4 b = seeSide * turn * 0.7071 * open;
 	vec4 c = ( ( 1.0 - seeUp ) * up + ( 1.0 - seeSide ) * turn ) * 0.25;
@@ -493,10 +490,15 @@ const BAKED_LAMPS = /* glsl */ `
 			lcCorner *= sqrt( ambientOcclusion );
 		#endif
 		#ifdef STANDARD
-			reflectedLight.indirectDiffuse += BRDF_Lambert( material.diffuseContribution ) * lcFill * lcCorner;
+			vec3 lcSkin = material.diffuseContribution;
 		#else
-			reflectedLight.indirectDiffuse += BRDF_Lambert( diffuseColor.rgb ) * lcFill * lcCorner;
+			vec3 lcSkin = diffuseColor.rgb;
 		#endif
+		#ifdef LC_FOLIAGE
+			// A leaf passes light on from both sides, and most of what it gets comes from other leaves. Bark does not.
+			lcFill *= mix( vec3( 1.0 ), vec3( 2.5, 2.9, 1.7 ), saturate( ( lcSkin.g - lcSkin.r ) * 5.0 / max( lcSkin.g, 1e-3 ) ) );
+		#endif
+		reflectedLight.indirectDiffuse += BRDF_Lambert( lcSkin ) * lcFill * lcCorner;
 	}
 #endif
 #if defined( LC_BAKED ) && defined( USE_AOMAP ) && defined( LC_LIT )

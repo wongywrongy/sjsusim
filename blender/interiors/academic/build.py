@@ -18,14 +18,15 @@ def read(path):
         return json.load(f)
 
 
+# surround: half width, height and colour of the glazed frame in an opening that is larger than its door.
 # door: number, x, z, bearing one walks out, clear width, floor, height of the opening. Only the number and the floor: the rest
 # is the nav list's. ring: which outline holds the door, "footprint" or the number of a collision polygon.
 SPECS = [
     dict(id="w411542659", name="Clark Hall", slug="clark_hall", door=(1, 62.74, -76.06, 149.2, 1.86, -0.25, 2.15), hide=["door_main"], top=2.62,
-         front=(-14.66, -1.52, 9.98, 5.6), notch=(-1.16, 1.16, 0.0), cheek=3.6, floors={3: 3.87, 4: 3.87},
+         front=(-14.66, -1.52, 9.98, 5.6), notch=(-1.16, 1.16, 0.0), surround=(1.16, 2.62, "#23262a"), cheek=3.6, floors={3: 3.87, 4: 3.87},
          cuts=[(-14.9, -1.8, -0.30, 10.2, 5.8, -0.20)]),                                # the stage-set floor
     dict(id="w25774770", name="Dudley Moorhead Hall", slug="dudley_moorhead_hall", door=(6, -0.44)),
-    dict(id="w25774784", name="Hugh Gillis Hall", slug="hugh_gillis_hall", door=(1, -0.38)),
+    dict(id="w25774784", name="Hugh Gillis Hall", slug="hugh_gillis_hall", door=(1, -0.38), surround=(1.1, 2.9, "#3a2428")),
     dict(id="w25774678", name="MacQuarrie Hall", slug="macquarrie_hall", door=(1, 0.53)),
     dict(id="w25774674", name="Central Classroom Building", slug="central_classroom", door=(4, -0.47), ring="footprint"),
     dict(id="w25774647", name="Dwight Bentel Hall", slug="dwight_bentel_hall", door=(1, 0.58), hide=["door_main"]),

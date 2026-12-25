@@ -305,7 +305,7 @@ const FRAGMENT_COLOR = /* glsl */ `
 		trShade = mix( 0.45, 1.0, trD.w ) * ( 0.5 + vTrUV.w );
 		// splashed soil, damp and shade at the foot, uneven all around
 		float damp = vTrFoot.y - 0.16 * trC.g - 0.10 * sin( vTrFoot.x * 9.0 + vTrFoot.z * 13.0 );
-		trShade *= mix( 0.42, 1.0, smoothstep( -0.12, 0.42, damp ) );
+		trShade *= mix( 0.5, 1.0, smoothstep( -0.12, 0.42, damp ) );
 	}
 	trBump = ( trD.xy * 2.0 - 1.0 ) * vec2( 1.0, - 1.0 );
 	diffuseColor.rgb = trC.rgb;
@@ -425,14 +425,16 @@ export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean): Tr
 ${TREE_GLSL}
 ${CARD_GLSL}
 varying vec4 vUV2;
-flat varying vec2 vPage;
+varying vec2 vAt;              // meters on the card
+flat varying vec3 vPage;       // page, which of two sides, 1 = palm
 void main() {
 	int i = int( aTree & 0x3FFFFu );
 	vec3 l = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
 	vec4 A = trTree( i, 0 ), D = trTree( i, 3 );
 	TrCard k = trCard( l, position.xy, A, trTree( i, 1 ), trTree( i, 2 ), D, false );
 	vUV2 = vec4( k.uv0, k.uv1 );
-	vPage = vec2( k.page, k.blend );
+	vAt = vec2( dot( k.at - A.xyz, k.right ) + D.z * 90.0, dot( k.at - A.xyz, k.up ) + D.z * 37.0 );
+	vPage = vec3( k.page, k.blend, trModel( D.w, 6 ).w );
 	gl_Position = projectionMatrix * viewMatrix * vec4( k.at, 1.0 );
 }`,
     fragmentShader: /* glsl */ `
@@ -440,12 +442,34 @@ uniform mediump sampler2DArray uFar;
 uniform mediump sampler2DArray uShade;
 uniform float uShadeFrom;
 varying vec4 vUV2;
-flat varying vec2 vPage;
+varying vec2 vAt;
+flat varying vec3 vPage;
+vec3 hash3( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }
+/** Round spots of sun, one per cell at most: every small gap in a crown throws a picture of the sun on the ground. */
+float flecks( vec2 p, float cell, float share ) {
+	vec2 q = p / cell, c = floor( q ), f = q - c;
+	float open = 0.0;
+	for ( int y = - 1; y <= 1; y ++ ) for ( int x = - 1; x <= 1; x ++ ) {
+		vec2 o = vec2( x, y );
+		vec3 h = hash3( c + o );
+		float size = 0.10 + 0.30 * fract( h.z * 7.31 );
+		if ( h.z < share ) open = max( open, 1.0 - length( f - o - h.xy ) / size );
+	}
+	return open;
+}
 void main() {
 	// The gaps are those of the real crown, seen from the sun. One side only: a mix of two would blur them.
 	vec2 uv = vPage.y < 0.5 ? vUV2.xy : vUV2.zw;
 	float a = vPage.x < uShadeFrom - 0.5 ? texture( uFar, vec3( uv, vPage.x ), - 1.0 ).a : texture( uShade, vec3( uv, vPage.x - uShadeFrom ), - 1.0 ).a;
 	if ( a < 0.6 ) discard;
+	// The gaps too small for the picture. Only where the shadow map is fine enough to hold them.
+	float texel = max( length( dFdx( vAt ) ), length( dFdy( vAt ) ) );
+	if ( vPage.z < 0.5 && texel < 0.09 ) {
+		// they come in groups, where the crown is thin
+		vec2 g = vAt * 0.55;
+		float thin = 0.5 + 0.25 * ( sin( g.x * 2.1 + 1.7 * sin( g.y * 1.3 ) ) + sin( g.y * 2.7 + 1.3 * sin( g.x * 1.9 + 2.0 ) ) );
+		if ( flecks( vAt, 0.26, 0.25 + 0.55 * thin ) > 0.0 || flecks( vAt + 13.7, 0.62, 0.10 + 0.42 * thin ) > 0.0 ) discard;
+	}
 	gl_FragColor = vec4( 1.0 );
 }`,
   });

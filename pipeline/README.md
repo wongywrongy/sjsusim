@@ -18,7 +18,9 @@ npm run data                     # = python pipeline/run.py
 | `python pipeline/fetch_lidar.py` | One-off: the four USGS tiles of `data/lidar_tiles.txt` (545 MB) into `data/lidar/` (ignored by git). Resumable. |
 | `python pipeline/fetch_street_trees.py` | One-off: the City of San José street-tree inventory inside the world box into `data/raw/sanjose_street_trees.geojson`. `--force` downloads again. |
 
-`npm run data` works on a fresh clone without the tiles and without `.venv`: what the plain build needs from the
+**`npm run data` needs `.venv`** (setup below): after this build it places the plants, and that step uses numpy.
+
+`python pipeline/run.py` alone works on a fresh clone without the tiles and without `.venv`: what it needs from the
 lidar stage is committed in `data/derived/` (`buildings.json`, `trees.json`, `statue.json`, `lidar_meta.json`, the
 sidecars and `ground_1m.f32`). **The three `.npy` rasters are not in git** (49 MB, `data/derived/.gitignore`); the
 plain build does not read them. To get them back on a clone, set up the lidar stage and run it. That is also all

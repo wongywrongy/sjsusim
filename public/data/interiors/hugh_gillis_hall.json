@@ -382,7 +382,7 @@
    "seats": 30
   }
  ],
- "zones": [{"id": "main", "path": "models/interiors/hugh_gillis_hall/main.glb", "sees": ["main"], "first": true, "bytes": 45612}],
+ "zones": [{"id": "main", "path": "models/interiors/hugh_gillis_hall/main.glb", "sees": ["main"], "first": true, "bytes": 49832}],
  "lights": [
   {"kind": "panel", "p": [-1.85, 2.075, 2.34], "lm": 3200, "k": 3600},
   {"kind": "panel", "p": [-1.85, 4.825, 2.34], "lm": 3200, "k": 3600},

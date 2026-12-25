@@ -336,7 +336,7 @@ def scarf(body, head, neck, tall):
             skin = 0.07 if hit is None else min(0.17 + 0.05 * abs(d[0]), np.linalg.norm(hit - ax))
             flare = 0.074 + 0.065 * t ** 1.5
             fold = 0.006 * t * math.sin(5 * a + 9 * t) + 0.004 * math.sin(11 * a - 6 * t)
-            P[r, k] = ax + d * (max(skin + 0.016, flare) + fold)
+            P[r, k] = ax + d * (max(skin + 0.016 + 0.018 * t, flare) + fold)
     band = P[crown_rows - 3:, :, :]
     for _ in range(3):
         band[1:-1] = (band[:-2] + 2 * band[1:-1] + band[2:]) / 4

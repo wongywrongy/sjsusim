@@ -71,6 +71,9 @@ export class InteriorVisual {
   private glass: BatchedMesh | null = null;
   private cursor = 0;
   private hours = Number.NaN;
+  /** 1 while the camera stands outdoors, 0 indoors; takes a second to change. -1: not known yet. */
+  private outdoors = -1;
+  private clock = 0;
   private seen = '';
   private gone = false;
 
@@ -311,15 +314,26 @@ export class InteriorVisual {
 
   update(): void {
     const { app, space } = this;
-    if (app.time.hours !== this.hours) {
+    const c = app.camera.position;
+    const room = space.roomAt(c.x, c.y, c.z) ?? space.roomAt(c.x, c.y - 1.5, c.z);
+    const now = performance.now();
+    const goal = room || space.holds(c.x, c.y - 1.6, c.z) ? 0 : 1;
+    const step = Math.min(0.1, (now - this.clock) / 1000);
+    const out = this.outdoors < 0 ? goal : this.outdoors + Math.max(-step, Math.min(step, goal - this.outdoors));
+    this.clock = now;
+    if (app.time.hours !== this.hours || out !== this.outdoors) {
       this.hours = app.time.hours;
+      this.outdoors = out;
       const low = Math.max(0, Math.min(1, app.time.sunDir.y / 0.2));
       DUSK.setRGB(1.12, 0.86, 0.72).lerp(WHITE, low);
       setHour(this.uniforms, app.time.sunDir.y, app.time.night, DUSK);
+      // From outside by day the eye is set for the sun: a room behind glass is a little darker than the shaded wall beside it.
+      const sun = low * (1 - app.time.night) * out * out * (3 - 2 * out);
+      this.uniforms.iLampC.value.multiplyScalar(1 - (1 - SEEN_BY_DAY) * sun);
+      this.uniforms.iDayC.value.multiplyScalar(1 - (1 - SEEN_BY_DAY) * sun);
+      this.uniforms.iGlow.value.x *= 1 - 0.5 * sun; // lamps still show that they are on
     }
     // which zones can be seen from where the camera is
-    const c = app.camera.position;
-    const room = space.roomAt(c.x, c.y, c.z) ?? space.roomAt(c.x, c.y - 1.5, c.z);
     const zone = room ? space.data.zones.find((z) => z.id === room.zone) : null;
     const key = zone ? zone.id : '';
     if (key !== this.seen || !this.stats.shown.length) this.show(zone ?? null, key);
@@ -385,6 +399,8 @@ const S = new Vector3(1, 1, 1);
 const ONE = new Vector3(1, 1, 1);
 const A = new Vector3();
 const WHITE = new Color(1, 1, 1);
+/** Brightness of the rooms for somebody who stands outdoors in full daylight, against what it is indoors. */
+const SEEN_BY_DAY = 0.28;
 
 /** In a worker, or here when there is none. */
 function computeLight(space: Space): Promise<LightField & { ms: number }> {

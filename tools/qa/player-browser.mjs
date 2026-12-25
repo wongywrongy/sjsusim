@@ -88,6 +88,8 @@ const interiors = (() => {
   return list;
 })();
 /** The door a visitor would take first: a main entrance if one is named so, else one at street level. */
+/** The five interiors of the first tier are entered from the street, through every door; of the others, the main door only. */
+const FIRST = new Set(['w25774831', 'w25774796', 'w25774628', 'w25774723', 'w1078136775']);
 const mainFirst = (b) => { const rank = (d) => (/main|campus entrance|south entrance|^lobby/i.test(d.name ?? '') ? 0 : d.y > 3 ? 2 : 1); return [...b.doors].sort((p, q) => rank(p) - rank(q)); };
 
 // ---------- in the page ----------
@@ -236,8 +238,6 @@ function obstacles() {
   }
 }
 
-/** The five interiors of the first tier are entered from the street, through every door; of the others, the main door only. */
-const FIRST = new Set(['w25774831', 'w25774796', 'w25774628', 'w25774723', 'w1078136775']);
 async function visit(b) {
   const call = (name, ...args) => page.evaluate(([n, a]) => window.__tour[n](...a), [name, args]);
   const v = { id: b.id, name: b.name, doors: [], pictures: [] };

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run a command while holding a machine-wide lock, so agents don't fight over shared resources.
-//   node tools/lock-run.mjs gpu -- <command>       RTX 4090: up to GPU_SLOTS (3) at once while RAM is free
+//   node tools/lock-run.mjs gpu -- <command>       RTX 4090: up to GPU_SLOTS (4) at once while RAM is free
 //   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
 //   node tools/lock-run.mjs npm -- npm install earcut   one at a time, first come first served
 // The integrated AMD chip is off limits (owner's order), so "igpu" is the same line as "gpu".
@@ -19,7 +19,7 @@ if (!name || sep !== '--' || cmd.length === 0) {
   console.error('usage: node tools/lock-run.mjs <gpu|npm|heavy:N> -- <command...>');
   process.exit(2);
 }
-const slots = Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 3 : slotText ?? 1));
+const slots = Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 4 : slotText ?? 1));
 const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 4.5 : 2)) * 2 ** 30 : 0;
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
 const base = join(tmpdir(), `sjsu-campus-${name}`);

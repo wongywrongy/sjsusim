@@ -280,7 +280,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     // 2. Leaves and bark, then the middle models of whatever stands closest. The elm and oak leaves are always needed:
     //    they are also the pattern of light under any crown.
     const wanted = new Set<number>([1, 3]);
-    for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark);
+    for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark2);
     const surfaces: Promise<void>[] = [];
     for (const layer of [...wanted].sort((a, b) => a - b)) {
       const leaves = manifest.leaf.sheets.length;

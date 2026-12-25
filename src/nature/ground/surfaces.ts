@@ -166,6 +166,7 @@ export const LOOKS: Record<SurfId, SurfaceLook> = {
   [SURF.soil]: look(TEX.soil, TILE.soil, [0.19, 0.14, 0.09], FLAG.stochastic, 0, 0, MATT),
   [SURF.steps]: look(TEX.concrete, TILE.concrete, [0.36, 0.35, 0.32], 0, 0, 0, [0.7, 0.95], 0.6),
   [SURF.urban]: look(TEX.concrete, BROOM_TILE, [0.27, 0.27, 0.26], FLAG.joints, 0, 3.0, [0.7, 0.95], 0.6),
-  [SURF.yard]: look(TEX.grass, TILE.grass, [0.15, 0.15, 0.062], FLAG.stochastic, 0, 0, [0.85, 1.0], 0.8),
+  // the lawn's green, texture and patches (no edge band, no blades: only SURF.lawn has those)
+  [SURF.yard]: look(TEX.grass, TILE.grass, LAWN_COLOR, FLAG.stochastic | FLAG.lawn, 0, 0, [0.78, 0.98]),
   [SURF.treeWell]: look(TEX.mulch, TILE.mulch, [0.09, 0.06, 0.04], FLAG.stochastic, 0, 0, MATT),
 };

@@ -8,7 +8,7 @@
     { "id": "night", "hours": 22 }
   ],
   "views": [
-    { "id": "tower_hall_lawn", "title": "Tower Hall from Tower Lawn", "view": { "pos": [-43.5, 40], "look": [42, 9] }, "subject": "w25774628", "stands": "path corner on Tower Lawn, 40 m in front of the main (WSW) facade" },
+    { "id": "tower_hall_lawn", "title": "Tower Hall from Tower Lawn", "view": { "pos": [-41.3, 42], "look": [41, 9] }, "subject": "w25774628", "stands": "path corner on Tower Lawn, 40 m in front of the main (WSW) facade" },
     { "id": "olympic_statue", "title": "Olympic Black Power Statue", "view": { "pos": [62.5, -49.5], "look": [165, 5] }, "subject": "victory_salute", "stands": "round paved spot in front of the statue, which faces campus north" },
     { "id": "4th_and_san_fernando", "title": "4th and San Fernando", "view": { "pos": [-264.5, -68.5], "look": [103, 9] }, "subject": "w25774796", "stands": "north-west corner of the crossing, looking across it to King Library" },
     { "id": "student_union", "title": "Student Union", "view": { "pos": [160, -50], "look": [8, 7] }, "subject": "w25774831", "stands": "beside the 7th Street paseo, facing the curved south front" },
@@ -17,7 +17,7 @@
     { "id": "king_library_plaza", "title": "King Library from the plaza", "view": { "pos": [-92, -15], "look": [281, 14] }, "subject": "w25774796", "stands": "plaza in front of the campus entrance; moved from (-76, 11) on Dec 25, where an oak from the lidar survey now stands 6 m ahead" },
     { "id": "event_center", "title": "Event Center", "view": { "pos": [204, 45], "look": [58, 6] }, "subject": "w25774723", "stands": "7th Street paseo, facing the west front" },
     { "id": "clark_hall", "title": "Clark Hall", "view": { "pos": [68, -43], "look": [349, 9] }, "subject": "w411542659", "stands": "lawn edge south of the plaza, facing the main (south) entrance" },
-    { "id": "paseo_de_san_carlos", "title": "Paseo de San Carlos", "view": { "pos": [70, 181], "look": [59, 3] }, "subject": "r7974256", "stands": "south walkway, looking campus east along the paseo" },
+    { "id": "paseo_de_san_carlos", "title": "Paseo de San Carlos", "view": { "pos": [73, 185.5], "look": [57, 4] }, "subject": "r7974256", "stands": "south walkway, looking campus east along the paseo" },
     { "id": "engineering_san_fernando", "title": "Engineering from San Fernando", "view": { "pos": [48, -254], "look": [112, 6] }, "subject": "r22601", "stands": "north-east corner of 7th and San Fernando, across the street" },
     { "id": "overhead", "title": "Whole campus from above, north up", "view": { "pos": [152, 640, 1], "look": [0, -89.9] }, "subject": "w25775883", "stands": "straight down, for comparison with the map", "aerial": true }
   ]

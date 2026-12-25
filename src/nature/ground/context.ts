@@ -91,3 +91,14 @@ export function sampleContext(plane: Uint8Array, meta: ContextPlane, g: ContextG
   const v = (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz;
   return (v - meta.zero) * meta.unit;
 }
+
+/**
+ * The context map as the ground material holds it on the GPU, for whoever shades things that stand on the
+ * ground (the grass blades take the same sky share as the lawn under them). `texture` is a three.js Texture,
+ * or null while there is none; `version` counts its changes. box: corner x, z and 1 / size in meters;
+ * scale: meters to planting = r * scale[0] - scale[1], meters to a wall = g * scale[2] - scale[3].
+ */
+export const sharedContext: { texture: object | null; box: number[]; scale: number[]; version: number } = { texture: null, box: [0, 0, 1, 1], scale: [1, 0, 1, 0], version: 0 };
+
+/** Sky share from the map, as GLSL: half at the foot of a wall, all of it four meters out, less under a crown. */
+export const CONTEXT_SKY_GLSL = (toWall: string, crown: string): string => `( mix( 0.52, 1.0, sqrt( clamp( ${toWall} * 0.25, 0.0, 1.0 ) ) ) * ( 1.0 - 0.28 * ${crown} ) )`;

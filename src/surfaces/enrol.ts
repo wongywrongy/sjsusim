@@ -110,8 +110,9 @@ export function enrol(material: Material, cls?: SurfaceClass | null, edge = fals
  * to, and 1 if that is known (0 on roofs, floors and small parts). A "piece of wall" is what is connected and faces
  * the same way, so each wall plane of a building hangs its streaks from its own top edge.
  * `positions`: x, y, z per vertex in world meters. Returns two numbers per vertex.
+ * With `covers`, a wall whose top stands under a roof, a soffit or a deep eave is known as dry: its second number is 0.
  */
-export function wallDrops(positions: ArrayLike<number>, index: ArrayLike<number> | null): Float32Array {
+export function wallDrops(positions: ArrayLike<number>, index: ArrayLike<number> | null, covers?: Covers): Float32Array {
   const n = Math.floor(positions.length / 3);
   const parent = new Int32Array(n);
   for (let i = 0; i < n; i++) parent[i] = i;
@@ -128,6 +129,7 @@ export function wallDrops(positions: ArrayLike<number>, index: ArrayLike<number>
     if (ra !== rb) parent[ra] = rb;
   };
   const wall = new Uint8Array(n);
+  const lean = new Float32Array(n * 2); // which way the wall at each vertex faces, on the map
   const welded = new Map<string, number>();
   const count = index ? Math.floor(index.length / 3) : Math.floor(n / 3);
   const at = (t: number, k: number): number => (index ? (index[3 * t + k] as number) : 3 * t + k);
@@ -147,6 +149,8 @@ export function wallDrops(positions: ArrayLike<number>, index: ArrayLike<number>
     const facing = Math.round((Math.atan2(nz, nx) / Math.PI) * 8);
     for (const v of [a, b, c]) {
       wall[v] = 1;
+      lean[2 * v] += nx / len;
+      lean[2 * v + 1] += nz / len;
       const key = `${Math.round(p(v, 0) * 50)},${Math.round(p(v, 1) * 50)},${Math.round(p(v, 2) * 50)},${facing}`;
       const first = welded.get(key);
       if (first === undefined) welded.set(key, v);
@@ -168,18 +172,78 @@ export function wallDrops(positions: ArrayLike<number>, index: ArrayLike<number>
     const r = find(i);
     if ((top[r] as number) - (bottom[r] as number) < 0.6) continue; // kerbs, frames, trim: too small to streak
     out[2 * i] = (top[r] as number) - p(i, 1);
-    out[2 * i + 1] = 1;
+    const far = Math.hypot(lean[2 * i] as number, lean[2 * i + 1] as number);
+    const x = p(i, 0) + ((lean[2 * i] as number) / (far || 1)) * REACH;
+    const z = p(i, 2) + ((lean[2 * i + 1] as number) / (far || 1)) * REACH;
+    out[2 * i + 1] = covers && far > 0 && covers.over(x, z, (top[r] as number) - 0.3, (top[r] as number) + 3) ? 0 : 1;
   }
   return out;
 }
 
+/** A roof has to stand out this far (meters) over a wall to keep the rain off its top. Sills and copings do not. */
+const REACH = 0.6;
+const CELL = 2;
+const cell = (x: number, z: number): number => Math.floor(x / CELL) * 73856093 + Math.floor(z / CELL) * 19349663;
+
+/** Everything that faces down (soffits, eaves, the floor above a recessed wall), to ask what stands under a roof. */
+export class Covers {
+  /** Per triangle: x and z of its three corners, then its mean height. */
+  private readonly tris: number[] = [];
+  private readonly cells = new Map<number, number[]>();
+
+  add(positions: ArrayLike<number>, index: ArrayLike<number> | null): void {
+    const count = index ? Math.floor(index.length / 3) : Math.floor(positions.length / 9);
+    const p = (i: number, k: number): number => positions[3 * i + k] as number;
+    for (let t = 0; t < count; t++) {
+      const a = index ? (index[3 * t] as number) : 3 * t;
+      const b = index ? (index[3 * t + 1] as number) : 3 * t + 1;
+      const c = index ? (index[3 * t + 2] as number) : 3 * t + 2;
+      const ux = p(b, 0) - p(a, 0), uy = p(b, 1) - p(a, 1), uz = p(b, 2) - p(a, 2);
+      const vx = p(c, 0) - p(a, 0), vy = p(c, 1) - p(a, 1), vz = p(c, 2) - p(a, 2);
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz);
+      if (len < 0.02 || ny > -0.7 * len) continue;
+      const x0 = Math.floor(Math.min(p(a, 0), p(b, 0), p(c, 0)) / CELL), x1 = Math.floor(Math.max(p(a, 0), p(b, 0), p(c, 0)) / CELL);
+      const z0 = Math.floor(Math.min(p(a, 2), p(b, 2), p(c, 2)) / CELL), z1 = Math.floor(Math.max(p(a, 2), p(b, 2), p(c, 2)) / CELL);
+      if ((x1 - x0 + 1) * (z1 - z0 + 1) > 20_000) continue;
+      const id = this.tris.length / 7;
+      this.tris.push(p(a, 0), p(a, 2), p(b, 0), p(b, 2), p(c, 0), p(c, 2), (p(a, 1) + p(b, 1) + p(c, 1)) / 3);
+      for (let ix = x0; ix <= x1; ix++) {
+        for (let iz = z0; iz <= z1; iz++) {
+          const key = cell(ix * CELL, iz * CELL);
+          const list = this.cells.get(key);
+          if (list) list.push(id);
+          else this.cells.set(key, [id]);
+        }
+      }
+    }
+  }
+
+  /** Is there an underside above this spot of the map, between these two heights? */
+  over(x: number, z: number, from: number, to: number): boolean {
+    const list = this.cells.get(cell(x, z));
+    if (!list) return false;
+    const q = this.tris;
+    for (const id of list) {
+      const o = id * 7;
+      const y = q[o + 6] as number;
+      if (y < from || y > to) continue;
+      const ax = q[o] as number, az = q[o + 1] as number, bx = q[o + 2] as number, bz = q[o + 3] as number, cx = q[o + 4] as number, cz = q[o + 5] as number;
+      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
+      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+    }
+    return false;
+  }
+}
+
 const scratch = new Vector3();
 
-function addEdges(mesh: Mesh): boolean {
-  const g = mesh.geometry as BufferGeometry;
-  if (g.getAttribute('sfEdge')) return true;
-  const pos = g.getAttribute('position');
-  if (!pos || pos.count > 600_000) return false;
+/** The mesh's corners in world meters, or null for a mesh too large to look through. */
+function worldCorners(mesh: Mesh): Float32Array | null {
+  const pos = (mesh.geometry as BufferGeometry).getAttribute('position');
+  if (!pos || pos.count > 600_000) return null;
   mesh.updateWorldMatrix(true, false);
   const world = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -188,7 +252,33 @@ function addEdges(mesh: Mesh): boolean {
     world[3 * i + 1] = scratch.y;
     world[3 * i + 2] = scratch.z;
   }
-  g.setAttribute('sfEdge', new BufferAttribute(wallDrops(world, g.index ? g.index.array : null), 2));
+  return world;
+}
+
+/** The undersides of everything below `root` (not its plants), with the corners it had to work out on the way. */
+function coversOf(root: Object3D): { covers: Covers; corners: Map<Mesh, Float32Array> } {
+  const covers = new Covers();
+  const corners = new Map<Mesh, Float32Array>();
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const first = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material | undefined;
+    if (first && (first.alphaTest > 0 || /leaf|ivy|plant/i.test(first.name))) return;
+    const world = worldCorners(mesh);
+    if (!world) return;
+    corners.set(mesh, world);
+    const index = (mesh.geometry as BufferGeometry).index;
+    covers.add(world, index ? index.array : null);
+  });
+  return { covers, corners };
+}
+
+function addEdges(mesh: Mesh, known: { covers: Covers; corners: Map<Mesh, Float32Array> }): boolean {
+  const g = mesh.geometry as BufferGeometry;
+  if (g.getAttribute('sfEdge')) return true;
+  const world = known.corners.get(mesh) ?? worldCorners(mesh);
+  if (!world) return false;
+  g.setAttribute('sfEdge', new BufferAttribute(wallDrops(world, g.index ? g.index.array : null, known.covers), 2));
   return true;
 }
 
@@ -197,6 +287,7 @@ const meshes = new WeakSet<Object3D>();
 /** Every mesh below `root` that has not been looked at yet. Cheap to call every frame. Returns how many were new. */
 export function enrolModel(root: Object3D, edges = true): number {
   let fresh = 0;
+  let known: { covers: Covers; corners: Map<Mesh, Float32Array> } | null = null;
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh || meshes.has(mesh)) return;
@@ -207,7 +298,8 @@ export function enrolModel(root: Object3D, edges = true): number {
       const cls = enrol(worn);
       if (!cls || !edges || uniformsOf(cls).sfB.value.z <= 0) continue;
       const t0 = performance.now();
-      if (addEdges(mesh)) enrol(worn, cls, true);
+      known ??= coversOf(root);
+      if (addEdges(mesh, known)) enrol(worn, cls, true);
       counts.edgeMs += performance.now() - t0;
     }
   });

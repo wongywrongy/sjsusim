@@ -202,7 +202,15 @@ export const hop = (speed: number): number => carries(TUNE.relight, speed) + 2 *
 function between(a: FieldLamp, b: FieldLamp, along: Float64Array, col: CollisionWorld, g: PathGraph): number {
   const straight = Math.hypot(a.pass[0] - b.pass[0], a.pass[1] - b.pass[1]);
   if (straight < 60 && segmentClear(col, a.pass, b.pass, RIDER * 0.9)) return straight;
-  return along[b.node]! + Math.hypot(g.x[a.node]! - a.pass[0], g.z[a.node]! - a.pass[1]) + Math.hypot(g.x[b.node]! - b.pass[0], g.z[b.node]! - b.pass[1]);
+  let best = along[b.node]! + Math.hypot(g.x[a.node]! - a.pass[0], g.z[a.node]! - a.pass[1]) + Math.hypot(g.x[b.node]! - b.pass[0], g.z[b.node]! - b.pass[1]);
+  // Across an open plaza, around the one bush or post that stands in the straight way.
+  if (straight < 60 && straight > 1)
+    for (const off of [2, -2, 5, -5]) {
+      const by: XZ = [(a.pass[0] + b.pass[0]) / 2 - ((b.pass[1] - a.pass[1]) / straight) * off, (a.pass[1] + b.pass[1]) / 2 + ((b.pass[0] - a.pass[0]) / straight) * off];
+      const way = 2 * Math.hypot(straight / 2, off);
+      if (way < best && segmentClear(col, a.pass, by, RIDER * 0.9) && segmentClear(col, by, b.pass, RIDER * 0.9)) best = way;
+    }
+  return best;
 }
 
 /** The lamps that can be reached from one of them in hops of at most `most` meters. */

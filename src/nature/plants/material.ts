@@ -298,7 +298,8 @@ const FRAGMENT_COLOR = /* glsl */ `
 			vec3 ax = normalize( vec3( uSun.z + 1e-4, 0.0, - uSun.x ) );
 			vec2 q = vec2( dot( vPlFoot.xyz, ax ), dot( vPlFoot.xyz, cross( uSun, ax ) ) );
 			float a = textureLod( uPlColor, vec3( q * 0.9 + vPlLook.xy, 0.0 ), 5.0 ).a;
-			plFleck = mix( 0.5, a, 0.8 ) + ( vPlUV.w - 0.5 ) * 0.2;
+			plFleck = mix( 0.5, a, 0.8 * smoothstep( 0.0, 0.3, uSun.y ) ) +   // a light on the horizon would draw them out into bands
+				 ( vPlUV.w - 0.5 ) * 0.2;
 		}
 	#endif
 	float plPetal = smoothstep( 0.16, 0.38, min( plC.r, min( plC.g, plC.b ) ) );

@@ -27,7 +27,7 @@ BARK = {
     "palm": ("palm_tree_bark", (102, 90, 78), 1.0, 0.8),
     "date": ("palm_bark", (108, 92, 74), 0.9, 0.8),
     # Paseo de Cesar Chavez: the smooth dark lower trunk, and the leaf bases above it
-    "foot": ("palm_bark", (88, 70, 58), 1.25, 1.0),
+    "foot": ("palm_bark", (66, 52, 43), 1.25, 1.0),
     "boots": ("palm_bark", (108, 88, 70), 0.9, 1.0),
 }
 

@@ -350,7 +350,7 @@
    "seats": 30
   }
  ],
- "zones": [{"id": "main", "path": "models/interiors/clark_hall/main.glb", "sees": ["main"], "first": true, "bytes": 50632}],
+ "zones": [{"id": "main", "path": "models/interiors/clark_hall/main.glb", "sees": ["main"], "first": true, "bytes": 56968}],
  "lights": [
   {"kind": "panel", "p": [-12.857, -0.117, 2.29], "lm": 3200, "k": 3600},
   {"kind": "panel", "p": [-12.857, 2.09, 2.29], "lm": 3200, "k": 3600},

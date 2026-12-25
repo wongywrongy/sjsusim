@@ -6,7 +6,7 @@ import zlib
 
 from .interior import Interior
 from .mesh import rect
-from .parts import Gap, along, door_shut, frame_bar, leaf, wall
+from .parts import Gap, along, door_shut, frame_bar, glazing, leaf, wall
 
 T = 0.15                                                     # inside walls
 IN = 0.40                                                    # the front wall: from the outside model's face to the lobby's own wall
@@ -255,6 +255,12 @@ def make(s):
         B.walk("sill", rect(-w2, -0.05, w2, IN + 0.05), h)
         B.room("door", "lobby", rect(-w2, -0.05, w2, IN - T / 2), h - 0.1, h + height)
         B.window((0, 0.05, h + height / 2), (0, 1, 0), width - 0.2, height - 0.2, 0.6)
+    if s.get("surround"):                                    # the opening is larger than the door: a glazed frame around it
+        half, hi, colour = s["surround"]
+        glazing(B, (-half, 0.0), (half, 0.0), h, h + hi, step=[0.0, half - w2 - 0.03, half + w2 + 0.03, 2 * half], frame=("alu", colour), gaps=[(half - w2 - 0.03, half + w2 + 0.03, h + height)], stop=False)
+        if glass:                                            # and the sides of the porch
+            for u in s["notch"][:2]:
+                glazing(B, (u, lob[1]), (u, s["notch"][2]), h, h + hi, frame=("alu", colour), stop=False)
     furnish(B, lob, h, top, w2, way, sofa, glass)
 
     # hallway

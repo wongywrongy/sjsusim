@@ -145,9 +145,12 @@ export class PlayerInput {
   requestLock(): void {
     if (this.locked || !this.el.requestPointerLock) return;
     try {
-      // Raw mouse input where the browser offers it (no OS acceleration); plain lock otherwise.
-      const p = this.el.requestPointerLock({ unadjustedMovement: true }) as unknown as Promise<void> | undefined;
+      // Raw mouse input where the browser offers it (no OS acceleration); plain lock otherwise. Never under automation:
+      // a headless Chrome that holds the mouse with raw input hears this PC's real mouse, and a test's view turns with it.
+      const raw = !navigator.webdriver;
+      const p = (raw ? this.el.requestPointerLock({ unadjustedMovement: true }) : this.el.requestPointerLock()) as unknown as Promise<void> | undefined;
       p?.catch?.(() => {
+        if (!raw) return;
         const q = this.el.requestPointerLock() as unknown as Promise<void> | undefined;
         q?.catch?.(() => {});
       });

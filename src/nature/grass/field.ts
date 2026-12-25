@@ -395,7 +395,8 @@ export class GrassField {
       if (blades === full) break;
     }
     this.visit = (t) => {
-      if (t.surf !== SURF.lawn) return;
+      // lawns, and the mown strips and yards along the streets (same look in the ground material, no edge band)
+      if (t.surf !== SURF.lawn && t.surf !== SURF.yard) return;
       const b = this.box;
       if (Math.max(t.ax, t.bx, t.cx) < b[0]! || Math.min(t.ax, t.bx, t.cx) > b[2]! || Math.max(t.az, t.bz, t.cz) < b[1]! || Math.min(t.az, t.bz, t.cz) > b[3]!) return;
       if ((this.ntris + 1) * TRI > this.tris.length) {

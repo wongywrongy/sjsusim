@@ -25,13 +25,14 @@ Off at the low level.
 |---|---|
 | `classes.ts` | Class of a material from its name (rules plus a small table; unknown names get `mixed`), and the numbers per class. |
 | `chunks.ts` | The shader text, added once to three's chunks behind `#ifdef SF_ON`: in front of `lights_physical_fragment` (colour, roughness, normal) and in front of `aomap_fragment` (foot of the wall). Light's chunks are untouched. |
-| `enrol.ts` | Gives a material the define and the uniforms of its class (shared per class, so one number changes every wall of that kind). `wallDrops()` works out, per vertex, how far it lies below the top of its piece of wall: that is where streaks hang from. |
+| `enrol.ts` | Gives a material the define and the uniforms of its class (shared per class, so one number changes every wall of that kind). `wallDrops()` works out, per vertex, how far it lies below the top of its piece of wall: that is where streaks hang from. `Covers` collects everything in a model that faces down, so a wall whose top stands under a roof, a soffit or a deep eave (0.6 m or more) gets no streaks. |
 | `index.ts` | The game system: loads the texture, scans the scene. |
 | `pack.ts` | Generated: which layer of the texture is what. |
 
 Per wall pixel at medium: two texture reads (the class's grain layer; the wear layer, 16 m across), no extra draw
-calls. High adds the colour layer and a second, larger look at the grain. The texture is one KTX2 array:
-`detail_1k.ktx2` (9 layers, 12.6 MB on the graphics card) at medium, `detail_2k.ktx2` (13 layers, 72.7 MB) at high.
+calls. High adds a second, larger look at the grain (three reads). The texture is one KTX2 array, the same file at
+both levels: `detail_1k.ktx2` (9 layers of 1024 px, 12.6 MB in the repo and on the graphics card). A 2K file with
+colour layers can be made with `pack.mjs --2k` (72.7 MB); it is not in the repo, which takes 20 MB per file at most.
 
 Protected: pixels that are smooth or metallic (glass and signs inside an atlas) get nothing, and the colour is
 multiplied by something that averages 1.

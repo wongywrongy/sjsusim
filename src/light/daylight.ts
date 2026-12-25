@@ -30,8 +30,8 @@ const CIRRUS_FILL = 1.22;
  * phone take a good part of that color out; photographs of the campus show clear, slightly blue concrete there, three
  * to five times darker than in the sun. Only what falls on surfaces is changed: the sky itself keeps its color, and after sunset the blue comes back.
  */
-const SHADE_NEUTRAL = 0.7;
-const SHADE_LIFT = 1.32;
+const SHADE_NEUTRAL = 0.74;
+const SHADE_LIFT = 1.2;
 /**
  * Golden hour. True as the sun's color is, a screen shows it as nearly white, because a film curve bleaches what is
  * bright. So the low sun is a little weaker and deeper in color here, the shade opposite keeps more of its blue and is

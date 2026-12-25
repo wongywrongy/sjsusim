@@ -8,7 +8,8 @@ const game = window.__game;
 const c = game.controller;
 const w = game.ctx.world;
 const proto = Object.getPrototypeOf(c);
-const STEP = 0.4;
+const GRID = 0.4;
+const FINE = 0.2; // for ramps and gates that are hardly wider than the player
 
 let P = null; // radius, height, stepUp
 const floorAt = (x, z, y) => w.floors?.floorAt(x, z, y + P.stepUp) ?? w.groundAt(x, z);
@@ -17,7 +18,7 @@ const free = (x, z, y, r = P.radius) => w.collision.isFree(x, z, r, body(y));
 const inRing = (ring, x, z) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i]; const [xj, zj] = ring[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside; } return inside; };
 
 /** Shortest ways from a spot, over a grid, up and down steps. Ends at the first place `goal` likes, or when nothing is left. */
-function flood(x0, y0, z0, { goal = null, within = 250, only = null, margin = 0.05, limit = 600_000 }) {
+function flood(x0, y0, z0, { goal = null, within = 250, only = null, margin = 0.05, limit = 600_000, STEP = GRID }) {
   const key = (i, j, y) => `${i},${j},${Math.round(y / 1.2)}`;
   const start = { i: 0, j: 0, x: x0, y: floorAt(x0, z0, y0), z: z0, d: 0, from: null };
   const buckets = [[start]]; // by distance, STEP/2 wide
@@ -91,8 +92,11 @@ window.__tour = {
       const [x, z] = [door.x + out[0] * r, door.z + out[1] * r];
       const y = floorAt(x, z, door.y);
       if (Math.abs(y - door.y) > 1 || !free(x, z, y, P.radius + 0.05)) continue;
-      const { end, all } = flood(x, y, z, { within, goal: (n) => cells.has(`${Math.round(n.x)},${Math.round(n.z)}`) && Math.abs(n.y - w.groundAt(n.x, n.z)) < 0.3 });
-      return { outside: [x, z, y], points: end ? trail(end) : null, reached: all.length * STEP * STEP };
+      const goal = (n) => cells.has(`${Math.round(n.x)},${Math.round(n.z)}`) && Math.abs(n.y - w.groundAt(n.x, n.z)) < 0.3;
+      let { end, all } = flood(x, y, z, { within, goal });
+      let cell = GRID;
+      if (!end) ({ end, all } = flood(x, y, z, { within, goal, margin: 0.01, limit: 2_000_000, STEP: (cell = FINE) }));
+      return { outside: [x, z, y], points: end ? trail(end) : null, reached: all.length * cell * cell };
     }
     return { outside: null, points: null, reached: 0 };
   },
@@ -110,10 +114,16 @@ window.__tour = {
 
   inside(ring, far, deep) {
     const s = c.state;
-    const { all } = flood(s.x, s.y, s.z, { within: far + 6, only: (x, z) => inRing(ring, x, z) || Math.hypot(x - s.x, z - s.z) < 5 });
-    const rooms = all.filter((n) => inRing(ring, n.x, n.z));
+    const only = (x, z) => inRing(ring, x, z) || Math.hypot(x - s.x, z - s.z) < 5;
+    let cell = GRID;
+    let rooms = [];
+    for (const STEP of [GRID, FINE]) {
+      cell = STEP;
+      rooms = flood(s.x, s.y, s.z, { within: far + 6, only, STEP, margin: STEP === GRID ? 0.05 : 0.01 }).all.filter((n) => inRing(ring, n.x, n.z));
+      if (rooms.length * cell * cell > 4) break;
+    }
     const at = rooms.filter((n) => n.d <= (deep ?? far)).pop(); // `all` is sorted by distance
-    return { points: at ? trail(at).reverse() : null, deepest: at?.d ?? 0, square: Math.round(rooms.length * STEP * STEP) };
+    return { points: at ? trail(at).reverse() : null, deepest: at?.d ?? 0, square: Math.round(rooms.length * cell * cell) };
   },
 
   /** `speed`: simulation steps per drawn frame. */

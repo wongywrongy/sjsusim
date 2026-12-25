@@ -101,7 +101,9 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
     const id = body.mesh.addInstance(idOf[s]![3]!);
     body.mesh.setMatrixAt(id, matrix);
     color.setHex(c.color);
-    body.mesh.setColorAt(id, paint.set(color.r, color.g, color.b, (c.metallic ? 1 : 0) + Math.min(0.94, c.dirt)));
+    // under a deck a car sees the sky only through the open sides: the deeper in, the less
+    const roof = c.garage && !c.garage.roof ? Math.round(8 * (0.74 - 0.44 * Math.exp(-Math.max(0, c.garage.edge) / 6))) : 0;
+    body.mesh.setColorAt(id, paint.set(color.r, color.g, color.b, 2 * roof + (c.metallic ? 1 : 0) + Math.min(0.94, Math.max(0.03, c.dirt))));
     body.mesh.setVisibleAt(id, false);
     const [L, W] = SIZE[c.shape];
     const patch = new Matrix4().compose(new Vector3(c.x, c.y, c.z).addScaledVector(normal, 0.012), turn, new Vector3(W + 1.4, 1, L + 1.4));

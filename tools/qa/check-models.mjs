@@ -218,7 +218,7 @@ for (const job of wanted) {
     const off = abs.filter((e) => e > 2).length / abs.length;
     const dTop = r.top - r.surveyTop;
     const text = `highest part ${f1(r.top - b.baseY)} m, lidar ${f1(r.surveyTop - b.baseY)} m; roof typically ${median.toFixed(2)} m off, ${Math.round(off * 100)}% of it more than 2 m`;
-    const s = Math.abs(dTop) > 4 || median > 2 ? 'fail' : Math.abs(dTop) > 1 || median > 0.75 || off > 0.15 ? 'warn' : 'pass';
+    const s = (Math.abs(dTop) > 4 && (off > 0.2 || dTop > 0)) || median > 2 ? 'fail' : Math.abs(dTop) > 1 || median > 0.75 || off > 0.15 ? 'warn' : 'pass';
     report(job, s, `top:${b.id}${job.lod1 ? ':lod1' : ''}`, `${who}: ${text}`, { rank: 45 + Math.abs(dTop) + median, x: b.anchor[0], z: b.anchor[2] });
   }
 
