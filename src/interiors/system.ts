@@ -11,13 +11,14 @@
 import type { Object3D } from 'three';
 import type { GameContext, GameSystem } from '../../shared/types';
 import type { AppContext } from '../app/context';
+import { setGlassCasts } from '../stream/shadow';
 import { checkIndex, checkKit } from './data';
 import { Indoors } from './indoors';
 import { type FloorSource, createWorldQuery, installStoreys } from './player/storeys';
 import type { InteriorVisual } from './runtime/visual';
 import type { Space } from './space';
 import { Stream } from './stream';
-import type { InteriorIndexEntry, KitData } from './types';
+import type { InteriorIndexEntry } from './types';
 
 export interface InteriorOptions {
   /** Open buildings even where the exterior is still the generated stand-in. For labs. */
@@ -76,7 +77,6 @@ interface Building {
 
 export function createInteriorSystem(options: InteriorOptions = {}): InteriorSystem {
   let app: AppContext;
-  let kit: KitData | null = null;
   const buildings: Building[] = [];
   const visuals = new Map<string, InteriorVisual>();
 
@@ -91,7 +91,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
       const path = options.index ?? 'data/interiors/index.json';
       if (!app.assets.has(path)) return;
       const index = checkIndex(await app.assets.json(path));
-      kit = app.assets.has(index.kit) ? checkKit(await app.assets.json(index.kit)) : null;
+      const kit = app.assets.has(index.kit) ? checkKit(await app.assets.json(index.kit)) : null;
       // Only until src/interiors/player/floors.patch is applied; afterwards this just sets world.floors.
       const floors: FloorSource = {
         near: (x, z) => self.indoors?.near(x, z) ?? false,
@@ -193,10 +193,9 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
       if (turn !== b.turn) return;
       b.space = space;
       for (const d of space.data.doors) if (d.outside) space.setDoor(d.id, false);
-      if (!kit) throw new Error('kit.json is missing');
       const { InteriorVisual } = await import('./runtime/visual');
       const level = app.settings.level;
-      const visual = await InteriorVisual.load(app, space, kit, { detail: level !== 'low', mirror: false });
+      const visual = await InteriorVisual.load(app, space, { detail: level !== 'low', mirror: false });
       if (turn !== b.turn) {
         visual.dispose();
         return;
@@ -204,6 +203,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
       b.visual = visual;
       visuals.set(b.entry.id, visual);
       app.scene.add(visual.group);
+      setGlassCasts(b.entry.id, false); // the sun comes in
       hideExterior(b);
       for (const d of space.data.doors) if (d.outside) space.setDoor(d.id, true);
       b.stream.loaded();
@@ -220,6 +220,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
   function unload(b: Building): void {
     b.turn++;
     b.visual?.dispose();
+    setGlassCasts(b.entry.id, true);
     if (b.visual) self.onChange?.(b.entry.id, false);
     b.visual = null;
     visuals.delete(b.entry.id);

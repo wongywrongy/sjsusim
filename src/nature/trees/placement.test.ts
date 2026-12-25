@@ -38,6 +38,12 @@ describe('placeTrees', () => {
     const kinds = placeTrees(named, MODELS).trees.map((t) => MODELS[t.variant]!.kind);
     expect(kinds).toEqual(['plane', 'redwood', 'date_palm', 'fan_palm', 'clump_palm']);
   });
+  it('names the trees known from photographs, but never adds one', () => {
+    const lawn = [tree(-43.11, 34.14, 19.3, 4.1, 'broadleaf_large'), tree(-50.47, 21.96, 19.3, 4, 'palm_fan'), tree(24.5, 24, 16, 4.9)];
+    const kinds = placeTrees(lawn, MODELS).trees.map((t) => MODELS[t.variant]!.kind);
+    expect(kinds).toEqual(['date_palm', 'fan_palm', 'cedar']);
+    expect(placeTrees([], MODELS).trees).toHaveLength(0);
+  });
   it('skips records without a usable size or place', () => {
     expect(placeTrees([tree(0, 0, 0, 2), tree(Number.NaN, 0, 8, 2)], MODELS).trees).toHaveLength(0);
   });

@@ -1,28 +1,50 @@
 /**
- * THE SYSTEM REGISTRY. This list is the one place where tracks plug into the game.
+ * THE SYSTEM REGISTRY. This list is the one place where tracks plug into the game. It is what the page at / runs, and
+ * what `startApp()` runs for a lab page that asks for nothing else.
  *
- * The app shell builds the GameContext, then for each entry, in order: `await system.init(ctx)`, and from then on
- * `system.update(dt, ctx)` once per frame before the frame is drawn. See README.md in this folder.
+ * The app shell builds the GameContext, then for each entry, in order: `await system.init(ctx)`; from then on
+ * `step(dt, ctx)` at 60 Hz and `update(dt, ctx)` once per frame. See README.md in this folder.
  *
- * To add a track's system: import it and add it to the list (or add a lazy `() => import(...)` so its code is only
- * downloaded when the game starts). To take over from a stand-in: replace that line with yours.
- * To try a system without editing this file, start the game from a lab page: `startApp({ replace, add })` in start.ts.
+ * Most entries are slots (slots.ts): a track's real system behind a lazy import, with the shell's stand-in taking over
+ * when the real one will not start or the URL leaves it out (`?without=light,trees`). A slot keeps the id of its
+ * stand-in, because that is the id lab pages replace: `startApp({ replace: { 'light-placeholder': myLight } })`.
+ *
+ * To add a track's system: add a slot, or a plain lazy `() => import(...)`. A page's own system with the id of a
+ * slot takes that slot's place, so a lab that adds its own 'trees' gets one set of trees, not two.
  */
 import { createPlaceholderBuildings } from './buildings';
 import type { SystemEntry } from './compose';
 import { createPlaceholderLight } from './light';
 import { createModelSystem } from './models';
+import { createSlot, createSpareSlot } from './slots';
 import { createPlaceholderTerrain } from './terrain';
 
 export { type SystemEntry, resolveSystem } from './compose';
 
-export const systems: SystemEntry[] = [
-  createPlaceholderLight(), //      stand-in: sun, sky, shadows, haze         -> the Light track replaces this line
-  createPlaceholderTerrain(), //    stand-in: ground mesh with a painted map  -> Nature and ground replaces this line
-  createPlaceholderBuildings(), //  stand-in: plain extruded footprints       -> the Facade kit replaces this line
-  createModelSystem(), //           core: GLBs for manifest entries with model.path, and hero props. Keep.
+// The light comes first: it sets up the shadows and the picture that everything after it is drawn into.
+const light = createSlot({ id: 'light-placeholder', name: 'light', load: async () => (await import('../light')).createLight(), standIn: () => [createPlaceholderLight()] });
 
-  // Examples for the next tracks:
-  // () => import('../facade/system'),
-  // () => import('../nature/system'),
-];
+// Ground, street furniture and grass. Stand-in: the terrain mesh with a painted map.
+const nature = createSlot({ id: 'terrain-placeholder', name: 'nature', load: async () => (await import('../nature')).createNatureSystem(), standIn: () => [createPlaceholderTerrain()] });
+
+// Generated buildings with their facades, landmark models and hero props, loaded by distance. Stand-in: plain boxes.
+// `early`: it starts alongside the ground instead of after it. Neither needs the other, and it is mostly downloads.
+const stream = createSlot({ id: 'buildings-placeholder', name: 'stream', early: true, load: async () => (await import('../stream')).createStreamSystem(), standIn: () => [createPlaceholderBuildings()] });
+
+// Streaming draws the hand-made models too. Whenever it does not run here, the shell's own model system comes back.
+const models = createSpareSlot('models', () => (stream.real ? 'stream draws the models' : null), createModelSystem);
+
+// No stand-ins for these two: left out or failed, they are simply not there.
+const trees = createSlot({ id: 'trees', name: 'trees', load: async () => (await import('../nature/trees')).createTreeSystem() });
+const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', load: async () => (await import('../backdrop')).createBackdropSystem() });
+
+export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop];
+
+/**
+ * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page
+ * that wants its own system and nothing else in the way: `startApp({ systems: standIns(), add: [mine] })`.
+ * The ids are the same as in `systems`, so `replace` works on either list.
+ */
+export function standIns(): SystemEntry[] {
+  return [createPlaceholderLight(), createPlaceholderTerrain(), createPlaceholderBuildings(), createModelSystem()];
+}

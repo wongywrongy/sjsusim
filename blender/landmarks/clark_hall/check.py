@@ -95,6 +95,14 @@ def dist(pts, segs):
     return np.array(out)
 
 
+def inside(u, v, ring):
+    c = False
+    for (u0, v0), (u1, v1) in zip(ring, ring[1:] + ring[:1]):
+        if (v0 > v) != (v1 > v) and u < (u1 - u0) * (v - v0) / (v1 - v0) + u0:
+            c = not c
+    return c
+
+
 def along(ring, step=0.25):
     pts = []
     for a, b in zip(ring, ring[1:] + ring[:1]):
@@ -114,6 +122,8 @@ def regions():
     yield "west wing roof, middle", P.WW["bay_u"] + 1.2, P.WW["u1"] - 1.2, P.WW["bay0"], P.WW["bay1"]
     yield "east wing roof", P.EW["u1"] + 1.2, P.EW["u0"] - 1.2, P.EW["bay1"] + 1, P.EW["v1"] - 1.2
     yield "east wing roof, middle", P.EW["u1"] + 1.2, P.EW["bay_u"] - 1.2, P.EW["bay0"], P.EW["bay1"]
+    yield "niche south-west", P.SW["u0"] + 0.8, P.SW["ret_u"] - 0.2, P.SW["roof_v1"] + 0.3, P.SW["v1"] - 0.8
+    yield "niche south-east", P.SE["ret_u"] + 0.2, P.SE["u1"] - 0.8, P.SE["roof_v1"] + 0.3, P.SE["v1"] - 0.8
     yield "main roof", -9.5, 9.5, -14.0, 13.0
     for n, r in (("south", P.SOUTH_ROOF), ("west", P.WEST_ROOF), ("east", P.EAST_ROOF)):
         a, b = sorted((r["eave"][0], r["ridge"][0]))
@@ -160,10 +170,22 @@ def main():
         n, f = top_at(near, pts), top_at(far, pts)
         e = n - h
         ok = ~np.isnan(e)
+        if not ok.all():
+            limit(False, "%-24s no surface under %d of %d samples" % (name, (~ok).sum(), len(e)))
+        if not ok.any():
+            continue
         allerr.append(e[ok])
-        limit(ok.any() and abs(np.median(e[ok])) < 0.5, "%-24s lidar %6.2f  model %6.2f  median error %+.2f m, 90%% within %.2f m (%d samples); far model %+.2f"
+        limit(abs(np.median(e[ok])) < 0.5, "%-24s lidar %6.2f  model %6.2f  median error %+.2f m, 90%% within %.2f m (%d samples); far model %+.2f"
               % (name, np.median(h), np.nanmedian(n), np.median(e[ok]), np.percentile(np.abs(e[ok]), 90), ok.sum(), np.nanmedian(f - h)))
     e = np.concatenate(allerr)
+    ins = np.array([inside(u, v, P.OSM_RING) for u, v in zip(U.ravel(), V.ravel())]).reshape(U.shape)
+    for tag, t in (("near", near), ("far ", far)):               # every sample over the whole footprint, edges included
+        d = top_at(t, np.stack([U[ins], V[ins]], 1)) - H[ins]
+        hole = np.isnan(d) | (d < -8)
+        limit(hole.mean() < 0.005 and np.mean(np.abs(d[~hole]) > 1) < 0.08, "%s whole footprint: %d samples, %d with a hole, %.1f%% off by more than 1 m (wall edges), %.1f%% within 0.25 m"
+              % (tag, len(d), hole.sum(), 100 * np.mean(np.abs(d[~hole]) > 1), 100 * np.mean(np.abs(d[~hole]) < 0.25)))
+        if hole.sum():
+            print("        holes near", sorted({(round(float(a) / 2) * 2, round(float(b) / 2) * 2) for a, b in zip(U[ins][hole], V[ins][hole])})[:12])
     print("        all roofs: median error %+.2f m, median size %.2f m, 90%% within %.2f m" % (np.median(e), np.median(np.abs(e)), np.percentile(np.abs(e), 90)))
 
     print("Outline against the OSM footprint")

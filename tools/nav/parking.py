@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 import geo
-from osm import SOLID  # noqa: F401  (kept for readers: what blocks a car is decided there)
+import tracks
 
 CURB_LENGTH, CURB_WIDTH = 6.7, 2.4        # a parallel space, 22 ft
 DAYLIGHT = 6.1                            # California AB 413: no parking within 20 ft before a crosswalk
@@ -13,6 +13,48 @@ AISLE_HALF = 3.2
 
 def curb(R):
     out = []
+    lines = tracks.beside(R)
+    near = geo.Grid(20.0)
+    for i, (pts, _, _) in enumerate(lines):
+        for a, b in zip(pts, pts[1:]):
+            near.add(i, geo.bounds([a, b]))
+
+    def shifted(p, d, edge):
+        """Parked cars keep off a bike track or access lane beside the street: inside it where there is room, else beyond.
+        p lies on the drawn line, d points to the curb, edge is where the last lane ends. None: no parking here."""
+        best = None
+        for i in near.near(geo.grow((*p, *p), 11.0)):
+            pts, half, park = lines[i]
+            got, _, q = geo.nearest(pts, p)
+            t = (q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]
+            if 2.0 < t < 11.0 and got < t + 0.5 and (best is None or t < best[0]):
+                best = (t, half, park)
+        if best is None:
+            return edge + CURB_WIDTH / 2
+        t, half, park = best
+        if t - half - edge >= CURB_WIDTH - 0.3:
+            return edge + (t - half - edge) / 2
+        return t + half + 0.2 + CURB_WIDTH / 2 if park else None
+
+    lanes = [(v["points"], v["width"]) for _, v in sorted(R.lanes.items())]
+    ways = geo.Grid(20.0)
+    for i, (pts, _) in enumerate(lanes):
+        for a, b in zip(pts, pts[1:]):
+            ways.add(i, geo.bounds([a, b]))
+
+    def on_lane(p):
+        return any(geo.nearest(lanes[i][0], p)[0] < CURB_WIDTH / 2 + lanes[i][1] / 2 - 0.45 for i in ways.near(geo.grow((*p, *p), 3.5)))
+
+    def second_road(p, i):
+        """Is this the strip between the two halves of a divided street?"""
+        return any(k != i and R.chains[k].street and R.chains[k].name == R.chains[i].name and geo.nearest(R.chains[k].pts, p)[0] < R.chains[k].half() + 2.0
+                   and not {R.chains[k].a, R.chains[k].b} & {R.chains[i].a, R.chains[i].b} for k in roads.near(geo.grow((*p, *p), 9.0)))
+
+    roads = geo.Grid(20.0)
+    for i, c in enumerate(R.chains):
+        for a, b in zip(c.pts, c.pts[1:]):
+            roads.add(i, geo.bounds([a, b]))
+
     bus = [(n, R.m.nodes[n]) for n, t in sorted(R.m.ntags.items()) if t.get("highway") == "bus_stop" or t.get("public_transport") == "platform"]
     for i, c in enumerate(R.chains):
         if R.internal(i) or not c.street:
@@ -29,26 +71,28 @@ def curb(R):
         if n < 1:
             continue
         pad = (s1 - s0 - n * CURB_LENGTH) / 2
-        row = 0
         for strip, off in c.section.placed():
             if strip.use != "park":
                 continue
-            side = "l" if off < 0 else "r"
-            line = geo.offset(c.pts, off)
-            LL = geo.length(line)
+            side, sign = ("l", -1) if off < 0 else ("r", 1)
+            edge = abs(off) - strip.width / 2
             for k in range(n):
-                s = (s0 + pad + (k + 0.5) * CURB_LENGTH) * LL / L
-                p = geo.at(line, s)
+                s = s0 + pad + (k + 0.5) * CURB_LENGTH
+                d = geo.heading(c.pts, s, 4.0)
+                out_d = (-d[1] * sign, d[0] * sign)
+                p = geo.at(c.pts, s)
+                x = shifted(p, out_d, edge)
+                if x is None:
+                    continue
+                p = (p[0] + out_d[0] * x, p[1] + out_d[1] * x)
                 if not R.m.inside(p) or R.obs.at(p):
                     continue
-                if any(geo.dist(p, q) < BUS_BAY for _, q in bus):
+                if any(geo.dist(p, q) < BUS_BAY for _, q in bus) or on_lane(p) or second_road(p, i):
                     continue
-                d = geo.heading(line, s, 4.0)
                 if strip.dir < 0:
                     d = (-d[0], -d[1])
                 out.append({"id": "w%d.%s%s%d" % (c.main_way(), c.a, side, k), "p": p, "d": d, "kind": "curb", "way": c.main_way(),
                             "half": (CURB_LENGTH / 2, CURB_WIDTH / 2), "guessed": ["kind"] if c.section.park_guessed else []})
-            row += 1
     return out
 
 

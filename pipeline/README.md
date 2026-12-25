@@ -13,20 +13,33 @@ npm run data                     # = python pipeline/run.py
 | `python pipeline/run.py --fit` | Only measure `public/data/manifest.json` against the lidar roof surface and write `data/derived/reports/volume-fit.md` (needs `.venv`). |
 | `python pipeline/run.py --check` | Only validate `public/data/` against `shared/types.ts`. |
 | `python pipeline/run.py --hashes` | Print the SHA-256 of every file in `public/data/`. |
-| `python pipeline/selftest.py` | 60 checks of the merge paths (specs, props, overrides, validator must-fail cases) on made-up input in `.tmp/geodata/selftest/`. Touches nothing in `data/` or `public/`. |
+| `python pipeline/selftest.py` | Checks of the merge paths (specs, props, override rules, validator must-fail cases, the build without the `.npy` rasters) on made-up input in `.tmp/geodata/selftest/`. Touches nothing in `data/` or `public/`. |
 | `python pipeline/fetch_relations.py` | One-off: the 26 building relations from Overpass into `data/raw/building_relations.json`. No-op if the file exists. |
 | `python pipeline/fetch_lidar.py` | One-off: the four USGS tiles of `data/lidar_tiles.txt` (545 MB) into `data/lidar/` (ignored by git). Resumable. |
 | `python pipeline/fetch_street_trees.py` | One-off: the City of San José street-tree inventory inside the world box into `data/raw/sanjose_street_trees.geojson`. `--force` downloads again. |
 
-`npm run data` works on a fresh clone without the tiles and without `.venv`: everything the lidar stage produces is
-committed in `data/derived/`. Setting up the lidar stage (only for `--lidar` and `--fit`):
+`npm run data` works on a fresh clone without the tiles and without `.venv`: what the plain build needs from the
+lidar stage is committed in `data/derived/` (`buildings.json`, `trees.json`, `statue.json`, `lidar_meta.json`, the
+sidecars and `ground_1m.f32`). **The three `.npy` rasters are not in git** (49 MB, `data/derived/.gitignore`); the
+plain build does not read them. To get them back on a clone, set up the lidar stage and run it. That is also all
+`--lidar` and `--fit` need:
 
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r pipeline/requirements.txt
-python pipeline/fetch_lidar.py
-python pipeline/run.py --lidar
+python pipeline/fetch_lidar.py          # 545 MB, once
+python pipeline/run.py --lidar          # about 45 s; writes the same bytes on every run
 ```
+
+On this machine the same tiles and the same OSM files give the same rasters, byte for byte, run after run
+(`pipeline/requirements.txt` pins the library versions). Another machine may differ in the last bits; the committed
+products (`buildings.json`, `trees.json`, `ground_1m.f32`) were made from this machine's rasters, and `--lidar`
+rewrites them together with the rasters, so they always belong together. `--lidar` leaves a raster alone when its bytes did not change, so it can run while
+a model build has the rasters open. If a raster did change and another program has it memory-mapped, Windows refuses
+the write and the stage stops with a message: wait for that program and run again.
+
+`npm run data` also starts the streaming track's `postdata` script (`tools/assets/build-tiles.ts`). It is not part of
+this pipeline; `python pipeline/run.py` runs the pipeline alone.
 
 **What the pipeline never does.** It writes only the named files directly in `public/data/` (`manifest.json`,
 `terrain.json`, `terrain.bin`, `paths.json`, `areas.json`, `points.json`, `trees.json`, `props.json`) and never
@@ -73,7 +86,7 @@ Then the normal build runs, and `fit.py` writes `data/derived/reports/volume-fit
   **Both in US survey feet** (0.3048006096 m), not meters. Heights are converted to NAVD88 meters.
 - 71,019,713 points in the tiles, 46,770,546 in the world box: 31 points per m2. Classes used: 2 ground,
   3 to 5 vegetation, 6 building, 1 unclassified; 7, 17 and 18 are left out.
-- **Offset against OSM: 0.66 m.** Lidar roofs sit 0.64 m east and 0.15 m north of the OSM footprints (measured over
+- **Offset against OSM: 0.66 m.** Lidar roofs sit 0.64 m east and 0.15 m south of the OSM footprints (measured over
   2.3 million building points; per building the scatter is 0.10 m). The shift `dx -0.64, dz -0.15` m is added to
   every lidar point, so all rasters and everything derived from them line up with OSM. Residual after the shift:
   0.00 m east, 0.06 m south. OSM stays where it is: the game is built on its footprints.
@@ -86,11 +99,13 @@ Then the normal build runs, and `fit.py` writes `data/derived/reports/volume-fit
 
 | File | Content |
 |---|---|
-| `ground.npy` + `ground.json` | Bare-earth ground, float32, **absolute NAVD88 meters** (local y = value - y0). Ground-class returns, spikes removed, holes and building footprints bridged smoothly. |
-| `dsm_height.npy` + `dsm_height.json` | Height of the highest return above `ground.npy`, float32 meters. Roofs and trees included. Construction cranes removed. |
-| `dsm_class.npy` + `dsm_class.json` | What that highest return is, uint8: 0 none, 1 unclassified, 2 ground, 5 vegetation, 6 building. |
+| `ground.npy` + `ground.json` | Bare-earth ground, float32, **absolute NAVD88 meters** (local y = value - y0). Ground-class returns, spikes removed, holes and building footprints bridged smoothly. Not in git. |
+| `dsm_height.npy` + `dsm_height.json` | Height of the highest return above `ground.npy`, float32 meters. Roofs and trees included. Construction cranes removed. Not in git. |
+| `dsm_class.npy` + `dsm_class.json` | What that highest return is, uint8: 0 none, 1 unclassified, 2 ground, 5 vegetation, 6 building. Not in git. |
+| `ground_1m.f32` + `ground_1m.json` | Every second node of `ground.npy`, same values: raw float32 without a header, 1 m cells, 1274 x 1070. Committed (5.5 MB). The plain build makes `terrain.bin` from it. |
 
-All three share one grid; the JSON sidecar repeats it (`minX`, `minZ`, `cell`, `width`, `depth`, `indexOrder`,
+The `.npy` files are on this machine and are rebuilt with `python pipeline/run.py --lidar` (see the top of this file).
+The three `.npy` share one grid; the JSON sidecar repeats it (`minX`, `minZ`, `cell`, `width`, `depth`, `indexOrder`,
 `registration`, `shiftApplied`):
 
 - 0.5 m cells, 2547 x 2139, `minX = -440`, `minZ = -597` (world frame, meters).
@@ -123,17 +138,22 @@ element types in `shared/types.ts`, one element per line. JSON keys are sorted. 
 ### `manifest.json`
 
 `{ "version": 1, "y0": <NAVD88 m>, "buildings": BuildingEntry[] }`. One entry per OSM building (832 ways, 26
-relations), minus the entries an override skips.
+relations), minus the entries an override skips (today three: the City Hall relation that repeats its three
+buildings, the Event Center's roof outline and the Student Union's screen tower).
 
 - **id**: `w<way id>` or `r<relation id>`.
 - **footprint**: one polygon per outer ring. Outer rings counter-clockwise seen from above, holes clockwise, rings
   not closed. With -Z north, "counter-clockwise seen from above" means the plain shoelace sum over `(x, z)` is
   **negative** for outers. Relations come from `data/raw/building_relations.json` (outer and inner rings).
+  The outline is OpenStreetMap's, which is usually traced from the roof in aerial pictures. Under deep eaves it is
+  the roof edge and not the wall: along Tower Hall's auditorium the outline is 30.2 m wide while the walls stand
+  about 26 m apart (`docs/modeling/tower-hall.md`); Dwight Bentel Hall is the same. The contract has no field for
+  the overhang.
 - **anchor**: `[x, baseY, z]`. `x, z` is the area centroid of the OSM footprint (holes subtracted).
 - **baseY**: the **median** ground height along the outline (local y). The ground can lie lower somewhere along the
   walls; `heights.md` lists the buildings where it drops more than 1.5 m (sunken courts, ramps), so walls there must
   continue below `baseY`.
-- **height**: meters from `baseY` to the **top of the walls**. With lidar (`heightSource: "lidar"`, 841 buildings):
+- **height**: meters from `baseY` to the **top of the walls**. With lidar (`heightSource: "lidar"`, nearly all buildings):
   - pitched roof: the eave, read from the roof within 1 m of the outline;
   - flat or complex roof: the **most common roof level** (the peak of a histogram in 0.25 m steps). Parapets,
     usually 0.3 to 1 m more, are not included.
@@ -186,16 +206,24 @@ relations), minus the entries an override skips.
   are dropped and reported (`data/derived/reports/building-specs.md` and the build log).
 - `data/overrides/props.json` (array of `HeroProp`) is copied to `public/data/props.json`, sorted by id. Entries
   without an id, name, path or position, and duplicates, are left out and reported. A missing file gives `[]`.
-  Once a prop has the id `victory_salute`, the point of that id leaves `points.json`.
+  The statue: a prop with the id `victory_salute` takes the point of that id out of `points.json`. A prop with
+  another id within 3 m of that point (today: `statue`) leaves the point, because the map directory
+  (`src/ui/geo.ts`) and the QA views find the statue through it; the point then carries `tags.prop` = the prop's
+  id, so a reader that draws points can skip it.
 - `data/overrides/buildings.json` is an object keyed by building id, applied last. Objects merge deeply
   (overriding `material.style` keeps `wall` and `roof`), lists and plain values replace, **`null` removes a field**.
   `"override"` is appended to `sources`. Unknown ids are reported and ignored. Keys that start with `_` are comments.
   - **`"skip": true`** takes the entry out of the manifest (a model elsewhere contains it). The validator accepts
     the missing id, and `inside:` markers pointing at it are removed.
+  - **`baseY`** moves the anchor with it. Every height in an entry counts from `baseY`, and the lidar measured the
+    roof in absolute terms, so when the base goes up by d, `height`, `ridgeHeight`, the parts and `qa.lidarHeight`
+    go down by d: the roof stays where it was measured. Fields the same override sets are left as given.
   - **`height`** sets `heightSource` to `"override"`, and the rest of the entry follows so the change shows:
-    a pitched roof keeps its rise (`ridgeHeight` moves by the same amount); rooftop boxes move with the roof; roof
-    levels (parts with `minHeight` 0) are **dropped**, because they were measured for the old height and would hide
-    the new one. To keep or change them, put `parts` in the same override. `heights.md` lists what was done.
+    a pitched roof keeps its rise (`ridgeHeight` moves by the same amount); the roof levels that stood at the old
+    `height` (within 0.3 m) go to the new one, and the rooftop boxes standing on them move along; every other part
+    stays as the lidar measured it. A building with rooftop boxes only: they all move. If no roof level stood at the
+    old `height`, the parts are dropped, or the new height would not show. To set the parts yourself, put `parts` in
+    the same override. `heights.md` lists what each override did, and `volume-fit.md` measures the result.
 
 ### Storey heights and default heights (`rules.py`)
 
@@ -280,7 +308,9 @@ edge (smallest z). Values are local Y (NAVD88 meters minus `y0`), rounded to 1 m
 
 The grid covers the frame box plus every building footprint plus 10 m: `minX -440, minZ -597`, 1274 x 1070.
 The size of the world comes from the data, not from a constant. The ground is bare earth: it runs smoothly under
-buildings and trees, and a retaining wall shows as a steep 1 m ramp, not a step.
+buildings and trees, and a retaining wall shows as a steep 1 m ramp, not a step. Anything built above the earth is
+not in it: bridges, decks and raised walkways (for example the walkway between the garage ramps of Campus
+Village B, whose ramps are in the terrain) have to come from a model.
 
 ### `paths.json`
 
@@ -331,7 +361,9 @@ One point is not from OSM: **`victory_salute`**, kind `statue`, the Olympic Blac
 John Carlos). It is absent from the OSM extract. Its position is measured in the lidar (`data/derived/statue.json`):
 two figures 2.2 m apart on a plinth 1.1 m high, at `x 61.71, z -27.45`, 9.0 m from the published coordinates
 37.33556, -121.88250 and the only such object within 60 m. The published overall height of 6.7 m is kept in the
-tags; the lidar tops are 5.0 and 4.4 m. The point leaves this file once `props.json` has a prop of that id.
+tags; the lidar tops are 5.0 and 4.4 m. The point leaves this file once `props.json` has a prop of that id; while
+the statue's prop has another id (`statue`), the point stays and names it in `tags.prop` (see "Building specs, props
+and overrides").
 
 ### `trees.json`
 
@@ -341,7 +373,10 @@ How they are found (`lidar/trees.py`): a canopy height model from the vegetation
 maxima, merged when they sit on one crown; the crown is the canopy that drains to the top. Left out: anything lower
 than 3 m, crowns under 3 m2 (poles, signs), thin lines (wires, fences), small crowns hugging a building edge, and
 everything that is not vegetation class (vehicles, roofs). The 12 OSM trees are kept where no detected tree stands
-within reach.
+within reach. No trunk stands inside a building outline: tree tops are not searched on footprints, the build drops
+any trunk that still lands in one (inventory and OSM positions), and the validator refuses the file otherwise. A
+courtyard, that is a hole of the outline, counts as outside. A crown may reach over a wall: a 31.8 m fan palm
+stands beside Tower Hall's tower, 3.9 m from the outline, with a crown of 2.3 m radius.
 
 `species` is one of these keys (`rules.TREE_KEYS`):
 
@@ -359,16 +394,21 @@ inventory's fan palms 40 were guessed as fan palms and 30 as broadleaf; see `lid
 
 ### `props.json`
 
-A copy of `data/overrides/props.json`, see above. `[]` while the lead has none.
+A copy of `data/overrides/props.json`, see above. `[]` when that file is missing.
 
 ## Checks
 
 - `validate.py` (run by every build): types, unknown keys, ring winding, closed rings, rings that cross themselves,
-  NaN, duplicate ids, every raw building present (except those an override skips), terrain size, key lists above.
-- `selftest.py`: the "skip and report" branches and the override rules, which the real inputs may never exercise.
-- `--fit`: on campus and landmark buildings the stored volumes are on average 0.35 m off the lidar roof, and 96%
-  of the roof area is within 1.5 m (94% when parts are read as flat boxes). Sloping roofs drawn as 2.5 m steps are
-  within 1.25 m by construction, so the mean error is the plainer number. Details in `volume-fit.md`.
+  NaN, duplicate ids, every raw building present (except those an override skips), terrain size, key lists above,
+  no tree trunk inside a building outline, `tags.prop` names a real prop.
+- `selftest.py`: the "skip and report" branches and the override rules, which the real inputs may never exercise,
+  and the build on a copy of `data/derived/` without the `.npy` rasters (same bytes) and without any ground file
+  (it must stop, not write a flat terrain).
+- `--fit`: on the campus and landmark buildings with a lidar height the stored volumes are on average about 0.3 m
+  off the lidar roof, and 96% of the roof area is within 1.5 m. Sloping roofs drawn as 2.5 m steps are within
+  1.25 m by construction, so the mean error is the plainer number. Under one pitched roof everything between eave
+  and ridge counts as matched, so a building with several wings under "one roof" looks better there than it is.
+  Buildings whose `height` comes from an override are listed apart. Current figures are in `volume-fit.md`.
 
 ## Repeatability
 
@@ -376,4 +416,5 @@ Sorted keys, `coords.r` rounding, compact separators, `\n` newlines, UTF-8, litt
 timestamps, no unseeded randomness (the one "random" choice, house wall material, is a CRC of the id).
 `python pipeline/run.py` twice gives identical SHA-256 for every file in `public/data/`, and `--lidar` twice gives
 identical files in `data/derived/`. `manifest.json` changes whenever a file in `data/building-specs/` or
-`data/overrides/` changes; the other files do not.
+`data/overrides/` changes; `props.json` and `points.json` change with `data/overrides/props.json`; the other files
+do not.

@@ -97,7 +97,8 @@ class Map:
             return self.overrides["closed"][str(way_id)]
         return None
 
-    def underground(self, way_id):
+    def below(self, way_id):
+        """Tagged as a tunnel or a level under the ground."""
         t = self.ways[way_id][1]
         try:
             layer = float(t.get("layer", "0"))
@@ -105,10 +106,20 @@ class Map:
             layer = 0.0
         return layer < 0 or t.get("tunnel") == "yes" or t.get("location") == "underground"
 
+    def driven_through(self, way_id):
+        """A driveway that dips under a building and comes out in the open again at both ends."""
+        nodes, t = self.ways[way_id]
+        if t.get("highway") != "service" or not self.below(way_id):
+            return False
+        return all(any(w != way_id and x.get("highway") and end in ids and not self.below(w) for w, (ids, x) in self.ways.items()) for end in (nodes[0], nodes[-1]))
+
+    def underground(self, way_id):
+        return self.below(way_id) and not self.driven_through(way_id)
+
     def passage(self, way_id):
         """A way the map says goes through or under a building in the open."""
         t = self.ways[way_id][1]
-        return t.get("tunnel") == "building_passage" or t.get("covered") in ("yes", "arcade", "colonnade")
+        return t.get("tunnel") == "building_passage" or t.get("covered") in ("yes", "arcade", "colonnade") or self.driven_through(way_id)
 
 
 def clip(pts, box):

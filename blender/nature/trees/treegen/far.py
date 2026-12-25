@@ -1,6 +1,6 @@
 """Distant pictures of a tree, each as color + coverage and as light visibility.
 
-    level     4 sides, 45 degrees apart, 128 x 256 pixels: what a person on the ground sees
+    level     4 sides, 45 degrees apart, 256 x 256 pixels: what a person on the ground sees
     raised    the same 4 sides from 35 and from 70 degrees up, 64 x 128 pixels: for views from the air and for shadows
 
 Seen from behind, a tree is its own mirror image, so the game turns these 4 sides into 8. Visibility is stored in the
@@ -16,8 +16,9 @@ from .view import basis, splat
 
 SIDES, STEP = 4, 45.0
 RISES = (0.0, 35.0, 70.0)
-CELLS = ((128, 256), (64, 128), (64, 128))
+CELLS = ((256, 256), (64, 128), (64, 128))
 SS = 3
+LIGHT = 4  # visibility pictures are this much smaller
 PAD = 3  # empty pixels around each picture, so neighbours do not leak in
 
 
@@ -32,8 +33,8 @@ def extents(P):
 
 
 def paint(a, sheet, bark):
-    """Returns ([level color, raised color], [level vis, raised vis], windows). Level: 512 x 256. Raised: 512 x 128,
-    first the four sides at 35 degrees, then at 70. Visibility pictures are half that size."""
+    """Returns ([level color, raised color], [level vis, raised vis], windows). Level: 1024 x 256. Raised: 512 x 128,
+    first the four sides at 35 degrees, then at 70. Visibility pictures are a quarter of that size."""
     keep = a["pos"][:, 2] > -0.02
     ext = extents(a["pos"][keep])
     strips = [[], [], []]
@@ -55,9 +56,9 @@ def paint(a, sheet, bark):
             v = np.dstack([v[..., :3] @ np.array(axes).T, v[..., 3]])
             cover = shrink(m, ss)
             c = shrink(c * m[..., None], ss) / np.maximum(cover, 1e-6)[..., None]
-            half_cover = shrink(m, ss * 2)
-            v = shrink(v * m[..., None], ss * 2) / np.maximum(half_cover, 1e-6)[..., None]
-            c, v = bleed_any(c, cover), bleed_any(v, half_cover)
+            small = shrink(m, ss * LIGHT)
+            v = shrink(v * m[..., None], ss * LIGHT) / np.maximum(small, 1e-6)[..., None]
+            c, v = bleed_any(c, cover), bleed_any(v, small)
             strips[k].append(np.dstack([linear_to_srgb(c), cover]))
             v[..., :3] = v[..., :3] * 0.5 + 0.5
             vstrips[k].append(np.clip(v, 0, 1))

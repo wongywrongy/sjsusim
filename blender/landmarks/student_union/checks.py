@@ -173,6 +173,8 @@ def data_check(tree, fr):
                 n, near, q["sill"], "free in front" if clear(rings) else "free in front only for a collision with heights" if clear(body) else "BLOCKED"))
     # floors: the model has a surface at that height; the terrain, corrected, stays below it
     terr, raw = terrain(fr, d["terrainPatches"]["patches"]), terrain(fr, [])
+    check(not feet(tree, fr, rings, raw, "terrain as it is"), "every wall reaches the ground as it is")
+    check(not feet(tree, fr, rings, terr, "terrain with the patches"), "every wall reaches the ground with the patches")
     for f in d["outdoorFloors"]["surfaces"]:
         a = np.array(f["ring"])
         err, poke, poke0 = [], [], []
@@ -197,6 +199,50 @@ def data_check(tree, fr):
         print("  floor %-18s model minus data: median %+.2f, off %4.1f %%   terrain through it %4.1f %% (worst %+.2f), after the patches %4.1f %% (%+.2f), gap %.2f" % (
             f["id"], np.median(err), 100 * bad, 100 * (poke0 > 0.02).mean(), poke0.max(), 100 * (poke > 0.02).mean(), poke.max(), -np.median(poke)))
         check(bad < 0.06, "floor %s matches the model" % f["id"])
+
+
+def feet(tree, fr, rings, ground, label):
+    """Walk round every outline: where there is a wall 0.8 m up, it must still be there at the ground."""
+    gaps = []
+    for r in rings:
+        if r["name"].startswith(("table", "handrail", "terrace edge")):
+            continue
+        a = r["ring"]
+        ccw = sum(a[i - 1][0] * a[i][1] - a[i][0] * a[i - 1][1] for i in range(len(a))) > 0
+        for p, q in zip(a, a[1:] + a[:1]):
+            L = math.dist(p, q)
+            if L < 0.25:
+                continue
+            n = np.array([q[1] - p[1], p[0] - q[0]]) / L * (1 if ccw else -1)
+            for k in range(int(L / 0.5) + 1):
+                c = np.array(p) + (np.array(q) - np.array(p)) * min(1 - 0.08 / L, max(0.08 / L, k * 0.5 / L))
+                o = c + n * 0.6
+                if any(outline.inside(tuple(o), s["ring"]) for s in rings):
+                    continue
+                g = ground(*(c + n * 0.15))
+                xf, yf = fr.grid_to_blender(*(c + n * 0.15))
+                paving = tree.ray_cast(Vector((xf, yf, g + 3.0)), Vector((0, 0, -1)), 3.0)          # the model's own floor on top of it
+                if paving[0] is not None:
+                    g = paving[0].z
+                if g > r["hi"] - 0.05:
+                    continue
+                x, y = fr.grid_to_blender(*o)
+                x1, y1 = fr.grid_to_blender(*c)
+                d = Vector((x1 - x, y1 - y, 0)).normalized()
+                up = min(0.8, (r["hi"] - g) / 2)                       # the wall itself, at mid height; none here: nothing to check
+                wall = tree.ray_cast(Vector((x, y, g + up)), d, 1.6)
+                if wall[0] is None:
+                    continue
+                hit = next((h for h in np.arange(0.02, up, 0.04) if tree.ray_cast(Vector((x, y, g + h)), d, wall[3] + 0.25)[0] is not None), up)
+                if hit > 0.08:
+                    gaps.append((round(float(hit), 2), r["name"], round(float(c[0]), 1), round(float(c[1]), 1), round(float(g), 2)))
+    gaps.sort(reverse=True)
+    names = sorted({g[1] for g in gaps})
+    print("walls that end above the ground, %s: %d points" % (label, len(gaps)))
+    for n in names:
+        q = [g for g in gaps if g[1] == n]
+        print("    %-18s %3d points: %s" % (n, len(q), [(g[0],) + g[2:] for g in q[:14]]))
+    return gaps
 
 
 def terrain(fr, patches):

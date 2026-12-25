@@ -49,6 +49,21 @@ describe('plates', () => {
   });
 });
 
+describe('the empty step', () => {
+  it('can be walked onto with the real statue standing there', () => {
+    const { x, z } = PLATES.find((p) => p.id === 'podium')!.pose;
+    const step = { x: 62.14, z: -29.57 };
+    const me = { x, z };
+    for (let i = 0; i < 600; i++) {
+      const l = Math.hypot(step.x - me.x, step.z - me.z) || 1;
+      const m = world.collision.move(me.x, me.z, ((step.x - me.x) / l) * Math.min(l, 0.04), ((step.z - me.z) / l) * Math.min(l, 0.04), 0.35);
+      me.x = m.x;
+      me.z = m.z;
+    }
+    expect(Math.hypot(me.x - step.x, me.z - step.z)).toBeLessThan(0.4);
+  });
+});
+
 describe('the lock', () => {
   const still = { turnRight: 0, turnUp: 0, aim: 0.5 * DEG, shape: 0.3 * DEG };
   const run = (r: typeof still, seconds: number, speed = 0, turning = 0) => {

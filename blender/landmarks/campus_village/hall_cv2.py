@@ -5,7 +5,7 @@ import math
 import params
 import parts
 import tex
-from kit import C, WHITE, Wall, Win, mul, rnd
+from kit import C, Wall, Win, mul, rnd
 
 P = params.CV2
 F, S = P["floors"], P["sill"]
@@ -16,6 +16,7 @@ SOFFIT, RD = P["recess"]["soffit"], P["recess"]["depth"]
 BEAM, CEIL, BACK = P["colonnade"]["beam"], P["colonnade"]["soffit"], P["colonnade"]["back_v"]
 SUNK = 0.13                    # depth of the grey strips behind the white panels
 WALL, UP, STRIP, DARK, SAL, SAL_L = C["cv2"], C["cv2_u"], C["cv2_s"], C["cv2_d"], C["salmon"], C["salmon_l"]
+BROWN = (0.80, 0.72, 0.68)                                                       # its brick is darker and browner than that of A, B and C (photos)
 GROUPS = (("low", B3, B6, S[2] - 0.12, B6 - 0.33, (2, 3, 4), WALL), ("mid", B6, B9, S[5] - 0.02, B9 - 0.22, (5, 6, 7), WALL), ("top", B9, TOP, B9 + 0.28, 33.62, (8, 9), UP))
 
 HEAD = ((0.86, 1.0, "shade"),)          # the shade box every sash has at its head
@@ -353,9 +354,9 @@ def colonnade(k, walls):
     wb = Wall(k, (-12.25, BACK), (13.00, BACK), "brick_s")
     b = wb.brick_uv()
     doors = [wb.s(-1.1), wb.s(0.05)]
-    wb.zone(GROUND, CEIL, "brick", (1, 1, 1), b, [(DOOR, z, doors, 0)])
+    wb.zone(GROUND, CEIL, "brick", BROWN, b, [(DOOR, z, doors, 0)])
     w = Wall(k, (13.00, BACK), (13.00, -29.00), "brick_e")
-    w.zone(GROUND, CEIL, "brick", (1, 1, 1), w.brick_uv())
+    w.zone(GROUND, CEIL, "brick", BROWN, w.brick_uv())
     w = Wall(k, (13.00, -29.00), (15.95, -29.00), "core_low")
     w.zone(GROUND, CEIL, "panel", SAL, w.panel_uv(6, 0, 3.05, 9.68))
     for a, c in (((-14.45, -28.70), (-12.25, -28.70)), ((-12.25, -28.70), (-12.25, BACK))):
@@ -427,7 +428,7 @@ def site(k):
                     if k.lod:
                         continue
                     pts = [w.P(y, z, o), w.P(x, z, o), w.P(x, z + 0.55, o), w.P(y, z + 0.55, o)]
-                k.face("brick", pts, k.tuv("brick", pts), WHITE)
+                k.face("brick", pts, k.tuv("brick", pts), BROWN)
             w.boxs(x, y, z + 0.55, z + 0.55 + cap, -0.45, -0.09, paving, "panel", skip="klr" if k.lod else "lr")
     # north-east corner curb and planter wall along the east side
     w = Wall(k, (16.15, 35.35), (12.00, 35.35), "curb_n")
@@ -435,9 +436,9 @@ def site(k):
     if k.lod:
         return
     u0, u1, v0, v1, top = 16.55, 16.90, 6.0, 28.4, 1.92
-    k.box(u0, u1, v0, v1, GROUND, top, WHITE, "brick", skip="tb")
+    k.box(u0, u1, v0, v1, GROUND, top, BROWN, "brick", skip="tb")
     k.box(u0 - 0.03, u1 + 0.03, v0 - 0.03, v1 + 0.03, top, top + 0.09, paving, "panel", skip="b")
-    k.box(14.90, u0, v1 - 0.30, v1, GROUND, top, WHITE, "brick", skip="tbew")
+    k.box(14.90, u0, v1 - 0.30, v1, GROUND, top, BROWN, "brick", skip="tbew")
     k.box(14.90, u0 - 0.03, v1 - 0.33, v1 + 0.03, top, top + 0.09, paving, "panel", skip="bew")
     k.poly([(14.90, v0), (u0, v0), (u0, v1 - 0.3), (14.90, v1 - 0.3)], lambda p: 1.36 + 0.1 * (p[1] - v0) / (v1 - v0), paving)
     parts.railing(k, [(15.10, v0 + 0.4, 1.36), (15.10, v1 - 0.5, 1.45)], h=0.95, pitch=0.40, col=C["silver"], small=True)
@@ -497,6 +498,27 @@ def _in(ring, x, y):
     return c
 
 
+def plant(k, z, i, u, v, a, b, h):
+    """Roof equipment in a measured box: thin ones are ducts on legs, long ones rows of units on a common duct, the rest one unit."""
+    long, wide = max(a, b), min(a, b)
+    e = (1, 0) if a > b else (0, 1)
+    at = lambda s: (u + e[0] * s, v + e[1] * s)
+    if wide <= 1.0 and long >= 2.5:
+        r = (long - wide) / 2
+        parts.duct(k, [at(-r), at(r)], wide * 0.8, 0.6, z + h - 0.6, deck=z)
+        return
+    n = max(1, int(round(long / 3.0)))
+    p = long / n
+    for j in range(n):
+        x, y = at(-long / 2 + p * (j + 0.5))
+        d = p - (0.7 if n > 1 else 0.0)
+        parts.hvac(k, x, y, z, d if a > b else wide, wide if a > b else d, h - 0.12, i * 7 + j)
+        if j:
+            x, y = at(-long / 2 + p * j)
+            q = (0.36, wide * 0.3) if a > b else (wide * 0.3, 0.36)
+            k.box(x - q[0], x + q[0], y - q[1], y + q[1], z + h * 0.35, z + h * 0.7, mul(C["metal"], 0.9), skip="ew" if a > b else "ns")
+
+
 def roof(k):
     k.tag = "roof"
     z = P["roof"]
@@ -513,13 +535,11 @@ def roof(k):
                 w.boxs(w.L * i / m - 0.03, w.L * i / m + 0.03, z, P["screen"] - 0.06, 0.04, 0.075, mul(C["silver"], 0.8), skip="ktb")
     if k.lod:
         return
-    for i, (u, v, a, b, h) in enumerate(((-9.4, -17.5, 2.2, 3.4, 1.5), (-9.4, -11.6, 2.2, 3.4, 1.5), (-9.4, -4.0, 2.0, 2.6, 1.3), (-3.2, -26.2, 3.0, 2.2, 1.4), (9.7, -32.4, 2.4, 2.6, 1.5),
-                                         (4.2, 16.0, 2.2, 3.4, 1.5), (4.2, 22.0, 2.2, 3.4, 1.5), (7.6, 13.0, 1.4, 1.6, 1.1), (-3.4, 27.4, 3.4, 2.2, 1.4), (4.0, 29.4, 2.4, 2.4, 1.4), (-10.6, 34.9, 1.4, 1.2, 0.9))):
-        parts.hvac(k, u, v, z, a, b, h, i)
-    parts.duct(k, [(-9.4, -8.4), (-9.4, -5.8)], 0.7, 0.55, z + 0.5, deck=z)
-    parts.duct(k, [(4.2, 18.0), (4.2, 20.0)], 0.7, 0.55, z + 0.5, deck=z)
-    parts.duct(k, [(-3.4, 24.9), (3.2, 24.9)], 0.6, 0.5, z + 0.45, deck=z)
-    for u, v in ((-3.0, -33.6), (2.2, -34.0), (12.6, -34.2), (12.4, 2.0), (12.6, 12.0), (1.6, 34.9), (-6.0, 32.0), (-13.4, -9.0)):
+    for i, m in enumerate(P["units"]):
+        plant(k, z, i, *m)
+    for i, m in enumerate(P["units_top"]):
+        plant(k, P["penthouse"]["roof"], i + 40, *m)
+    for u, v in ((-3.0, -33.6), (2.2, -34.0), (12.6, -34.2), (12.4, 2.0), (12.6, 12.0), (1.6, 34.9), (-6.0, 34.8), (-13.4, -9.0)):
         k.tube((u, v, z), (u, v, z + 0.6), 0.07, C["metal"], 6, cap=True)
     k.tag = "core"
     w = Wall(k, (q["u1"], q["v0"]), (q["u1"], q["v1"]), "ph")

@@ -52,7 +52,7 @@ def glass(m):
     d0, d1, sill, head = SOUTH_DOOR
     path = [(a, v), (b, v)]
     m.curtain(path, 0.33, zt, step=P.L_MULL, transoms=P.L_TRANSOMS, mat="metal", vw=0.065, vd=0.17, gaps=[(d0 - a, d1 - a, head)])
-    m.ribbon_v(path, P.SKIRT, 0.33, "metal_dark")
+    m.ribbon_v(path, P.SKIRT, 0.37, "metal_dark")
     wf = WF(*path)
     m.door_unit(wf, d0 - a, d1 - a, sill, head, "SU_Door_South", "slide", 2, side=1.17)
     # two more bays over the terrace of the 1969 block, behind a heavier post
@@ -67,7 +67,7 @@ def glass(m):
     d0, d1, sill, head = NORTH_DOOR
     path = [(a, v), (b, v)]
     m.curtain(path, 0.31, zt, step=P.L_MULL, transoms=P.L_TRANSOMS, mat="metal", vw=0.065, vd=0.17, gaps=[(a - d1, a - d0, head)])
-    m.ribbon_v(path, P.SKIRT, 0.31, "metal_dark")
+    m.ribbon_v(path, P.SKIRT, 0.37, "metal_dark")
     m.pwall((1.90, v + 0.02), (a, v + 0.02), P.SKIRT, zt, 0.8, 2.86, "panel")           # closes the gap to the 1969 block
     m.door_unit(WF(*path), a - d1, a - d0, sill, head, "SU_Door_North", "slide", 2, side=0.80)
     if not m.lod:

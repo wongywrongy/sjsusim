@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE_KINDS } from './items';
-import { FAR, FOOTPRINTS, HIDDEN, MAX_SINK, NEAR, footprintRing, lodBands, nextLevel, standOn, toWorld, writeMatrix } from './layout';
+import { FAR, FOOTPRINTS, HIDDEN, MAX_SINK, MAX_SLOPE, NEAR, footprintRing, lodBands, nextLevel, standOn, toWorld, writeMatrix } from './layout';
 import { directionOf } from './place';
 
 const BENCH = FOOTPRINTS.bench;
@@ -91,36 +91,87 @@ describe('outlines', () => {
 describe('standing on the ground', () => {
   const flat = (): number => 7;
 
-  it('stands on flat ground at its height', () => {
-    for (const kind of FURNITURE_KINDS) expect(standOn(flat, { x: 3, z: 4, bearing: 77 }, FOOTPRINTS[kind])).toEqual({ y: 7, gap: 0 });
-  });
-
-  it('lowers a bench on a slope until no foot hangs in the air', () => {
-    // 3 % down to the east; the bench lies east-west (faces south)
-    const slope = (x: number): number => 10 - 0.03 * x;
-    const s = standOn(slope, { x: 0, z: 0, bearing: 180 }, BENCH);
-    expect(s.y).toBeCloseTo(10 - 0.03 * 0.907 * 0.9, 6);
-    expect(s.gap).toBe(0);
-    // every foot is on or in the ground, none floats
-    for (const lx of [-0.816, 0.816]) expect(slope(lx)).toBeGreaterThanOrEqual(s.y - 1e-9);
-  });
-
-  it('puts posts and bins on the ground under their middle, slope or not', () => {
-    const slope = (x: number, z: number): number => 0.2 * x - 0.1 * z;
-    for (const kind of ['lamp_post', 'waste_bin', 'bollard'] as const) {
-      expect(standOn(slope, { x: 5, z: 5, bearing: 12 }, FOOTPRINTS[kind])).toEqual({ y: 0.5, gap: 0 });
+  it('stands on flat ground at its height, upright', () => {
+    for (const kind of FURNITURE_KINDS) {
+      const s = standOn(flat, { x: 3, z: 4, bearing: 77 }, FOOTPRINTS[kind]);
+      expect(s.y).toBeCloseTo(7, 9);
+      expect(Math.abs(s.slopeX) + Math.abs(s.slopeZ) + s.gap).toBeCloseTo(0, 9);
     }
   });
 
-  it('does not drop a bench off a curb: the middle rules and the gap is told', () => {
+  it('leans a bench onto a slope so that every foot touches', () => {
+    // 3 % down to the east and 2 % down to the south
+    const slope = (x: number, z: number): number => 10 - 0.03 * x - 0.02 * z;
+    const m = new Float32Array(16);
+    for (const bearing of [180, 90, 0, 33, 284.66]) {
+      const item = { x: 4, z: -6, bearing };
+      const s = standOn(slope, item, BENCH);
+      expect(s.gap).toBe(0);
+      expect(s.y).toBeCloseTo(slope(item.x, item.z), 9);
+      writeMatrix(m, 0, item.x, s.y, item.z, bearing, s.slopeX, s.slopeZ);
+      // the underside of each foot, and of anything else at height 0 in the model, lies on the ground
+      for (const [lx, lz] of [[BENCH.minX, BENCH.minZ], [BENCH.maxX, BENCH.minZ], [BENCH.maxX, BENCH.maxZ], [BENCH.minX, BENCH.maxZ], [0.3, 0.1]] as const) {
+        const w = through(m, lx, 0, lz);
+        expect(w[1]).toBeCloseTo(slope(w[0], w[2]), 6);
+        // and the footprint is where the outline says it is
+        const p = toWorld(item, lx, lz);
+        expect(w[0]).toBeCloseTo(p[0], 6);
+        expect(w[2]).toBeCloseTo(p[1], 6);
+      }
+      // what is upright in the model stays upright
+      const top = through(m, 0.5, 0.85, -0.3);
+      const foot = through(m, 0.5, 0, -0.3);
+      expect(top[0]).toBeCloseTo(foot[0], 6);
+      expect(top[2]).toBeCloseTo(foot[2], 6);
+      expect(top[1] - foot[1]).toBeCloseTo(0.85, 6);
+    }
+    // facing south the model's frame is the world's: the lean is the slope itself
+    const south = standOn(slope, { x: 0, z: 0, bearing: 180 }, BENCH);
+    expect(south.slopeX).toBeCloseTo(-0.03, 9);
+    expect(south.slopeZ).toBeCloseTo(-0.02, 9);
+  });
+
+  it('puts posts and bins plumb on the ground under their middle, slope or not', () => {
+    const slope = (x: number, z: number): number => 0.2 * x - 0.1 * z;
+    for (const kind of ['lamp_post', 'waste_bin', 'bollard'] as const) {
+      expect(standOn(slope, { x: 5, z: 5, bearing: 12 }, FOOTPRINTS[kind])).toEqual({ y: 0.5, slopeX: 0, slopeZ: 0, gap: 0 });
+    }
+  });
+
+  it('does not lean a bench over a curb: it stays level, the middle rules and the gap is told', () => {
     // a 15 cm drop 0.5 m east of the middle
     const curb = (x: number): number => (x > 0.5 ? -0.15 : 0);
     const s = standOn(curb, { x: 0, z: 0, bearing: 180 }, BENCH);
-    expect(s.y).toBe(0);
-    expect(s.gap).toBeCloseTo(0.15, 9);
+    expect(s).toEqual({ y: 0, slopeX: 0, slopeZ: 0, gap: 0.15 });
     expect(s.gap).toBeGreaterThan(MAX_SINK);
-    // the same bench turned along the curb has all four feet up on the walk
-    expect(standOn(curb, { x: 0, z: 0, bearing: 90 }, BENCH)).toEqual({ y: 0, gap: 0 });
+    // a curb right through the middle, along the bench: two feet up, two down, and still no lean
+    const along = standOn((_x: number, z: number): number => (z > 0.01 ? -0.15 : 0), { x: 0, z: 0, bearing: 180 }, BENCH);
+    expect(along).toEqual({ y: 0, slopeX: 0, slopeZ: 0, gap: 0.15 });
+    // the same bench turned along the first curb has all four feet up on the walk
+    const beside = standOn(curb, { x: 0, z: 0, bearing: 90 }, BENCH);
+    expect(beside.y).toBeCloseTo(0, 9);
+    expect(beside.gap).toBe(0);
+    expect(Math.abs(beside.slopeX) + Math.abs(beside.slopeZ)).toBeCloseTo(0, 9);
+  });
+
+  it('leans over a low step as a real bench does, and stands level over a higher one', () => {
+    // 5 cm under one end: both pairs of feet touch, the bench leans by 3 %
+    const low = standOn((x: number): number => (x > 0.5 ? -0.05 : 0), { x: 0, z: 0, bearing: 180 }, BENCH);
+    expect(low.gap).toBe(0);
+    expect(low.slopeX).toBeCloseTo(-0.05 / (2 * 0.907 * 0.9), 9);
+    expect(low.y + low.slopeX * 0.907 * 0.9).toBeCloseTo(-0.05, 9);
+    expect(low.y - low.slopeX * 0.907 * 0.9).toBeCloseTo(0, 9);
+    // 7 cm: the ground under the middle is too far above the plane through the feet. Level, lowered to the lowest foot.
+    const mid = standOn((x: number): number => (x > 0.5 ? -0.07 : 0), { x: 0, z: 0, bearing: 180 }, BENCH);
+    expect(mid).toEqual({ y: -0.07, slopeX: 0, slopeZ: 0, gap: 0 });
+  });
+
+  it('stands level on ground too steep to lean onto', () => {
+    const steep = (x: number): number => -(MAX_SLOPE + 0.05) * x;
+    const s = standOn(steep, { x: 0, z: 0, bearing: 180 }, BENCH);
+    expect(s.slopeX).toBe(0);
+    expect(s.slopeZ).toBe(0);
+    expect(s.gap).toBeCloseTo((MAX_SLOPE + 0.05) * 0.907 * 0.9, 9);
   });
 });
 

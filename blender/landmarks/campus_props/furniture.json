@@ -1,0 +1,122 @@
+{
+ "emergency_phone": {
+  "light": [
+   0.0,
+   2.6,
+   -0.0
+  ],
+  "lod0": {
+   "bytes": 48980,
+   "triangles": 1000
+  },
+  "lod1": {
+   "bytes": 5800,
+   "triangles": 93
+  }
+ },
+ "globe_lamp": {
+  "light": [
+   0.0,
+   3.31,
+   -0.0
+  ],
+  "lod0": {
+   "bytes": 56340,
+   "triangles": 1396
+  },
+  "lod1": {
+   "bytes": 7508,
+   "triangles": 153
+  }
+ },
+ "mall_lamp": {
+  "light": [
+   0.0,
+   4.61,
+   0.66
+  ],
+  "lod0": {
+   "bytes": 67040,
+   "triangles": 1690
+  },
+  "lod1": {
+   "bytes": 8616,
+   "triangles": 155
+  }
+ },
+ "mall_lamp_blue": {
+  "light": [
+   0.0,
+   4.61,
+   0.66
+  ],
+  "lod0": {
+   "bytes": 67052,
+   "triangles": 1690
+  },
+  "lod1": {
+   "bytes": 8628,
+   "triangles": 155
+  }
+ },
+ "path_bollard_light": {
+  "light": [
+   0.0,
+   0.78,
+   -0.0
+  ],
+  "lod0": {
+   "bytes": 61368,
+   "triangles": 1406
+  },
+  "lod1": {
+   "bytes": 6060,
+   "triangles": 117
+  }
+ },
+ "plaza_lamp": {
+  "light": [
+   0.0,
+   4.48,
+   -0.0
+  ],
+  "lod0": {
+   "bytes": 65456,
+   "triangles": 1662
+  },
+  "lod1": {
+   "bytes": 7868,
+   "triangles": 153
+  }
+ },
+ "precast_bin": {
+  "lod0": {
+   "bytes": 27788,
+   "triangles": 390
+  },
+  "lod1": {
+   "bytes": 4892,
+   "triangles": 42
+  }
+ },
+ "recycling_bin": {
+  "lod0": {
+   "bytes": 24200,
+   "triangles": 418
+  },
+  "lod1": {
+   "bytes": 4896,
+   "triangles": 42
+  }
+ },
+ "round_planter": {
+  "lod0": {
+   "bytes": 59304,
+   "triangles": 926
+  },
+  "lod1": {
+   "bytes": 11616,
+   "triangles": 140
+  }
+ }
+}

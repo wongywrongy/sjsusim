@@ -32,7 +32,19 @@ export interface FacadeOptions {
    * 'open': no leaf and nothing behind, for a building whose interior is drawn.
    */
   doorways?: 'leaf' | 'dark' | 'open';
+  /**
+   * Height of the ground at a world position (the game's `ctx.groundAt`). `baseY` is the median ground
+   * along the outline, so on a slope or beside a sunken court the ground lies lower along some walls.
+   * With this, every wall goes down to FOOT_MARGIN below the lowest ground along it. Without it, every
+   * wall goes down FOOT_DEPTH below the base, which is deeper than any drop in the data (3.8 m).
+   */
+  groundAt?: (x: number, z: number) => number;
 }
+
+/** How far the walls go below the base when nobody says where the ground is. */
+export const FOOT_DEPTH = 4.5;
+/** How far the walls go below the lowest ground along them when somebody does. */
+export const FOOT_MARGIN = 0.5;
 
 export type OpeningKind = 'window' | 'door' | 'storefront' | 'garage_door' | 'rollup' | 'balcony_door';
 
@@ -83,6 +95,8 @@ export interface Run {
   exposed: boolean;
   /** The wall starts this far above the volume base (a taller part rising behind a lower one). */
   baseT: number;
+  /** A wall standing on the ground goes down to here (0 or less, from the volume base): into the ground, so nothing shows under it where the ground falls away. */
+  footT: number;
   top: ProfilePoint[];
   bays: { s0: number; s1: number }[];
   openings: Opening[];
@@ -358,7 +372,7 @@ function buildRuns(vol: Volume, uSeed: number, hull: readonly P2[]): Run[] {
       runs.push({
         ring: ri, edge: i, ax: a[0], az: a[1], bx: b[0], bz: b[1], nx: nn[0], nz: nn[1], length, uOff: u,
         turn0: cornerTurn(ring, i), turn1: cornerTurn(ring, (i + 1) % n),
-        facing: ri === 0 ? 'side' : 'court', exposed, baseT: 0, top, bays: [], openings: [], pilasters: [], storefront: false, hidden: false,
+        facing: ri === 0 ? 'side' : 'court', exposed, baseT: 0, footT: 0, top, bays: [], openings: [], pilasters: [], storefront: false, hidden: false,
         blank: false, win: null, bayW: 0,
       });
       u += length;
@@ -695,7 +709,10 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
     }
   }
 
-  // ---- walls shared between volumes: start the taller one where the lower one ends ----
+  // ---- walls shared between volumes: start the taller one on the roof of the lower one ----
+  // The lower one has no wall and no parapet on that side, so its roof (the deck of a flat roof, the eave
+  // of a pitched one) runs up to the shared line, and that is where the taller wall has to begin: a
+  // parapet's height above it would leave a slot to look into.
   if (volumes.length > 1) {
     for (const va of volumes) {
       for (const run of va.runs) {
@@ -711,14 +728,42 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
               if (!o) continue;
               if (vb.y0 > va.y0 + 0.3) continue; // the neighbour starts higher: the wall below it stays visible
               covered += o.t1 - o.t0;
-              lowest = Math.min(lowest, vb.y0 + vb.H - va.y0);
+              lowest = Math.min(lowest, vb.y0 + vb.deckT - va.y0);
             }
           }
         }
         if (covered >= 0.85 * run.length && lowest > 0.2) {
           run.baseT = Math.min(lowest, va.H);
-          if (run.baseT >= va.H - 0.25) run.hidden = true;
+          // the neighbour's roof is as high as ours or higher: nothing of this wall shows, and no parapet parts the two roofs
+          if (lowest >= va.deckT - 0.02) run.hidden = true;
         }
+      }
+    }
+  }
+
+  // ---- walls on the ground go into it ----
+  {
+    const groundAt = typeof opts.groundAt === 'function' ? opts.groundAt : null;
+    for (const vol of volumes) {
+      if (!vol.ground) continue;
+      for (const run of vol.runs) {
+        if (run.hidden || run.baseT >= 0.05) continue;
+        let foot = -FOOT_DEPTH;
+        if (groundAt) {
+          let low = Infinity;
+          const n = Math.max(1, Math.ceil(run.length / 2));
+          for (let k = 0; k <= n; k++) {
+            let g = Number.NaN;
+            try {
+              g = Number(groundAt(ax + run.ax + ((run.bx - run.ax) * k) / n, az + run.az + ((run.bz - run.az) * k) / n));
+            } catch {
+              // a ground that can't answer is no ground: the default depth stands
+            }
+            if (Number.isFinite(g) && g < low) low = g;
+          }
+          if (low < Infinity) foot = Math.max(-60, Math.min(0, low - ay - vol.y0) - FOOT_MARGIN);
+        }
+        run.footT = foot;
       }
     }
   }

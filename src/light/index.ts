@@ -10,7 +10,6 @@ import { Color, CustomToneMapping, DirectionalLight, FogExp2, PCFShadowMap, type
 import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, TreeRecord } from '../../shared/types';
 import type { AppContext } from '../app/context';
 import { luminance } from './atmosphere';
-import { applyBaked } from './baked';
 import { installChunks } from './chunks';
 import { type Daylight, daylightFrom } from './daylight';
 import { type HeightMap, buildGroundColor, buildHeightMap, gridFor } from './heightmap';
@@ -18,6 +17,7 @@ import { LampView, shareLampTable } from './lamp-view';
 import { type Lamp, PATH_LAMP, lampTable, placeLamps } from './lamps';
 import { LightMaps } from './maps';
 import { Ease, meterView } from './meter';
+import { prepareModels } from './models';
 import { LEVELS, type LightLevel, type LightOptions, optionsFromUrl } from './options';
 import { Picture } from './picture';
 import { SunShadow } from './shadows';
@@ -29,7 +29,7 @@ import { MAX_CASCADES, U, placeholderEnvironment, setU } from './uniforms';
 export type { LightOptions, LightLevel } from './options';
 export type { Lamp } from './lamps';
 export { Picture, type PictureOptions } from './picture';
-export { applyBaked, setBaked } from './baked';
+export { prepareModels, setBaked, setEvening, setRooms } from './models';
 export { sunTimes, skyAtClock, utcFromClock, isDaylightTime, today, DEFAULT_DATE } from './solar';
 
 /** Light lost to haze per meter: a clear day with a little smog, about 25 km of visibility. */
@@ -284,10 +284,10 @@ export function createLight(given: LightOptions = {}): LightSystem {
       view.update(cam, now.lamps, size.y);
       sky!.setPixels(size.y);
 
-      // Hand-made models with baked maps come and go with streaming: look for new ones twice a second.
+      // Hand-made models come and go with streaming: look for new ones twice a second.
       if (++modelCheck % 30 === 1) {
         models = models?.parent ? models : (ctx.scene.getObjectByName('models') ?? null);
-        if (models) applyBaked(models, baked);
+        if (models) prepareModels(models, baked);
         const posts = postsElsewhere ? null : ctx.scene.getObjectByName('nature:furniture');
         if (posts) {
           postsElsewhere = true;

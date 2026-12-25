@@ -60,12 +60,17 @@ export interface RideState {
   /** Lean to the right, radians. */
   lean: number;
 
-  /** Height of each wheel's lowest point, its vertical speed, and how long it has been off the ground (0: touching). */
+  /**
+   * Height of each wheel's lowest point, its vertical speed, and how long it has been off the ground (0: touching).
+   * `Rate` is how fast the ground under it rises or falls as it rolls, which is what a bump is measured by.
+   */
   rearY: number;
   rearV: number;
+  rearRate: number;
   rearAir: number;
   frontY: number;
   frontV: number;
+  frontRate: number;
   frontAir: number;
 
   /** Distance rolled (wheel angle = rolled / wheelRadius) and crank angle in radians. */

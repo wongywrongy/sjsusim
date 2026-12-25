@@ -311,8 +311,6 @@ def porches(k):
 
 def site(k):
     """Terrace wall on the paseo side, planters and brick stoops on San Salvador Street."""
-    if k.lod:
-        return
     t, k.tag = k.tag, "site"
     z = F[0]
     # paseo terrace
@@ -333,7 +331,7 @@ def site(k):
                     planter(k, [(x0, v), (x1, v)], 0.30, z - 0.02, -21.9)
         else:
             planter(k, [(a, v), (b, v)], 0.30, z - 0.02, -21.9 if b < 20 else -22.0)
-    for c in stoops + [16.32]:
+    for c in stoops + [16.32] if not k.lod else []:
         stoop(k, c, -21.9 if c != 16.32 else -22.6, v if c != 16.32 else -24.0, z)
     k.tag = t
 

@@ -78,11 +78,11 @@ TrCard trCard( vec3 d, vec2 c, vec4 A, vec4 B, vec4 C, vec4 D, bool upright ) {
 	// which two of the eight sides: four pictures, and their mirror images
 	float turn = ( atan( d.x, d.z ) - A.w ) / 0.7853981634;
 	float s = floor( turn );
-	o.blend = smoothstep( 0.38, 0.62, turn - s );
+	o.blend = smoothstep( 0.42, 0.58, turn - s );
 	int s0 = int( mod( s, 8.0 ) ), s1 = int( mod( s + 1.0, 8.0 ) );
 	o.flip = vec2( s0 > 3 ? - 1.0 : 1.0, s1 > 3 ? - 1.0 : 1.0 );
-	vec4 P = trModel( D.w, rise == 0 ? 4 : 5 );       // page, corner of this model's pictures
-	vec2 cell = rise == 0 ? vec2( 0.125, 0.25 ) : vec2( 0.0625, 0.125 );
+	vec4 P = trModel( D.w, rise == 0 ? 4 : 5 );       // page, corner of this model's pictures, width of one
+	vec2 cell = rise == 0 ? vec2( P.w, 0.25 ) : vec2( 0.0625, 0.125 );
 	vec2 corner = P.yz + vec2( rise == 2 ? 0.25 : 0.0, 0.0 );
 	float v = ( W.z - y ) / ( W.z - W.y );
 	o.uv0 = corner + vec2( float( s0 & 3 ) + 0.5 + 0.5 * c.x * o.flip.x, v ) * cell;
@@ -148,6 +148,7 @@ const VERTEX_MAIN = /* glsl */ `
 #else
 	vec3 trQ = _pivot * 32.0;
 	vec3 trO = ( position * 32.0 - trQ ) * ( _data.x > 0.5 ? trB.w : trC.x );
+	trQ.y -= step( trQ.y, - 0.1 ) * 0.5;               // the foot reaches well into the ground, also on a slope
 	float cs = cos( trA.w ), sn = sin( trA.w );
 	vec3 trP = vec3( trQ.x * trB.x, min( trQ.y, trC.y ) * trB.y + max( 0.0, trQ.y - trC.y ) * trB.z, trQ.z * trB.x );
 	#define TR_TURN( v ) vec3( ( v ).x * cs + ( v ).z * sn, ( v ).y, ( v ).z * cs - ( v ).x * sn )
@@ -187,6 +188,7 @@ vec4 trVis;       // light through the crown, as in vTrVis
 float trLeaf;     // 1 leaf, 0 bark
 float trThrough;  // how much light this spot of the leaf lets through
 float trFleck;    // pattern of the leaves above, 0..1
+float trGreen;    // 1 living leaf, 0 dead frond or a trunk in a picture
 vec3 trTrue;      // where this point really is, while the shadow is looked up somewhere else
 
 float trNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
@@ -219,11 +221,15 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
 	float back = saturate( ( WRAP - c ) / ( ( 1.0 + WRAP ) * ( 1.0 + WRAP ) ) );
 	float against = pow3( saturate( - dot( geometryViewDir, light.direction ) ) );
 	vec3 leaf = BRDF_Lambert( material.diffuseContribution );
-	vec3 thin = leaf * vec3( 1.42, 1.30, 0.42 ) * trThrough;
-	reflectedLight.directDiffuse += light.color * ( leaf * front + thin * back * ( 0.85 + 2.4 * against ) );
+	vec3 thin = leaf * mix( vec3( 0.45 ), vec3( 1.12, 1.06, 0.50 ), trGreen ) * trThrough;
+	reflectedLight.directDiffuse += light.color * ( leaf * front + thin * back * ( 0.7 + 1.2 * against ) );
 	// light handed on by the leaves around it
 	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.75, 0.95, 0.35 ) * ( 0.10 * trVis.w );
-	reflectedLight.directSpecular += light.color * saturate( c ) * BRDF_GGX( light.direction, geometryViewDir, geometryNormal, material );
+	// Gloss sits on the side we look at. The crown's normals point outwards, so turn them well towards the eye first:
+	// seen edge-on, a mirror-like glint on every leaf would turn sunlit crowns white.
+	vec3 facing = dot( geometryNormal, geometryViewDir ) < 0.0 ? - geometryNormal : geometryNormal;
+	facing = normalize( facing + geometryViewDir * 0.6 );
+	reflectedLight.directSpecular += light.color * ( 0.5 * saturate( dot( facing, light.direction ) ) ) * BRDF_GGX( light.direction, geometryViewDir, facing, material );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
@@ -298,6 +304,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 		trFleck = mix( 0.5, a * 0.62 + b * 0.38, 0.92 ) + ( vTrUV.w - 0.5 ) * 0.22 * trLeaf;
 	}
 #endif
+	trGreen = saturate( ( diffuseColor.g - diffuseColor.r ) * 4.0 / max( diffuseColor.g, 1e-3 ) );
+	// The leaf photographs are greener than a San José summer: a little less color, a little darker.
+	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, 0.84 ) * vec3( 0.95, 0.88, 0.95 ), trLeaf );
 	diffuseColor.rgb *= 1.0 + 0.13 * vTrLook.x;
 	diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.0 + 0.16 * vTrLook.y, 1.0 + 0.03 * vTrLook.y, 1.0 - 0.16 * vTrLook.y ), trLeaf );
 	diffuseColor.rgb *= trShade;
@@ -317,9 +326,10 @@ const FRAGMENT_NORMAL = /* glsl */ `
 		vec2 s0 = dFdx( vTrUV.xy ), s1 = dFdy( vTrUV.xy );
 		vec3 a = cross( q1, normal ), b = cross( normal, q0 );
 		vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y;
-		float m = max( dot( T, T ), dot( B, B ) );
-		float k = m > 0.0 ? inversesqrt( m ) : 0.0;
-		normal = normalize( normal + ( T * trBump.x + B * trBump.y ) * k * mix( 1.0, 0.8, trLeaf ) );
+		// each on its own length: a bark picture covers twice as much height as width
+		T *= inversesqrt( max( dot( T, T ), 1e-12 ) );
+		B *= inversesqrt( max( dot( B, B ), 1e-12 ) );
+		normal = normalize( normal + ( T * trBump.x + B * trBump.y ) * mix( 1.0, 0.8, trLeaf ) );
 	}
 #endif
 `;
@@ -361,9 +371,10 @@ function patch(shader: WebGLProgramParametersWithUniforms, uniforms: TreeUniform
     .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAGMENT_PARS}`)
     .replace('#include <map_fragment>', FRAGMENT_COLOR)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = trGloss;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularF90 = mix( 1.0, 0.22, trLeaf );')
     .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL)
     .replace('#include <lights_fragment_begin>', lightsBegin())
-    .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\t#if defined( RE_IndirectSpecular )\n\tradiance *= trVis.w;\n\t#endif');
+    .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\t#if defined( RE_IndirectSpecular )\n\tradiance *= trVis.w * mix( 1.0, 0.4, trLeaf );\n\t#endif');
 }
 
 function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean): MeshStandardMaterial {
@@ -398,11 +409,14 @@ export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean): Tr
 ${TREE_GLSL}
 ${CARD_GLSL}
 varying vec4 vUV2;
+varying vec3 vAt;              // meters on the card, 1 = in the crown
 flat varying vec2 vPage;
 void main() {
 	int i = int( aTree & 0x3FFFFu );
 	vec3 l = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
-	TrCard k = trCard( l, position.xy, trTree( i, 0 ), trTree( i, 1 ), trTree( i, 2 ), trTree( i, 3 ), false );
+	vec4 A = trTree( i, 0 ), D = trTree( i, 3 );
+	TrCard k = trCard( l, position.xy, A, trTree( i, 1 ), trTree( i, 2 ), D, false );
+	vAt = vec3( dot( k.at - A.xyz, k.right ) + D.z * 90.0, dot( k.at - A.xyz, k.up ) + D.z * 37.0, position.y < 0.5 ? 0.0 : 1.0 );
 	vUV2 = vec4( k.uv0, k.uv1 );
 	vPage = vec2( k.page, k.blend );
 	gl_Position = projectionMatrix * viewMatrix * vec4( k.at, 1.0 );
@@ -410,11 +424,20 @@ void main() {
     fragmentShader: /* glsl */ `
 uniform mediump sampler2DArray uFar;
 varying vec4 vUV2;
+varying vec3 vAt;
 flat varying vec2 vPage;
+float hash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
+float noise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( hash( i ), hash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash( i + vec2( 0.0, 1.0 ) ), hash( i + 1.0 ), f.x ), f.y );
+}
 void main() {
 	// one side only: a mix of two would blur the gaps that let the sun through
-	float a = texture( uFar, vec3( vPage.y < 0.5 ? vUV2.xy : vUV2.zw, vPage.x ) ).a;
-	if ( a < 0.5 ) discard;
+	float a = texture( uFar, vec3( vPage.y < 0.5 ? vUV2.xy : vUV2.zw, vPage.x ), - 1.0 ).a;
+	// A real crown lets some sun through everywhere. The small picture has lost those gaps: put flecks back.
+	float gap = vAt.z > 0.99 ? noise( vAt.xy * 2.1 ) * 0.55 + noise( vAt.yx * 5.3 + 7.0 ) * 0.45 : 0.0;
+	if ( a < 0.5 + 0.5 * smoothstep( 0.52, 0.66, gap ) ) discard;
 	gl_FragColor = vec4( 1.0 );
 }`,
   });

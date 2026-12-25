@@ -133,6 +133,7 @@ def parasol(m, u, v, z):
     """Blue umbrella over a round steel table."""
     S, k, r = m.s, 8, 1.36
     m.beam((u, v, z - 0.1), (u, v, z + 2.62), 0.045, 0.045, "metal")
+    S.box(u - 0.07, u + 0.07, v - 0.07, v + 0.07, z - 0.25, z + 0.71, "metal_dark", skip="B")       # table leg round the pole
     rim = [(u + r * math.cos(math.pi * (2 * i + 1) / k), v + r * math.sin(math.pi * (2 * i + 1) / k)) for i in range(k)]
     tab = [(u + 0.46 * math.cos(math.pi * (2 * i + 1) / k), v + 0.46 * math.sin(math.pi * (2 * i + 1) / k)) for i in range(k)]
     for i in range(k):
@@ -164,8 +165,8 @@ def junction_north(m, rng):
     m.wall_path(pts[:2], 0.20, -1.2, P.YARD_TOP, "concrete")
     m.wall_path(pts[2:], 0.20, -1.2, P.YARD_TOP, "concrete")
     g = WF(pts[2], pts[1])
-    m.louvers(g, 0, g.L, -0.35, P.YARD_TOP - 0.1, 14, mat="metal", depth=0.05, back="metal_dark", backing=0.07)
-    m.louvers(WF((pts[1][0], pts[1][1] - 0.15), (pts[2][0], pts[2][1] - 0.15)), 0, g.L, -0.35, P.YARD_TOP - 0.1, 14, mat="metal", depth=0.05, back="metal_dark", backing=0.07)
+    m.louvers(g, 0, g.L, -0.52, P.YARD_TOP - 0.1, 15, mat="metal", depth=0.05, back="metal_dark", backing=0.07)
+    m.louvers(WF((pts[1][0], pts[1][1] - 0.15), (pts[2][0], pts[2][1] - 0.15)), 0, g.L, -0.52, P.YARD_TOP - 0.1, 15, mat="metal", depth=0.05, back="metal_dark", backing=0.07)
 
 
 # ------------------------------------------------------------------------------------------------- east terrace

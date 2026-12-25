@@ -15,6 +15,7 @@
  */
 import { Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import type { GameSystem } from '../../shared/types';
+import { castsShadow } from '../stream/shadow';
 import { addEntry, placeholderMaterial, toMesh } from './buildings';
 import type { AppContext } from './context';
 import { MeshBuilder, extrudePolygon } from './extrude';
@@ -61,7 +62,7 @@ function prepare(root: Object3D): { meshes: number; triangles: number } {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     meshes++;
-    mesh.castShadow = true;
+    mesh.castShadow = castsShadow(mesh); // the streaming track's rule, so a model casts the same shadow whichever system draws it
     mesh.receiveShadow = true;
     const geo = mesh.geometry;
     triangles += (geo.index ? geo.index.count : (geo.getAttribute('position')?.count ?? 0)) / 3;

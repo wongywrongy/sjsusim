@@ -1,0 +1,3 @@
+# About 83 MB, too big for the repository. Download again with tools/backdrop/fetch.py, which also checks that the
+# files are the ones public/data/backdrop/ was built from. Only needed to rebuild those files, not to run the game.
+/backdrop_*

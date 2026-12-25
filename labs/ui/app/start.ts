@@ -7,7 +7,7 @@
  *
  *   1. renderer and UI            2. asset index, manifest, terrain, props (or the flat fallback)
  *   3. world: ground + collision  4. player start from the URL, the `view` option or the data's spawn
- *   5. systems: the list in systems.ts, changed by `replace` and `add`
+ *   5. systems: the list in systems.ts, changed by `replace` and `add`. Their code is fetched while the data loads.
  *   6. loop (loop.ts): input -> 60 Hz steps: player, then systems.step -> systems.update -> render -> stats
  *
  * `window.__ready` turns true after frames have been drawn with every tracked load settled.
@@ -23,12 +23,13 @@ import { Assets } from '../../../src/app/assets';
 import { type Composition, composeSystems } from '../../../src/app/compose';
 import { type AppContext, PLACEHOLDER, QUALITY, type StepClock } from '../../../src/app/context';
 import { Heightfield } from '../../../src/app/heightfield';
-import { SystemRunner, connectSteps, runFrame } from '../../../src/app/loop';
+import { SystemRunner, connectSteps, runFrame, startSystems } from '../../../src/app/loop';
 import { type ViewParams, formatView, mergeView, parseParams } from '../../../src/app/params';
-import { checkProps, resolveModels, resolveProps } from '../../../src/app/placements';
+import { addModelsNotInData, checkProps, resolveModels, resolveProps } from '../../../src/app/placements';
 import { createRenderer, emptyStats, fitRenderer, readStats } from '../../../src/app/renderer';
+import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from '../../../src/app/sun';
-import { systems as defaultSystems } from '../../../src/app/systems';
+import { systems as defaultSystems } from './systems';
 import { UI } from '../../../src/ui/ui';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from '../../../src/app/world';
 
@@ -108,6 +109,7 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         .then((json): Manifest => {
           const { manifest: m, dropped } = checkManifest(json);
           if (dropped.length) console.warn(`[app] manifest.json: ${dropped.length} entries dropped: ${dropped.slice(0, 8).join('; ')}`);
+          addModelsNotInData(m, assets);
           resolveModels(m, assets);
           return m;
         })
@@ -166,11 +168,27 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   resize();
   window.addEventListener('resize', resize);
 
+  // ---------- systems: which ones run here, and their code on its way while the data loads ----------
+  const without = new Set(params.without);
+  const composing = composeSystems(defaultSystems, options).then((c) => {
+    const names: string[] = [];
+    for (const sys of c.list) {
+      if (!isSlot(sys)) continue;
+      names.push(sys.name);
+      if (without.has(sys.name)) sys.leaveOut(`?without=${sys.name}`);
+      else if (params.flat) sys.leaveOut('?flat=1');
+      else sys.prepare();
+    }
+    for (const name of without) if (!names.includes(name)) c.warnings.push(`without=${name}: no part of this page has that name (it has: ${names.join(', ') || 'none'})`);
+    return c;
+  });
+
   // ---------- data ----------
   ui.progress(0.02, 'Finding the campus\u2026');
   const assets = params.flat ? Assets.empty() : await Assets.load();
   assets.onProgress = (f) => ui.progress(0.05 + 0.75 * f, 'Loading the campus\u2026');
   const world = await loadWorld(assets, params);
+  const dataMs = Math.round(performance.now());
 
   // ---------- context ----------
   const time = { hours: DEFAULT_HOURS, night: 0, sunDir: new Vector3(0, 1, 0) };
@@ -247,28 +265,25 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   // ---------- systems ----------
   const systemReport: Record<string, number | string> = {};
-  const composed = await composeSystems(defaultSystems, options);
+  /** What each slot of the default list ended up running: the real system, or its stand-in and why. */
+  const slotReport: Record<string, string> = {};
+  const composed = await composing;
+  // A world with nothing in it has nothing for the real systems to load: the stand-ins draw the empty plane.
+  if (!world.hasData) for (const sys of composed.list) if (isSlot(sys)) sys.leaveOut('no data in public/data');
   composed.errors.forEach((message, i) => {
     console.error(`[app] ${message}`);
     systemReport[`not loaded #${i}`] = `failed: ${message}`;
   });
   for (const message of composed.warnings) console.warn(`[app] ${message}`);
 
-  const running: GameSystem[] = [];
-  for (let i = 0; i < composed.list.length; i++) {
-    const sys = composed.list[i]!;
-    ui.progress(0.8 + (0.2 * i) / composed.list.length, 'Building the campus\u2026', sys.id);
-    const t0 = performance.now();
-    try {
-      await sys.init(ctx);
-      running.push(sys);
-      systemReport[sys.id] = Math.round(performance.now() - t0);
-    } catch (e) {
-      // One broken track must not take the game down; it does show up as a console error.
-      console.error(`[app] system "${sys.id}" failed to start:`, e);
-      systemReport[sys.id] = `failed: ${e instanceof Error ? e.message : String(e)}`;
-    }
-  }
+  const started = await startSystems(composed.list, ctx, {
+    // Only two neighbours of the default list that say so start together; a page's own systems never do.
+    together: (sys, before) => isSlot(sys) && sys.early && isSlot(before),
+    progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\u2026', composed.list[i]!.id),
+  });
+  Object.assign(systemReport, started.ms);
+  for (const sys of composed.list) if (isDefaultSlot(sys)) slotReport[sys.id] = sys.ran;
+  const running = started.running;
 
   // ---------- UI wiring ----------
   ui.progress(1, '');
@@ -278,18 +293,21 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     setQuality: (q) => {
       Object.assign(settings, QUALITY[q]);
       ctx.quality = q;
-      camera.far = settings.viewDistance;
-      renderer.shadowMap.enabled = settings.shadows;
+      camera.far = Math.max(camera.far, settings.viewDistance); // the backdrop chose how to draw the hills when it started
       resize();
     },
-    // The light system is the one that knows about days (src/light/index.ts, setDate).
-    setDate: (d) => (running.find((s) => s.id === 'light') as { setDate?(day: typeof d): void } | undefined)?.setDate?.(d),
+    // For whoever knows about days: today that is the light (src/light/index.ts, setDate).
+    setDate: (d) => {
+      for (const sys of running.flatMap((s) => (isSlot(s) ? s.running : [s]))) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
+    },
   });
   ui.onPause = () => {
     input.enabled = false;
     input.exitLock();
   };
   ui.loaded();
+  // Milliseconds since the page was opened. From here on the player can press start and walk.
+  const walkableMs = Math.round(performance.now());
   input.enabled = !ui.needsStart;
   ui.onStart = (touch) => {
     input.enabled = true;
@@ -318,6 +336,8 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   // ---------- stats and the script handle ----------
   const stats = emptyStats();
   stats.systems = systemReport;
+  stats.slots = slotReport;
+  stats.start = { dataMs, walkableMs };
   const describeWorld = () => ({
     hasData: world.hasData,
     bounds: world.bounds,
@@ -384,9 +404,10 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
 
+    // Counted from here, so a pass that a system draws in its update() is in window.__stats like the picture itself.
+    renderer.info.reset();
     runFrame(dt, controller, runner, placeCamera);
 
-    renderer.info.reset();
     renderer.render(scene, camera);
     frame++;
     readStats(renderer, stats, frame, level);

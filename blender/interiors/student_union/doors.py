@@ -9,9 +9,10 @@ DIMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lan
 with open(DIMS, encoding="utf-8") as f:
     X = json.load(f)
 
-# "<building id>:<n>". These numbers are for good: never reorder, only add at the end.
-NUMBER = ["West", "Terrace_1", "Terrace_2", "Terrace_3", "Terrace_4", "South", "North", "East", "Welcome", "WestNook", "NorthWest", "SouthShop", "SouthCourt",
-          "EastTerrace_1", "EastTerrace_2", "EastTerrace_3", "Theater_1", "Theater_2", "UpperEast"]
+# "<building id>:<n>": the numbers belong to the Nav track, which hands them out once and keeps them (tools/nav/door-ids.json).
+with open(os.path.join(os.path.dirname(DIMS), "..", "..", "..", "tools", "nav", "door-ids.json"), encoding="utf-8") as f:
+    NUMBER = {r["name"].replace("SU_Door_", ""): r["n"] for r in json.load(f)[F.ID] if "name" in r}
+# Theater_1 has no number: it stands beside Theater_2 and the nav list counts the pair as one door. Both are shut.
 # door: (level, room it opens into, zone that must be on screen, kit item of the moving leaves). None: shut, nothing behind it yet.
 INTO = {
     "West": ("ground", "west.lobby", "west", "leaf_slide"), "South": ("ground", "link", "link", "leaf_slide"), "North": ("ground", "link", "link", "leaf_slide"),
@@ -38,12 +39,12 @@ def opening(name):
 
 def outside(B):
     """Call last: a door opens only when the zone behind it has been built."""
-    for i, name in enumerate(NUMBER):
+    for name, number in sorted(NUMBER.items(), key=lambda q: q[1]):
         a, b, h, height, out, d = opening(name)
         lv, room, zone, leaf = INTO.get(name, (None, None, None, None))
         live = zone in B.zones and B.zones[zone].tris() > 0 and any(r["id"] == room for r in B.rooms)
         level = lv or ("lower" if h < -2 else "upper" if h > 3 else "ground")
-        B.door("%s:%d" % (B.id, i + 1), d["kind"] if live else "shut", a, b, h, height, out, room if live else "closed", outside=True, name=NAMES[name], leaf=leaf if live else None,
+        B.door("%s:%d" % (B.id, number), d["kind"] if live else "shut", a, b, h, height, out, room if live else "closed", outside=True, name=NAMES[name], leaf=leaf if live else None,
                zone=zone if live else None, level=level, source=SOURCE[d["source"]])
     shell(B)
     terraces(B)

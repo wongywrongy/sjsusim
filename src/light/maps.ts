@@ -129,10 +129,10 @@ void main() {
 				vec4 a = texelFetch( lcLamp, ivec2( t % width, int( lcU[ LC_U_LAMPS2 ].y ) + t / width ), 0 );
 				vec4 b = texelFetch( lcLamp, ivec2( t % width + 1, int( lcU[ LC_U_LAMPS2 ].y ) + t / width ), 0 );
 				vec3 v = a.xyz - vec3( at.x, y, at.y );
-				float d2 = max( dot( v, v ), 0.6 );
+				float d2 = dot( v, v );
 				float end = max( 0.0, 1.0 - d2 * d2 / ( b.w * b.w * b.w * b.w ) );
-				float up = max( 0.0, v.y ) / sqrt( d2 );
-				e += b.rgb * a.w * lcU[ LC_U_NIGHT ].y * end * end * up * ( 0.62 + 0.9 * ( 1.0 - up * up ) ) / d2;
+				float up = max( 0.0, v.y ) / sqrt( d2 + 0.01 );
+				e += b.rgb * a.w * lcU[ LC_U_NIGHT ].y * end * end * up * ( 0.62 + 0.9 * ( 1.0 - up * up ) ) / ( d2 + 3.5 );
 			}
 		}
 	}

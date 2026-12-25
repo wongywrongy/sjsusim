@@ -1,12 +1,14 @@
 """One building's interior. Calls on it write the data (what you walk on, what stops you, rooms, doors, lights, places)
 and draw into the current zone. `save` checks nothing: the game and tests/ do (src/interiors/data.ts)."""
+import glob
 import json
 import math
 import os
 import subprocess
 
 from . import surfaces
-from .mesh import Mesh, ccw, glb
+from . import mesh
+from .mesh import Mesh, ccw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 PUBLIC = os.path.join(ROOT, "public")
@@ -42,8 +44,10 @@ def pretty(o, ind=0):
 
 
 class Interior:
-    def __init__(self, id, name, x, z, yaw, outline, levels, slug, hide=()):
+    def __init__(self, id, name, x, z, yaw, outline, levels, slug, hide=(), kit=None):
+        """slug: name of the building's folder in blender/interiors/ and of its files. kit: True when it has furniture of its own (furniture.save_own)."""
         self.id, self.name, self.slug = id, name, slug
+        self.kit = "data/interiors/%s_kit.json" % slug if kit else None
         self.frame = dict(x=x, z=z, yawDeg=yaw)
         self.outline = [list(p) for p in ccw(outline)]
         self.levels = [dict(id=i, name=n, h=h) for i, n, h in levels]
@@ -144,7 +148,7 @@ class Interior:
         have = [z for z in self.zones if self.zones[z].tris()]
         zones = [dict(id=z, path="models/interiors/%s/%s.glb" % (self.slug, z), sees=[s for s in self.sees.get(z, [z]) if s in have], first=(z in self.first) or None, bytes=sizes.get(z))
                  for z in have]
-        return dict(version=1, id=self.id, name=self.name, frame=self.frame, heights="local-y", outline=self.outline, levels=self.levels,
+        return dict(version=1, id=self.id, name=self.name, kit=self.kit, frame=self.frame, heights="local-y", outline=self.outline, levels=self.levels,
                     surfaces=[clean(s) for s in self.surfaces], walls=self.walls, blocks=self.blocks, doors=[clean(d) for d in self.doors],
                     rooms=[clean(r) for r in self.rooms], zones=[clean(z) for z in zones], lights=[clean(l) for l in self.lights], windows=self.windows,
                     props={k: self.props[k] for k in sorted(self.props)}, spots=[clean(s) for s in self.spots], lifts=self.lifts or [], hideExterior=self.hide or [])
@@ -160,7 +164,7 @@ class Interior:
             jobs = []
             for z, m in self.zones.items():
                 if m.tris():
-                    glb([(z, m, True)], os.path.join(raw, z + ".glb"))
+                    mesh.glb([(z, m, True)], os.path.join(raw, z + ".glb"))
                     jobs.append(z + ".glb")
             for old in os.listdir(out):
                 if old not in jobs:
@@ -168,6 +172,9 @@ class Interior:
             pack(raw, out, jobs)
             sizes = {j[:-4]: os.path.getsize(os.path.join(out, j)) for j in jobs}
         dump(self.data(sizes), os.path.join(public, "data", "interiors", self.slug + ".json"))
+        if public == PUBLIC:
+            dump(self.index_entry(), os.path.join(ROOT, "blender", "interiors", self.slug, "index_entry.json"))
+            save_index()
         return sizes
 
 
@@ -175,9 +182,19 @@ def pack(raw, out, names):
     subprocess.run(["node", os.path.join(ROOT, "blender", "interiors", "kit", "pack.mjs"), raw, out, *names], check=True, cwd=ROOT)
 
 
-def save_index(entries, public=PUBLIC):
+def save_index(entries=None, public=PUBLIC):
+    """The list the game reads at start. Put together from every building's own blender/interiors/<slug>/index_entry.json, so
+    any build may write it and nobody edits it by hand."""
+    if entries is None:
+        entries = []
+        for path in sorted(glob.glob(os.path.join(ROOT, "blender", "interiors", "*", "index_entry.json"))):
+            with open(path, encoding="utf-8") as f:
+                entries.append(json.load(f))
     dump(dict(version=1, kit="data/interiors/kit.json", buildings=entries), os.path.join(public, "data", "interiors", "index.json"))
 
 
-def save_kit(items, extra=None, public=PUBLIC):
-    dump(dict(version=1, model="models/interiors/kit.glb", surfaces=surfaces.table(), items=items, **(extra or {})), os.path.join(public, "data", "interiors", "kit.json"))
+def save_kit(items, slug=None, public=PUBLIC):
+    """kit.json, or with a slug a building's own <slug>_kit.json. The surface table stands in the shared one only."""
+    name = slug + "_kit" if slug else "kit"
+    dump({k: v for k, v in dict(version=1, model="models/interiors/%s.glb" % name, surfaces=None if slug else surfaces.table(), items=items).items() if v is not None},
+         os.path.join(public, "data", "interiors", name + ".json"))

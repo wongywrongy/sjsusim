@@ -48,13 +48,18 @@ export function toWorld(item: Standing, lx: number, lz: number): XZ {
   return [item.x + lx * c + lz * s, item.z - lx * s + lz * c];
 }
 
-/** The same turn as a column-major 4x4 at `out[o..o+15]`: an upright model with its origin at (x, y, z). */
-export function writeMatrix(out: Float32Array, o: number, x: number, y: number, z: number, bearing: number): void {
+/**
+ * The same turn as a column-major 4x4 at `out[o..o+15]`: a model with its origin at (x, y, z).
+ * `slopeX` and `slopeZ` lean it onto sloping ground: meters of height gained per meter along the model's
+ * own X and Z. What is vertical in the model stays vertical (legs stay plumb), the footprint does not
+ * change, and every foot meets the plane.
+ */
+export function writeMatrix(out: Float32Array, o: number, x: number, y: number, z: number, bearing: number, slopeX = 0, slopeZ = 0): void {
   const t = Math.PI - bearing * RAD;
   const c = Math.cos(t);
   const s = Math.sin(t);
   out[o] = c;
-  out[o + 1] = 0;
+  out[o + 1] = slopeX;
   out[o + 2] = -s;
   out[o + 3] = 0;
   out[o + 4] = 0;
@@ -62,7 +67,7 @@ export function writeMatrix(out: Float32Array, o: number, x: number, y: number, 
   out[o + 6] = 0;
   out[o + 7] = 0;
   out[o + 8] = s;
-  out[o + 9] = 0;
+  out[o + 9] = slopeZ;
   out[o + 10] = c;
   out[o + 11] = 0;
   out[o + 12] = x;
@@ -80,32 +85,67 @@ export function footprintRing(item: Standing, box: Footprint): XZ[] {
 export const WIDE_FOOTPRINT = 0.4;
 /** Where the feet stand: this far in from the corners of the footprint. */
 const FEET_INSET = 0.9;
-/** A foot more than this below the middle hangs over a curb or a step; the thing is not lowered for it. */
+/** Ground steeper than this is not leaned onto: a bench on a 12 % slope is a bench somebody put there on purpose. */
+export const MAX_SLOPE = 0.12;
+/** How far a foot, or the ground under the middle, may be off the plane through the feet before that plane is not believed. */
+const MAX_TWIST = 0.02;
+const MAX_BUMP = 0.03;
+/** On ground that is no plane: a foot more than this below the middle hangs over a curb or a step, and the thing is not lowered for it. */
 export const MAX_SINK = 0.08;
 
 export interface Stand {
   /** Height the model's origin is put at. */
   y: number;
+  /** Lean, for writeMatrix: height gained per meter along the model's own X and Z. 0 unless it stands on a slope. */
+  slopeX: number;
+  slopeZ: number;
   /** How far the lowest foot hangs in the air, in meters; 0 when every foot is on or in the ground. */
   gap: number;
 }
 
+export const newStand = (): Stand => ({ y: 0, slopeX: 0, slopeZ: 0, gap: 0 });
+
 /**
- * The height a thing stands at. Narrow things (posts, bins, bollards) stand on the ground under their
- * middle. Wide ones are lowered until their lowest foot touches, so that no leg hangs in the air on a
- * slope, but by MAX_SINK at most: over a curb the middle rules and `gap` says how far a foot hangs.
+ * How a thing stands. Narrow things (posts, bins, bollards) stand plumb on the ground under their middle.
+ * Under a wide one the ground is read at the four feet:
+ *   - on a slope (the feet lie in one plane, and so does the ground under the middle) it leans with the
+ *     ground, as anything with legs of one length does, and every foot touches;
+ *   - on anything else (a curb or a step runs under it) it stands level, lowered until its lowest foot
+ *     touches, but by MAX_SINK at most: beyond that the middle rules and `gap` says how far a foot hangs.
  */
-export function standOn(heightAt: (x: number, z: number) => number, item: Standing, box: Footprint, out: Stand = { y: 0, gap: 0 }): Stand {
+export function standOn(heightAt: (x: number, z: number) => number, item: Standing, box: Footprint, out: Stand = newStand()): Stand {
   const mid = heightAt(item.x, item.z);
   out.y = mid;
+  out.slopeX = 0;
+  out.slopeZ = 0;
   out.gap = 0;
   if (Math.max(-box.minX, box.maxX, -box.minZ, box.maxZ) < WIDE_FOOTPRINT) return out;
-  let low = mid;
-  for (let k = 0; k < 4; k++) {
-    const p = toWorld(item, (k & 1 ? box.maxX : box.minX) * FEET_INSET, (k & 2 ? box.maxZ : box.minZ) * FEET_INSET);
-    const h = heightAt(p[0], p[1]);
-    if (Number.isFinite(h) && h < low) low = h;
+  const x0 = box.minX * FEET_INSET;
+  const x1 = box.maxX * FEET_INSET;
+  const z0 = box.minZ * FEET_INSET;
+  const z1 = box.maxZ * FEET_INSET;
+  const at = (lx: number, lz: number): number => {
+    const p = toWorld(item, lx, lz);
+    return heightAt(p[0], p[1]);
+  };
+  const h00 = at(x0, z0);
+  const h10 = at(x1, z0);
+  const h01 = at(x0, z1);
+  const h11 = at(x1, z1);
+  if (!Number.isFinite(h00 + h10 + h01 + h11 + mid)) return out;
+
+  // The plane through the four feet, by least squares: h = y + slopeX * lx + slopeZ * lz.
+  const slopeX = (h10 + h11 - h00 - h01) / (2 * (x1 - x0));
+  const slopeZ = (h01 + h11 - h00 - h10) / (2 * (z1 - z0));
+  const y = (h00 + h10 + h01 + h11) / 4 - (slopeX * (x0 + x1)) / 2 - (slopeZ * (z0 + z1)) / 2;
+  const twist = Math.abs(h00 - h10 - h01 + h11) / 4;
+  if (Math.abs(slopeX) <= MAX_SLOPE && Math.abs(slopeZ) <= MAX_SLOPE && twist <= MAX_TWIST && Math.abs(mid - y) <= MAX_BUMP) {
+    out.y = y;
+    out.slopeX = slopeX;
+    out.slopeZ = slopeZ;
+    return out;
   }
+  const low = Math.min(mid, h00, h10, h01, h11);
   if (mid - low <= MAX_SINK) out.y = low;
   else out.gap = mid - low;
   return out;

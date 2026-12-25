@@ -10,7 +10,7 @@ import sharp from 'sharp';
 import { addBudget } from './lib/budgets.mjs';
 import { buildSite, wireBytes } from './lib/build.mjs';
 import { hardLimit } from './lib/game.mjs';
-import { root, takeGpu, watchErrors, webglRenderer } from './lib/gpu.mjs';
+import { launchChrome, root, takeGpu, watchErrors, webglRenderer } from './lib/gpu.mjs';
 import { partArgs, startPart } from './lib/part.mjs';
 import { serve } from './lib/serve.mjs';
 import { readJson } from './lib/world.mjs';
@@ -24,12 +24,13 @@ if (!o.site) {
   if (b.code) { part.add('fail', 'build', `the production build failed: ${b.text.trim().split('\n').slice(-3).join(' ')}`, { rank: 100 }); process.exit(part.finish({ checked: 1 })); }
 }
 
-const GPU_FLAGS = ['--use-angle=d3d11', '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu'];
+// Chrome and Edge run on the integrated chip, which is closer to a visitor's laptop and has a lock of its own. Firefox
+// can't be told to: it takes the 4090, so it waits for that lock and holds it for a few seconds.
 const BROWSERS = [
-  { id: 'chrome', name: 'Chrome', kind: 'chromium', options: { channel: 'chrome', args: GPU_FLAGS }, adapter: /RTX 4090/ },
-  { id: 'edge', name: 'Edge', kind: 'chromium', options: { channel: 'msedge', args: GPU_FLAGS }, adapter: /RTX 4090/ },
+  { id: 'chrome', name: 'Chrome', channel: 'chrome', lock: 'igpu', adapter: /AMD|Radeon/ },
+  { id: 'edge', name: 'Edge', channel: 'msedge', lock: 'igpu', adapter: /AMD|Radeon/ },
   // The installed Firefox, driven over WebDriver BiDi. It hides the exact model ("NVIDIA ... or similar").
-  { id: 'firefox', name: 'Firefox', kind: 'firefox', options: { channel: 'moz-firefox' }, adapter: /NVIDIA/ },
+  { id: 'firefox', name: 'Firefox', channel: 'moz-firefox', lock: 'gpu', adapter: /NVIDIA/ },
 ].filter((b) => !o.only || o.only.split(',').includes(b.id));
 
 const fixed = readJson(join(root, 'tools/qa/views.json')).views;
@@ -43,17 +44,25 @@ const dir = join(o.out, 'browsers');
 mkdirSync(dir, { recursive: true });
 
 const site = await serve(o.site);
-const gpu = await takeGpu('qa: production build in three browsers');
 const seen = [];
 let open = null;
-const relax = hardLimit(170_000, part.id, () => open?.close());
+let gpu = null;
+let relax = () => {};
+const time = { gpu: 0, igpu: 0, wait: 0 };
+const letGo = async () => { relax(); if (gpu) { time[gpu.name] += gpu.heldMs(); await gpu.release(); } gpu = null; };
 try {
   const pw = await import('playwright-core');
   for (const b of BROWSERS) {
     const r = { ...b, version: '', errors: [], warnings: [], renderer: null, readyMs: 0, walked: null, looked: null, pictures: {}, stats: null, requests: [] };
     seen.push(r);
+    if (gpu?.name !== b.lock) {
+      await letGo();
+      gpu = { ...(await takeGpu(`qa: production build in ${BROWSERS.filter((x) => x.lock === b.lock).map((x) => x.name).join(' and ')}`, b.lock)), name: b.lock };
+      time.wait += gpu.waitedMs;
+      relax = hardLimit(150_000, part.id, () => open?.close());
+    }
     try {
-      open = await pw[b.kind].launch({ ...b.options, headless: true });
+      open = b.lock === 'igpu' ? (await launchChrome({ channel: b.channel, adapter: 'amd' })).browser : await pw.firefox.launch({ channel: b.channel, headless: true });
       r.version = open.version();
       const context = await open.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       const page = await context.newPage();
@@ -90,10 +99,8 @@ try {
     open = null;
   }
 } finally {
-  relax();
-  part.numbers.gpuSeconds = Math.round(gpu.heldMs() / 100) / 10;
-  part.numbers.gpuWaitSeconds = Math.round(gpu.waitedMs / 100) / 10;
-  await gpu.release();
+  await letGo();
+  Object.assign(part.numbers, { gpuSeconds: Math.round(time.gpu / 100) / 10, integratedGpuSeconds: Math.round(time.igpu / 100) / 10, gpuWaitSeconds: Math.round(time.wait / 100) / 10 });
   await site.close();
 }
 
@@ -112,8 +119,8 @@ for (const r of seen) {
   const errors = [...new Set(r.errors)];
   for (const e of errors) part.add('fail', `error:${r.id}:${e.slice(0, 60)}`, `${who}: ${e.slice(0, 280)}`, { rank: 98 });
   for (const w of new Set(r.warnings.map((t) => t.slice(0, 200)))) if (!/GPU stall due to ReadPixels/.test(w)) part.add('warn', `warning:${r.id}:${w.slice(0, 60)}`, `${who}, warning: ${w}`, { rank: 6 });
-  if (!errors.length) part.add('pass', `start:${r.id}`, `${who}: no console errors, no failed requests, ready after ${(r.readyMs / 1000).toFixed(1)} s on this machine`);
-  if (r.renderer && !r.adapter.test(r.renderer)) part.add('fail', `adapter:${r.id}`, `${who} drew on "${r.renderer}", not on the 4090, so its pictures prove little`, { rank: 60 });
+  if (!errors.length) part.add('pass', `start:${r.id}`, `${who}: no console errors, no failed requests, ready after ${(r.readyMs / 1000).toFixed(1)} s on this machine's ${r.lock === 'igpu' ? 'integrated chip' : 'RTX 4090'}`);
+  if (r.renderer && !r.adapter.test(r.renderer)) part.add('fail', `adapter:${r.id}`, `${who} drew on "${r.renderer}", which is not the adapter it should use here`, { rank: 60 });
   if (r.walked !== null) {
     if (r.walked < 1.2) part.add('fail', `keys:${r.id}`, `${who}: the W key held for a second moved the player ${r.walked.toFixed(2)} m; about 2.2 m expected`, { rank: 85 });
     else part.add('pass', `keys:${r.id}`, `${who}: the W key walks (${r.walked.toFixed(1)} m in a second)`);

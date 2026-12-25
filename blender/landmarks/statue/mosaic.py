@@ -28,8 +28,8 @@ class Palette:
         return c, self.r[i]
 
 
-NAVY = Palette((0.36, "24357a"), (0.24, "1d2b61"), (0.14, "2f418a"), (0.10, "18214a"), (0.07, "414c7b", 0.05), (0.06, "586089", 0.08), (0.03, "787da0", 0.10))
-NAVY_PANTS = Palette((0.40, "20306d"), (0.27, "1a2757"), (0.15, "2a3c84"), (0.10, "151e42"), (0.06, "404a74", 0.06), (0.02, "5f668c", 0.08))
+NAVY = Palette((0.36, "2a356c"), (0.24, "222a57"), (0.14, "374179"), (0.10, "1b2143"), (0.07, "4a5077", 0.05), (0.06, "5f6486", 0.08), (0.03, "7d809e", 0.10))
+NAVY_PANTS = Palette((0.40, "263061"), (0.27, "1e264e"), (0.15, "323c73"), (0.10, "181d3b"), (0.06, "474d72", 0.06), (0.02, "646889", 0.08))
 CREAM = Palette((0.6, "ece6d6"), (0.4, "e4dcc8"), drift=0.03)
 WHITE = hexlin("efe6d2")
 RED = hexlin("b8231a")
@@ -155,7 +155,7 @@ class Zone:
 def finish(color, gloss, tile_n, surf_n, P, e, dirv, grout, bevel, ident):
     """Common look of a glazed tile next to its joint: a rounded glossy edge, then dull grout."""
     e = e.astype(F32)
-    t = np.clip((e - grout) / 0.0014 + 0.5, 0, 1)[:, None]  # tile coverage, softened over about a millimeter
+    t = np.clip((e - grout) / 0.0024 + 0.5, 0, 1)[:, None]  # tile coverage, softened over about the size of a texel
     lip = np.clip(1 - (e - grout) / bevel, 0, 1)
     dv = dirv - (dirv * tile_n).sum(1, keepdims=True) * tile_n
     n = tile_n + dv * (0.85 * lip ** 2)[:, None]

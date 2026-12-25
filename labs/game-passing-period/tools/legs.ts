@@ -7,6 +7,7 @@
  * differently, and everybody has to get the same day. Run it again when doors, footprints or arrival points change.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import type { DoorLink } from '../../../shared/types';
 import { buildWorld, checkManifest } from '../../../src/app/world';
 import { ARRIVALS, STANDS, canRead, resolveCampus, signsOf } from '../campus';
 import { Nav } from '../nav';
@@ -14,10 +15,14 @@ import { Nav } from '../nav';
 const root = new URL('../../../', import.meta.url);
 const { manifest } = checkManifest(JSON.parse(readFileSync(new URL('public/data/manifest.json', root), 'utf8')));
 const world = buildWorld(manifest, null);
-const campus = resolveCampus(manifest, world.collision);
+const campus = resolveCampus(manifest, world.collision, JSON.parse(readFileSync(new URL('public/data/nav/doors.json', root), 'utf8')) as DoorLink[]);
 for (const p of campus.problems) console.warn('!', p);
 const nav = new Nav(world.collision);
-const classes = campus.buildings.filter((b) => b.doors.length > 0);
+// Some doors open on a courtyard whose passage the gray footprints close. Nobody can start or finish there.
+const outside = nav.flood(ARRIVALS[0]!.at);
+const classes = campus.buildings
+  .map((b) => ({ ...b, doors: b.doors.filter((d) => Number.isFinite(outside([d.outX, d.outZ])) || console.warn(`! closed in: ${b.code} door ${d.id}`)) }))
+  .filter((b) => b.doors.length > 0);
 
 /** Meters to the nearest door of a building, and which door that is. */
 type To = [meters: number, door: number];
@@ -29,7 +34,7 @@ for (const b of classes) {
   doors[b.code] = b.doors.map((d) => {
     const reach = nav.flood([d.outX, d.outZ]);
     const to: Record<string, To> = {};
-    for (const c of classes) if (c !== b) to[c.code] = nearest(reach, c);
+    for (const c of classes) if (c.code !== b.code) to[c.code] = nearest(reach, c);
     return { at: [round(d.x), round(d.z)], to };
   });
 }

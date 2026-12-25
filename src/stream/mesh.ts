@@ -3,7 +3,7 @@
  * and control over which render pass draws which mesh.
  */
 import { Box3, BufferAttribute, BufferGeometry, type Frustum, type Material, Mesh, Sphere, Vector3, type WebGLRenderer } from 'three';
-import type { GpuChunk } from './format';
+import type { GpuChunk, GpuPart } from './format';
 
 /**
  * Tells the camera pass from the shadow passes. three.js asks every object "are you in this frustum?" once per pass,
@@ -200,6 +200,8 @@ export interface ChunkMeshes {
   uploaded(): boolean;
   /** Draw the first mesh once, empty. */
   warm(on: boolean): void;
+  /** Ask again which parts let the sun through. */
+  shade(): void;
   bytes: number;
   triangles: number;
   dispose(): void;
@@ -280,13 +282,27 @@ export function farChunk(c: GpuChunk, origin: readonly [number, number, number],
   };
 }
 
+/** What throws the shadow: everything but the parts that are `clear`, in as few ranges as possible. */
+export function shadowRanges(parts: readonly GpuPart[], clear: (part: GpuPart) => boolean): { start: number; count: number }[] {
+  const out: { start: number; count: number }[] = [];
+  for (const p of parts) {
+    if (clear(p)) continue;
+    const last = out[out.length - 1];
+    if (last && last.start + last.count === p.start) last.count += p.count;
+    else out.push({ start: p.start, count: p.count });
+  }
+  return out;
+}
+
 /**
  * One mesh per draw group, all on the same buffers.
  *
  * Shadows: a shadow map needs no materials, so the first mesh draws the whole chunk there in one call. three.js reads
- * `geometry.drawRange` at the moment it draws, and has a hook right before and after.
+ * `geometry.drawRange` at the moment it draws, and has a hook right before and after. Parts that are `clear` (the glass
+ * of a building whose interior is loaded) are left out; what comes after them is drawn from the second hook, while
+ * everything is still bound (as in FarMesh).
  */
-export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, number], material: (group: number) => Material, passes: Passes): ChunkMeshes {
+export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, number], material: (group: number) => Material, passes: Passes, clear: (part: GpuPart) => boolean): ChunkMeshes {
   const buffers = new Buffers(c);
   const count = c.index.length;
   const at = new Vector3(...origin);
@@ -301,8 +317,20 @@ export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, numbe
     return { group, mesh, start, n };
   });
   const first = meshes[0]!;
-  first.mesh.onBeforeShadow = () => first.mesh.geometry.setDrawRange(0, count);
-  first.mesh.onAfterShadow = () => first.mesh.geometry.setDrawRange(first.start, first.n);
+  const { parts } = c;
+  let shadow = shadowRanges(parts, clear);
+  first.mesh.onBeforeShadow = () => first.mesh.geometry.setDrawRange(shadow[0]?.start ?? 0, shadow[0]?.count ?? 0);
+  first.mesh.onAfterShadow = (renderer) => {
+    first.mesh.geometry.setDrawRange(first.start, first.n);
+    const { info } = renderer as WebGLRenderer;
+    const gl = renderer.getContext();
+    for (let i = 1; i < shadow.length; i++) {
+      const r = shadow[i]!;
+      gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_SHORT, r.start * 2);
+      info.render.calls++;
+      info.render.triangles += r.count / 3;
+    }
+  };
 
   return {
     meshes,
@@ -312,6 +340,7 @@ export function chunkMeshes(c: GpuChunk, origin: readonly [number, number, numbe
       first.mesh.geometry.setDrawRange(first.start, on ? 0 : first.n);
       first.mesh.refresh();
     },
+    shade: () => void (shadow = shadowRanges(parts, clear)),
     bytes: c.vertexCount * 32 + count * 2,
     triangles: count / 3,
     dispose() {

@@ -69,6 +69,9 @@ def from_models(m, notes):
         doors = d.get("doors")
         rows = [dict(v, name=k) for k, v in sorted(doors.items())] if isinstance(doors, dict) else doors if isinstance(doors, list) else []
         rows = [r for r in rows if isinstance(r, dict)]
+        # Tower Hall lists every opening of its walls: windows, doors and voids
+        rows += [{"name": o["id"], "x": o["world"][0], "z": o["world"][2], "y": o["world"][1], "bearingDeg": o["bearing_out"], "width": o["width"]}
+                 for o in d.get("openings") or [] if isinstance(o, dict) and o.get("type") == "door" and "world" in o]
         if not rows:
             notes["model file skipped"].append((f.parent.name, "no list of doors in it"))
             continue
@@ -90,9 +93,19 @@ def from_models(m, notes):
             if bid is None:
                 bid = min(m.buildings, key=lambda b: min(geo.ring_dist((x, z), ring)[0] for _, ring in rings(b)))["id"]
             got.append({"building": bid, "p": (x, z), "bearing": bearing, "width": float(r.get("clearWidth") or r.get("width") or 1.8), "source": "model",
-                        "id": r["id"] if ":" in str(r.get("id", "")) else None, "name": r.get("name"), "raised": abs(floor) > RAISED, "floor": floor})
+                        "id": r["id"] if ":" in str(r.get("id", "")) else None, "name": r.get("name"), "rise": abs(floor) if abs(floor) > RAISED else 0.0})
         complete |= {g["building"] for g in got}
         out += got
+    # interiors already carry door ids; where a model door has none of its own, it takes the one of the same doorway inside
+    f = ROOT / "public" / "data" / "interiors" / "index.json"
+    inside = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    for b in inside.get("buildings") or []:
+        mine = [g for g in out if g["building"] == b.get("id") and not g["id"]]
+        for x in b.get("doors") or []:
+            best = min(mine, key=lambda g: geo.dist(g["p"], (x["x"], x["z"])), default=None)
+            if best is not None and geo.dist(best["p"], (x["x"], x["z"])) < 1.0 and x["id"].startswith(b["id"] + ":"):
+                best["id"] = x["id"]
+                mine.remove(best)
     return out, complete
 
 
@@ -125,7 +138,7 @@ def from_map(m, walk, R):
                     if 0 <= q < len(nodes) and not any(geo.in_poly(geo.lerp(p, m.nodes[nodes[q]], 0.5), poly) for poly in b["polys"]):
                         toward = geo.unit(p, m.nodes[nodes[q]])
         q, bearing, _ = on_wall(b, p, toward, width)
-        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": n if n in walk.at_node and walk.at_node[n] else None})
+        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": n if n in walk.at_node and walk.at_node[n] and geo.dist(p, q) < 0.1 else None})
     for e in walk.entries:
         b = m.building(e["building"])
         if e["through"] < 1.5 and not b["campus"]:
@@ -137,7 +150,7 @@ def from_map(m, walk, R):
         other = ed["points"][1] if ed["a"] == e["node"] else ed["points"][-2]
         width = 1.8 if b["campus"] else 1.0
         q, bearing, _ = on_wall(b, e["p"], geo.unit(e["p"], other), 0.4)
-        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": e["node"]})
+        out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "node": e["node"] if geo.dist(e["p"], q) < 0.1 else None})
     # where cars drive in
     for k in sorted(R.ends_as, key=str):
         if R.ends_as[k] != "mouth" or not R.ends[k] or k not in R.xz:
@@ -155,6 +168,18 @@ def from_map(m, walk, R):
             width = max(3.0, min(6.0, R.chains[i].section.total()))
             q, bearing, _ = on_wall(b, p, d, width)
             out.append({"building": b["id"], "p": q, "bearing": bearing, "width": width, "source": "map", "cars": True})
+    # where they drive through: an opening in the wall at each end
+    for i in sorted({l["chain"] for l in R.lanes.values() if l["use"] == "car" and "chain" in l}):
+        c = R.chains[i]
+        for a, z, bid in R.obs.spans(c.pts):
+            b = m.building(bid)
+            if not b["campus"]:
+                continue
+            for s, turn in ((a, -1), (z, 1)):
+                h = geo.heading(c.pts, s, 3.0)
+                width = max(3.0, min(6.0, c.section.total()))
+                q, bearing, _ = on_wall(b, geo.at(c.pts, s), (h[0] * turn, h[1] * turn), width)
+                out.append({"building": bid, "p": q, "bearing": bearing, "width": width, "source": "map", "cars": True})
     return out
 
 
@@ -249,9 +274,10 @@ def merge(rows):
             reach = SAME if not (d.get("wide") or o.get("wide")) else max(SAME, max(d["width"], o["width"]) / 2 + 3.0)
             if d.get("cars"):
                 reach = 8.0
+            close = 1.2 if d["source"] == "photo" else 2.6
             if d["source"] == o["source"] and d["source"] in ("photo", "model"):
-                reach = 0.5         # one source never lists a door twice
-            if gap < reach and turn < 60 or gap < (1.2 if d["source"] == "photo" else 2.6):
+                reach = close = 0.5         # one source never lists a door twice
+            if gap < reach and turn < 60 or gap < close:
                 twin = o
                 break
         if twin is None:
@@ -260,7 +286,7 @@ def merge(rows):
         if d["source"] == "photo" and twin["source"] == "map":
             twin["width"] = d["width"]
             twin["wide"] = d.get("wide")
-        if twin.get("node") is None and d.get("node") is not None and d["source"] == "map" and twin["source"] == "map":
+        if gap < 0.1 and twin.get("node") is None and d.get("node") is not None and d["source"] == "map" and twin["source"] == "map":
             twin["node"] = d["node"]
     return out
 

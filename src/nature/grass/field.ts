@@ -1,7 +1,7 @@
 /**
  * Where the grass blades are. Plain numbers, no three.js: runs in Node, in a worker and in the browser.
  *
- * THE LAWN IS A FIXED PATTERN IN THE WORLD. Space is cut into square cells (about 3 cm at medium quality),
+ * THE LAWN IS A FIXED PATTERN IN THE WORLD. Space is cut into square cells (2.3 cm at medium quality),
  * each cell holds at most one blade, and everything about that blade (where in the cell it stands, which
  * way it leans, how tall, which green) comes from a hash of the cell's own number. So a blade never
  * changes: not when the player walks away and back, not on the next load, not on another machine.
@@ -12,7 +12,8 @@
  * does the growing, see system.ts). That gives the three things this file is built around:
  *   - a tile needs only the first part of its list while it is far away, so far tiles are cheap to make
  *     and to keep, and a tile is extended in place as the camera comes closer;
- *   - "the blades that can be alive right now" is a prefix of each tile's list, found by a binary search;
+ *   - "the blades that can be alive right now" is a prefix of each tile's list, found by a binary search,
+ *     and only blades at the edge of the view or near the end of their reach are looked at one by one;
  *   - thinning is even and never pops, because rank is spread evenly over the tile.
  *
  * A blade stands on a lawn triangle of the drawn ground (LawnSource is the ground's height query) and takes
@@ -41,7 +42,10 @@ export interface GrassPreset {
   falloff: number;
   /** Most blades drawn at once. One blade is one triangle, so this is the triangle budget. */
   maxBlades: number;
-  /** Cells looked at per frame while walking. A jump (first frame, teleport) is filled at once. */
+  /**
+   * Most cells looked at per frame while moving; a jump (first frame, teleport) is filled at once. The need
+   * grows with speed: about 600 a frame walking and 9,000 at 20 m/s (medium), so this covers a car.
+   */
   cellsPerFrame: number;
 }
 
@@ -53,8 +57,8 @@ export interface GrassPreset {
  * pack() then thins every tile by the same factor, so the triangle count never goes over.
  */
 export const PRESETS: Record<'medium' | 'high', GrassPreset> = {
-  medium: { density: 900, near: 2, radius: 10, falloff: 2.5, maxBlades: 45_000, cellsPerFrame: 14_000 },
-  high: { density: 1700, near: 2.5, radius: 14, falloff: 2.5, maxBlades: 150_000, cellsPerFrame: 30_000 },
+  medium: { density: 1900, near: 2, radius: 9, falloff: 2.5, maxBlades: 45_000, cellsPerFrame: 10_000 },
+  high: { density: 3850, near: 2.5, radius: 12, falloff: 2.5, maxBlades: 150_000, cellsPerFrame: 24_000 },
 };
 
 /** The ground as this file needs it; ground/query.ts GroundQuery fits. */
@@ -98,9 +102,9 @@ export const PACK_MARGIN = (5 * Math.PI) / 180;
 /** Floats per blade. */
 export const STRIDE = 4;
 /** How much further than needed (in rank, 0..1) a tile is extended, so that it is not touched again at once. */
-const LOOKAHEAD = 0.12;
-/** Tiles are made this many meters before a blade in them could be alive. */
-const AHEAD = 1;
+const LOOKAHEAD = 0.06;
+/** Tiles are made this many meters before a blade in them could be alive: more than the camera moves between two plans. */
+const AHEAD = 0.6;
 
 export function makeLayout(density: number, seed = 7001, tileTarget = TILE_TARGET): Layout {
   const d = Math.min(8000, Math.max(16, density));
@@ -117,6 +121,12 @@ export function makeLayout(density: number, seed = 7001, tileTarget = TILE_TARGE
   }
   return { cell, n, tile: n * cell, order, seed };
 }
+
+/**
+ * The shader does not stop the curve below at 1: inside `near` it lets (radius - d) / (radius - near) run on
+ * up to this value, so that the last ranks, which begin to grow at `near`, finish growing a little inside it.
+ */
+export const KEEP_BASE_MAX = 1.5;
 
 /** Share of the blades that are alive at a distance: 1 near the camera, 0 at the radius. */
 export function keepAt(preset: GrassPreset, distance: number): number {
@@ -149,17 +159,19 @@ const TRI = 12;
 /**
  * Try cells `from` .. `to` of a tile's order and append a blade for each one that stands on a lawn triangle.
  * `tris` holds `ntris` lawn triangles (TRI floats each). `out` must have room for `to - from` more blades after
- * `count`. Returns the new count.
+ * `count`. `sym` (0..7) and `shift` (0 .. cells - 1) are the tile's own variation of the order. Returns the new count.
  */
-export function scatter(layout: Layout, tx: number, tz: number, sym: number, from: number, to: number, tris: Float32Array, ntris: number, edge: EdgeNoise | null, out: Float32Array, count: number): number {
+export function scatter(layout: Layout, tx: number, tz: number, sym: number, shift: number, from: number, to: number, tris: Float32Array, ntris: number, edge: EdgeNoise | null, out: Float32Array, count: number): number {
   const { n, cell, order, seed } = layout;
   const cells = n * n;
   let o = count * STRIDE;
   for (let k = from; k < to; k++) {
-    const idx = order[k]!;
+    // Each tile slides the order along its cells and takes one of eight mirror images of it, so the cells
+    // that wake first are different ones in every tile and far grass shows no lattice of tiles.
+    let idx = order[k]! + shift;
+    if (idx >= cells) idx -= cells;
     let i = idx % n;
     let j = (idx - i) / n;
-    // one of eight mirror images per tile, so the shuffle does not repeat from tile to tile
     if (sym & 1) i = n - 1 - i;
     if (sym & 2) j = n - 1 - j;
     if (sym & 4) {
@@ -255,8 +267,9 @@ interface Tile {
   key: number;
   tx: number;
   tz: number;
-  /** Mirror image of the cell order, 0..7. */
+  /** Mirror image of the cell order, 0..7, and how far the order is slid along the tile's cells. */
   sym: number;
+  shift: number;
   /** No lawn triangle comes near it: nothing to make, ever. */
   empty: boolean;
   /** Blades in rank order, STRIDE floats each. */
@@ -267,9 +280,6 @@ interface Tile {
   want: number;
   yMin: number;
   yMax: number;
-  // scratch for pack()
-  keep: number;
-  take: number;
 }
 
 const EMPTY = new Float32Array(0);
@@ -278,15 +288,17 @@ export class GrassField {
   readonly layout: Layout;
   /** Factor on keepAt() in the last pack(): below 1 only when the blade budget had to cut. The shader needs it. */
   keepScale = 1;
-  /** Blades and tiles in the last pack(). */
+  /** Blades and tiles in the last pack(), and how many blades it looked at one by one. */
   packed = 0;
   packedTiles = 0;
+  tested = 0;
   /** Blades only inside this circle (a lab that draws part of the ground). Set it before the first manage(). */
   clip: { x: number; z: number; radius: number } | null = null;
   /** True while manage() has asked for cells that work() has not looked at yet. */
   backlog = false;
   private readonly tiles = new Map<number, Tile>();
-  private readonly candidates: Tile[] = [];
+  /** Squared distance within which a blade of each rank can be alive (see setReach); [256] is 0. */
+  private readonly reach2 = new Float64Array(257);
   private tris = new Float32Array(TRI * 64);
   private ntris = 0;
   private box = [0, 0, 0, 0];
@@ -416,7 +428,8 @@ export class GrassField {
         let t = this.tiles.get(key);
         if (!t) {
           const yc = this.source.heightAt(x0 + tile / 2, z0 + tile / 2);
-          t = { key, tx, tz, sym: hash2i(tx, tz, this.layout.seed ^ 0x2f6b) & 7, empty: false, data: EMPTY, count: 0, done: 0, want: 0, yMin: yc - 0.1, yMax: yc + 0.1, keep: 0, take: 0 };
+          const th = hash2i(tx, tz, this.layout.seed ^ 0x2f6b);
+          t = { key, tx, tz, sym: th & 7, shift: (th >>> 3) % cells, empty: false, data: EMPTY, count: 0, done: 0, want: 0, yMin: yc - 0.1, yMax: yc + 0.1 };
           const outside = clip !== null && Math.hypot(x0 + tile / 2 - clip.x, z0 + tile / 2 - clip.z) > clip.radius;
           t.empty = outside || this.gather(t) === 0;
           this.tiles.set(key, t);
@@ -464,7 +477,7 @@ export class GrassField {
       }
       const before = best.count;
       const ntris = this.gather(best); // first: it may replace this.tris by a larger array
-      best.count = scatter(this.layout, best.tx, best.tz, best.sym, best.done, to, this.tris, ntris, this.edge, best.data, before);
+      best.count = scatter(this.layout, best.tx, best.tz, best.sym, best.shift, best.done, to, this.tris, ntris, this.edge, best.data, before);
       for (let i = before; i < best.count; i++) {
         const y = best.data[i * STRIDE + 1]!;
         if (y < best.yMin) best.yMin = y;
@@ -477,75 +490,204 @@ export class GrassField {
   }
 
   /**
-   * Copy the blades that can be alive for this view into `out`, tile by tile. `slack` is how far (meters) the
-   * camera may move before the next pack(); the planes should be opened to cover how far it may turn.
-   * Never more than preset.maxBlades: if the view holds more, every tile is thinned by the same factor
-   * (keepScale), which the shader applies too, so nothing is cut off at an edge.
+   * For each rank, how far from the camera a blade of that rank can be alive, squared, with the slack added:
+   * the shader gives a blade height when ((radius - d) / (radius - near)) ^ falloff * keepScale > (rank + 0.5) / 256.
+   */
+  private setReach(scale: number, slack: number): void {
+    const { radius, near, falloff } = this.preset;
+    for (let r = 0; r < 256; r++) {
+      const base = Math.pow((r + 0.5) / (256 * scale), 1 / falloff);
+      const reach = base >= KEEP_BASE_MAX ? 0 : radius - (radius - near) * base + slack;
+      this.reach2[r] = reach > 0 ? reach * reach : 0;
+    }
+    this.reach2[256] = 0;
+  }
+
+  /** The first rank that is not alive at this squared distance (0 .. 256): reach2 only falls as rank rises. */
+  private rankLimit(d2: number): number {
+    const reach2 = this.reach2;
+    let lo = 0;
+    let hi = 256;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (reach2[mid]! > d2) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  /**
+   * Copy the blades that can show for this view into `out`. `slack` is how far (meters) the camera may move
+   * before the next pack(); the planes should be opened by how far it may turn. A tile wholly in view gives
+   * its first blades in one piece; blades of a tile at the edge of the view, and blades near the end of their
+   * reach, are tested one by one, so few triangles are spent on blades that cannot be seen.
+   * Never more than preset.maxBlades: if the view holds more, every blade's reach is shortened by one factor
+   * (keepScale, which the shader applies too), so the lawn thins evenly and nothing is cut off at an edge.
    */
   pack(view: GrassView, out: Float32Array, slack: number): number {
-    const { tile } = this.layout;
     const cap = Math.min(this.preset.maxBlades, Math.floor(out.length / STRIDE));
-    const cand = this.candidates;
-    cand.length = 0;
-    const p = view.planes;
-    for (const t of this.tiles.values()) {
-      if (t.count === 0) continue;
-      const keep = keepAt(this.preset, Math.max(0, this.distance(t, view.x, view.y, view.z) - slack));
-      if (keep <= 0) continue;
-      if (p) {
-        // The box around the tile's blades (a blade reaches about 10 cm), grown by the slack, against each
-        // plane: outside when even its corner furthest along the plane's normal is behind the plane.
-        const e = 0.1 + slack;
-        const x0 = t.tx * tile - e - view.x;
-        const x1 = x0 + tile + 2 * e;
-        const y0 = t.yMin - e - view.y;
-        const y1 = t.yMax + e - view.y;
-        const z0 = t.tz * tile - e - view.z;
-        const z1 = z0 + tile + 2 * e;
-        let out = false;
-        for (let k = 0; k < 12; k += 3) {
-          const nx = p[k]!;
-          const ny = p[k + 1]!;
-          const nz = p[k + 2]!;
-          if (nx * (nx > 0 ? x1 : x0) + ny * (ny > 0 ? y1 : y0) + nz * (nz > 0 ? z1 : z0) < 0) {
-            out = true;
-            break;
-          }
-        }
-        if (out) continue;
-      }
-      t.keep = keep;
-      cand.push(t);
-    }
-    let scale = 1;
+    let scale = this.keepScale;
+    // thinned last time and now well inside the budget: let it fill out again, a little per pack
+    if (scale < 1 && this.packed < cap * 0.9) scale = Math.min(1, scale * 1.06);
     let total = 0;
-    for (let pass = 0; pass < 8; pass++) {
-      total = 0;
-      for (let i = 0; i < cand.length; i++) {
-        const t = cand[i]!;
-        t.take = countBelow(t.data, t.count, Math.min(256, Math.ceil(t.keep * scale * 256)));
-        total += t.take;
-      }
+    for (let attempt = 0; attempt < 6; attempt++) {
+      total = this.fill(view, out, slack, scale, cap);
       if (total <= cap) break;
-      scale *= (cap / total) * 0.98;
-    }
-    let o = 0;
-    let tiles = 0;
-    total = 0;
-    for (let i = 0; i < cand.length; i++) {
-      const t = cand[i]!;
-      const take = Math.min(t.take, cap - total);
-      if (take <= 0) continue;
-      const src = t.data;
-      const len = take * STRIDE;
-      for (let k = 0; k < len; k++) out[o + k] = src[k]!;
-      o += len;
-      total += take;
-      tiles++;
+      scale *= (cap / total) * 0.97;
     }
     this.keepScale = scale;
-    this.packed = total;
+    this.packed = Math.min(total, cap);
+    return this.packed;
+  }
+
+  /** One pass of pack() at a given thinning. Writes at most `cap` blades and returns how many the view holds. */
+  private fill(view: GrassView, out: Float32Array, slack: number, scale: number, cap: number): number {
+    const { tile } = this.layout;
+    const { radius } = this.preset;
+    this.setReach(scale, slack);
+    const reach2 = this.reach2;
+    const cx = view.x;
+    const cy = view.y;
+    const cz = view.z;
+    const p = view.planes;
+    // a blade reaches about 10 cm from its root, and the camera may drift by the slack
+    const pad = 0.1 + slack;
+    const far = radius + slack;
+    let total = 0;
+    let tiles = 0;
+    let tested = 0;
+    let o = 0;
+    for (const t of this.tiles.values()) {
+      if (t.count === 0) continue;
+      // the box around the tile's blade roots, from the camera
+      const x0 = t.tx * tile - cx;
+      const x1 = x0 + tile;
+      const y0 = t.yMin - cy;
+      const y1 = t.yMax - cy;
+      const z0 = t.tz * tile - cz;
+      const z1 = z0 + tile;
+      const nx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0;
+      const ny = y0 > 0 ? y0 : y1 < 0 ? y1 : 0;
+      const nz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0;
+      const near2 = nx * nx + ny * ny + nz * nz;
+      if (near2 >= far * far) continue;
+      const limit = this.rankLimit(near2);
+      if (limit === 0) continue;
+      // Which of the view's planes cut through the tile: at most two for nearly every tile (an edge or a corner
+      // of the view), so the blade loop below tests two; the others are known to hold for the whole tile.
+      let cuts = 0;
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
+      let bx = 0;
+      let by = 0;
+      let bz = 0;
+      if (p) {
+        let outside = false;
+        for (let k = 0; k < 12; k += 3) {
+          const qx = p[k]!;
+          const qy = p[k + 1]!;
+          const qz = p[k + 2]!;
+          // the box's corner furthest along the plane's normal, and the one furthest against it
+          if (qx * (qx > 0 ? x1 : x0) + qy * (qy > 0 ? y1 : y0) + qz * (qz > 0 ? z1 : z0) < -pad) {
+            outside = true;
+            break;
+          }
+          if (qx * (qx > 0 ? x0 : x1) + qy * (qy > 0 ? y0 : y1) + qz * (qz > 0 ? z0 : z1) < -pad) {
+            if (cuts === 0) {
+              ax = qx;
+              ay = qy;
+              az = qz;
+            } else if (cuts === 1) {
+              bx = qx;
+              by = qy;
+              bz = qz;
+            }
+            cuts++;
+          }
+        }
+        if (outside) continue;
+      }
+      const src = t.data;
+      const take = countBelow(src, t.count, limit);
+      if (take === 0) continue;
+      // ranks alive even at the tile's far corner need no distance test
+      const fx = -x0 > x1 ? x0 : x1;
+      const fy = -y0 > y1 ? y0 : y1;
+      const fz = -z0 > z1 ? z0 : z1;
+      const sureRank = this.rankLimit(fx * fx + fy * fy + fz * fz);
+      const sure = sureRank >= limit ? take : countBelow(src, take, sureRank);
+      const before = total;
+      let i = 0;
+      if (cuts === 0) {
+        // wholly in view: the sure ones in one piece
+        const room = cap - total;
+        const whole = sure < room ? sure : room > 0 ? room : 0;
+        const len = whole * STRIDE;
+        for (let k = 0; k < len; k++) out[o + k] = src[k]!;
+        o += len;
+        total += sure;
+        for (i = sure; i < take; i++) {
+          const b = i * STRIDE;
+          const px = src[b]! - cx;
+          const py = src[b + 1]! - cy;
+          const pz = src[b + 2]! - cz;
+          const q = src[b + 3]!;
+          if (px * px + py * py + pz * pz >= reach2[q & 255]!) continue;
+          if (total < cap) {
+            out[o] = src[b]!;
+            out[o + 1] = src[b + 1]!;
+            out[o + 2] = src[b + 2]!;
+            out[o + 3] = q;
+            o += STRIDE;
+          }
+          total++;
+        }
+        tested += take - sure;
+      } else if (cuts <= 2) {
+        for (; i < take; i++) {
+          const b = i * STRIDE;
+          const px = src[b]! - cx;
+          const py = src[b + 1]! - cy;
+          const pz = src[b + 2]! - cz;
+          if (ax * px + ay * py + az * pz < -pad || bx * px + by * py + bz * pz < -pad) continue;
+          const q = src[b + 3]!;
+          if (i >= sure && px * px + py * py + pz * pz >= reach2[q & 255]!) continue;
+          if (total < cap) {
+            out[o] = src[b]!;
+            out[o + 1] = src[b + 1]!;
+            out[o + 2] = src[b + 2]!;
+            out[o + 3] = q;
+            o += STRIDE;
+          }
+          total++;
+        }
+        tested += take;
+      } else if (p) {
+        // the view's whole footprint lies inside this tile (looking straight down at one's feet): all four planes
+        for (; i < take; i++) {
+          const b = i * STRIDE;
+          const px = src[b]! - cx;
+          const py = src[b + 1]! - cy;
+          const pz = src[b + 2]! - cz;
+          if (p[0]! * px + p[1]! * py + p[2]! * pz < -pad || p[3]! * px + p[4]! * py + p[5]! * pz < -pad || p[6]! * px + p[7]! * py + p[8]! * pz < -pad || p[9]! * px + p[10]! * py + p[11]! * pz < -pad) continue;
+          const q = src[b + 3]!;
+          if (i >= sure && px * px + py * py + pz * pz >= reach2[q & 255]!) continue;
+          if (total < cap) {
+            out[o] = src[b]!;
+            out[o + 1] = src[b + 1]!;
+            out[o + 2] = src[b + 2]!;
+            out[o + 3] = q;
+            o += STRIDE;
+          }
+          total++;
+        }
+        tested += take;
+      }
+      if (total > before) tiles++;
+    }
     this.packedTiles = tiles;
+    this.tested = tested;
     return total;
   }
 }

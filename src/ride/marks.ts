@@ -4,7 +4,7 @@
  * The lamp is drawn, not a light source: a new three.js light would rebuild every shader in the game, and the light
  * track owns those. It does not reach walls.
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, Sphere, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, Group, LinearFilter, Mesh, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import type { BikePose } from './pose';
 import { RIDE, type SurfaceId } from './tuning';
 
@@ -30,7 +30,9 @@ const COLOR: Record<SurfaceId, readonly [number, number, number]> = {
 };
 
 /** Lamp: height, tint, and light on the ground in the units of src/light (a path lamp gives 2.5 right under it). */
-const LAMP = { up: 0.92, ahead: 0.95, tint: [1, 0.95, 0.86] as const, hot: 820, flood: 46 };
+const LAMP = { up: 0.92, ahead: 0.95, tint: [1, 0.95, 0.86] as const, hot: 560, flood: 15 };
+/** The lit fan: from and to this far ahead of the lamp in meters, and this many degrees to each side. */
+const FAN = { near: 0.6, far: 20, side: 38 };
 const DEG = Math.PI / 180;
 const bell = (x: number, width: number) => Math.exp(-0.5 * (x / width) ** 2);
 
@@ -40,6 +42,33 @@ export function beam(d: number, a: number): number {
   const side = Math.abs(a) / DEG;
   const candela = LAMP.hot * bell(side, 10) * bell(down - 5.2, 2.6) + LAMP.flood * bell(side, 24) * bell(Math.max(0, down - 9), 13);
   return (candela * LAMP.up) / Math.hypot(LAMP.up, d) ** 3;
+}
+
+/** Distance to a texture row and back: more rows close by, where the light changes fastest. */
+const toRow = (d: number) => Math.sqrt((d - FAN.near) / (FAN.far - FAN.near));
+const fromRow = (v: number) => FAN.near + v * v * (FAN.far - FAN.near);
+const rise = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The beam as a picture, angle across and distance up, faded out at every edge of the fan. `peak` is its white. */
+function beamTexture(): { texture: DataTexture; peak: number } {
+  const n = 64;
+  const light: number[] = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const a = ((i / (n - 1)) * 2 - 1) * FAN.side;
+      const d = fromRow(j / (n - 1));
+      light.push(beam(d, a * DEG) * (1 - rise(FAN.side * 0.6, FAN.side, Math.abs(a))) * rise(FAN.near, 2, d) * (1 - rise(FAN.far * 0.7, FAN.far, d)));
+    }
+  }
+  const peak = Math.max(...light);
+  const data = new Uint8Array(light.flatMap((v) => Array<number>(4).fill(Math.round((255 * v) / peak))));
+  const texture = new DataTexture(data, n, n);
+  texture.magFilter = texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return { texture, peak };
 }
 
 /** A sheet of rows x columns points that is laid over the ground anew every frame. */
@@ -95,8 +124,7 @@ export class GroundMarks {
   readonly group = new Group();
   private readonly shade: Sheet;
   private readonly pool: Sheet;
-  private readonly light: Float32Array;
-  private readonly tint = new Color();
+  private readonly peak: number;
 
   constructor() {
     this.group.name = 'ride:marks';
@@ -114,13 +142,15 @@ export class GroundMarks {
       this.shade.color.setXYZW(i, 0, 0, 0, Math.min(0.55, tires + frame));
     });
 
-    // Lamp: a fan, finer near the lamp where the light changes fastest.
-    const reach = [0.7, 1.3, 2, 2.9, 4, 5.4, 7, 9, 11.5, 15, 20];
-    const angles = [-38, -26, -17, -10, -4.5, 0, 4.5, 10, 17, 26, 38].map((a) => a * DEG);
-    const fan = reach.flatMap((d) => angles.map((a): readonly [number, number] => [LAMP.ahead + d * Math.cos(a), d * Math.sin(a)]));
-    this.pool = new Sheet(fan, angles.length, new MeshBasicMaterial({ ...flat, blending: AdditiveBlending, fog: false }), 'ride:lamp-light');
-    const edge = (d: number, a: number) => (d === reach[reach.length - 1] || Math.abs(a) === angles[angles.length - 1] ? 0 : 1);
-    this.light = new Float32Array(reach.flatMap((d) => angles.map((a) => (beam(d, a) * edge(d, a)) / Math.PI)));
+    // Lamp: a fan with the beam's picture on it. Its points only have to follow the ground and its color.
+    const reach = [FAN.near, 1.3, 2.1, 3.2, 4.6, 6.4, 8.8, 12, 16, FAN.far];
+    const angles = [-1, -0.55, -0.22, 0, 0.22, 0.55, 1].map((k) => k * FAN.side);
+    const fan = reach.flatMap((d) => angles.map((a): readonly [number, number] => [LAMP.ahead + d * Math.cos(a * DEG), d * Math.sin(a * DEG)]));
+    const { texture, peak } = beamTexture();
+    this.peak = peak / Math.PI;
+    this.pool = new Sheet(fan, angles.length, new MeshBasicMaterial({ ...flat, map: texture, blending: AdditiveBlending, fog: false }), 'ride:lamp-light');
+    const uv = reach.flatMap((d) => angles.flatMap((a) => [(a / FAN.side + 1) / 2, toRow(d)]));
+    this.pool.mesh.geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     this.group.add(this.shade.mesh, this.pool.mesh);
   }
 
@@ -136,11 +166,10 @@ export class GroundMarks {
     this.pool.mesh.visible = lamp > 0.01;
     if (!this.pool.mesh.visible) return;
     const [r, g, b] = LAMP.tint;
-    this.tint.setRGB(r * lamp, g * lamp, b * lamp);
+    const k = this.peak * lamp;
     this.pool.lay(x, p.rearY, z, p.heading + p.steer * 0.8, 0.02, look, (i, s) => {
       const c = COLOR[s.surface];
-      const k = this.light[i]!;
-      this.pool.color.setXYZW(i, c[0] * k * this.tint.r, c[1] * k * this.tint.g, c[2] * k * this.tint.b, 1);
+      this.pool.color.setXYZW(i, c[0] * r * k, c[1] * g * k, c[2] * b * k, 1);
     });
   }
 
@@ -152,6 +181,7 @@ export class GroundMarks {
     this.group.removeFromParent();
     for (const s of [this.shade, this.pool]) {
       s.mesh.geometry.dispose();
+      s.mesh.material.map?.dispose();
       s.mesh.material.dispose();
     }
   }

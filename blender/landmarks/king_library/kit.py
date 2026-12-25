@@ -14,7 +14,7 @@ from lib.geo import WF, dot, length, mul, newell
 
 # name: (colour, roughness, metalness, glow)
 PAINT = {
-    "metal": ("#776d66", 0.52, 0.20, 0), "bronze": ("#6f5b43", 0.50, 0.25, 0), "joint": ("#3a3430", 0.80, 0.0, 0),
+    "metal": ("#776d66", 0.52, 0.20, 0), "bronze": ("#6c5f52", 0.62, 0.05, 0), "joint": ("#3a3430", 0.80, 0.0, 0),
     "trim": ("#d9dede", 0.38, 0.35, 0), "white": ("#f0f0ec", 0.60, 0.0, 0), "alu": ("#b4babd", 0.36, 0.75, 0),
     "dark": ("#2c2f31", 0.50, 0.30, 0), "coping": ("#3d3a36", 0.55, 0.30, 0), "soffit": ("#a9a294", 0.90, 0.0, 0),
     "roof": ("#c9c7c0", 0.95, 0.0, 0), "panel": ("#c6c8c6", 0.60, 0.10, 0), "solar": ("#18202c", 0.18, 0.40, 0),

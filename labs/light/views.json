@@ -1,5 +1,5 @@
 {
- "title": "Light track: three places, four hours",
+ "title": "Light track: three places, four hours, on gray boxes",
  "defaults": {
   "size": "1920x1080"
  },
@@ -7,62 +7,62 @@
   {
    "file": "lawn_1300.png",
    "name": "Tower Hall lawn, 13:00",
-   "url": "/labs/light/?pos=-43.5,40&look=42,9&time=13"
+   "url": "/labs/light/?plain=1&pos=-43.5,40&look=42,9&time=13"
   },
   {
    "file": "lawn_golden.png",
    "name": "Tower Hall lawn, 1 h before sunset",
-   "url": "/labs/light/?pos=-43.5,40&look=42,9&time=18.07"
+   "url": "/labs/light/?plain=1&pos=-43.5,40&look=42,9&time=18.07"
   },
   {
    "file": "lawn_dusk.png",
    "name": "Tower Hall lawn, 20 min after sunset",
-   "url": "/labs/light/?pos=-43.5,40&look=42,9&time=19.402"
+   "url": "/labs/light/?plain=1&pos=-43.5,40&look=42,9&time=19.402"
   },
   {
    "file": "lawn_2200.png",
    "name": "Tower Hall lawn, 22:00",
-   "url": "/labs/light/?pos=-43.5,40&look=42,9&time=22"
+   "url": "/labs/light/?plain=1&pos=-43.5,40&look=42,9&time=22"
   },
   {
    "file": "corner_1300.png",
    "name": "4th and San Fernando, 13:00",
-   "url": "/labs/light/?pos=-264.5,-68.5&look=103,9&time=13"
+   "url": "/labs/light/?plain=1&pos=-264.5,-68.5&look=103,9&time=13"
   },
   {
    "file": "corner_golden.png",
    "name": "4th and San Fernando, 1 h before sunset",
-   "url": "/labs/light/?pos=-264.5,-68.5&look=103,9&time=18.07"
+   "url": "/labs/light/?plain=1&pos=-264.5,-68.5&look=103,9&time=18.07"
   },
   {
    "file": "corner_dusk.png",
    "name": "4th and San Fernando, 20 min after sunset",
-   "url": "/labs/light/?pos=-264.5,-68.5&look=103,9&time=19.402"
+   "url": "/labs/light/?plain=1&pos=-264.5,-68.5&look=103,9&time=19.402"
   },
   {
    "file": "corner_2200.png",
    "name": "4th and San Fernando, 22:00",
-   "url": "/labs/light/?pos=-264.5,-68.5&look=103,9&time=22"
+   "url": "/labs/light/?plain=1&pos=-264.5,-68.5&look=103,9&time=22"
   },
   {
    "file": "overhead_1300.png",
    "name": "Overhead, campus north-east, 13:00",
-   "url": "/labs/light/?pos=-330,270,430&look=42,-27&time=13"
+   "url": "/labs/light/?plain=1&pos=-330,270,430&look=42,-27&time=13"
   },
   {
    "file": "overhead_golden.png",
    "name": "Overhead, campus north-east, 1 h before sunset",
-   "url": "/labs/light/?pos=-330,270,430&look=42,-27&time=18.07"
+   "url": "/labs/light/?plain=1&pos=-330,270,430&look=42,-27&time=18.07"
   },
   {
    "file": "overhead_dusk.png",
    "name": "Overhead, campus north-east, 20 min after sunset",
-   "url": "/labs/light/?pos=-330,270,430&look=42,-27&time=19.402"
+   "url": "/labs/light/?plain=1&pos=-330,270,430&look=42,-27&time=19.402"
   },
   {
    "file": "overhead_2200.png",
    "name": "Overhead, campus north-east, 22:00",
-   "url": "/labs/light/?pos=-330,270,430&look=42,-27&time=22"
+   "url": "/labs/light/?plain=1&pos=-330,270,430&look=42,-27&time=22"
   }
  ]
 }

@@ -5,7 +5,7 @@ import struct
 
 import numpy as np
 
-from .surfaces import BUCKET, INDEX, TINT
+from .surfaces import BUCKET, INDEX, REPEAT, TINT
 
 POS = 1024.0        # position steps per metre in the GLB (16 bit: a zone may span 64 m)
 UVS = 512.0         # pattern coordinates: steps per metre
@@ -138,12 +138,13 @@ _tint = {}
 
 
 def tint_of(surf):
-    """(surface name) or (surface name, "#rrggbb") -> 4 bytes: square root of the linear colour, surface number."""
+    """Surface name, or (name, "#rrggbb"), or (name, "#rrggbb", True) for kit parts that take the colour given with each piece
+    (PropRow's tint). -> 4 bytes: square root of the linear colour, surface number (+ 128: takes the piece's colour)."""
     if surf in _tint:
         return _tint[surf]
-    name, col = (surf, None) if isinstance(surf, str) else surf
+    name, col, paint = (surf, None, False) if isinstance(surf, str) else (*surf, False)[:3]
     rgb = linear(col or TINT[name])
-    t = tuple(int(round(math.sqrt(c) * 255)) for c in rgb) + (INDEX[name],)
+    t = tuple(int(round(math.sqrt(c) * 255)) for c in rgb) + (INDEX[name] + (128 if paint else 0),)
     _tint[surf] = t
     return t
 
@@ -183,7 +184,7 @@ class Mesh:
         return self.b[BUCKET[surf if isinstance(surf, str) else surf[0]]]
 
     # ---- faces
-    def face(self, pts, surf, grain=None, uv=None, shift=None, back=False):
+    def face(self, pts, surf, grain=None, uv=None, shift=None):
         """A flat polygon, counter-clockwise seen from its visible side. `grain`: direction the pattern's length runs along
         (default: up on walls, +v on floors). `uv`: explicit corner coordinates (signs). `shift`: moves the pattern."""
         n = normal(pts)
@@ -213,9 +214,29 @@ class Mesh:
         if uv is None:
             du, dv = shift or (0, 0)
             uv = [(a + du, b + dv) for a, b in st]
+        else:                                               # given as a share of the picture
+            r = REPEAT[surf if isinstance(surf, str) else surf[0]]
+            uv = [(a * r, b * r) for a, b in uv]
         self._bucket(surf).add(pts, n, uv, st, tint_of(surf), tri)
-        if back:
-            self.face(list(reversed(pts)), surf, grain, None if back is True else back, shift)
+
+    def picture(self, name, a, b, lo, hi, tint=None, fit=True, surf=None):
+        """A sign or picture from signs.py on an upright rectangle over a -> b, seen from the right-hand side. fit: keep its
+        proportions and centre it in the rectangle."""
+        from . import signs
+        L = math.dist(a[:2], b[:2])
+        d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        s0, s1 = 0.0, L
+        if fit:
+            k = signs.aspect(name)
+            if L / (hi - lo) > k:
+                w = (hi - lo) * k
+                s0, s1 = (L - w) / 2, (L + w) / 2
+            else:
+                h = L / k
+                lo, hi = (lo + hi - h) / 2, (lo + hi + h) / 2
+        P = lambda s, z: (a[0] + d[0] * s, a[1] + d[1] * s, z)
+        s = surf or signs.surface(name)
+        self.face([P(s0, lo), P(s1, lo), P(s1, hi), P(s0, hi)], (s, tint) if tint else s, uv=signs.uv(name))
 
     def flat(self, ring, h, surf, up=True, holes=(), grain=None, shift=None):
         """A level polygon at height h, with holes."""

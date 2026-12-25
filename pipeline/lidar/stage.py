@@ -14,6 +14,7 @@ Steps
 
 Everything written to data/derived/ is deterministic for the same tiles and the same OSM files.
 """
+import io
 import sys
 import time
 
@@ -33,13 +34,52 @@ def log(msg=""):
     print(msg, flush=True)
 
 
+def write_if_changed(path, data):
+    """Write the bytes unless the file already holds exactly them. -> True when written.
+
+    Modelers keep the rasters open, often memory-mapped, while this stage runs, and Windows refuses
+    to rewrite a mapped file. A raster that did not change needs no rewrite, so it is left alone.
+    """
+    if path.exists() and path.stat().st_size == len(data) and path.read_bytes() == data:
+        return False
+    try:
+        path.write_bytes(data)
+    except OSError as e:
+        raise SystemExit("cannot write %s (%s). The raster changed, and another program has the old file open or "
+                         "memory-mapped (for example np.load(..., mmap_mode='r') in a model build). "
+                         "Wait for it to finish and run again." % (path, e))
+    return True
+
+
 def save_raster(name, array, grid, **extra):
     DERIVED.mkdir(parents=True, exist_ok=True)
-    np.save(str(DERIVED / (name + ".npy")), np.ascontiguousarray(array))
+    buf = io.BytesIO()
+    np.save(buf, np.ascontiguousarray(array))
+    write_if_changed(DERIVED / (name + ".npy"), buf.getvalue())
     side = grid.sidecar(**extra)
     side["file"] = name + ".npy"
     side["dtype"] = str(array.dtype) + (", little-endian" if array.dtype.itemsize > 1 else "")
     common.write_json(DERIVED / (name + ".json"), side)
+
+
+def save_ground_1m(ground32, grid, **extra):
+    """Every second node of the ground raster as raw float32: data/derived/ground_1m.f32.
+
+    This small file is what the plain build (pipeline/build.py, no numpy) turns into the game terrain.
+    It is committed, so `npm run data` gives the same terrain on a clone that has no .npy rasters.
+    The values are the float32 values of ground.npy, untouched.
+    """
+    step = int(round(build.TERRAIN_CELL / grid.cell))
+    if step < 1 or abs(step * grid.cell - build.TERRAIN_CELL) > 1e-9:
+        raise SystemExit("raster cell %r does not divide the terrain cell %r" % (grid.cell, build.TERRAIN_CELL))
+    a = np.ascontiguousarray(ground32[::step, ::step], dtype="<f4")
+    write_if_changed(DERIVED / "ground_1m.f32", a.tobytes())
+    side = grid.sidecar(**extra)
+    side.update({"file": "ground_1m.f32", "cell": grid.cell * step, "width": int(a.shape[1]), "depth": int(a.shape[0]),
+                 "dtype": "float32, little-endian, raw: no header, depth * width values",
+                 "content": "bare-earth ground: every second node of ground.npy (same values). The plain build "
+                            "reads this file; ground.npy itself is not in git"})
+    common.write_json(DERIVED / "ground_1m.json", side)
 
 
 def measure_alignment(points, grid, buildings, labels):
@@ -120,10 +160,13 @@ def main(argv=None):
     top_class = rasters.top_class(R)
     vertical = "NAVD88 (Geoid18), meters"
     common_side = {"lidar": DATASET, "shiftApplied": {"dx": shift[0], "dz": shift[1]}}
-    save_raster("ground", ground.astype(np.float32), grid, units="meters, absolute elevation: " + vertical,
+    ground32 = ground.astype(np.float32)
+    save_raster("ground", ground32, grid, units="meters, absolute elevation: " + vertical,
                 localY="value - y0, with y0 = shared/frame.json y0.navd88Meters",
                 content="bare-earth ground: mean of the ground-class returns per cell, spikes removed, holes and "
                         "building footprints bridged smoothly, Gaussian sigma 0.5 m", **common_side)
+    save_ground_1m(ground32, grid, units="meters, absolute elevation: " + vertical,
+                   localY="value - y0, with y0 = shared/frame.json y0.navd88Meters", **common_side)
     save_raster("dsm_height", dsm, grid, units="meters above the ground raster",
                 content="highest lidar return of any class (noise classes excluded) minus ground.npy; trees and "
                         "roofs included; cells without a return take the median of their neighbours, else 0",
@@ -132,7 +175,7 @@ def main(argv=None):
                 content="what the highest return in the cell is: 0 no return, 1 unclassified (cars, poles, walls, "
                         "street furniture, some canopies), 2 ground, 5 vegetation (ASPRS 3 to 5), 6 building",
                 **common_side)
-    log("  wrote data/derived/ground.npy, dsm_height.npy, dsm_class.npy (+ .json sidecars)")
+    log("  wrote data/derived/ground.npy, dsm_height.npy, dsm_class.npy (not in git) and ground_1m.f32 (+ .json sidecars)")
 
     log("4. y0")
     y0 = tower_hall_ground(grid, ground, gvalid, buildings)

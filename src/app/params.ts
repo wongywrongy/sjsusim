@@ -12,6 +12,8 @@
  *   ?ui=0               hide the start overlay and the debug readout (credits stay). This is also what automation
  *                       gets by default (navigator.webdriver, i.e. tools/shot.mjs); ?ui=1 forces the overlay on there.
  *   ?debug=1            show position, heading and render counts; F toggles flight, P prints a view URL
+ *   ?without=light,trees   leave parts of the game out: light, nature, stream, trees, backdrop (the slot names in
+ *                       systems.ts). A part with a stand-in runs that instead; the others are simply not there.
  */
 import type { QualityLevel } from '../../shared/types';
 
@@ -27,6 +29,8 @@ export interface ViewParams {
   /** `auto` = on for people, off under automation. */
   ui: 'auto' | 'on' | 'off';
   debug: boolean;
+  /** Names from `?without=`, lower case. Which names exist is up to the system list, not to this file. */
+  without: string[];
   /** Human-readable complaints about values that were ignored. */
   problems: string[];
 }
@@ -46,7 +50,8 @@ const flag = (q: URLSearchParams, name: string, fallback: boolean): boolean => {
 
 export function parseParams(search: string): ViewParams {
   const q = new URLSearchParams(search);
-  const out: ViewParams = { pos: null, look: null, time: null, quality: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), problems: [] };
+  const out: ViewParams = { pos: null, look: null, time: null, quality: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), without: [], problems: [] };
+  out.without = [...new Set((q.getAll('without').join(',')).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
 
   const pos = q.get('pos');
   if (pos !== null) {

@@ -5,7 +5,7 @@
  *   /labs/ride/?play=1&route=seventh                the scripted run along the 7th Street paseo, live. Any script of
  *                                                   take.ts works; add cam=chase to watch from behind
  *   /labs/ride/?route=carlos&from=80&strip=12       the same run as a sheet of still frames, exactly 1/60 s per step
- *   &with=nature,light                              which other tracks run (this is the default; also: stream, backdrop)
+ *   &with=nature,light                              which other tracks run (this is the default; also: grass, stream, backdrop)
  *
  * For tools/qa/shots.mjs every still is one query, and moving to the next one needs no page load. What a take measured
  * (jitter of the picture, wheels against the ground, budget with and without the bike) is in `window.__stats.ride`.
@@ -110,7 +110,7 @@ const onlooker: GameSystem = {
 const replace: Record<string, SystemEntry | null> = {};
 const add: SystemEntry[] = [];
 if (wanted.has('light')) replace['light-placeholder'] = async () => (await import('../../src/light')).createLight();
-if (wanted.has('nature')) replace['terrain-placeholder'] = async () => (await import('../../src/nature')).createNatureSystem({ ground: { ownGroundAt: true } });
+if (wanted.has('nature')) replace['terrain-placeholder'] = async () => (await import('../../src/nature')).createNatureSystem({ ground: { ownGroundAt: true }, grass: wanted.has('grass') ? undefined : false });
 if (wanted.has('backdrop')) add.push(async () => (await import('../../src/backdrop')).createBackdropSystem());
 if (wanted.has('stream')) {
   replace['buildings-placeholder'] = async () => (await import('../../src/stream')).createStreamSystem();
@@ -122,6 +122,16 @@ const paths = ctx.assets.has('data/paths.json') ? await ctx.assets.json<PathFeat
 if (query.sway !== undefined) ride.setSway(Number(query.sway));
 
 // ---------- running a take ----------
+
+/** What is being loaded, by the code that asked for it, for a view that does not settle. */
+const loads = new Map<Promise<unknown>, string>();
+const track = ctx.track.bind(ctx);
+ctx.track = (load) => {
+  loads.set(load, new Error().stack?.split('\n').slice(2, 5).map((l) => l.trim().replace(/\(?http:\/\/[^/]+/, '')).join(' < ') ?? '');
+  const done = () => void loads.delete(load);
+  load.then(done, done);
+  return track(load);
+};
 
 const poll = controller.input.poll.bind(controller.input);
 let taking = false;
@@ -195,6 +205,16 @@ function record(): FrameRecord {
   };
 }
 
+/** Empty frames until nothing is loading any more: the app only counts itself as settled while its frames run. */
+async function settle(limit: number): Promise<number> {
+  const t0 = performance.now();
+  while (appBusy() && performance.now() - t0 < limit) {
+    await new Promise((r) => setTimeout(r, 20));
+    advance(0);
+  }
+  return Math.round(performance.now() - t0);
+}
+
 const render = ctx.renderer.render.bind(ctx.renderer);
 const skip = () => {};
 
@@ -227,9 +247,7 @@ async function still(q: Shot): Promise<void> {
     }
     ctx.renderer.render = render;
     // Whatever the ride brought into view may still be loading.
-    if (appBusy()) {
-      for (let i = 0; i < 100 && appBusy(); i++) await new Promise((r) => setTimeout(r, 50));
-    }
+    const waited = await settle(8000);
     frames.push(record());
     const n = take.strip;
     if (n > 1) {
@@ -263,7 +281,7 @@ async function still(q: Shot): Promise<void> {
       sheet.style.display = 'block';
     }
     ctx.renderer.render = render;
-    Object.assign(window.__stats, { ride: measure(frames) });
+    Object.assign(window.__stats, { ride: { ...measure(frames), waited, waitedAfter: await settle(8000), stillBusy: appBusy(), loads: [...loads.values()] } });
   } finally {
     taking = false;
   }

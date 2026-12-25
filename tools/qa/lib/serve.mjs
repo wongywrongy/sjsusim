@@ -38,5 +38,6 @@ export async function serve(dir) {
 
 /** The running game a part should look at: its own server for --site DIR, or whatever answers at --url. */
 export async function openSite(o) {
+  if (o.site) process.env.SJSU_NO_SERVER = '1'; // the GPU lock then doesn't start the shared dev server for us
   return o.site ? serve(o.site) : { url: o.url, requests: new Map(), close: async () => {} };
 }

@@ -59,6 +59,7 @@ function translate(query: Record<string, string>): string {
   }
   const out = new URLSearchParams(rest);
   if (garden) {
+    out.set('fly', '1');
     if (street !== undefined) {
       const x = ROWS.x + Number(street) * ROWS.step;
       if (shot === 'side') {
@@ -88,7 +89,7 @@ function translate(query: Record<string, string>): string {
   return out.toString();
 }
 
-const game = await startApp({ replace, add, view: garden ? `pos=${PLOT.x},1.7,${PLOT.z + 20}&look=0,12&time=13` : 'pos=-43.5,40&look=42,9&time=13' });
+const game = await startApp({ replace, add, view: garden ? `pos=${PLOT.x},1.7,${PLOT.z + 20}&look=0,12&time=13&fly=1` : 'pos=-43.5,40&look=42,9&time=13' });
 const report = () => Object.assign(window.__stats, { trees: trees.stats() });
 if (garden || q.has('level') || q.has('wind')) await game.goto(translate(Object.fromEntries(q)));
 Object.assign(window, {

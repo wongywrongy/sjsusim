@@ -20,7 +20,7 @@
  *   merge=0                        one group per building instead of one merged batch
  *   hints=0                        do not use street hints for the front side
  *   spec=0                         ignore entry.facade (the per-building specs), show the style presets only
- *   hud=0, fig=0, wire=1, gap=14, row=420
+ *   hud=0, fig=0, wire=1, gap=14, row=420, ground=-3 (lower the ground plane: what is under the base)
  *
  * For tools/qa/shots.mjs the page defines window.__shot(query): it rebuilds the scene for a new query
  * without a reload, and window.__stats / window.__ready follow the usual protocol.
@@ -305,7 +305,8 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   const groundMat = new MeshStandardMaterial({ color: new Color(0.3, 0.3, 0.29), roughness: 0.95 });
   const ground = new Mesh(new PlaneGeometry(4000, 4000), groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set((minX + maxX) / 2, -0.01, (minZ + maxZ) / 2);
+  // ground=-3 lowers the plane, to see what the walls do where the real ground falls away from the base
+  ground.position.set((minX + maxX) / 2, Math.min(-0.01, p.num('ground', -0.01)), (minZ + maxZ) / 2);
   ground.receiveShadow = true;
   scene.add(ground);
   owned.push(ground.geometry, groundMat);
@@ -479,6 +480,8 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
     geometryMB: Math.round((bytes / 1048576) * 100) / 100,
     textureMB: Math.round((mats.textureBytes / 1048576) * 100) / 100,
     textureDownloadMB: Math.round((mats.downloadBytes / 1048576) * 100) / 100,
+    // what the last frame cost, all views of the page together (tools/qa/shots.mjs prints `calls`)
+    calls: renderer.info.render.calls,
     frame: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
     // the three counts tools/qa/shots.mjs watches to know the page has settled
     geometries: renderer.info.memory.geometries,

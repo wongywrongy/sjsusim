@@ -29,6 +29,10 @@ export class Bot {
   private next = 0;
   private stand: XZ | null = null;
   private seen = false;
+  /** Seconds of pushing without moving, then seconds left of stepping aside, and to which side. */
+  private caught = 0;
+  private aside = 0;
+  private side = 1;
   /** Where the lost one is heading right now, for how long already, and the places already tried. */
   private spot: XZ | null = null;
   private spotAge = 0;
@@ -70,6 +74,19 @@ export class Bot {
     cmd.yaw = s.yaw + Math.max(-TURN * dt, Math.min(TURN * dt, turn));
     // Nobody sprints sideways: slow down through a sharp turn.
     cmd.moveZ = Math.abs(turn) > 1.2 ? 0.25 : 1;
+    // Caught on a pillar: step aside like anybody would, to the other side the next time.
+    this.caught = Math.hypot(s.vx, s.vz) < 0.6 ? this.caught + dt : 0;
+    if (this.caught > 0.5) {
+      this.caught = 0;
+      this.aside = 0.4;
+      this.side = -this.side;
+    }
+    if (this.aside > 0) {
+      this.aside -= dt;
+      if (this.aside <= 0 && this.kind !== 'lost') this.setLine(this.stand ? (this.nav.search([s.x, s.z], [this.stand])?.line ?? [this.stand]) : this.shortest(s));
+      cmd.moveX = this.side;
+      cmd.moveZ = -0.3;
+    }
     return cmd;
   }
 
@@ -80,6 +97,7 @@ export class Bot {
     this.leg = r.leg;
     this.stand = null;
     this.seen = false;
+    this.caught = this.aside = 0;
     this.spot = null;
     this.visits.clear();
     if (this.kind === 'pavement') {

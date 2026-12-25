@@ -219,9 +219,10 @@ def notch(c):
     for a, b in (((P.BRIDGE_U0, P.INNER_S), (aw, P.INNER_S)), ((aw, P.INNER_N), (P.BRIDGE_U0, P.INNER_N)), ((P.BRIDGE_U0, P.INNER_N), (P.BRIDGE_U0, P.INNER_S))):
         w = WF(a, b)
         curtain(c, w, 0, w.L, P.LOW_ROOF, P.ROOF, lines=[23.7, 28.1, 32.5], light=True, name="atrium court")
-        m.wbox(w, 0, w.L, -0.3, 0.0, P.ROOF, P.ROOF + 0.45, "coping", skip="LRB")
+        m.wbox(w, 0, w.L, -0.5, 0.0, P.ROOF, P.PARAPET, "coping", skip="LRB")
     w = WF((aw, P.INNER_S), (aw, P.INNER_N))
     quad(m, w, 0, w.L, P.LOW_ROOF, P.ROOF, 0.0, "panel")
+    m.wbox(w, 0, w.L, -0.9, 0.0, P.ROOF, P.PARAPET, "coping", skip="LRB")
     u0, z0, u1, z1 = P.ATRIUM_SLOPE
     v0, v1 = P.INNER_S, P.INNER_N
     kind = "g_roof" if c.lod == 0 else "far_curt"
@@ -259,15 +260,17 @@ def roof(c):
         m.box(a0, a1, b0, b1, P.ROOF, z, "panel", skip="B", top="roof")
         if c.lod == 0:
             m.box(a0 - 0.06, a1 + 0.06, b0 - 0.06, b1 + 0.06, z - 0.18, z + 0.04, "coping", skip="B")
+    for a0, b0, a1, b1, z in P.ROOF_WALLS:
+        m.box(a0, a1, b0, b1, P.ROOF, z, "panel", skip="B", top="coping")
     for path in P.SCREENS:
         for p, q in zip(path, path[1:]):
             wf = WF(p, q)
-            z0, z1 = P.ROOF + 0.55, P.SCREEN_TOP
+            z0, z1 = P.ROOF, P.SCREEN_TOP                     # down to the roof: how it stands there is hidden in every photo
             quad(m, wf, 0, wf.L, z0, z1, 0.0, "panel")
             quad(m, wf, 0, wf.L, z0, z1, 0.0, "panel", back=True)
             if c.lod:
                 continue
-            for z in (z0 + 0.05, (z0 + z1) / 2, z1 - 0.05):
+            for z in (z0 + 0.60, (z0 + z1) / 2 + 0.28, z1 - 0.05):
                 m.wbox(wf, 0, wf.L, -0.07, 0.07, z - 0.05, z + 0.05, "white", skip="LR")
             n = max(1, int(round(wf.L / 1.5)))
             for i in range(n + 1):
@@ -635,13 +638,15 @@ def skylight(c, ground):
         e = L if f < 0.5 else R
         q = tuple(a + (b - a) * g for a, b in zip((*e, zb), ap))
         m.cyl((*x, zb), q, 0.022, "alu", n=4)
+    rail(m, skylight_rail(), ground, h=0.98, bars=2, gap=2.05, mat="trim", r=0.028)
+
+
+def skylight_rail():
+    """Plan of the railing around the campus skylight, from the wall round to the doors."""
+    _, L, R = P.SKYLIGHT
     t = P.unit(L, R)
-    o = (t[1], -t[0])
-    if o[0] < 0:
-        o = (-o[0], -o[1])
-    a, b = (L[0] + o[0] * 0.55 + 0.35, L[1] + 0.05), (R[0] + o[0] * 0.55 - t[0] * 0.25, R[1] + o[1] * 0.55 - t[1] * 0.25)
-    k = (L[0] + o[0] * 0.55 + 0.35, L[1] + o[1] * 0.55 + 0.15)
-    rail(m, [a, k, b], ground, h=0.98, bars=2, gap=2.05, mat="trim", r=0.028)
+    o = (abs(t[1]) * 0.55, abs(t[0]) * 0.55)
+    return [(L[0] + o[0] + 0.35, L[1] + 0.05), (L[0] + o[0] + 0.35, L[1] + o[1] + 0.15), (R[0] + o[0] - t[0] * 0.25, R[1] + o[1] - t[1] * 0.25)]
 
 
 # ------------------------------------------------------------------------------------------------ paving
@@ -685,6 +690,9 @@ def drape(m, ring, zf, cell=2.0, mat="precast"):
 CAFE_NW = [(6.30, 18.95, -0.55, 2.42)]
 CAFE_SW = [(0.70, 5.60, -0.55, 2.42)]
 SERVICE = [(21.20, 27.90, -0.80, 2.55)]
+
+
+CITY_RAIL = 3.62
 
 
 def city(c, ground):
@@ -751,7 +759,7 @@ def city(c, ground):
             m.wbox(wf, 0, wf.L, -0.10, 0.0, -0.75, -0.15, "plain", skip="KLRB")
             c.g.poly([(*p, -0.15), (*r, -0.15), ap], "g_street", (wf.n[0], wf.n[1], 0.7))
             m.cyl((*p, -0.15), ap, 0.035, "steel", n=5)
-        rail(m, [ab(6.45, 3.62), ab(3.62, 3.62), ab(3.62, 6.45)], P.podium_z, h=0.95, bars=2, gap=1.5)
+        rail(m, [ab(n - 0.15, CITY_RAIL), ab(CITY_RAIL, CITY_RAIL), ab(CITY_RAIL, n - 0.15)], P.podium_z, h=0.95, bars=2, gap=1.5)
     north_block(c)
     podium(c, ground)
     cafe(c, ground)
@@ -894,15 +902,23 @@ def podium(c, ground):
             x, y, size, z1 = P.CUBE
             p, q = at(x, y - size / 2, 0), at(x, y + size / 2, 0)
             m.wbox(WF(p[:2], q[:2]), 0, size, -size / 2, size / 2, -1.45, z1, "tan", skip="B")
-    for i, f in ((1, 0.5), (3, 0.5), (5, 0.45)):              # handrails down the middle of the wide flights
-        p, q = lerp(A[i], A[i + 1], f), lerp(B[i], B[i + 1], f)
+    for p, q in stair_rails():                               # handrails down the middle of the wide flights
         for x, z in ((p, P.STEP_BOTTOM_Z), (q, P.STEP_TOP_Z)):
             m.cyl((*x, z - 0.05), (*x, z + 0.92), 0.022, "steel", n=6)
         m.cyl((*p, P.STEP_BOTTOM_Z + 0.92), (*q, P.STEP_TOP_Z + 0.92), 0.022, "steel", n=6)
-    # railings between the podium and the two ramps
-    S, N = P.RAMP_S, P.RAMP_N
-    rail(m, [lerp(S[3], S[0], 0.04), lerp(S[3], S[0], 0.96)], P.podium_z, bars=3)
-    rail(m, [lerp(N[3], N[0], 0.04), lerp(N[3], N[0], 0.96)], P.podium_z, bars=3)
+    for p in ramp_rails():
+        rail(m, p, P.podium_z, bars=3)
+
+
+def stair_rails():
+    """[(foot, top)] of the handrails in the flights."""
+    A, B = P.STEP_OUT, P.STEP_IN
+    return [(lerp(A[i], A[i + 1], f), lerp(B[i], B[i + 1], f)) for i, f in ((1, 0.5), (3, 0.5), (5, 0.45))]
+
+
+def ramp_rails():
+    """Railings between the podium and the two ramps."""
+    return [[lerp(r[3], r[0], 0.04), lerp(r[3], r[0], 0.96)] for r in (P.RAMP_S, P.RAMP_N)]
 
 
 def cheek_frames():

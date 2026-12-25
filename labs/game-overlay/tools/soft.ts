@@ -3,9 +3,10 @@
  * the graphics card. Lets plates be chosen, scanned and played by bots in Node. It knows only the manifest's boxes, so
  * once hand-made models replace them the game's own drawings are richer than these.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Heightfield } from '../../../src/app/heightfield';
 import { MeshBuilder, entryVolumes, extrudePolygon } from '../../../src/app/extrude';
+import { checkProps } from '../../../src/app/placements';
 import { type World, buildWorld, checkManifest } from '../../../src/app/world';
 import type { TerrainMeta } from '../../../shared/types';
 import { EYE_HEIGHT, PLATE, type Pose, basis } from '../core/pose';
@@ -15,7 +16,8 @@ export function loadWorld(dir = 'public/data'): World {
   const { manifest } = checkManifest(JSON.parse(readFileSync(`${dir}/manifest.json`, 'utf8')));
   const meta = JSON.parse(readFileSync(`${dir}/terrain.json`, 'utf8')) as TerrainMeta;
   const bin = readFileSync(`${dir}/terrain.bin`);
-  return buildWorld(manifest, Heightfield.fromFiles(meta, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer));
+  const props = existsSync(`${dir}/props.json`) ? checkProps(JSON.parse(readFileSync(`${dir}/props.json`, 'utf8'))).props : [];
+  return buildWorld(manifest, Heightfield.fromFiles(meta, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer), props);
 }
 
 export interface Soup {

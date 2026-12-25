@@ -10,7 +10,7 @@
  * one more somebody.
  */
 import type { XZ } from '../../shared/types';
-import { checkInterior } from './data';
+import { addKit, checkInterior, checkKit } from './data';
 import type { CollisionWorld } from './player/collision';
 import type { FloorSource } from './player/storeys';
 import { type Room, Space } from './space';
@@ -53,7 +53,7 @@ export class Indoors implements FloorSource {
     if (now) return now;
     let load = this.loading.get(id);
     if (!load) {
-      load = this.readJson(entry.data).then((json) => new Space(checkInterior(json), this.kit, this.groundAt));
+      load = this.read(entry);
       this.loading.set(id, load);
       const done = () => this.loading.delete(id);
       load.then(done, done);
@@ -65,6 +65,12 @@ export class Indoors implements FloorSource {
       this.open.set(id, space);
     }
     return space;
+  }
+
+  private async read(entry: InteriorIndexEntry): Promise<Space> {
+    const data = checkInterior(await this.readJson(entry.data));
+    const kit = data.kit ? addKit(this.kit, checkKit(await this.readJson(data.kit), data.kit), data.kit) : this.kit;
+    return new Space(data, kit, this.groundAt);
   }
 
   leave(id: string, who: string): void {

@@ -196,15 +196,22 @@ def main():
         c.ok(f["confidence"] == "text" and f["storeys"] == 4 and f["style"] == GOOD_SPEC["style"], "an override merges into the spec, field by field")
         c.ok(any("w424242" in msg for msg in stats["messages"]), "override for an unknown id is reported")
         c.ok(stats["overridesApplied"] == 4, "four overrides applied")
-        c.ok("parts" not in man["w25774723"] or not base["w25774723"].get("parts"),
-             "a new height drops the roof levels that would hide it")
+        ec = [q["height"] for q in man["w25774723"].get("parts", []) if q["minHeight"] < 0.5]
+        c.ok(21.5 in ec and len(man["w25774723"].get("parts", [])) == len(base["w25774723"]["parts"]),
+             "a new height moves the roof level that would hide it and keeps the other parts (%s)" % sorted(ec)[-4:])
 
         # ---- 4b. override rules: "skip", null, and what follows a new height ----
         nested = sorted(base_stats["inside"].items())            # (entry, the larger building it lies in)
         skip_container = nested[0][1] if nested else None
         skip_nested = nested[1][0] if len(nested) > 1 else None
         taken = {skip_container, skip_nested} | set(validate.LANDMARKS)
-        lv = [i for i, e in sorted(base.items()) if i not in taken and any(q["minHeight"] < 0.5 for q in e.get("parts", []))]
+        def at_height(e):
+            return [q for q in e.get("parts", []) if q["minHeight"] < 0.5 and abs(q["height"] - e["height"]) <= build.HEIGHT_FOLLOW_BAND]
+        with_levels = [i for i, e in sorted(base.items()) if i not in taken and any(q["minHeight"] < 0.5 for q in e.get("parts", []))]
+        # lv[0]: has a roof level at its `height` and other parts too; lv[1], lv[2]: any two others with levels
+        first = [i for i in with_levels if at_height(base[i]) and len(base[i]["parts"]) > len(at_height(base[i]))]
+        lv = first[:1] + [i for i in with_levels if i not in first[:1]][:2]
+        no_level = [i for i in with_levels if not at_height(base[i]) and i not in lv]
         bx = [i for i, e in sorted(base.items()) if e.get("parts") and all(q["minHeight"] >= 0.5 for q in e["parts"])]
         pt = [i for i, e in sorted(base.items()) if "ridgeHeight" in e["roof"] and not e.get("parts")]
         c.ok(len(lv) >= 3 and bx and pt and skip_container and skip_nested,
@@ -214,6 +221,7 @@ def main():
             kept = pt[1] if len(pt) > 1 else pt[0]
             rules_over = {
                 lv[0]: {"height": base[lv[0]]["height"] + 2},
+                **({no_level[0]: {"height": base[no_level[0]]["height"] + 2}} if no_level else {}),
                 lv[1]: {"height": base[lv[1]]["height"] + 2, "parts": base[lv[1]]["parts"][:1]},
                 lv[2]: {"parts": None},
                 bx[0]: {"height": base[bx[0]]["height"] + 1.25},
@@ -232,7 +240,21 @@ def main():
             c.ok(child in man and not any(x.startswith("inside:") for x in man[child]["sources"]),
                  "an inside: marker does not point at a skipped entry")
             c.ok(kept in man and "skip" not in man[kept], "\"skip\": false keeps the entry and is not written into it")
-            c.ok("parts" not in man[lv[0]] and man[lv[0]]["heightSource"] == "override", "height alone: roof levels dropped")
+            old, new = base[lv[0]], man[lv[0]]
+            was_main = [abs(q["height"] - old["height"]) <= build.HEIGHT_FOLLOW_BAND and q["minHeight"] < 0.5 for q in old["parts"]]
+            on_main = [q["minHeight"] >= 0.5 and any(abs(q["minHeight"] - m["height"]) <= 0.01 for m, w in zip(old["parts"], was_main) if w)
+                       for q in old["parts"]]
+            c.ok(new["heightSource"] == "override" and len(new.get("parts", [])) == len(old["parts"]),
+                 "height alone: the parts are kept when a roof level stood at the old height")
+            c.ok(all(q["height"] == new["height"] for q, w in zip(new.get("parts", []), was_main) if w) and any(was_main),
+                 "height alone: the roof levels at the old height go to the new one")
+            c.ok(all(round(q["minHeight"] - p["minHeight"], 2) == round(q["height"] - p["height"], 2) != 0
+                     for q, p, w in zip(new.get("parts", []), old["parts"], on_main) if w),
+                 "height alone: roof boxes on a moved level move with it")
+            c.ok(all(q == p for q, p, w, o in zip(new.get("parts", []), old["parts"], was_main, on_main) if not w and not o),
+                 "height alone: every other part stays as measured")
+            if no_level:
+                c.ok("parts" not in man[no_level[0]], "height alone, no roof level at the old height: the parts are dropped")
             c.ok(man[lv[1]].get("parts") == base[lv[1]]["parts"][:1], "height with parts: the given parts are kept as they are")
             c.ok("parts" not in man[lv[2]] and man[lv[2]]["height"] == base[lv[2]]["height"] and man[lv[2]]["heightSource"] == base[lv[2]]["heightSource"],
                  "null removes a field and changes nothing else")
@@ -241,8 +263,8 @@ def main():
             c.ok(len(moved) == len(base[bx[0]]["parts"]) and all(m == (1.25, 1.25) for m in moved), "height alone: roof boxes move with the roof (%s)" % moved[:3])
             c.ok(round(man[pt[0]]["roof"]["ridgeHeight"] - base[pt[0]]["roof"]["ridgeHeight"], 2) == 1.5, "height alone: a pitched roof keeps its rise")
             text = (case / "reports" / "heights.md").read_text(encoding="utf-8")
-            c.ok("Taken out of the manifest" in text and skip_nested in text and "roof boxes moved" in text and "parts were dropped" in text,
-                 "heights.md lists what the overrides did")
+            c.ok("Taken out of the manifest" in text and skip_nested in text and "roof boxes moved" in text and "moved with it" in text
+                 and ("parts were dropped" in text or not no_level), "heights.md lists what the overrides did")
             # a manifest that still holds a skipped entry must fail
             validate.PUBLIC = base_case / "public"
             rep, _ = validate.validate()
@@ -273,6 +295,105 @@ def main():
         (out / "props.json").write_text(json.dumps([{"id": "victory_salute", "name": "V", "path": "v.glb", "x": 1, "z": 2}]), encoding="utf-8")
         rep, _ = validate.validate()
         c.ok(any("must not also be a point" in e for e in rep.errors), "validator refuses the statue as both prop and point")
+
+        # ---- the statue's prop has another id (the lead's is "statue"): the point stays and names it ----
+        stats, man, points, props_out, rep, case = run_case("props_statue_other_id", props=[
+            {"id": "statue", "name": "Olympic Black Power Statue", "path": "models/landmarks/statue.glb", "x": 61.71, "z": -27.45},
+            {"id": "far", "name": "Far away", "path": "models/props/far.glb", "x": 100.0, "z": 100.0}])
+        out = case / "public"
+        pts = json.loads((out / "points.json").read_text(encoding="utf-8"))
+        statue = next(p for p in pts if p["id"] == "victory_salute")
+        c.ok(not rep.errors and statue["tags"].get("prop") == "statue",
+             "a prop with another id on the statue's spot: the point stays and names the prop (%s)" % rep.errors[:2])
+        c.ok(stats["statue"]["in"] == "points.json", "... and the stats still say it is a point")
+        statue["tags"]["prop"] = "no_such_prop"
+        (out / "points.json").write_text(json.dumps(pts), encoding="utf-8")
+        rep, _ = validate.validate()
+        c.ok(any("not in props.json" in e for e in rep.errors), "validator refuses tags.prop that names no prop")
+
+        # ---- trees: no trunk inside a building outline; a courtyard (hole) is outside ----
+        square = [{"id": "b1", "footprint": [{"outer": [[0, 0], [10, 0], [10, 10], [0, 10]],
+                                              "holes": [[[4, 4], [6, 4], [6, 6], [4, 6]]]}]}]
+        three = [{"x": 1.0, "z": 1.0, "height": 9.0, "crownRadius": 2.0, "species": "oak", "source": "city"},
+                 {"x": 5.0, "z": 5.0, "height": 9.0, "crownRadius": 2.0, "species": "oak", "source": "lidar"},
+                 {"x": 20.0, "z": 1.0, "height": 9.0, "crownRadius": 2.0, "species": "oak", "source": "lidar"}]
+        c.ok(validate.trunks_in_buildings(three, square) == [(0, "b1")], "validator finds the trunk inside an outline, not the one in the courtyard")
+        fake = WORK / "trees_in_buildings"
+        write_json(fake / "trees.json", three)
+        msgs = []
+        kept, _, _ = build.build_trees([], build.Terrain.flat((0, 0, 30, 30)), fake, msgs, square)
+        c.ok([(t["x"], t["z"]) for t in kept] == [(5.0, 5.0), (20.0, 1.0)] and any("1 trees dropped" in m for m in msgs),
+             "the build drops a trunk inside an outline and says so (%s)" % msgs)
+        stats, man, points, props_out, rep, case = run_case("trees_for_validator")
+        out = case / "public"
+        trees = json.loads((out / "trees.json").read_text(encoding="utf-8"))
+        tower = man["w25774628"]["footprint"][0]["outer"]
+        inside_pt = None
+        for k in range(len(tower)):                      # a point just inside the outline, next to a corner
+            (ax, az), (bx, bz), (cx, cz) = tower[k - 1], tower[k], tower[(k + 1) % len(tower)]
+            px, pz = bx + 0.02 * ((ax + cx) / 2 - bx), bz + 0.02 * ((az + cz) / 2 - bz)
+            if validate.trunks_in_buildings([{"x": px, "z": pz}], [man["w25774628"]]):
+                inside_pt = (px, pz)
+                break
+        trees.append({"x": inside_pt[0], "y": 0.0, "z": inside_pt[1], "height": 31.8, "crownRadius": 2.3, "species": "palm_fan", "source": "lidar"})
+        (out / "trees.json").write_text(json.dumps(trees), encoding="utf-8")
+        rep, _ = validate.validate()
+        c.ok(any("stands inside the outline of building w25774628" in e for e in rep.errors),
+             "validator refuses a tree inside Tower Hall (%s)" % rep.errors[:2])
+
+        # ---- override of baseY: the anchor follows and lidar heights keep their absolute elevation ----
+        by_base = [i for i in with_levels if i not in taken and at_height(base[i])][:2]
+        if len(by_base) == 2:
+            a_id, b_id = by_base
+            stats, man, points, props_out, rep, case = run_case("override_base", overrides={
+                a_id: {"baseY": base[a_id]["baseY"] + 0.5},
+                b_id: {"baseY": base[b_id]["baseY"] + 0.5, "height": base[b_id]["height"] + 1.0},
+            })
+            c.ok(not rep.errors, "override-base case validates (%s)" % rep.errors[:3])
+
+            def tops(e):
+                return [round(e["baseY"] + q["height"], 2) for q in e.get("parts", [])]
+            o, n = base[a_id], man[a_id]
+            c.ok(n["anchor"][1] == n["baseY"] == round(o["baseY"] + 0.5, 2), "baseY alone: the anchor follows")
+            c.ok(round(n["height"] - o["height"], 2) == -0.5 and n["heightSource"] == o["heightSource"],
+                 "baseY alone: `height` moves the other way and stays a lidar height")
+            c.ok(tops(n) == tops(o) and len(n.get("parts", [])) == len(o["parts"]),
+                 "baseY alone: every part keeps its absolute top")
+            c.ok(round(n["qa"]["lidarHeight"] - o["qa"]["lidarHeight"], 2) == -0.5, "baseY alone: qa.lidarHeight counts from the new base")
+            o, n = base[b_id], man[b_id]
+            c.ok(n["height"] == round(o["height"] + 1.0, 2) and n["heightSource"] == "override", "baseY with height: the given height is kept")
+            moved = [q["height"] for q, p in zip(n.get("parts", []), o["parts"]) if p in at_height(o)]
+            c.ok(moved and all(h == n["height"] for h in moved), "baseY with height: the roof levels at the old height go to the given one")
+            rest = [(round(n["baseY"] + q["height"], 2), round(o["baseY"] + p["height"], 2)) for q, p in zip(n.get("parts", []), o["parts"])
+                    if p["minHeight"] < 0.5 and p not in at_height(o)]
+            c.ok(all(x == y for x, y in rest), "baseY with height: the other roof levels keep their absolute top")
+        else:
+            c.ok(False, "the real data has two buildings with a roof level at their height")
+
+        # ---- a clone has no .npy rasters (they are not in git): the build must give the same bytes ----
+        if (build.DERIVED / "ground_1m.f32").exists():
+            clone = WORK / "derived_without_npy"
+            if clone.exists():
+                shutil.rmtree(clone)
+            clone.mkdir(parents=True)
+            for f in sorted(build.DERIVED.iterdir()):
+                if f.is_file() and f.suffix != ".npy" and f.name != ".gitignore":
+                    shutil.copyfile(f, clone / f.name)
+            missing = WORK / "nothing_here"
+            build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES = missing / "specs", missing / "props.json", missing / "buildings.json"
+            build.build(out_dir=WORK / "public_without_npy", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_npy")
+            names = sorted(f.name for f in (base_case / "public").iterdir() if f.is_file())
+            same = [n for n in names if (WORK / "public_without_npy" / n).read_bytes() == (base_case / "public" / n).read_bytes()]
+            c.ok(len(names) == 8 and same == names, "without the .npy rasters the build writes the same 8 files (%s differ)" % sorted(set(names) - set(same)))
+            (clone / "ground_1m.f32").unlink()
+            try:
+                build.build(out_dir=WORK / "public_without_ground", derived_dir=clone, quiet=True, reports_dir=WORK / "reports_without_ground")
+                refused = False
+            except SystemExit as e:
+                refused = "no ground raster" in str(e)
+            c.ok(refused, "lidar products without a ground raster: the build stops instead of writing a flat terrain")
+        else:
+            c.ok(False, "data/derived/ground_1m.f32 is missing (run python pipeline/run.py --lidar)")
     finally:
         build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES = saved
     print("selftest: %s, %d checks passed, %d failed (fixtures and output in %s)"

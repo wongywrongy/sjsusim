@@ -1,11 +1,11 @@
 """Draws the built graphs over the aerial evidence, to see with your own eyes what is wrong.
 
     python tools/nav/compare.py                         # the ten junctions of the README, photo and lidar side by side
-    python tools/nav/compare.py 100 -300 60 out.png     # x z half-size [out] [photo|lidar|plain]
+    python tools/nav/compare.py 100 -300 60 out.png     # x z half-size [out] [photo|lidar|plain] [layers, "ltjwdp"]
 
 Needs Pillow (and numpy for the lidar picture). Not part of the build. Pictures go to .tmp/nav/.
 Photo: data/raw/nav_ortho.jpg (USDA NAIP, 2022, 0.6 m on the ground). Lidar: brightness of the 2020 laser returns,
-where road paint shows up; made by lidar_paint.py from the pipeline's point cloud.
+where road paint shows up; make it first with "lidar_paint.py raster".
 """
 import json
 import math

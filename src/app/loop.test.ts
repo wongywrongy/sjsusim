@@ -7,7 +7,7 @@ import type { GameContext, GameSystem } from '../../shared/types';
 import { PlayerController } from '../player/controller';
 import type { PlayerInput } from '../player/input';
 import { FIXED_DT, type PlayerCommand, emptyCommand } from '../player/state';
-import { SystemRunner, connectSteps, runFrame } from './loop';
+import { SystemRunner, connectSteps, runFrame, startSystems } from './loop';
 import { buildWorld } from './world';
 
 /** Stands in for the keyboard: always "walk forward", looking the way it was told. */
@@ -181,5 +181,125 @@ describe('one frame', () => {
     expect(t.controller.alpha).toBe(0);
     t.frame(1.0 * FIXED_DT); // and the clock carries on from there
     expect(t.controller.state.tick).toBe(3);
+  });
+});
+
+describe('starting the systems', () => {
+  const ctx = {} as GameContext;
+  /** A system whose init() ends when the test says so. */
+  function gated(id: string, log: string[]) {
+    let open!: () => void;
+    let fail!: (e: unknown) => void;
+    const gate = new Promise<void>((ok, no) => {
+      open = ok;
+      fail = no;
+    });
+    const sys: GameSystem = {
+      id,
+      async init() {
+        log.push(`${id} begins`);
+        await gate;
+        log.push(`${id} is up`);
+      },
+    };
+    return { sys, open, fail };
+  }
+  const turn = () => new Promise<void>((ok) => setTimeout(ok, 0));
+
+  it('starts one after the other in list order, each finding the ones before it finished', async () => {
+    const log: string[] = [];
+    const a = gated('a', log);
+    const b = gated('b', log);
+    const c = gated('c', log);
+    const done = startSystems([a.sys, b.sys, c.sys], ctx);
+    await turn();
+    expect(log).toEqual(['a begins']);
+    a.open();
+    await turn();
+    expect(log).toEqual(['a begins', 'a is up', 'b begins']);
+    b.open();
+    c.open();
+    const started = await done;
+    expect(log).toEqual(['a begins', 'a is up', 'b begins', 'b is up', 'c begins', 'c is up']);
+    expect(started.running.map((s) => s.id)).toEqual(['a', 'b', 'c']);
+    expect(Object.keys(started.ms)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('lets a system start alongside the one before it only when asked, and keeps list order for the frame', async () => {
+    const log: string[] = [];
+    const first = gated('first', log);
+    const ground = gated('ground', log);
+    const buildings = gated('buildings', log);
+    const after = gated('after', log);
+    const asked: string[] = [];
+    const done = startSystems([first.sys, ground.sys, buildings.sys, after.sys], ctx, {
+      together: (sys, before) => {
+        asked.push(`${sys.id} with ${before.id}`);
+        return sys.id === 'buildings';
+      },
+    });
+    await turn();
+    expect(log).toEqual(['first begins']); // the first one is always alone
+    first.open();
+    await turn();
+    expect(log.slice(1)).toEqual(['first is up', 'ground begins', 'buildings begins']);
+    buildings.open(); // the later one finishes first
+    await turn();
+    expect(log.slice(4)).toEqual(['buildings is up']); // "after" waits for BOTH, not just for its neighbour
+    ground.open();
+    await turn();
+    expect(log.slice(5)).toEqual(['ground is up', 'after begins']);
+    after.open();
+    const started = await done;
+    expect(started.running.map((s) => s.id)).toEqual(['first', 'ground', 'buildings', 'after']);
+    expect(Object.keys(started.ms)).toEqual(['first', 'ground', 'buildings', 'after']);
+    expect(asked).toEqual(['ground with first', 'buildings with ground', 'after with buildings']);
+  });
+
+  it('reports a system that fails to start, leaves it out, and goes on, alone or alongside', async () => {
+    for (const together of [false, true]) {
+      const log: string[] = [];
+      const said: string[] = [];
+      const a = gated('a', log);
+      const b = gated('b', log);
+      const c = gated('c', log);
+      const done = startSystems([a.sys, b.sys, c.sys], ctx, { together: () => together, report: (message, e) => said.push(`${message} ${(e as Error).message}`) });
+      a.fail(new Error('no data'));
+      b.open();
+      c.open();
+      const started = await done;
+      expect(started.running.map((s) => s.id)).toEqual(['b', 'c']);
+      expect(started.ms.a).toBe('failed: no data');
+      expect(typeof started.ms.b).toBe('number');
+      expect(said).toEqual(['[app] system "a" failed to start: no data']);
+    }
+  });
+
+  it('tells how long each one took and how far along it is', async () => {
+    let t = 0;
+    const slow: GameSystem = {
+      id: 'slow',
+      async init() {
+        t += 120.4;
+      },
+    };
+    const quick: GameSystem = {
+      id: 'quick',
+      init() {
+        t += 3;
+      },
+    };
+    const seen: string[] = [];
+    const started = await startSystems([slow, quick], ctx, { now: () => t, progress: (i, of) => seen.push(`${i}/${of}`) });
+    expect(started.ms).toEqual({ slow: 120, quick: 3 });
+    expect(seen).toEqual(['0/2', '1/2']);
+  });
+
+  it('starts nothing twice and resolves for an empty list', async () => {
+    expect(await startSystems([], ctx)).toEqual({ running: [], ms: {} });
+    let n = 0;
+    const once: GameSystem = { id: 'once', init: () => void n++ };
+    await startSystems([once], ctx, { together: () => true });
+    expect(n).toBe(1);
   });
 });

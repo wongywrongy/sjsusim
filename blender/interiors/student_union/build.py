@@ -5,7 +5,7 @@ import time
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
 import interiors.student_union as pkg  # noqa: E402
-from interiors.kit.interior import Interior, save_index  # noqa: E402
+from interiors.kit.interior import Interior  # noqa: E402
 from interiors.kit import furniture  # noqa: E402
 from interiors.student_union import atrium, doors, facts as F  # noqa: E402
 
@@ -24,6 +24,5 @@ if __name__ == "__main__":
     B = make()
     print("built in %.1f s:" % (time.time() - t), {z: m.tris() for z, m in B.zones.items()})
     sizes = B.save(models="--data" not in sys.argv)
-    save_index([B.index_entry()])
-    furniture.save(models="--data" not in sys.argv)
-    print("saved in %.1f s:" % (time.time() - t), sizes)
+    kit = furniture.save(models="--data" not in sys.argv)
+    print("saved in %.1f s:" % (time.time() - t), sizes, "furniture", {k: v for k, v in kit.items() if v[0] > 700})

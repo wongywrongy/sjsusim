@@ -1,7 +1,7 @@
 // The recorder's Vite config. It takes the project's own config as it is and changes only what is listed here.
 //
 //   npx vite --config labs/making-of/vite.config.ts          the pass viewer on http://127.0.0.1:5177/labs/making-of/
-//                                                            (the shared server on 5170 has it too: use that one if it runs)
+//                                                            (the project server on 5170 has it too, while a job keeps it up: tools/with-server.mjs)
 //   vite build --config labs/making-of/vite.config.ts        what checkpoint.mjs does with a snapshot: the game, plus
 //                                                            making-of.js (passes.ts) beside it, into RECORDER_OUT
 import { resolve } from 'node:path';

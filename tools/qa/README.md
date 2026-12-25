@@ -29,7 +29,7 @@ It builds the game into `.tmp/qa/run/dist` (never into `dist/`) and checks that 
 nothing. Exit code 1 if anything failed or didn't run. The report lists failures and warnings worst first, with links to the pictures, what changed
 since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.json` holds the same for scripts.
 
-| Part | Script | What it looks at | GPU |
+| Part | Script | What it looks at | 4090 |
 |---|---|---|---|
 | `build` | `check-build.mjs` | builds, nothing from `refs/`, the file list is right, total download | |
 | `code` | `check-code.mjs` | type errors and failing unit tests, by folder | |
@@ -39,11 +39,11 @@ since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.j
 | `models` | `check-models.mjs` | each GLB against its footprint, the lidar, the collision outline and `tools/assets/budgets.json`; loose parts that hang in the air | |
 | `facades` | `check-facades.mjs` | every generated building, built by the facade kit in Node: loose storeys and rails, walls that end above the ground | |
 | `pictures` | `check-pictures.mjs` | 36 pictures; floating, sunk and hanging things, flicker, missing textures, black or blown-out areas, budgets | yes |
-| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | yes |
-| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | yes |
+| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | integrated chip |
+| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | Firefox only |
 
 Each part also works alone, with the same options: `--site DIR` (a finished build, which it serves itself), or `--url BASE`
-and `--pub DIR` (default: the shared dev server and `public/`), and `--out DIR`. It prints its findings and writes
+and `--pub DIR` (default: the shared dev server, which the GPU lock starts by itself, and `public/`), and `--out DIR`. It prints its findings and writes
 `<out>/<part>.json`.
 
 **What it can't tell you:** whether it looks real or like San José State, the frame rate (this PC has a 4090), Safari,

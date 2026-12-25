@@ -1,6 +1,6 @@
 /**
- * The looks of the shared furniture: one GLB with a mesh per item, and the pictures every interior surface uses. Loaded
- * with the first building that needs them, freed with the last.
+ * The looks of the furniture: one GLB with a mesh per item, and the pictures every interior surface uses. The shared kit
+ * is loaded with the first building that needs it and freed with the last. A building's own kit comes and goes with it.
  */
 import {
   type BufferAttribute, BufferGeometry, CompressedArrayTexture, type CompressedPixelFormat, DataArrayTexture, Float32BufferAttribute, Int16BufferAttribute, Int8BufferAttribute,
@@ -16,10 +16,21 @@ export interface ItemLook {
   glass?: BufferGeometry;
 }
 
+export type ItemLooks = Map<string, ItemLook>;
+
 export interface KitLooks {
+  /** Items of the shared kit and of the building's own one. */
   kit: KitData;
   /** Item name, or "<item>_lod1". */
-  items: Map<string, ItemLook>;
+  items: ItemLooks;
+  pictures: Texture;
+  textureBytes: number;
+  /** Lets go of what this building was using. */
+  release(): void;
+}
+
+interface SharedLooks {
+  items: ItemLooks;
   pictures: Texture;
   textureBytes: number;
 }
@@ -27,39 +38,65 @@ export interface KitLooks {
 /** Pictures: public/textures are not ours, so they live beside the models: models/interiors/kit/<layer>.ktx2 (or .webp while they change a lot). */
 export const pictureOf = (kit: KitData, layer: string, ext: string) => kit.model.replace(/\.glb$/, `/${layer}.${ext}`);
 
-let shared: { looks: Promise<KitLooks>; users: number } | null = null;
+let shared: { looks: Promise<SharedLooks>; users: number } | null = null;
 
-export function useKit(app: AppContext, kit: KitData): Promise<KitLooks> {
+/** `kit`: the building's, with its own items already added to the shared ones (data.ts, addKit). */
+export async function useKit(app: AppContext, kit: KitData): Promise<KitLooks> {
   shared ??= { looks: load(app, kit), users: 0 };
   shared.users++;
-  return shared.looks;
+  let own: ItemLooks | null = null;
+  try {
+    const [all, extra] = await Promise.all([shared.looks, kit.extra ? loadItems(app, kit.extra) : null]);
+    own = extra;
+    let used = true;
+    return {
+      kit,
+      items: extra ? new Map([...all.items, ...extra]) : all.items,
+      pictures: all.pictures,
+      textureBytes: all.textureBytes,
+      release() {
+        if (!used) return;
+        used = false;
+        if (own) drop(own);
+        releaseShared();
+      },
+    };
+  } catch (e) {
+    releaseShared();
+    throw e;
+  }
 }
 
-export function releaseKit(): void {
+function releaseShared(): void {
   if (!shared || --shared.users > 0) return;
   const old = shared;
   shared = null;
   void old.looks.then((k) => {
     k.pictures.dispose();
-    for (const i of k.items.values()) {
-      i.solid?.dispose();
-      i.glass?.dispose();
-    }
+    drop(k.items);
   }, () => undefined);
 }
 
-async function load(app: AppContext, kit: KitData): Promise<KitLooks> {
-  const items = new Map<string, ItemLook>();
-  const { parseGLB } = await import('../../app/gltf');
-  const [root, pictures] = await Promise.all([
-    app.assets.has(kit.model) ? app.assets.buffer(kit.model).then((b) => parseGLB(b, app.renderer, '')) : null,
-    loadPictures(app, kit),
-  ]);
-  if (root) {
-    root.updateMatrixWorld(true);
-    for (const node of root.children) items.set(node.name, itemLook(node));
+function drop(items: ItemLooks): void {
+  for (const i of items.values()) {
+    i.solid?.dispose();
+    i.glass?.dispose();
   }
-  return { kit, items, pictures: pictures.texture, textureBytes: pictures.bytes };
+}
+
+async function load(app: AppContext, kit: KitData): Promise<SharedLooks> {
+  const [items, pictures] = await Promise.all([loadItems(app, kit.model), loadPictures(app, kit)]);
+  return { items, pictures: pictures.texture, textureBytes: pictures.bytes };
+}
+
+async function loadItems(app: AppContext, model: string): Promise<ItemLooks> {
+  const items: ItemLooks = new Map();
+  if (!app.assets.has(model)) return items;
+  const { parseGLB } = await import('../../app/gltf');
+  const root = await parseGLB(await app.assets.buffer(model), app.renderer, '');
+  root.updateMatrixWorld(true);
+  for (const node of root.children) items.set(node.name, itemLook(node));
+  return items;
 }
 
 /** Splits a kit node into its solid and its glass part, with plain arrays a batch can copy. */

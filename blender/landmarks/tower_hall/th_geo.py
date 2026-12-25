@@ -13,9 +13,12 @@ def swatches(m, names, atlas="trim"):
     by_slot = {m.slot(k): th_tex.swatch_uv(v) for k, v in names.items() if k in m._slot}
     for fi in range(len(m.faces)):
         uv = by_slot.get(m.fmat[fi])
-        if uv is not None:
-            m.fmat[fi] = target
-            m.fuv[fi] = [uv] * len(m.faces[fi])
+        if uv is None:
+            continue
+        if m.fmat[fi] == target and m.fuv[fi] is not None:
+            continue                     # a face of the atlas material with its own UVs: a patterned strip
+        m.fmat[fi] = target
+        m.fuv[fi] = [uv] * len(m.faces[fi])
     # drop the now unused slots so that to_object() does not ask for their materials
     used = sorted({s for s in m.fmat})
     remap = {s: i for i, s in enumerate(used)}
@@ -136,6 +139,36 @@ def half_disc(m, wf, s, z, r, out, mat, uv_tex=None):
     seg = m.arc_seg
     pts = [wf.P(s + r * math.cos(math.pi * k / seg), z + r * math.sin(math.pi * k / seg), out) for k in range(seg + 1)]
     m.poly(pts, mat, wf.n3())
+
+
+def spandrels(m, wf, c, spring, r, top, mat, out, half=None):
+    """The two corner pieces between an arch of radius r (springing at `spring`, centre s = c) and the rectangle
+    c +- half (default r) x spring..top around it."""
+    half = r if half is None else half
+    seg = max(2, m.arc_seg // 2)
+    for sgn in (-1.0, 1.0):
+        pts = [(c + sgn * half, spring)] if half > r + 1e-6 else []
+        pts += [(c + sgn * r * math.cos(math.pi / 2 * k / seg), spring + r * math.sin(math.pi / 2 * k / seg))
+                for k in range(seg + 1)]
+        pts += [(c, top), (c + sgn * half, top)]
+        m.poly([wf.P(s, z, out) for s, z in pts], mat, wf.n3())
+
+
+def arch_step(m, wf, c, spring, r, o0, o1, mat, legs_to=None):
+    """The inward-facing step between two arch orders: a band of radius r from out = o0 to out = o1."""
+    seg = m.arc_seg
+    for i in range(seg):
+        t0, t1 = math.pi * i / seg, math.pi * (i + 1) / seg
+        tm = (t0 + t1) / 2.0
+        a = (c + r * math.cos(t0), spring + r * math.sin(t0))
+        b = (c + r * math.cos(t1), spring + r * math.sin(t1))
+        hint = geo.add(geo.mul(wf.d3(), -math.cos(tm)), (0.0, 0.0, -math.sin(tm)))
+        m.poly([wf.P(a[0], a[1], o0), wf.P(b[0], b[1], o0), wf.P(b[0], b[1], o1), wf.P(a[0], a[1], o1)], mat, hint)
+    if legs_to is not None and legs_to < spring - 1e-6:
+        for sgn in (-1.0, 1.0):
+            x = c + sgn * r
+            m.poly([wf.P(x, legs_to, o0), wf.P(x, spring, o0), wf.P(x, spring, o1), wf.P(x, legs_to, o1)], mat,
+                   geo.mul(wf.d3(), -sgn))
 
 
 def hip_roof(m, u0, u1, v0, v1, z_eave, z_ridge, mat, tex, ridge_along="v", tiles=True):

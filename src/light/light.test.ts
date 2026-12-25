@@ -164,4 +164,7 @@ describe('height map', () => {
     const m = buildHeightMap(grid, () => 0, [building({ baseY: 0, height: 8, footprint: [{ outer: square.outer }] })], []);
     const d = clearDistance(m, 2, 4, 15, 1, 0, 0, 60);
     expect(d).toBeGreaterThan(7);
-    expect(d).t
+    expect(d).toBeLessThan(10);
+    expect(clearDistance(m, 2, 9, 15, 1, 0, 0, 60)).toBe(60);
+  });
+});

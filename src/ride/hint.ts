@@ -3,7 +3,7 @@
  * a round button. Both go away with createRideSystem({ ui: false }) once the menus show `hud.prompt` instead.
  */
 const STYLE = `
-  .ride-line { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4; pointer-events: none; padding: 7px 14px; border-radius: 999px; background: rgba(14, 18, 24, 0.72); color: #f2f0ea; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap; transition: opacity 0.25s; }
+  .ride-line { position: fixed; left: 50%; bottom: max(27vh, calc(64px + env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 4; pointer-events: none; padding: 7px 14px; border-radius: 999px; background: rgba(14, 18, 24, 0.72); color: #f2f0ea; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap; transition: opacity 0.25s; }
   .ride-line kbd { display: inline-block; min-width: 1.5em; margin: 0 5px 0 0; padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.92); color: #14181d; font: 600 13px/1.6 ui-monospace, Consolas, monospace; text-align: center; box-sizing: border-box; }
   .ride-line span + span { margin-left: 16px; }
   .ride-touch { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 4; width: 64px; height: 64px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 50%; background: rgba(14, 18, 24, 0.5); color: #f2f0ea; touch-action: none; -webkit-tap-highlight-color: transparent; }

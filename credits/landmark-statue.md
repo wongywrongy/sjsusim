@@ -3,11 +3,12 @@
 ## The work this model shows
 
 **Victory Salute** (2005), known on campus as the Olympic Black Power Statue, by the artist **Rigo 23**.
-San José State University, on the lawn beside Clark Hall and Tower Hall. Commissioned by the students of SJSU.
+San José State University, on the Tower Lawn beside Clark Hall and Tower Hall. Commissioned by the university after a
+student-led project; the Associated Students raised the money.
 
 It honors Tommie Smith and John Carlos, SJSU student-athletes, who stood in black socks and raised black-gloved fists
 on the medal stand at the 1968 Olympic Games in México City on October 16, 1968. The step for second place is empty on
-purpose: Peter Norman of Australia, who stood there in solidarity with them, asked to be left out so that anyone can
+purpose: Peter Norman of Australia, who stood there in solidarity with them, asked to be left out so that visitors can
 stand in his place.
 
 The sculpture and its design belong to the artist and the university. We do not claim them.

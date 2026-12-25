@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { BuildingEntry, DoorLink, FacadeResult, FacadeSpec, Manifest, MeshPart, Polygon, XZ } from '../../shared/types';
 import { planBuilding } from './core/plan';
 import {
-  MATERIALS, STYLE_KEYS, buildFacade, buildFacadeDetailed, doorLeaves, doorsByBuilding, facadeDoors, facadeDoorsDetailed,
+  FOOT_DEPTH, FOOT_MARGIN, MATERIALS, STYLE_KEYS, buildFacade, buildFacadeDetailed, doorLeaves, doorsByBuilding, facadeDoors, facadeDoorsDetailed,
   manifestDoors, materialDef, type FacadeBuild,
 } from './index';
 import { streetHints } from './street';
@@ -191,10 +191,39 @@ function wallsFacingIn(e: BuildingEntry, r: FacadeResult): number {
     if (Math.abs(t.ny) > 0.3) continue;
     const mx = (t.ax + t.bx + t.cx) / 3;
     const mz = (t.az + t.bz + t.cz) / 3;
-    if (nearestEdge(rings, mx + e.anchor[0], mz + e.anchor[2]).d > 0.02) continue;
+    const near = nearestEdge(rings, mx + e.anchor[0], mz + e.anchor[2]);
+    if (near.d > 0.02) continue;
+    // faces in the wall plane only: the end of a sill or of a band also touches the outline, looking along it
+    const el = Math.hypot(near.b[0] - near.a[0], near.b[1] - near.a[1]) || 1;
+    if (Math.abs((t.nx * (near.b[0] - near.a[0]) + t.nz * (near.b[1] - near.a[1])) / el) > 0.2) continue;
     if (inSolid(e, mx + t.nx * 0.05, mz + t.nz * 0.05) || !inSolid(e, mx - t.nx * 0.05, mz - t.nz * 0.05)) wrong++;
   }
   return wrong;
+}
+
+/** Height of the highest face looking up over this anchor-relative point, or -Infinity. */
+function roofHeightAt(r: FacadeResult, x: number, z: number): number {
+  let best = -Infinity;
+  for (const t of trianglesOf(r)) {
+    if (t.ny < 0.05) continue;
+    const det = (t.bz - t.cz) * (t.ax - t.cx) + (t.cx - t.bx) * (t.az - t.cz);
+    if (Math.abs(det) < 1e-12) continue;
+    const u = ((t.bz - t.cz) * (x - t.cx) + (t.cx - t.bx) * (z - t.cz)) / det;
+    const v = ((t.cz - t.az) * (x - t.cx) + (t.ax - t.cx) * (z - t.cz)) / det;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    best = Math.max(best, u * t.ay + v * t.by + (1 - u - v) * t.cy);
+  }
+  return best;
+}
+/** Lowest point of the walls that face (nx, nz) and stand on one of these outlines. */
+function wallFootFacing(e: BuildingEntry, r: FacadeResult, rings: readonly XZ[][], nx: number, nz: number): number {
+  let low = Infinity;
+  for (const t of trianglesOf(r)) {
+    if (t.nx * nx + t.nz * nz < 0.95) continue;
+    if (nearestEdge(rings, (t.ax + t.bx + t.cx) / 3 + e.anchor[0], (t.az + t.bz + t.cz) / 3 + e.anchor[2]).d > 0.02) continue;
+    low = Math.min(low, t.ay, t.by, t.cy);
+  }
+  return low;
 }
 
 /** Is there a roof (a face looking up) over this anchor-relative point, above `above`? */
@@ -258,12 +287,15 @@ describe('buildFacade: the contract', () => {
     expect(fingerprint(buildFacade(b, { lod: 0, seed: 5 }))).not.toBe(fingerprint(buildFacade(b, { lod: 0, seed: 6 })));
   });
 
-  it('puts positions relative to the anchor, in meters, standing on y = 0', () => {
+  it('puts positions relative to the anchor, in meters, with y = 0 at the base', () => {
     const e = entry('far', [{ outer: rect(520, -340, 30, 18) }], 12, { baseY: 7.5, anchor: [520, 7.5, -340] });
     for (const lod of LODS) {
-      const f = inspect(buildFacade(e, { lod }));
-      expect(f.box.minY).toBeGreaterThan(-0.011);
-      expect(f.box.minY).toBeLessThan(0.3);
+      const r = buildFacade(e, { lod });
+      const f = inspect(r);
+      // the walls go into the ground; the roof is where the height says, measured from y = 0
+      expect(f.box.minY).toBeCloseTo(-FOOT_DEPTH, 3);
+      expect(roofHeightAt(r, 3, 2)).toBeGreaterThan(11);
+      expect(roofHeightAt(r, 3, 2)).toBeLessThan(12.01);
       expect(f.box.maxY).toBeGreaterThan(11.5);
       expect(f.box.maxY).toBeLessThan(15);
       expect(f.box.minX).toBeGreaterThan(-18);
@@ -366,6 +398,72 @@ describe('buildFacade: the contract', () => {
     }
   });
 
+  it('takes its walls into the ground, as far as the ground falls away', () => {
+    const e = entry('slope', [{ outer: rect(100, -50, 20, 10) }], 9, { baseY: 5, anchor: [100, 5, -50] });
+    const rings = ringsOf(e);
+    // a slope falling to the east, 0.2 m per meter: level with the base at the anchor, 2 m under it at the east wall
+    const ground = (x: number): number => 5 - (x - 100) * 0.2;
+    for (const lod of LODS) {
+      // nobody says where the ground is: every wall goes down by the default depth
+      const blind = buildFacade(e, { lod });
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) expect(wallFootFacing(e, blind, rings, nx, nz), `lod ${lod}`).toBeCloseTo(-FOOT_DEPTH, 4);
+      // somebody does: every wall ends a margin below the lowest ground along it, and never above the base
+      const r = buildFacade(e, { lod, groundAt: ground });
+      expect(inspect(r).problems).toEqual([]);
+      expect(wallFootFacing(e, r, rings, 1, 0), `lod ${lod} east`).toBeCloseTo(-2 - FOOT_MARGIN, 4);
+      expect(wallFootFacing(e, r, rings, -1, 0), `lod ${lod} west`).toBeCloseTo(-FOOT_MARGIN, 4);
+      expect(wallFootFacing(e, r, rings, 0, 1), `lod ${lod} south`).toBeCloseTo(-2 - FOOT_MARGIN, 4);
+      expect(wallFootFacing(e, r, rings, 0, -1), `lod ${lod} north`).toBeCloseTo(-2 - FOOT_MARGIN, 4);
+      // only the depth differs
+      expect(r.triangles).toBe(blind.triangles);
+      expect(inspect(r).box.maxY).toBeCloseTo(inspect(blind).box.maxY, 5);
+      // a ground that can't answer is no ground
+      const broken = buildFacade(e, { lod, groundAt: () => { throw new Error('no terrain here'); } });
+      expect(fingerprint(broken)).toBe(fingerprint(blind));
+      expect(fingerprint(buildFacade(e, { lod, groundAt: () => Number.NaN }))).toBe(fingerprint(blind));
+    }
+  });
+
+  it('starts a taller part on the roof of the lower one beside it', () => {
+    // lidar roof levels: a 30 x 20 m body whose roof is at 10 m, and a 10 x 8 m block rising out of its middle to 14 m
+    const inner = rect(0, 0, 10, 8);
+    const style = { wall: 'concrete', roof: 'roof_gravel', style: 'academic' };
+    const e = entry('levels', [{ outer: rect(0, 0, 30, 20) }], 10, {
+      kind: 'university', heightSource: 'lidar', material: style,
+      parts: [{ footprint: { outer: rect(0, 0, 30, 20), holes: [inner.slice().reverse()] }, minHeight: 0, height: 10 }, { footprint: { outer: inner }, minHeight: 0, height: 14 }],
+    });
+    const plan = planBuilding(e, { lod: 0 });
+    const low = plan?.volumes.find((v) => v.ground && Math.abs(v.deckT - 10) < 0.01);
+    const tall = plan?.volumes.find((v) => v.ground && Math.abs(v.deckT - 14) < 0.01);
+    expect(low && tall).toBeTruthy();
+    // a lidar level is the roof itself; the parapet stands on top of it
+    expect((low?.H ?? 0) - (low?.deckT ?? 0)).toBeGreaterThan(0.2);
+    for (const run of tall?.runs ?? []) expect(run.baseT).toBeCloseTo(10, 6);
+    for (const run of (low?.runs ?? []).filter((q) => q.ring > 0)) expect(run.hidden).toBe(true);
+    for (const lod of LODS) {
+      const r = buildFacade(e, { lod });
+      expect(inspect(r).problems).toEqual([]);
+      // the block's walls come down to the roof around it, not to the top of a parapet above it
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) expect(wallFootFacing(e, r, [inner], nx, nz), `lod ${lod}`).toBeCloseTo(10, 4);
+      // and that roof runs up to them
+      // (half a meter out: nearer, the block's own coping hangs over)
+      // far away the roof is a lid at the top of the parapet, and the walls of the block pass through it
+      for (const [x, z] of [[-5.5, 0], [5.5, 0], [0, 4.5], [0, -4.5], [-12, 7]] as const) expect(roofHeightAt(r, x, z), `lod ${lod} at ${x}, ${z}`).toBeCloseTo(lod === 2 ? (low?.H ?? 0) : 10, 3);
+      expect(roofHeightAt(r, 0, 0)).toBeGreaterThan(13.9);
+    }
+    // two roofs at one height are one roof: no wall and no parapet between them
+    const twin = (h2: number) => planBuilding(entry('twin', [{ outer: rect(0, 0, 30, 20) }], 10, {
+      kind: 'university', heightSource: 'lidar', material: style,
+      parts: [{ footprint: { outer: rect(-7.5, 0, 15, 20) }, minHeight: 0, height: 10 }, { footprint: { outer: rect(7.5, 0, 15, 20) }, minHeight: 0, height: h2 }],
+    }), { lod: 0 });
+    const shared = (p: ReturnType<typeof planBuilding>) => (p?.volumes ?? []).map((v) => v.runs.filter((q) => Math.abs(q.ax) < 0.01 && Math.abs(q.bx) < 0.01)[0]);
+    expect(shared(twin(10)).map((q) => q?.hidden)).toEqual([true, true]);
+    // a step of 0.4 m: the higher one shows its wall from the lower roof up, the lower one nothing
+    const stepped = shared(twin(10.4));
+    expect(stepped.map((q) => q?.hidden)).toEqual([true, false]);
+    expect(stepped[1]?.baseT).toBeCloseTo(10, 6);
+  });
+
   it('never throws on a broken entry', () => {
     const bad: unknown[] = [
       entry('empty', [], 5),
@@ -421,7 +519,7 @@ describe('buildFacade: the contract', () => {
         }
       }
       // a key the kit knows is used as it is, where the size allows
-      if ((STYLE_KEYS as readonly string[]).includes(key) && !['parking_garage', 'house', 'shed', 'apartment', 'commercial', 'academic'].includes(key)) {
+      if ((STYLE_KEYS as readonly string[]).includes(key) && !['parking_garage', 'house', 'shed', 'kiosk', 'apartment', 'commercial', 'academic'].includes(key)) {
         expect(buildFacadeDetailed(big, { lod: 2 }).stats.style).toBe(key);
       }
     }
@@ -586,7 +684,8 @@ describe('doors', () => {
     const leaf = leaves[0]!;
     expect(leaf.door).toBe('b1:7');
     expect(Math.abs(leaf.hinge[0] - 12.5)).toBeLessThan(0.6);
-    expect(Math.abs(leaf.hinge[2] - 10)).toBeLessThan(0.5);
+    // set back by the depth of the doorway
+    expect(Math.abs(leaf.hinge[2] - 10)).toBeLessThan(0.8);
     expect(leaf.width).toBeGreaterThan(0.8);
     expect(leaf.height).toBeGreaterThan(1.95);
     // and the wall is really open there: no wall triangle covers the middle of the doorway at 1 m
@@ -708,6 +807,8 @@ interface Row {
   doorsOff: number;
   roundTrip: string | null;
   generated: boolean;
+  /** Walls that begin above the roof they rise from, and parts that begin above the roof they stand on. */
+  slots: number;
 }
 
 describe('every building of the manifest', () => {
@@ -722,7 +823,7 @@ describe('every building of the manifest', () => {
       const row: Row = {
         id: e.id, name: e.name, style: '', tier: e.tier, thrown: null, tris: [0, 0, 0], budget: 0, detail: [0, 0, 0], problems: [], degenerate: 0, reversed: 0, dropped: 0, flipped: 0,
         boxes: [] as unknown as [Box3, Box3, Box3], foot: { minX: Infinity, maxX: -Infinity, minY: 0, maxY: 0, minZ: Infinity, maxZ: -Infinity },
-        expectedTop: 0, materials: [], doors: [], doorsOff: 0, roundTrip: null, generated: !e.model?.path,
+        expectedTop: 0, materials: [], doors: [], doorsOff: 0, roundTrip: null, generated: !e.model?.path, slots: 0,
       };
       rows.push(row);
       try {
@@ -756,6 +857,12 @@ describe('every building of the manifest', () => {
           }
         }
         row.expectedTop = Math.max(e.height, e.roof?.ridgeHeight ?? 0, ...(e.parts ?? []).map((p) => p.height));
+        const plan = planBuilding(e, { lod: 0 });
+        for (const va of plan?.volumes ?? []) {
+          const roofs = (plan?.volumes ?? []).filter((vb) => vb !== va).map((vb) => vb.y0 + vb.deckT);
+          if (!va.ground && !va.floating && !roofs.some((y) => va.y0 <= y + 1e-6 && va.y0 >= y - 0.31)) row.slots++;
+          for (const run of va.runs) if (!run.hidden && run.baseT > 0.05 && !roofs.some((y) => Math.abs(y - va.y0 - run.baseT) < 1e-6)) row.slots++;
+        }
         const rep = facadeDoorsDetailed(e);
         row.doors = rep.doors;
         const rings = ringsOf(e);
@@ -817,13 +924,19 @@ describe('every building of the manifest', () => {
     expect(list(built().filter((r) => r.style === 'house' && r.tris[0] > 5000), (r) => `${r.tris[0]}`)).toEqual([]);
     expect(list(built().filter((r) => r.tris[0] > 40000), (r) => `${r.tris[0]}`)).toEqual([]);
     expect(list(built().filter((r) => r.tris[1] > r.tris[0] || r.tris[2] > r.tris[1]), (r) => r.tris.join(' / '))).toEqual([]);
-    // far away a building is a few hundred triangles at most
-    expect(list(built().filter((r) => r.tris[2] > 2500), (r) => `${r.tris[2]} at lod 2`)).toEqual([]);
+    // far away a building is massing and roof: under 500 triangles for the most intricate house, about
+    // 2,500 for the largest complex (Campus Village B, with some forty roof levels)
+    expect(list(built().filter((r) => r.tris[2] > 3200), (r) => `${r.tris[2]} at lod 2`)).toEqual([]);
+    expect(list(built().filter((r) => r.style === 'house' && r.tris[2] > 600), (r) => `${r.tris[2]} at lod 2`)).toEqual([]);
   });
 
   it('stands where the data says: on the base, on the footprint, as high as measured', () => {
     const b = built();
-    expect(list(b.filter((r) => r.boxes.some((x) => x.minY < -0.011)), (r) => `lowest point ${Math.min(...r.boxes.map((x) => x.minY)).toFixed(2)}`)).toEqual([]);
+    // walls go FOOT_DEPTH into the ground (nobody passes a ground here), and nothing goes deeper
+    expect(list(b.filter((r) => r.boxes.some((x) => x.minY < -FOOT_DEPTH - 0.001)), (r) => `lowest point ${Math.min(...r.boxes.map((x) => x.minY)).toFixed(2)}`)).toEqual([]);
+    expect(list(b.filter((r) => r.style !== 'canopy' && r.boxes.some((x) => x.minY > -FOOT_DEPTH + 0.001)), (r) => `walls end at ${Math.max(...r.boxes.map((x) => x.minY)).toFixed(2)}`)).toEqual([]);
+    // no slot between a roof and what rises from it or stands on it
+    expect(list(rows.filter((r) => r.slots > 0), (r) => `${r.slots} walls or parts begin above the roof below them`)).toEqual([]);
     expect(list(b.filter((r) => r.boxes[0].minY > 0.3), (r) => `floats at ${r.boxes[0].minY.toFixed(2)}`)).toEqual([]);
     // Beyond the outline: eaves, sun shades, canopies, and the porch and steps of a house (up to 2.9 m measured).
     const over = (r: Row, x: Box3) => Math.max(r.foot.minX - x.minX, x.maxX - r.foot.maxX, r.foot.minZ - x.minZ, x.maxZ - r.foot.maxZ);

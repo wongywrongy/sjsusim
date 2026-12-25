@@ -7,6 +7,7 @@
  */
 import type { TreeRecord, XZ } from '../../../shared/types';
 import { hash2i, seedAt, unit } from '../util/hash';
+import { KNOWN_TREES } from './known';
 
 export const KINDS = ['plane', 'elm', 'mulberry', 'oak', 'magnolia', 'crape', 'pistache', 'redwood', 'cedar', 'cypress', 'fan_palm', 'date_palm', 'clump_palm'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -65,7 +66,7 @@ const KNOWN: Record<string, readonly Kind[]> = {
   mulberry: ['mulberry'], oak: ['oak'], olive: ['oak'], camphor: ['oak'], magnolia: ['magnolia'],
   crape_myrtle: ['crape'], pistache: ['pistache'], jacaranda: ['pistache'],
   redwood: ['redwood'], cypress: ['cypress'], conifer: ['cedar'], cedar: ['cedar'], pine: ['cedar'],
-  palm_date: ['date_palm'],
+  palm_date: ['date_palm'], palm_clump: ['clump_palm'], palm_windmill: ['clump_palm'],
 };
 
 const PALMS = new Set<Kind>(['fan_palm', 'date_palm', 'clump_palm']);
@@ -99,6 +100,9 @@ export interface PlacementOptions {
   /** Drawn ground, if it differs from the records. */
   groundAt?: (x: number, z: number) => number;
 }
+
+/** Records whose species is not named. */
+const isGeneric = (r: TreeRecord) => !(r.species && (r.species in KNOWN || r.species === 'palm_fan'));
 
 /**
  * Species for records that only say "broadleaf". Two steps.
@@ -136,7 +140,7 @@ export function genericKinds(records: readonly TreeRecord[], onCampus: (x: numbe
     }
   };
   const palm = records.map((r) => r.species === 'palm_fan');
-  const generic = records.map((r) => !r.species || r.species.startsWith('broadleaf') || !(r.species in KNOWN || r.species === 'palm_fan'));
+  const generic = records.map(isGeneric);
   for (let round = 0; round < 3; round++) {
     const found: number[] = [];
     records.forEach((r, i) => {
@@ -241,6 +245,19 @@ export interface Placement {
 export function placeTrees(records: readonly TreeRecord[], variants: readonly VariantSize[], options: PlacementOptions = {}): Placement {
   const onCampus = options.onCampus ?? (() => false);
   const guess = genericKinds(records, onCampus);
+  // A few trees everybody knows: told apart in photographs, matched to the mapped tree that stands there.
+  for (const k of KNOWN_TREES) {
+    let at = -1;
+    let least = 2.5;
+    records.forEach((r, i) => {
+      const d = Math.hypot(r.x - k.x, r.z - k.z);
+      if (d < least && isGeneric(r)) {
+        least = d;
+        at = i;
+      }
+    });
+    if (at >= 0) guess[at] = k.kind;
+  }
   const byKind = new Map<Kind, number[]>();
   variants.forEach((v, i) => byKind.set(v.kind, [...(byKind.get(v.kind) ?? []), i]));
   const out: Placement = { trees: [], kinds: {}, adjusted: 0, stretched: 0 };

@@ -49,6 +49,8 @@ const seen = new Map(); // view id -> what the drawn scene shows (geometry is th
 const light = []; // per picture: brightness numbers and odd areas
 const flick = [];
 const scans = []; // the scene looked through for floating things, from one or more places
+const SCAN_MS = 30_000;
+let scanFailed = null;
 let textures = null;
 let closeups = [];
 
@@ -105,8 +107,13 @@ async function exposure(job, png, info, page) {
  */
 async function scan(page) {
   const here = await page.evaluate(() => { const { x, z } = window.__game.ctx.camera.position; return [x, z]; });
-  if (scans.length && (scans.length >= 5 || !scans.at(-1).simplified || scans.some((s) => Math.hypot(s.at[0] - here[0], s.at[1] - here[1]) < 200))) return;
-  scans.push(await page.evaluate(() => window.__qa.floating()));
+  if (scanFailed || (scans.length && (scans.length >= 5 || !scans.at(-1).simplified || scans.some((s) => Math.hypot(s.at[0] - here[0], s.at[1] - here[1]) < 200)))) return;
+  // If the scene is too much for it, stop the script in the page: the pictures are worth more than this.
+  const cdp = await page.context().newCDPSession(page);
+  const giveUp = setTimeout(() => { scanFailed = `took longer than ${SCAN_MS / 1000} s`; cdp.send('Runtime.terminateExecution').catch(() => {}); }, SCAN_MS);
+  try { scans.push(await page.evaluate(() => window.__qa.floating())); }
+  catch (e) { scanFailed ??= String(e.message).split('\n')[0]; }
+  finally { clearTimeout(giveUp); await cdp.detach().catch(() => {}); }
 }
 
 /** Everything the scans found, each thing once. What is only wrong in a simplified level is kept apart. */
@@ -123,7 +130,7 @@ function merged() {
   return {
     floats, gaps, sunk, buried, floatCount: floats.length + more('floats', 'floatCount'), gapCount: gaps.length + more('gaps', 'gapCount'), sunkCount: sunk.length + more('sunk', 'sunkCount'), buriedCount: buried.length + more('buried', 'buriedCount'),
     simple: all('floats').filter((f) => f.simplified), things: max('things'), simplified: Math.min(...scans.map((s) => s.simplified)), triangles: max('triangles'), inAir: max('inAir'),
-    truncated: scans.some((s) => s.truncated), declared: skippedMax('declared'), unreadable: skippedMax('unreadable'), ms: scans.reduce((n, s) => n + s.ms, 0),
+    truncated: scans.some((s) => s.truncated), declared: skippedMax('declared'), scenery: skippedMax('scenery'), unreadable: skippedMax('unreadable'), ms: scans.reduce((n, s) => n + s.ms, 0),
   };
 }
 /** It hangs over a roof or another thing, not over the ground. */
@@ -160,7 +167,7 @@ try {
     onEnd: async (page, last) => {
       if (!page) return;
       if (!scans.length) await scan(page);
-      const scene = merged();
+      const scene = merged() ?? { floats: [], gaps: [], sunk: [], buried: [] };
       textures = await page.evaluate(() => window.__qa.materials());
       // A close-up of the worst findings, so nobody has to go and look for them.
       mkdirSync(dir, { recursive: true });
@@ -239,9 +246,10 @@ part.numbers.unsteadyShare = Math.max(0, ...flick.map((f) => Math.round(f.noise 
 
 const near = (f) => { const b = data.manifest.buildings.find((e) => Math.hypot(e.anchor[0] - f.x, e.anchor[2] - f.z) < 120 && e.footprint.some((p) => { let inside = false; const r = p.outer; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > f.z !== r[j][1] > f.z && f.x < ((r[j][0] - r[i][0]) * (f.z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside; return inside; })); return b ? ` (${b.name ?? b.id})` : ''; };
 const scene = merged();
+if (scanFailed) part.add('fail', 'scene:gave-up', `the search for floating things did not finish: ${scanFailed}. ${scans.length} of the places were looked at`, { rank: 80 });
 const shot = (f) => closeups.filter((c) => c.finding.name === f.name && c.finding.x === f.x && c.finding.z === f.z).map((c) => c.file);
 if (scene) {
-  part.numbers.scene = { parts: scene.things, triangles: scene.triangles, inTheAir: scene.inAir, floating: scene.floatCount, sunk: scene.sunkCount, buried: scene.buriedCount, gaps: scene.gapCount, inSimplifiedLevels: scene.simple.length, declaredFloating: scene.declared, unreadable: scene.unreadable, scans: scans.length, ms: scene.ms };
+  part.numbers.scene = { parts: scene.things, triangles: scene.triangles, inTheAir: scene.inAir, floating: scene.floatCount, sunk: scene.sunkCount, buried: scene.buriedCount, gaps: scene.gapCount, inSimplifiedLevels: scene.simple.length, declaredFloating: scene.declared, scenery: scene.scenery, unreadable: scene.unreadable, scans: scans.length, ms: scene.ms };
   const describe = (f) => `${f.name}${f.instance !== null ? ` #${f.instance}` : ''}${near(f)}, ${f.size.join(' x ')} m`;
   // One line per building: what hangs there usually has one cause. Bars thinner than 5 cm are hardly visible: a warning.
   const groups = new Map();

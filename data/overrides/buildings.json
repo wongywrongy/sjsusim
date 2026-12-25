@@ -185,5 +185,8 @@
   },
   "w973338176": {
     "model": {"path":"models/landmarks/king_library_canopy.glb","lod1Path":"models/landmarks/king_library_canopy_lod1.glb"}
+  },
+  "w791962171": {
+    "height": 4
   }
 }

@@ -12,8 +12,10 @@ import type { Kind, PlacedTree } from './placement';
 
 /** How dull the leaves are. Magnolia and oak leaves are waxy, elm and redwood are not. */
 const ROUGHNESS: Record<Kind, number> = {
-  plane: 0.62, elm: 0.68, mulberry: 0.6, oak: 0.55, magnolia: 0.38, crape: 0.55, pistache: 0.6, redwood: 0.72, cedar: 0.75, cypress: 0.8, fan_palm: 0.55, date_palm: 0.55, clump_palm: 0.58,
+  plane: 0.62, elm: 0.68, mulberry: 0.6, oak: 0.55, magnolia: 0.5, crape: 0.55, pistache: 0.6, redwood: 0.72, cedar: 0.75, cypress: 0.8, fan_palm: 0.55, date_palm: 0.55, clump_palm: 0.58,
 };
+/** Color of a species next to its leaf pictures: brightness, warmth (units of 13 % and 16 %, see material.ts). */
+const LOOK: Partial<Record<Kind, readonly [number, number]>> = { plane: [-1.1, -0.9], mulberry: [-0.7, -0.4], elm: [-0.3, 0] };
 const PALMS = new Set<Kind>(['fan_palm', 'date_palm', 'clump_palm']);
 
 function table(data: Float32Array, width: number, height: number, name: string): DataTexture {
@@ -30,11 +32,12 @@ export function treeTexels(trees: readonly PlacedTree[], manifest: TreeManifest)
   const rows = Math.max(1, Math.ceil(trees.length / 256));
   const d = new Float32Array(1024 * rows * 4);
   trees.forEach((t, i) => {
+    const [shade, warmth] = LOOK[manifest.variants[t.variant]!.kind] ?? [0, 0];
     d.set([
       t.x, t.y, t.z, t.yaw,
       t.fit.side, t.fit.trunk, t.fit.crown, t.fit.leaf,
       t.fit.girth, manifest.variants[t.variant]!.base, t.height, t.radius,
-      t.shade, t.warmth, t.phase, t.variant,
+      t.shade + shade, t.warmth + warmth, t.phase, t.variant,
     ], i * 16);
   });
   return table(d, 1024, rows, 'trees:places');
@@ -48,7 +51,7 @@ export function variantTexels(manifest: TreeManifest): DataTexture {
     const row = [
       [v.height, v.radius, v.base, 0],
       ...v.far.map((f) => [...f, 0]),
-      [v.at.level[0], v.at.level[1] / 1024, v.at.level[2] / 1024, 0],
+      [v.at.level[0], v.at.level[1] / 1024, v.at.level[2] / 1024, manifest.far.width / 1024],
       [v.at.raised[0], v.at.raised[1] / 1024, v.at.raised[2] / 1024, 0],
       [v.leaf, leaves + v.bark, ROUGHNESS[v.kind], PALMS.has(v.kind) ? 1 : 0],
       [0, 0, 0, 0],

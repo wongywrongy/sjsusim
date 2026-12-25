@@ -14,7 +14,7 @@ import type { DoorLink } from '../../../shared/types';
 import { locateEntrance, locateLink, type BuildingPlan, type CheckedLink, type Opening, type Run, type Volume } from './plan';
 import { emitFlatRoof } from './roofs';
 import type { DoorSpec, WindowSpec } from './styles';
-import { emitOpening, reveals, runFrame, type EmitCtx } from './walls';
+import { emitOpening, footAo, reveals, runFrame, wallFoot, type EmitCtx } from './walls';
 
 // ---------- parking garage ----------
 
@@ -310,8 +310,11 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
     const L = run.length;
     const topT = Math.min(...run.top.map((p) => p.t));
     const grounded = vol.ground && run.baseT < 0.05;
-    const panel = new WallPanel(L, run.baseT, run.top);
-    if (grounded) panel.addLevel(1.7);
+    const panel = new WallPanel(L, wallFoot(vol, run), run.top);
+    if (grounded) {
+      panel.addLevel(0);
+      panel.addLevel(1.7);
+    }
     const bays = lod < 2 && nLevels > 0 ? garageBays(run, site) : [];
     const isRamp = run === site.rampRun && bays.length > 0;
     const entranceBay = entranceBayOf(run, site, bays);
@@ -360,7 +363,7 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
     }
 
     const ao = (s: number, t: number): number => {
-      let a = grounded ? 0.62 + 0.38 * Math.min(1, t / 1.7) : 1;
+      let a = grounded ? 0.62 + 0.38 * Math.max(0, Math.min(1, t / 1.7)) : 1;
       if (run.turn0 < -0.3) a *= 0.8 + 0.2 * Math.min(1, s / 1.3);
       if (run.turn1 < -0.3) a *= 0.8 + 0.2 * Math.min(1, (L - s) / 1.3);
       return a;
@@ -410,7 +413,8 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
           if (run.turn0 > 0.3) faces &= ~FACE_LEFT;
         }
         if (i === lines.length - 1 && b > L - 0.01) b = run.turn1 > 0.3 ? L + COL_OUT : L;
-        boxL(wallPart, f, a, b, run.baseT, topT, 0, COL_OUT, faces, grounded ? 0.62 : 0.9, 0.97);
+        const foot = wallFoot(vol, run);
+        boxL(wallPart, f, a, b, foot, topT, 0, COL_OUT, faces, grounded ? footAo(0.62, 0.97, foot, topT) : 0.9, 0.97);
       }
     }
   }

@@ -45,9 +45,15 @@ def ground_ring():
     nb, ne = WF(P.NB1, P.NB2), WF(P.N1, P.R0)
     L = nb.L
     return ([ab(P.OPEN_4[1], e), ab(P.OPEN_4[1], 0), P.E2, P.W0, P.BS0, P.BST, P.LB, P.LB2, P.S0, P.S1, P.CAMPUS_CORNER, P.CAMPUS_DOORS[0]]
-            + P.STORE_GLASS + [ne.P(P.NE_GLASS_END, 0)[:2], P.R0, P.R1, P.R2, P.R3, P.NB0, P.NB1,
+            + P.STORE_GLASS + [ne.P(P.NE_GLASS_END, 0)[:2], P.R0, P.R1, P.R2, P.R3] + bump_ne() + [P.NB1,
                nb.P(L - P.OPEN_NB[1], 0)[:2], nb.P(L - P.OPEN_NB[1], 0, -e)[:2], nb.P(L - P.OPEN_NB[0], 0, -e)[:2], nb.P(L - P.OPEN_NB[0], 0)[:2],
-               P.NB2, P.E1, ab(0, P.OPEN_SF[1]), ab(e, P.OPEN_SF[1]), ab(e, n), ab(n, n), ab(n, e)])
+               P.NB2, P.NW1, P.E1, ab(0, P.OPEN_SF[1]), ab(e, P.OPEN_SF[1]), ab(e, n), ab(n, n), ab(n, e)])
+
+
+def bump_ne():
+    """Where the slab's kinked bump stands in front of the San Fernando block: its tip, then back onto the block's face."""
+    nb = WF(P.NB0, P.NB1)
+    return [P.BN1, nb.P((P.BN1[0] - P.NB0[0]) / nb.d[0], 0)[:2]]
 
 
 def corner_pier():
@@ -67,7 +73,10 @@ def solids():
     se, k = WF(P.S0, P.S1), P.BLOCK
     out = {"building": ground_ring(), "corner_pier": corner_pier(), "campus_pier": campus_pier(),
            "stone_wall": [se.P(s, 0, o)[:2] for s, o in ((k["s"][0], 0.0), (k["s"][0], k["out"] + 0.1), (k["s"][1], k["out"] + 0.1), (k["s"][1], 0.0))],
-           "campus_skylight": [P.SKYLIGHT[1], P.SKYLIGHT[2], P.CAMPUS_CORNER], "city_skylight": [ab(4.0, 4.0), ab(6.1, 4.0), ab(6.1, 6.1), ab(4.0, 6.1)],
+           "campus_skylight": exterior.skylight_rail() + [P.SKYLIGHT[2], P.CAMPUS_CORNER],
+           "city_skylight": [ab(exterior.CITY_RAIL, exterior.CITY_RAIL), ab(P.NOTCH, exterior.CITY_RAIL), ab(P.NOTCH, P.NOTCH), ab(exterior.CITY_RAIL, P.NOTCH)],
+           "glass_side_panel_1": strip(ab(P.NOTCH + 0.02, P.ARCADE), ab(P.NOTCH + 0.02, P.ARCADE - P.LEDGE_OUT + 0.02), 0.04),
+           "glass_side_panel_2": strip(ab(P.ARCADE, P.NOTCH + 0.02), ab(P.ARCADE - P.LEDGE_OUT + 0.02, P.NOTCH + 0.02), 0.04),
            "cafe_terrace_wall_1": strip(P.PATIO[0], P.PATIO[1]), "cafe_terrace_wall_2": strip(P.PATIO[1], P.PATIO[2])}
     x0, x1 = P.CHEEK_PROFILE[0][0], P.CHEEK_PROFILE[1][0]
     for i, f in enumerate(exterior.cheek_frames()):
@@ -76,6 +85,10 @@ def solids():
             x, y, size, _ = P.CUBE
             r = size / 2
             out["stone_cube_%d" % (i + 1)] = [at(f, x + dx * r, y + dy * r) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i, (p, q) in enumerate(exterior.ramp_rails()):
+        out["ramp_rail_%d" % (i + 1)] = strip(p, q, 0.05)
+    for i, (p, q) in enumerate(exterior.stair_rails()):
+        out["stair_rail_%d" % (i + 1)] = strip(p, q, 0.05)
     return {n: r if area(r) > 0 else r[::-1] for n, r in out.items()}
 
 
@@ -162,8 +175,8 @@ def front_table(c, frame, kinds):
 def write(folder, c, frame, b, can, ter, base):
     F = P.FLOOR
     rings = {"1": ground_ring()}
-    corner = [P.K, P.E2, P.W0, P.BS0, P.BST, P.LB, P.LB2, P.S0, P.S1, (P.BOX_U, P.INNER_S), (P.BOX_U, P.INNER_N), P.N0, P.N1, P.R0, P.R1, P.R2, P.R3,
-              P.NB0, P.NB1, P.NB2, P.E1]
+    corner = [P.K, P.E2, P.W0, P.BS0, P.BST, P.LB, P.LB2, P.S0, P.S1, (P.BOX_U, P.INNER_S), (P.BOX_U, P.INNER_N), P.N0, P.N1, P.R0, P.R1, P.R2, P.R3] + bump_ne() + [
+              P.NB1, P.NB2, P.NW1, P.E1]
     for k in "234":
         rings[k] = corner
     face = WF(P.SAIL_A, P.SAIL_B).shifted(P.SAIL_OUT)
@@ -196,27 +209,31 @@ def write(folder, c, frame, b, can, ter, base):
         "outlines": {k: [rr(p) for p in v] for k, v in rings.items()},
         "outlineWorld": [world(frame, p) for p in rings["1"]],
         "volumes": [
-            {"name": "4th Street slab", "ring": [rr(p) for p in P.TALL_SW], "levels": [1, 8], "roof": P.ROOF},
-            {"name": "San Fernando slab", "ring": [rr(p) for p in P.TALL_NE], "levels": [1, 8], "roof": P.ROOF},
+            {"name": "4th Street slab", "alsoCalled": "west and south-west slab", "ring": [rr(p) for p in P.TALL_SW], "levels": [1, 8], "roof": P.ROOF},
+            {"name": "San Fernando slab", "alsoCalled": "north-east and east slab", "ring": [rr(p) for p in P.TALL_NE], "levels": [1, 8], "roof": P.ROOF},
             {"name": "corner block", "ring": [rr(p) for p in P.CORNER_BLOCK], "levels": [1, 4], "roof": P.LOW_ROOF},
             {"name": "San Fernando block", "ring": [rr(p) for p in P.SF_BLOCK], "levels": [1, 4], "roof": P.LOW_ROOF},
             {"name": "4th Street block", "ring": [rr(p) for p in P.SOUTH_BLOCK], "levels": [1, 4], "roof": P.LOW_ROOF},
             {"name": "campus glass box", "ring": [[P.BRIDGE_U1, P.INNER_S], [P.BOX_U, P.INNER_S], [P.BOX_U, P.INNER_N], [P.BRIDGE_U1, P.INNER_N]], "levels": [1, 4], "roof": P.LOW_ROOF},
             {"name": "bridge", "ring": [[P.BRIDGE_U0, P.INNER_S], [P.BRIDGE_U1, P.INNER_S], [P.BRIDGE_U1, P.INNER_N], [P.BRIDGE_U0, P.INNER_N]], "levels": [1, 8], "roof": P.ROOF},
-            {"name": "sail room", "ring": [rr(face.p0), rr(face.p1), [P.SAIL_U1, P.SAIL_V0], [P.SAIL_U1, P.SAIL_V1]], "levels": [5, 8], "roof": "roof.sail"}],
+            {"name": "sail room", "alsoCalled": "north slab, reading-room roof", "ring": [rr(face.p0), rr(face.p1), [P.SAIL_U1, P.SAIL_V0], [P.SAIL_U1, P.SAIL_V1]], "levels": [5, 8], "roof": "roof.sail"}],
         "openings": {
-            "atrium": {"ring": [rr(p) for p in vo], "from": F[1], "source": "lidar (roof of the light court); the hole in each floor is a guess",
+            "atrium": {"ring": [[u0, P.INNER_S], [P.ATRIUM_MID[1], P.INNER_S], [P.ATRIUM_MID[1], P.INNER_N], [u0, P.INNER_N]], "lightCourt": [rr(p) for p in vo], "from": F[1], "to": P.ATRIUM_MID[2],
+                       "floorsCut": ["2", "3", "4", "5"], "source": "lidar (glass roofs) and the atrium photo; the exact floor edges are a guess",
                        "roof": [{"u": [P.ATRIUM_SLOPE[0], P.ATRIUM_SLOPE[2]], "from": P.ATRIUM_SLOPE[1], "to": P.ATRIUM_SLOPE[3], "what": "sloped skylight"},
                                 {"u": [P.ATRIUM_MID[0], P.ATRIUM_MID[1]], "at": P.ATRIUM_MID[2], "what": "flat skylight"},
                                 {"u": [P.ATRIUM_LOW[0], P.ATRIUM_LOW[1]], "at": P.ATRIUM_LOW[2], "what": "low roof next to the bridge"}],
                        "note": "between the slabs, about 8 m wide; the slabs' inner walls stand at v = %.2f and %.2f" % (P.INNER_S, P.INNER_N)},
-            "sailRoom": {"note": "tall room behind the sail glass, open up to the sloped roof; galleries are a guess", "source": "guess"},
+            "sailRoom": {"note": "eighth-floor reading room under the sloped roof; clear glass along its high (north-east) side", "level": "8", "source": "docs/modeling/interior-king-library.md, lidar"},
             "campusLobby": {"ring": [rr(p) for p in ((P.BOX_U, P.INNER_S), P.CAMPUS_CORNER, P.CAMPUS_DOORS[0], P.CAMPUS_DOORS[1])], "source": "photo",
                             "roof": {"plane": list(P.PYRAMID_PLANE), "note": "world Y of the glass pyramid = a*u + b*v + c"},
                             "note": "entrance hall between the doors and the glass box (u = %.2f), open up to the glass pyramid" % P.BOX_U},
             "cityLobby": {"height": r3(P.SOFFIT - F[1]), "note": "two storeys high behind the glass at the street corner", "source": "photo"},
-            "stairs": [], "escalators": [],
-            "unknown": "stairs, escalators and lifts cannot be seen from outside, so none are placed; the two lower boxes in `roofBoxes` are likely lift machine rooms",
+            "stairs": [],
+            "escalators": [{"zone": [[P.ATRIUM_FLAT_U, 0.3], [P.ATRIUM_MID[1], 0.3], [P.ATRIUM_MID[1], P.INNER_N], [P.ATRIUM_FLAT_U, P.INNER_N]], "from": "1", "to": "5",
+                            "note": "stacked scissor-fashion in pairs along the atrium's north-east side, one flight per storey, at least four flights; where each flight starts is not known",
+                            "source": "atrium photo, by way of docs/modeling/interior-king-library.md; the 2.6 m width of the zone is a guess"}],
+            "unknown": "stairs and lifts cannot be seen from outside, so none are placed; the two lower boxes in `roofBoxes` are likely lift machine rooms",
             "roofBoxes": [{"ring": [[x[0], x[1]], [x[2], x[1]], [x[2], x[3]], [x[0], x[3]]], "top": x[4], "kind": kind}
                           for kind, rows in (("penthouse", P.PENTHOUSES), ("lift room (likely)", P.LIFT_ROOMS)) for x in rows]},
         "doors": door_table(c, frame, ter),

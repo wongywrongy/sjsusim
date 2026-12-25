@@ -100,6 +100,47 @@ def crossings(ring):
     return c
 
 
+def in_ring(x, z, ring):
+    """Even-odd test: is (x, z) inside the ring?"""
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, zi = ring[i]
+        xj, zj = ring[j]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def trunks_in_buildings(trees, buildings):
+    """-> [(tree index, building id)] for every trunk inside a footprint (holes are outside)."""
+    polys = []
+    for b in buildings:
+        if not isinstance(b, dict):
+            continue
+        for p in b.get("footprint") or []:
+            try:
+                outer = [(float(q[0]), float(q[1])) for q in p["outer"]]
+                holes = [[(float(q[0]), float(q[1])) for q in h] for h in p.get("holes") or []]
+            except (TypeError, ValueError, KeyError, IndexError):
+                continue                      # a broken outline is reported by check_entry
+            if len(outer) >= 3:
+                xs = [q[0] for q in outer]
+                zs = [q[1] for q in outer]
+                polys.append((min(xs), min(zs), max(xs), max(zs), outer, holes, b.get("id")))
+    out = []
+    for i, t in enumerate(trees):
+        if not (isinstance(t, dict) and is_num(t.get("x")) and is_num(t.get("z"))):
+            continue
+        x, z = t["x"], t["z"]
+        for x0, z0, x1, z1, outer, holes, bid in polys:
+            if x0 <= x <= x1 and z0 <= z <= z1 and in_ring(x, z, outer) and not any(in_ring(x, z, h) for h in holes):
+                out.append((i, bid))
+                break
+    return out
+
+
 def check_xz_list(rep, where, pts, min_len):
     if not isinstance(pts, list) or len(pts) < min_len:
         rep.err(where, "needs a list of at least %d [x, z] points" % min_len)
@@ -463,7 +504,12 @@ def validate():
                 if not all(is_num(f[k]) for k in ("x", "y", "z")):
                     rep.err(w, "x, y, z must be numbers")
                 check_tags(rep, w, f["tags"])
-            # the statue is a point until the lead adds a hand-made prop with the same id; never both, never neither
+            # the statue is a point until the lead adds a hand-made prop with the same id; never both, never neither.
+            # A prop with another id on the same spot leaves the point (the directory and QA read it);
+            # the point then names that prop in tags.prop.
+            for f in pts:
+                if isinstance(f, dict) and isinstance(f.get("tags"), dict) and "prop" in f["tags"] and f["tags"]["prop"] not in prop_ids:
+                    rep.err("points[%s]" % f.get("id"), "tags.prop names %r, which is not in props.json" % (f["tags"]["prop"],))
             if "victory_salute" in prop_ids:
                 if "victory_salute" in ids:
                     rep.err("points.json", "victory_salute is in props.json, so it must not also be a point")
@@ -494,6 +540,16 @@ def validate():
                     rep.warn(w, "species key %r is not in the documented list" % (t["species"],))
                 if t["source"] not in TREE_SOURCES:
                     rep.err(w, "bad source %r" % (t["source"],))
+            # no trunk inside a building: roofs, masts and overhanging crowns must not become trees
+            # (a tree in a courtyard, that is inside a hole of the outline, is fine)
+            if isinstance(man, dict) and isinstance(man.get("buildings"), list):
+                inside = trunks_in_buildings(trees, man["buildings"])
+                for i, bid in inside[:20]:
+                    rep.err("trees[%d]" % i, "the trunk at (%s, %s) stands inside the outline of building %s"
+                            % (trees[i].get("x"), trees[i].get("z"), bid))
+                if len(inside) > 20:
+                    rep.err("trees.json", "%d trunks stand inside building outlines" % len(inside))
+                info["treesInBuildings"] = len(inside)
             info["trees"] = len(trees)
     return rep, info
 

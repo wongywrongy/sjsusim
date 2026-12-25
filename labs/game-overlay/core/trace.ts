@@ -178,9 +178,26 @@ export function traceStrokes(pic: Picture, opts: TraceOptions = {}): Stroke[] {
     for (let k = 1; k <= chain.length; k++) {
       const cut = k === chain.length || Math.abs(focal / data[chain[k]! * 4 + 3]! - focal / data[chain[k - 1]! * 4 + 3]!) > 0.35 + 0.03 * (focal / data[chain[k - 1]! * 4 + 3]!);
       if (!cut) continue;
-      if (k - from >= minLen) emit(chain.slice(from, k));
+      if (k - from >= minLen) bySky(chain.slice(from, k));
       from = k;
     }
+  }
+  /** One roof line can have sky behind one half and a tower behind the other: those are two strokes, or a skyline would lose it. */
+  function bySky(chain: number[]) {
+    const cuts = [0];
+    let sky = mask[chain[0]!]! & SKY;
+    for (let k = 1; k < chain.length; k++) {
+      const now = mask[chain[k]!]! & SKY;
+      if (now === sky || k - cuts[cuts.length - 1]! < minLen || chain.length - k < minLen) continue;
+      let agree = 0;
+      for (let j = k; j < k + minLen; j++) if ((mask[chain[Math.min(j, chain.length - 1)]!]! & SKY) === now) agree++;
+      if (agree < minLen * 0.8) continue;
+      cuts.push(k);
+      sky = now;
+    }
+    cuts.push(chain.length);
+    // Neighbours share a pixel, so the pen does not lift.
+    for (let c = 0; c + 1 < cuts.length; c++) emit(chain.slice(cuts[c]!, Math.min(chain.length, cuts[c + 1]! + 1)));
   }
   function emit(chain: number[]) {
     // The third axis is how many pixels the point shifts when the eye moves one metre. 1.7 px is under 0.1 degrees.
@@ -208,6 +225,68 @@ export function traceStrokes(pic: Picture, opts: TraceOptions = {}): Stroke[] {
   }
   strokes.sort((s, t) => t.length - s.length || s.uv[0]! - t.uv[0]!);
   return strokes.slice(0, opts.maxStrokes ?? 260);
+}
+
+/**
+ * A pen does not draw every window bar of a far facade. Lines against the sky always stay; then, longest first, a line
+ * stays only when most of it keeps `gap` away from what is already drawn, and when it is not a scribble. A box keeps all
+ * its edges, a detailed model keeps the ones that tell you which building it is.
+ */
+export function spread(strokes: Stroke[], gap: number): Stroke[] {
+  const cells = new Map<number, number[]>(); // a, b, direction a, direction b, ...
+  const cell = (a: number, b: number) => (Math.floor(a / gap) + 4096) * 8192 + Math.floor(b / gap) + 4096;
+  const walk = (s: Stroke, visit: (a: number, b: number, da: number, db: number) => void) => {
+    for (let k = 0; k + 3 < s.uv.length; k += 2) {
+      const a = s.uv[k]!;
+      const b = s.uv[k + 1]!;
+      const da = s.uv[k + 2]! - a;
+      const db = s.uv[k + 3]! - b;
+      const l = Math.hypot(da, db);
+      const n = Math.max(1, Math.round((l / gap) * 2));
+      if (l > 0) for (let i = 0; i < n; i++) visit(a + (da * (i + 0.5)) / n, b + (db * (i + 0.5)) / n, da / l, db / l);
+    }
+  };
+  const bends = (s: Stroke) => {
+    let sum = 0;
+    for (let k = 0; k + 5 < s.uv.length; k += 2) {
+      const a = Math.atan2(s.uv[k + 3]! - s.uv[k + 1]!, s.uv[k + 2]! - s.uv[k]!);
+      const b = Math.atan2(s.uv[k + 5]! - s.uv[k + 3]!, s.uv[k + 4]! - s.uv[k + 2]!);
+      sum += Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+    }
+    return sum;
+  };
+  const kept: Stroke[] = [];
+  for (const s of [...strokes].sort((x, y) => Number(y.kind === 'sky') - Number(x.kind === 'sky') || y.length - x.length)) {
+    if (s.kind !== 'sky') {
+      if (bends(s) > 1.5 + s.length * 22) continue;
+      let all = 0;
+      let close = 0;
+      const short = s.length < gap * 4;
+      walk(s, (a, b, da, db) => {
+        all++;
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            const c = cells.get(cell(a + i * gap, b + j * gap));
+            for (let q = 0; c && q < c.length; q += 4) {
+              if (Math.hypot(c[q]! - a, c[q + 1]! - b) < gap && (short || Math.abs(c[q + 2]! * da + c[q + 3]! * db) > 0.75)) {
+                close++;
+                return;
+              }
+            }
+          }
+        }
+      });
+      if (close > all * 0.5) continue;
+    }
+    kept.push(s);
+    walk(s, (a, b, da, db) => {
+      const k = cell(a, b);
+      const c = cells.get(k);
+      if (c) c.push(a, b, da, db);
+      else cells.set(k, [a, b, da, db]);
+    });
+  }
+  return kept.sort((x, y) => y.length - x.length || x.uv[0]! - y.uv[0]!);
 }
 
 /** Zhang-Suen thinning, in place. Keeps the flags of the pixels that stay. */

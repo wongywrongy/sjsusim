@@ -158,7 +158,8 @@ def ring(m):
     m.flat(inner, lambda u, v: P.Z_RING0 + (P.Z_RING1 - P.Z_RING0) * (u - ug) / (UR - ug), "plaster", MEMBRANE)
     for u0, u1, q0, q1, z1 in ((60.3, 61.8, -19.7, -18.2, 12.66), (61.3, 62.3, 10.8, 11.8, 13.3), (56.5, 57.7, -6.0, -4.8, 12.75)):
         m.tint = UNIT
-        m.box(u0, u1, q0, q1, 12.0, z1, "metal", skip="B")
+        low = P.Z_RING0 + (P.Z_RING1 - P.Z_RING0) * (u1 - ug) / (UR - ug)       # the roof falls to the east: stand on its low side
+        m.box(u0, u1, q0, q1, low - .03, z1, "metal", skip="B")
 
 
 def annexes(m):
@@ -192,7 +193,7 @@ def dock(m, reg, paving):
     v0, v1, zh = P.DOCK
     ub, vk, uk = 56.2, 15.2, 61.73
     if m.lod:
-        quad(m, [(UR - .9, v0, BASE), (UR - .9, v1, BASE), (UR - .9, v1, zh), (UR - .9, v0, zh)], (1, 0, 0), SHADOW)
+        quad(m, [(UR - .9, v0, BASE), (UR - .9, v1, BASE), (UR - .9, v1, zh), (UR - .9, v0, zh)], (1, 0, 0), tone(TAN, .55))
         quad(m, [(UR - .9, v0, zh), (UR, v0, zh), (UR, v1, zh), (UR - .9, v1, zh)], (0, 0, -1), SHADOW)
         for v, g in ((v0, 1), (v1, -1)):
             quad(m, [(UR - .9, v, BASE), (UR, v, BASE), (UR, v, zh), (UR - .9, v, zh)], (0, g, 0), SAND_D)

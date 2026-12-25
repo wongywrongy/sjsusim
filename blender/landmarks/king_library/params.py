@@ -98,15 +98,17 @@ SAIL_V0, SAIL_V1 = -6.55, 4.41
 SAIL_PLANE = (0.0, 0.5007, 42.824)  # z = a u + b v + c
 
 # Between the slabs [lidar]
-ATRIUM_FLAT_U = 5.5                # flat main roof up to here
-ATRIUM_SLOPE = (5.5, 31.5, 15.3, 25.9)   # sloped skylight: u0, z0, u1, z1
+ATRIUM_FLAT_U = 4.3                # flat main roof up to here
+ATRIUM_SLOPE = (4.3, 32.16, 15.3, 25.93)   # sloped skylight: u0, z0, u1, z1
 ATRIUM_MID = (15.3, 23.8, 23.7)    # flat skylight: u0, u1, z
 ATRIUM_LOW = (23.8, 31.95, 19.2)   # lowest roof next to the bridge
 
 # Rooftop: (u0, v0, u1, v1, top) [lidar]
 PENTHOUSES = [(-25.9, 14.6, -10.6, 21.4, 41.77), (-25.9, -24.0, -12.5, -18.3, 41.77),
               (22.9, 13.5, 36.2, 18.4, 41.83), (7.0, -23.2, 23.0, -15.9, 41.72)]
-LIFT_ROOMS = [(3.4, 10.0, 19.0, 16.06, 41.20), (24.5, -24.0, 33.0, -12.7, 41.10)]
+LIFT_ROOMS = [(3.15, 9.9, 19.0, 15.70, 41.10), (24.5, -24.0, 33.0, -12.7, 41.10)]
+# Thin walls on the roof: one plane over the back of the street recess, and the raised edges of the lift room in front of it
+ROOF_WALLS = [(3.1, 15.70, 19.0, 16.00, 42.68), (3.15, 9.9, 3.40, 15.70, 41.57), (18.75, 9.9, 19.0, 15.70, 41.57)]
 SCREENS = [[(-29.0, 18.0), (-26.3, 21.7), (-7.3, 21.7), (-3.0, 17.0)],
            [(19.0, 16.6), (22.0, 18.6), (41.0, 18.6), (42.5, 13.2)],
            [(-31.0, -16.0), (-26.5, -24.4), (-9.0, -24.4), (-6.3, -19.0)],

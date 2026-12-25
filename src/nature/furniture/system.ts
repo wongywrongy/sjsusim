@@ -12,6 +12,9 @@
  *   - One material for everything. The models carry their look in the vertices: colour (albedo x ambient
  *     occlusion), metalness and roughness in the two texture coordinates, and an alpha that is 1 only on
  *     the lamp globe, which glows when the lamps are on.
+ *   - Shadows: what is close casts one, and so does every lamp post in sight on medium and high. All of
+ *     them are cast by the far model (a third instanced mesh per kind that only the shadow passes draw),
+ *     because a shadow pass repeats every triangle and the near models have seven times as many.
  */
 import { type BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, type IUniform, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,7 +26,7 @@ import type { GroundHit } from '../ground/query';
 import type { GroundClip } from '../ground/view';
 import { groundLampLights } from '../lamps';
 import { FURNITURE_KINDS, furnitureItems, type FurnitureItem, type FurnitureKind } from './items';
-import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, nextLevel, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
+import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, newStand, nextLevel, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
 import { emptyReport, placeFurniture, type PlaceInput, type PlaceReport } from './place';
 
 export interface FurnitureSystemOptions {
@@ -52,7 +55,7 @@ export interface FurnitureStats {
   /** Triangles and draw calls of the main pass, before the camera's own culling. */
   triangles: number;
   drawCalls: number;
-  /** Instanced meshes that also go into each shadow pass, and their triangles (once per pass, at most). */
+  /** Instanced meshes drawn into each shadow pass, and their triangles (per pass, at most; all are far models). */
   shadowCasters: number;
   shadowTriangles: number;
   /** Vertex and index data of the loaded models, and the instance matrices. */
@@ -66,10 +69,13 @@ export interface FurnitureStats {
   standIns: Record<string, number>;
   moved: number;
   maxMove: number;
-  /** Wide items with a foot over a curb or a step (ids, 12 at most). */
+  /** Wide items with a foot over a curb or a step (ids, 12 at most), and wide items that lean with sloping ground. */
   hanging: number;
   hangingIds: string[];
-  /** Outlines added to the collision world by this system. */
+  leaning: number;
+  /** The steepest lean among the drawn items, in percent. */
+  maxLean: number;
+  /** Outlines this system has in the collision world. They are added once the drawn ground is there. */
   colliders: number;
   /** What the heights were read from. */
   standsOn: 'drawn ground' | 'groundAt' | 'nothing yet';
@@ -94,8 +100,12 @@ const JUMP = 10;
  * same span the Light track switches its lamp light on over (sun 1.2 degrees up to 2.4 degrees down).
  */
 const LAMPS_ON: [number, number] = [0.14, 0.55];
-/** Radiance of a lit globe, before its own near-white colour: the warm white of the path lamps, far above what the tone mapping shows as white. */
-const GLOW: [number, number, number] = [7.8, 5.64, 3.48];
+/**
+ * How bright a lit globe is on the screen: its radiance times the exposure, before its own near-white
+ * colour. Through ACES tone mapping this comes out as a warm white, about (246, 233, 208). Much more
+ * and the tone mapping bleaches it to plain white.
+ */
+const GLOW: [number, number, number] = [2.64, 1.45, 0.63];
 
 interface ModelInfo {
   files?: { lod0?: string; lod1?: string };
@@ -125,6 +135,10 @@ interface KindState {
   buckets: [Bucket | null, Bucket | null];
   state: [LoadState, LoadState];
   drawn: [number, number];
+  /** The far model once more, holding the items that are close: drawn in the shadow passes only. */
+  shade: InstancedMesh | null;
+  /** Items at level NEAR, whichever model shows them. */
+  close: number;
   /** The items changed: fill the buckets again whatever the levels say. */
   stale: boolean;
 }
@@ -233,6 +247,8 @@ const emptyStats = (far: number): FurnitureStats => ({
   maxMove: 0,
   hanging: 0,
   hangingIds: [],
+  leaning: 0,
+  maxLean: 0,
   colliders: 0,
   standsOn: 'nothing yet',
   far,
@@ -256,7 +272,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   const at = new Vector3();
   const loader = new GLTFLoader();
   const hit: GroundHit = { y: 0, surf: 0, weight: 1, nx: 0, ny: 1, nz: 0 };
-  const stand: Stand = { y: 0, gap: 0 };
+  const stand: Stand = newStand();
 
   const writeStats = (): void => {
     let triangles = 0;
@@ -286,6 +302,14 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
           shadowTriangles += n * b.triangles;
         }
       }
+      const far = k.buckets[FAR];
+      if (k.shade && far) {
+        instanceBytes += (k.shade.instanceMatrix.array as Float32Array).byteLength;
+        if (k.close > 0) {
+          shadowCasters++;
+          shadowTriangles += k.close * far.triangles;
+        }
+      }
     }
     stats.triangles = triangles;
     stats.drawCalls = drawCalls;
@@ -297,18 +321,24 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     stats.files = kinds.flatMap((k) => k.files.filter((f, lod): f is string => f !== null && k.state[lod] === 'ready')).sort();
   };
 
-  /** Put a kind's items into its two instanced meshes by their levels. */
+  /** Put a kind's items into its instanced meshes by their levels. */
   const fill = (k: KindState): void => {
     const near = k.buckets[NEAR];
     const far = k.buckets[FAR];
     const toNear = near ? (near.mesh.instanceMatrix.array as Float32Array) : null;
     const toFar = far ? (far.mesh.instanceMatrix.array as Float32Array) : null;
+    const toShade = k.shade ? (k.shade.instanceMatrix.array as Float32Array) : null;
     const from = k.matrices;
     let n0 = 0;
     let n1 = 0;
+    let close = 0;
     for (let i = 0; i < k.items.length; i++) {
       const level = k.levels[i]!;
       if (level === HIDDEN) continue;
+      if (level === NEAR && toShade) {
+        const o = close++ * 16;
+        for (let j = 0; j < 16; j++) toShade[o + j] = from[i * 16 + j]!;
+      }
       // the far model stands in for a near model that is still on its way
       const to = level === NEAR && toNear ? toNear : toFar;
       if (!to) continue;
@@ -316,31 +346,56 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       for (let j = 0; j < 16; j++) to[o + j] = from[i * 16 + j]!;
     }
     k.drawn = [n0, n1];
-    for (const [b, n] of [[near, n0], [far, n1]] as const) {
-      if (!b) continue;
-      b.mesh.count = n;
-      b.mesh.visible = n > 0;
+    k.close = close;
+    for (const [mesh, n] of [[near?.mesh, n0], [far?.mesh, n1], [k.shade, close]] as const) {
+      if (!mesh) continue;
+      mesh.count = n;
+      mesh.visible = n > 0;
       if (n === 0) continue;
-      b.mesh.instanceMatrix.clearUpdateRanges();
-      b.mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      b.mesh.instanceMatrix.needsUpdate = true;
-      b.mesh.computeBoundingSphere();
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, n * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
     }
     k.stale = false;
   };
 
-  const makeBucket = (k: KindState, lod: 0 | 1, geometry: BufferGeometry): Bucket => {
+  const makeMesh = (k: KindState, geometry: BufferGeometry, name: string): InstancedMesh => {
     const mesh = new InstancedMesh(geometry, material!, Math.max(1, k.items.length));
-    mesh.name = `furniture:${k.kind}:${LOD_KEYS[lod]}`;
+    mesh.name = `furniture:${k.kind}:${name}`;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
     mesh.matrixAutoUpdate = false;
-    // Near models cast and receive. Far ones only receive, but a lamp post is tall enough for its shadow to be missed.
-    mesh.castShadow = lod === NEAR || (k.kind === 'lamp_post' && quality !== 'low');
-    mesh.receiveShadow = true;
     group!.add(mesh);
+    return mesh;
+  };
+
+  const makeBucket = (k: KindState, lod: 0 | 1, geometry: BufferGeometry): Bucket => {
+    const mesh = makeMesh(k, geometry, LOD_KEYS[lod]);
+    // What is close casts through the kind's shadow mesh (makeShade). Far things cast nothing, except lamp
+    // posts on medium and high: a post is tall enough for its shadow to be missed.
+    mesh.castShadow = lod === FAR && k.kind === 'lamp_post' && quality !== 'low';
+    mesh.receiveShadow = true;
     return { mesh, geometry, triangles: (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3, bytes: bytesOf(geometry) };
+  };
+
+  /**
+   * The mesh that casts the shadows of the items that are close, with the far model's geometry. It is in
+   * the scene like any other mesh, but holds no instances while the picture itself is drawn (three then
+   * skips the draw call), so only the shadow passes, which come first in a frame, draw it.
+   */
+  const makeShade = (k: KindState, geometry: BufferGeometry): InstancedMesh => {
+    const mesh = makeMesh(k, geometry, 'shadow');
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.onBeforeRender = () => {
+      mesh.count = 0;
+    };
+    mesh.onAfterRender = () => {
+      mesh.count = k.close;
+    };
+    return mesh;
   };
 
   /** Download one model of a kind and put it to use. Never rejects; the promise ends when the model is in the scene. */
@@ -361,6 +416,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
             return;
           }
           k.buckets[lod] = makeBucket(k, lod, geometry);
+          if (lod === FAR) k.shade = makeShade(k, geometry);
           k.state[lod] = 'ready';
           fill(k);
           writeStats();
@@ -407,10 +463,19 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     const extra = (options.extra ?? []).filter((e) => FURNITURE_KINDS.includes(e.kind) && Number.isFinite(e.x) && Number.isFinite(e.z)).map((e) => ({ ...e }));
     for (const e of extra) e.y = stoodOn(e, boxOf(e.kind));
 
+    let leaning = 0;
+    let maxLean = 0;
     for (const k of kinds) {
       k.items = [...shown, ...extra].filter((it) => it.kind === k.kind);
       k.matrices = new Float32Array(k.items.length * 16);
-      k.items.forEach((it, i) => writeMatrix(k.matrices, i * 16, it.x, it.y, it.z, it.bearing));
+      k.items.forEach((it, i) => {
+        // once more for the lean, which is no part of the item: wide things follow sloping ground with all their feet
+        standOn(heightAt, it, k.box, stand);
+        writeMatrix(k.matrices, i * 16, it.x, it.y, it.z, it.bearing, stand.slopeX, stand.slopeZ);
+        const lean = Math.hypot(stand.slopeX, stand.slopeZ);
+        if (lean > 0.002) leaning++;
+        if (lean > maxLean) maxLean = lean;
+      });
       k.levels = new Int8Array(k.items.length).fill(HIDDEN);
       k.stale = true;
       for (const lod of [NEAR, FAR] as const) {
@@ -421,20 +486,30 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
         b.mesh.dispose();
         b.mesh = makeBucket(k, lod, b.geometry).mesh;
       }
+      const far = k.buckets[FAR];
+      if (k.shade && far && k.shade.instanceMatrix.count < k.items.length) {
+        group?.remove(k.shade);
+        k.shade.dispose();
+        k.shade = makeShade(k, far.geometry);
+      }
     }
     eye.x = Number.NaN; // the next update() sorts everything afresh
 
-    if (options.colliders !== false) {
+    // Outlines cannot be taken back, so they wait for the drawn ground: only then is it known which
+    // mapped things stand inside a building footprint and are left out.
+    if (options.colliders !== false && ground) {
       const walls = (ctx as { world?: { collision?: Partial<Walls> } }).world?.collision;
       if (walls && typeof walls.addRing === 'function') {
         let done = walled.get(walls);
         if (!done) walled.set(walls, (done = new Set()));
+        let n = 0;
         for (const it of shown) {
+          n++;
           if (done.has(it.id)) continue;
           done.add(it.id);
           walls.addRing(`furniture:${it.id}`, footprintRing(it, boxOf(it.kind)));
-          stats.colliders++;
         }
+        stats.colliders = n;
       }
     }
 
@@ -449,6 +524,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     stats.maxMove = report.maxMove;
     stats.hanging = hanging.length;
     stats.hangingIds = hanging.slice(0, 12);
+    stats.leaning = leaning;
+    stats.maxLean = Math.round(maxLean * 1000) / 10;
     stats.standsOn = ground ? 'drawn ground' : 'groundAt';
     writeStats();
   };
@@ -498,6 +575,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
           buckets: [null, null],
           state: ['none', 'none'],
           drawn: [0, 0],
+          shade: null,
+          close: 0,
           stale: false,
         };
       });
@@ -520,9 +599,11 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     update(_dt, ctx) {
       if (!group) return;
       // Lamp globes: a plain function of how dark it is, so a picture at an hour looks the same however the hour was reached.
+      // A lamp seen directly is as bright on the screen in the dusk as in the dead of night, so the exposure is divided out.
       const t = Math.min(1, Math.max(0, (ctx.time.night - LAMPS_ON[0]) / (LAMPS_ON[1] - LAMPS_ON[0])));
       const level = t * t * (3 - 2 * t);
-      glow.value.set(GLOW[0] * level, GLOW[1] * level, GLOW[2] * level);
+      const lit = level / Math.max(0.05, ctx.renderer.toneMappingExposure || 1);
+      glow.value.set(GLOW[0] * lit, GLOW[1] * lit, GLOW[2] * lit);
       stats.lampLevel = Math.round(level * 1000) / 1000;
       if (!group.visible) return;
 
@@ -565,6 +646,9 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
           b.geometry.dispose();
         }
         k.buckets = [null, null];
+        k.shade?.removeFromParent();
+        k.shade?.dispose();
+        k.shade = null;
       }
       kinds = [];
       group?.removeFromParent();

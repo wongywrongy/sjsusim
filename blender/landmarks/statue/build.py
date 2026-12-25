@@ -75,14 +75,14 @@ def assemble(dense, budget, size, name, lod1=False):
     for p, V, T in dense:
         v, t = meshing.decimate(V, T, int(p.budget * budget / total), p.weight(V) if p.weight and not lod1 else None)
         ch = meshing.charts(v, t, p.dirs or HALVES, min_area=0.02 if lod1 else 0.006)
-        dens = np.full(len(t), p.density) if np.isscalar(p.density) else p.density(v[t].mean(1))
+        dens = p.density(v[t].mean(1), meshing.face_normals(v, t)[0])
         m.add(p.name, v, t, ch, dens, p.sharp)
         ranges.append((p, v, t, first)); first += len(t)
     o = m.build(name, size, margin_px=4 if lod1 else 6)
     P3, N3, U3 = m.corners()
-    at = bake.Atlas(P3, N3, U3, size, 2)
+    at = bake.Atlas(P3, N3, U3, size, 3)
     log("%s: %d triangles, %d patches, atlas %.0f%% full, %d overlapping texels, %.0f texels per meter" % (
-        name, first, m.nc, at.coverage() * 100, at.overlap, np.sqrt((at.tri >= 0).sum() / 4 / meshing.face_normals(m.Vn, m.Tn)[1].sum())))
+        name, first, m.nc, at.coverage() * 100, at.overlap, np.sqrt((at.tri >= 0).sum() / at.ss ** 2 / meshing.face_normals(m.Vn, m.Tn)[1].sum())))
     for p, v, t, f in ranges:
         p.paint.bind(v, t, f)
     owner = np.concatenate([np.full(len(t), i, np.int32) for i, (_, _, t, _) in enumerate(ranges)])
@@ -148,7 +148,7 @@ def main():
     for o, c in ((body, near), (base, near), (low, far), (base1, far)):
         scene.link(o, c)
     for path, objs in ((OUT, [body, base]), (OUT1, [low, base1])):
-        gltf.export_glb(path, objs, compression="meshopt", image_format="WEBP", image_quality=int(opt("--quality", 88)))
+        gltf.export_glb(path, objs, compression="meshopt", image_format="WEBP", image_quality=int(opt("--quality", 93)))
         rep = gltf.inspect(path)
         worst = gltf.check_bbox(rep, gltf.expected_game_bbox(objs))
         print(gltf.summary(rep)); log("bounding box matches within %.4f m" % worst)

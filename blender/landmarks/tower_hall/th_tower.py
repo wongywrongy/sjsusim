@@ -29,10 +29,14 @@ def pier(m, p, wf, s0, s1, out, out_up, tip, stripes=None):
     n = 6 if m.lod == 0 else 2
     curve = [(out + (tip - out) * (1.0 - math.cos(t * math.pi / 2.0)), zA + (zB - zA) * math.sin(t * math.pi / 2.0))
              for t in [k / n for k in range(n + 1)]]
-    m.wprofile(wf, [(0.0, zA)] + curve + [(tip, p.HORN_Z1), (0.0, p.HORN_Z1)], s0, s1, "stucco")
+    # the lower pier ends in a sloped shoulder; the horn is a thin scroll bracket on its axis
+    sc = (s0 + s1) / 2.0
+    m.wprofile(wf, [(0.0, zA), (out, zA), (out_up, p.HORN_Z1), (0.0, p.HORN_Z1)], s0, s1, "stucco")
+    fin = 0.20
+    m.wprofile(wf, [(0.0, zA - 0.25)] + [(o, z - 0.25 * (1.0 - (o - out) / (tip - out))) for o, z in curve] +
+               [(tip, p.HORN_Z1 - 0.12), (out_up, p.HORN_Z1 - 0.02), (0.0, p.HORN_Z1 - 0.02)], sc - fin, sc + fin, "stucco")
     # upper shaft: narrower, with a rounded front
     w = (s1 - s0) * 0.80
-    sc = (s0 + s1) / 2.0
     a = w / 2.0
     b = min(a, out_up * 0.85)
     base = out_up - b

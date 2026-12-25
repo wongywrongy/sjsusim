@@ -6,7 +6,7 @@
  *
  * Routes are polylines pulled tight around corners, so their length is what a player really runs.
  */
-import type { PathFeature, XZ } from '../../shared/types';
+import type { WalkGraph, XZ } from '../../shared/types';
 import type { CollisionWorld } from '../../src/player/collision';
 
 const AREA = { minX: -300, minZ: -430, maxX: 640, maxZ: 430 };
@@ -290,17 +290,14 @@ export class Nav {
   }
 }
 
-/** Kinds of mapped ways that people walk on. */
-const WALK = new Set(['footway', 'pedestrian', 'path', 'steps', 'cycleway']);
-
-/** The mapped footpaths as a graph. Pieces inside buildings or in tunnels are left out: the collision world has no hole there. */
+/** The Nav track's walkways (public/data/nav/walk.json) as a graph. Pieces that run into a wall of the collision world are left out. */
 export class PathGraph {
   private readonly nodes: XZ[] = [];
   private readonly edges: { to: number; d: number }[][] = [];
   private readonly cells = new Map<string, number[]>();
 
   constructor(
-    paths: PathFeature[],
+    walk: WalkGraph,
     readonly nav: Nav,
   ) {
     const ids = new Map<string, number>();
@@ -319,9 +316,8 @@ export class PathGraph {
       }
       return i;
     };
-    for (const p of paths) {
-      if (!WALK.has(p.kind) || p.tags.tunnel || p.tags.indoor || p.tags.access === 'private') continue;
-      const line = resample(p.points, 12);
+    for (const e of walk.edges) {
+      const line = resample(e.points, 12);
       for (let k = 1; k < line.length; k++) {
         const [ax, az] = line[k - 1]!;
         const [bx, bz] = line[k]!;

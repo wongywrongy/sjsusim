@@ -14,6 +14,7 @@ from bake import hexlin
 from mosaic import F32, wave
 from paint import S_unit
 
+SIX = [(0, 0, 1), (0, 0, -1), tuple(smith.BOX_B[0]), tuple(-smith.BOX_B[0]), tuple(smith.BOX_B[1]), tuple(-smith.BOX_B[1])]  # faces of the box
 BUDGET = 106000       # triangles for both figures
 BUDGET_LOD1 = 6800
 
@@ -105,6 +106,16 @@ def washed(P, N, col, r, me, n, amount=1.0, dark=1.0):
 
 def skin(amount, dark=1.0):
     return lambda P, N, col, r, me, n: washed(P, N, col, r, me, n, amount, dark)
+
+
+def carved(field):
+    """Heads: dark patina stays in the recesses between the curls and in the pupils, raised parts are rubbed lighter."""
+    def detail(P, N, col, r, me, n):
+        h = S.chunks(lambda p: field(p, fine=True) - field(p, fine=False), P)
+        deep, high = S.smoothstep(0.0006, 0.0046, h), S.smoothstep(0.0, 0.0034, -h)
+        col = col * (0.95 * (1 - 0.62 * deep) * (1 + 0.22 * high))[:, None]
+        return washed(P, N, col, r, me, n, 0.50)
+    return detail
 
 
 def frame_of(heel, toe, floor, length, outside):
@@ -221,7 +232,7 @@ def bronze(name, field):
     k = name[2:]
     if k == "head":
         fine = smith.head if name[0] == "s" else carlos.head
-        return paint.Bronze(lambda p: fine(p, fine=True), eps=0.0016, marks=0.45, detail=skin(0.55, 0.92), **kw)
+        return paint.Bronze(lambda p: fine(p, fine=True), eps=0.0016, marks=0.45, detail=carved(fine), **kw)
     if k == "glove":
         return paint.Bronze(field, eps=0.0016, marks=0.8, detail=leather, **kw)
     if k == "feet":
@@ -259,17 +270,24 @@ class Framed:
         return col, r, me, n
 
 
-DENSITY = dict(jacket=1.10, trousers=0.88, shirt=1.05, head=1.70, glove=1.15, armR=1.0, armL=1.0, feet=0.92, shoe=1.10, box=1.55, medal=2.40)
+DENSITY = dict(jacket=1.10, trousers=0.90, shirt=1.05, head=1.70, glove=1.15, armR=1.0, armL=1.0, feet=0.92, shoe=1.10, box=0.80, medal=1.90)
+SOLID = dict(s_jacket=smith.jacket_solid, c_jacket=carlos.jacket_solid, s_trousers=smith.trousers_solid, c_trousers=carlos.trousers_solid)
 
 
 def density(name):
-    k = DENSITY[name[2:]]
-    if name[2:] == "jacket":  # the numbers and letters need the texels, sleeves do not
-        def f(C):
-            chest = (np.abs(C[:, 0]) < 0.46) & (C[:, 2] < (4.50 if name[0] == "s" else 3.95))
-            return np.where(chest, k * 1.18, k * 0.90)
-        return f
-    return k
+    """Texels per meter relative to the rest, for triangle centers C with normals N. Numbers and faces need them, linings don't."""
+    base = DENSITY[name[2:]]
+
+    def f(C, N):
+        k = np.full(len(C), base)
+        if name.endswith("jacket"):
+            k *= np.where((np.abs(C[:, 0]) < 0.46) & (C[:, 2] < (4.50 if name[0] == "s" else 3.95)), 1.18, 0.90)
+        if name.endswith("box"):
+            k = np.where(N @ smith.BOX_B[1] > 0.7, 1.6, k)
+        if name in SOLID:
+            k = np.where(SOLID[name](C.astype(F32)) < -0.013, 0.30, k)
+        return k
+    return f
 
 
 def parts():
@@ -282,5 +300,5 @@ def parts():
             if name.endswith("head"):
                 full = smith.head if name[0] == "s" else carlos.head
                 field = (lambda g: lambda p: g(p, fine=False))(full)
-        out.append(Part(name, field, lo, hi, h, budget, pt, density=density(name), seed=i))
+        out.append(Part(name, field, lo, hi, h, budget, pt, density=density(name), dirs=SIX if name.endswith("box") else None, seed=i))
     return out

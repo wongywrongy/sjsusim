@@ -87,10 +87,16 @@ def hint(c, ground):
         h.poly([(u, v, P.LOW_ROOF - 0.55) for u, v in r], "in_ceil", (0, 0, -1))
     # cores: solid boxes in the middle of each slab, so nobody looks straight through the building
     for u0, u1, v0, v1 in ((-29.0, 28.5, -18.6, -12.6), (-34.0, 26.5, 9.2, 14.6)):
-        h.box(u0, u1, v0, v1, F[1], P.ROOF - 0.6, "in_core", skip="TB")
-    for ring, z in ((P.SOUTH_BLOCK, P.LOW_ROOF), (P.SF_BLOCK, P.LOW_ROOF)):
-        r = offset_path(ring, -7.0, True)
-        h.prism(r, F[1], z - 0.6, "in_core")
+        h.box(u0, u1, v0, v1, P.WALL_BOTTOM, P.ROOF - 0.55, "in_core", skip="TB")
+    for p, q in (((7.0, -29.6), (24.0, -30.6)), ((-35.0, 31.2), (-10.5, 26.4))):
+        w = WF(p, q)
+        levels = [P.WALL_BOTTOM, F[2], F[3], F[4], P.LOW_ROOF - 0.55]    # one piece per storey: its corners lie on the floors
+        for z0, z1 in zip(levels, levels[1:]):
+            h.wbox(w, 0, w.L, -0.15, 0.15, z0, z1, "in_core", skip="TB")
+    for p, q in (((9.0, 17.0), (9.0, 9.0)), ((9.0, 9.0), (16.5, 9.0))):       # corner block, above the lobby
+        w = WF(P.ab(*p), P.ab(*q))
+        for z0, z1 in ((P.SOFFIT + 0.02, F[3]), (F[3], F[4]), (F[4], P.LOW_ROOF - 0.55)):
+            h.wbox(w, 0, w.L, -0.15, 0.15, z0, z1, "in_core", skip="TB")
     # windows, face by face
     clear = {"SW": within(P.TALL_SW), "NE": within(P.TALL_NE)}
     for name, f in P.FACES.items():
@@ -112,7 +118,7 @@ def hint(c, ground):
                     while x < s1 - 1.0:
                         w = min(s1 - 0.1 - x, 1.24 * rng.randint(1, 3))
                         if rng.random() < 0.72:
-                            quad(h, wf, x, x + w - 0.05, P.RIBBON0 - 0.1, P.RIBBON1 + 0.1 - (0.0 if rng.random() < 0.7 else 0.8), -0.22, "in_blind")
+                            quad(h, wf, x, x + w - 0.05, P.RIBBON0 - 0.1 + (0.0 if rng.random() < 0.7 else 0.8), F[5] - T, -0.49, "in_blind")
                         x += w
             else:
                 shelves(h, wf, a, b, z, rng, ok=ok)
@@ -140,6 +146,10 @@ def hint(c, ground):
         h.prism([(box[0][0], box[0][1]), (P.BOX_U - 0.45, box[1][1]), (P.BOX_U - 0.45, box[2][1]), (box[3][0], box[3][1])], F[k] - T, F[k], "in_edge",
                 top="in_floor", bottom="in_ceil")
         lamps(h, bx, 0.7, bx.L - 0.7, F[k + 1] - T - LAMP, depths=(1.7, 4.2))
+    h.poly([(box[0][0], box[0][1], F[5] - T), (P.BOX_U - 0.45, box[1][1], F[5] - T), (P.BOX_U - 0.45, box[2][1], F[5] - T), (box[3][0], box[3][1], F[5] - T)],
+           "in_ceil", (0, 0, -1))
+    top = [(P.BRIDGE_U0, P.INNER_S), (P.BRIDGE_U1 - 0.4, P.INNER_S), (P.BRIDGE_U1 - 0.4, P.INNER_N), (P.BRIDGE_U0, P.INNER_N)]
+    h.poly([(u, v, P.ROOF + 0.2 - T) for u, v in top], "in_ceil", (0, 0, -1))
     for k in (5, 6, 7, 8):                                      # the bridge between the slabs
         h.box(P.BRIDGE_U0, P.BRIDGE_U1 - 0.4, P.INNER_S, P.INNER_N, F[k] - T, F[k], "in_edge", skip="SN", top="in_floor", bottom="in_ceil")
         lamps(h, WF((P.BRIDGE_U1, P.INNER_S), (P.BRIDGE_U1, P.INNER_N)), 0.7, 7.6, (F[k + 1] if k < 8 else P.ROOF + 0.2) - T - LAMP, depths=(1.4,))
@@ -153,7 +163,8 @@ def hint(c, ground):
         h.prism(ring, F[k] - T, F[k], "in_edge", top="in_floor", bottom="in_ceil")
         g = WF(ring[0], ring[1])
         quad(h, g, 0, g.L, F[k], F[k] + 1.05, 0.0, "in_blind")
-        lamps(h, g, 0.4, g.L - 0.4, (F[k + 1] if k < 8 else P.ROOF + 1.2) - T - LAMP, depths=(1.2, 3.6))
+        if k > 5:                                               # lamps under this gallery
+            lamps(h, g, 0.4, g.L - 0.4, F[k] - T - LAMP, depths=(1.2, 3.6))
     h.box(-13.8, -13.6, P.INNER_S, P.SAIL_V1, F[1], P.ROOF + 1.5, "in_core", skip="ETB")
     ring = [face.P(0.3, 0, -0.3)[:2], face.P(face.L - 0.3, 0, -0.3)[:2], (P.SAIL_U1, P.SAIL_V0 + 0.2), (P.SAIL_U1, P.SAIL_V1 - 0.2)]
     h.poly([(u, v, a * u + b * v + d - 0.45) for u, v in ring], "in_ceil", (0, 0, -1))
@@ -170,7 +181,7 @@ def hint(c, ground):
         lamps(h, w, 0.5, w.L - 0.5, F[2] - T - LAMP, depths=(1.0, 3.4))
     for (x0, y0), (x1, y1) in (((e, 23.0), (e, n + 0.5)), ((n + 0.5, e), (21.0, e))):
         w = WF(ab(x0, y0), ab(x1, y1))
-        lamps(h, w, 0.4, w.L - 0.4, P.SOFFIT, depths=(1.4, 3.6), step=2.2, length=0.5, w=0.5)
+        lamps(h, w, 0.4, w.L - 0.4, P.SOFFIT, depths=(1.4, 3.6), step=2.2, length=0.5, w=0.5, ok=within(lob + [(-36.0, -11.0), back[0], back[1], (-37.0, 6.0), (-45.0, 19.0)], 0.1))
     for q in (ab(6.0, 12.5), ab(6.0, 19.0), ab(12.5, 6.0), ab(18.5, 6.0), ab(9.6, 9.6)):
         h.cyl((q[0], q[1], F[1]), (q[0], q[1], P.SOFFIT), 0.32, "in_col", n=10)
     h.box(-20.2, -20.0, P.INNER_S, P.INNER_N, F[1], P.SOFFIT, "in_core", skip="ETB")

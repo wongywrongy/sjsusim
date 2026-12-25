@@ -25,7 +25,7 @@ let part = '';
 function check(what, ok, got = '') {
   checks++;
   if (!ok) failed++;
-  if (!ok || process.env.VERBOSE) console.log(`${ok ? '  ok  ' : '  FAIL'} ${part}: ${what}${ok ? '' : `   got ${JSON.stringify(got)}`}`);
+  if (!ok || process.env.VERBOSE) console.log(`${ok ? '  ok  ' : '  FAIL'} ${part}: ${what}${ok ? '' : `   got ${JSON.stringify(got).slice(0, 400)}`}`);
 }
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
 
@@ -85,7 +85,7 @@ async function open({ size = [1440, 900], query = '', init, route, ...options } 
       const r = shown?.getBoundingClientRect();
       return {
         view: menu.open ? menu.dataset.view : !open.hidden ? 'open' : 'play',
-        focus: f?.getAttribute('aria-label') ?? (f?.labels?.[0] ?? f)?.textContent?.trim().replace(/\s+/g, ' ') ?? '',
+        focus: f === document.body ? '' : f?.getAttribute('aria-label') ?? (f?.labels?.[0] ?? f)?.textContent?.trim().replace(/\s+/g, ' ') ?? '',
         visible: !!r && r.width > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1,
         lit: !!shown && (getComputedStyle(shown).outlineStyle !== 'none' || shown.matches('.row, .tile')) && f.matches(':focus-visible, [data-device="pad"] :focus'),
         locked: !!document.pointerLockElement,
@@ -154,7 +154,8 @@ async function keyboard() {
   const g = await open({ timezoneId: 'Asia/Tokyo' });
   const { page } = g;
   await g.ready();
-  check('offers one action', (await g.screen()).go === 'Start walking', await g.screen());
+  await page.evaluate(() => window.__game.ctx.assets.json('data/areas.json')); // a file that comes late
+  check('offers one action, and stays with it', (await g.screen()).go === 'Start walking', await g.screen());
   await page.keyboard.press('Space');
   await g.frames(3);
   let s = await g.state();
@@ -233,7 +234,7 @@ async function keyboard() {
   await g.key('Enter');
   await page.waitForSelector('.works');
   const text = await page.locator('.texts').innerText();
-  check('the credits name OpenStreetMap, ODbL and the font', /OpenStreetMap/.test(text) && /ODbL/.test(text) && /Barlow/.test(text));
+  check('the credits name OpenStreetMap, ODbL and the font', /OpenStreetMap/.test(text) && /ODbL/.test(text) && /Barlow/.test(text), text.match(/OpenStreetMap|ODbL|Barlow/g));
   await g.key('ArrowDown', 3);
   check('Down scrolls the credits', (await page.locator('.body').evaluate((e) => e.scrollTop)) > 100);
   await g.key('Escape');
@@ -459,7 +460,8 @@ async function limits() {
   const hud = (code) => page.evaluate(async (c) => new Function('hud', c)((await window.__hud).hud), code);
   await hud('hud.limit({ map: false, time: false })');
   await g.key('Enter');
-  check('camera sway starts off where the system asks for less motion', (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)));
+  await g.module('settings');
+  check('camera sway starts off where the system asks for less motion', (await page.evaluate(async () => (await window.__settings).settings.get('cameraSway'))) === false);
   await g.key('KeyM');
   check('no map: M does nothing', (await g.screen()).view === 'play');
   await hud("window.__n = 0; window.__off = hud.prompt({ id: 'door:1', label: 'Open the door' }, () => window.__n++); hud.prompt({ id: 'talk:1', label: 'Talk to Ana', input: 'other' }, () => (window.__n += 10)); hud.message('Hello', { seconds: 1 })");

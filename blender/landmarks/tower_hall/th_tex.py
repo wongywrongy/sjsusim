@@ -16,7 +16,7 @@ SWATCHES = ["trim", "frame", "wood", "door", "dark", "deck", "bronze", "glass_s"
 CREAM = "#d8cdb0"
 SAGE = "#8f9c7a"
 DRED = "#7a3327"
-BRICK = "#8f4a39"
+BRICK = "#87412f"
 MORTAR = "#9b958a"
 SWATCH_COLORS = {"trim": "#b9b3a0", "frame": "#e6e2d6", "wood": "#6b3a30", "door": "#8a5a2e", "dark": "#0d0c0b",
                  "deck": "#8d8a84", "bronze": "#4d4233", "glass_s": "#2a3740"}
@@ -68,21 +68,23 @@ def band_atlas(size=1024, seed=11):
         return m
 
     strips = []
-    # 0 LATTICE: cream tiles, a red-brown diagonal lattice, a small red diamond in every field, brick edge courses
-    img = solid(cream)
+    # 0 LATTICE: red tile ground, a cream diagonal lattice, a cream diamond with a sage heart in every field,
+    #   cream edge courses (the photographs show red bands with light inlays, not light bands with red lines)
+    img = solid(brick)
     c = 0.5
     a = np.abs(((x + y) / c + 0.5) % 1.0 - 0.5) * c
     b = np.abs(((x - y) / c + 0.5) % 1.0 - 0.5) * c
-    tg.paint(img, dred, tg.cover(np.minimum(a, b) / np.sqrt(2.0) - 0.034, px))
+    tg.paint(img, cream, tg.cover(np.minimum(a, b) / np.sqrt(2.0) - 0.024, px))
     cx = ((x / c) % 1.0 - 0.5) * c
     cy = ((y / c) % 1.0 - 0.5) * c
-    tg.paint(img, sage, tg.cover(tg.sd_diamond(cx, cy, 0.075, 0.075), px))
+    tg.paint(img, sage, tg.cover(tg.sd_diamond(cx, cy, 0.07, 0.07), px))
     cx2 = (((x + c / 2) / c) % 1.0 - 0.5) * c
     cy2 = (((y + c / 2) / c) % 1.0 - 0.5) * c
-    tg.paint(img, dred, tg.cover(tg.sd_diamond(cx2, cy2, 0.06, 0.06), px))
+    tg.paint(img, cream, tg.cover(tg.sd_diamond(cx2, cy2, 0.085, 0.085), px))
+    tg.paint(img, sage, tg.cover(tg.sd_diamond(cx2, cy2, 0.04, 0.04), px))
     hgt = np.zeros((sh, w))
-    edge(img, 0.0, 0.09, brick)
-    edge(img, 0.91, 1.0, brick)
+    edge(img, 0.0, 0.07, cream)
+    edge(img, 0.93, 1.0, cream)
     strips.append((img, hgt, 0.45))
     # 1 DIAMONDS: brick ground with one large cream diamond per square, edged dark
     img = solid(brick)
@@ -96,48 +98,48 @@ def band_atlas(size=1024, seed=11):
     tg.paint(img, np.array(tg.rgb("#e4dcc6")), tg.cover(d, px))
     tg.paint(img, sage, tg.cover(tg.sd_diamond(cx, cy, 0.10, 0.11), px))
     strips.append((img, np.zeros((sh, w)), 0.5))
-    # 2 CHECKER: sage and cream diamonds, three to the height
+    # 2 CHECKER: dark red and cream diamonds, three to the height
     d3 = 1.0 / 3.0
     a = np.floor((x + y) / d3).astype(np.int64)
     b = np.floor((x - y) / d3).astype(np.int64)
     par = ((a + b) % 2).astype(np.float64)
-    img = solid(cream) * (1.0 - par)[:, :, None] + solid(sage) * par[:, :, None]
+    img = solid(cream) * (1.0 - par)[:, :, None] + solid(dred) * par[:, :, None]
     img *= _tone(a, b, seed, 0.06)[:, :, None]
     la = np.abs(((x + y) / d3 + 0.5) % 1.0 - 0.5) * d3
     lb = np.abs(((x - y) / d3 + 0.5) % 1.0 - 0.5) * d3
     m = tg.cover(np.minimum(la, lb) / np.sqrt(2.0) - 0.010, px)
     tg.paint(img, mortar * 0.85, m * 0.7)
     strips.append((img, -0.0012 * m, 0.42))
-    # 3 ZIGZAG: chevrons of cream, dark red and sage
+    # 3 ZIGZAG: chevrons of dark red, cream, brick red and sage
     t = np.abs((x / 0.5) % 1.0 - 0.5) * 2.0
     k = np.floor((y + t * 0.5) / 0.25).astype(np.int64) % 4
-    cols = np.array([cream, dred, cream, sage])
+    cols = np.array([dred, cream, brick, sage])
     img = cols[k]
     lz = np.abs(((y + t * 0.5) / 0.25 + 0.5) % 1.0 - 0.5) * 0.25
     m = tg.cover(lz - 0.010, px)
     tg.paint(img, mortar * 0.85, m * 0.6)
     strips.append((img, -0.0012 * m, 0.45))
-    # 4 TILES: sage field, a cream diamond with a dark red heart in every square, small square joints
-    img = solid(sage)
+    # 4 TILES: red field, a cream diamond with a sage heart in every square, small square joints
+    img = solid(brick)
     ix = np.floor(x).astype(np.int64)
     cx = x - ix - 0.5
     cy = y - 0.5
-    tg.paint(img, cream, tg.cover(tg.sd_diamond(cx, cy, 0.47, 0.47), px))
-    tg.paint(img, dred, tg.cover(tg.sd_diamond(cx, cy, 0.20, 0.20), px))
-    tg.paint(img, cream, tg.cover(tg.sd_diamond(cx, cy, 0.07, 0.07), px))
+    tg.paint(img, cream, tg.cover(tg.sd_diamond(cx, cy, 0.40, 0.40), px))
+    tg.paint(img, sage, tg.cover(tg.sd_diamond(cx, cy, 0.22, 0.22), px))
+    tg.paint(img, dred, tg.cover(tg.sd_diamond(cx, cy, 0.09, 0.09), px))
     hgt = joints(img, np.zeros((sh, w)), 0.25, 0.25)
     strips.append((img, hgt, 0.42))
-    # 5 PANEL: cream field, a dark red saltire with a sage diamond over its crossing, red border lines
-    img = solid(cream)
+    # 5 PANEL: red field, a cream saltire with a sage diamond over its crossing, cream border lines
+    img = solid(brick)
     ix = np.floor(x).astype(np.int64)
     cx = x - ix - 0.5
     cy = y - 0.5
     sal = np.minimum(np.abs(cx - cy), np.abs(cx + cy)) / np.sqrt(2.0)
-    tg.paint(img, dred, tg.cover(sal - 0.045, px) * tg.cover(tg.sd_box(cx, cy, 0.42, 0.42), px))
+    tg.paint(img, cream, tg.cover(sal - 0.036, px) * tg.cover(tg.sd_box(cx, cy, 0.42, 0.42), px))
     tg.paint(img, sage, tg.cover(tg.sd_diamond(cx, cy, 0.20, 0.20), px))
     tg.paint(img, cream, tg.cover(tg.sd_diamond(cx, cy, 0.08, 0.08), px))
     frame = -tg.sd_box(cx, cy, 0.47, 0.47)
-    tg.paint(img, dred, tg.cover(np.abs(frame - 0.02) - 0.022, px))
+    tg.paint(img, cream, tg.cover(np.abs(frame - 0.02) - 0.02, px))
     hgt = joints(img, np.zeros((sh, w)), 0.25, 0.25, width=0.016)
     strips.append((img, hgt, 0.42))
     # 6 SOLDIER: a course of bricks standing on end, 24 to the strip

@@ -4,7 +4,7 @@
  *
  *   npx tsx tools/assets/build-tiles.ts            build what changed since last time, remove stale files
  *   npx tsx tools/assets/build-tiles.ts --full     build everything again (the result is the same)
- *   npx tsx tools/assets/build-tiles.ts --check    quick (about a second): do the tiles match the manifest and the facade kit?
+ *   npx tsx tools/assets/build-tiles.ts --check    quick (a few seconds): do the tiles match the manifest and the facade kit?
  *   npx tsx tools/assets/build-tiles.ts --twice    build everything two times in memory and compare every hash, write nothing
  *   ... --out <folder>                             write somewhere else (for tests)
  *

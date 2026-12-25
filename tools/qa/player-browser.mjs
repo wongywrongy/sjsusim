@@ -134,7 +134,7 @@ const readWorld = (points) => {
 // ---------- under the GPU lock ----------
 
 const site = await openSite(o);
-const gpu = await takeGpu('qa: scripted player in the browser');
+const gpu = await takeGpu('qa: scripted player in the browser', 'igpu');
 let browser = null;
 const relax = hardLimit(150_000, part.id, () => browser?.close());
 let live;
@@ -143,7 +143,7 @@ let many;
 let seen;
 let page;
 try {
-  ({ browser } = await launchChrome());
+  ({ browser } = await launchChrome({ adapter: 'amd' })); // nothing here depends on how it looks
   const start = promenade ? promenade.points[0] : [data.app.DEFAULT_SPAWN.x, data.app.DEFAULT_SPAWN.z];
   const g = await openGame(browser, site.url, { view: `pos=${start.join(',')}&time=13`, size: [1280, 720] });
   page = g.page;

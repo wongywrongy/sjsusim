@@ -5,6 +5,7 @@
  * `startApp({ replace, add })` (start.ts) without anyone editing that list.
  */
 import type { GameSystem } from '../../shared/types';
+import { isDefaultSlot } from './slots';
 
 /** A system, or a function that imports one (default export or a named `system` export). */
 export type SystemEntry = GameSystem | (() => Promise<GameSystem | { default: GameSystem } | { system: GameSystem }>);
@@ -29,6 +30,7 @@ export async function resolveSystem(entry: SystemEntry): Promise<GameSystem> {
 /**
  * The list to run, in order. Lazy entries are imported here. An entry that will not import is left out and reported
  * in `errors`; a `replace` id that matches nothing is reported in `warnings` and its system goes to the end.
+ * The slots of the default list (slots.ts) are not imported here: the shell does that once this list is known.
  */
 export async function composeSystems(base: SystemEntry[], change: Composition = {}): Promise<{ list: GameSystem[]; errors: string[]; warnings: string[] }> {
   const errors: string[] = [];
@@ -67,10 +69,23 @@ export async function composeSystems(base: SystemEntry[], change: Composition = 
     const sys = await settle(extra[i]!, `added system #${i}`);
     if (sys) list.push(sys);
   }
-  const seen = new Set<string>();
-  for (const sys of list) {
-    if (seen.has(sys.id)) warnings.push(`two systems share the id "${sys.id}"`);
-    seen.add(sys.id);
+  // A page that brings its own system under the id of a default slot means that one: labs add their 'trees' or
+  // 'backdrop', or put their own 'ride' first in a list of their own. The default slot steps aside; theirs stays
+  // where they put it.
+  const seen = new Map<string, GameSystem>();
+  for (const sys of [...list]) {
+    const other = seen.get(sys.id);
+    if (!other) {
+      seen.set(sys.id, sys);
+      continue;
+    }
+    const aside = isDefaultSlot(other) && !isDefaultSlot(sys) ? other : isDefaultSlot(sys) && !isDefaultSlot(other) ? sys : null;
+    if (!aside) {
+      warnings.push(`two systems share the id "${sys.id}"`);
+      continue;
+    }
+    list.splice(list.indexOf(aside), 1);
+    if (aside === other) seen.set(sys.id, sys);
   }
   return { list, errors, warnings };
 }

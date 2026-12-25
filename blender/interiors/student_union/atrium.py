@@ -11,7 +11,7 @@ LO, G, UP = F.LOWER, F.GROUND, F.UPPER
 U0, U1, V0, V1 = F.A_U0, F.A_U1, F.A_V0, F.A_V1
 CEIL_L, CEIL_G, CEIL_U = G - 0.30, UP - 0.30, 8.95          # undersides of the slabs over the lower, ground and upper level
 W_G, E_G, N_G = 25.50, 45.10, 7.60                         # walls round the galleries, ground level [F][P]
-W_L, E_L, N_L, S_L = 27.10, 43.80, 5.00, -20.80             # lower level
+W_L, E_L, N_L, S_L = 27.10, 43.80, 5.90, -20.80             # lower level; north wall 0.9 m further out than drawn, so that the stair fits
 W_U, E_U, N_U, S_U = 25.60, 44.45, 7.45, -21.70             # upper level
 S_G = -21.90
 
@@ -87,62 +87,42 @@ def slats(B):
 
 # ------------------------------------------------------------------------------------------------------------ stairs
 def stairs(B, t):
-    north = t(0, 0) == (0, 0)
-    k = "n" if north else "s"
-    m = B.m
-    du = 1 if north else -1
-    D = lambda x: (x * du, 0)
-    r_lo, r_hi = (F.LAND_LO - LO) / 13, (F.LAND_HI - G) / 12
-    r_lo2, r_hi2 = (G - F.LAND_LO) / 13, (UP - F.LAND_HI) / 14
-    w = F.LANE_W
-    lu, lu1, lv0, lv1 = F.LANDING
-    lu -= 0.02
-    # flights: up from the lower floor, on to the ground floor, up from there, on to the upper floor
-    a = flight(B, "stair.%s.1" % k, t(31.24, F.LANE_OUT), D(1), w, LO, 13, r_lo, F.TREAD, under=LO)
-    b = flight(B, "stair.%s.2" % k, t(34.60, F.LANE_IN), D(-1), w, F.LAND_LO, 13, r_lo2, F.TREAD)
-    c = flight(B, "stair.%s.3" % k, t(31.50, F.LANE_OUT), D(1), w, G, 12, r_hi, F.TREAD)
-    d = flight(B, "stair.%s.4" % k, t(34.60, F.LANE_IN), D(-1), w, F.LAND_HI, 14, r_hi2, F.TREAD)
-    T = lambda pts: [t(*p) for p in pts]
-    for z, n in ((F.LAND_LO, "lo"), (F.LAND_HI, "hi")):
-        plate(B, "landing.%s.%s" % (k, n), T([(lu, lv0), (lu1, lv0), (lu1, lv1), (lu, lv1)]), z, 0.27, ("terrazzo_step", "#cfcab6"))
-    # gallery floor pushed out to the stair heads
-    plate(B, "ext.%s.g" % k, T([(29.1, lv0), (31.24, lv0), (31.24, -1.16), (31.40, -1.16), (31.40, lv1), (29.1, lv1)]), G, 0.34, ("terrazzo", "#d6d3c8"))
-    plate(B, "ext.%s.u" % k, T([(29.1, lv0), (30.96, lv0), (30.96, -1.16), (29.1, -1.16)]), UP, 0.34, ("terrazzo", "#d6d3c8"))
-    if not north:                                           # the void is not a half turn of itself: 40.90 here, 41.34 there
-        pass
+    """The north stair, or turned half round the south one. Two storeys, each with a quarter turn at a landing."""
+    k, s = ("n", 1) if t(0, 0) == (0, 0) else ("s", -1)
+    m, w, tr = B.m, F.STAIR_W, F.TREAD
+    (lu0, lu1), (lv0, lv1) = F.LAND_U, F.LAND_V
+    bm, lip = 0.13, 0.05
+    T = lambda r: [t(*p) for p in r]
     g = lambda u, v, h: (*t(u, v), h)
-    lip = 0.05
-    top = lambda h0, r, s: h0 + r + s / F.TREAD * r + lip   # top of a flight's side beam
-    vo, vi, vc0, vc1 = lv1 - 0.07, lv0 + 0.07, -1.105, -1.225
-    ue = lu1 - 0.07
+    for floor_h, hl, n1, n2, over in ((LO, F.LAND_LO, 13, 13, G), (G, F.LAND_HI, 12, 14, UP)):
+        r1, r2 = (hl - floor_h) / n1, (over - hl) / n2
+        run1, run2 = (n1 - 1) * tr, (n2 - 1) * tr
+        lv = "lo" if floor_h == LO else "hi"
+        flight(B, "stair.%s.%s.a" % (k, lv), t(F.LANE_A, lv1 + run1), (0, -s), w, floor_h, n1, r1, tr, under=LO if floor_h == LO else None)
+        flight(B, "stair.%s.%s.b" % (k, lv), t(lu0, F.LANE_B), (-s, 0), w, hl, n2, r2, tr)
+        plate(B, "landing.%s.%s" % (k, lv), T(rect(lu0, lv0, lu1, lv1)), hl, 0.27, ("terrazzo_step", "#cfcab6"))
+        b0, b1 = F.LANE_B - w / 2, F.LANE_B + w / 2          # the side beams carry on round the landing
+        for r in (rect(lu1 - bm, lv0, lu1, lv1), rect(lu0, lv0, lu1 - bm, b0 + bm), rect(lu0, b1 - bm, lu0 + bm, lv1)):
+            q = T(r)
+            m.box(*q[0], hl, *q[2], hl + lip, "cast", skip="B")
+        ue, uw, vp, vo = lu1 - bm / 2, lu0 + bm / 2, b0 + bm / 2, b1 - bm / 2
+        out = [g(ue, lv1 + run1 + tr, floor_h), g(ue, lv1, hl + lip), g(ue, vp, hl + lip), g(lu0 + tr, vp, hl + lip), g(lu0 - run2, vp, over + lip)]
+        mid = [g(uw, lv1 + run1 + tr, floor_h), g(uw, lv1, hl + lip), g(uw, vo, hl + lip), g(lu0 - run2, vo, over + lip)]
+        railing(B, out, step=1.12, inner=(-0.09, 0.84))
+        railing(B, mid, step=1.12, inner=(0.09, 0.84))
+        # round metal lamps under both flights
+        for (u, v), z in (((F.LANE_A, lv1 + run1 * 0.45), hl - 0.45 * run1 / tr * r1 - 0.36), ((lu0 - 0.9, F.LANE_B), hl + 0.9 / tr * r2 - 0.36)):
+            q = t(u, v)
+            if z - 0.3 < floor_h + 1.6:
+                continue
+            m.cyl((*q, z - 0.24), (*q, z + 0.04), 0.20, ("steel", "#8d9092"), 18, caps=True)
+            m.cyl((*q, z - 0.245), (*q, z - 0.242), 0.17, "lamp_soft", 18, caps=True)
+            B.light("down", (*q, z - 0.3), 1400, 3300)
 
-    def rail(pts, **q):
-        railing(B, pts if north else pts, **q)
-    for h0, r1, n1, uf1, hl, r2, n2, uh in ((LO, r_lo, 13, 31.24, F.LAND_LO, r_lo2, 13, 31.24), (G, r_hi, 12, 31.50, F.LAND_HI, r_hi2, 14, 30.96)):
-        run1, run2 = (n1 - 1) * F.TREAD, (n2 - 1) * F.TREAD
-        h1 = hl + n2 * r2
-        out = [g(uf1, vo, top(h0, r1, 0)), g(uf1 + run1, vo, top(h0, r1, run1)), g(ue, vo, hl), g(ue, vi, hl), g(34.62, vi, hl),
-               g(34.60, vi, top(hl, r2, 0)), g(34.60 - run2, vi, top(hl, r2, run2))]
-        rail(out, step=1.05)
-        mid = [g(uf1, vc0, top(h0, r1, 0)), g(uf1 + run1, vc0, top(h0, r1, run1)), g(34.72, vc0, hl), g(34.72, vc1, hl), g(34.60, vc1, top(hl, r2, 0)), g(34.60 - run2, vc1, top(hl, r2, run2))]
-        rail(mid, step=1.05)
-        for lane, o, u_a, u_b, ha, ra, rn in ((0, vo - 0.09, uf1, uf1 + run1, h0, r1, run1), (0, vc0 + 0.09, uf1, uf1 + run1, h0, r1, run1),
-                                              (1, vi + 0.09, 34.60, 34.60 - run2, hl, r2, run2), (1, vc1 - 0.09, 34.60, 34.60 - run2, hl, r2, run2)):
-            m.cyl(g(u_a, o, top(ha, ra, 0) + 0.84), g(u_b, o, top(ha, ra, rn) + 0.84), 0.017, "steel", 8, caps=True)
-    # what is left open at the heads
-    e = G + 0.0
-    rail([g(31.24, vc1, e), g(31.24, -1.165, e), g(31.50, -1.165, e), g(31.50, vc0, e)], glass=False, step=9)
-    # round metal lamp under the upper flight
-    p = t(33.1, F.LANE_OUT)
-    zl = G + (33.1 - 31.5) / F.TREAD * r_hi - 0.33
-    m.cyl((*p, zl - 0.24), (*p, zl + 0.02), 0.20, ("steel", "#8d9092"), 18, caps=True)
-    m.cyl((*p, zl - 0.245), (*p, zl - 0.242), 0.17, "lamp_soft", 18, caps=True)
-    B.light("down", (*p, zl - 0.3), 1500, 3300)
-    q = t(33.2, F.LANE_IN)
-    zq = F.LAND_LO + (34.6 - 33.2) / F.TREAD * r_lo2 - 0.33
-    m.cyl((*q, zq - 0.24), (*q, zq + 0.02), 0.20, ("steel", "#8d9092"), 18, caps=True)
-    m.cyl((*q, zq - 0.245), (*q, zq - 0.242), 0.17, "lamp_soft", 18, caps=True)
-    B.light("down", (*q, zq - 0.3), 1100, 3300)
+
+def heads(h):
+    """Where the upper flights arrive: end of the flight along u, on the ground and on the upper floor."""
+    return F.LAND_U[0] - ((13 if h == G else 14) - 1) * F.TREAD
 
 
 def lift(B):
@@ -182,40 +162,69 @@ def lift(B):
 
 
 # ----------------------------------------------------------------------------------------------------- the three rings
-def rails_and_edges(B, h, kind, ext_u):
-    n, s = F.LANDING[2:], None
-    west = [(U0, F.LIFT[3]), (U0, F.LANDING[2])]
-    rest = [(U0, F.LANDING[3] if kind == "ground" else -1.16), (U0, V1), (U1, V1), (U1, F.turn(0, F.LANDING[2])[1])]
-    south = [(U1, F.turn(0, F.LANDING[3] if kind == "ground" else -1.16)[1]), (U1, V0), (F.LIFT[1], V0)]
-    for p in (west, rest, south):
+def rails_and_edges(B, h, kind):
+    """The gallery round the void: raw concrete edges, pieces of floor reaching out to the stairs, glass rails."""
+    ground, t = kind == "ground", F.turn
+    lv0, b1 = F.LAND_V[0], F.LANE_B + F.STAIR_W / 2
+    a0, a1 = F.LAND_U
+    foot = F.LAND_V[1] + 11 * F.TREAD                       # first step of the flight that starts on the ground floor
+    hd = heads(h)
+    S = lambda *p: t(*p)
+    west = [(U0, F.LIFT[3]), (U0, lv0)]
+    if ground:
+        cuts = [west, [(U0, b1), (U0, V1), (a0, V1)], [(a1, V1), (U1, V1), (U1, S(0, lv0)[1])], [(U1, S(0, b1)[1]), (U1, V0), (S(a0, 0)[0], V0)], [(S(a1, 0)[0], V0), (F.LIFT[1], V0)]]
+    else:
+        cuts = [west, [(U0, b1), (U0, V1), (U1, V1), (U1, S(0, lv0)[1])], [(U1, S(0, b1)[1]), (U1, V0), (F.LIFT[1], V0)]]
+    for p in cuts:
         gallery_edge(B, p, h, kind)
-    b = h + CURB
-    off = lambda p: offset(p, 0.09)
-    rail = lambda pts: railing(B, [(*p, b) for p in pts], top=1.07 - CURB, step=1.22, lo=h - 0.3)
-    v0, v1 = F.LANDING[2] + 0.06, (F.LANDING[3] - 0.07) if kind == "ground" else -1.225
-    e0 = F.PIER_N[0]
-    rail([off(west)[0], (U0 - 0.09, v0), (e0, v0)])
-    f = lambda u, v: F.turn(u, v)
-    corner = off(rest)
-    hs = 31.42 if kind == "ground" else 30.96
-    rail([(hs, v1), (U0 - 0.09, v1), corner[1], corner[2], (U1 + 0.09, f(0, v0)[1]), f(e0, v0)])
-    rail([f(hs, v1), (U1 + 0.09, f(0, v1)[1]), (U1 + 0.09, V0 - 0.09), (F.LIFT[1], V0 - 0.09)])
+    # floor out to the heads of the upper flights
+    for k, f, edge in (("n", lambda u, v: (u, v), U0), ("s", t, 2 * F.MID[0] - U1)):
+        r = [f(*p) for p in rect(edge, lv0, hd, b1)]
+        plate(B, "head.%s.%s" % (k, kind[0]), r, h, 0.34, T_LIGHT, walk=False)
+        B.walk("head.%s.%s" % (k, kind[0]), [f(*p) for p in rect(edge - 0.1, lv0, hd + 0.1, b1)], h)
+    if ground:                                              # the south flight starts short of the gallery
+        q = [t(*p) for p in rect(a0, foot, a1, 2 * F.MID[1] - V0)]
+        plate(B, "foot.s", q, h, 0.34, T_LIGHT, walk=False)
+        B.walk("foot.s", [t(*p) for p in rect(a0, foot - 0.1, a1, 2 * F.MID[1] - V0 + 0.1)], h)
+    # rails: on the curb along the void, straight on the floor on the pieces that reach out
+    b, o = h + CURB, 0.09
+    curb = lambda pts: railing(B, [(*p, b) for p in pts], top=1.07 - CURB, step=1.22, lo=h - 0.3)
+    flat = lambda pts: railing(B, [(*p, h) for p in pts], step=1.22, lo=h - 0.3)
+    vo, vp, w = b1 - 0.065, lv0 + 0.06, 0.065
+    pier = F.PIER_N[0]
+    curb([(U0 - o, F.LIFT[3] + 0.04), (U0 - o, vp)])
+    flat([(U0 - o, vp), (pier, vp)])
+    curb([(U1 + o, S(0, vp)[1]), (U1 + o, V1 + o), (a1 - w, V1 + o)] if ground else [(U1 + o, S(0, vp)[1]), (U1 + o, V1 + o), (U0 - o, V1 + o), (U0 - o, vo)])
+    flat([S(pier, vp), (U1 + o, S(0, vp)[1])])
+    flat([(hd, vo), (U0 - o, vo)])
+    flat([S(hd, vo), (U1 + o, S(0, vo)[1])])
+    if ground:
+        curb([(U0 - o, vo), (U0 - o, V1 + o), (a0 + w, V1 + o)])
+        flat([(a0 + w, V1 + o), (a0 + w, foot + F.TREAD)])
+        flat([(a1 - w, V1 + o), (a1 - w, foot + F.TREAD)])
+        curb([(U1 + o, S(0, vo)[1]), (U1 + o, V0 - o), (S(a0 + w, 0)[0], V0 - o)])
+        curb([(S(a1 - w, 0)[0], V0 - o), (F.LIFT[1], V0 - o)])
+        for u in (a0 + w, a1 - w):
+            flat([(S(u, 0)[0], V0 - o), S(u, foot + F.TREAD)])
+    else:
+        curb([(U1 + o, S(0, vo)[1]), (U1 + o, V0 - o), (F.LIFT[1], V0 - o)])
+    # the slit between the pier and the rail along it
+    for f in (lambda u, v: (u, v), t):
+        B.stop(f(hd, F.LANE_B - F.STAIR_W / 2 + 0.065), f(pier, vp), h - 0.3, h + 1.07, clear=True)
 
 
 def ground(B):
     B.on("ground")
     m = B.m
-    rails_and_edges(B, G, "ground", 31.24)
+    rails_and_edges(B, G, "ground")
     # floors
     terrazzo(B, W_G, V0, U0 - 0.2, V1 + 0.2, G)
     terrazzo(B, U1 + 0.2, V0, E_G, V1 + 0.2, G)
     terrazzo(B, W_G, V1 + 0.2, E_G, N_G, G, across="u", pattern=((3.2, T_LIGHT), (1.6, T_GREY), (4.0, T_LIGHT), (1.0, T_DARK)))
     B.walk("gallery.w.g", rect(W_G - 0.05, V0 - 0.05, U0 - 0.05, N_G), G)
     B.walk("gallery.e.g", rect(U1 + 0.05, V0 - 0.05, E_G + 0.05, N_G), G)
-    B.walk("gallery.n.g", rect(U0 - 0.1, V1 + 0.05, U1 + 0.1, N_G), G)
-    B.walk("gallery.link.g", rect(U0 - 0.1, F.LANDING[2], U0 + 0.05, F.LANDING[3]), G)
-    a, b = F.turn(U0, F.LANDING[2])[1], F.turn(U0, F.LANDING[3])[1]
-    B.walk("gallery.link2.g", rect(U1 - 0.05, b, U1 + 0.5, a), G)
+    a0, a1, vf = F.LAND_U[0], F.LAND_U[1], F.LAND_V[1] + 11 * F.TREAD - 0.12      # the stair starts inside the north gallery
+    B.walk("gallery.n.g", [(U0 - 0.1, V1 + 0.05), (a0, V1 + 0.05), (a0, vf), (a1, vf), (a1, V1 + 0.05), (U1 + 0.1, V1 + 0.05), (U1 + 0.1, N_G), (U0 - 0.1, N_G)], G)
     # ceilings
     ribs(B, W_G, V0, U0 - 0.55, V1 + 0.55, CEIL_G, across="u")
     ribs(B, U1 + 0.55, V0, E_G, V1 + 0.55, CEIL_G, across="u")
@@ -243,7 +252,7 @@ def ground(B):
 
 def upper(B):
     h = B.on("upper")
-    rails_and_edges(B, UP, "upper", 30.96)
+    rails_and_edges(B, UP, "upper")
     terrazzo(B, W_U, S_U, U0 - 0.2, N_U, UP, pattern=((3.0, T_LIGHT), (1.2, T_GREY)))
     terrazzo(B, U1 + 0.2, S_U, E_U, N_U, UP, pattern=((3.0, T_LIGHT), (1.2, T_GREY)))
     terrazzo(B, U0 - 0.2, V1 + 0.2, U1 + 0.2, N_U, UP, across="u", pattern=((3.0, T_LIGHT), (1.2, T_GREY)))
@@ -253,8 +262,6 @@ def upper(B):
     B.walk("gallery.e.u", rect(U1 + 0.05, S_U - 0.05, E_U + 0.05, N_U), UP)
     B.walk("gallery.n.u", rect(U0 - 0.1, V1 + 0.05, U1 + 0.1, N_U), UP)
     B.walk("gallery.s.u", rect(U0 - 0.1, S_U - 0.05, U1 + 0.1, V0 - 0.05), UP)
-    B.walk("gallery.link.u", rect(U0 - 0.1, F.LANDING[2], U0 + 0.05, -1.16), UP)
-    B.walk("gallery.link2.u", rect(U1 - 0.05, F.turn(0, -1.16)[1], U1 + 0.1, F.turn(0, F.LANDING[2])[1]), UP)
     ribs(B, W_U, S_U, U0, N_U, CEIL_U, 0.5, 1.45, "u")
     ribs(B, U1 + 0.6, S_U, E_U, N_U, CEIL_U, 0.5, 1.45, "u")
     ribs(B, U0, S_U, U1 + 0.6, V0 - 0.1, CEIL_U, 0.5, 1.45, "v")
@@ -277,90 +284,79 @@ def upper(B):
 def lower(B):
     h = B.on("lower")
     m = B.m
-    x0, x1 = 29.30, 39.02
-    y0, y1 = -16.90, 2.60
-    pit_n = rect(31.24, -2.38, 36.50, 0.10)
-    pit_s = [F.turn(*p) for p in pit_n]
-    wood = rect(x0, F.LIFT[3], x1, y1)
-    cut = lambda r: [(max(x0, min(x1, u)), v) for u, v in r]
-    # wood floor in strips around the stone beds
-    pu0, pu1 = 31.24, 36.50
-    su0, su1 = F.turn(pu1, 0)[0], F.turn(pu0, 0)[0]
-    sv0, sv1 = F.turn(0, 0.10)[1], F.turn(0, -2.38)[1]
+    x0, x1, xe = 29.30, 39.02, 40.75                        # west rail, east edge of the wood, outer edge of the box
+    y0, y1, ye = -16.90, 2.60, -14.05
+    (a0, a1), (lv0, lv1) = F.LAND_U, F.LAND_V
+    t = F.turn
+    s0, s1 = t(a1, 0)[0], t(a0, 0)[0]                       # the south stair along u: 34.27 .. 36.04
+    pn, ps = F.PIER_N[3], t(0, F.PIER_N[3])[1]              # faces of the piers on the stair side: -2.38, -10.46
+    lounge = -10.10
     g = (1, 0, 0)
-    for r in ((x0, 0.10, x1, y1), (x0, -2.38, pu0, 0.10), (pu1, -2.38, x1, 0.10), (x0, sv1, x1, -2.38), (x0, sv0, su0, sv1), (x0, F.LIFT[3], x1, sv0), (F.LIFT[1], y0, 40.75, F.LIFT[3]), (x1, F.LIFT[3], 40.75, -11.35), (x1, -4.35, 40.75, -2.64)):
-        if r[2] - r[0] > 0.01 and r[3] - r[1] > 0.01:
-            m.flat(rect(*r), h, "plank", grain=g)
-    B.walk("atrium.wood", rect(x0 - 0.05, F.LIFT[3], x1 + 0.03, y1 + 0.05), h, holes=[pit_n, rect(su0, sv0, su1, sv1) if su1 < x1 else rect(su0, sv0, x1 - 0.02, sv1)], feel="wood")
-    B.walk("atrium.wood.s", rect(F.LIFT[1], y0 - 0.05, 40.75, F.LIFT[3] + 0.05), h, feel="wood")
-    B.walk("atrium.wood.se", rect(x1 - 0.02, F.LIFT[3], 40.75, -11.35), h, feel="wood")
-    B.walk("atrium.in.e", rect(x1 - 0.02, -4.35, 40.95, -2.64), h, feel="wood")
+    WALKOFF = ("carpet", "#8d9bb2")
+    wood = [("wood", (x0, lounge, x1, pn)), ("wood.sw", (x0, F.LIFT[3], 33.83, lounge)), ("wood.ne", (a1 + 0.33, pn, x1, 0.10)), ("nook", (x0, 0.20, 32.73, y1)),
+            ("wood.se", (s1 + 0.12, y0, x1, ps)), ("in.se", (x1, y0, xe, ye)), ("in.e", (x1, -4.35, xe, -2.64))]
+    mat = [("mat.s", (x0, pn, a0 - 0.12, 0.20)), ("mat.n", (32.73, 0.20, a0 - 0.12, y1))]
+    for name, r in wood + mat:
+        m.flat(rect(*r), h, "plank" if (name, r) in wood else WALKOFF, grain=g)
+        B.walk("atrium." + name, rect(r[0] - 0.06, r[1] - 0.06, r[2] + 0.06, r[3] + 0.06), h, feel="wood" if (name, r) in wood else "carpet")
     # beds of river stones: under both stairs and along the east side
-    beds = [(pu0, -2.38, pu1, 0.10), (su0, sv0, su1, sv1), (39.12, -11.30, 40.55, -4.50), (39.12, -2.50, 40.55, y1)]
+    beds = [(a0, pn, a1 + 0.33, 0.10), (a0, 0.10, x1, y1), (33.95, -12.94, s1, ps), (33.95, F.LIFT[3], s1, -12.94), (F.LIFT[1], y0, s1, F.LIFT[3]), (39.12, ye + 0.05, 40.55, -4.50), (39.12, -2.50, 40.55, y1)]
     for u0, v0, u1, v1 in beds:
         m.flat(rect(u0, v0, u1, v1), h + 0.13, "pebbles")
         stones(m, u0, v0, u1, v1, h + 0.13)
-    for u0, v0, u1, v1 in beds[2:]:                        # concrete curb, higher on the corridor side
+    for u0, v0, u1, v1 in beds[-2:]:                        # concrete curb, higher on the corridor side
         m.box(u1, v0, h, u1 + 0.2, v1, h + 0.5, "cast", skip="B")
-        m.box(u0 - 0.08, v0, h, u0, v1, h + 0.16, "cast", skip="B")
+        m.box(u0 - 0.1, v0, h, u0, v1, h + 0.16, "cast", skip="B")
         for v in (v0, v1):
             if v < y1:
                 m.box(u0, v - 0.08, h, u1, v + 0.08, h + 0.5, "cast", skip="B")
-    m.box(pu1, -2.38, h, pu1 + 0.08, 0.10, h + 0.16, "cast", skip="B")
-    m.box(su0 - 0.08, sv0, h, su0, sv1, h + 0.16, "cast", skip="B")
-    m.box(pu0 - 0.08, -2.34, h, pu0, -1.17, h + 0.16, "cast", skip="B")
-    m.box(su1, F.turn(0, -1.17)[1], h, su1 + 0.08, F.turn(0, -2.34)[1], h + 0.16, "cast", skip="B")
+    low = [(a1 + 0.33, pn, a1 + 0.41, 0.02), (a1 + 0.33, 0.02, x1, 0.10), (a1, y1, 40.75, y1 + 0.10), (33.87, F.LIFT[3], 33.95, ps), (F.LIFT[1], y0 - 0.1, s0, y0)]
+    for r in low:
+        m.box(r[0], r[1], h, r[2], r[3], h + 0.16, "cast", skip="B")
+    for r in ((a0 - 0.12, pn, a0, y1), (s1, y0, s1 + 0.12, ps)):                 # a wall to sit on beside the stairs
+        m.box(r[0], r[1], h, r[2], r[3], h + 0.44, "cast", skip="B")
+        B.stop((r[0], r[1]), (r[0], r[3]), h - 0.3, h + 1.0, clear=True)
+        B.stop((r[2], r[1]), (r[2], r[3]), h - 0.3, h + 1.0, clear=True)
     # glass rails
     R = lambda pts, z=h, top=1.07: railing(B, [(*p, z) for p in pts], top=top, step=1.2, lo=h - 0.3)
-    R([(x1, -9.72), (x1, -4.38)])
-    R([(40.72, -4.43), (x1, -4.43)][::-1])
-    R([(40.72, -2.57), (x1, -2.57), (x1, 0.10), (pu1 + 0.06, 0.10), (pu1 + 0.06, -2.36)])
-    R([(40.65, -11.30), (40.65, -4.50)], h + 0.5, 0.57)
+    R([(x1, -9.72), (x1, -4.43), (40.72, -4.43)])
+    R([(40.72, -2.57), (x1, -2.57), (x1, 0.06), (a1 + 0.37, 0.06), (a1 + 0.37, pn + 0.03)])
+    R([(40.65, ye + 0.05), (40.65, -4.50)], h + 0.5, 0.57)
     R([(40.65, -2.50), (40.65, y1)], h + 0.5, 0.57)
-    R([(x0, F.LIFT[3]), (x0, -9.85)])
-    R([(x0, -8.10), (x0, 0.62), (31.20, 0.16)])
-    R([(x0, 0.62), (x0, y1), (32.10, y1)])
-    R([(34.10, y1), (40.65, y1)])
-    R([(pu0 - 0.04, -2.36), (pu0 - 0.04, -1.20)])
-    q = [F.turn(*p) for p in [(pu1 + 0.06, -2.36), (pu1 + 0.06, 0.10)]]
-    R([(F.LIFT[1], F.turn(0, 0.10)[1])] + q[::-1] if False else [q[0], q[1], (F.LIFT[1], q[1][1])])
-    R([F.turn(pu0 - 0.04, -2.36), F.turn(pu0 - 0.04, -1.20)])
-    R([(F.LIFT[1], y0), (34.90, y0)])
-    R([(36.50, y0), (40.75, y0), (40.75, -11.30), (39.2, -11.30)] if False else [(36.50, y0), (40.75, y0), (40.75, -11.35)])
-    B.stop((39.14, -11.33), (40.75, -11.33), h - 0.3, h + 1.07, clear=True)
-    B.stop((39.62, -10.46), (39.02, -9.72), h - 0.3, h + 1.07)
-    # mahogany bench on the end of the stone bed
-    m.box(40.12, -15.0, h, 40.5, -12.55, h + 0.42, "cast", skip="B")
-    m.box(40.02, -15.05, h + 0.42, 40.6, -12.50, h + 0.50, MAHOG, grain=(0, 1, 0))
-    B.block(rect(40.02, -15.05, 40.6, -12.50), h - 0.2, h + 0.5)
-    for i in range(3):
-        B.spot("bench.%d" % i, "seat", 39.75, -14.5 + i * 0.85, 180, "atrium.l", h, seat=0.5)
+    R([(40.65, y1 + 0.05), (a1 + 0.05, y1 + 0.05)])
+    R([(x0, F.LIFT[3] + 0.03), (x0, -9.85)])
+    R([(x0, -8.10), (x0, y1), (32.73, y1), (32.73, 0.20), (30.55, 0.20)])
+    R([(33.91, ps - 0.03), (33.91, F.LIFT[3] + 0.02)])
+    R([(F.LIFT[1] + 0.02, y0 - 0.05), (s0 - 0.05, y0 - 0.05)])
+    R([(s1 + 0.06, y0 - 0.02), (xe, y0 - 0.02)])
+    R([(40.72, ye), (x1, ye), (x1, ps - 0.02)])
+    B.stop((39.62, ps), (x1, -9.72), h - 0.3, h + 1.07)
     banquette(B)
     # ring floors
     pat = ((2.0, T_LIGHT), (1.7, T_DARK), (2.0, T_LIGHT), (2.4, T_GREY))
-    terrazzo(B, 40.75, S_L, E_L, N_L, h, pattern=pat)
+    terrazzo(B, xe, S_L, E_L, N_L, h, pattern=pat)
     terrazzo(B, W_L, S_L, x0, N_L, h, pattern=pat)
-    terrazzo(B, x0, y1, 40.75, N_L, h, across="u", pattern=pat)
-    terrazzo(B, x0, S_L, 40.75, V0, h, across="u", pattern=pat)
-    m.flat(rect(F.LIFT[1], V0, 40.75, y0), h, T_LIGHT)
-    B.walk("ring.e.l", rect(40.70, S_L - 0.05, E_L + 0.05, N_L), h)
+    terrazzo(B, x0, y1, xe, N_L, h, across="u", pattern=pat)
+    terrazzo(B, x0, S_L, xe, V0, h, across="u", pattern=pat)
+    m.flat(rect(F.LIFT[1], V0, xe, y0), h, T_LIGHT)
+    B.walk("ring.e.l", rect(xe - 0.05, S_L - 0.05, E_L + 0.05, N_L), h)
     B.walk("ring.w.l", rect(W_L - 0.05, S_L - 0.05, x0 + 0.02, N_L), h)
-    B.walk("ring.n.l", rect(x0 - 0.05, y1, 40.80, N_L), h)
-    B.walk("ring.s.l", rect(x0 - 0.05, S_L - 0.05, 40.80, y0 + 0.02), h)
+    B.walk("ring.n.l", rect(x0 - 0.05, y1, xe + 0.05, N_L), h)
+    B.walk("ring.s.l", rect(x0 - 0.05, S_L - 0.05, xe + 0.05, y0 + 0.02), h)
     ribs(B, W_L, S_L, U0 - 0.55, N_L, CEIL_L, 0.55, 1.22, "u")
     ribs(B, U1 + 0.55, S_L, E_L, N_L, CEIL_L, 0.55, 1.22, "u")
     ribs(B, U0 - 0.55, V1 + 0.55, U1 + 0.55, N_L, CEIL_L, 0.55, 1.22, "v")
     ribs(B, U0 - 0.55, S_L, U1 + 0.55, V0 - 0.55, CEIL_L, 0.55, 1.22, "v")
     ducts(B, CEIL_L, lower=True)
     bay_wall(B, (W_L, N_L), (W_L, S_L), h, CEIL_L, [
-        (0, 2.2, "white"), (2.2, 5.1, "teal"), (5.1, 6.2, "column"), (6.2, 8.2, "teal", dict(yellow=(0.65, 1.1))), (8.2, 13.0, "door", dict(w=1.9, room="bowling", name="Bowling center")), (13.0, 15.9, "teal"), (15.9, 17.2, "column"),
-        (17.2, None, "white")], id="wl")
+        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "door", dict(w=1.9, room="bowling", name="Bowling center")), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
+        (18.1, None, "white")], id="wl")
     bay_wall(B, (E_L, N_L), (W_L, N_L), h, CEIL_L, [
         (0, 2.6, "white"), (2.6, 5.3, "door", dict(room="wc.l1", name="Restroom")), (5.3, 7.9, "teal", dict(yellow=(0.9, 1.5))), (7.9, 9.2, "column"), (9.2, 12.3, "door", dict(room="wc.l2", name="Restroom")), (12.3, None, "white")], id="nl")
     bay_wall(B, (E_L, S_L), (E_L, N_L), h, CEIL_L, [
         (0, 4.0, "white"), (4.0, 8.4, "teal"), (8.4, 9.6, "teal", dict(yellow=(0.2, 1.0))), (9.6, 10.9, "column"), (10.9, 17.4, "store", dict(step=1.62, head=2.75, room_paint="#8c8f86")), (17.4, 18.8, "white"), (18.8, 20.1, "column"), (20.1, None, "white")], id="el")
     bay_wall(B, (W_L, S_L), (E_L, S_L), h, CEIL_L, [
-        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="bowling", name="Bowling center")), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, 13.5, "white"), (13.5, None, "white")], id="sl")
+        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="bowling", name="Bowling center")), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl")
 
 
 def stones(m, u0, v0, u1, v1, h):
@@ -494,7 +490,7 @@ def ducts(B, ceil, up=False, lower=False):
     from ..kit.parts import cable_tray
     if not lower:
         cable_tray(B, (e - 1.05, s, z + 0.02), (e - 1.05, n - 0.4, z + 0.02), 0.3, pale)
-    m.tube([(e - 0.8, s, z - 0.04), (e - 0.8, n - 1.0, z - 0.04)], 0.032, ("powder", "#a5423a") if False else pale, 8)
+    m.tube([(e - 0.8, s, z - 0.04), (e - 0.8, n - 1.0, z - 0.04)], 0.032, pale, 8)
     for v in (-13.4, -5.6, 1.2):
         for u in (e - 1.9, w + 1.6):
             m.cyl((u, v, z - 0.55), (u, v, z - 0.30), 0.085, ("powder", "#161718"), 12, r2=0.075, caps=True)
@@ -530,11 +526,11 @@ def furniture(B):
     set4(32.55, -6.35, yaws=(0, 180), r=0.68, turn=90)
     set4(32.35, -3.95, yaws=(5, 182), r=0.7)
     # north strip beside the stair
-    for u in (30.55, 33.0 + 1.9, 38.2):
-        set4(u, 1.45, yaws=(0, 180), r=0.68, turn=0 if u < 36 else 90)
-    # south strip
-    set4(35.7, -14.6, yaws=(90, 270), r=0.68)
-    set4(38.1, -14.7, yaws=(90, 270), r=0.68)
+    for v in (0.98, 2.0):
+        set4(31.35, v, yaws=(0, 180), r=0.68)
+    # south-east corner, under the other stair
+    set4(37.5, -15.6, yaws=(0, 180), r=0.68)
+    set4(37.5, -13.7, yaws=(0, 180), r=0.68)
     # west and east ring
     B.prop("table_sq", 43.0, -18.9, h, 0)
     B.prop("chair_mesh", 42.32, -18.9, h, 0)
@@ -547,8 +543,7 @@ def furniture(B):
     B.prop("bin_grey", 44.6, 6.9, G, 180)
     B.prop("lounge_round", 43.9, 5.2, G, 180, 0)
     B.prop("lounge_round", 43.9, 3.6, G, 170, 0)
-    for v in (-13.4, -5.8, 3.5):
-        B.prop("exit_sign", 43.4, v, CEIL_G - 0.42, 90) if v == -13.4 else None
+    B.prop("exit_sign", 43.4, -13.4, CEIL_G - 0.42, 90)
     B.on("upper")
     B.prop("lounge_round", 26.4, -8.0, UP, 0, 1)
     B.prop("lounge_round", 26.4, -6.4, UP, 10, 1)

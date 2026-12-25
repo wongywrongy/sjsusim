@@ -35,7 +35,8 @@ export interface TreeVariant extends VariantSize {
 export interface TreeManifest {
   leaf: { sheets: string[] };
   bark: { sheets: string[] };
-  far: { pages: number; levelPages: number };
+  /** width: pixels of one level picture. */
+  far: { pages: number; levelPages: number; width: number };
   variants: TreeVariant[];
 }
 
@@ -97,13 +98,11 @@ export class PictureStack {
 
   constructor(
     private readonly layers: number,
-    /** Largest sizes to leave out: 1 halves the width. */
-    private readonly drop: number,
     private readonly options: { color: boolean; repeat: boolean; anisotropy: number; name: string },
   ) {}
 
   put(layer: number, picture: CompressedTexture): void {
-    const mips = picture.mipmaps!.slice(Math.min(this.drop, picture.mipmaps!.length - 1));
+    const mips = picture.mipmaps!;
     const top = mips[0]!;
     if (!this.texture) {
       const data = mips.map((m) => ({ data: new Uint8Array(m.data.byteLength * this.layers), width: m.width, height: m.height }));

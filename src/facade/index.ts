@@ -6,7 +6,7 @@
  * See README.md in this folder.
  */
 export { buildFacade, buildFacadeDetailed, type FacadeBuild, type FacadeStats } from './core/build';
-export type { FacadeOptions } from './core/plan';
+export { FOOT_DEPTH, FOOT_MARGIN, type FacadeOptions } from './core/plan';
 export { doorLeaves, doorsByBuilding, facadeDoors, facadeDoorsDetailed, manifestDoors, type DoorLeaf, type DoorOptions, type DoorReport } from './core/doors';
 export { STYLE_KEYS, resolveStyleKey, type StyleKey } from './core/styles';
 export { MATERIALS, materialDef, type Family, type MaterialDef } from './core/palette';

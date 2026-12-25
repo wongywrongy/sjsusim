@@ -14,6 +14,7 @@
  *
  * For scripts: `await window.__perf.run({ holes: true })` returns the report (recorder.ts). labs/perf/run.mjs does that.
  */
+import type { Mesh } from 'three';
 import type { GameContext, GameSystem } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
@@ -42,7 +43,12 @@ const panel: GameSystem = {
   },
   update(_dt, ctx) {
     // This system comes after the stream system, so it has the last word before the frame is drawn.
-    if (hidden) ctx.scene.getObjectByName('placeholder:buildings')?.children.forEach((o) => void (o.name.startsWith(`${hidden}:`) && (o.visible = false)));
+    // Meshes on their way to the GPU (nothing in their draw range yet) are left alone, or they would never arrive.
+    if (hidden) {
+      for (const o of ctx.scene.getObjectByName('placeholder:buildings')?.children ?? []) {
+        if (o.name.startsWith(`${hidden}:`) && (o as Mesh).geometry.drawRange.count > 0) o.visible = false;
+      }
+    }
     const now = performance.now();
     if (now - shownAt < 250 || !window.__stream) return;
     shownAt = now;

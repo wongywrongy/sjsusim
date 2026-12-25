@@ -201,6 +201,8 @@ def read(tags, override=None):
     else:
         strips += side(nb, order_b, bl, -1)[::-1]
         strips += [Strip("middle", 0, lane)] * middle
+        if override.get("median"):
+            strips.append(Strip("middle", 0, override["median"]))
     strips += side(nf, order_f, br, 1)
     if pr:
         strips.append(Strip("park", 1, park))

@@ -22,8 +22,7 @@ export interface CrowdRoute {
 }
 
 /**
- * The only place where the crowd's routes come from. Now: the footpaths of paths.json between my own list of doors.
- * Once public/data/nav/ exists, walk its walk.json between the doors of doors.json here and nothing else changes.
+ * The only place where the crowd's routes come from: the Nav track's walkways (walk.json) between its doors (doors.json).
  */
 export function crowdRoutes(campus: Campus, graph: PathGraph, random: Random, tries: number): CrowdRoute[] {
   const out: CrowdRoute[] = [];

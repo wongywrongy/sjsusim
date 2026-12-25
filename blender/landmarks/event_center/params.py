@@ -99,7 +99,8 @@ LOWER_DOORS = [(-48.6, 16.02, 14.57), (-47.5, 13.36, 11.58), (-45.6, 10.54, 8.55
 LOWER_STEPS = [13.59, 10.64]      # [P] v where the recess steps back from one door wall to the next
 LOBBY_WINDOW = (6.95, 4.60, 1.05, 2.20)                                # [P] v north, v south, sill, head
 Z_LOBBY_HEAD = 2.32               # [P] door frames
-LIFT = 0.035                      # the court's paving lies this far above the terrain
+LIFT = 0.06                       # the court's paving lies this far above the ground the game drapes
+BLUR = 3.5                        # that ground is the terrain blurred by this many meters, see terrain.py
 V_COURT_S, V_COURT_N = -16.84, 16.08                                   # [L] court walls
 
 # stairs

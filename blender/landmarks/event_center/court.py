@@ -32,7 +32,7 @@ def lawn():
 
 
 def nodes(frame, ring, step=1):
-    """The terrain's own grid points inside a ring, so the paving bends exactly where the ground does."""
+    """Points of the terrain's grid inside a ring, so the paving bends where the ground does."""
     gx = [frame.grid_to_game(*p) for p in ring]
     x0, x1 = math.floor(min(p[0] for p in gx)), math.ceil(max(p[0] for p in gx))
     z0, z1 = math.floor(min(p[1] for p in gx)), math.ceil(max(p[1] for p in gx))
@@ -42,6 +42,18 @@ def nodes(frame, ring, step=1):
             q = frame.game_to_grid(x, z)
             if in_poly(*q, ring) and min(seg_dist(*q, ring[i - 1], ring[i]) for i in range(len(ring))) > .25:
                 out.append(q)
+    return out
+
+
+def bent(line, edge, step=1.0):
+    """A line cut into short pieces inside the court, so that it follows the ground too."""
+    out = [line[0]]
+    for a, b in zip(line[:-1], line[1:]):
+        n = max(1, math.ceil(math.dist(a, b) / step))
+        for i in range(1, n + 1):
+            p = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+            if i == n or in_poly(*p, edge) and min(seg_dist(*p, edge[j - 1], edge[j]) for j in range(len(edge))) > .1:
+                out.append(p)
     return out
 
 
@@ -88,7 +100,13 @@ def surface(m, frame, paving):
         return tone(BRICK if band_at(a, b) else COURT, k)
 
     lines += [grass + grass[:1], soil + soil[:1], [p for p in strip] + strip[:1]]
-    m.sheet(h, edge, (0, 0, 1), mat="paving", col=col, seed="court", lines=lines, extra=nodes(frame, edge, 3 if m.lod else 1))
+    lines = [bent(q, edge, 2.0 if m.lod else 1.0) for q in lines]
+    rim = []                                                           # the edge follows the ground as well
+    for i in range(len(edge)):
+        a, b = edge[i], edge[(i + 1) % len(edge)]
+        k = max(1, math.ceil(math.dist(a, b) / (2.5 if m.lod else 1.0)))
+        rim += [(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k) for j in range(k)]
+    m.sheet(h, rim, (0, 0, 1), mat="paving", col=col, seed="court", lines=lines, extra=nodes(frame, edge, 3 if m.lod else 2))
     n = 1 if m.lod else 24                                             # its edge along the paseo
     u, v0, v1 = P.U_COURT_W, P.PYLON_S[1], P.PYLON_N[0]
     for i in range(n):

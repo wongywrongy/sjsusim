@@ -24,8 +24,8 @@ export const CHANGES = {
     { why: 'A copy, because the player can change it while the game runs.', find: `const settings = QUALITY[level];`, put: `const settings = { ...QUALITY[level] };` },
     {
       why: 'Pass the id of the system that is starting, so the opening screen can say what is happening.',
-      find: `    ui.progress(0.8 + (0.2 * i) / composed.list.length, 'Building the campus\\u2026');\n    const sys = composed.list[i]!;\n`,
-      put: `    const sys = composed.list[i]!;\n    ui.progress(0.8 + (0.2 * i) / composed.list.length, 'Building the campus\\u2026', sys.id);\n`,
+      find: `progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\\u2026'),`,
+      put: `progress: (i, of) => ui.progress(0.8 + (0.2 * i) / of, 'Building the campus\\u2026', composed.list[i]!.id),`,
     },
     {
       why: 'Hand the running game to the menus, and stop the controls while a menu is open.',
@@ -37,12 +37,13 @@ export const CHANGES = {
     setQuality: (q) => {
       Object.assign(settings, QUALITY[q]);
       ctx.quality = q;
-      camera.far = settings.viewDistance;
-      renderer.shadowMap.enabled = settings.shadows;
+      camera.far = Math.max(camera.far, settings.viewDistance); // the backdrop chose how to draw the hills when it started
       resize();
     },
-    // The light system is the one that knows about days (src/light/index.ts, setDate).
-    setDate: (d) => (running.find((s) => s.id === 'light') as { setDate?(day: typeof d): void } | undefined)?.setDate?.(d),
+    // For whoever knows about days: today that is the light (src/light/index.ts, setDate).
+    setDate: (d) => {
+      for (const sys of running.flatMap((s) => (isSlot(s) ? s.running : [s]))) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
+    },
   });
   ui.onPause = () => {
     input.enabled = false;
@@ -51,6 +52,14 @@ export const CHANGES = {
   ui.loaded();
 `,
     },
+  ],
+  'src/app/slots.ts': [
+    {
+      why: 'Let the shell reach the system that runs in a slot, to tell the light which day it is.',
+      find: `  real: boolean;\n`,
+      put: `  real: boolean;\n  /** What runs here now: the real system, or its stand-ins. */\n  readonly running: readonly GameSystem[];\n`,
+    },
+    { why: 'The same.', find: `    real: false,\n`, put: `    real: false,\n    get running() {\n      return running;\n    },\n` },
   ],
   'src/player/input.ts': [
     { why: 'Two values the settings write.', find: `  yaw = 0;\n  pitch = 0;\n`, put: `  yaw = 0;\n  pitch = 0;\n  /** From the player's settings: 1 is the speed the numbers above were tuned at. */\n  lookSpeed = 1;\n  invertY = false;\n` },
@@ -81,8 +90,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = join(root, 'labs/ui/app');
   mkdirSync(out, { recursive: true });
   // The copies import each other; everything else comes from where the originals get it.
-  const here = new Set(['../player/controller', '../player/input', './input']);
-  for (const file of ['src/app/start.ts', 'src/player/input.ts', 'src/player/controller.ts']) {
+  const here = new Set(['../player/controller', '../player/input', './input', './slots', './systems']);
+  for (const file of ['src/app/start.ts', 'src/app/slots.ts', 'src/app/systems.ts', 'src/player/input.ts', 'src/player/controller.ts']) {
     const from = dirname(file);
     const text = patched(file).replace(/(from |import\()'(\.[^']*)'/g, (_, before, path) => `${before}'${here.has(path) ? `./${path.split('/').pop()}` : `../../../${join(from, path).replace(/\\/g, '/')}`}'`);
     const name = file.split('/').pop();

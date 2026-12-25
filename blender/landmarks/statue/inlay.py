@@ -57,7 +57,7 @@ def concrete(P, N):
     # under the hanging block it is always dark and damp
     gap = (z < Q["z1b"] + 0.03) & (z > 0.004) & (np.abs(P[:, 1]) < 1.02) & (np.abs(P[:, 0]) < Q["wsB"] + 0.02)
     c = np.where(gap[:, None], c * 0.42, c)
-    n = N + 0.030 * np.stack([wave(P, 0.02, 44), wave(P, 0.02, 45), wave(P, 0.02, 46)], 1) + 0.020 * np.stack([wave(P, 0.006, 63), wave(P, 0.006, 64), wave(P, 0.006, 65)], 1)
+    n = N + 0.075 * np.stack([wave(P, 0.02, 44), wave(P, 0.02, 45), wave(P, 0.02, 46)], 1) + 0.050 * np.stack([wave(P, 0.009, 63), wave(P, 0.009, 64), wave(P, 0.009, 65)], 1)
     r = np.clip(0.80 + 0.06 * wave(P, 0.1, 47) + 0.05 * dark, 0, 1)
     return c.astype(F32), r.astype(F32), S_unit(n).astype(F32)
 

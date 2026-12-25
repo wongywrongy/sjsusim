@@ -36,13 +36,14 @@ class SideStripe(Area):
         yc = np.interp(P[:, 2], self.z, self.y).astype(F32)
         d = np.abs(P[:, 1] - yc) - F32(self.w)
         d = np.maximum(d, np.maximum(F32(self.z0) - P[:, 2], P[:, 2] - F32(self.z1)))
-        return np.where(N[:, 0] * self.side > 0.15, d, BIG)
+        # outer seam only: the inside of the other leg faces the same way
+        return np.where((N[:, 0] * self.side > 0.15) & (P[:, 0] * self.side > 0.15), d, BIG)
 
     def shade(self, P, N, edge):
         yc = np.interp(P[:, 2], self.z, self.y).astype(F32)
         a = P[:, 1] - yc
         i, e, mid = mo.rows(P[:, 2], a, self.piece, seed=self.seed)
-        k = (np.clip((np.abs(a) - F32(self.red)) / 0.0012 + 0.5, 0, 1))[:, None]
+        k = (np.clip((np.abs(a) - F32(self.red)) / 0.0032 + 0.5, 0, 1))[:, None]
         red = mo.RED[None] * (0.86 + 0.24 * mo.hash01(i, 3))[:, None]
         if self.cuff is not None:  # below the turn-up only the two white lines go on
             red = np.where((P[:, 2] < self.cuff)[:, None], hexlin("1a2658")[None], red)
@@ -110,7 +111,7 @@ class Honeycomb:
                 stops = []
                 for a in self.stripes:
                     y = np.interp(z, a.z, a.y)
-                    q = np.nonzero(n[:, 0] * a.side > 0.15)[0]
+                    q = np.nonzero((n[:, 0] * a.side > 0.15) & (p[:, 0] * a.side > 0.15))[0]
                     if len(q):
                         i = q[np.abs(p[q, 1] - y).argmin()]
                         if abs(p[i, 1] - y) < 0.02:

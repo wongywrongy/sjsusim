@@ -277,11 +277,42 @@ bool lcLampLight( int id, out IncidentLight l ) {
 		end *= smoothstep( 1.2, - 0.6, length( v.xz ) - reach );
 	}
 	#endif
-	l.color = b.rgb * ( a.w * lcU[ LC_U_NIGHT ].y * end * end * shape / max( d2, 0.6 ) );
+	// A lantern is not a point: leaves that hang against it would burn out if it were.
+	l.color = b.rgb * ( a.w * lcU[ LC_U_NIGHT ].y * end * end * shape / ( d2 + 3.5 ) );
 	l.direction = mat3( viewMatrix ) * dir;
 	l.visible = true;
 	return true;
 }
+#ifdef LC_ROOMS
+/**
+ * Rooms behind plain glass after dark: a grid of boxes in the plane of the wall, looked into along the view ray, about
+ * half of them lit. \`v\` runs from the eye to the glass at \`p\`, \`n\` is the wall's normal, all in world space.
+ */
+vec3 lcRooms( vec3 p, vec3 n, vec3 v ) {
+	float flat2 = length( n.xz );
+	if ( flat2 < 0.8 ) return vec3( 0.0 ); // roofs and canopies
+	const vec3 size = vec3( 4.6, 3.8, 6.5 );
+	vec2 h = n.xz / flat2;
+	vec2 q = vec2( p.z * h.x - p.x * h.y, p.y + 0.35 );
+	vec3 d = vec3( v.z * h.x - v.x * h.y, v.y, max( 0.03, - dot( v.xz, h ) ) );
+	d.xy += vec2( 1e-4 );
+	vec2 cell = floor( q / size.xy );
+	vec3 f = vec3( q - cell * size.xy, 0.0 );
+	vec3 t = ( step( vec3( 0.0 ), d ) * size - f ) / d;
+	float s = min( min( t.x, t.y ), t.z );
+	vec3 hit = f + d * s;
+	vec3 r = fract( sin( vec3( dot( vec3( cell, floor( h.x * 4.0 + 0.5 ) + 9.0 * floor( h.y * 4.0 + 0.5 ) ), vec3( 127.1, 311.7, 74.7 ) ) ) + vec3( 0.0, 1.7, 4.1 ) ) * 43758.5453 );
+	float on = step( 0.52, r.x ) * smoothstep( 0.0, 0.35, lcU[ LC_U_NIGHT ].y - 0.6 * r.y );
+	bool ceiling = s == t.y && d.y > 0.0;
+	float shade = ceiling ? 0.8 : ( s == t.y ? 0.32 : 0.6 );
+	vec3 l = vec3( 0.5, 0.92, 0.45 ) * size - hit;
+	vec3 c = vec3( shade * ( 0.12 + 0.95 / ( 1.0 + 0.16 * dot( l, l ) ) ) );
+	// Ceiling lights: two rows of panels.
+	vec2 k = fract( hit.xz / vec2( 2.3, 2.2 ) );
+	if ( ceiling ) c += 2.0 * step( abs( k.x - 0.5 ), 0.13 ) * step( abs( k.y - 0.5 ), 0.27 );
+	return c * mix( vec3( 1.0, 0.8, 0.55 ), vec3( 0.95, 0.96, 0.92 ), r.z ) * ( on * 0.62 );
+}
+#endif
 #endif
 #endif
 `;
@@ -400,6 +431,18 @@ const BAKED_LAMPS = /* glsl */ `
 #endif
 `;
 
+const EVENING = /* glsl */ `
+#ifdef LC_EVENING
+	totalEmissiveRadiance *= lcU[ LC_U_NIGHT ].y;
+#endif
+#if defined( LC_ROOMS ) && defined( LC_LIT )
+	if ( lcU[ LC_U_NIGHT ].y > 0.0 ) {
+		// See-through glass is blended by its opacity later on; the light of a room is not.
+		totalEmissiveRadiance += lcRooms( cameraPosition - vViewPosition * mat3( viewMatrix ), nonPerturbedNormal * mat3( viewMatrix ), - normalize( vViewPosition ) * mat3( viewMatrix ) ) / max( diffuseColor.a, 0.4 );
+	}
+#endif
+`;
+
 const TONE = /* glsl */ `
 #ifdef LC_ON
 	#ifdef USE_FOG
@@ -490,6 +533,7 @@ ${ShaderChunk.lights_fragment_maps}
 `);
 
   set('aomap_fragment', `${ShaderChunk.aomap_fragment}\n${BAKED_LAMPS}`);
+  set('emissivemap_fragment', `${ShaderChunk.emissivemap_fragment}\n#ifdef LC_ON\n${EVENING}\n#endif\n`);
 
   // Film, haze, dither.
   edit('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', `${FILM_GLSL}\nvec3 CustomToneMapping( vec3 color ) { return lcFilm( color * toneMappingExposure ); }`);

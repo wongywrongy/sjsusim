@@ -268,7 +268,10 @@ _handL = S.Loft(WRIST_L, (-0.030, 0.0, -0.21), (0, 1, 0), [
 
 
 def arm_left(p):
-    d = smin(_armL(p), _handL(p), 0.04)
+    # forearm turns into the back of the hand without a step
+    w = S.smoothstep(-0.060, 0.030, S.local(p, _handL.o, _handL.B)[:, 2])
+    d = _armL(p, caps=False) * (1 - w) + _handL(p, caps=False) * w
+    d = smax(d, np.maximum(_handL(p) * w - np.float32(1) * (1 - w), np.float32(-0.200) - S.local(p, _armL.o, _armL.B)[:, 2]), 0.012)
     F = None
     for y, k, r in ((0.476, 3.108, 0.0245), (0.432, 3.106, 0.0250), (0.388, 3.112, 0.0240), (0.346, 3.128, 0.0215)):
         low = 3.004 + r

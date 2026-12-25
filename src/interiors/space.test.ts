@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Mover } from '../../shared/types';
 import { type PlayerWorld, walk } from '../player/sim';
 import { PLAYER, createPlayerState, emptyCommand } from '../player/state';
-import { checkIndex, checkInterior, checkKit } from './data';
+import { addKit, checkIndex, checkInterior, checkKit } from './data';
 import { Indoors } from './indoors';
 import { CollisionWorld } from './player/collision';
 import { createWorldQuery, playerView } from './player/storeys';
@@ -35,7 +35,7 @@ const house = (h: number): InteriorData =>
     blocks: [],
     doors: [
       { id: 'w1:1', kind: 'slide', a: [4, 0], b: [6, 0], h, height: 2.4, level: 'g', outside: true, out: [0, -1], room: 'r', zone: 'z' },
-      { id: 'store', kind: 'shut', a: [5, 8], b: [6, 8], h, height: 2.1, level: 'g', out: [0, 1], room: '', from: 'r', name: 'Store room' },
+      { id: 'store', kind: 'shut', a: [5, 8], b: [6, 8], h, height: 2.1, level: 'g', out: [0, 1], room: 'store', from: 'r', name: 'Store room' },
     ],
     rooms: [{ id: 'r', level: 'g', use: 'shop', ring: [[0, 0], [10, 0], [10, 8], [0, 8]], lo: h - 0.5, hi: h + 3, zone: 'z' }],
     zones: [{ id: 'z', path: 'none.glb', sees: ['z'] }],
@@ -159,6 +159,32 @@ describe('a building in the world', () => {
     expect(JSON.parse(JSON.stringify(spots))).toEqual(spots);
     expect(space.doorStates()[0]).toMatchObject({ id: 'w1:1', open: true, outside: true, room: 'r' });
     expect(space.doorStates()[0]!.bearingDeg).toBeCloseTo(150, 6);
+  });
+});
+
+describe('a building with a kit of its own', () => {
+  const own = { version: 1, model: 'hall_kit.glb', items: { hall_seat: { size: [0.6, 0.5, 0.9], solid: [[-0.25, -0.25, 0.25, 0.25, 0, 0.9]], spots: [{ kind: 'seat', p: [0.4, 0], yawDeg: 0, seat: 0.45 }] } } };
+  const world = (extra: unknown) => {
+    const data = { ...house(0), kit: 'hall_kit.json', props: { chair: [[8, 6, 0, 90]], hall_seat: [[3, 3, 0, 0], [3, 4, 0, 0]] } };
+    const collision = new CollisionWorld();
+    return { collision, indoors: new Indoors(checkIndex(index), kit, collision, () => 0, async (path) => (path === 'w1.json' ? data : extra)) };
+  };
+
+  it('adds its items to the shared ones, for that building only', async () => {
+    const { indoors, collision } = world(own);
+    const space = await indoors.enter('w1', 'test');
+    expect(space.spots().filter((s) => s.kind === 'seat').map((s) => s.id)).toEqual(['w1:chair.0.0', 'w1:hall_seat.0.0', 'w1:hall_seat.1.0']);
+    const [x, z] = space.frame.point(3, 3);
+    expect(collision.solidAt(x, z, { y: 0, height: 1.8, stepUp: 0.4 })).toBe('interior:w1:hall_seat.0');
+    expect(space.kit!.extra).toBe('hall_kit.glb');
+    expect(Object.keys(kit.items)).toEqual(['chair', 'counter']);
+    expect(indoors.kit!.extra).toBeUndefined();
+  });
+
+  it('may not redefine a shared item, and says which file is wrong', async () => {
+    await expect(world({ ...own, items: { chair: own.items.hall_seat } }).indoors.enter('w1', 'test')).rejects.toThrow(/hall_kit\.json: the shared kit already has chair/);
+    await expect(world({ version: 1 }).indoors.enter('w1', 'test')).rejects.toThrow(/hall_kit\.json: expected/);
+    expect(() => addKit(kit, checkKit(own))).not.toThrow();
   });
 });
 

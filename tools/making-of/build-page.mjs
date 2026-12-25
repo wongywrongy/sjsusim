@@ -69,7 +69,7 @@ const thumb = (t, pressed) => `<button type="button" class="thumb" aria-pressed=
 
 // ---------- the parts of the page that are more than text ----------
 
-const points = existsSync(join(rec, 'checkpoints')) ? readdirSync(join(rec, 'checkpoints')).sort().map((d) => ({ dir: `checkpoints/${d}`, ...json(join(rec, 'checkpoints', d, 'checkpoint.json'), {}) })).filter((p) => p.moment) : [];
+const points = existsSync(join(rec, 'checkpoints')) ? readdirSync(join(rec, 'checkpoints')).sort().map((d) => ({ dir: `checkpoints/${d}`, ...json(join(rec, 'checkpoints', d, 'checkpoint.json'), {}) })).filter((p) => p.moment && p.pictures?.length && !p.missing?.length) : []; // an attempt that got no turn on the GPU leaves an empty one
 const nameOf = (p) => `${p.moment.slice(11, 16)}, ${p.label.replace(/-/g, ' ')}`;
 
 const STAGES = [

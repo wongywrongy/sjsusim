@@ -3,7 +3,7 @@
  * Everything the game's URL understands works here, plus:
  *   ?at=<place>          start at a named place (views.ts): atrium, stairs, info, square, ...
  *   ?light=stand-in      the app shell's plain light instead of the Light track's
- *   ?with=nature,backdrop,stream   run these tracks as well, as far as they exist
+ *   ?with=nature,backdrop,trees,stream   run these tracks as well; without it the shell's plain stand-ins, which load fast
  *   ?photo=07|vertical   the camera of a reference photo (see views.ts)
  */
 import { Vector3 } from 'three';
@@ -11,6 +11,7 @@ import type { GameSystem } from '../../shared/types';
 import type { SystemEntry } from '../../src/app/compose';
 import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
+import { standIns } from '../../src/app/systems';
 import { createInteriorSystem } from '../../src/interiors';
 import { cutGround } from './ground-hole';
 import { VIEWS, type View } from './views';
@@ -67,6 +68,7 @@ const first: GameSystem = {
 const replace: Record<string, SystemEntry | null> = { 'light-placeholder': first };
 const add: SystemEntry[] = [];
 if (wanted.has('nature')) replace['terrain-placeholder'] = (await import('../../src/nature')).createNatureSystem();
+if (wanted.has('trees')) add.push((await import('../../src/nature/trees')).createTreeSystem());
 if (wanted.has('backdrop')) add.push((await import('../../src/backdrop')).createBackdropSystem());
 if (wanted.has('stream')) {
   replace['buildings-placeholder'] = (await import('../../src/stream')).createStreamSystem();
@@ -74,7 +76,7 @@ if (wanted.has('stream')) {
 }
 add.push(interiors);
 
-const game = await startApp({ replace, add, view: 'pos=233.2,-116&look=149,0&time=13' });
+const game = await startApp({ systems: standIns(), replace, add, view: 'pos=233.2,-116&look=149,0&time=13' });
 const app = game.ctx as AppContext;
 cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
 
@@ -127,6 +129,10 @@ Object.assign(window, {
     report();
   },
 });
+
+// The app shell answers --view as well; ours knows the named places.
+const shot = (window as unknown as { __shot: (q: Record<string, string>) => Promise<void> }).__shot;
+Object.assign(window, { __view: (text: string) => shot(Object.fromEntries(new URLSearchParams(text.replace(/^[^?]*\?/, '')))) });
 
 window.__ready = false;
 const start = q.get('at') ?? (q.get('photo') ? `photo-${q.get('photo')}` : '');

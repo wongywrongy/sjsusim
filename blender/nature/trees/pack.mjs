@@ -35,7 +35,7 @@ const mb = (n) => (n / 1e6).toFixed(2).padStart(6);
 
 /** ETC1S: tiny files, good for color. UASTC: four independent channels, for normals and light. */
 const COLOR = { isUASTC: false, qualityLevel: 200, compressionLevel: 3, isPerceptual: true, isSetKTX2SRGBTransferFunc: true };
-const DATA = { isUASTC: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: 2.5, needSupercompression: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
+const DATA = { isUASTC: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: 5, needSupercompression: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
 
 async function pixels(file) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -160,52 +160,61 @@ console.log(`[pack] ${variants.length} trees        near ${mb(near)} MB, middle 
 
 // ---------- leaves and bark ----------
 
-const size = { leaf: 0, leaf512: 0, leafData: 0, bark: 0, bark512: 0, barkData: 0, far: 0, farVis: 0 };
+// Full size for high, half for medium, and a small set for phones (low).
+const size = { leaf: 0, leaf512: 0, leafData: 0, bark: 0, bark512: 0, barkData: 0, far: 0, farVis: 0, small: 0 };
 const gain = [];
 for (const s of LEAVES) {
   const full = await pixels(join(raw, `leaf_${s}.png`));
   size.leaf += await texture(`leaf_${s}`, full, COLOR);
-  size.leaf512 += await texture(`leaf_${s}_512`, half(full, true), COLOR);
-  size.leafData += await texture(`leaf_${s}_data`, await pixels(join(raw, `leaf_${s}_data.png`)), DATA);
+  const small = half(full, true);
+  size.leaf512 += await texture(`leaf_${s}_512`, small, COLOR);
+  const data = await pixels(join(raw, `leaf_${s}_data.png`));
+  size.leafData += await texture(`leaf_${s}_data`, data, DATA);
+  size.small += await texture(`leaf_${s}_256`, half(small, true), COLOR) + await texture(`leaf_${s}_data_256`, half(data, false), DATA);
   gain.push(JSON.parse(readFileSync(join(raw, `leaf_${s}.json`), 'utf8')).mipGain);
 }
 for (const b of BARKS) {
   const full = await pixels(join(raw, `bark_${b}.png`));
   size.bark += await texture(`bark_${b}`, full, COLOR);
-  size.bark512 += await texture(`bark_${b}_512`, half(full, true, false), COLOR);
-  size.barkData += await texture(`bark_${b}_data`, half(await pixels(join(raw, `bark_${b}_data.png`)), false), DATA);
+  const small = half(full, true, false);
+  size.bark512 += await texture(`bark_${b}_512`, small, COLOR);
+  const data = half(await pixels(join(raw, `bark_${b}_data.png`)), false);
+  size.barkData += await texture(`bark_${b}_data`, data, DATA);
+  size.small += await texture(`bark_${b}_256`, half(small, true, false), COLOR) + await texture(`bark_${b}_data_256`, half(data, false), DATA);
 }
 console.log(`[pack] leaves          1024 px ${mb(size.leaf)} MB, 512 px ${mb(size.leaf512)} MB, light data ${mb(size.leafData)} MB`);
 console.log(`[pack] bark            1024 px ${mb(size.bark)} MB, 512 px ${mb(size.bark512)} MB, light data ${mb(size.barkData)} MB`);
 
 // ---------- distant trees: several to a page ----------
-// Level pictures are 512 x 256 (8 to a page), raised ones 512 x 128 (16 to a page).
+// Level pictures are 1024 x 256 (4 to a page), raised ones 512 x 128 (16 to a page). Light data has a quarter of that.
 
-const levelPages = Math.ceil(variants.length / 8);
+const levelPages = Math.ceil(variants.length / 4);
 const pages = levelPages + Math.ceil(variants.length / 16);
 const sheet = (px) => ({ data: new Uint8Array(px * px * 4), width: px, height: px });
 const color = Array.from({ length: pages }, () => sheet(PAGE));
-const vis = Array.from({ length: pages }, () => sheet(PAGE / 2));
+const vis = Array.from({ length: pages }, () => sheet(PAGE / 4));
 function paste(to, from, x, y) {
   for (let r = 0; r < from.height; r++) to.data.set(from.data.subarray(r * from.width * 4, (r + 1) * from.width * 4), ((y + r) * to.width + x) * 4);
 }
 for (const [i, v] of variants.entries()) {
   const at = {
-    level: [i >> 3, (i & 1) * 512, ((i >> 1) & 3) * 256],
+    level: [i >> 2, 0, (i & 3) * 256],
     raised: [levelPages + (i >> 4), (i & 1) * 512, ((i >> 1) & 7) * 128],
   };
   v.at = { level: at.level, raised: at.raised };
   for (const part of ['level', 'raised']) {
     const [p, x, y] = at[part];
     paste(color[p], await pixels(join(raw, `far_${v.name}_${part}.png`)), x, y);
-    paste(vis[p], await pixels(join(raw, `far_${v.name}_${part}_vis.png`)), x / 2, y / 2);
+    paste(vis[p], await pixels(join(raw, `far_${v.name}_${part}_vis.png`)), x / 4, y / 4);
   }
 }
 for (let p = 0; p < pages; p++) {
   size.far += await texture(`far_${p}`, color[p], COLOR);
+  size.small += await texture(`far_${p}_512`, half(color[p], true), COLOR);
   size.farVis += await texture(`far_${p}_vis`, vis[p], DATA);
 }
 console.log(`[pack] distant trees   ${pages} pages ${mb(size.far)} MB, light data ${mb(size.farVis)} MB`);
+console.log(`[pack] small set       ${mb(size.small)} MB`);
 
 // ---------- list ----------
 
@@ -213,7 +222,7 @@ const list = {
   about: 'Written by blender/nature/trees/build.py. Do not edit.',
   leaf: { sheets: LEAVES, gain },
   bark: { sheets: BARKS },
-  far: { pages, levelPages },
+  far: { pages, levelPages, width: 256 },
   variants: variants.map((v) => ({
     name: v.name, kind: v.kind, leaf: LEAVES.indexOf(v.sheet), bark: BARKS.indexOf(v.bark),
     height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, triangles: v.triangles, far: v.far, at: v.at,

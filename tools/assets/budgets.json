@@ -80,9 +80,9 @@
       "measure": "node tools/assets/measure-load.mjs",
       "why": "50 Mbps is 6.25 MB a second and a slowed CPU needs 3 to 4 of the 10 seconds to parse, decode and upload. 15 MB takes 2.4 s on that line and 6 s on a shared 20 Mbps one. Anything not needed at the spawn point loads after.",
       "share": {
-        "low": { "code": 1, "terrain+manifest": 2, "buildings": 2, "landmarks": 0.8, "ground": 0.8, "facade": 0.4, "nature": 0.6, "light": 0.2, "ride+player": 0.2, "people+cars": 0 },
-        "medium": { "code": 1, "terrain+manifest": 2, "buildings": 3.5, "landmarks": 2.5, "ground": 2.5, "facade": 1.5, "nature": 1.2, "light": 0.4, "ride+player": 0.4, "people+cars": 0 },
-        "high": { "code": 1, "terrain+manifest": 2, "buildings": 4.5, "landmarks": 4, "ground": 3.5, "facade": 2, "nature": 2, "light": 0.5, "ride+player": 0.5, "people+cars": 0 }
+        "low": { "code": 1, "terrain+manifest": 2, "sound": 0, "buildings": 2, "landmarks": 0.8, "ground": 0.8, "facade": 0.4, "nature": 0.6, "light": 0.2, "ride+player": 0.2, "people+cars": 0 },
+        "medium": { "code": 1, "terrain+manifest": 2, "sound": 0, "buildings": 3.5, "landmarks": 2.5, "ground": 2.5, "facade": 1.5, "nature": 1.2, "light": 0.4, "ride+player": 0.4, "people+cars": 0 },
+        "high": { "code": 1, "terrain+manifest": 2, "sound": 0, "buildings": 4.5, "landmarks": 4, "ground": 3.5, "facade": 2, "nature": 2, "light": 0.5, "ride+player": 0.5, "people+cars": 0 }
       }
     },
     "totalMB": {
@@ -93,9 +93,9 @@
       "measure": "node tools/assets/measure-load.mjs --tour",
       "why": "Free static hosting usually allows about 100 GB a month: 120 MB is 800 full visits. It is also 20 s of a 50 Mbps line, and phones pay for their data.",
       "share": {
-        "low": { "code": 2, "terrain+manifest": 3, "buildings": 12, "landmarks": 12, "nature": 7, "ground": 2, "facade": 1, "light": 1, "ride+player": 3, "people+cars": 4, "backdrop": 3 },
-        "medium": { "code": 2, "terrain+manifest": 3, "buildings": 20, "landmarks": 44, "nature": 15, "ground": 6, "facade": 6, "light": 2, "ride+player": 5, "people+cars": 12, "backdrop": 5 },
-        "high": { "code": 2, "terrain+manifest": 3, "buildings": 22, "landmarks": 95, "nature": 28, "ground": 12, "facade": 12, "light": 3, "ride+player": 10, "people+cars": 25, "backdrop": 8 }
+        "low": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 10, "landmarks": 10, "nature": 7, "ground": 2, "facade": 1, "light": 1, "ride+player": 3, "people+cars": 4, "backdrop": 3 },
+        "medium": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 17, "landmarks": 43, "nature": 15, "ground": 6, "facade": 6, "light": 2, "ride+player": 5, "people+cars": 12, "backdrop": 5 },
+        "high": { "code": 2, "terrain+manifest": 3, "sound": 4, "buildings": 19, "landmarks": 94, "nature": 28, "ground": 12, "facade": 12, "light": 3, "ride+player": 10, "people+cars": 25, "backdrop": 8 }
       }
     }
   },
@@ -104,6 +104,10 @@
     "medium": { "mainThreadMs": 2, "downloads": 6 },
     "high": { "mainThreadMs": 3, "downloads": 8 },
     "why": "Loading may use 2 ms of a frame at most; more than that shows as a stutter while running."
+  },
+  "sound": {
+    "filesMB": 3.2, "mapDataMB": 0.4, "decodedMB": 55, "updateMs": 0.05,
+    "why": "The same at every level. Nothing is fetched before the first click, so its share before walking is zero. Decoded sound sits in main memory, not on the GPU, about 15 times larger than the files: 49 to 52 MB were measured. It costs 0.02 ms per frame on average, as part of update()."
   },
   "files": {
     "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside.",
@@ -117,14 +121,18 @@
       { "match": "models/nature/**/*.glb", "triangles": 15000, "bytesMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
       { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "bytesMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },
       { "match": "models/ride/**/*.glb", "triangles": 30000, "bytesMB": 1.5, "draws": 6, "texturePx": 1024, "textureMB": 12, "needsLod1": true },
-      { "match": "models/**/*_lod1.glb", "triangles": 5000, "bytesMB": 0.5, "draws": 3, "texturePx": 1024, "textureMB": 12 },
+      { "match": "models/interiors/kit.glb", "triangles": 50000, "bytesMB": 2, "texturePx": 1024, "textureMB": 24 },
+      { "match": "models/interiors/**/*.glb", "triangles": 100000, "bytesMB": 3, "draws": 12, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/**/*_lod1.glb", "triangles": 5000, "bytesMB": 0.5, "draws": 4, "texturePx": 1024, "textureMB": 12 },
       { "match": "models/**/*.glb", "triangles": 50000, "bytesMB": 2, "draws": 8, "texturePx": 2048, "textureMB": 24, "needsLod1": true }
     ],
     "textures": [
       { "match": "textures/**/*_2k.*", "px": 2048, "bytesMB": 1.6 },
       { "match": "textures/**/*_512.*", "px": 512, "bytesMB": 0.2 },
       { "match": "textures/light/**", "px": 2048, "bytesMB": 2 },
-      { "match": "textures/**", "px": 1024, "bytesMB": 0.7 }
+      { "match": "textures/**", "px": 1024, "bytesMB": 0.7 },
+      { "match": "models/**", "px": 1024, "bytesMB": 1.2 },
+      { "match": "**", "px": 4096, "bytesMB": 2 }
     ]
   }
 }

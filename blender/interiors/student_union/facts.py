@@ -36,11 +36,13 @@ MID = (35.22, -6.42)
 PIER_N = (30.80, 36.56, -2.74, -2.38)       # u0 u1 v0 v1; tall west of 33.98
 PIER_STEP, PIER_TALL, PIER_LOW = 33.98, 6.50, 5.29
 JOINTS = (2.29, 1.43, -2.14, -3.00)         # pour joints [P]
-# north stair [P]: outer lane up from below, inner lane on to the next floor
-LANE_OUT, LANE_IN, LANE_W = -0.56, -1.755, 1.17
-LANDING = (34.60, 36.09, -2.34, 0.05)
+# north stair [P]: a quarter turn. The lower flight runs along v from the north gallery up to the landing at the pier's end,
+# the upper one from there along the pier to the west gallery. Read off photo 07 at known heights (12.5 in treads, 6.75 in risers).
+STAIR_W = 1.77                              # with its two side beams of 0.13
+LAND_U, LAND_V = (34.40, 36.17), (-2.38, 0.17)
+LANE_A, LANE_B = 35.285, -1.255             # middle of the lower and of the upper flight
 LAND_LO, LAND_HI = -1.87, 2.363
-TREAD = 0.28
+TREAD = 0.3175
 SKY_TEETH = ((-16.6, -11.9), (-11.7, -7.0), (-6.8, -2.1), (-1.9, 2.8))      # [X] saw-tooth roof lights: low at the south end, glass at the north end
 SKY_LOW, SKY_HIGH = 13.65, 15.55            # [X]
 SKY_SLOPE = (2.9, 4.6, 13.6, 9.3)           # [X] sloping glass at the north end

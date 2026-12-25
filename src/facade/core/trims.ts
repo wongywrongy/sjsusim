@@ -6,7 +6,7 @@ import { miterDirs, type P2 } from './geom';
 import { FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_TOP, boxL, quadL, type PartBuf } from './mesh';
 import type { Run, Volume } from './plan';
 import type { BeltSpec } from './styles';
-import { runFrame, topAt, type EmitCtx } from './walls';
+import { footAo, runFrame, topAt, wallFoot, type EmitCtx } from './walls';
 
 /** One band from t0 to t1, standing `out` proud of the wall, around every ring of the volume. */
 export function sweepBand(ctx: EmitCtx, vol: Volume, t0: number, t1: number, out: number, mat: string, pad = 0.02): void {
@@ -120,7 +120,8 @@ export function emitPilasters(ctx: EmitCtx, vol: Volume): void {
     const f = runFrame(vol, run);
     const top = Math.min(...run.top.map((q) => q.t));
     for (const s of run.pilasters) {
-      boxL(part, f, s - p.w / 2, s + p.w / 2, run.baseT, top, 0, p.out, FACE_FRONT | FACE_LEFT | FACE_RIGHT | FACE_TOP, run.baseT < 0.05 && vol.ground ? 0.62 : 0.85, 0.97);
+      const foot = wallFoot(vol, run);
+      boxL(part, f, s - p.w / 2, s + p.w / 2, foot, top, 0, p.out, FACE_FRONT | FACE_LEFT | FACE_RIGHT | FACE_TOP, run.baseT < 0.05 && vol.ground ? footAo(0.62, 0.97, foot, top) : 0.85, 0.97);
     }
   }
 }

@@ -8,6 +8,7 @@
 Writes  blender/landmarks/tower_hall/tower_hall.blend      (compressed, images linked, nothing packed)
         blender/landmarks/tower_hall/textures/*.png        (procedural, numpy; no photographs)
         blender/landmarks/tower_hall/dims.json             (floor levels, wall thickness, every door and window)
+        blender/landmarks/tower_hall/override.json         (for data/overrides/buildings.json: model, collision)
         public/models/landmarks/tower_hall.glb             full model
         public/models/landmarks/tower_hall_lod1.glb        far model
         .tmp/tower_hall/*.png                              preview stills (only with `preview` / `optix`)
@@ -92,8 +93,8 @@ T_GABLE_T = dl(0.50)      # gable wall thickness
 PIER_Z0 = zl(7.60)        # piers stand on the buttress shoulders
 HORN_Z0 = zl(15.50)       # console ("horn") under the upper shaft
 HORN_Z1 = zl(16.50)
-PIN_Z = zl(20.60)         # underside of the pinnacle caps
-PIN_TOP = zl(20.90)
+PIN_Z = zl(20.75)         # underside of the pinnacle caps
+PIN_TOP = zl(21.20)        # corner caps: 21.2 m in the lidar
 WPIER_W = dl(1.25)        # west face piers: width, projection, projection of the upper shaft, horn tip
 WPIER_OUT = dl(0.53)
 WPIER_UP = dl(0.30)
@@ -173,7 +174,7 @@ STEPS_W = dp(6.40)
 PORTAL_W = dp(3.50)
 PORTAL_JAMB = dp(1.40)    # springing above the landing
 PORTAL_RINGS = (dp(0.22), dp(0.34), dp(0.13), dp(0.42), dp(0.30))   # brick, tile, brick, zigzag, brick
-PORTAL_DEPTH = gs(1.10)   # the door screen stands this far behind the wall face
+PORTAL_DEPTH = gs(0.45)   # the door screen stands this far behind the wall face (= WALL_T: clear of the lobby)
 DOOR_W = dp(2.10)
 DOOR_H = dp(2.25)
 FIVE_PITCH = dp(1.61)     # five arched windows over the portal
@@ -237,14 +238,26 @@ AUD_PARAPET = zl(13.05)
 VENT_U = (ul(-4.5), ul(4.5), ul(13.5))
 VENT_V = vl(-2.3)
 VENT_Z = zl(14.0)
-NA_EAVE = vl(14.45)
-NA_WALL = vl(13.10)
-NA_EAVE_Z = zl(9.65)
+# The map outline is the EDGE OF THE TILE ROOF here (30.2 m across); the flank walls stand about 2 m inside it
+# under a deep eave (docs/modeling/tower-hall.md, "Three lines"). The inset is that note's estimate (+-1.5 m).
+NA_EAVE = osm(14.24)
+NA_WALL = gs(14.24 - 2.0)
+NA_EAVE_Z = zl(9.87)       # the lidar roof plane, read at the outline
 NA_SLOPE = dl(0.52)
-SA_EAVE = vl(-16.50)
-SA_WALL = vl(-15.25)
-SA_EAVE_Z = zl(9.70)
+SA_EAVE = osm(-15.97)
+SA_WALL = gs(-15.97 + 2.0)
+SA_EAVE_Z = zl(9.87)
 SA_SLOPE = dl(0.54)
+# flank bays (the note's interior-photo estimate, +-1.5 m): a tall round-arched window over an exit door
+FLANK_WIN_U = (gs(15.95), gs(10.95), gs(5.95), gs(0.95))
+FLANK_BUTT_U = (gs(18.45), gs(13.45), gs(8.45), gs(3.45), gs(-1.55))
+FLANK_WIN_W = gs(2.20)
+FLANK_WIN_Z = (gs(2.80), gs(7.00))
+FLANK_DOOR = (gs(1.60), gs(2.30))     # width, height
+DOOR_SILL = gs(0.09)                  # threshold of the doors at grade, model z (terrain outside them: -0.34..+0.20)
+SWING_DOOR_SILL = gs(0.26)            # the south wing's east door stands on higher ground (terrain +0.20..+0.26)
+STOOP = (gs(0.95), gs(0.32), gs(0.17))  # doorstep in front of each of them: depth, lower step's tread and riser
+HVAC = ((-14.97, -9.97, 4.21, 6.21, 1.2), (-13.80, -12.20, -4.10, -2.50, 1.0))   # roof plant boxes: u0, u1, v0, v1, height
 # ---- stage house, its lean-tos and the south-east turret
 ST_E = ul(25.73)
 ST_N = vl(5.90)
@@ -269,6 +282,7 @@ SET_RIDGE_Z = zl(16.00)
 SET_ROOF = (ul(17.90), ul(20.90), vl(-10.45), vl(-7.10))
 # ---- for the interiors track (dims.json): nothing of the interior is modeled
 WALL_T = gs(0.45)         # exterior wall thickness
+INSIDE_Z = 9.90           # agreed with the Morris Dailey interior: no shell faces inside the hall below this level
 FLOOR_1 = LANDING_Z       # main floor = the entrance landing
 FLOOR_2 = Dim(TBAL_FLOOR, "PHOTO")   # upper floor = the floor of the timber balcony
 EAVE_DROP = gs(0.10)      # soffit under the tile bed
@@ -278,9 +292,21 @@ PARAMS = {k: v for k, v in list(globals().items()) if k.isupper() and not k.star
           and isinstance(v, (int, float, tuple)) and k not in ("WAY",)}
 # ================================================================================================= end of PARAMS
 
-COLORS = {"stucco": "#a39f8f", "roof": "#c4714f", "brick": "#8f4a39"}
+# Base colours, compared with the reference photos in the game's own light (labs/campus, 13:00): sunlit brick reads
+# #9f6658 .. #6d392c in the photos, the tile roof #d8a08d .. #df9b80, the stucco #737470 .. #8d8f8b.
+# Agreed with the Morris Dailey interior (blender/interiors/morris_dailey/): the shell keeps out of these boxes
+# (u0, u1, v0, v1, z0, z1), except the parts named below, which the interior hides by name.
+INTERIOR_BOXES = ((AUD_W, AUD_E - 0.42, SA_WALL + WALL_T, NA_WALL - WALL_T, 0.0, INSIDE_Z),      # the hall
+                  (FAC_U + WALL_T, AUD_W, -7.90, 6.10, 1.0, 9.6))                                # the lobby
+ALLOWED_INSIDE = ("recess_entry_main", "door_main_L", "door_main_R")
+
+# Albedo, judged in the game at 13:00 against the sunlit photographs (ratios roof : stucco : brick, not single pixels):
+# the roof is a deeper, redder terracotta than the first guess and the stucco lighter than the brick-red trim suggests.
+COLORS = {"stucco": "#a39f8f", "roof": "#bb6238", "brick": "#84402f"}
+ROOF_COLORS = ("#bb6238", "#b25a33", "#c36b40", "#a95430", "#c06c44", "#b35f3a")
+BRICK_COLORS = ("#84402f", "#793829", "#8e4835", "#6d3127", "#874332")
 FLAT = {"trim": "trim", "frame": "frame", "wood": "wood", "door": "door", "dark": "dark", "deck": "deck",
-        "bronze": "bronze"}            # material name -> atlas swatch
+        "bronze": "bronze", "glass_s": "glass_s"}            # material name -> atlas swatch
 TEX = os.path.join(HERE, "textures")
 OUT_MODELS = paths.MODELS_LANDMARKS
 PREVIEW = os.path.dirname(paths.scratch("tower_hall", "x"))
@@ -293,6 +319,8 @@ def P():
     p.T_EAVE_W = T_RIDGE_Z - T_SLOPE * (T_RIDGE_U - T_W)      # top of tile where the west slope meets the wall plane
     p.T_EAVE_E = T_RIDGE_Z - T_SLOPE * (T_E - T_RIDGE_U)
     p.GRADE_Z = GRADE_W - BASE_Y                              # the lawn at the entrance, in model z
+    p.ROOF_TEX = (16 * TILE_PITCH, 12 * 0.33)                 # size of the roof texture: 16 tile columns, 12 courses
+    p.BRICK_TEX = (16 * (0.194 + 0.0095), 48 * (0.057 + 0.0095))
     return p
 
 
@@ -309,6 +337,14 @@ def make_mesh(lod):
     if lod > 0:
         flat["glass"] = "glass_s"        # far model: glass is a swatch too (4 draw calls)
     th_geo.swatches(m, flat)
+    if lod == 0 and "glass" in m._slot:
+        # window glass as its own object, so the game can keep it from casting shadows
+        g = m._slot["glass"]
+        m.parts.append({"name": NAME + "_glass", "origin": (0.0, 0.0, 0.0)})
+        k = len(m.parts) - 1
+        for fi in range(len(m.faces)):
+            if m.fmat[fi] == g and m.fpart[fi] == 0:
+                m.fpart[fi] = k
     return m
 
 
@@ -320,9 +356,9 @@ def texture_sets():
     gens = {
         "stucco": lambda: texgen.stucco(1024, meters=5.0, color=COLORS["stucco"], seed=1, dash=0.75, mottle=0.035,
                                         relief=0.0045),
-        "brick": lambda: texgen.brick(1024, seed=2, colors=("#93503d", "#874637", "#9c5842", "#7c4034", "#96523c"),
-                                      tone=0.06),
-        "roof": lambda: texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=0.0),
+        "brick": lambda: texgen.brick(1024, seed=2, colors=BRICK_COLORS, tone=0.06),
+        "roof": lambda: texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=0.0,
+                                             colors=ROOF_COLORS),
         "trim": lambda: th_tex.band_atlas(1024),
     }
     for name, gen in gens.items():
@@ -340,7 +376,8 @@ def texture_sets():
             f["orm"] = texgen.write_png(os.path.join(TEX, "trim_orm.png"), small.orm())
             sets0[name] = f
         if name == "roof":   # the far model's roofs are flat planes: its texture carries the barrel shape
-            small = th_tex.half(texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=1.0))
+            small = th_tex.half(texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=1.0,
+                                                  colors=ROOF_COLORS))
         f1 = texgen.save_set(small, TEX, name + "_lod1", normal=(name == "roof"), orm=(name == "trim"))
         sets1[name] = f1
     return sets0, sets1
@@ -405,6 +442,91 @@ def write_dims(mesh):
     return path, len(ops)
 
 
+def wall_outline():
+    """Ground-level outlines for collision, grid frame: the walls and the tower's battered base (not the eaves),
+    and the two cheek walls of the entrance steps. The steps and the landing between them stay walkable."""
+    bw, bn = BUTT_OUT_W + BUTT_BATTER, BUTT_OUT_NS + BUTT_BATTER
+    uw, ui = T_W - bw, T_W - BUTT_OUT_W + BUTT_CORNER
+    vn, vs = T_N + bn, T_S - bn
+    vni, vsi = T_N + BUTT_OUT_NS - BUTT_CORNER, T_S - BUTT_OUT_NS + BUTT_CORNER
+    pa = PA_EAVE_U + 0.05
+    main = [(uw, vs), (uw, vsi), (T_W, vsi), (T_W, vni), (uw, vni), (uw, vn), (ui, vn), (ui, T_N),
+            (T_E - BUTT_E_W, T_N), (T_E - BUTT_E_W, vn), (T_E, vn), (T_E, NR_N_WALL), (NR_E_WALL, NR_N_WALL),
+            (NR_E_WALL, NA_WALL), (AUD_E, NA_WALL), (AUD_E, LN_WALL), (ST_E, LN_WALL), (ST_E, LS_WALL), (AUD_E, LS_WALL),
+            (AUD_E, SA_WALL), (SW_E_WALL, SA_WALL), (SW_E_WALL, SW_S_WALL), (SW_W_WALL, SW_S_WALL), (SW_W_WALL, PA_S),
+            (pa, PA_S), (pa, SWB_S), (SWB_WALL_U, SWB_S), (SWB_WALL_U, TUR_S), (FAC_U, TUR_S), (FAC_U, T_S), (ui, T_S),
+            (ui, vs)]
+    sw = STEPS_W / 2.0
+    reach = LANDING_D + (STEPS_N - 1) * STEP_RUN + 0.30
+    cheeks = []
+    for v0, v1 in ((GF_AXIS + sw, GF_AXIS + sw + 0.42), (GF_AXIS - sw - 0.42, GF_AXIS - sw)):
+        cheeks.append([(FAC_U - reach, v0), (FAC_U - reach, v1), (FAC_U, v1), (FAC_U, v0)])
+    return [main] + cheeks
+
+
+def write_override():
+    """override.json in the format of data/overrides/buildings.json, for the lead to merge."""
+    polys = [[[round(c, 3) for c in FRAME.grid_to_game(u, v)] for u, v in ring] for ring in wall_outline()]
+    out = {"w%d" % WAY: {
+        "baseY": round(BASE_Y, 3),
+        "model": {"path": "models/landmarks/%s.glb" % NAME, "lod1Path": "models/landmarks/%s_lod1.glb" % NAME},
+        "collision": {"type": "polygons", "polygons": polys},
+    }}
+    path = os.path.join(HERE, "override.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+        f.write("\n")
+    return path
+
+
+def _clip(poly, axis, value, keep_above):
+    out = []
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        ia = (a[axis] >= value) if keep_above else (a[axis] <= value)
+        ib = (b[axis] >= value) if keep_above else (b[axis] <= value)
+        if ia:
+            out.append(a)
+        if ia != ib:
+            t = (value - a[axis]) / (b[axis] - a[axis])
+            out.append(tuple(a[k] + (b[k] - a[k]) * t for k in range(3)))
+    return out
+
+
+def interior_clash(m, eps=0.02):
+    """Faces of the shell that reach into the interior's rooms: [(part, material, area m2, centre)]."""
+    bad = []
+    for fi, f in enumerate(m.faces):
+        part = m.parts[m.fpart[fi]]["name"]
+        if part in ALLOWED_INSIDE:
+            continue
+        pts = [m.verts[i] for i in f]
+        for b in INTERIOR_BOXES:
+            poly = pts
+            for axis in range(3):
+                poly = _clip(poly, axis, b[2 * axis] + eps, True)
+                poly = _clip(poly, axis, b[2 * axis + 1] - eps, False) if len(poly) >= 3 else poly
+                if len(poly) < 3:
+                    break
+            if len(poly) >= 3:
+                nrm = geo.newell(poly)
+                area = 0.5 * math.sqrt(sum(c * c for c in nrm))
+                if area > 1e-4:
+                    ctr = [round(sum(q[k] for q in poly) / len(poly), 2) for k in range(3)]
+                    bad.append((part, m.mats[m.fmat[fi]], round(area, 3), ctr))
+    return bad
+
+
+def report_clash(m):
+    bad = interior_clash(m)
+    print("[check] interior clearance (%s): %d faces inside the hall or the lobby%s"
+          % (m.name, len(bad), "" if bad else ": PASS"))
+    for row in sorted(bad, key=lambda r: -r[2])[:12]:
+        print("        ", row)
+    return not bad
+
+
 def estimates():
     """The GUESS parameters, for the report."""
     out = []
@@ -426,6 +548,7 @@ def dry_run():
         print("[dry] lod%d: %d triangles, %d faces, %d verts, materials %s, parts %s, skipped %d"
               % (lod, m.tri_count(), len(m.faces), len(m.verts), m.mats, [q["name"] for q in m.parts[1:]], m.skipped))
         print("[dry]       u %.2f..%.2f  v %.2f..%.2f  z %.2f..%.2f  lightmap %s" % (min(us), max(us), min(vs), max(vs), min(zs), max(zs), info))
+        report_clash(m)
         if lod == 0:
             ops = geo.openings_report(m, FRAME)
             kinds = {}
@@ -450,11 +573,13 @@ def main():
               % (mesh.name, mesh.tri_count(), len(mesh.faces), mesh.lightmap, mesh.skipped))
         meshes.append(mesh)
         groups.append(list(mesh.objects))
+        ok_inside = report_clash(mesh)
     for o in groups[1]:
         o.hide_render = True
         o.hide_viewport = True
     dims, n_ops = write_dims(meshes[0])
     print("[build] wrote %s (%d openings, %d parts)" % (paths.rel(dims), n_ops, len(meshes[0].parts) - 1))
+    print("[build] wrote %s" % paths.rel(write_override()))
     blend = os.path.join(HERE, NAME + ".blend")
     print("[build] saved %s (%.2f MB)" % (paths.rel(blend), scene.save_blend(blend) / 1048576))
     budgets = {0: (200000, 6.0, 12, 45.0), 1: (15000, 1.0, 4, 12.0)}

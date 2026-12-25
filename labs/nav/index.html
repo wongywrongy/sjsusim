@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nav lab: lanes, walkways and doors</title>
+    <script>
+      window.__ready = false;
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e7e1; font: 12px/1.45 system-ui, sans-serif; color: #23262b; }
+      canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+      #key, #hud { position: fixed; left: 10px; background: #fffffff0; border: 1px solid #c9c6bd; border-radius: 4px; padding: 7px 10px; }
+      #key { top: 10px; }
+      #hud { bottom: 10px; max-width: 46em; white-space: pre-line; }
+      #key label { display: flex; align-items: center; gap: 6px; }
+      #key i { width: 18px; height: 4px; border-radius: 2px; }
+      #key b { display: block; margin-top: 5px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="key"></div>
+    <div id="hud"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

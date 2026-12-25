@@ -8,10 +8,10 @@ from terrain import Terrain
 
 
 def build(m, reg, frame):
-    ground = Terrain()
+    ground = Terrain(P.BLUR)
 
     def paving(u, v):
-        """Height of the court's paving at a grid position: a finger over the game's terrain."""
+        """Height of the court's paving at a grid position: a finger over the game's ground."""
         return ground.at(*frame.grid_to_game(u, v)) + P.LIFT
 
     arena.build(m, reg)

@@ -30,3 +30,66 @@ Evidence, best first:
 
 Known to be here but not modelled as their own tree: ginkgo, jacaranda, California pepper (41 on iNat, by the Arch of
 Dignity), olive, sweetgum, camphor, birch, tulip tree, Hollywood juniper. They borrow the closest shape below.
+
+## Which model a record gets
+
+`trees.json` says where a tree stands, how tall it is and how wide its crown is. Position, height and crown are never
+changed, except that a crown is kept inside what the species can have. No tree is ever added.
+
+| `species` in trees.json | Model |
+|---|---|
+| `plane`, `sycamore`, `sweetgum`, `maple` | plane |
+| `elm`, `ash`, `birch`, `ginkgo`, `eucalyptus` | elm |
+| `mulberry`, `pear` | mulberry |
+| `oak`, `olive`, `camphor` | oak |
+| `magnolia`; `crape_myrtle`; `redwood`; `cypress` | the same |
+| `pistache`, `jacaranda` | pistache |
+| `cedar`, `conifer`, `pine` | cedar |
+| `palm_fan` | fan palm; under 4.2 m (or a thin one under 6.5 m) a clump palm |
+| `palm_date`; `palm_clump`, `palm_windmill` | date palm; clump palm |
+| anything else, such as `broadleaf_medium` | guessed, see below |
+
+Guessing (`genericKinds` in `placement.ts`), best evidence first:
+
+1. `known.ts` names 11 trees around Tower Hall that can be told from photographs.
+2. A record between two fan palms of its own height, within 22 m, is a fan palm: the mapped rows have gaps. So is one at
+   least 15 m tall with a crown radius of 2.5 m or less that stands free.
+3. The rest is drawn from the mix measured on 1,418 street trees, by height and crown width, separately for campus and
+   streets. The choice is seeded per 45 m patch, so neighbours tend to match. **These single trees are a likely species,
+   not the real one.**
+
+A real species in `trees.json` always wins. The rule belongs in the data pipeline in the long run.
+
+## Building the files
+
+```
+node tools/blender.mjs blender/nature/trees/build.py                     everything, from an empty scene
+node tools/blender.mjs blender/nature/trees/build.py -- --only oak,plane  only these species (reuses the rest)
+node tools/blender.mjs blender/nature/trees/build.py -- --blend          also saves .tmp/trees/trees.blend to look at
+```
+
+Same input, same bytes. `species.py` and `palm.py` hold the shape of each species as numbers. To add a species: a leaf
+sheet in `sprites.py`, a shape in `species.py`, its name in `KINDS`, `SHAPE` and `KNOWN` (`placement.ts`). At most 32
+variants fit on the 8 pages of distant pictures; more is another page.
+
+## Drawing them
+
+| Level | What it is | Triangles |
+|---|---|---|
+| near | twigs of 5 to 20 leaves on modelled limbs | 5,000 to 14,000 |
+| middle | whole branches on cards | 1,300 to 2,900 |
+| distant | one camera-facing picture per tree, 4 sides mirrored to 8, from 3 heights | 4 |
+
+- `LevelPicker` shrinks all level distances by one factor until everything in view fits the triangle limit of the quality
+  level. So the limit holds in any view, also while trees fade from one level to the next.
+- Shadows are cast by the distant pictures turned towards the sun: 4 triangles per tree and shadow map. A tree's own
+  shade is baked into the model per vertex, by direction, so it is right at any hour.
+- Leaves let light through and glow against the sun; nothing is sorted, edges use alpha to coverage.
+- Wind comes from `src/nature/wind.ts`, the same as for the grass.
+
+Limits per quality level are in `PLANS` (`index.ts`); `window.__stats.trees` shows what is used.
+
+## Looking at them
+
+`/labs/trees/` is the campus, `/labs/trees/?scene=garden&tree=oak_0` one tree beside a 1.8 m marker,
+`&street=0..3` a street at real spacing, `&level=near|mid|far` forces a level. All options: top of `labs/trees/main.ts`.

@@ -83,7 +83,7 @@ async function countOwn(game: Game, runner: Runner, place: (t: number) => void, 
   for (let i = 0; buildings && i < stops; i++) {
     place((runner.duration * i) / (stops - 1));
     for (let k = 0; k < 4; k++) await frame();
-    while (game.busy()) await frame();
+    for (const t0 = performance.now(); game.busy() && performance.now() - t0 < 3000; ) await frame();
     const all = count();
     buildings.visible = false;
     const rest = count();

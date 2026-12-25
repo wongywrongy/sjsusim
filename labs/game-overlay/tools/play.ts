@@ -6,7 +6,7 @@
  *   npx tsx labs/game-overlay/tools/play.ts first|second [out-folder]
  *
  * `first` starts new and plays three plates. `second` finds those three already on the shelf and plays to the end.
- * Two halves, so that the GPU lock is never held for long.
+ * It plays on the integrated AMD chip, which keeps nobody waiting for the 4090. Two halves, so no lock is held for long.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright-core';
@@ -42,9 +42,9 @@ interface Now {
   errors: string[];
 }
 
-const lock = await gpu.takeGpu(`overlay: keyboard play, ${half} half`);
+const lock = await gpu.takeGpu(`overlay: keyboard play, ${half} half`, 'igpu');
 const problems: string[] = [];
-const { browser } = await gpu.launchChrome();
+const { browser } = await gpu.launchChrome({ adapter: 'amd' });
 try {
   const page: Page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   gpu.watchErrors(page, (e: string) => problems.push(e));

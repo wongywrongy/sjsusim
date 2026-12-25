@@ -2,7 +2,7 @@
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, test } from 'vitest';
 import type { BuildingEntry, PathFeature, Polygon, XZ } from '../../shared/types';
-import { applyBaked } from './baked';
+import { prepareModels, setRooms } from './models';
 import { daylightFrom } from './daylight';
 import { buildHeightMap, gridFor } from './heightmap';
 import { LAMP_CELL, PATH_LAMP, STREET_LAMP, lampTable, placeLamps } from './lamps';
@@ -130,10 +130,32 @@ test('baked maps: only on listed buildings, only from the second UV set, only on
   add('w1', a);
   add('w1', b);
   add('w2', c);
-  expect(applyBaked(models, new Set(['w1']))).toBe(1);
+  expect(prepareModels(models, new Set(['w1']))).toBe(1);
   expect(a.defines).toHaveProperty('LC_BAKED');
   expect(a.defines).toHaveProperty('STANDARD');
   expect(b.defines).not.toHaveProperty('LC_BAKED');
   expect(c.defines).not.toHaveProperty('LC_BAKED');
-  expect(applyBaked(models, new Set(['w1']))).toBe(0);
+  expect(prepareModels(models, new Set(['w1']))).toBe(0);
+});
+
+test('night windows: marked emission and plain glass, nothing else', () => {
+  const make = (name: string, userData = {}) => Object.assign(new MeshStandardMaterial(), { name, userData });
+  expect(setRooms(make('su_glass'))).toBe(true);
+  expect(setRooms(make('stucco'))).toBe(false);
+  expect(setRooms(make('glass_rail', { rooms: false }))).toBe(false);
+  const models = new Group();
+  const holder = new Group();
+  holder.name = 'model:w9';
+  const [marked, glass, wall] = [make('cv_rooms_night', { night: 'windows' }), make('glass'), make('brick')];
+  holder.add(...[marked, glass, wall].map((m) => new Mesh(new BufferGeometry(), m)));
+  models.add(holder);
+  // Caught in the middle of a cross-fade: the mesh wears a stand-in that inherits from the real material.
+  const fading = Object.create(glass) as MeshStandardMaterial;
+  Object.defineProperty(fading, 'uuid', { value: 'stand-in' });
+  (holder.children[1] as Mesh).material = fading;
+  expect(prepareModels(models, new Set())).toBe(2);
+  expect(Object.hasOwn(fading, 'defines')).toBe(false);
+  expect(marked.defines).toHaveProperty('LC_EVENING');
+  expect(glass.defines).toHaveProperty('LC_ROOMS');
+  expect(wall.defines).toEqual({ STANDARD: '' });
 });

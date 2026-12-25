@@ -137,7 +137,9 @@ def gutters(part):
     part.box(E["ridge"][0] - 0.12, E["ridge"][0] + 0.16, E["a0"], E["a1"], Z(rh - c), Z(rh), "paint", col="ridge", skip="SNB")
     lo, hi = Z(P.MAIN_ROOF - 0.05), Z(rh - c + 0.05)
     rv = S["ridge"][0] + 0.02
+    hi += c - 0.08                  # up inside the cap, or the sun shines through between the two
     part.poly([(a, rv, lo), (b, rv, lo), (b, rv, hi), (a, rv, hi)], "paint", (0, 1, 0), col="unit")
+    hi -= 0.05
     for R, out in ((W, 1), (E, -1)):
         u = R["ridge"][0] + out * 0.02
         part.poly([(u, R["a0"], lo), (u, R["a1"], lo), (u, R["a1"], hi), (u, R["a0"], hi)], "paint", (out, 0, 0), col="unit")
@@ -208,8 +210,8 @@ def equipment(part):
     part.box(H["u0"], H["u1"], H["v0"], H["v1"], r, Z(H["top"]), "paint", col="unit", skip="B")
     for U in P.ROOF_UNITS:
         u0, u1, v0, v1, top = U["u0"], U["u1"], U["v0"], U["v1"], Z(U["top"])
-        panel_box(part, u0, u1, v0, v1, r + 0.35, top)
-        part.box(u0 + 0.2, u1 - 0.2, v0 + 0.2, v1 - 0.2, r, r + 0.36, "paint", col=(0.10, 0.10, 0.10), skip="TB")
+        panel_box(part, u0, u1, v0, v1, r - 0.02, top)            # the walls stand on the roof, behind a base flashing
+        part.box(u0 - 0.04, u1 + 0.04, v0 - 0.04, v1 + 0.04, r - 0.02, r + 0.20, "paint", col=lin("unit", 0.55), skip="B")
         h0, h1, hv = U["hood"]
         s = -1.0 if hv < v0 else 1.0
         a = v0 if s < 0 else v1

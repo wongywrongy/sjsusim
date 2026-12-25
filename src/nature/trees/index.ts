@@ -13,6 +13,7 @@
 import { type Camera, type DirectionalLight, Frustum, Group, Matrix4, type OrthographicCamera, Vector3 } from 'three';
 import type { AreaFeature, GameContext, GameSystem, QualityLevel, TreeRecord, XZ } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
+import { currentGround, whenGround } from '../ground/current';
 import { advanceWind, releaseWind } from '../wind';
 import { LoadQueue, loadModel, MODELS, PictureLoader, PictureStack, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
 import { Batch, cardShape, treeTexels, variantTexels } from './batches';
@@ -24,9 +25,8 @@ export { KINDS, type Kind, type PlacedTree, type VariantSize } from './placement
 export type { TreeVariant } from './assets';
 
 interface QualityPlan extends LevelSettings {
-  /** Leaf and bark pictures: file ending, and how many of the largest sizes to skip (color, light data, distant trees, their light data). */
-  leaf: '' | '_512';
-  skip: [number, number, number, number];
+  /** Endings of the picture files to load: color of leaves and bark, their light data, distant trees. */
+  files: [color: '' | '_512' | '_256', data: '' | '_256', far: '' | '_512'];
   /** Near models kept in memory. */
   keep: number;
 }
@@ -36,9 +36,9 @@ interface QualityPlan extends LevelSettings {
  * the lead. The numbers here leave room for shadows (4 triangles per tree and cascade).
  */
 export const PLANS: Record<QualityLevel, QualityPlan> = {
-  low: { triangles: 62_000, near: 0, mid: 3.2, midRange: [10, 45], reach: 1500, leaf: '_512', skip: [1, 1, 0, 1], keep: 0 },
-  medium: { triangles: 285_000, near: 17, mid: 7, midRange: [30, 130], reach: 3000, leaf: '_512', skip: [0, 0, 0, 0], keep: 12 },
-  high: { triangles: 850_000, near: 34, mid: 12, midRange: [50, 260], reach: 4000, leaf: '', skip: [0, 0, 0, 0], keep: 30 },
+  low: { triangles: 62_000, near: 0, mid: 5, midRange: [16, 70], reach: 1500, files: ['_256', '_256', '_512'], keep: 0 },
+  medium: { triangles: 285_000, near: 36, mid: 11, midRange: [45, 200], reach: 3000, files: ['_512', '', ''], keep: 12 },
+  high: { triangles: 850_000, near: 60, mid: 14, midRange: [70, 300], reach: 4000, files: ['', '', ''], keep: 30 },
 };
 
 export interface TreeOptions {
@@ -134,7 +134,20 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     for (const v of variant) uses[v]!++;
     const used = manifest.variants.map((_, i) => i).filter((i) => uses[i]! > 0);
 
-    uniforms.uTrees.value = treeTexels(trees, manifest);
+    const places = (uniforms.uTrees.value = treeTexels(trees, manifest));
+    // The ground track may finish after this system: then stand on its ground.
+    if (!options.place && !currentGround()) {
+      void whenGround().then(() => {
+        if (gone) return;
+        trees.forEach((t, i) => {
+          const y = footing(app, t.x, t.z);
+          picker.trees.y[i] = y;
+          (places.image.data as Float32Array)[i * 16 + 1] = y;
+        });
+        places.needsUpdate = true;
+        picker.reset();
+      });
+    }
     uniforms.uVariants.value = variantTexels(manifest);
     const smooth = (renderer.getContextAttributes()?.antialias ?? false) === true;
     const materials: TreeMaterials = createTreeMaterials(uniforms, smooth);
@@ -203,10 +216,10 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     const layers = manifest.leaf.sheets.length + manifest.bark.sheets.length;
     const aniso = app.settings.anisotropy;
     const stacks = {
-      color: new PictureStack(layers, plan.skip[0], { color: true, repeat: true, anisotropy: aniso, name: 'color' }),
-      data: new PictureStack(layers, plan.skip[1], { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
-      far: new PictureStack(manifest.far.pages, plan.skip[2], { color: true, repeat: false, anisotropy: 1, name: 'far' }),
-      farVis: new PictureStack(manifest.far.pages, plan.skip[3], { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
+      color: new PictureStack(layers, { color: true, repeat: true, anisotropy: aniso, name: 'color' }),
+      data: new PictureStack(layers, { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
+      far: new PictureStack(manifest.far.pages, { color: true, repeat: false, anisotropy: 1, name: 'far' }),
+      farVis: new PictureStack(manifest.far.pages, { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
     };
     cleanup.push(() => {
       for (const s of Object.values(stacks)) s.dispose();
@@ -246,7 +259,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
 
     // 1. Pictures of distant trees: with those, every tree is there at once.
     const first: Promise<void>[] = [];
-    for (let p = 0; p < manifest.far.pages; p++) first.push(picture(0, `far_${p}`, stacks.far, p), picture(0.5, `far_${p}_vis`, stacks.farVis, p));
+    for (let p = 0; p < manifest.far.pages; p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis`, stacks.farVis, p));
     let farReady = false;
     const step1 = Promise.all(first).then(() => {
       uniforms.uFar.value = stacks.far.texture;
@@ -261,7 +274,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     for (const layer of [...wanted].sort((a, b) => a - b)) {
       const leaves = manifest.leaf.sheets.length;
       const name = layer < leaves ? `leaf_${manifest.leaf.sheets[layer]}` : `bark_${manifest.bark.sheets[layer - leaves]}`;
-      surfaces.push(picture(1, `${name}${plan.leaf}`, stacks.color, layer), picture(1.5, `${name}_data`, stacks.data, layer));
+      surfaces.push(picture(1, `${name}${plan.files[0]}`, stacks.color, layer), picture(1.5, `${name}_data${plan.files[1]}`, stacks.data, layer));
     }
     let leavesReady = false;
     const step2 = Promise.all(surfaces).then(() => {
@@ -428,7 +441,17 @@ async function mapped(app: AppContext, variants: readonly TreeVariant[]): Promis
   ]);
   const records = Array.isArray(file) ? file : [];
   const ring: readonly XZ[] | undefined = areas?.find((a) => a.kind === 'campus')?.polygon.outer;
-  return placeTrees(records, variants, { groundAt: (x, z) => app.groundAt(x, z), ...(ring && { onCampus: (x: number, z: number) => insideRing(ring, x, z) }) });
+  return placeTrees(records, variants, { groundAt: (x, z) => footing(app, x, z), ...(ring && { onCampus: (x: number, z: number) => insideRing(ring, x, z) }) });
+}
+
+/** Height of the drawn ground at a trunk; on a slope, of its lower side. */
+function footing(app: AppContext, x: number, z: number): number {
+  const ground = currentGround();
+  const at = (dx: number, dz: number) => ground?.heightAt(x + dx, z + dz) ?? app.groundAt(x + dx, z + dz);
+  const here = at(0, 0);
+  // not further down than a step: next to a wall or a curb the tree stands on its own side
+  const low = Math.min(at(0.3, 0), at(-0.3, 0), at(0, 0.3), at(0, -0.3));
+  return Math.max(here - 0.15, Math.min(here, low));
 }
 
 function readPlanes(cam: Camera & { projectionMatrix: Matrix4 }, vp: Matrix4, frustum: Frustum, out: Float32Array): void {

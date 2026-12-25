@@ -161,7 +161,7 @@ describe('lists of screenshots', () => {
 
 describe('the search for floating things (tools/qa/lib/probe.js), without a browser', () => {
   /** Load the probe as the page does, with a made-up game around it: flat ground at height 0. */
-  async function scan(build) {
+  async function scan(build, world) {
     const from = (p) => fileURLToPath(new URL(p, import.meta.url));
     const dir = mkdtempSync(join(out, 'probe-')); // a fresh folder, because the probe takes its scene from the page once
     copyFileSync(from('../tools/qa/lib/probe.js'), join(dir, 'probe.js'));
@@ -179,7 +179,7 @@ describe('the search for floating things (tools/qa/lib/probe.js), without a brow
     build(T, scene, add);
     scene.updateMatrixWorld(true);
     globalThis.window = globalThis;
-    globalThis.__game = { ctx: { scene, camera: new T.PerspectiveCamera(), renderer: { properties: new WeakMap() }, groundAt: () => 0 } };
+    globalThis.__game = { ctx: { scene, camera: new T.PerspectiveCamera(), renderer: { properties: new WeakMap() }, groundAt: () => 0, world } };
     await import(/* @vite-ignore */ pathToFileURL(join(dir, 'probe.js')).href);
     return globalThis.__qa.floating();
   }
@@ -218,6 +218,18 @@ describe('the search for floating things (tools/qa/lib/probe.js), without a brow
       scene.add(trunks, crowns);
     });
     expect(r.floats.map((f) => `${f.name} ${f.instance}`)).toEqual(['crowns 2']);
+  });
+
+  it('leaves out the hills and the skyline beyond the walkable world, quickly', async () => {
+    const r = await scan((T, scene, add) => {
+      add('hills', new T.CylinderGeometry(30000, 30000, 900, 32, 1, true), 0, 500, 0);
+      add('far tower', new T.BoxGeometry(30, 80, 30), 900, 60, 0);
+      add('box', new T.BoxGeometry(2, 2, 2), 30, 3, 0);
+    }, { bounds: { minX: -400, maxX: 400, minZ: -400, maxZ: 400 } });
+    expect(r.floats.map((f) => f.name)).toEqual(['box']);
+    expect(r.skipped.scenery).toBe(2);
+    expect(r.triangles).toBe(12);
+    expect(r.ms).toBeLessThan(2000);
   });
 
   it('finds sunk instances and walls that end in the air', async () => {

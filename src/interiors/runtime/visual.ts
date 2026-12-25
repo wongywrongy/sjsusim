@@ -2,12 +2,12 @@
  * What you see of one building's inside: its zones, its furniture, its door leaves, its light. Everything that can be
  * walked on or bumped into is Space and does not need this file.
  */
-import { BatchedMesh, Color, Euler, Group, Matrix4, type Mesh, type Object3D, Quaternion, Vector3, Vector4 } from 'three';
+import { BatchedMesh, Color, Group, Matrix4, type Mesh, type Object3D, Quaternion, Vector3, Vector4 } from 'three';
 import type { AppContext } from '../../app/context';
 import type { LightField } from '../light/field';
 import type { Space } from '../space';
-import type { DoorData, KitData, ZoneData } from '../types';
-import { type KitLooks, releaseKit, useKit } from './kit';
+import type { DoorData, ZoneData } from '../types';
+import { type KitLooks, useKit } from './kit';
 import { type InteriorLook, type InteriorUniforms, applyField, interiorMaterial, interiorUniforms, setHour } from './material';
 
 export interface VisualStats {
@@ -93,10 +93,11 @@ export class InteriorVisual {
   }
 
   /** Loads what is behind the doors first; resolves when that is on the graphics card. The rest follows by itself. */
-  static async load(app: AppContext, space: Space, kit: KitData, look: InteriorLook): Promise<InteriorVisual> {
-    const looks = await useKit(app, kit);
+  static async load(app: AppContext, space: Space, look: InteriorLook): Promise<InteriorVisual> {
+    if (!space.kit) throw new Error('interiors/kit.json is missing');
+    const looks = await useKit(app, space.kit);
     const v = new InteriorVisual(app, space, looks, look);
-    const light = computeLight(space, kit).then((f) => {
+    const light = computeLight(space).then((f) => {
       if (v.gone) return;
       applyField(v.uniforms, f, v.names);
       v.stats.lightMs = f.ms;
@@ -343,7 +344,7 @@ export class InteriorVisual {
     });
     const u = this.uniforms;
     for (const t of [u.iSurf, u.iLampT, u.iDayT, u.iTouch]) t.value.dispose();
-    releaseKit();
+    this.kit.release();
   }
 }
 
@@ -353,10 +354,9 @@ const S = new Vector3(1, 1, 1);
 const ONE = new Vector3(1, 1, 1);
 const A = new Vector3();
 const WHITE = new Color(1, 1, 1);
-void Euler;
 
 /** In a worker, or here when there is none. */
-function computeLight(space: Space, kit: KitData): Promise<LightField & { ms: number }> {
+function computeLight(space: Space): Promise<LightField & { ms: number }> {
   const t0 = performance.now();
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('../light/worker.ts', import.meta.url), { type: 'module' });
@@ -368,6 +368,6 @@ function computeLight(space: Space, kit: KitData): Promise<LightField & { ms: nu
       w.terminate();
       reject(new Error(`light worker: ${e.message}`));
     };
-    w.postMessage({ data: space.data, kit });
+    w.postMessage({ data: space.data, kit: space.kit });
   });
 }

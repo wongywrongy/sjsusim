@@ -136,6 +136,11 @@ class Walk:
             if L < 0.05:
                 continue
             inside = [] if m.passage(w) or m.underground(w) else [x for x in self.obs.spans(pts) if x[1] - x[0] > 0.3]
+            # a way can meet one building several times: number the visits
+            name = {}
+            for a, b, bid in inside:
+                again = sum(1 for x in name.values() if x[0] == bid)
+                name[(a, b)] = (bid, "w%d:%s" % (w, bid) + (".%d" % (again + 1) if again else ""))
             keep, s = [], 0.0
             for a, b, bid in inside:
                 if a > s:
@@ -143,7 +148,7 @@ class Walk:
                 s = max(s, b)
                 for q, end in ((a, a > 0.05), (b, b < L - 0.05)):
                     if end:
-                        self.entries.append({"building": bid, "p": geo.at(pts, q), "way": w, "node": "w%d:%s" % (w, bid) + ("a" if q == a else "b"), "through": b - a, "kind": kind})
+                        self.entries.append({"building": bid, "p": geo.at(pts, q), "way": w, "node": name[(a, b)][1] + ("a" if q == a else "b"), "through": b - a, "kind": kind})
             if s < L:
                 keep.append((s, L))
             for s0, s1 in keep:
@@ -151,11 +156,9 @@ class Walk:
                     continue
                 stops = [(st, n) for st, n in zip(stations, nodes) if s0 - 1e-6 <= st <= s1 + 1e-6 and (uses[n] > 1 or n in plaza_nodes or st in (0.0, L))]
                 if not stops or stops[0][0] > s0 + 1e-6:
-                    bid = next((x[2] for x in inside if abs(x[1] - s0) < 1e-6), "")
-                    stops.insert(0, (s0, "w%d:%sb" % (w, bid)))
+                    stops.insert(0, (s0, next(v[1] for x, v in name.items() if abs(x[1] - s0) < 1e-6) + "b"))
                 if stops[-1][0] < s1 - 1e-6:
-                    bid = next((x[2] for x in inside if abs(x[0] - s1) < 1e-6), "")
-                    stops.append((s1, "w%d:%sa" % (w, bid)))
+                    stops.append((s1, next(v[1] for x, v in name.items() if abs(x[0] - s1) < 1e-6) + "a"))
                 for (a, na), (b, nb) in zip(stops, stops[1:]):
                     if b - a > 0.02:
                         self.piece(w, geo.cut(pts, a, b), na, nb, kind, width, guessed)
@@ -461,7 +464,7 @@ class Walk:
             self.xz[node] = d["p"]
             grid = self.index()
             n = geo.from_bearing(d["bearing"])
-            lead = self.way_out(d["p"], n)
+            lead = self.way_out(d["p"], n, 75.0 if d.get("rise") else 18.0)
             made = None
             main = self.parts()[0]
             ok = lambda e: self.edges[e]["a"] in main and self.edges[e]["way"] != "door"  # noqa: E731
@@ -491,11 +494,27 @@ class Walk:
             pts = geo.clean(pts[:-1] + [self.xz[k]], 0.05)
             if len(pts) < 2:
                 pts = [d["p"], self.xz[k]]
-            self.add("door", node, k, pts, "steps" if d.get("raised") else "path", max(1.5, min(3.0, d["width"])), ["points", "width"], name="door.%s" % d["id"])
+            width = max(1.5, min(3.0, d["width"]))
+            if d.get("rise"):
+                # an outside stair, two meters along for each meter up, that ends where the outline does
+                foot = geo.length(lead) if len(lead) > 1 else 0.0
+                L = geo.length(pts)
+                run = min(2 * d["rise"], L - 0.5)
+                foot = min(max(foot, run), L)
+                stops = [(0.0, foot - run, "path"), (foot - run, foot, "steps"), (foot, L, "path")]
+                stops = [x for x in stops if x[1] - x[0] > 0.3]
+                at = node
+                for i, (a, b, kind) in enumerate(stops):
+                    to = k if i == len(stops) - 1 else "%s.%d" % (node, i + 1)
+                    self.xz.setdefault(to, geo.at(pts, b))
+                    self.add("door", at, to, geo.cut(pts, a, b if to != k else L), kind, width, ["kind", "points", "width"], name="door.%s%s" % (d["id"], ".%d" % i if i else ""))
+                    at = to
+            else:
+                self.add("door", node, k, pts, "path", width, ["points", "width"], name="door.%s" % d["id"])
             self.door_at[node] = d["id"]
             d["p_node"] = node
 
-    def way_out(self, p, n, far=18.0):
+    def way_out(self, p, n, far):
         """[door] or [door, place where you leave the outline]: model doors stand back under overhangs and in porches."""
         t = 0.1
         while t < far:
@@ -543,7 +562,7 @@ class Walk:
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     y = (c[0] + dx, c[1] + dz)
-                    if y == c or abs(y[0]) > half / cell or abs(y[1]) > half / cell or bad(y):
+                    if y == c or abs(y[0]) > half / cell or abs(y[1]) > half / cell or bad(y) or self.obs.inside_length([q, to(y)]) > 0.02:
                         continue
                     nd = d + math.hypot(dx, dz) * cell
                     if nd < best.get(y, math.inf) - 1e-9:

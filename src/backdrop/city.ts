@@ -2,8 +2,7 @@
  * Building geometry from the packed records: boxes with a ridge, extruded outlines, freeway ribbons. Pure numbers in,
  * typed arrays out; three.js is only used for its polygon triangulation.
  *
- * Everything in one direction from campus becomes one mesh (`sector`), so a view draws only the sectors it looks at.
- * Vertices are shared between walls (the material shades flat), which keeps a house at 10 vertices. Walls that nobody
+ * All of it is one mesh, of which a view draws only a part (slices.ts). Vertices are shared between walls (the material shades flat), which keeps a house at 10 vertices. Walls that nobody
  * on the campus terrain can see, a third of all triangles, are left out.
  */
 import { ShapeUtils, Vector2 } from 'three';
@@ -11,8 +10,8 @@ import type { BackdropData, Box, Deck, Outline, Rect } from './data';
 import { STYLE } from './facade';
 import type { Surface } from './surface';
 
-/** Vertex data of one sector. Positions and info are in decimeters. */
-export interface CityChunk {
+/** Vertex data. Positions and info are in decimeters. */
+export interface CityData {
   /** x, y, z, 0 */
   positions: Int16Array;
   /** anchor x, anchor z, ground height, wall height */
@@ -22,19 +21,10 @@ export interface CityChunk {
   /** r, g, b, seed */
   roof: Uint8Array;
   indices: Uint32Array;
-  /** World-space points whose hull holds the chunk: x, y, z triples. For culling. */
-  hull: Float32Array;
 }
 
 /** Meters from a rectangle, 0 inside it. */
 export const awayFrom = (r: Rect, x: number, z: number): number => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
-
-/** Which way things lie from the middle of the campus terrain. Sector 0 looks down the cross streets (bearing 59). */
-export function sectorOf(x: number, z: number, open: Rect, sectors: number): number {
-  const a = Math.atan2(x - (open.minX + open.maxX) / 2, -(z - (open.minZ + open.maxZ) / 2));
-  const t = (a - (59 * Math.PI) / 180) / (2 * Math.PI) + 0.5 / sectors;
-  return Math.floor((t - Math.floor(t)) * sectors) % sectors;
-}
 
 /**
  * Can someone on the rectangle, or up to MARGIN meters outside it, see the outer side of the wall from a to b?
@@ -81,42 +71,15 @@ class Builder {
     this.idx.push(a, b, c, a, c, d);
   }
 
-  finish(): CityChunk {
+  finish(): CityData {
     return {
       positions: new Int16Array(this.pos),
       info: new Int16Array(this.info),
       wall: new Uint8Array(this.wall),
       roof: new Uint8Array(this.roof),
       indices: new Uint32Array(this.idx),
-      hull: hullPoints(this.pos),
     };
   }
-}
-
-/** Outermost points in 16 directions, at the lowest and highest level. */
-function hullPoints(pos: number[]): Float32Array {
-  const dirs = 16;
-  const best = new Array<number>(dirs).fill(-Infinity);
-  const px = new Array<number>(dirs).fill(0);
-  const pz = new Array<number>(dirs).fill(0);
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < pos.length; i += 4) {
-    lo = Math.min(lo, pos[i + 1]!);
-    hi = Math.max(hi, pos[i + 1]!);
-    for (let d = 0; d < dirs; d++) {
-      const a = (d / dirs) * Math.PI * 2;
-      const v = pos[i]! * Math.cos(a) + pos[i + 2]! * Math.sin(a);
-      if (v > best[d]!) {
-        best[d] = v;
-        px[d] = pos[i]!;
-        pz[d] = pos[i + 2]!;
-      }
-    }
-  }
-  const out: number[] = [];
-  if (pos.length) for (let d = 0; d < dirs; d++) for (const y of [lo, hi]) out.push(px[d]! / 10, y / 10, pz[d]! / 10);
-  return new Float32Array(out);
 }
 
 /** Walls reach this far into the ground so that nothing floats on a slope. */
@@ -234,18 +197,17 @@ function addDeck(b: Builder, d: Deck, surface: Surface): void {
 }
 
 export interface CityOptions {
-  sectors: number;
-  /** Draw far things first (needed where the far plane squeezes them to one depth) or near things first (faster). */
+  /** Draw far things first (needed where the far plane squeezes them together) or near things first (faster). */
   farFirst: boolean;
   /** Freeway ribbons further than this from the campus terrain are left out. */
   deckReach: number;
 }
 
-export function buildCity(data: BackdropData, surface: Surface, o: CityOptions): CityChunk[] {
+export function buildCity(data: BackdropData, surface: Surface, o: CityOptions): CityData {
   const { open } = surface;
   const away = (x: number, z: number) => awayFrom(open, x, z);
-  const items: { d: number; sector: number; add: (b: Builder) => void }[] = [];
-  for (const box of data.boxes) items.push({ d: away(box.x, box.z), sector: sectorOf(box.x, box.z, open, o.sectors), add: (b) => addBox(b, box, surface) });
+  const items: { d: number; add: (b: Builder) => void }[] = [];
+  for (const box of data.boxes) items.push({ d: away(box.x, box.z), add: (b) => addBox(b, box, surface) });
   for (const out of data.outlines) {
     let x = 0;
     let z = 0;
@@ -254,17 +216,17 @@ export function buildCity(data: BackdropData, surface: Surface, o: CityOptions):
       x += out.ring[i * 2]! / n;
       z += out.ring[i * 2 + 1]! / n;
     }
-    items.push({ d: away(x, z), sector: sectorOf(x, z, open, o.sectors), add: (b) => addOutline(b, out, surface) });
+    items.push({ d: away(x, z), add: (b) => addOutline(b, out, surface) });
   }
   for (const deck of data.decks) {
     const m = Math.floor(deck.points.length / 6) * 3;
     const x = deck.points[m]!;
     const z = deck.points[m + 1]!;
     const d = away(x, z);
-    if (o.deckReach > 0 && d <= o.deckReach) items.push({ d, sector: sectorOf(x, z, open, o.sectors), add: (b) => addDeck(b, deck, surface) });
+    if (o.deckReach > 0 && d <= o.deckReach) items.push({ d, add: (b) => addDeck(b, deck, surface) });
   }
   items.sort((a, b) => (o.farFirst ? b.d - a.d : a.d - b.d));
-  const builders = Array.from({ length: o.sectors }, () => new Builder(open));
-  for (const it of items) it.add(builders[it.sector]!);
-  return builders.map((b) => b.finish()).filter((c) => c.indices.length > 0);
+  const builder = new Builder(open);
+  for (const it of items) it.add(builder);
+  return builder.finish();
 }

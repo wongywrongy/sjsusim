@@ -150,3 +150,81 @@ def terrazzo(B, u0, v0, u1, v1, h, across="v", pattern=((2.3, T_LIGHT), (1.5, T_
 
 def exit_sign(B, u, v, h, yaw):
     B.prop("exit_sign", u, v, h, yaw)
+
+
+# ---- floors in bands that run on through several rooms
+def clip(ring, axis, lo, hi):
+    """The part of a polygon between two lines across an axis (0 = u, 1 = v)."""
+    for limit, sg in ((lo, 1), (hi, -1)):
+        out = []
+        for i, p in enumerate(ring):
+            q = ring[(i + 1) % len(ring)]
+            a, b = sg * (p[axis] - limit), sg * (q[axis] - limit)
+            if a >= 0:
+                out.append(p)
+            if (a > 0 and b < 0) or (a < 0 and b > 0):
+                t = a / (a - b)
+                out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        ring = [p for i, p in enumerate(out) if math.dist(p, out[i - 1]) > 1e-6]
+        if len(ring) < 3:
+            return []
+    return ring
+
+
+# bands of the new wing, from the south: v of the lower edge, colour. Read off the photo of the Information Center.
+WING = [(-30.0, T_BLUE), (-18.6, T_NAVY), (-17.75, T_LIGHT), (-15.6, T_GREY), (-13.9, T_LIGHT), (-11.2, T_NAVY), (-10.75, T_LIGHT), (-8.0, T_GREY), (-6.2, T_LIGHT), (-2.6, T_NAVY),
+        (-2.1, T_LIGHT), (0.8, T_GREY), (2.6, T_LIGHT), (5.6, T_NAVY), (6.1, T_LIGHT), (9.0, T_GREY), (10.8, T_LIGHT), (13.6, T_NAVY), (14.1, T_LIGHT), (17.0, T_GREY), (19.0, T_LIGHT), (40.0, None)]
+
+
+def wing_floor(B, ring, h):
+    """h: a height, or a function of (u, v) for a floor that slopes along u."""
+    from ..kit.mesh import area2
+    ring = ring if area2(ring) > 0 else ring[::-1]
+    for (v0, s), (v1, _) in zip(WING, WING[1:]):
+        r = clip(ring, 1, v0, v1)
+        if len(r) < 3 or abs(area2(r)) < 0.01:
+            continue
+        if callable(h):
+            B.m.face([(*p, h(*p)) for p in r], s)
+        else:
+            B.m.flat(r, h, s)
+
+
+def ceiling(B, ring, h, holes=(), surf="gypsum"):
+    B.m.flat(ring, h, surf, up=False, holes=holes)
+
+
+def spots_grid(B, u0, v0, u1, v1, h, du=3.2, dv=3.2, lm=1100, k=3400, skip=()):
+    """Downlights on a grid. skip: rectangles without."""
+    from ..kit.parts import downlight
+    nu, nv = max(1, round((u1 - u0) / du)), max(1, round((v1 - v0) / dv))
+    for i in range(nu):
+        for j in range(nv):
+            u, v = u0 + (u1 - u0) * (i + 0.5) / nu, v0 + (v1 - v0) * (j + 0.5) / nv
+            if not any(a <= u <= c and b <= v <= d for a, b, c, d in skip):
+                downlight(B, u, v, h, 0.15, lm, k, square=False)
+
+
+def column(B, u, v, lo, hi, w=0.62, surf=WHITE):
+    m = B.m
+    m.box(u - w / 2, v - w / 2, lo, u + w / 2, v + w / 2, hi, surf, skip="TB")
+    m.box(u - w / 2 - 0.01, v - w / 2 - 0.01, lo, u + w / 2 + 0.01, v + w / 2 + 0.01, lo + 0.1, BASE[0], skip="B")
+    B.block(rect(u - w / 2, v - w / 2, u + w / 2, v + w / 2), lo - 0.2, hi)
+
+
+def side(ring, i):
+    return ring[i], ring[(i + 1) % len(ring)]
+
+
+def fascia(B, path, h, lo, void_right=True, color=("satin", "#4d5d68"), rail=True):
+    """Edge of an upper floor in the new wing: grey-blue board, a line of mahogany at the floor, glass rail set back a little.
+    path runs with the void on its right-hand side."""
+    m = B.m
+    p1 = offset(path, 0.12)
+    for a, b, a1, b1 in zip(path, path[1:], p1, p1[1:]):
+        m.upright(a, b, lo, h - 0.10, color)
+        m.upright(a, b, h - 0.10, h + 0.04, MAHOG, grain=(b[0] - a[0], b[1] - a[1], 0))
+        m.face([(*a, h + 0.04), (*b, h + 0.04), (*b1, h + 0.04), (*a1, h + 0.04)], MAHOG, grain=(b[0] - a[0], b[1] - a[1], 0))
+        m.upright(b1, a1, h, h + 0.04, MAHOG)
+    if rail:
+        railing(B, [(*p, h) for p in offset(path, 0.07)], top=1.07, step=1.3, lo=h - 0.3)

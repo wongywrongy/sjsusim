@@ -4,7 +4,7 @@
  * buildings get better.
  */
 import { DEG, type Pose, basis } from './pose';
-import { type Picture, type Stroke, traceStrokes } from './trace';
+import { type Picture, type Stroke, spread, traceStrokes } from './trace';
 import { type Drawing, makeDrawing } from './align';
 
 export type Scene = 'tower' | 'street' | 'gym' | 'car' | 'door' | 'podium' | 'quiet';
@@ -199,7 +199,8 @@ export function strokesFor(spec: Pick<PlateSpec, 'skyline' | 'piece'>, pic: Pict
   s = cutTo(s, SHEET, pic);
   if (spec.piece) s = cutTo(s, spec.piece, pic);
   const shortest = spec.piece ? 0.012 : 0.02;
-  return s.filter((k) => k.length > shortest).slice(0, 110);
+  s = s.filter((k) => k.length > shortest);
+  return spread(s, spec.piece ? 0.011 : 0.016).slice(0, 110);
 }
 
 export function drawingFor(spec: PlateSpec, pic: Picture): Drawing {

@@ -254,6 +254,11 @@ export interface GpuGroup {
   count: number;
 }
 
+/** One building's triangles in one group. */
+export interface GpuPart extends GpuGroup {
+  building: string;
+}
+
 /** A chunk as the GPU takes it. Attribute layout: see facade/three/adapter.ts, with normals padded to 4 bytes. */
 export interface GpuChunk {
   vertexCount: number;
@@ -267,6 +272,8 @@ export interface GpuChunk {
   aux: Uint8Array;
   index: Uint16Array;
   groups: GpuGroup[];
+  /** The same triangles by building, in the same order. */
+  parts: GpuPart[];
   /** Bounds relative to the tile origin, of what is drawn. */
   min: [number, number, number];
   max: [number, number, number];
@@ -353,6 +360,7 @@ export function decodeTile(payload: Uint8Array, keep: (id: string) => boolean = 
     for (const p of parts) if (all[p.building]!.keep) kept += p.indexCount;
     const index = new Uint16Array(kept);
     const groups: GpuGroup[] = [];
+    const ranges: GpuPart[] = [];
     const min: [number, number, number] = [Infinity, Infinity, Infinity];
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     let last = 0;
@@ -369,6 +377,9 @@ export function decodeTile(payload: Uint8Array, keep: (id: string) => boolean = 
         const g = groups[groups.length - 1];
         if (g && g.group === p.group) g.count += p.indexCount;
         else groups.push({ group: p.group, start: out, count: p.indexCount });
+        const own = ranges[ranges.length - 1];
+        if (own && own.group === p.group && own.building === b.id) own.count += p.indexCount;
+        else ranges.push({ building: b.id, group: p.group, start: out, count: p.indexCount });
         out += p.indexCount;
       }
       const [r8, g8, b8] = p.tint;
@@ -405,7 +416,7 @@ export function decodeTile(payload: Uint8Array, keep: (id: string) => boolean = 
       seen += p.indexCount;
     }
     if (vertex !== n || seen !== indexCount) throw new Error('tile parts do not add up');
-    if (kept > 0) chunks.push({ vertexCount: n, position, normal, uv, color, aux, index, groups, min, max });
+    if (kept > 0) chunks.push({ vertexCount: n, position, normal, uv, color, aux, index, groups, parts: ranges, min, max });
   }
   return { origin, buildings: all.filter((b) => b.keep).map((b) => b.id), chunks };
 }

@@ -174,11 +174,11 @@ def shadow_walls(part):
     """Unseen walls 0.7 m inside the towers. The game's sun shadows are drawn from the faces that look away from the sun
     and are biased a little, which let a jagged line of light through where a tower wall meets a wing or the front."""
     part.comp = "shadow walls"
-    top = Z(P.TOWER_CAP)
-    for T in (P.SW, P.SE, P.NW, P.NE):
-        a, b = T["u0"] + 0.7, T["u1"] - 0.7
-        c, d = T["v0"] + 1.0, T["v1"] - 1.0
-        for u in (a, b):
+    cap, under = Z(P.TOWER_CAP), Z(P.MAIN_ROOF - 0.1)       # where a tower is open to the sky they stop below its roof
+    spans = [(T, T["v0"] + 1.0, T["roof_v1"] - 0.3, cap) for T in (P.SW, P.SE)] + [(T, T["roof_v1"] - 0.3, T["v1"] - 1.0, under) for T in (P.SW, P.SE)]
+    spans += [(P.NW, P.NW["v0"] + 1.0, P.NW["v1"] - 1.0, cap), (P.NE, P.NE["v0"] + 1.0, P.NE["v1"] - 1.0, under)]
+    for T, c, d, top in spans:
+        for u in (T["u0"] + 0.7, T["u1"] - 0.7):
             for n in (-1, 1):
                 x = u + n * 0.01
                 part.poly([(x, c, Z(P.FOOT)), (x, d, Z(P.FOOT)), (x, d, top), (x, c, top)], "matte", (n, 0, 0), col=(0.05, 0.05, 0.05))
@@ -186,7 +186,13 @@ def shadow_walls(part):
 
 def main_roof(part):
     part.comp = "roofs"
-    flat(part, P.WEST_ROOF["ridge"][0] + 0.02, P.EAST_ROOF["ridge"][0] - 0.02, P.SOUTH_ROOF["ridge"][0] + 0.02, P.NORTH_V - 0.35, P.MAIN_ROOF)
+    w, e, n, t = P.WEST_ROOF["ridge"][0] + 0.02, P.EAST_ROOF["ridge"][0] - 0.02, P.NORTH_V - 0.35, P.PARAPET_T
+    flat(part, w, e, P.SOUTH_ROOF["ridge"][0] + 0.02, n, P.MAIN_ROOF)
+    # it runs on into the niches behind the free parapets of the towers [L]
+    flat(part, P.SW["u0"] + t, w, P.SW["roof_v1"], P.SW["v1"] - t, P.MAIN_ROOF)
+    flat(part, e, P.SE["u1"] - t, P.SE["roof_v1"], P.SE["v1"] - t, P.MAIN_ROOF)
+    flat(part, e, P.NE["u1"] - t, P.NE["v0"] + t, n, P.MAIN_ROOF)
+    flat(part, P.NE["u0"] + t, P.NE["u1"] - t, n, P.NE["v1"] - t, P.MAIN_ROOF)
 
 
 def build(part):

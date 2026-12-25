@@ -122,6 +122,7 @@ export class UI {
 
   /** 0 to 1. `system` is the id of the system that is starting; the English `label` is only for code that has no id. */
   progress(fraction: number, label = '', system = ''): void {
+    if (this.state !== 'loading') return; // files that a system fetches later on report here too
     const f = Math.max(0, Math.min(1, fraction));
     const stage = STAGES.find(([test]) => test.test(system))?.[1] ?? (label || system ? (f < 0.8 ? 'stageData' : 'stageBuild') : 'loading');
     this.open.style.setProperty('--n', String(f));

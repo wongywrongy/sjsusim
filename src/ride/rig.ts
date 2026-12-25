@@ -110,11 +110,14 @@ export function shadowOnly(): Material {
 
 let ring: BufferGeometry | null = null;
 
-/** A flat ring as see-through as 36 spokes of 2 mm are at each radius. Its axis is +Y, like the wheel bones'. */
+/**
+ * Spokes too fast to see: a flat ring, denser toward the hub, with 18 soft streaks. Twice as dense as 36 spokes of 2 mm
+ * really are, because the true blur looks like a wheel without spokes. Its axis is +Y, like the wheel bones'.
+ */
 function spokeRing(): BufferGeometry {
   if (ring) return ring;
   const radii = [0.03, 0.05, 0.09, 0.16, 0.24, 0.302];
-  const n = 40;
+  const n = 36;
   const position: number[] = [];
   const normal: number[] = [];
   const color: number[] = [];
@@ -124,7 +127,7 @@ function spokeRing(): BufferGeometry {
       const a = (i / n) * 2 * Math.PI;
       position.push(Math.cos(a) * r, 0, Math.sin(a) * r);
       normal.push(0, 1, 0);
-      color.push(0.62, 0.63, 0.65, Math.min(0.3, 0.0135 / r));
+      color.push(0.62, 0.63, 0.65, Math.min(0.42, 0.028 / r) * (i % 2 ? 0.5 : 1.5));
       if (k === 0) continue;
       const j = (i + 1) % n;
       const p = (k - 1) * n;

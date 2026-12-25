@@ -3,8 +3,9 @@ import { deflateSync } from 'three/addons/libs/fflate.module.js';
 import { describe, expect, it } from 'vitest';
 import type { MeshPart } from '../../shared/types';
 import { FAMILIES, FAMILY_ROUGHNESS } from '../facade/three/adapter';
-import { BYTES_PER_VERTEX, ByteReader, ByteWriter, FORMAT_VERSION, MAX_VERTICES, STEPS, decodeTile, encodeTile, gpuBytes, openFile, sealFile, transferList } from './format';
-import { FAMILY_ORDER, type PackBuilding, ROUGHNESS, packTile } from './pack';
+import { BYTES_PER_VERTEX, ByteReader, ByteWriter, FORMAT_VERSION, type GpuChunk, type GpuPart, MAX_VERTICES, STEPS, decodeTile, encodeTile, gpuBytes, openFile, sealFile, transferList } from './format';
+import { shadowRanges } from './mesh';
+import { FAMILY_ORDER, GLASS_GROUP, type PackBuilding, ROUGHNESS, packTile } from './pack';
 
 /** A strip of upright panels, 1 x 3 m each, four vertices apiece. */
 function wall(material: string, panels: number, x = 0): MeshPart {
@@ -79,6 +80,23 @@ describe('the tile format', () => {
     expect(groups(0)).toEqual(['brick', 'stucco', 'glass']);
     expect(groups(1)).toEqual(['paint', 'glass']);
     expect(groups(2)).toEqual([0, 1]); // one per tile, whatever it is made of
+  });
+
+  it('can leave the glass of one building out of the shadow', () => {
+    const file = (parts: MeshPart[], lod: 0 | 1 = 0): GpuChunk => decodeTile(encodeTile(packTile(['a', 'b', 'c'].map((id, i) => house(id, parts, i * 60)), lod, [0, 0, 0]))).chunks[0]!;
+    const clear = (...ids: string[]) => (p: GpuPart): boolean => p.group === GLASS_GROUP && ids.includes(p.building);
+    for (const lod of [0, 1] as const) {
+      const c = file([wall('glass', 4), wall('garage_void', 1), wall('brick', 2)], lod);
+      expect(c.groups.map((g) => FAMILY_ORDER[g.group])).toEqual([lod === 0 ? 'brick' : 'paint', 'void', 'glass']);
+      const solid = 3 * 6 * (1 + 2);
+      const all = solid + 3 * 6 * 4;
+      expect(shadowRanges(c.parts, clear())).toEqual([{ start: 0, count: all }]); // the usual case is one draw
+      expect(shadowRanges(c.parts, clear('a'))).toEqual([{ start: 0, count: solid }, { start: solid + 24, count: 48 }]);
+      expect(shadowRanges(c.parts, clear('b'))).toEqual([{ start: 0, count: solid + 24 }, { start: solid + 48, count: 24 }]);
+      expect(shadowRanges(c.parts, clear('c'))).toEqual([{ start: 0, count: solid + 48 }]);
+      expect(shadowRanges(c.parts, clear('a', 'b', 'c'))).toEqual([{ start: 0, count: solid }]);
+    }
+    expect(shadowRanges(file([wall('glass', 2)]).parts, clear('a', 'b', 'c'))).toEqual([]);
   });
 
   it('splits what does not fit into one chunk, and loses nothing', () => {

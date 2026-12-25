@@ -466,6 +466,12 @@ class Roads:
                     ids = []
                     for k, (strip, off) in enumerate(row):
                         line = geo.offset(c.pts, off)
+                        if not c.street and self.obs.inside_length(line) > self.obs.inside_length(c.pts) + 0.05:
+                            # an aisle drawn close to a wall: squeeze the lane toward the drawn line
+                            for f in (0.75, 0.5, 0.25, 0.0):
+                                line = geo.offset(c.pts, off * f)
+                                if self.obs.inside_length(line) <= self.obs.inside_length(c.pts) + 0.05:
+                                    break
                         if d == -1:
                             line = line[::-1]
                         LL = geo.length(line)

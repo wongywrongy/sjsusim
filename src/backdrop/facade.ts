@@ -5,7 +5,7 @@
  * Geometry attributes (city.ts): aInfo = anchor x, anchor z, ground height, wall height (decimeters);
  * aWall = wall colour + style; aRoof = roof colour + seed.
  */
-import { DoubleSide, MeshStandardMaterial, Vector4 } from 'three';
+import { DoubleSide, FrontSide, MeshStandardMaterial, Vector4 } from 'three';
 import { DEPTH_CLAMP, HASH, addHaze, hook } from './shader';
 
 /** Order of the styles in tools/backdrop/bd_city.py. */
@@ -47,9 +47,9 @@ export interface FacadeUniforms {
   uSky: { value: { r: number; g: number; b: number } };
 }
 
-export function createFacadeMaterial(uniforms: FacadeUniforms, panorama: boolean): MeshStandardMaterial {
-  // Both sides: from the air, the inside of a front wall stands in for the back wall that city.ts leaves out.
-  const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, flatShading: true, side: DoubleSide, fog: !panorama });
+/** @param bothSides from the air, the inside of a front wall then stands in for the back wall that city.ts leaves out */
+export function createFacadeMaterial(uniforms: FacadeUniforms, panorama: boolean, bothSides: boolean): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, flatShading: true, side: bothSides ? DoubleSide : FrontSide, fog: !panorama });
   material.name = 'backdrop:facade';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {

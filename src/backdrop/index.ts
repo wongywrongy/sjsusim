@@ -6,16 +6,17 @@
  *
  * Nothing here can be walked on or bumped into. Its ground starts where the campus terrain grid ends.
  */
-import { type BufferGeometry, BufferAttribute, Frustum, Group, HemisphereLight, Matrix4, Mesh, type Points, RedFormat, RepeatWrapping, SRGBColorSpace, Texture, Vector2, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Frustum, Group, HemisphereLight, Matrix4, Mesh, type Points, RedFormat, RepeatWrapping, SRGBColorSpace, Texture, Vector2, type Vector3 } from 'three';
 import type { GameContext, GameSystem, QualityLevel } from '../../shared/types';
 import type { AppContext } from '../app/context';
-import { type CityChunk, buildCity } from './city';
+import { type CityData, awayFrom, buildCity } from './city';
 import { type BackdropData, type BackdropMeta, type Rect, decodeBackdrop } from './data';
 import { createFacadeMaterial } from './facade';
 import { buildGround } from './ground';
 import { buildHills } from './hills';
 import { buildLamps } from './lamps';
 import { hasSkyPanorama } from './shader';
+import { drawSlices, slice } from './slices';
 import { HeightGrid, Surface } from './surface';
 import { buildTrees, createTreeMaterial } from './trees';
 
@@ -34,9 +35,6 @@ export interface BackdropOptions {
 }
 
 interface Level {
-  /** Meshes per part: a view draws only the directions it looks at. */
-  city: number;
-  trees: number;
   /** Texture widths in pixels. */
   map: number;
   hills: number;
@@ -44,22 +42,31 @@ interface Level {
   /** Street texture: meters per pixel, and meters it reaches past the terrain grid. */
   cell: number;
   reach: number;
-  /** Ground mesh: grid step next to the edge, and spacing along the edge itself, meters. */
+  /** Ground mesh: grid step next to the edge, and how closely its rim follows the campus terrain's, meters. */
   step: number;
   edge: number;
   /** Lane lines and freeway ribbons up to this far from the edge, meters. 0: none. */
   lines: number;
   decks: number;
+  /** City and trees are drawn in rings that end at these distances from the edge, meters. One more draw call per ring. */
+  rings: number[];
 }
 
 /** What each quality level spends. How many buildings, trees and lamps: `tiers` in backdrop.json, set in tools/backdrop/build.py. */
 export const LEVELS: Record<QualityLevel, Level> = {
-  low: { city: 1, trees: 1, map: 704, hills: 1024, atlas: 512, cell: 2.5, reach: 160, step: 120, edge: 24, lines: 0, decks: 0 },
-  medium: { city: 6, trees: 3, map: 1152, hills: 1536, atlas: 1024, cell: 1.5, reach: 230, step: 60, edge: 12, lines: 180, decks: 900 },
-  high: { city: 10, trees: 6, map: 1792, hills: 2048, atlas: 1024, cell: 1.1, reach: 250, step: 36, edge: 5, lines: 320, decks: 1700 },
+  low: { map: 704, hills: 1024, atlas: 512, cell: 2.5, reach: 160, step: 120, edge: 0.1, lines: 0, decks: 0, rings: [] },
+  medium: { map: 1152, hills: 1536, atlas: 1024, cell: 1.5, reach: 230, step: 60, edge: 0.035, lines: 180, decks: 900, rings: [90, 300] },
+  high: { map: 1792, hills: 2048, atlas: 1024, cell: 1.1, reach: 250, step: 36, edge: 0.02, lines: 320, decks: 1700, rings: [90, 300, 700] },
 };
 
 const DIR = 'data/backdrop/';
+
+/** A mesh that draws only what is in view. `draw` picks that and returns its triangles. */
+export interface Part {
+  mesh: Mesh;
+  triangles: number;
+  draw(frustum: Frustum): number;
+}
 
 export interface BackdropStats {
   /** Whole backdrop, all directions. */
@@ -89,8 +96,7 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
   const group = new Group();
   group.name = 'backdrop';
   const cleanup: (() => void)[] = [];
-  const chunks: { mesh: Mesh; hull: Float32Array; triangles: number }[] = [];
-  const fixed: { mesh: Mesh; triangles: number }[] = [];
+  const parts: Part[] = [];
   const night = { value: 0 };
   const sky = { value: { r: 0, g: 0, b: 0 } };
   const viewport = { value: new Vector2(1920, 1080) };
@@ -139,6 +145,7 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
     const farFirst = ctx.camera.far < 3300;
     const show = (part: BackdropPart) => !options.hide?.includes(part);
     let textureBytes = 0;
+    let trees = 0;
 
     if (show('hills')) {
       hillColor.colorSpace = SRGBColorSpace;
@@ -150,7 +157,8 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
       map.colorSpace = SRGBColorSpace;
       const h = buildHills(data.hills, json, { color: hillColor, slope: hillSlope, city: map }, night, panorama);
       hills = h;
-      fixed.push({ mesh: h.mesh, triangles: data.hills.indices.length / 3 });
+      const all = data.hills.indices.length / 3; // drawn whole, from far to near
+      parts.push({ mesh: h.mesh, triangles: all, draw: () => all });
       textureBytes += bytesOf(hillColor, 4 * 1.333) + bytesOf(hillSlope, 1);
       cleanup.push(() => [hillColor, hillSlope, map].forEach((t) => t.dispose()));
     }
@@ -168,28 +176,30 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
         uNight: night,
         viewport,
       });
-      fixed.push({ mesh: ground.mesh, triangles: ground.triangles });
-      if (ground.lines) fixed.push({ mesh: ground.lines, triangles: ground.lines.geometry.index!.count / 3 });
+      for (const mesh of [ground.mesh, ground.lines]) if (mesh) parts.push(...sliceMesh(mesh, mesh.geometry.index!.array, open));
       textureBytes += ground.textureBytes;
       cleanup.push(() => map.dispose());
     }
 
     if (show('city')) {
-      const material = createFacadeMaterial({ uNight: night, uSky: sky }, panorama);
-      for (const [i, c] of buildCity(data, surface, { sectors: level.city, farFirst, deckReach: level.decks }).entries()) {
-        const mesh = new Mesh(cityGeometry(c), material);
-        mesh.name = `backdrop:city:${i}`;
-        mesh.scale.setScalar(0.1); // positions are decimeters
-        mesh.frustumCulled = false;
-        chunks.push({ mesh, hull: c.hull, triangles: c.indices.length / 3 });
-      }
+      const material = createFacadeMaterial({ uNight: night, uSky: sky }, panorama, !farFirst);
+      const c = buildCity(data, surface, { farFirst, deckReach: level.decks });
+      const mesh = new Mesh(cityGeometry(c), material);
+      mesh.name = 'backdrop:city';
+      mesh.scale.setScalar(0.1); // positions are decimeters
+      parts.push(...sliceMesh(mesh, c.indices, open, level.rings));
       cleanup.push(() => material.dispose());
     }
 
     if (show('trees')) {
       const material = createTreeMaterial(atlas, ctx.settings.antialias, panorama);
       atlas.anisotropy = 2;
-      for (const t of buildTrees(data.trees, surface, material, { sectors: level.trees, farFirst, rim: options.rimTrees === true })) chunks.push({ mesh: t.mesh, hull: t.hull, triangles: t.count * 2 });
+      const t = buildTrees(data.trees, surface, { farFirst, rim: options.rimTrees === true });
+      const mesh = new Mesh(t.geometry, material);
+      mesh.name = 'backdrop:trees';
+      mesh.scale.setScalar(0.1);
+      trees = t.count;
+      parts.push(...sliceMesh(mesh, t.triangles, open, level.rings, { side: 7, up: 32 }));
       textureBytes += bytesOf(atlas, 4 * 1.333);
       cleanup.push(() => (material.dispose(), atlas.dispose()));
     }
@@ -201,28 +211,28 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
       cleanup.push(() => (l.geometry.dispose(), l.material.dispose()));
     }
 
-    for (const { mesh } of [...fixed, ...chunks]) {
+    for (const { mesh } of parts) {
+      mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       group.add(mesh);
     }
     ctx.scene.add(group);
 
-    let geometryBytes = 0;
+    const buffers = new Set<ArrayLike<number> & { byteLength: number }>(); // rings share their vertices
     group.traverse((o) => {
       const g = (o as Mesh).geometry as BufferGeometry | undefined;
       if (!g) return;
-      for (const a of Object.values(g.attributes)) geometryBytes += (a.array as { byteLength: number }).byteLength;
-      if (g.index) geometryBytes += g.index.array.byteLength;
+      for (const a of [...Object.values(g.attributes), g.index]) if (a) buffers.add(a.array as never);
     });
-    const all = [...fixed, ...chunks];
+    const geometryBytes = [...buffers].reduce((s, b) => s + b.byteLength, 0);
     stats = {
-      triangles: all.reduce((s, m) => s + m.triangles, 0),
-      drawCalls: all.length + (lamps ? 1 : 0),
+      triangles: parts.reduce((s, m) => s + m.triangles, 0),
+      drawCalls: parts.length + (lamps ? 1 : 0),
       geometryMB: geometryBytes / 1e6,
       textureMB: textureBytes / 1e6,
       buildings: data.boxes.length + data.outlines.length,
-      trees: chunks.reduce((s, c) => s + (c.mesh.name.startsWith('backdrop:trees') ? c.triangles / 2 : 0), 0),
+      trees,
       buildMs: Math.round(performance.now() - t0),
       visibleTriangles: 0,
       visibleDrawCalls: 0,
@@ -270,23 +280,19 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
       const { camera } = ctx;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      let triangles = 0;
-      let calls = 0;
-      for (const c of chunks) {
-        const visible = inView(c.hull, frustum);
-        c.mesh.visible = visible;
-        if (visible) {
-          triangles += c.triangles;
-          calls++;
-        }
+      stats.visibleTriangles = 0;
+      stats.visibleDrawCalls = lamps?.visible ? 1 : 0;
+      for (const p of parts) {
+        const triangles = p.draw(frustum);
+        p.mesh.visible = triangles > 0;
+        stats.visibleTriangles += triangles;
+        if (triangles) stats.visibleDrawCalls++;
       }
-      stats.visibleTriangles = triangles + fixed.reduce((s, m) => s + m.triangles, 0);
-      stats.visibleDrawCalls = calls + fixed.length + (lamps?.visible ? 1 : 0);
     },
 
     dispose() {
       gone = true;
-      for (const { mesh } of [...fixed, ...chunks]) {
+      for (const { mesh } of parts) {
         mesh.geometry.dispose();
         mesh.dispatchEvent({ type: 'dispose' } as never);
       }
@@ -299,29 +305,43 @@ export function createBackdropSystem(options: BackdropOptions = {}): BackdropSys
   return system;
 }
 
-const point = new Vector3();
-
 /**
- * Tighter than a bounding sphere: out of view only if every hull point is outside one and the same side. The far plane
- * is left out on purpose; the shaders squeeze what lies beyond it onto it.
+ * Split a mesh into rings around the campus, farthest first, and each ring into slices, so that only the arc in view is
+ * drawn. All rings share the vertices. The mesh's scale has to be set already.
  */
-export function inView(hull: Float32Array, frustum: Frustum): boolean {
-  for (let p = 0; p < 4; p++) {
-    const plane = frustum.planes[p]!;
-    let some = false;
-    for (let i = 0; i < hull.length && !some; i += 3) some = plane.distanceToPoint(point.set(hull[i]!, hull[i + 1]!, hull[i + 2]!)) > -8;
-    if (!some) return false;
+export function sliceMesh(mesh: Mesh, triangles: ArrayLike<number>, open: Rect, rings: number[] = [], grow?: { side: number; up: number }): Part[] {
+  const p = mesh.geometry.getAttribute('position');
+  const k = mesh.scale.x;
+  const place = (v: number, out: Vector3) => void out.set(p.getX(v) * k, p.getY(v) * k, p.getZ(v) * k);
+  const lists: number[][] = [...rings.map(() => []), []];
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [triangles[t]!, triangles[t + 1]!, triangles[t + 2]!];
+    const d = awayFrom(open, ((p.getX(a) + p.getX(b) + p.getX(c)) * k) / 3, ((p.getZ(a) + p.getZ(b) + p.getZ(c)) * k) / 3);
+    const ring = rings.findIndex((end) => d < end);
+    lists[ring < 0 ? rings.length : ring]!.push(a, b, c);
   }
-  return true;
+  const out: Part[] = [];
+  for (const [i, list] of [...lists.entries()].reverse()) {
+    if (!list.length) continue;
+    const m = i ? new Mesh(new BufferGeometry(), mesh.material) : mesh;
+    if (i) {
+      for (const [name, a] of Object.entries(mesh.geometry.attributes)) m.geometry.setAttribute(name, a);
+      m.name = `${mesh.name}:${i}`;
+      m.scale.copy(mesh.scale);
+      m.receiveShadow = mesh.receiveShadow;
+      m.renderOrder = mesh.renderOrder;
+    }
+    out.push({ mesh: m, triangles: list.length / 3, draw: drawSlices(m.geometry, slice(list, p.count, place, open, grow)) });
+  }
+  return out;
 }
 
-function cityGeometry(c: CityChunk): BufferGeometry {
-  const g = new Mesh().geometry;
+function cityGeometry(c: CityData): BufferGeometry {
+  const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(c.positions, 4));
   g.setAttribute('aInfo', new BufferAttribute(c.info, 4));
   g.setAttribute('aWall', new BufferAttribute(c.wall, 4, true));
   g.setAttribute('aRoof', new BufferAttribute(c.roof, 4, true));
-  g.setIndex(c.positions.length / 4 < 65536 ? new BufferAttribute(new Uint16Array(c.indices), 1) : new BufferAttribute(c.indices, 1));
   return g;
 }
 

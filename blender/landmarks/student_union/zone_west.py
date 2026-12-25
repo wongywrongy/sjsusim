@@ -236,7 +236,7 @@ def front_glass(m):
         wf = WF(pts[k], pts[k + 1])
         m.door_unit(wf, 0.0, wf.L, P.Z_TERRACE_DOOR + 0.02, head_t, "SU_Door_Terrace_%d" % (i + 1), "swing", 4, obj="SU_Door_Terrace")
     # kick plate under the sill so the paving never shows a gap
-    m.ribbon_v(pts, P.SKIRT, [ground(p[0]) for p in pts], "metal_dark")
+    m.ribbon_v(pts, P.SKIRT, [ground(p[0]) + 0.05 for p in pts], "metal_dark")
 
 
 # ------------------------------------------------------------------------------------------------- west end behind it

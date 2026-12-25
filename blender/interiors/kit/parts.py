@@ -118,7 +118,6 @@ def glazing(B, a, b, z0, z1, step=1.2, transoms=(), frame=("alu", "#5d6466"), gl
                 gl = glass(mid, (z + zb) / 2) if callable(glass) else glass
                 if gl:
                     m.upright(P(p), P(q), z, zb, gl)
-                    m.upright(P(q), P(p), z, zb, gl) if gl == "glass_teal" and False else None
     if stop:
         cuts = sorted({0.0, L, *[x for g in gaps for x in g[:2]]})
         for s0, s1 in zip(cuts, cuts[1:]):
@@ -186,7 +185,7 @@ def railing(B, path, top=1.07, step=1.25, glass=True, inner=None, r=0.024, foot=
         k = max(1, math.ceil((L - 0.05) / step))
         at = lambda s: tuple(a[j] + (b[j] - a[j]) * s / L for j in range(3))
         for j in range(k + 1):
-            s = min(max(L * j / k, 0.06 if (i == 0 or True) else 0), L - 0.06)
+            s = min(max(L * j / k, 0.06), L - 0.06)
             if (i, j) in skip_posts or (j == 0 and i == 0 and not start) or (j == k and i == len(pts) - 2 and not end):
                 continue
             p = at(s)
@@ -238,7 +237,7 @@ def flight(B, id, foot, dirv, width, h0, n, riser, tread, step="terrazzo_step", 
         s0, s1 = i * tread, (i + 1) * tread
         z = h0 + (i + 1) * riser
         sh = (float(rng.uniform(0, 3)), float(rng.uniform(0, 3)))
-        m.face([P(s0 - 0.02, w, z), P(s0 - 0.02, -w, z), P(s1, -w, z), P(s1, w, z)][::-1] if False else [P(s0 - 0.02, -w, z), P(s1, -w, z), P(s1, w, z), P(s0 - 0.02, w, z)], step, shift=sh)
+        m.face([P(s0 - 0.02, -w, z), P(s1, -w, z), P(s1, w, z), P(s0 - 0.02, w, z)], step, shift=sh)
         m.face([P(s0 - 0.02, w, z - 0.045), P(s0 - 0.02, -w, z - 0.045), P(s0 - 0.02, -w, z), P(s0 - 0.02, w, z)], step, shift=sh)
         m.face([P(s0 - 0.02, -w, z - 0.045), P(s0 - 0.02, w, z - 0.045), P(s0, w, z - 0.045), P(s0, -w, z - 0.045)], step)
         m.face([P(s0, w, z - riser), P(s0, -w, z - riser), P(s0, -w, z - 0.045), P(s0, w, z - 0.045)], step, shift=sh)

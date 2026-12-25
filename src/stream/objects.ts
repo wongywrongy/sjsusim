@@ -13,6 +13,7 @@ import type { Placement } from '../app/placements';
 import type { Cargo } from './cargo';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
+import { glassCasts, isGlassMesh } from './shadow';
 import type { Zone, ZoneFiles } from './zones';
 
 export const MODEL_POOL = 'models';
@@ -24,6 +25,8 @@ interface Part {
   /** The material it came with; fades put another one on for a moment. */
   solid: Material | Material[];
   casts: boolean;
+  /** Stops casting while the interior behind it is loaded (shadow.ts). */
+  glass: boolean;
 }
 
 export interface Loaded {
@@ -85,7 +88,7 @@ export function inspect(root: Object3D): Loaded {
     // Lines and points are drawn, and freed, like meshes.
     const mesh = o as Mesh;
     if (!mesh.isMesh && !(o as { isLine?: boolean }).isLine && !(o as { isPoints?: boolean }).isPoints) return;
-    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow });
+    parts.push({ mesh, solid: mesh.material, casts: mesh.castShadow, glass: mesh.isMesh && isGlassMesh(mesh) });
     const g = mesh.geometry;
     if (!isShared(g)) bytes += geometryBytes(g, buffers);
     if (mesh.isMesh) triangles += ((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3) * ((mesh as { count?: number }).count ?? 1);
@@ -131,7 +134,9 @@ export class ObjectLayer {
         : async (files) => {
             const root = await files.glb(path);
             root.traverse((o) => {
-              if ((o as Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+              const mesh = o as Mesh;
+              if (!mesh.isMesh) return;
+              mesh.receiveShadow = mesh.castShadow = true;
             });
             return root;
           };
@@ -296,8 +301,19 @@ export class ObjectLayer {
   }
 
   private parts(item: ObjectItem, level: Level): Part[] {
-    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true }] : [];
+    if (level === 2) return item.block ? [{ mesh: item.block, solid: item.block.material, casts: true, glass: false }] : [];
     return item.levels[level]?.parts ?? [];
+  }
+
+  /** Zones decide for themselves what casts. */
+  private casts(item: ObjectItem, p: Part): boolean {
+    return p.casts && (item.zone !== null || !p.glass || glassCasts(item.id));
+  }
+
+  /** The glass of this building has started or stopped casting. During a fade the end of it sees to that. */
+  shade(buildingId: string): void {
+    const item = this.items.find((i) => i.id === buildingId && !i.zone);
+    if (item && !item.fading) for (const p of this.parts(item, item.shown)) p.mesh.castShadow = this.casts(item, p);
   }
 
   private dress(list: Part[], lane: Lane, side: 'in' | 'out'): void {
@@ -323,7 +339,7 @@ export class ObjectLayer {
       for (const p of next) {
         p.mesh.material = p.solid;
         p.mesh.visible = true;
-        p.mesh.castShadow = p.casts;
+        p.mesh.castShadow = this.casts(item, p);
       }
     };
     if (cut) {

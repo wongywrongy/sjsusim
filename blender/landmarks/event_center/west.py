@@ -330,7 +330,8 @@ def court_south(m, reg):
     edges = [x for r in P.COURT_BLOCKS for x in r if x < -56.9 and x > ut]
     m.tint = SAND
     m.pwall((P.SPORT[0], vn), (P.MEDAL[0], vn), 3.40, 6.16, vj=[-55.19], dark=0, seed="cs0")
-    wf = m.pwall((P.MEDAL[0], vn), (ut, vn), BASE, 6.16, vj=[(x, 3.93, 6.16) for x in edges] + [(-62.7, BASE, RZ)], hj=[RZ, 3.93], bands=REDB,
+    us = -69.10                                                 # past the last window, which reaches under the solid parapet
+    wf = m.pwall((P.MEDAL[0], vn), (us, vn), BASE, 6.16, vj=[(x, 3.93, 6.16) for x in edges] + [(-62.7, BASE, RZ)], hj=[RZ, 3.93], bands=REDB,
                  holes=[(b, a, *P.Z_CWIN) for a, b in P.COURT_WINDOWS], dark=0.10, dirt=.25, zg=.08, seed="cs1", smax=1.8)
     for i, (a, b) in enumerate(P.COURT_WINDOWS):
         s0, s1 = P.MEDAL[0] - a, P.MEDAL[0] - b
@@ -340,7 +341,8 @@ def court_south(m, reg):
         m.grid_window(wf, s0, s1, z0, z1, 6, 3, FRAME, GLASS, depth=.13, bar=.075, edge=.075, pane="glass_entry_sport_club")
         reg.pane(m, wf, s0, s1, z0, z1, id="court_window_%d" % (i + 1), group="glass_entry_sport_club", leadsTo="under the south terrace", source="P", kind="window")
     u1 = -71.0
-    m.pwall((ut, vn), (u1, vn), BASE, zt, hj=[RZ, 3.93], bands=REDB, dark=.2, dirt=.25, zg=0, seed="cs2")
+    m.pwall((us, vn), (u1, vn), BASE, zt, hj=[RZ, 3.93], bands=REDB, dark=.2, dirt=.25, zg=0, seed="cs2")
+    m.pwall((ut, vn), (us, vn), 6.16, zt, dark=.2, seed="cs6")
     m.pwall((u1, vs), (ut, vs), 4.8, zt, dark=.2, seed="cs3")
     # the open part along the stair
     o1, o2 = P.S_OPENINGS
@@ -660,31 +662,34 @@ def north_plaza(m):
     m.railing((x, vn - .12), (-42.4, vn - .12), FC + .10, 7.28, RAIL, posts=3)
 
 
-def decks(m):
-    """Floors outside the building. They stop at the walls, so a later interior can put its own floor at the same height."""
+def deck_rings(k=14):
+    """Outlines of the raised floors outside: south terrace, north terrace, north plaza. k: segments of the round corner."""
     def saw(f):
         out = []
         for i in range(5):
             out += [(TIPS[i][0], f(TIPS[i][1])), (TIPS[i + 1][0], f(TIPS[i][1]))]
         return out + [(TIPS[5][0], f(TIPS[5][1]))]
     same = lambda v: v
-    g = 0 if m.lod else 3.24
-    kw = dict(du=g, dv=g, u0=-69.26, v0=-34.09, col=TERRA if m.lod else terra)
     uw, us, ue = P.U_CONC_W, P.SPORT[1], P.SPORT[0]
     south = [(P.U_W, P.V_TERR_S), (-23.6, P.V_TERR_S), (-23.6, -28.95), (TIPS[5][0], -28.95)] + saw(same)[::-1] + [
         (uw, TIPS[0][1]), (uw, P.V0), (us, P.V0), (us, P.SPORT[2]), (ue, P.SPORT[2]), (ue, P.V_COURT_S), (-69.26, P.V_COURT_S), (-69.26, -26.42), (P.U_W, -26.42)]
-    m.deck(south, FC, seed="d1", **kw)
     top2 = P.N_STAIR2["u0"] + 12 * P.N_STAIR2["t1"]
     north = [(us, P.V0), (uw, P.V0), (uw, N(TIPS[0][1]))] + saw(N) + [(TIPS[5][0], P.V_TERR_N), (top2, P.V_TERR_N), (top2, P.SPORT[3]), (us, P.SPORT[3])]
-    m.deck(north, FC, seed="d2", **kw)
     c, ri = P.N_DRUM[:2], P.N_DRUM[1] - P.PYLON_N[1]
-    k = 5 if m.lod else 14
     arc = [(c[0] + ri * math.cos(-math.pi / 2 * (1 - i / k)), c[1] + ri * math.sin(-math.pi / 2 * (1 - i / k))) for i in range(k + 1)]
     t = P.N_STAIR
     ut = t["u2"] + (t["n2"] - 1) * t["t2"]
     plaza = [(ut, t["v0"])] + arc + [(c[0] + ri, P.V_COURT_N), (ue, P.V_COURT_N), (ue, P.SPORT[3]), (P.N_STAIR2["u0"], P.SPORT[3]), (P.N_STAIR2["u0"], P.V_TERR_N),
                                      (P.U_W, P.V_TERR_N), (P.U_W, t["v1"]), (ut, t["v1"])]
-    m.deck(plaza, FN, seed="d3", **kw)
+    return south, north, plaza
+
+
+def decks(m):
+    """Floors outside the building. They stop at the walls, so a later interior can put its own floor at the same height."""
+    g = 0 if m.lod else 3.24
+    kw = dict(du=g, dv=g, u0=-69.26, v0=-34.09, col=TERRA if m.lod else terra)
+    for ring, z, seed in zip(deck_rings(5 if m.lod else 14), (FC, FC, FN), ("d1", "d2", "d3")):
+        m.deck(ring, z, seed=seed, **kw)
 
 
 def build(m, reg, paving):

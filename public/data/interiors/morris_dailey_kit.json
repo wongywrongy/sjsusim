@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "model": "models/interiors/morris_dailey_kit.glb",
+ "items": {
+  "md_seat": {"size": [0.45, 0.58, 1.04], "lod": 8, "spots": [{"kind": "seat", "p": [0.31, 0], "yawDeg": 0, "seat": 0.45}]},
+  "md_seat_end": {"size": [0.4, 0.08, 0.7]},
+  "md_lectern": {"size": [0.6, 0.72, 1.2], "solid": [[-0.3, -0.36, 0.28, 0.36, 0, 1.2]], "spots": [{"kind": "stand", "p": [-0.72, 0], "yawDeg": 0}]},
+  "md_bench": {
+   "size": [0.44, 1.6, 0.465],
+   "solid": [[-0.22, -0.8, 0.22, 0.8, 0, 0.465]],
+   "spots": [
+    {"kind": "seat", "p": [0.52, -0.5], "yawDeg": 0, "seat": 0.465},
+    {"kind": "seat", "p": [0.52, 0], "yawDeg": 0, "seat": 0.465},
+    {"kind": "seat", "p": [0.52, 0.5], "yawDeg": 0, "seat": 0.465}
+   ]
+  },
+  "md_lantern": {"size": [1.15, 1.15, 2.9], "lights": [{"kind": "globe", "p": [0, 0, -2.55], "lm": 5200, "k": 2750}]},
+  "md_lantern_s": {"size": [0.713, 0.713, 1.091], "lights": [{"kind": "globe", "p": [0, 0, -0.87], "lm": 3000, "k": 2750}]},
+  "md_leaf": {"size": [1, 0.045, 2.1], "opens": {"swing": 88}},
+  "md_leaf_glass": {"size": [1, 0.05, 2.1], "opens": {"swing": 88}}
+ }
+}

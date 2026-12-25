@@ -219,7 +219,7 @@ export function buildGround(data: BackdropData, surface: Surface, map: Texture, 
           // The campus terrain's asphalt mirrors some sky at low angles. And close by, stones show.
           float slope = 1.0 - abs(bdEye.y);
           road *= 1.0 + 0.34 * slope * slope * slope * (1.0 - smoothstep(60.0, 240.0, dist));
-          if (grain < 0.12) road *= 1.0 + (1.0 - smoothstep(0.03, 0.12, grain)) * (0.34 * (bdNoise(p * 9.0) - 0.5) + 0.5 * (bdNoise(p * 41.0) - 0.5) + 0.5 * step(0.988, bdHash(floor(p * 33.0))));
+          if (grain < 0.12) road *= 1.0 + (1.0 - smoothstep(0.03, 0.12, grain)) * (0.16 * (bdNoise(p * 9.0) - 0.5) + 0.2 * (bdNoise(p * 41.0) - 0.5) + 0.3 * step(0.99, bdHash(floor(p * 33.0))));
           road *= mix(1.0, 0.82, smoothstep(-1.4, -0.1, d) * soft); // gutter
           float onWalk = smoothstep(-w, w, d) * (1.0 - smoothstep(2.9 - w, 2.9 + w, d));
           float onCurb = smoothstep(-0.02 - w, -0.02 + w, d) * (1.0 - smoothstep(0.17 - w, 0.17 + w, d));
@@ -324,10 +324,10 @@ function groundMesh(surface: Surface, map: { x: Warp; z: Warp }, edge: number): 
   for (const s of sides) {
     const from = s.alongX ? open.minX : open.minZ;
     const to = s.alongX ? open.maxX : open.maxZ;
-    const n = Math.max(1, Math.round((to - from) / edge));
+    // The lip hides what is left between this edge and the campus terrain's own.
+    const height = (t: number) => (s.alongX ? surface.at(t, s.at) : surface.at(s.at, t));
     const inner: { t: number; top: number; low: number }[] = [];
-    for (let k = 0; k <= n; k++) {
-      const t = from + ((to - from) * k) / n;
+    for (const t of bends(height, from, to, 48, 3, edge)) {
       const x = s.alongX ? t : s.at;
       const z = s.alongX ? s.at : t;
       const h = surface.at(x, z);
@@ -377,13 +377,13 @@ export function outside(r: Rect, ax: number, az: number, bx: number, bz: number)
   return ([[0, t0], [t1, 1]] as [number, number][]).filter(([a, b]) => b - a > 1e-6);
 }
 
-/** Where to cut a line so that its straight pieces stay within a centimeter of the ground below. */
-export function bends(height: (t: number) => number, from: number, to: number, longest: number, shortest: number): number[] {
+/** Where to cut a line so that its straight pieces stay close to the ground below (`within`, meters). */
+export function bends(height: (t: number) => number, from: number, to: number, longest: number, shortest: number, within = 0.01): number[] {
   const out = [from];
   const cut = (a: number, b: number): void => {
     const ha = height(a);
     const hb = height(b);
-    const off = [0.25, 0.5, 0.75].some((s) => Math.abs(height(a + (b - a) * s) - ha - (hb - ha) * s) > 0.01);
+    const off = [0.25, 0.5, 0.75].some((s) => Math.abs(height(a + (b - a) * s) - ha - (hb - ha) * s) > within);
     if (b - a > longest || (off && b - a > shortest)) {
       cut(a, (a + b) / 2);
       cut((a + b) / 2, b);

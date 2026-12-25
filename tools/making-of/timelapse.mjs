@@ -24,7 +24,7 @@ const cams = [...spec.views.map((v) => ({ ...v, file: `views/${v.id}.png` })), .
   .filter((v) => !args.length || args.includes(v.id));
 if (!cams.length) { console.error(`unknown camera; choose from ${[...spec.views, ...spec.sameSpot].map((v) => v.id).join(', ')}`); process.exit(2); }
 
-const points = existsSync(from) ? readdirSync(from).sort().filter((d) => existsSync(join(from, d, 'checkpoint.json'))).map((d) => ({ dir: join(from, d), ...JSON.parse(readFileSync(join(from, d, 'checkpoint.json'), 'utf8')) })) : [];
+const points = existsSync(from) ? readdirSync(from).sort().filter((d) => existsSync(join(from, d, 'checkpoint.json'))).map((d) => ({ dir: join(from, d), ...JSON.parse(readFileSync(join(from, d, 'checkpoint.json'), 'utf8')) })).filter((p) => p.pictures?.length) : [];
 const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const W = 1920, H = 1080;
 

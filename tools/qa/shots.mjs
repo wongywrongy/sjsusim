@@ -439,11 +439,11 @@ async function main() {
   o.strictViews ||= list.strict === true;
   const jobs = planShots(list, o);
   if (!jobs.length) throw new QaError(`--only ${o.only} matches none of the shots`, 2);
-  // Fail before queueing, not after ten minutes in the queue.
+  // Fail before queueing, not after ten minutes in the queue. The shared dev server may be down: the GPU lock starts it.
   for (const url of new Set(jobs.map((j) => j.url.split('?')[0]))) {
     if (!/^https?:/.test(url)) continue;
-    const res = await fetch(url).catch((e) => { throw new QaError(`${url} does not answer (${e.cause?.code ?? e.message}). Is the dev server running?`, 5); });
-    if (!res.ok) throw new QaError(`${url} answered HTTP ${res.status}`, 5);
+    const res = await fetch(url).catch((e) => { if (url.startsWith(DEV_SERVER)) return null; throw new QaError(`${url} does not answer (${e.cause?.code ?? e.message})`, 5); });
+    if (res && !res.ok) throw new QaError(`${url} answered HTTP ${res.status}`, 5);
   }
 
   const gpu = await takeGpu(`qa shots: ${jobs.length} pictures (${title})`);

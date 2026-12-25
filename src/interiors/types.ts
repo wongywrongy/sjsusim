@@ -76,6 +76,11 @@ export interface InteriorData {
   /** Places for people that no piece of furniture brings along: queues, waiting places, a stage. */
   spots: SpotData[];
   lifts?: LiftData[];
+  /**
+   * One more furniture kit, for this building only: "data/interiors/<name>_kit.json", a KitData file with its own GLB.
+   * Its items join the shared ones while the building is loaded. An id the shared kit already has is an error.
+   */
+  kit?: string;
   /** Object name prefixes in the building's own (exterior) GLB to hide while this interior is shown. */
   hideExterior?: string[];
 }
@@ -219,15 +224,17 @@ export interface LiftData {
   stops: { level: string; h: number; door: string }[];
 }
 
-// ---------- public/data/interiors/kit.json: what the shared furniture is, without its looks ----------
+// ---------- public/data/interiors/kit.json: what the shared furniture is, without its looks. Extra kits: same format. ----------
 
 export interface KitData {
   version: 1;
   /** GLB with one mesh per item, named "<item>" and "<item>_lod1". Relative to public/. */
   model: string;
   items: Record<string, KitItem>;
-  /** What the numbers in the GLB files' vertex colours mean. Only the visible side reads it. */
+  /** What the numbers in the GLB files' vertex colours mean. Only the visible side reads it. Extra kits use the shared table and leave it out. */
   surfaces?: SurfaceTable;
+  /** Set by addKit() when a building brings its own kit, never written in a file: the GLB of the added items. */
+  extra?: string;
 }
 
 /** Written by blender/interiors/kit/surfaces.py. */

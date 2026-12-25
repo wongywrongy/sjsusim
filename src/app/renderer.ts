@@ -26,6 +26,10 @@ export type RenderStats = {
   world?: Record<string, unknown>;
   /** Each system: init time in ms, or the error that stopped it. */
   systems?: Record<string, number | string>;
+  /** What runs in each slot of the default list: the real system's id, or "stand-in (why)" / "nothing (why)". */
+  slots?: Record<string, string>;
+  /** Milliseconds from opening the page: the world's data loaded, and the moment the player could press start. */
+  start?: { dataMs: number; walkableMs: number };
 };
 
 export function createRenderer(canvas: HTMLCanvasElement, settings: QualitySettings): WebGLRenderer {

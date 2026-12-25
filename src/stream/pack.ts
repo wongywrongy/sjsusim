@@ -20,6 +20,8 @@ export const ROUGHNESS: Readonly<Record<Family, number>> = {
   brick: 0.92, concrete: 0.9, stucco: 0.94, siding: 0.72, shingle: 0.95, tile: 0.82, gravel: 0.96, metal: 0.5, paint: 0.6, glass: 0.07, void: 1,
 };
 const PAINT = FAMILY_ORDER.indexOf('paint');
+/** Windows. Theirs is the only shadow that can be switched off (shadow.ts). */
+export const GLASS_GROUP = FAMILY_ORDER.indexOf('glass');
 
 /** Mean of the shader's own pattern where it is not 1: lap siding shadows itself, so do the seams of sheet metal. */
 const PATTERN_MEAN: Partial<Record<Family, number>> = { siding: 0.93, metal: 0.96 };
@@ -160,7 +162,9 @@ export function packTile(buildings: PackBuilding[], lod: 0 | 1 | 2, origin: read
   buildings.forEach((b, i) => {
     for (const s of sourcesOf(b, i, lod)) if (s.part.indices.length > 0) sources.push(s);
   });
-  sources.sort((a, b) => a.group - b.group || a.building - b.building || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // Glass comes last in a tile, so the shadow of a building without its glass takes few draws (mesh.ts).
+  const rank = (s: Source): number => (lod < 2 && s.group === GLASS_GROUP ? FAMILY_ORDER.length : s.group);
+  sources.sort((a, b) => rank(a) - rank(b) || a.building - b.building || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   const chunks: Chunk[] = [];
   let pieces: Piece[] = [];

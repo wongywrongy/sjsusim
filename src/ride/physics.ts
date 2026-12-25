@@ -237,6 +237,8 @@ function footGoes(world: PlayerWorld, x: number, z: number, yaw: number): boolea
 interface Wheel {
   y: number;
   v: number;
+  /** Vertical speed of the ground as the wheel rolled over it; in the air, the wheel's own. */
+  rate: number;
   air: number;
   /** Taken from the speed squared: positive slows the bike. */
   cost: number;
@@ -245,13 +247,13 @@ interface Wheel {
   landed: boolean;
 }
 
-const newWheel = (): Wheel => ({ y: 0, v: 0, air: 0, cost: 0, hit: 0, landed: false });
+const newWheel = (): Wheel => ({ y: 0, v: 0, rate: 0, air: 0, cost: 0, hit: 0, landed: false });
 
 /**
  * Each wheel carries half the mass, so half the bike's energy per kilogram is ½(½v² + g·y) per wheel, and a change in
  * it comes off the square of the forward speed one to one.
  */
-function stepWheel(y0: number, v0: number, air0: number, ground: number, dt: number, out: Wheel): void {
+function stepWheel(y0: number, v0: number, rate0: number, air0: number, ground: number, dt: number, out: Wheel): void {
   const vFall = v0 - G * dt;
   const yFall = y0 + vFall * dt;
   out.hit = 0;
@@ -259,28 +261,31 @@ function stepWheel(y0: number, v0: number, air0: number, ground: number, dt: num
   out.cost = 0;
   if (yFall > ground + (air0 > 0 ? 0 : RIDE.stick * dt * dt)) {
     out.y = yFall;
-    out.v = vFall;
+    out.v = out.rate = vFall;
     out.air = air0 + dt;
     return;
   }
   out.y = ground;
   out.air = 0;
   const u = (ground - y0) / dt;
+  out.rate = u;
   if (air0 > 0) {
     // Landing: the fall is lost in tires and knees. Being lifted on top of that is paid for.
     out.landed = true;
     out.hit = Math.max(0, Math.max(0, u) - vFall);
-    out.v = 0;
+    out.v = out.rate = 0;
     out.cost = Math.max(0, G * (ground - y0));
     return;
   }
   // Rolling. The wheel takes on the ground's upward speed over `popTime`, so a curb gives a small pop, not a launch.
-  const v1 = u > v0 ? v0 + (u - v0) * (1 - Math.exp(-dt / RIDE.popTime)) : u;
+  // Where the ground drops away faster than things fall, arms and legs let the wheel down: that takes no speed from the
+  // bike, so stairs and curbs push it on, as they do.
+  const v1 = u > v0 ? v0 + (u - v0) * (1 - Math.exp(-dt / RIDE.popTime)) : Math.max(u, vFall);
   const push = Math.max(0, u - v0);
   let gain = 0.5 * (v1 * v1 - v0 * v0);
   if (gain < 0) gain *= clamp(1 - (push - 0.3) / 0.6, 0, 1); // a smooth curve gives the energy back, a hard kink does not
   out.v = v1;
-  out.hit = push;
+  out.hit = Math.max(push, u - rate0);
   out.cost = gain + G * (ground - y0) + RIDE.hitLoss * (u > v1 ? (u - v1) * (u - v1) : 0);
 }
 
@@ -294,6 +299,9 @@ const rear = newWheel();
 const front = newWheel();
 /** What `advance` found out besides the pose in `to` and the wheels. */
 const result = { heading: 0, speed: 0, cost: 0, hit: false, nx: 0, nz: 0 };
+
+/** Loudest knock of a wheel that is walked over an edge, m/s. */
+const FEET_HIT = 1.2;
 
 type Outcome = 'moved' | 'wedged' | 'ledge' | 'climb';
 
@@ -333,9 +341,17 @@ function advance(r: RideState, world: PlayerWorld, speed: number, turn: number, 
   if (speed > 0 && (restF.ahead - r.frontY > top || restR.ahead - r.rearY > top)) return 'ledge';
   if (speed < 0 && (restF.behind - r.frontY > top || restR.behind - r.rearY > top)) return 'ledge';
 
-  stepWheel(r.rearY, r.rearV, r.rearAir, restR.y, dt, rear);
-  stepWheel(r.frontY, r.frontV, r.frontAir, restF.y, dt, front);
-  // Turning on the spot is the rider's feet at work: it costs no speed on a slope, and gives none.
+  stepWheel(r.rearY, r.rearV, r.rearRate, r.rearAir, restR.y, dt, rear);
+  stepWheel(r.frontY, r.frontV, r.frontRate, r.frontAir, restF.y, dt, front);
+  // Turning on the spot is the rider's feet at work: it costs no speed on a slope and gives none, and a wheel that has
+  // to go over an edge is put there, not thrown.
+  if (speed === 0 && feet) {
+    for (const w of [rear, front]) {
+      if (w.air > 0) continue;
+      w.v = w.rate = 0;
+      w.hit = Math.min(w.hit, FEET_HIT);
+    }
+  }
   result.cost = speed === 0 ? (feet ? 0 : Math.max(0, rear.cost + front.cost)) : rear.cost + front.cost;
   return result.speed * result.speed < result.cost ? 'climb' : 'moved';
 }
@@ -520,8 +536,8 @@ export function stepRide(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld,
       result.hit = false;
       restWheel(world, to.x, to.z, sinH, cosH, restR);
       restWheel(world, to.fx, to.fz, sinH, cosH, restF);
-      stepWheel(r.rearY, r.rearV, r.rearAir, restR.y, dt, rear);
-      stepWheel(r.frontY, r.frontV, r.frontAir, restF.y, dt, front);
+      stepWheel(r.rearY, r.rearV, r.rearRate, r.rearAir, restR.y, dt, rear);
+      stepWheel(r.frontY, r.frontV, r.frontRate, r.frontAir, restF.y, dt, front);
       r.keyTurn = r.keyTurnRate = r.viewTurn = r.viewTurnRate = r.knockTurn = 0;
     }
     v = 0;
@@ -574,9 +590,11 @@ export function stepRide(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld,
   wheelEvents(r, 'rear', rear, old.rearAir, Math.abs(before));
   r.rearY = rear.y;
   r.rearV = rear.v;
+  r.rearRate = rear.rate;
   r.rearAir = rear.air;
   r.frontY = front.y;
   r.frontV = front.v;
+  r.frontRate = front.rate;
   r.frontAir = front.air;
   r.rolled += v * dt;
   if (r.pedalling > 0) r.crank = (r.crank + (Math.max(v, 0.6) / (cmd.run ? RIDE.sprintDevelopment : RIDE.development)) * 2 * Math.PI * dt) % (2 * Math.PI);
@@ -679,9 +697,11 @@ export function getOn(s: PlayerState, world: PlayerWorld): boolean {
     lean: 0,
     rearY: Math.max(s.y, restWheel(world, s.x, s.z, dx, dz, probe).y),
     rearV: s.grounded ? 0 : s.vy,
+    rearRate: 0,
     rearAir: air,
     frontY: 0,
     frontV: s.grounded ? 0 : s.vy,
+    frontRate: 0,
     frontAir: air,
     rolled: s.ride?.rolled ?? 0,
     crank: s.ride?.crank ?? 0,

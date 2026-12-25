@@ -5,15 +5,11 @@
  * https://www.sjsu.edu/enrollmentmanagement/docs/fall2025/Campus-Map-2025.pdf. Where the two differ (the map prints FOB and
  * SPX) this uses the codes the class schedule prints (FO, SPXC), because that is what a student holds in their hand.
  *
- * DOORS: "osm" = a mapped footpath ends at this wall. "note" = from docs/modeling. "est" = my guess from the plan and
- * photos; the facade track's real entrances should replace these. Points are approximate on purpose: they are snapped to
- * the nearest outer wall of the footprint when the game starts, so a small change in the footprint doesn't break them.
+ * DOORS come from the Nav track: public/data/nav/doors.json, most of them read from maps and photos. Each is snapped to the
+ * nearest outer wall, because some real doors stand back in a porch that the gray boxes don't have.
  */
-import type { Manifest, XZ } from '../../shared/types';
+import type { DoorLink, Manifest, XZ } from '../../shared/types';
 import type { CollisionWorld } from '../../src/player/collision';
-
-type DoorSource = 'osm' | 'note' | 'est';
-type DoorSpec = [x: number, z: number, from: DoorSource];
 
 export interface CodeSpec {
   code: string;
@@ -21,52 +17,52 @@ export interface CodeSpec {
   name: string;
   /** Manifest id. */
   id: string;
-  /** Empty for buildings that are only landmarks: they have a sign and a place on the map, but no classes. */
-  doors: DoorSpec[];
+  /** False for buildings that are only landmarks: a sign and a place on the map, but no doors to go in by. */
+  classes: boolean;
 }
 
 export const BUILDINGS: CodeSpec[] = [
   // ---------- buildings with classes in the public Fall 2026 schedule ----------
-  { code: 'ART', name: 'Art Building', id: 'w25774609', doors: [[341.4, -110, 'osm'], [300, -84, 'est']] },
-  { code: 'BBC', name: 'Boccardo Business Complex', id: 'w25774691', doors: [[378.5, -132.5, 'osm'], [396, -177.2, 'osm']] },
-  { code: 'CCB', name: 'Central Classroom Building', id: 'w25774674', doors: [[109.5, -16.2, 'osm'], [96.1, -57.2, 'osm'], [115, -69, 'osm'], [135.4, -34.7, 'osm'], [146.7, 3.1, 'osm']] },
-  { code: 'CL', name: 'Clark Hall', id: 'w411542659', doors: [[61.4, -74.3, 'osm'], [62, -126, 'est']] },
-  { code: 'DBH', name: 'Dwight Bentel Hall', id: 'w25774647', doors: [[50, 16, 'est'], [49, 44, 'est']] },
-  { code: 'DH', name: 'Duncan Hall', id: 'w25774763', doors: [[76, 269, 'est'], [131, 292, 'est'], [114, 333, 'est']] },
-  { code: 'DMH', name: 'Dudley Moorhead Hall', id: 'w25774770', doors: [[-82.3, -126, 'osm'], [-36.7, -91.5, 'osm']] },
-  { code: 'ENG', name: 'Engineering Building', id: 'r22601', doors: [[124.2, -134.2, 'osm'], [149.8, -149.3, 'osm'], [190.3, -164.3, 'osm'], [103, -151, 'osm']] },
-  { code: 'FO', name: 'Faculty Office Building', id: 'w25774806', doors: [[52, 66, 'est'], [63, 77, 'osm']] },
-  { code: 'HB', name: 'Health Building', id: 'w25774724', doors: [[372, -58, 'est'], [353, -52, 'est']] },
-  { code: 'HGH', name: 'Hugh Gillis Hall', id: 'w25774784', doors: [[-143.7, -70.4, 'osm'], [-96, -124, 'osm'], [-121, -47, 'est']] },
-  { code: 'IS', name: 'Industrial Studies', id: 'w25774737', doors: [[263.8, -219.4, 'osm'], [216.1, -198.6, 'osm']] },
-  { code: 'ISB', name: 'Interdisciplinary Science Building', id: 'w1078071070', doors: [[31, 214, 'est'], [66, 263, 'osm'], [47, 231, 'est']] },
-  { code: 'MD', name: 'Morris Dailey Auditorium', id: 'w25774628', doors: [[-17, 9.5, 'note'], [20.7, -18.2, 'osm']] },
-  { code: 'MH', name: 'MacQuarrie Hall', id: 'w25774678', doors: [[115, 199, 'est'], [141, 185, 'est']] },
-  { code: 'MUS', name: 'Music Building', id: 'w25774728', doors: [[186.7, -25.1, 'osm'], [206.5, -73.6, 'osm']] },
-  { code: 'SCI', name: 'Science Building', id: 'w467837309', doors: [[-74, 60, 'osm'], [-120.4, 93.9, 'osm']] },
-  { code: 'SH', name: 'Sweeney Hall', id: 'r22496', doors: [[232, 137, 'est'], [177, 167, 'est'], [190, 122, 'est']] },
-  { code: 'SPXC', name: 'Spartan Complex', id: 'r7974256', doors: [[70.2, 91.9, 'osm'], [99, 131, 'est']] },
-  { code: 'WSQ', name: 'Washington Square Hall', id: 'w25774768', doors: [[-57.8, 90.7, 'osm'], [-100.8, 129, 'osm']] },
-  { code: 'YUH', name: 'Yoshihiro Uchida Hall', id: 'w649334874', doors: [[-26.1, 146.5, 'osm'], [-23.4, 188.9, 'osm'], [-48.6, 144.3, 'osm']] },
+  { code: 'ART', name: 'Art Building', id: 'w25774609', classes: true },
+  { code: 'BBC', name: 'Boccardo Business Complex', id: 'w25774691', classes: true },
+  { code: 'CCB', name: 'Central Classroom Building', id: 'w25774674', classes: true },
+  { code: 'CL', name: 'Clark Hall', id: 'w411542659', classes: true },
+  { code: 'DBH', name: 'Dwight Bentel Hall', id: 'w25774647', classes: true },
+  { code: 'DH', name: 'Duncan Hall', id: 'w25774763', classes: true },
+  { code: 'DMH', name: 'Dudley Moorhead Hall', id: 'w25774770', classes: true },
+  { code: 'ENG', name: 'Engineering Building', id: 'r22601', classes: true },
+  { code: 'FO', name: 'Faculty Office Building', id: 'w25774806', classes: true },
+  { code: 'HB', name: 'Health Building', id: 'w25774724', classes: true },
+  { code: 'HGH', name: 'Hugh Gillis Hall', id: 'w25774784', classes: true },
+  { code: 'IS', name: 'Industrial Studies', id: 'w25774737', classes: true },
+  { code: 'ISB', name: 'Interdisciplinary Science Building', id: 'w1078071070', classes: true },
+  { code: 'MD', name: 'Morris Dailey Auditorium', id: 'w25774628', classes: true },
+  { code: 'MH', name: 'MacQuarrie Hall', id: 'w25774678', classes: true },
+  { code: 'MUS', name: 'Music Building', id: 'w25774728', classes: true },
+  { code: 'SCI', name: 'Science Building', id: 'w467837309', classes: true },
+  { code: 'SH', name: 'Sweeney Hall', id: 'r22496', classes: true },
+  { code: 'SPXC', name: 'Spartan Complex', id: 'r7974256', classes: true },
+  { code: 'WSQ', name: 'Washington Square Hall', id: 'w25774768', classes: true },
+  { code: 'YUH', name: 'Yoshihiro Uchida Hall', id: 'w649334874', classes: true },
 
   // ---------- landmarks: a name on the wall, a code on the map, no classes ----------
-  { code: 'ADM', name: 'Administration', id: 'w25774774', doors: [] },
-  { code: 'ASH', name: 'Associated Students House', id: 'w372288906', doors: [] },
-  { code: 'BT', name: 'Business Tower', id: 'w25774833', doors: [] },
-  { code: 'CC', name: 'Computer Center', id: 'w25775903', doors: [] },
-  { code: 'CV2', name: 'Campus Village 2', id: 'w594034896', doors: [] },
-  { code: 'CVA', name: 'Campus Village A', id: 'w25774741', doors: [] },
-  { code: 'CVB', name: 'Campus Village B', id: 'w25774742', doors: [] },
-  { code: 'CVC', name: 'Campus Village C', id: 'w25774740', doors: [] },
-  { code: 'DC', name: 'Dining Commons', id: 'w25774754', doors: [] },
-  { code: 'EC', name: 'Event Center', id: 'w25774723', doors: [] },
-  { code: 'JWH', name: 'Joe West Hall', id: 'w25774755', doors: [] },
-  { code: 'KING', name: 'Dr. Martin Luther King, Jr. Library', id: 'w25774796', doors: [] },
-  { code: 'SM', name: 'Spartan Memorial', id: 'w25780815', doors: [] },
-  { code: 'SRAC', name: 'Spartan Recreation & Aquatic Center', id: 'w1078136775', doors: [] },
-  { code: 'SU', name: 'Diaz Compean Student Union', id: 'w25774831', doors: [] },
-  { code: 'SWC', name: 'Student Wellness Center', id: 'w411545037', doors: [] },
-  { code: 'WH', name: 'Washburn Hall', id: 'r10631685', doors: [] },
+  { code: 'ADM', name: 'Administration', id: 'w25774774', classes: false },
+  { code: 'ASH', name: 'Associated Students House', id: 'w372288906', classes: false },
+  { code: 'BT', name: 'Business Tower', id: 'w25774833', classes: false },
+  { code: 'CC', name: 'Computer Center', id: 'w25775903', classes: false },
+  { code: 'CV2', name: 'Campus Village 2', id: 'w594034896', classes: false },
+  { code: 'CVA', name: 'Campus Village A', id: 'w25774741', classes: false },
+  { code: 'CVB', name: 'Campus Village B', id: 'w25774742', classes: false },
+  { code: 'CVC', name: 'Campus Village C', id: 'w25774740', classes: false },
+  { code: 'DC', name: 'Dining Commons', id: 'w25774754', classes: false },
+  { code: 'EC', name: 'Event Center', id: 'w25774723', classes: false },
+  { code: 'JWH', name: 'Joe West Hall', id: 'w25774755', classes: false },
+  { code: 'KING', name: 'Dr. Martin Luther King, Jr. Library', id: 'w25774796', classes: false },
+  { code: 'SM', name: 'Spartan Memorial', id: 'w25780815', classes: false },
+  { code: 'SRAC', name: 'Spartan Recreation & Aquatic Center', id: 'w1078136775', classes: false },
+  { code: 'SU', name: 'Diaz Compean Student Union', id: 'w25774831', classes: false },
+  { code: 'SWC', name: 'Student Wellness Center', id: 'w411545037', classes: false },
+  { code: 'WH', name: 'Washburn Hall', id: 'r10631685', classes: false },
 ];
 
 /**
@@ -101,7 +97,7 @@ export const ARRIVALS: { name: string; at: XZ }[] = [
  */
 export const STANDS: { at: XZ; from: 'osm' | 'map' | 'invented' }[] = [
   { at: [124, 158], from: 'osm' }, // MacQuarrie Hall
-  { at: [226, -104], from: 'map' }, // Student Union
+  { at: [212, -107], from: 'map' }, // Student Union
   { at: [-146, 172], from: 'osm' }, // Fourth and San Salvador
   { at: [-86, 8], from: 'invented' }, // between the library and Tower Hall
   { at: [346, 16], from: 'invented' }, // San Carlos paseo behind the Event Center
@@ -110,6 +106,8 @@ export const STANDS: { at: XZ; from: 'osm' | 'map' | 'invented' }[] = [
 export interface Door {
   /** Index into Campus.doors. */
   index: number;
+  /** The Nav track's id, the same one an interior uses on its side. */
+  id: string;
   code: string;
   /** The threshold: on the wall. */
   x: number;
@@ -156,7 +154,7 @@ function signedArea(ring: XZ[]): number {
 }
 
 /** Snap every door to its wall on the current manifest. Doors that end up inside something are dropped and reported. */
-export function resolveCampus(manifest: Manifest, collision: CollisionWorld): Campus {
+export function resolveCampus(manifest: Manifest, collision: CollisionWorld, links: DoorLink[]): Campus {
   const out: Campus = { buildings: [], byCode: new Map(), doors: [], problems: [] };
   const entries = new Map(manifest.buildings.map((b) => [b.id, b]));
   for (const spec of BUILDINGS) {
@@ -166,8 +164,9 @@ export function resolveCampus(manifest: Manifest, collision: CollisionWorld): Ca
       continue;
     }
     const walls: Building['walls'] = [];
-    for (const poly of e.footprint) {
-      const ring = poly.outer;
+    // The walls people bump into: a modeled building brings its own outline, the others stand on their footprint.
+    const rings = e.collision.type === 'polygons' ? e.collision.polygons : e.footprint.map((poly) => poly.outer);
+    for (const ring of rings) {
       const s = Math.sign(signedArea(ring)) || 1;
       for (let i = 0; i < ring.length; i++) {
         const [ax, az] = ring[i]!;
@@ -179,20 +178,22 @@ export function resolveCampus(manifest: Manifest, collision: CollisionWorld): Ca
       }
     }
     const b: Building = { code: spec.code, name: spec.name, id: spec.id, doors: [], x: e.anchor[0], z: e.anchor[2], baseY: e.baseY, height: e.height, walls: [...walls].sort((p, q) => q.length - p.length) };
-    for (const [px, pz] of spec.doors) {
-      const spot = snap(walls, px, pz);
-      if (!spot) continue;
+    const mine = spec.classes ? links.filter((l) => l.building === spec.id).sort((p, q) => p.id.localeCompare(q.id, 'en', { numeric: true })) : [];
+    for (const link of mine) {
+      const spot = snap(walls, link.x, link.z);
+      // Doors side by side are one door here: every door is drawn as a double one.
+      if (!spot || b.doors.some((d) => Math.hypot(d.x - spot.x, d.z - spot.z) < 3)) continue;
       const outX = spot.x + spot.nx * 0.9;
       const outZ = spot.z + spot.nz * 0.9;
       if (!collision.isFree(outX, outZ, 0.4)) {
-        out.problems.push(`${spec.code}: the door near (${px}, ${pz}) opens into something`);
+        out.problems.push(`${spec.code}: door ${link.id} opens into something`);
         continue;
       }
-      const door: Door = { index: out.doors.length, code: spec.code, ...spot, outX, outZ };
+      const door: Door = { index: out.doors.length, id: link.id, code: spec.code, ...spot, outX, outZ };
       b.doors.push(door);
       out.doors.push(door);
     }
-    if (spec.doors.length && !b.doors.length) out.problems.push(`${spec.code}: no usable door`);
+    if (spec.classes && !b.doors.length) out.problems.push(`${spec.code}: no usable door`);
     out.buildings.push(b);
     out.byCode.set(b.code, b);
   }

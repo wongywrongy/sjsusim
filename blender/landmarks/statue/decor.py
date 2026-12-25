@@ -10,16 +10,17 @@ import numpy as np
 import glyphs as gl
 import mosaic as mo
 import paint
+import sdf as S
 from bake import hexlin
 from mosaic import F32, wave
 from paint import BIG, S_unit, tilt
 
 CREAM = hexlin("e9e3d2")
 INK = hexlin("191a1f")
-NAVY = hexlin("202e66")
+NAVY = hexlin("262f60")
 
 
-def smooth(d, w=0.0012):
+def smooth(d, w=0.0017):
     """1 inside (d < 0), 0 outside, about w meters wide."""
     return np.clip(0.5 - d / F32(2 * w), 0, 1)
 
@@ -366,7 +367,7 @@ class Rows(paint.Area):
             j = ident * 13 + k
             if kind == "stripe":
                 t = np.abs(w - F32((a + b) / 2)) / F32(b - a)
-                c = mix(np.repeat(hexlin("b01c1a")[None], len(P), 0), CREAM[None], np.clip((t - F32(0.20)) / F32(0.05) + 0.5, 0, 1))
+                c = mix(np.repeat(hexlin("b01c1a")[None], len(P), 0), CREAM[None], np.clip((t - F32(0.20)) / F32(0.10) + 0.5, 0, 1))
                 if self.plain is not None:
                     off = (th > self.plain[0]) & (th < self.plain[1])
                     c = np.where(off[:, None], NAVY[None], c)
@@ -491,7 +492,7 @@ def smith_jacket():
         Letter(f, lo, hi, "U", p(765, 580), d(112, 12), d(2, -76), seed=1),
         Letter(f, lo, hi, "S", p(765, 690), d(104, 40), d(28, -100), seed=2),
         Letter(f, lo, hi, "A", p(768, 800), d(104, 88), d(48, -122), seed=3),
-        Strip(f, lo, hi, [(0.047, 4.020), (0.036, 3.850), (0.022, 3.690), (0.004, 3.560)], 0.040, ["131a3a", "1a2350", "10152e"], cuts=0.085, seed=3),
+        Strip(f, lo, hi, [(0.047, 4.020), (0.036, 3.850), (0.022, 3.690), (0.020, 3.672)], 0.040, ["1e2650", "2a3468", "1a2146"], cuts=0.085, seed=3),
         Bib(f, lo, hi, [(0.365, 4.095), (-0.200, 4.062), (-0.167, 3.700), (0.347, 3.722)], [("3", 0.05, 0.257, 0.06, 0.755), ("0", 0.299, 0.533, 0.06, 0.755), ("7", 0.651, 0.929, 0.06, 0.765)], (LINE, 0.07, 0.885, 0.862, 0.955), seed=1),
         Bib(b, (-0.42, 0.0, 3.80), (0.42, 0.50, 4.50), [(-0.195, 4.364), (0.290, 4.355), (0.247, 4.003), (-0.254, 3.992)], [("3", 0.080, 0.385, 0.06, 0.80), ("0", 0.420, 0.720, 0.06, 0.80), ("7", 0.730, 0.970, 0.06, 0.80)], (LINE, 0.05, 0.95, 0.865, 0.965), seed=2),
     ]
@@ -511,13 +512,15 @@ def carlos_front(which):
     beads = ["d9a441", "7a1a22", "3f7d4c", "e0b050", "9c1f38", "4a8a55", "e2b24d", "b3262f", "57a99a", "dca640", "9b1a33", "4d8a4a",
              "d9a441", "b3262f", "5aa997", "d39a2f", "7f1420", "4a8a55", "e0b050", "c04a74", "8fc3a4"]
     line = [p(x, y) for x, y in ((1390, 340), (1375, 470), (1352, 570), (1350, 700), (1345, 800), (1355, 960), (1380, 1100), (1395, 1200), (1470, 1320), (1560, 1365), (1625, 1350), (1632, 1250), (1640, 1100), (1650, 950), (1655, 800), (1660, 680), (1665, 570), (1655, 450))]
+    line = [tuple(r) for r in S.spline(line, 60)]
     waist = [
         Strip(f, lo, hi, [p(*q) for q in ((1240, 1320), (1310, 1318), (1480, 1315), (1660, 1305), (1995, 1280), (2060, 1274))], 0.016, ["d9a441", "cf9a38"], cuts=0.09, slant=0.5, seed=7),
         Strip(f, lo, hi, [p(1240, 1430), p(1310, 1425), p(2032, 1380), p(2100, 1375)], 0.039, ["ece6d6", "e2dbc8"], cuts=0.090, slant=0.9, seed=8),
     ]
     if which == "shirt":
-        neck = [Strip(f, lo, hi, [p(*q) for q in ((1440, 170), (1505, 205), (1580, 225), (1650, 210), (1715, 180), (1760, 150))], 0.012, ["ece6d6"], cuts=0.09, seed=9),
-                Strip(f, lo, hi, [p(*q) for q in ((1440, 225), (1505, 255), (1580, 262), (1640, 245), (1690, 222), (1750, 185))], 0.012, ["ece6d6"], cuts=0.09, seed=10)]
+        curve = lambda q: [tuple(r) for r in S.spline([p(*k) for k in q], 30)]
+        neck = [Strip(f, lo, hi, curve(((1440, 170), (1505, 205), (1580, 225), (1650, 210), (1715, 180), (1760, 150))), 0.012, ["ece6d6"], cuts=0.09, seed=9),
+                Strip(f, lo, hi, curve(((1440, 225), (1505, 255), (1580, 262), (1640, 245), (1690, 222), (1750, 185))), 0.012, ["ece6d6"], cuts=0.09, seed=10)]
         return ribbon + neck + [Strip(f, lo, hi, line, 0.032, beads, cuts=0.085, seed=6, gloss=0.12)] + waist
     if which == "trousers":
         return waist

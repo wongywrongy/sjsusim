@@ -296,7 +296,8 @@ if ( vIs1.y < 0.0 ) totalEmissiveRadiance = diffuseColor.rgb * iDayC * ( - vIs1.
 `;
 
 const GLASS_OUT = /* glsl */ `
-float iEdge = pow5( 1.0 - saturate( abs( dot( geometryNormal, geometryViewDir ) ) ) );
+float iFacing = 1.0 - saturate( abs( dot( geometryNormal, geometryViewDir ) ) );
+float iEdge = iFacing * iFacing * iFacing * iFacing * iFacing;
 float iA = mix( vIs1.z, 1.0, 0.55 * iEdge );
 gl_FragColor = vec4( ( totalDiffuse + totalEmissiveRadiance ) * iA + totalSpecular * ( 1.0 + 6.0 * iEdge ), iA );
 `;

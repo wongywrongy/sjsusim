@@ -13,13 +13,13 @@ Two views. **Roofs drawn**: a part with a pitched `roof` rises to the building's
 
 | group | buildings | within, roofs drawn | error (m) | within, flat boxes | error (m) |
 |---|---|---|---|---|---|
-| campus and landmark buildings | 55 | 96% | 0.35 | 94% | 0.42 |
-| all buildings with a lidar height | 836 | 94% | 0.47 | 94% | 0.49 |
-| buildings whose parts replace the footprint | 62 | 92% | 0.70 | 91% | 0.75 |
+| campus and landmark buildings | 49 | 96% | 0.33 | 96% | 0.34 |
+| all buildings with a lidar height | 829 | 94% | 0.44 | 94% | 0.44 |
+| buildings whose parts replace the footprint | 55 | 92% | 0.68 | 92% | 0.70 |
 
 Shares and errors are weighted by footprint area.
 
-## Campus and landmark buildings (55), worst first
+## Campus and landmark buildings (49), worst first
 
 | id | name | roof | stored as | area (m2) | parts | `height` | within | too low | too high | error (m) | within, flat boxes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -28,7 +28,6 @@ Shares and errors are weighted by footprint area.
 | w25774833 | Business Tower | flat | parts | 772 | 18 | 38.6 | 83% | 13% | 4% | 1.85 | 83% |
 | w25774755 | Joe West Hall | flat | parts | 1191 | 9 | 35.3 | 90% | 9% | 1% | 0.50 | 90% |
 | w25774765 | SJSU West Garage | flat | one box | 5935 | 6 | 12.6 | 91% | 0% | 9% | 0.41 | 91% |
-| w25774742 | Campus Village B | complex | parts | 4174 | 34 | 48.5 | 91% | 8% | 1% | 1.00 | 75% |
 | r22601 | Charles W. Davidson College of Engineering | flat | parts | 9867 | 27 | 12.9 | 92% | 7% | 1% | 0.48 | 92% |
 | w25774674 | Central Classroom Building | hipped | one pitched roof | 2036 | 0 | 6.0 | 92% | 2% | 6% | 0.26 | 92% |
 | w649334874 | Yoshihiro Uchida Hall | gabled | one pitched roof | 4100 | 0 | 6.0 | 92% | 0% | 8% | 0.21 | 92% |
@@ -37,23 +36,19 @@ Shares and errors are weighted by footprint area.
 | w372288906 | Associated Students House | complex | one pitched roof | 360 | 0 | 8.1 | 93% | 0% | 7% | 0.25 | 93% |
 | w25774697 | Central Plant | flat | parts | 2581 | 10 | 9.9 | 93% | 2% | 5% | 0.46 | 93% |
 | w594034896 | Campus Village 2 | flat | parts | 1817 | 26 | 32.3 | 93% | 3% | 4% | 0.42 | 93% |
-| w411542659 | Robert D. Clark Hall | flat | parts | 3543 | 15 | 20.8 | 94% | 3% | 3% | 0.30 | 94% |
-| w25774796 | Doctor Martin Luther King Junior Library | flat | parts | 5304 | 34 | 37.9 | 94% | 5% | 1% | 0.56 | 90% |
+| w411542659 | Robert D. Clark Hall | flat | parts | 3543 | 15 | 20.7 | 94% | 3% | 3% | 0.30 | 94% |
 | w25790942 | Corporation Yard B | flat | one box | 1711 | 2 | 7.0 | 95% | 0% | 5% | 0.31 | 95% |
 | w25774784 | Hugh Gillis Hall | flat | parts | 3782 | 5 | 10.1 | 95% | 0% | 5% | 0.43 | 95% |
 | w411545037 | Student Wellness Center | flat | parts | 1733 | 11 | 13.8 | 95% | 1% | 3% | 0.35 | 95% |
-| w25774831 | Diaz Compean Student Union | flat | parts | 9629 | 21 | 9.5 | 96% | 2% | 2% | 0.38 | 96% |
+| w25774831 | Diaz Compean Student Union | flat | parts | 9629 | 21 | 9.2 | 96% | 2% | 2% | 0.38 | 96% |
 | w25775903 | University Technology Services | flat | one box | 622 | 0 | 8.4 | 96% | 0% | 4% | 0.30 | 96% |
-| w25774723 | Event Center | flat | parts | 8890 | 36 | 18.5 | 96% | 3% | 1% | 0.38 | 96% |
 | w1078136775 | Spartan Recreation and Aquatic Center | flat | parts | 7119 | 7 | 12.8 | 97% | 1% | 3% | 0.31 | 97% |
 | w25774628 | Tower Hall | complex | parts | 1472 | 5 | 9.7 | 97% | 2% | 2% | 0.23 | 80% |
-| w973338163 | (college) | complex | parts | 6480 | 27 | 18.5 | 97% | 2% | 1% | 0.35 | 97% |
 | w25774724 | Student Health Center | flat | parts | 917 | 3 | 15.0 | 97% | 2% | 1% | 0.27 | 97% |
 | w25774678 | MacQuarrie Hall | flat | parts | 1670 | 3 | 20.2 | 97% | 3% | 0% | 0.19 | 97% |
 | r7974256 | Spartan Complex | flat | parts | 7538 | 25 | 9.7 | 97% | 1% | 2% | 0.39 | 97% |
 | w359599136 | University Police Department | complex | parts | 962 | 5 | 12.3 | 97% | 2% | 0% | 0.43 | 97% |
 | r13509190 | North Parking Garage | flat | parts | 10854 | 7 | 16.4 | 98% | 0% | 2% | 0.18 | 98% |
-| w25774741 | Campus Village A | hipped | parts | 1504 | 8 | 26.2 | 98% | 1% | 1% | 0.33 | 55% |
 | w467837309 | Science Building | flat | parts | 2464 | 9 | 13.9 | 98% | 1% | 1% | 0.20 | 98% |
 | r22496 | Sweeney Hall | flat | one box | 2738 | 2 | 15.8 | 98% | 0% | 2% | 0.36 | 98% |
 | w25774754 | Dining Commons | flat | one box | 2392 | 5 | 8.9 | 98% | 1% | 1% | 0.08 | 98% |
@@ -68,7 +63,6 @@ Shares and errors are weighted by footprint area.
 | w25774609 | Art Building | flat | parts | 2785 | 6 | 12.0 | 99% | 0% | 0% | 0.27 | 99% |
 | r10631685 | Washburn Hall | flat | parts | 1572 | 3 | 8.9 | 99% | 0% | 0% | 0.05 | 99% |
 | w25774691 | Boccardo Business Center | flat | parts | 1932 | 3 | 17.2 | 100% | 0% | 0% | 0.12 | 100% |
-| w25774740 | Campus Village C | hipped | parts | 2037 | 3 | 23.5 | 100% | 0% | 0% | 0.06 | 48% |
 | w1078136777 | (university) | flat | one box | 314 | 0 | 4.2 | 100% | 0% | 0% | 0.15 | 100% |
 | w25774770 | Dudley Moorhead Hall | flat | parts | 2695 | 3 | 10.7 | 100% | 0% | 0% | 0.04 | 100% |
 | w25774768 | Washington Square Hall | hipped | one pitched roof | 2277 | 0 | 9.9 | 100% | 0% | 0% | 0.01 | 100% |
@@ -97,7 +91,6 @@ Shares and errors are weighted by footprint area.
 | w353773298 | Vintage Tower | flat | parts | 420 | 4 | 36.3 | 81% | 19% | 0% | 0.94 | 81% |
 | r9308286 | (school) | gabled | one pitched roof | 3641 | 0 | 9.1 | 82% | 0% | 18% | 0.94 | 82% |
 | w26174501 | Susan and Phil Hammer Theatre Center | flat | parts | 2626 | 9 | 4.8 | 82% | 17% | 1% | 1.43 | 82% |
-| r5325236 | San José City Hall | flat | parts | 7935 | 10 | 14.3 | 83% | 12% | 5% | 1.95 | 83% |
 | w363686855 | (yes) | flat | one box | 390 | 0 | 9.9 | 83% | 17% | 0% | 0.49 | 83% |
 | w776799505 | (roof) | complex | one box | 480 | 0 | 9.1 | 83% | 9% | 9% | 0.77 | 83% |
 | w44317053 | The 88 | flat | parts | 4490 | 14 | 12.2 | 83% | 11% | 5% | 2.30 | 83% |
@@ -108,7 +101,20 @@ Shares and errors are weighted by footprint area.
 | w39020131 | Golden Plaza | hipped | one pitched roof | 617 | 0 | 8.1 | 86% | 0% | 14% | 0.57 | 86% |
 | w39020116 | 4th Street Garage | flat | parts | 4703 | 14 | 20.0 | 87% | 4% | 9% | 0.80 | 87% |
 | w372243575 | (yes) | gabled | one pitched roof | 323 | 0 | 5.9 | 87% | 0% | 13% | 0.32 | 87% |
+| w363686815 | (apartments) | flat | one box | 427 | 0 | 5.7 | 88% | 0% | 12% | 0.37 | 88% |
 
 ## Buildings that look worse as flat boxes
 
-Their parts carry a pitched `roof` and stand at the eave. A reader that ignores `parts[].roof` sees them too low: w25774628 Tower Hall (80% against 97%), w25774740 Campus Village C (48% against 100%), w25774741 Campus Village A (55% against 98%), w25774742 Campus Village B (75% against 91%), w39020128 John XXIII Center (80% against 98%).
+Their parts carry a pitched `roof` and stand at the eave. A reader that ignores `parts[].roof` sees them too low: w25774628 Tower Hall (80% against 97%), w39020128 John XXIII Center (80% against 98%).
+
+## Heights set by an override (5), not in the totals above
+
+`data/overrides/buildings.json` gives these a `height`. An override that sets `height` without `parts` drops the lidar roof levels (see pipeline/README.md), so such a building is one box here.
+
+| id | name | roof | stored as | area (m2) | parts | `height` | within | too low | too high | error (m) | within, flat boxes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| w25774742 | Campus Village B | complex | parts | 4174 | 34 | 48.8 | 93% | 6% | 1% | 1.06 | 77% |
+| w25774796 | Doctor Martin Luther King Junior Library | flat | parts | 5304 | 34 | 39.1 | 94% | 4% | 2% | 1.03 | 89% |
+| w25774723 | Provident Credit Union Event Center | complex | parts | 8890 | 36 | 19.4 | 95% | 3% | 3% | 0.70 | 95% |
+| w25774741 | Campus Village A | hipped | parts | 1504 | 8 | 25.6 | 98% | 1% | 1% | 0.33 | 48% |
+| w25774740 | Campus Village C | hipped | parts | 2037 | 3 | 22.8 | 100% | 0% | 0% | 0.06 | 42% |

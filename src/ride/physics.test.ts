@@ -600,10 +600,12 @@ describe('energy never appears from nowhere', () => {
         const brake = rnd() < 0.1 ? -0.5 : 0;
         // Steering at a standstill is the rider walking the bike round, which may lift it: that is work, not a leak.
         const rolling = rideSpeed(s) > 1;
-        stepPlayer(s, { ...emptyCommand(s.yaw), moveX: rolling ? steer : 0, moveZ: rolling ? brake : 0 }, w);
+        const cmd = { ...emptyCommand(s.yaw), moveX: rolling ? steer : 0, moveZ: rolling ? brake : 0 };
+        stepPlayer(s, cmd, w);
         if (s.mode !== 'ride') break;
         const now = energy(s);
-        if (now > e + 1e-9) throw new Error(`run ${k}, step ${i}: ${e.toFixed(6)} -> ${now.toFixed(6)} J/kg at ${rideSpeed(s).toFixed(2)} m/s, wheels ${JSON.stringify([s.ride!.rearY, s.ride!.rearV, s.ride!.frontY, s.ride!.frontV])}`);
+        const feet = rideSpeed(s) === 0 && (cmd.moveX !== 0 || cmd.moveZ !== 0);
+        if (!feet && now > e + 1e-9) throw new Error(`run ${k}, step ${i}: ${e.toFixed(6)} -> ${now.toFixed(6)} J/kg at ${rideSpeed(s).toFixed(2)} m/s, wheels ${JSON.stringify([s.ride!.rearY, s.ride!.rearV, s.ride!.frontY, s.ride!.frontV])}`);
         e = now;
       }
     }

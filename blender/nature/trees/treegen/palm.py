@@ -181,7 +181,7 @@ def build_fan(mesh, spec, r, info, level):
         az = i * GOLDEN + r.normal(0, 0.12)
         foot = top + np.array([np.cos(az), np.sin(az), 0]) * 0.10 - UP * 0.55 * f
         fan_leaf(mesh, r, foot, az, lift, spec["stalk"] * np.interp(f, [0, 0.2, 0.6, 1], [0.62, 0.92, 1.06, 0.92]) * r.uniform(0.86, 1.12), spec["fan"] * np.interp(f, [0, 0.1, 1], [0.62, 0.9, 1.0]) * r.uniform(0.92, 1.08),
-                 info, level, (i * 0.618) % 1, sprite=0 if f < 0.72 else 1, droop=np.interp(f, [0, 0.5, 1], [0.10, 0.42, 0.95]), fold=np.interp(f, [0, 0.2, 1], [1.0, 0.55, 0.35]), sag=np.interp(f, [0, 0.4, 1], [0.02, 0.15, 0.34]))
+                 info, level, (i * 0.618) % 1, sprite=0 if f < 0.84 else 1, droop=np.interp(f, [0, 0.5, 1], [0.10, 0.42, 0.95]), fold=np.interp(f, [0, 0.2, 1], [1.0, 0.55, 0.35]), sag=np.interp(f, [0, 0.4, 1], [0.02, 0.15, 0.34]))
     # dead leaves: first some that still stick out, then the thatch against the trunk
     girth = spec["girth"][-1][1]
     m = spec.get("dead", 0)

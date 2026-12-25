@@ -8,12 +8,17 @@
  *   - where a bench, a bin or a bike rack stands when it was mapped on the walk's own line: beside it.
  * Lamp posts are never moved and never filtered: the Light track lights every mapped lamp at its mapped
  * place (lamps.ts), and a light without a post is worse than a post in the wrong spot.
+ *
+ * Map points are a meter or so off, which is enough to put a bench in a fountain. When the caller can say
+ * what the drawn ground is made of (`surfaceAt`), nothing is moved onto water, a carriageway, a curb,
+ * steps or into a building, and a bench, bin or rack that was mapped on such ground is taken off it.
  */
 import type { AreaFeature, PathFeature, PointFeature, XZ } from '../../../shared/types';
 import { pathOnGround, streetGridAngle } from '../ground/classify';
 import { SURF, type SurfId } from '../ground/surfaces';
 import { isLamp } from '../lamps';
 import type { FurnitureItem, FurnitureKind } from './items';
+import { FOOTPRINTS } from './layout';
 
 /** A path further away than this (from its edge) turns nothing toward it. */
 export const FACE_RANGE = 25;
@@ -28,6 +33,13 @@ export const BOLLARD_SPACING = 1.5;
 export const MALL_HALF_WIDTH = 2;
 /** Closer to a path's centre line than this, a point has no side of its own. */
 const ON_LINE = 0.05;
+/** Ground no bench, bin or rack is put on: a basin, a building, a carriageway, steps, the top of a curb. */
+const BLOCKED: ReadonlySet<number> = new Set([SURF.water, SURF.slab, SURF.road, SURF.steps, SURF.curb]);
+/** How far from its mapped place a thing mapped on such ground is given a free place, and the step of the search. */
+export const RESCUE_RANGE = 2.5;
+const RESCUE_STEP = 0.5;
+/** How far a row of hoops is slid along its own line to get clear of such ground. Hoops that still are not clear are left out. */
+export const SLIDE_RANGE = 2.7;
 
 /**
  * How far the middle of a thing is kept from the edge of an ordinary walk: half its depth across the walk
@@ -41,7 +53,8 @@ export interface PlaceInput {
   paths: PathFeature[];
   /**
    * Surface id of the drawn ground under a point, or null where that is not known. A point on
-   * SURF.slab stands inside a building footprint and is skipped. Without this nothing is skipped for it.
+   * SURF.slab stands inside a building footprint and is skipped, and nothing is moved onto water, a road,
+   * a curb, steps or a slab. Without this nothing is skipped or kept clear for it.
    */
   surfaceAt?: (x: number, z: number) => SurfId | null;
 }
@@ -51,12 +64,14 @@ export interface PlaceReport {
   skipped: Record<string, number>;
   /** Things drawn with a model that only stands in for the real object, by reason. */
   standIns: Record<string, number>;
-  /** Points moved off the walk they were mapped on, and the furthest one moved, in meters. */
+  /** Things that do not stand where the plain rules would put them, because of what the ground is there, by reason. */
+  adjusted: Record<string, number>;
+  /** Points that do not stand where they were mapped, and the furthest one moved, in meters. */
   moved: number;
   maxMove: number;
 }
 
-export const emptyReport = (): PlaceReport => ({ skipped: {}, standIns: {}, moved: 0, maxMove: 0 });
+export const emptyReport = (): PlaceReport => ({ skipped: {}, standIns: {}, adjusted: {}, moved: 0, maxMove: 0 });
 
 const WALKS = new Set(['footway', 'path', 'pedestrian', 'cycleway', 'bridleway', 'track']);
 const NOT_A_WAY = new Set(['steps', 'elevator', 'corridor', 'platform', 'proposed', 'construction', 'via_ferrata']);
@@ -71,8 +86,10 @@ const round = (v: number, digits: number): number => {
 
 /** Compass bearing in [0, 360) of a direction in (x, z): north is -Z, east is +X. */
 export function bearingOf(dx: number, dz: number): number {
-  const b = round(Math.atan2(dx, -dz) * DEG, 2) % 360;
-  return b < 0 ? b + 360 : b;
+  const raw = Math.atan2(dx, -dz) * DEG;
+  // wrapped first and rounded last, so that the result has two decimals and nothing after them
+  const b = round(raw < 0 ? raw + 360 : raw, 2);
+  return b >= 360 ? 0 : b;
 }
 
 /** Unit vector in (x, z) of a compass bearing in degrees. */
@@ -238,6 +255,29 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
     items.push({ id, kind, x: round(x, 3), z: round(z, 3), y: 0, bearing });
   };
 
+  const surfaceAt = input.surfaceAt;
+  const free = (x: number, z: number): boolean => {
+    if (!surfaceAt) return true;
+    const s = surfaceAt(x, z);
+    return s === null || !BLOCKED.has(s);
+  };
+  /** A box around (x, z) that reaches `along` to either side in the direction (tx, tz) and `across` to either side of that: its middle and its corners stand on free ground. */
+  const fits = (x: number, z: number, tx: number, tz: number, along: number, across: number): boolean =>
+    free(x, z) &&
+    free(x + tx * along - tz * across, z + tz * along + tx * across) &&
+    free(x + tx * along + tz * across, z + tz * along - tx * across) &&
+    free(x - tx * along - tz * across, z - tz * along + tx * across) &&
+    free(x - tx * along + tz * across, z - tz * along - tx * across);
+  /** What a thing turns toward: a walk in range, else a road or lane in range, else the street grid. */
+  const face = (x: number, z: number, across: [number, number] | null): { facing: number; alongLine: number } => {
+    const near = nearest(walks, x, z, FACE_RANGE) ?? nearest(roads, x, z, FACE_RANGE);
+    if (!near) return { facing: gridSouth, alongLine: foldLine(gridSouth) };
+    const alongLine = foldLine(bearingOf(near.tx, near.tz));
+    if (across) return { facing: bearingOf(across[0], across[1]), alongLine };
+    if (near.dist >= ON_LINE) return { facing: bearingOf(near.qx - x, near.qz - z), alongLine };
+    return { facing: bearingOf(...southernNormal(near.tx, near.tz)), alongLine };
+  };
+
   for (const p of input.points.slice().sort(byId)) {
     const kind = kindOf(p);
     if (!kind) continue;
@@ -257,10 +297,15 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
 
     let x = p.x;
     let z = p.z;
+    const box = FOOTPRINTS[kind];
+    const hoops = kind === 'bike_rack' ? hoopsOf(tags) : 1;
     // Step aside from a walk it was mapped on. Twice, for the corner where two walks meet.
     const clearance = WALK_CLEARANCE[kind];
     let across: [number, number] | null = null;
     if (clearance !== undefined) {
+      // what it takes up beside the walk: a bench or a row of hoops lies along it
+      const along = kind === 'bike_rack' ? ((hoops - 1) / 2) * HOOP_SPACING + box.maxZ : box.maxX;
+      const deep = kind === 'bike_rack' ? box.maxX : box.maxZ;
       for (let pass = 0; pass < 2; pass++) {
         const w = nearest(walks, x, z, clearance);
         if (!w || w.half > MALL_HALF_WIDTH || w.pastEnd || w.dist >= w.half + clearance - 1e-6) break;
@@ -275,43 +320,79 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
           nx = -s[0];
           nz = -s[1];
         }
-        x = w.qx + nx * (w.half + clearance);
-        z = w.qz + nz * (w.half + clearance);
-        across = [-nx, -nz];
-      }
-      const moved = Math.hypot(x - p.x, z - p.z);
-      if (moved > 1e-6) {
-        report.moved++;
-        report.maxMove = Math.max(report.maxMove, round(moved, 3));
+        // ... unless a basin, a road or a building is there: then the other side, and if that is no better it stays on the walk.
+        const reach = w.half + clearance;
+        const side = fits(w.qx + nx * reach, w.qz + nz * reach, w.tx, w.tz, along, deep) ? 1 : fits(w.qx - nx * reach, w.qz - nz * reach, w.tx, w.tz, along, deep) ? -1 : 0;
+        if (side === 0) {
+          note(report.adjusted, `${kind}: left on the walk (no free ground on either side)`);
+          break;
+        }
+        if (side < 0) note(report.adjusted, `${kind}: put on the other side of the walk (water, a road, a curb or a building on its own side)`);
+        x = w.qx + side * nx * reach;
+        z = w.qz + side * nz * reach;
+        across = [-side * nx, -side * nz];
       }
     }
 
-    // What it turns toward: a walk in range, else a road or lane in range, else the street grid.
-    const near = nearest(walks, x, z, FACE_RANGE) ?? nearest(roads, x, z, FACE_RANGE);
-    let facing = gridSouth;
-    let alongLine = foldLine(gridSouth);
-    if (near) {
-      alongLine = foldLine(bearingOf(near.tx, near.tz));
-      if (across) facing = bearingOf(across[0], across[1]);
-      else if (near.dist >= ON_LINE) facing = bearingOf(near.qx - x, near.qz - z);
-      else facing = bearingOf(...southernNormal(near.tx, near.tz));
+    let { facing, alongLine } = face(x, z, across);
+    const wide = Math.max(box.maxX, -box.minX, box.maxZ, -box.minZ);
+    const [fx, fz] = directionOf(facing);
+    // A bench, bin or table that would stand in the road, in a basin or on a curb: the nearest free place around it,
+    // nearest ring first and clockwise from north.
+    if (surfaceAt && kind !== 'bike_rack' && kind !== 'bollard' && !lamp && !fits(x, z, -fz, fx, box.maxX, box.maxZ)) {
+      search: for (let r = RESCUE_STEP; r <= RESCUE_RANGE + 1e-9; r += RESCUE_STEP) {
+        for (let k = 0; k < 16; k++) {
+          const [dx, dz] = directionOf(k * 22.5);
+          if (!fits(x + dx * r, z + dz * r, 1, 0, wide, wide)) continue;
+          x += dx * r;
+          z += dz * r;
+          ({ facing, alongLine } = face(x, z, null));
+          note(report.adjusted, `${kind}: moved off water, a road or a curb`);
+          break search;
+        }
+      }
     }
 
     if (kind === 'bike_rack') {
       // One hoop per two bikes, in a row along the walk; the bikes stand across it.
       const type = tags['bicycle_parking'];
       if (type !== undefined && type !== 'stands' && type !== 'bollard') note(report.standIns, `bike_rack: "${type}" drawn as hoops`);
-      const n = hoopsOf(tags);
       const [dx, dz] = directionOf(alongLine);
-      for (let i = 0; i < n; i++) {
-        const s = (i - (n - 1) / 2) * HOOP_SPACING;
-        add(`${p.id}:${i}`, kind, x + dx * s, z + dz * s, alongLine);
+      const at = (i: number, slide: number): number => (i - (hoops - 1) / 2) * HOOP_SPACING + slide;
+      const clear = (i: number, slide: number): boolean => fits(x + dx * at(i, slide), z + dz * at(i, slide), dx, dz, box.maxZ, box.maxX);
+      const allClear = (slide: number): boolean => {
+        for (let i = 0; i < hoops; i++) if (!clear(i, slide)) return false;
+        return true;
+      };
+      // A row that runs into a building or out onto the road is slid along its own line, the shortest way that clears it.
+      let slide = 0;
+      if (surfaceAt && !allClear(0)) {
+        for (let k = 1; k * (HOOP_SPACING / 2) <= SLIDE_RANGE + 1e-9 && slide === 0; k++) {
+          const s = k * (HOOP_SPACING / 2);
+          slide = allClear(s) ? s : allClear(-s) ? -s : 0;
+        }
+        if (slide !== 0) note(report.adjusted, 'bike_rack: row slid along its line (a building, a road or a curb at one end)');
+      }
+      x += dx * slide;
+      z += dz * slide;
+      for (let i = 0; i < hoops; i++) {
+        if (surfaceAt && !clear(i, 0)) {
+          note(report.skipped, 'bike_rack: hoop inside a building footprint, on a road or on a curb');
+          continue;
+        }
+        add(`${p.id}:${i}`, kind, x + dx * at(i, 0), z + dz * at(i, 0), alongLine);
       }
     } else if (kind === 'picnic_table' || kind === 'bollard') {
       add(p.id, kind, x, z, alongLine);
     } else {
       if (kind === 'bench' && (tags['backrest'] === 'no' || tags['material'] === 'stone')) note(report.standIns, 'bench: stone or backless bench drawn as the slatted bench');
       add(p.id, kind, x, z, facing);
+    }
+
+    const moved = Math.hypot(x - p.x, z - p.z);
+    if (moved > 1e-6) {
+      report.moved++;
+      report.maxMove = Math.max(report.maxMove, round(moved, 3));
     }
   }
 

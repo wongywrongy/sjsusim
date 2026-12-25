@@ -3,17 +3,11 @@
  * surface directions, so sunlight falls on it like on a round crown. Seen from the side the card stands upright and
  * shows the trunk; from steep above it lies back and shows the crown from the top.
  */
-import { InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, MeshLambertMaterial, type Texture } from 'three';
-import { awayFrom, sectorOf } from './city';
+import { BufferAttribute, BufferGeometry, MeshLambertMaterial, type Texture } from 'three';
+import { awayFrom } from './city';
 import type { TreeRecords } from './data';
 import { DEPTH_CLAMP, addHaze, hook } from './shader';
 import type { Surface } from './surface';
-
-export interface TreeChunk {
-  mesh: Mesh<InstancedBufferGeometry, MeshLambertMaterial>;
-  count: number;
-  hull: Float32Array;
-}
 
 export function createTreeMaterial(atlas: Texture, smoothEdges: boolean, panorama: boolean): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.45, alphaToCoverage: smoothEdges, fog: !panorama });
@@ -25,8 +19,7 @@ export function createTreeMaterial(atlas: Texture, smoothEdges: boolean, panoram
       shader.vertexShader,
       'common',
       /* glsl */ `
-      attribute vec4 aPlace;  // x, z, ground, height in decimeters
-      attribute vec4 aLook;   // radius / 0.05 m, shape, lightness, warmth (bytes)
+      attribute vec4 aLook;   // radius / 0.05 m, shape + 4 * lightness, height / 0.15 m, warmth (bytes)
       varying vec2 vCell;
       flat varying vec4 vLook;
       flat varying vec3 vRight;
@@ -40,22 +33,26 @@ export function createTreeMaterial(atlas: Texture, smoothEdges: boolean, panoram
       'begin_vertex',
       /* glsl */ `
       {
-        vec3 root = vec3(aPlace.x, aPlace.z, aPlace.y) * 0.1;
-        float tall = aPlace.w * 0.1;
+        // The four vertices of a tree all lie at its foot, in decimeters. Their number says which corner they are.
+        int k = gl_VertexID & 3;
+        vec2 corner = vec2(k == 1 || k == 2 ? 1.0 : -1.0, k >= 2 ? 1.0 : -1.0);
+        vec3 root = position * 0.1;
+        float tall = aLook.z * 0.15;
         float radius = aLook.x * 0.05;
+        float shape = mod(aLook.y, 4.0);
         vec3 toEye = cameraPosition - (root + vec3(0.0, tall * 0.6, 0.0));
         float flatDist = max(length(toEye.xz), 0.01);
         vec3 side = vec3(toEye.z, 0.0, -toEye.x) / flatDist;
         vec3 outward = normalize(toEye);
         float steep = step(0.62, outward.y);
         // Mirror every other tree, so four pictures do for eight.
-        float flip = fract(aPlace.x * 0.37 + aPlace.y * 0.71) < 0.5 ? -1.0 : 1.0;
+        float flip = fract(position.x * 0.37 + position.z * 0.71) < 0.5 ? -1.0 : 1.0;
         vec3 up = mix(vec3(0.0, 1.0, 0.0), cross(outward, side), steep);
         vec3 centre = root + vec3(0.0, tall * mix(0.5, 0.72, steep), 0.0);
         vec2 size = mix(vec2(radius, tall * 0.5), vec2(radius), steep);
-        transformed = centre + side * position.x * size.x + up * position.y * size.y;
-        vCell = vec2((aLook.y + position.x * flip * 0.498 + 0.5) * 0.25, 1.0 - (position.y * 0.249 + 0.25 + (1.0 - steep) * 0.5));
-        vLook = aLook;
+        transformed = (centre + side * corner.x * size.x + up * corner.y * size.y) * 10.0;
+        vCell = vec2((shape + corner.x * flip * 0.498 + 0.5) * 0.25, 1.0 - (corner.y * 0.249 + 0.25 + (1.0 - steep) * 0.5));
+        vLook = vec4(aLook.x, shape, floor(aLook.y * 0.25), aLook.w);
         vRight = side * flip;
         vUp = up;
         vOut = outward;
@@ -109,78 +106,37 @@ export function createTreeMaterial(atlas: Texture, smoothEdges: boolean, panoram
 }
 
 export interface TreeOptions {
-  sectors: number;
   farFirst: boolean;
   /** Also draw the trees that stand on the campus terrain, past the edge of the map data. */
   rim: boolean;
 }
 
-export function buildTrees(records: TreeRecords, surface: Surface, material: MeshLambertMaterial, o: TreeOptions): TreeChunk[] {
-  const { view, count } = records;
-  const { open } = surface;
-  const lists: { d: number; place: [number, number, number, number]; look: [number, number, number, number] }[][] = Array.from({ length: o.sectors }, () => []);
-  for (let i = 0; i < count; i++) {
+/** All trees as one list of cards, four vertices each. Positions are in decimeters. */
+export function buildTrees(records: TreeRecords, surface: Surface, o: TreeOptions): { geometry: BufferGeometry; triangles: Uint32Array; count: number } {
+  const { view } = records;
+  const list: { d: number; x: number; z: number; k: number }[] = [];
+  for (let i = 0; i < records.count; i++) {
     const k = i * 8;
     const x = view.getInt16(k, true) / 10;
     const z = view.getInt16(k + 2, true) / 10;
-    const mix = view.getUint8(k + 6);
-    const d = awayFrom(open, x, z);
-    if (d <= 0 && !o.rim) continue;
-    lists[sectorOf(x, z, open, o.sectors)]!.push({
-      d,
-      place: [Math.round(x * 10), Math.round(z * 10), Math.round((surface.at(x, z) - 0.1) * 10), Math.round(view.getUint8(k + 4) * 1.5)],
-      look: [view.getUint8(k + 5), mix & 3, mix >> 2, view.getUint8(k + 7)],
-    });
+    const d = awayFrom(surface.open, x, z);
+    if (d > 0 || o.rim) list.push({ d, x, z, k });
   }
-  const corners = new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
-  const normal = new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3);
-  const index = new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
-  const out: TreeChunk[] = [];
-  lists.forEach((list, s) => {
-    if (!list.length) return;
-    list.sort((a, b) => (o.farFirst ? b.d - a.d : a.d - b.d));
-    const place = new Int16Array(list.length * 4);
-    const look = new Uint8Array(list.length * 4);
-    list.forEach((t, i) => {
-      place.set(t.place, i * 4);
-      look.set(t.look, i * 4);
-    });
-    const g = new InstancedBufferGeometry();
-    g.setAttribute('position', corners);
-    g.setAttribute('normal', normal);
-    g.setIndex(index);
-    g.setAttribute('aPlace', new InstancedBufferAttribute(place, 4));
-    g.setAttribute('aLook', new InstancedBufferAttribute(look, 4));
-    g.instanceCount = list.length;
-    const mesh = new Mesh(g, material);
-    mesh.name = `backdrop:trees:${s}`;
-    mesh.frustumCulled = false;
-    out.push({ mesh, count: list.length, hull: hullOf(place) });
-  });
-  return out;
-}
-
-function hullOf(place: Int16Array): Float32Array {
-  const out: number[] = [];
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < place.length; i += 4) {
-    lo = Math.min(lo, place[i + 2]!);
-    hi = Math.max(hi, place[i + 2]! + place[i + 3]!);
-  }
-  for (let d = 0; d < 16; d++) {
-    const c = Math.cos((d / 16) * Math.PI * 2);
-    const s = Math.sin((d / 16) * Math.PI * 2);
-    let best = -Infinity;
-    let at = 0;
-    for (let i = 0; i < place.length; i += 4) {
-      const v = place[i]! * c + place[i + 1]! * s;
-      if (v > best) {
-        best = v;
-        at = i;
-      }
+  list.sort((a, b) => (o.farFirst ? b.d - a.d : a.d - b.d));
+  const count = list.length;
+  const place = new Int16Array(count * 16);
+  const look = new Uint8Array(count * 16);
+  const triangles = new Uint32Array(count * 6);
+  list.forEach(({ x, z, k }, i) => {
+    const y = Math.round((surface.at(x, z) - 0.1) * 10);
+    for (let v = 0; v < 4; v++) {
+      place.set([Math.round(x * 10), y, Math.round(z * 10), 0], (i * 4 + v) * 4);
+      look.set([view.getUint8(k + 5), view.getUint8(k + 6), view.getUint8(k + 4), view.getUint8(k + 7)], (i * 4 + v) * 4);
     }
-    out.push(place[at]! / 10 + c * 6, lo / 10, place[at + 1]! / 10 + s * 6, place[at]! / 10 + c * 6, hi / 10, place[at + 1]! / 10 + s * 6);
-  }
-  return new Float32Array(out);
+    triangles.set([0, 1, 2, 0, 2, 3].map((v) => i * 4 + v), i * 6);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(place, 4));
+  geometry.setAttribute('aLook', new BufferAttribute(look, 4));
+  return { geometry, triangles, count };
 }

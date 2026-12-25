@@ -303,7 +303,14 @@ const LIFT = 0.15; // a thing whose lowest point is higher than this above the g
 
 function floating({ maxTriangles = 8e6 } = {}) {
   const t0 = performance.now();
-  const skipped = { declared: 0, points: 0, unreadable: 0 };
+  const skipped = { declared: 0, points: 0, unreadable: 0, scenery: 0 };
+  // Hills and a skyline outside the walkable world are scenery: nobody can walk up to them and there is no ground to compare with.
+  const world = game.ctx.world?.bounds ?? null;
+  const isScenery = (b) => {
+    if (!world) return false;
+    const [x, z] = [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
+    return x < world.minX || x > world.maxX || z < world.minZ || z > world.maxZ || b.max.x - b.min.x > (world.maxX - world.minX) * 1.5 || b.max.z - b.min.z > (world.maxZ - world.minZ) * 1.5;
+  };
   const things = []; // one per connected part, or per instance
   const box = new T.Box3();
   const v = new T.Vector3();
@@ -349,6 +356,7 @@ function floating({ maxTriangles = 8e6 } = {}) {
       lift = Math.min(lift, v.y - groundAt(v.x, v.z));
     }
     if (!pts.length) return;
+    if (isScenery(box)) { skipped.scenery++; return; }
     things.push({ object: o, instance: index, pts, box: box.clone(), lift, grounded: lift <= LIFT, cutout: materialsOf(o).some((x) => cutOf(x) > 0), tris: 0, kind: 'instance' });
   };
 
@@ -390,6 +398,7 @@ function floating({ maxTriangles = 8e6 } = {}) {
     // A plain mesh: split it into connected parts, joining vertices that share a position.
     const nt = Math.floor(s.count / 3);
     if (nt <= 0) continue;
+    const firstThing = things.length;
     if (triangles + nt > maxTriangles) { truncated = true; continue; }
     triangles += nt;
     const nv = s.to - s.from;
@@ -445,7 +454,15 @@ function floating({ maxTriangles = 8e6 } = {}) {
     }
     const comp = new Int32Array(nt);
     for (let t = 0; t < nt; t++) things[(comp[t] = thingOf[find(corner[t])])].tris++;
-    pieces.push({ tri, comp });
+    const place = new Int32Array(things.length - firstThing); // new number of each part, once the scenery is left out
+    let kept = firstThing;
+    for (let i = firstThing; i < things.length; i++) { if (!things[i].box.isEmpty() && isScenery(things[i].box)) { place[i - firstThing] = -1; skipped.scenery++; } else { place[i - firstThing] = kept; things[kept++] = things[i]; } }
+    if (kept === things.length) { pieces.push({ tri, comp }); continue; }
+    things.length = kept;
+    let n = 0;
+    for (let t = 0; t < nt; t++) { const id = place[comp[t] - firstThing]; if (id < 0) continue; comp[n] = id; tri.copyWithin(n * 9, t * 9, t * 9 + 9); n++; }
+    triangles -= nt - n;
+    pieces.push({ tri: tri.subarray(0, n * 9), comp: comp.subarray(0, n) });
   }
   for (let i = things.length - 1; i >= 0; i--) if (things[i].box.isEmpty()) things[i].grounded = true; // nothing but broken points: counted in skipped.points
 

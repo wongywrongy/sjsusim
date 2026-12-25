@@ -1,0 +1,150 @@
+{
+  "about": "Written by blender/landmarks/dwight_bentel_hall/build.py. Positions are world x, z; heights are world Y; bearingDeg is the way you face walking out. raisedFloors are outdoor steps and landings in the model that the terrain does not have; their polygons in override.json are solid until the game can stand a player on them: y is one height, or [top, bottom] for steps and ramps.",
+  "id": "w25774647",
+  "frame": {"x": 62.45, "z": 24.6, "uAxisBearingDeg": 59.1, "vAxisBearingDeg": 329.1},
+  "model": {"baseY": -0.12, "note": "model y = world Y - baseY"},
+  "doors": [
+    {
+      "id": "w25774647:1",
+      "name": "main",
+      "x": 74.42,
+      "z": 5.37,
+      "bearingDeg": 329.1,
+      "width": 1.9,
+      "floorY": 0.58,
+      "topY": 2.98,
+      "main": true,
+      "nodes": ["door_main_left", "door_main_right"],
+      "source": "photo",
+      "note": "north arch, 5 steps up, ramp from the west"
+    },
+    {
+      "id": "w25774647:2",
+      "name": "lawn",
+      "x": 62.0,
+      "z": 35.13,
+      "bearingDeg": 149.1,
+      "width": 1.94,
+      "floorY": 0.2,
+      "topY": 2.42,
+      "main": true,
+      "nodes": ["door_lawn_left", "door_lawn_right"],
+      "source": "photo",
+      "note": "brick arch, step-free entrance on the campus map"
+    },
+    {
+      "id": "w25774647:3",
+      "name": "north-stoop",
+      "x": 58.76,
+      "z": 12.41,
+      "bearingDeg": 329.1,
+      "width": 1.0,
+      "floorY": 1.13,
+      "topY": 3.23,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "grey door, 8 steps up"
+    },
+    {
+      "id": "w25774647:4",
+      "name": "brick-portal",
+      "x": 48.16,
+      "z": 19.81,
+      "bearingDeg": 329.1,
+      "width": 1.4,
+      "floorY": 0.58,
+      "topY": 2.88,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "4 steps up"
+    },
+    {
+      "id": "w25774647:5",
+      "name": "west-corner",
+      "x": 29.55,
+      "z": 48.74,
+      "bearingDeg": 149.1,
+      "width": 1.04,
+      "floorY": 0.0,
+      "topY": 2.23,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "round arch in the south-west corner"
+    },
+    {
+      "id": "w25774647:6",
+      "name": "terrace-west",
+      "x": 81.74,
+      "z": 29.37,
+      "bearingDeg": 149.1,
+      "width": 1.05,
+      "floorY": 0.43,
+      "topY": 2.58,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "on the terrace, 4 steps up"
+    },
+    {
+      "id": "w25774647:7",
+      "name": "terrace-east",
+      "x": 92.12,
+      "z": 23.15,
+      "bearingDeg": 149.1,
+      "width": 1.05,
+      "floorY": 0.43,
+      "topY": 2.58,
+      "main": false,
+      "nodes": [],
+      "source": "photo",
+      "note": "on the terrace, 4 steps up"
+    }
+  ],
+  "collisionPolygons": [
+    {"index": 0, "name": "walls", "solidUntilFloorsExist": false},
+    {"index": 1, "name": "walk wall west", "solidUntilFloorsExist": false},
+    {"index": 2, "name": "walk pier west", "solidUntilFloorsExist": false},
+    {"index": 3, "name": "walk wall east", "solidUntilFloorsExist": false},
+    {"index": 4, "name": "walk pier east", "solidUntilFloorsExist": false},
+    {"index": 5, "name": "north porch and steps", "solidUntilFloorsExist": true},
+    {"index": 6, "name": "north ramp", "solidUntilFloorsExist": true},
+    {"index": 7, "name": "grey door steps", "solidUntilFloorsExist": true},
+    {"index": 8, "name": "brick portal steps", "solidUntilFloorsExist": true},
+    {"index": 9, "name": "lawn terrace", "solidUntilFloorsExist": true}
+  ],
+  "raisedFloors": [
+    {"name": "north landing", "y": 0.58, "outline": [[75.957, 1.707], [70.466, 4.996], [69.567, 3.494], [75.058, 0.206]]},
+    {"name": "north steps", "y": [0.58, -0.22], "outline": [[75.058, 0.206], [69.567, 3.494], [68.827, 2.259], [74.318, -1.03]]},
+    {"name": "ramp", "y": [0.58, -0.1], "outline": [[70.44, 4.953], [63.577, 9.063], [62.729, 7.648], [69.593, 3.537]]},
+    {
+      "name": "terrace",
+      "y": 0.43,
+      "outline": [
+        [82.455, 35.232],
+        [96.954, 26.548],
+        [95.772, 24.575],
+        [95.172, 24.935],
+        [93.579, 22.275],
+        [80.281, 30.239],
+        [81.874, 32.899],
+        [81.274, 33.259]
+      ]
+    },
+    {"name": "terrace steps", "y": [0.43, -0.27], "outline": [[90.226, 32.443], [93.315, 30.593], [92.493, 29.22], [89.404, 31.07]]}
+  ],
+  "estimated": [
+    "east end (59): window layout",
+    "walls of the gap on the lawn side: window layout",
+    "small walls at the north-west notch: window layout",
+    "eave depth 1.0 m (the map shows the roof edge only)",
+    "back walls and doors inside the porches",
+    "size of the rooftop plant (lidar gives plan and height only)"
+  ],
+  "budgets": {
+    "near": {"file": "public/models/landmarks/dwight_bentel_hall.glb", "MB": 3.11, "triangles": 56440, "drawCalls": 10, "textureMemoryMB": 40},
+    "far": {"file": "public/models/landmarks/dwight_bentel_hall_lod1.glb", "MB": 0.2, "triangles": 2352, "drawCalls": 3, "textureMemoryMB": 7.3}
+  }
+}

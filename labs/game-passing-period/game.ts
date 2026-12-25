@@ -2,7 +2,7 @@
  * Passing Period as a game system: rules (round.ts) + the player's body + scene, paper and sound.
  * main.ts adds it to the normal app; nothing in src/ knows about it.
  */
-import type { AreaFeature, GameContext, GameSystem, PathFeature, XZ } from '../../shared/types';
+import type { AreaFeature, DoorLink, GameContext, GameSystem, PathFeature, WalkGraph, XZ } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import type { PlayerController } from '../../src/player/controller';
 import { registerMode, stepPlayer, walk } from '../../src/player/sim';
@@ -113,14 +113,16 @@ export class PassingPeriod implements GameSystem {
   async init(ctx: GameContext): Promise<void> {
     const app = (this.app = ctx as AppContext);
     const { collision } = app.world;
-    this.campus = resolveCampus(ctx.manifest, collision);
-    for (const p of this.campus.problems) console.warn(`[passing-period] ${p}`);
-    const [paths, areas] = await Promise.all([
+    const [doors, walk, paths, areas] = await Promise.all([
+      app.assets.json<DoorLink[]>('data/nav/doors.json'),
+      app.assets.json<WalkGraph>('data/nav/walk.json'),
       app.assets.has('data/paths.json') ? app.assets.json<PathFeature[]>('data/paths.json') : [],
       app.assets.has('data/areas.json') ? app.assets.json<AreaFeature[]>('data/areas.json') : [],
     ]);
+    this.campus = resolveCampus(ctx.manifest, collision, doors);
+    for (const p of this.campus.problems) console.warn(`[passing-period] ${p}`);
     this.nav = new Nav(collision);
-    this.graph = new PathGraph(paths, this.nav);
+    this.graph = new PathGraph(walk, this.nav);
     const size = { low: 70, medium: 130, high: 170 }[ctx.quality];
     this.crowd = new Crowd(size, app.query, crowdRoutes(this.campus, this.graph, seeded('everyone else'), 260));
     this.map = new CampusMap(ctx.manifest, this.campus, paths, areas, ctx.quality === 'low' ? 1.4 : 2);

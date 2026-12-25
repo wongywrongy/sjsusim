@@ -4,7 +4,7 @@
  *   npx tsx labs/game-passing-period/tools/sweep.ts [days=40] [first=2026-12-24]
  */
 import { readFileSync } from 'node:fs';
-import type { PathFeature } from '../../../shared/types';
+import type { DoorLink, WalkGraph } from '../../../shared/types';
 import { buildWorld, checkManifest } from '../../../src/app/world';
 import { BOTS, playDay } from '../bots';
 import { resolveCampus } from '../campus';
@@ -16,9 +16,9 @@ const root = new URL('../../../', import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), 'utf8'));
 const { manifest } = checkManifest(json('public/data/manifest.json'));
 const world = buildWorld(manifest, null);
-const campus = resolveCampus(manifest, world.collision);
+const campus = resolveCampus(manifest, world.collision, json('public/data/nav/doors.json') as DoorLink[]);
 const nav = new Nav(world.collision);
-const graph = new PathGraph(json('public/data/paths.json') as PathFeature[], nav);
+const graph = new PathGraph(json('public/data/nav/walk.json') as WalkGraph, nav);
 const days = Number(process.argv[2] ?? 40);
 const first = process.argv[3] ?? '2026-12-24';
 

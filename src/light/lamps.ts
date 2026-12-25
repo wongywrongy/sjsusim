@@ -33,7 +33,7 @@ export interface Lamp {
   radius: number;
 }
 
-export const PATH_LAMP = { height: 3.98, strength: 40, radius: 24, color: [1.3, 0.94, 0.58] as RGB, spacing: 24 };
+export const PATH_LAMP = { height: 3.98, strength: 46, radius: 24, color: [1.3, 0.94, 0.58] as RGB, spacing: 24 };
 export const STREET_LAMP = { height: 8.6, strength: 118, radius: 38, color: [1.18, 0.97, 0.72] as RGB, spacing: 42, arm: 1.9 };
 
 const WALKS = new Set(['footway', 'pedestrian', 'path']);

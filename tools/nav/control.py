@@ -195,11 +195,13 @@ def phases(R, j):
     through = [(i, a) for i, (a, k) in enumerate(plan) if k == "through"]
     need = [0.0] * len(plan)
     walk_only = None
+    # crosswalks that run corner to corner through the middle: everybody walks at once while all cars wait
+    scramble = any(R.real(n) and len({R.chains[i].name for i, _ in R.ends[n] if R.chains[i].street}) > 1 for n in crossings)
     for n in sorted(crossings, key=key_order):
         b = road_bearing(R, n)
         # people cross this road while the other street has green
         off = [(i, a) for i, a in through if abs(geo.angle_diff(2 * ax[a][0]["bearing"], 2 * b)) / 2 > 35]
-        if off:
+        if off and not scramble:
             i = max(off, key=lambda q: abs(geo.angle_diff(2 * ax[q[1]][0]["bearing"], 2 * b)))[0]
         else:
             if walk_only is None:

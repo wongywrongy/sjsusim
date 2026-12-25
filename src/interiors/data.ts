@@ -28,17 +28,25 @@ export function checkIndex(json: unknown): InteriorIndex {
   return j as InteriorIndex;
 }
 
-export function checkKit(json: unknown): KitData {
+export function checkKit(json: unknown, file = 'interiors/kit.json'): KitData {
   const k = json as Partial<KitData> | null;
-  if (!k || k.version !== 1 || !str(k.model) || !k.items) throw new Error('interiors/kit.json: expected { version: 1, model, items }');
+  if (!k || k.version !== 1 || !str(k.model) || !k.items) throw new Error(`${file}: expected { version: 1, model, items }`);
   const p = new Problems();
   for (const [id, item] of Object.entries(k.items)) {
     p.need(Array.isArray(item.size) && item.size.length === 3 && item.size.every(num), `${id}: size`);
     p.need((item.solid ?? []).every((s) => s.length === 6 && s.every(num) && s[2] > s[0] && s[3] > s[1] && s[5] > s[4]), `${id}: solid boxes are [x0, y0, x1, y1, bottom, top]`);
     p.need((item.spots ?? []).every((s) => uv(s.p) && num(s.yawDeg)), `${id}: spots need p and yawDeg`);
   }
-  p.throwIfAny('interiors/kit.json');
+  p.throwIfAny(file);
   return k as KitData;
+}
+
+/** The shared kit plus the one a building brings along. The shared kit itself does not change. */
+export function addKit(shared: KitData | null, own: KitData, file = 'extra kit'): KitData {
+  const twice = Object.keys(own.items).filter((id) => shared?.items[id]);
+  if (twice.length) throw new Error(`${file}: the shared kit already has ${twice.join(', ')}. Give ${twice.length > 1 ? 'them' : 'it'} another id`);
+  if (own.surfaces && shared?.surfaces && JSON.stringify(own.surfaces) !== JSON.stringify(shared.surfaces)) throw new Error(`${file}: made with another surface table. Build it again, or leave "surfaces" out`);
+  return { ...(shared ?? own), items: { ...shared?.items, ...own.items }, extra: own.model };
 }
 
 export function checkInterior(json: unknown): InteriorData {
@@ -50,6 +58,7 @@ export function checkInterior(json: unknown): InteriorData {
   p.need(num(d.frame?.x) && num(d.frame?.z) && num(d.frame?.yawDeg), 'frame needs x, z, yawDeg');
   p.need(d.heights === 'local-y', 'heights must be "local-y" (metres of world Y)');
   p.need(ring(d.outline), 'outline must be a ring');
+  p.need(d.kit === undefined || str(d.kit), 'kit must be a path like data/interiors/<name>_kit.json');
   for (const k of ['levels', 'surfaces', 'walls', 'blocks', 'doors', 'rooms', 'zones', 'lights', 'windows', 'spots'] as const) p.need(Array.isArray(d[k]), `${k} must be a list`);
   p.throwIfAny(name);
 

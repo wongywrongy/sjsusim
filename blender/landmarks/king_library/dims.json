@@ -63,13 +63,15 @@
       [15.21, 16.07],
       [4.14, 16.06],
       [4.1, 23.32],
-      [-7.34, 28.35],
+      [-7.6, 29.35],
+      [-7.6, 28.469],
       [-35.85, 41.35],
       [-36.464, 40.005],
       [-33.281, 38.551],
       [-40.532, 22.679],
       [-43.715, 24.133],
       [-43.84, 23.86],
+      [-48.22, 23.86],
       [-45.84, 19.7],
       [-46.015, 19.33],
       [-42.854, 17.829],
@@ -102,13 +104,15 @@
       [15.21, 16.07],
       [4.14, 16.06],
       [4.1, 23.32],
-      [-7.34, 28.35],
+      [-7.6, 29.35],
+      [-7.6, 28.469],
       [-35.85, 41.35],
       [-36.464, 40.005],
       [-33.281, 38.551],
       [-40.532, 22.679],
       [-43.715, 24.133],
       [-43.84, 23.86],
+      [-48.22, 23.86],
       [-45.84, 19.7],
       [-46.015, 19.33],
       [-42.854, 17.829],
@@ -134,9 +138,11 @@
       [15.21, 16.07],
       [4.14, 16.06],
       [4.1, 23.32],
-      [-7.34, 28.35],
+      [-7.6, 29.35],
+      [-7.6, 28.469],
       [-35.85, 41.35],
       [-43.84, 23.86],
+      [-48.22, 23.86],
       [-45.84, 19.7]
     ],
     "3": [
@@ -157,9 +163,11 @@
       [15.21, 16.07],
       [4.14, 16.06],
       [4.1, 23.32],
-      [-7.34, 28.35],
+      [-7.6, 29.35],
+      [-7.6, 28.469],
       [-35.85, 41.35],
       [-43.84, 23.86],
+      [-48.22, 23.86],
       [-45.84, 19.7]
     ],
     "4": [
@@ -180,9 +188,11 @@
       [15.21, 16.07],
       [4.14, 16.06],
       [4.1, 23.32],
-      [-7.34, 28.35],
+      [-7.6, 29.35],
+      [-7.6, 28.469],
       [-35.85, 41.35],
       [-43.84, 23.86],
+      [-48.22, 23.86],
       [-45.84, 19.7]
     ],
     "5": [
@@ -301,13 +311,15 @@
     [-138.839, -31.904],
     [-147.99, -38.134],
     [-143.932, -44.154],
-    [-150.548, -54.756],
+    [-150.199, -55.729],
+    [-150.696, -55.001],
     [-166.774, -81.562],
     [-168.039, -80.797],
     [-166.229, -77.801],
     [-181.163, -68.775],
     [-182.974, -71.771],
     [-183.23, -71.616],
+    [-186.849, -74.084],
     [-187.227, -69.306],
     [-187.58, -69.1],
     [-185.815, -66.077],
@@ -318,6 +330,7 @@
   "volumes": [
     {
       "name": "4th Street slab",
+      "alsoCalled": "west and south-west slab",
       "ring": [
         [-36.33, -26.17],
         [-7.36, -26.17],
@@ -335,6 +348,7 @@
     },
     {
       "name": "San Fernando slab",
+      "alsoCalled": "north-east and east slab",
       "ring": [
         [-5.7, 2.89],
         [31.95, 2.89],
@@ -363,21 +377,34 @@
     {"name": "4th Street block", "ring": [[4.5, -31.8], [21.08, -39.76], [27.6, -26.1], [4.5, -26.2]], "levels": [1, 4], "roof": 19.2},
     {"name": "campus glass box", "ring": [[36.15, -5.42], [42.7, -5.42], [42.7, 2.89], [36.15, 2.89]], "levels": [1, 4], "roof": 19.2},
     {"name": "bridge", "ring": [[31.95, -5.42], [36.15, -5.42], [36.15, 2.89], [31.95, 2.89]], "levels": [1, 8], "roof": 37.2},
-    {"name": "sail room", "ring": [[-43.233, 4.055], [-36.813, -6.845], [-5.7, -6.55], [-5.7, 4.41]], "levels": [5, 8], "roof": "roof.sail"}
+    {
+      "name": "sail room",
+      "alsoCalled": "north slab, reading-room roof",
+      "ring": [[-43.233, 4.055], [-36.813, -6.845], [-5.7, -6.55], [-5.7, 4.41]],
+      "levels": [5, 8],
+      "roof": "roof.sail"
+    }
   ],
   "openings": {
     "atrium": {
-      "ring": [[5.5, -5.42], [31.95, -5.42], [31.95, 2.89], [5.5, 2.89]],
+      "ring": [[4.3, -5.42], [23.8, -5.42], [23.8, 2.89], [4.3, 2.89]],
+      "lightCourt": [[4.3, -5.42], [31.95, -5.42], [31.95, 2.89], [4.3, 2.89]],
       "from": -0.4,
-      "source": "lidar (roof of the light court); the hole in each floor is a guess",
+      "to": 23.7,
+      "floorsCut": ["2", "3", "4", "5"],
+      "source": "lidar (glass roofs) and the atrium photo; the exact floor edges are a guess",
       "roof": [
-        {"u": [5.5, 15.3], "from": 31.5, "to": 25.9, "what": "sloped skylight"},
+        {"u": [4.3, 15.3], "from": 32.16, "to": 25.93, "what": "sloped skylight"},
         {"u": [15.3, 23.8], "at": 23.7, "what": "flat skylight"},
         {"u": [23.8, 31.95], "at": 19.2, "what": "low roof next to the bridge"}
       ],
       "note": "between the slabs, about 8 m wide; the slabs' inner walls stand at v = -5.42 and 2.89"
     },
-    "sailRoom": {"note": "tall room behind the sail glass, open up to the sloped roof; galleries are a guess", "source": "guess"},
+    "sailRoom": {
+      "note": "eighth-floor reading room under the sloped roof; clear glass along its high (north-east) side",
+      "level": "8",
+      "source": "docs/modeling/interior-king-library.md, lidar"
+    },
     "campusLobby": {
       "ring": [[42.7, -5.42], [49.35, -5.42], [47.91, -2.36], [42.17, 3.38]],
       "source": "photo",
@@ -386,14 +413,22 @@
     },
     "cityLobby": {"height": 9.05, "note": "two storeys high behind the glass at the street corner", "source": "photo"},
     "stairs": [],
-    "escalators": [],
-    "unknown": "stairs, escalators and lifts cannot be seen from outside, so none are placed; the two lower boxes in `roofBoxes` are likely lift machine rooms",
+    "escalators": [
+      {
+        "zone": [[4.3, 0.3], [23.8, 0.3], [23.8, 2.89], [4.3, 2.89]],
+        "from": "1",
+        "to": "5",
+        "note": "stacked scissor-fashion in pairs along the atrium's north-east side, one flight per storey, at least four flights; where each flight starts is not known",
+        "source": "atrium photo, by way of docs/modeling/interior-king-library.md; the 2.6 m width of the zone is a guess"
+      }
+    ],
+    "unknown": "stairs and lifts cannot be seen from outside, so none are placed; the two lower boxes in `roofBoxes` are likely lift machine rooms",
     "roofBoxes": [
       {"ring": [[-25.9, 14.6], [-10.6, 14.6], [-10.6, 21.4], [-25.9, 21.4]], "top": 41.77, "kind": "penthouse"},
       {"ring": [[-25.9, -24.0], [-12.5, -24.0], [-12.5, -18.3], [-25.9, -18.3]], "top": 41.77, "kind": "penthouse"},
       {"ring": [[22.9, 13.5], [36.2, 13.5], [36.2, 18.4], [22.9, 18.4]], "top": 41.83, "kind": "penthouse"},
       {"ring": [[7.0, -23.2], [23.0, -23.2], [23.0, -15.9], [7.0, -15.9]], "top": 41.72, "kind": "penthouse"},
-      {"ring": [[3.4, 10.0], [19.0, 10.0], [19.0, 16.06], [3.4, 16.06]], "top": 41.2, "kind": "lift room (likely)"},
+      {"ring": [[3.15, 9.9], [19.0, 9.9], [19.0, 15.7], [3.15, 15.7]], "top": 41.1, "kind": "lift room (likely)"},
       {"ring": [[24.5, -24.0], [33.0, -24.0], [33.0, -12.7], [24.5, -12.7]], "top": 41.1, "kind": "lift room (likely)"}
     ]
   },
@@ -846,25 +881,25 @@
       "kind": "curtain wall",
       "name": "atrium court",
       "a": [31.95, -5.42],
-      "b": [5.5, -5.42],
+      "b": [4.3, -5.42],
       "h": 19.2,
       "height": 18.0,
-      "width": 26.45,
-      "x": -148.046,
-      "z": -12.171,
+      "width": 27.65,
+      "x": -148.541,
+      "z": -12.509,
       "bearingDeg": 34.3,
       "object": "king_library_glass"
     },
     {
       "kind": "curtain wall",
       "name": "atrium court",
-      "a": [5.5, 2.89],
+      "a": [4.3, 2.89],
       "b": [31.95, 2.89],
       "h": 19.2,
       "height": 18.0,
-      "width": 26.45,
-      "x": -143.363,
-      "z": -19.035,
+      "width": 27.65,
+      "x": -143.858,
+      "z": -19.374,
       "bearingDeg": 214.3,
       "object": "king_library_glass"
     },

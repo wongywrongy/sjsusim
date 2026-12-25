@@ -1,0 +1,20 @@
+{
+ "cell": 1.0,
+ "content": "bare-earth ground: every second node of ground.npy (same values). The plain build reads this file; ground.npy itself is not in git",
+ "depth": 1070,
+ "dtype": "float32, little-endian, raw: no header, depth * width values",
+ "file": "ground_1m.f32",
+ "frame": "world frame of shared/coords.py: meters, origin Tower Hall, +X east, -Z north",
+ "indexOrder": "array[iz, ix] (C order, row-major); flat index = iz * width + ix",
+ "lidar": "USGS 3DEP CA_SantaClaraCounty_2020_A20",
+ "localY": "value - y0, with y0 = shared/frame.json y0.navd88Meters",
+ "minX": -440.0,
+ "minZ": -597.0,
+ "registration": "node: sample (ix, iz) is at x = minX + ix*cell, z = minZ + iz*cell and summarizes the lidar points within cell/2 of it. Nearest sample to a point: ix = round((x - minX)/cell), iz = round((z - minZ)/cell). Row 0 is the north edge.",
+ "shiftApplied": {
+  "dx": -0.64,
+  "dz": -0.15
+ },
+ "units": "meters, absolute elevation: NAVD88 (Geoid18), meters",
+ "width": 1274
+}

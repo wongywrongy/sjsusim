@@ -1,17 +1,19 @@
 /**
- * /labs/ui/                 the real game with the new menus: a patched copy of the app shell (tools/patch-app.mjs).
- *                           All of the game's own URL parameters work. ?full=1 adds the real light and the real ground.
+ * /labs/ui/                 the real game with these menus: a patched copy of the app shell (tools/patch-app.mjs).
+ *                           All of the game's own URL parameters work. ?plain=1 runs the shell's quick stand-ins only.
  * /labs/ui/?lab             one screen over a still picture of the game, no 3D. Then, in the console or from a script:
  *
  *   await __lab('screen=map&scene=night')
  *
  *   screen   loading | armed | ready | play | tip | prompt | message | stick | home | map | settings | credits | fatal
  *   scene    noon | night | white | black: what is behind the menus
+ *   signs    day | night: the signs' own colors, where they should not go with the scene
  *   device   keys | pad | touch            text   root text size in percent, 200 = twice as large
  *   lang     de: long words                 safe   1: a phone with a notch and a home bar
  *   scroll   0..1: how far down the sign    focus  text of a row to give the focus to
  *   at       x,z,yaw                        spot   name of a building to pick on the map
  *   long     1: a building with an endless name        load   how far the loading has come, 0..1
+ *   locked   1: the game sets the time
  *   route    1: a game's markers and route on the map  fail   1: the map data cannot be loaded
  */
 import type { Manifest } from '../../shared/types';
@@ -45,7 +47,7 @@ async function show(query: string): Promise<void> {
   const get = (name: string, or: string) => q.get(name) ?? or;
   const screen = get('screen', 'ready');
   const scene = get('scene', 'noon');
-  const night = scene === 'night' || scene === 'black';
+  const night = get('signs', scene === 'night' || scene === 'black' ? 'night' : 'day') === 'night';
   const root = document.documentElement;
   cancelAnimationFrame(loop);
   // The screen before this one is taken off the page, so it must not hear of anything any more.
@@ -58,7 +60,7 @@ async function show(query: string): Promise<void> {
   settings.reset();
   hud.clear();
   hud.map({});
-  hud.limit({ map: true, you: true, names: true, time: true });
+  hud.limit({ map: true, you: true, names: true, time: !q.has('locked') });
   setStrings(q.get('lang') === 'de' ? de : en, get('lang', 'en'));
 
   manifest ??= (await (await fetch('/data/manifest.json')).json()) as Manifest;
@@ -138,6 +140,6 @@ if (new URLSearchParams(location.search).has('lab')) {
   window.__ready = true;
 } else {
   const { startApp } = await import('./app/start');
-  const full = new URLSearchParams(location.search).has('full');
-  startApp(full ? { replace: { 'light-placeholder': async () => ({ system: (await import('../../src/light')).createLight() }), 'terrain-placeholder': () => import('../../src/nature/system') } } : {}).catch(() => {});
+  const { standIns } = await import('./app/systems');
+  startApp(new URLSearchParams(location.search).has('plain') ? { systems: standIns() } : {}).catch(() => {});
 }

@@ -14,7 +14,7 @@ import { runFrame, topAt, type EmitCtx } from './walls';
 const NO_BACK = FACE_ALL & ~FACE_BACK;
 
 /** Upright prism with n sides around (s, d) in a frame; smooth side normals so 8 sides read as round. */
-function cylinderL(part: PartBuf, f: Frame, s: number, d: number, t0: number, t1: number, r: number, sides: number, aoLo = 0.8, aoHi = 1, cap = true): void {
+function cylinderL(part: PartBuf, f: Frame, s: number, d: number, t0: number, t1: number, r: number, sides: number, aoLo = 0.8, aoHi = 1, cap = true, under = false): void {
   const ring: number[] = [];
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2;
@@ -37,6 +37,18 @@ function cylinderL(part: PartBuf, f: Frame, s: number, d: number, t0: number, t1
     // Angle increases from s toward d; s x t = d, so that order is clockwise seen from above: (a0, a1, b1) faces out.
     part.tri(a0, a1, b1);
     part.tri(a0, b1, b0);
+  }
+  if (under) {
+    // the underside, for a cap wider than what carries it
+    const c = part.v(f.ox + s * f.sx + d * f.dx, f.oy + t0, f.oz + s * f.sz + d * f.dz, 0, -1, 0, f.uOff + s, d, aoLo);
+    const low: number[] = [];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
+      const ls = s + Math.cos(a) * r;
+      const ld = d + Math.sin(a) * r;
+      low.push(part.v(f.ox + ls * f.sx + ld * f.dx, f.oy + t0, f.oz + ls * f.sz + ld * f.dz, 0, -1, 0, f.uOff + ls, ld, aoLo));
+    }
+    for (let i = 0; i < sides; i++) part.tri(c, low[i] as number, low[(i + 1) % sides] as number);
   }
   if (cap) {
     const c = part.v(f.ox + s * f.sx + d * f.dx, f.oy + t1, f.oz + s * f.sz + d * f.dz, 0, 1, 0, f.uOff + s, d, aoHi);
@@ -107,7 +119,8 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
           boxL(p, f, s1 - 0.035, s1 - 0.015, top + 0.11, top + h - 0.05, d - 0.01, d + 0.01, FACE_LEFT | FACE_RIGHT, 0.85, 0.9);
         }
       } else {
-        // three more rails instead of pickets
+        // three more rails instead of pickets, carried by a post at each outer corner
+        for (const s of [s0 + 0.005, s1 - 0.045]) boxL(p, f, s, s + 0.04, top, top + h - 0.05, D - 0.045, D - 0.005, FACE_SIDES, 0.85, 0.9);
         for (let k = 1; k <= 3; k++) {
           const t = top + 0.11 + ((h - 0.16) * k) / 4;
           boxL(p, f, s0, s1, t, t + 0.025, D - 0.035, D - 0.015, FACE_FRONT | FACE_BACK, 0.85, 0.9);
@@ -511,7 +524,7 @@ export function emitRooftop(ctx: EmitCtx, vol: Volume, index: number): void {
       const v = (s.v0 + s.v1) / 2;
       boxL(dark, f, u - 0.4, u + 0.4, 0, 0.2, v - 0.4, v + 0.4, FACE_SIDES | FACE_TOP, 0.55, 0.8);
       cylinderL(equip, f, u, v, 0.2, 0.5, 0.3, 8, 0.75, 0.95, false);
-      cylinderL(equip, f, u, v, 0.5, 0.62, 0.43, 8, 0.85, 1);
+      cylinderL(equip, f, u, v, 0.5, 0.62, 0.43, 8, 0.85, 1, true, true);
     } else if (kind === 'duct') {
       const len = rng.range(3, 7);
       const along = rng.chance(0.6);

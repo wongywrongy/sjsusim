@@ -130,6 +130,9 @@ def base(part, F, ms, seed):
                       "matte", (0, 0, -1), col=(0.95, 0.93, 0.84))
         q0, q1 = F.P(c - 1.0, fl + 0.70, 41.6), F.P(c + 1.0, fl + 0.74, 40.7)
         part.box(q0[0], q1[0], q0[1], q1[1], q0[2], q1[2], "matte", col=lin("#8a6a48", 0.5))
+        for s in (-0.85, 0.85):                             # panel legs
+            p0, p1 = F.P(c + s - 0.03, fl, 41.5), F.P(c + s + 0.03, fl + 0.70, 40.8)
+            part.box(p0[0], p1[0], p0[1], p1[1], p0[2], p1[2], "matte", col=lin("#8a6a48", 0.32), skip="TB")
     F.pane(part, b0, b1, fl, top, bk, "matte", col=lin("#b5aa93", 0.20))
     for x, s in ((b0, 1), (b1, -1)):
         part.poly([F.P(x, fl, bd - 0.06), F.P(x, fl, bk), F.P(x, top, bk), F.P(x, top, bd - 0.06)], "matte", (0, s, 0), col=lin("#b5aa93", 0.20))

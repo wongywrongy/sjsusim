@@ -316,7 +316,11 @@ class Obstacles:
                 cuts.append(length(pts))
                 cuts.sort()
                 for a, b in zip(cuts, cuts[1:]):
-                    if b - a > 0.05 and in_poly(at(pts, (a + b) / 2), poly):
+                    if b - a <= 0.05:
+                        continue
+                    mid = at(pts, (a + b) / 2)
+                    # a line drawn exactly on the outline runs beside the building, not through it
+                    if in_poly(mid, poly) and min(ring_dist(mid, ring)[0] for ring in poly) > 0.12:
                         if out and out[-1][2] == k and a - out[-1][1] < 0.05:
                             out[-1] = (out[-1][0], b, k)
                         else:

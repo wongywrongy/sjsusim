@@ -1,12 +1,12 @@
 /** The promises the game makes, checked with the real rules, the real walls and the real player step. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { PathFeature } from '../../shared/types';
+import type { DoorLink, WalkGraph } from '../../shared/types';
 import { buildWorld, checkManifest } from '../../src/app/world';
 import { createWorldQuery } from '../../src/player/query';
 import { PLAYER } from '../../src/player/state';
 import { type BotKind, playDay } from './bots';
-import { resolveCampus } from './campus';
+import { ARRIVALS, STANDS, resolveCampus } from './campus';
 import { Crowd, crowdRoutes } from './crowd';
 import { RULES, RUN, WALK, daySchedule, gradeFor, seeded, shiftKey, todayKey } from './day';
 import { Nav, PathGraph } from './nav';
@@ -15,9 +15,9 @@ import { Round, reportOf } from './round';
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../public/data/${p}`, import.meta.url), 'utf8'));
 const { manifest } = checkManifest(json('manifest.json'));
 const world = buildWorld(manifest, null);
-const campus = resolveCampus(manifest, world.collision);
+const campus = resolveCampus(manifest, world.collision, json('nav/doors.json') as DoorLink[]);
 const nav = new Nav(world.collision);
-const graph = new PathGraph(json('paths.json') as PathFeature[], nav);
+const graph = new PathGraph(json('nav/walk.json') as WalkGraph, nav);
 const DAYS = ['2026-12-24', '2027-02-01'];
 const play = (key: string, kind: BotKind) => playDay(daySchedule(key), kind, world, campus, nav, graph);
 
@@ -31,11 +31,11 @@ describe('the schedule', () => {
     // Written down once: if this line has to change, everybody's day has changed.
     expect(year[0]!.classes.map((c) => `${c.code} ${c.room}`)).toMatchInlineSnapshot(`
       [
-        "MD 101",
-        "MUS 108",
+        "WSQ 109",
+        "SPXC 152",
         "MH 424",
-        "CL 243",
-        "BBC 103",
+        "CCB 102",
+        "ISB 536",
       ]
     `);
     for (const d of year) {
@@ -59,6 +59,11 @@ describe('the campus', () => {
     expect(campus.problems).toEqual([]);
     expect(campus.doors.length).toBeGreaterThan(45);
     for (const d of campus.doors) expect(world.collision.isFree(d.outX, d.outZ, PLAYER.radius), `${d.code} door ${d.index} is blocked`).toBe(true);
+    const reach = nav.flood(ARRIVALS[0]!.at);
+    for (const p of [...STANDS, ...ARRIVALS]) {
+      expect(world.collision.isFree(p.at[0], p.at[1], 0.5), `something stands at ${p.at}`).toBe(true);
+      expect(Number.isFinite(reach(p.at)), `nobody gets to ${p.at}`).toBe(true);
+    }
   });
 
   it('is as far from door to door as the schedule was planned with', () => {

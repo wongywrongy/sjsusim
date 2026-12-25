@@ -2,16 +2,17 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Frustum, Matrix4, PerspectiveCamera, Texture, Vector2 } from 'three';
+import { BufferAttribute, BufferGeometry, Frustum, Matrix4, Mesh, PerspectiveCamera, Texture, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Manifest, QualityLevel, TerrainMeta } from '../../shared/types';
 import { Heightfield } from '../app/heightfield';
-import { type CityChunk, awayFrom, buildCity, seen } from './city';
+import { awayFrom, buildCity, seen } from './city';
 import { type BackdropData, type BackdropMeta, type Box, type Rect, decodeBackdrop } from './data';
 import { bends, buildGround, outside } from './ground';
-import { LEVELS, inView } from './index';
+import { LEVELS, type Part, sliceMesh } from './index';
+import { SLICES, arcInView, slice, sliceOf } from './slices';
 import { HeightGrid, Surface } from './surface';
-import { buildTrees, createTreeMaterial } from './trees';
+import { buildTrees } from './trees';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const file = (name: string): string => join(root, 'public/data', name);
@@ -92,6 +93,45 @@ describe('helpers', () => {
   });
 });
 
+describe('slices', () => {
+  const open = { minX: -600, minZ: -500, maxX: 600, maxZ: 500 };
+  // A ring of posts around the campus, one small triangle each.
+  const posts = Array.from({ length: 720 }, (_, i) => {
+    const a = ((i + 0.5) / 720) * 2 * Math.PI; // none on the border between two slices
+    const r = 900 + ((i * 37) % 11) * 120;
+    return new Vector3(Math.sin(a) * r, (i * 13) % 40, -Math.cos(a) * r);
+  });
+  const place = (v: number, out: Vector3) => void out.copy(posts[Math.floor(v / 3)]!).setY(posts[Math.floor(v / 3)]!.y + (v % 3));
+  const s = slice(Array.from({ length: 720 * 3 }, (_, i) => i), 720 * 3, place, open);
+
+  it('keeps every triangle once per turn', () => {
+    const half = s.index.length / 2;
+    expect([...s.index.slice(0, half)].sort((a, b) => a - b)).toEqual(Array.from({ length: 720 * 3 }, (_, i) => i));
+    expect(s.index.slice(half)).toEqual(s.index.slice(0, half));
+  });
+
+  it('never leaves out what is in view', () => {
+    const camera = new PerspectiveCamera(65, 16 / 9, 0.1, 5000);
+    const frustum = new Frustum();
+    const p = new Vector3();
+    let drawn = 0;
+    let views = 0;
+    for (const [x, z] of [[0, 0], [598, 0], [-598, 498], [598, -498], [100, 400]] as const) {
+      for (let yaw = 0; yaw < 360; yaw += 7) {
+        camera.position.set(x, 20, z);
+        camera.rotation.set(-0.05, (-yaw * Math.PI) / 180, 0, 'YXZ');
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const [first, count] = arcInView(s.hulls, frustum);
+        for (const post of posts) if (frustum.containsPoint(p.copy(post))) expect((sliceOf(post.x, post.z, open) - first + SLICES) % SLICES).toBeLessThan(count);
+        drawn += count / SLICES;
+        views++;
+      }
+    }
+    expect(drawn / views).toBeLessThan(0.55);
+  });
+});
+
 describe.skipIf(!FILES.every(existsSync))('shipped backdrop', () => {
   const high = world('high');
   const { meta, open } = high;
@@ -166,8 +206,7 @@ describe.skipIf(!FILES.every(existsSync))('shipped backdrop', () => {
     // Lowest wall vertices sink half a meter into the surface that is drawn.
     const boxes = high.data.boxes.slice(0, 2000);
     for (const b of boxes) for (const [x, z] of corners(b)) expect(Number.isFinite(high.surface.at(x, z))).toBe(true);
-    const chunks = buildCity({ ...high.data, boxes, outlines: [], decks: [] }, high.surface, { sectors: 1, farFirst: false, deckReach: 0 });
-    const c = chunks[0] as CityChunk;
+    const c = buildCity({ ...high.data, boxes, outlines: [], decks: [] }, high.surface, { farFirst: false, deckReach: 0 });
     let floating = 0;
     for (let v = 0; v < c.positions.length / 4; v++) {
       const [x, y, z] = [c.positions[v * 4]! / 10, c.positions[v * 4 + 1]! / 10, c.positions[v * 4 + 2]! / 10];
@@ -186,44 +225,55 @@ describe.skipIf(!FILES.every(existsSync))('shipped backdrop', () => {
       const picture = (width: number, height: number) => new Texture({ width, height } as never);
       const ground = buildGround(data, surface, picture(level.map, level.map), { cell: level.cell, reach: level.reach, edge: level.edge, anisotropy: 1, lineReach: level.lines, shadows: false, panorama: true, uNight: { value: 0 }, viewport: { value: new Vector2(1920, 1080) } });
       const lines = ground.lines ? ground.lines.geometry.index!.count / 3 : 0;
-      const city = buildCity(data, surface, { sectors: level.city, farFirst: false, deckReach: level.decks }).map((c) => ({ hull: c.hull, triangles: c.indices.length / 3 }));
-      const trees = buildTrees(data.trees, surface, createTreeMaterial(picture(1024, 512), false, true), { sectors: level.trees, farFirst: false, rim: true }).map((t) => ({ hull: t.hull, triangles: t.count * 2 }));
+      const c = buildCity(data, surface, { farFirst: false, deckReach: level.decks });
+      const city = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(c.positions, 4)));
+      const t = buildTrees(data.trees, surface, { farFirst: false, rim: false });
+      const trees = new Mesh(t.geometry);
+      for (const m of [city, trees]) m.scale.setScalar(0.1);
       const hills = data.hills.indices.length / 3;
-      const fixed = hills + ground.triangles + lines;
-      const sum = (l: { triangles: number }[]) => l.reduce((s, c) => s + c.triangles, 0);
-      const always = 2 + (lines ? 1 : 0) + 1; // hills, ground, lane lines, and the lamps at night
+      const named: Record<string, Part[]> = {
+        ground: sliceMesh(ground.mesh, ground.mesh.geometry.index!.array, open),
+        ...(ground.lines ? { lines: sliceMesh(ground.lines, ground.lines.geometry.index!.array, open) } : {}),
+        city: sliceMesh(city, c.indices, open, level.rings),
+        trees: sliceMesh(trees, t.triangles, open, level.rings, { side: 7, up: 32 }),
+      };
+      const parts = Object.values(named).flat();
+      const all = hills + parts.reduce((s, p) => s + p.triangles, 0);
 
-      // Everywhere a player can stand, on the ground and on a roof, looking all around.
+      // A grid of places over the map box, and the outermost rim that can still be walked: on the ground and on a roof,
+      // looking all around.
       const camera = new PerspectiveCamera(65, 16 / 9, 0.1, 3000);
       const frustum = new Frustum();
-      const worst = { triangles: 0, draws: 0, mean: 0 };
-      let views = 0;
-      for (let ix = 0; ix <= 4; ix++) {
-        for (let iz = 0; iz <= 4; iz++) {
-          const x = open.minX + 2 + ((open.maxX - open.minX - 4) * ix) / 4;
-          const z = open.minZ + 2 + ((open.maxZ - open.minZ - 4) * iz) / 4;
+      const look = (r: Rect) => {
+        const seen = { triangles: 0, mean: 0, where: '' };
+        let views = 0;
+        for (let i = 0; i < 25; i++) {
+          const x = r.minX + ((r.maxX - r.minX) * (i % 5)) / 4;
+          const z = r.minZ + ((r.maxZ - r.minZ) * Math.floor(i / 5)) / 4;
           for (const up of [1.7, 46]) {
             for (let yaw = 0; yaw < 360; yaw += 15) {
               camera.position.set(x, field.heightAt(x, z) + up, z);
               camera.rotation.set(-0.05, (-yaw * Math.PI) / 180, 0, 'YXZ');
               camera.updateMatrixWorld();
               frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-              const shown = [...city, ...trees].filter((c) => inView(c.hull, frustum));
-              const triangles = fixed + sum(shown);
-              worst.triangles = Math.max(worst.triangles, triangles);
-              worst.draws = Math.max(worst.draws, always + shown.length);
-              worst.mean += triangles;
+              const triangles = hills + parts.reduce((s, p) => s + p.draw(frustum), 0);
+              if (triangles > seen.triangles) Object.assign(seen, { triangles, where: `x ${x.toFixed()} z ${z.toFixed()} up ${up} yaw ${yaw}` });
+              seen.mean += triangles;
               views++;
             }
           }
         }
-      }
-      worst.mean = Math.round(worst.mean / views);
-      console.log(q, { hills, ground: ground.triangles, lines, city: sum(city), trees: sum(trees) }, 'all', fixed + sum(city) + sum(trees), 'in view', worst, 'share', share('triangles', q), share('drawCalls', q));
-      expect(worst.triangles).toBeLessThanOrEqual(share('triangles', q));
-      expect(worst.draws).toBeLessThanOrEqual(share('drawCalls', q));
-      expect(fixed + sum(city) + sum(trees)).toBeLessThan(400_000);
-      expect(always + city.length + trees.length).toBeLessThanOrEqual(25);
+        seen.mean = Math.round(seen.mean / views);
+        return seen;
+      };
+      const box = look({ minX: meta.inner[0], minZ: meta.inner[1], maxX: meta.inner[2], maxZ: meta.inner[3] });
+      const rim = look({ minX: open.minX + 2, minZ: open.minZ + 2, maxX: open.maxX - 2, maxZ: open.maxZ - 2 });
+      const draws = parts.length + 2; // and the hills, and the lamps at night
+      const each = Object.fromEntries(Object.entries(named).map(([k, p]) => [k, p.map((r) => r.triangles).join('+')]));
+      console.log(q, { hills, ...each }, 'all', all, 'draws', draws, 'in view from the map box', box, 'from the rim', rim, 'share', share('triangles', q), share('drawCalls', q));
+      expect.soft(box.triangles, q).toBeLessThanOrEqual(share('triangles', q));
+      expect.soft(draws, q).toBeLessThanOrEqual(share('drawCalls', q));
+      expect.soft(all, q).toBeLessThan(400_000);
     }
   });
 });

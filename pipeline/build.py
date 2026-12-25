@@ -5,7 +5,9 @@ packages. The heavy lidar work lives in pipeline/lidar/ and only runs with
 `python pipeline/run.py --lidar`; its results are files in data/derived/
 that this module merges in:
 
-    ground.npy + ground.json   -> terrain.bin / terrain.json (every second node, minus y0)
+    ground_1m.f32 + .json      -> terrain.bin / terrain.json (minus y0). It holds every second node of
+                                  ground.npy, which is too large for git and is read only when this
+                                  small file is missing
     buildings.json             -> height, roof, parts and qa of every manifest entry
     trees.json                 -> trees.json
     statue.json                -> the victory_salute point
@@ -56,6 +58,10 @@ NESTED_SHARE = 0.9
 DUPLICATE_SHARE = 0.9
 #: overall height of the Victory Salute statue in meters (22 ft, as published); the lidar only sees the heads
 STATUE_HEIGHT_M = 6.7
+#: an override of `height` moves the roof levels that stood within this distance (m) of the old height
+HEIGHT_FOLLOW_BAND = 0.3
+#: a prop this close to the statue point (m) is the statue's model
+STATUE_PROP_REACH = 3.0
 
 #: terrain cell size in meters
 TERRAIN_CELL = 1.0
@@ -149,6 +155,17 @@ def read_npy(path):
     return shape[0], shape[1], a
 
 
+def read_f32(path, width, depth):
+    """Raw little-endian float32 values, depth * width of them. -> (rows, columns, array('f'))."""
+    a = array("f")
+    a.frombytes(Path(path).read_bytes())
+    if sys.byteorder != "little":
+        a.byteswap()
+    if len(a) != width * depth:
+        raise ValueError("%s: %d values, expected %d x %d" % (path, len(a), depth, width))
+    return depth, width, a
+
+
 class Terrain:
     """Node-registered height grid: sample (ix, iz) sits at (minX + ix*cell, minZ + iz*cell).
 
@@ -172,17 +189,21 @@ class Terrain:
     def from_ground(cls, derived_dir, y0):
         """The lidar ground raster -> the game terrain, or None when data/derived/ has no raster.
 
-        data/derived/ground.npy holds NAVD88 meters on a 0.5 m node grid. The terrain is every
-        second node of it (1 m), minus y0, rounded to the millimeter (so the file compresses).
+        data/derived/ground_1m.f32 holds NAVD88 meters on a 1 m node grid: every second node of
+        ground.npy (0.5 m). ground.npy is not in git, so the small file is the one that is read;
+        ground.npy is the fallback and gives the same values. The terrain is the raster minus y0,
+        rounded to the millimeter (so the file compresses).
         """
-        meta_p = derived_dir / "ground.json"
-        npy_p = derived_dir / "ground.npy"
-        if not (meta_p.exists() and npy_p.exists()):
+        if (derived_dir / "ground_1m.json").exists() and (derived_dir / "ground_1m.f32").exists():
+            meta = json.loads((derived_dir / "ground_1m.json").read_text(encoding="utf-8"))
+            depth, width, a = read_f32(derived_dir / "ground_1m.f32", meta["width"], meta["depth"])
+        elif (derived_dir / "ground.json").exists() and (derived_dir / "ground.npy").exists():
+            meta = json.loads((derived_dir / "ground.json").read_text(encoding="utf-8"))
+            depth, width, a = read_npy(derived_dir / "ground.npy")
+            if (width, depth) != (meta["width"], meta["depth"]):
+                raise ValueError("data/derived/ground.npy does not match its sidecar ground.json")
+        else:
             return None
-        meta = json.loads(meta_p.read_text(encoding="utf-8"))
-        depth, width, a = read_npy(npy_p)
-        if (width, depth) != (meta["width"], meta["depth"]):
-            raise ValueError("data/derived/ground.npy does not match its sidecar ground.json")
         step = int(round(TERRAIN_CELL / meta["cell"]))
         if step < 1 or abs(step * meta["cell"] - TERRAIN_CELL) > 1e-9:
             raise ValueError("ground raster cell %r does not divide the terrain cell %r" % (meta["cell"], TERRAIN_CELL))
@@ -441,7 +462,7 @@ def make_entry(b, campus_poly, parts, terrain, lidar, y0, info):
            "eleTag": rules.parse_number(tags.get("ele")), "roofTopElev": None, "groundElev": None,
            "dip": y_base - ground[0], "rise": ground[-1] - y_base, "gone": False, "stepped": False,
            "lidarUsed": False, "wall": None, "roofTop": None, "top": None, "ridge": None, "why": "no lidar data",
-           "roofMedian": None, "wallShare": None, "deck": False, "yard": None}
+           "roofMedian": None, "wallShare": None, "deck": False, "yard": None, "baseY0": y_base}
     info[bid] = rec
     L = lidar.get(bid) if lidar else None
     used = False
@@ -670,7 +691,12 @@ def follow_height(e, patch, old_height, old_ridge):
     """An override changed `height`: make the roof and the parts agree with it, so the change shows.
 
     Where ground parts cover the footprint the game draws the parts and never the box at `height`,
-    so an override of `height` alone would change nothing on screen.
+    so an override of `height` alone would change nothing on screen. What follows:
+    - a pitched roof keeps its rise: the ridge moves by the same amount;
+    - the roof levels that stood at the old `height` (within HEIGHT_FOLLOW_BAND) go to the new one,
+      and the roof boxes standing on them move along. Every other part stays as the lidar measured it;
+    - a building that only has roof boxes: they all move with the roof;
+    - no roof level at the old `height`: the parts are dropped, or the new height would not show.
     -> text for the report, or None when nothing had to follow.
     """
     h = e.get("height")
@@ -687,23 +713,105 @@ def follow_height(e, patch, old_height, old_ridge):
         notes.append("ridge moved with it to %s m" % num(roof["ridgeHeight"], 2))
     parts = e.get("parts")
     if parts and "parts" not in patch:
-        if any(q["minHeight"] < 0.5 or q["minHeight"] + delta < 0.5 for q in parts):
-            del e["parts"]
-            notes.append("its %d parts were dropped: they are roof levels measured for a height of %s m and would hide the "
-                         "new one (put `parts` in the override to keep or replace them)" % (len(parts), num(old_height, 2)))
-        else:
+        levels = [q for q in parts if q["minHeight"] < 0.5]
+        main = [q for q in levels if abs(q["height"] - old_height) <= HEIGHT_FOLLOW_BAND]
+        if not levels and all(q["minHeight"] + delta >= 0.5 for q in parts):
             for q in parts:
                 q["minHeight"] = ry(q["minHeight"] + delta)
                 q["height"] = ry(q["height"] + delta)
             notes.append("its %d roof boxes moved %+.2f m with the roof" % (len(parts), delta))
+        elif main:
+            shifts = {}
+            for q in main:
+                shifts[q["height"]] = h - q["height"]
+                q["height"] = ry(h)
+            boxes = 0
+            for q in parts:
+                d = next((s for top, s in shifts.items() if abs(q["minHeight"] - top) <= 0.01), None)
+                if q["minHeight"] >= 0.5 and d is not None:
+                    q["minHeight"] = ry(q["minHeight"] + d)
+                    q["height"] = ry(q["height"] + d)
+                    boxes += 1
+            rest = len(parts) - len(main) - boxes
+            notes.append("%s moved with it%s; %s"
+                         % ("the roof level at that height" if len(main) == 1 else "the %d roof levels at that height" % len(main),
+                            ", and the %d roof boxes standing on it" % boxes if boxes else "",
+                            "the other %d parts stay as the lidar measured them" % rest if rest else "there are no other parts"))
+        else:
+            del e["parts"]
+            notes.append("its %d parts were dropped: none of its roof levels stood at %s m, so they would hide the new "
+                         "height (put `parts` in the override to keep or replace them)" % (len(parts), num(old_height, 2)))
     return "; ".join(notes) or None
+
+
+def follow_base(e, patch, old_base, old_height, old_ridge):
+    """An override moved `baseY`: keep what the lidar measured at its real elevation.
+
+    Every height in an entry counts from `baseY`. The lidar measured the roof in absolute terms, so when
+    the base moves up by d, `height`, the ridge, the parts and qa.lidarHeight move down by d (fields the
+    override gives itself are left alone). Only for heights that came from the lidar.
+    -> (shift applied to the heights, text for the report), or (0.0, None).
+    """
+    b = e.get("baseY")
+    if isinstance(b, bool) or not isinstance(b, (int, float)):
+        return 0.0, None                # the validator reports it
+    d = b - old_base
+    if abs(d) < 0.005 or not any(str(x).startswith("lidar:") for x in e.get("sources", [])):
+        return 0.0, None
+    moved = []
+    if "height" not in patch:
+        e["height"] = ry(old_height - d)
+        moved.append("`height`")
+    roof = e.get("roof") if isinstance(e.get("roof"), dict) else {}
+    roof_patch = patch.get("roof") if isinstance(patch.get("roof"), dict) else {}
+    if old_ridge is not None and "ridgeHeight" in roof and "ridgeHeight" not in roof_patch:
+        roof["ridgeHeight"] = ry(old_ridge - d)
+        moved.append("the ridge")
+    parts = e.get("parts")
+    if parts and "parts" not in patch:
+        kept = []
+        for q in parts:
+            if q["minHeight"] >= 0.5:
+                q["minHeight"] = ry(q["minHeight"] - d)
+            q["height"] = ry(q["height"] - d)
+            if q["height"] - max(q["minHeight"], 0.0) >= MIN_PART:
+                kept.append(q)
+        e["parts"] = kept
+        moved.append("the %d parts" % len(kept) + (" (%d fell below the new base and were dropped)" % (len(parts) - len(kept))
+                                                   if len(kept) < len(parts) else ""))
+    qa = e.get("qa") if isinstance(e.get("qa"), dict) else {}
+    qa_patch = patch.get("qa") if isinstance(patch.get("qa"), dict) else {}
+    if isinstance(qa.get("lidarHeight"), (int, float)) and "lidarHeight" not in qa_patch:
+        qa["lidarHeight"] = ry(qa["lidarHeight"] - d)
+    if not moved:
+        return -d, None
+    return -d, "%s moved %+.2f m, so the roof stays at the elevation the lidar measured" % (", ".join(moved), -d)
+
+
+def rebase_info(entries, info):
+    """The report numbers count from the measured baseY; an override may have moved it. Count from the new one."""
+    for e in entries:
+        r = info.get(e["id"])
+        b = e.get("baseY")
+        if not r or isinstance(b, bool) or not isinstance(b, (int, float)):
+            continue
+        up = b - r["baseY0"]
+        if abs(up) < 0.005:
+            continue
+        for k in ("wall", "roofTop", "top", "ridge", "roofMedian"):
+            if r.get(k) is not None:
+                r[k] = r[k] - up
+        r["dip"] = r["dip"] + up
+        r["rise"] = r["rise"] - up
+        r["baseY0"] = b
 
 
 def apply_overrides(entries, messages):
     """data/overrides/buildings.json: {id: {field: value}}. Dicts merge deeply, lists replace, null removes.
 
-    Two keys are instructions rather than fields:
+    Three keys are instructions rather than plain fields:
     - "skip": true takes the entry out of the manifest (a model elsewhere already contains it).
+    - "baseY": the anchor follows, and lidar heights keep their absolute elevation, see follow_base().
     - "height" without "parts": the roof and the parts follow, see follow_height().
 
     -> {"changed": [ids], "skipped": [ids], "notes": [text for the report]}
@@ -729,7 +837,14 @@ def apply_overrides(entries, messages):
             continue
         old_height = e["height"]
         old_ridge = e["roof"].get("ridgeHeight")
+        old_base = e["baseY"]
         deep_merge(e, json.loads(json.dumps(patch)))
+        if "baseY" in patch:
+            shift, note = follow_base(e, patch, old_base, old_height, old_ridge)
+            if note:
+                out["notes"].append("%s: `baseY` %s to %s m, %s" % (bid, num(old_base, 2), num(e["baseY"], 2), note))
+            old_height = old_height + shift
+            old_ridge = old_ridge + shift if old_ridge is not None else None
         if "height" in patch and "heightSource" not in patch:
             e["heightSource"] = "override"
         if "height" in patch:
@@ -860,7 +975,10 @@ def victory_salute(terrain, derived_dir):
 
     Position: the published coordinates, replaced by the spot the lidar stage found
     (data/derived/statue.json) when it found one. The point is left out of points.json
-    once data/overrides/props.json has a prop with the id "victory_salute".
+    once data/overrides/props.json has a prop with the id "victory_salute". A prop with another
+    id that stands on the spot (the lead's is "statue") leaves the point in place, because the
+    map directory and the QA views find the statue through it; the point then names that prop in
+    `tags.prop`, so nobody draws the statue twice (see statue_prop).
     """
     lat, lon = VICTORY_SALUTE_LATLON
     x, z = coords.to_local(lat, lon)
@@ -890,8 +1008,23 @@ def victory_salute(terrain, derived_dir):
             "x": x, "y": ry(terrain.at(x, z)), "z": z, "tags": tags}
 
 
-def build_trees(points, terrain, derived_dir, messages):
-    """Lidar trees when data/derived/trees.json exists; OSM trees that no lidar tree explains are kept."""
+def statue_prop(statue, props):
+    """The id of the prop that stands on the statue point (within STATUE_PROP_REACH), or None."""
+    best = None
+    for q in props:
+        d = math.hypot(q["x"] - statue["x"], q["z"] - statue["z"])
+        if d <= STATUE_PROP_REACH and (best is None or (d, q["id"]) < best):
+            best = (d, q["id"])
+    return best[1] if best else None
+
+
+def build_trees(points, terrain, derived_dir, messages, entries=()):
+    """Lidar trees when data/derived/trees.json exists; OSM trees that no lidar tree explains are kept.
+
+    A trunk inside a building outline is dropped (a courtyard, that is a hole of the outline, is
+    outside). The lidar stage already keeps tree tops off the footprints, so this catches the
+    rest: inventory and OSM positions, and footprints that changed since the lidar stage ran.
+    """
     osm_trees = [p for p in points if p["tags"].get("natural") == "tree"]
     out = []
     p = derived_dir / "trees.json"
@@ -917,6 +1050,20 @@ def build_trees(points, terrain, derived_dir, messages):
             rec["species"] = "broadleaf_medium"
         out.append(rec)
         kept += 1
+    boxes = [(geom.polygons_bbox(e["footprint"]), e) for e in entries]
+    outside, dropped = [], []
+    for t in out:
+        x, z = t["x"], t["z"]
+        hit = next((e["id"] for (x0, z0, x1, z1), e in boxes
+                    if x0 <= x <= x1 and z0 <= z <= z1 and geom.point_in_polygons(x, z, e["footprint"])), None)
+        if hit is None:
+            outside.append(t)
+        else:
+            dropped.append("(%s, %s) in %s" % (x, z, hit))
+    if dropped:
+        messages.append("%d trees dropped, trunk inside a building outline: %s%s"
+                        % (len(dropped), "; ".join(dropped[:8]), " ..." if len(dropped) > 8 else ""))
+    out = outside
     out.sort(key=lambda t: (t["x"], t["z"], t["height"]))
     return out, len(osm_trees), kept
 
@@ -1099,9 +1246,10 @@ def heights_report(entries, info, lidar, y0, duplicates, inside, overridden):
                          "" if r["wallShare"] is None else "%d%%" % round(100.0 * r["wallShare"]), num(r["roofMedian"]), num(r["roofTop"]),
                          len(tops) if tops else "none: one level", "%s to %s" % (num(tops[0]), num(tops[-1])) if tops else "", boxes or ""])
         L += table(["id", "name", "`height`", "roof at that level", "roof median", "roof top", "ground parts", "their tops", "roof boxes"], rows)
-        L += ["", "A consumer that can draw only one box for a building in this table gets the smaller error from the median. "
-              "Rows with no ground parts are too small to be cut into levels (under 300 m2 on campus) or have a lower wing "
-              "that is too small to count as a level.", ""]
+        L += ["", "A consumer that can draw only one box for a building in this table gets the smaller error from the median."
+              + (" Rows with no ground parts are too small to be cut into levels (under 300 m2 on campus) or have a lower wing "
+                 "that is too small to count as a level." if any(not t[3] for t in shown) else "")
+              + " Buildings whose `height` is set by an override are not in this table; `volume-fit.md` lists them.", ""]
 
     # ---- ground along the outline ----
     dips = sorted(r["dip"] for r in info.values())
@@ -1210,9 +1358,12 @@ def heights_report(entries, info, lidar, y0, duplicates, inside, overridden):
             L += ["Taken out of the manifest by `\"skip\": true` (a model elsewhere contains them): "
                   + ", ".join(sorted(overridden["skipped"], key=numeric_id)) + ". They are in none of the tables above.", ""]
         if overridden["notes"]:
-            L += ["An override of `height` is followed by the rest of the entry, so the change shows: roof boxes move with the "
-                  "roof, a pitched roof keeps its rise, and roof levels (parts standing on the ground) are dropped unless the "
-                  "override gives `parts` too.", ""]
+            L += ["An override of `baseY` moves the reference of every height in the entry, so the lidar heights move the other "
+                  "way and the roof stays at its measured elevation. An override of `height` is followed by the rest of the "
+                  "entry, so the change shows: a pitched roof keeps its rise, the roof levels that stood at the old `height` "
+                  "go to the new one with the roof boxes standing on them, and every other part stays as measured (if no "
+                  "level stood at the old `height`, the parts are dropped). An override that gives `parts` itself is taken "
+                  "as it is. The tables above count from the new `baseY`.", ""]
             L += ["- " + n for n in overridden["notes"]]
             L += [""]
     return "\n".join(L).rstrip("\n") + "\n"
@@ -1264,8 +1415,12 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     box = world_box(buildings)
     terrain = Terrain.from_ground(derived_dir, y0)
     if terrain is None:
+        if (derived_dir / "buildings.json").exists() or (derived_dir / "trees.json").exists():
+            # never mix lidar heights with a flat ground: every baseY and every tree would float or sink
+            raise SystemExit("data/derived/ has lidar products but no ground raster (ground_1m.f32 + ground_1m.json). "
+                             "Restore them from git, or rebuild with: python pipeline/run.py --lidar")
         terrain = Terrain.flat(box)
-        messages.append("no data/derived/ground.npy: flat terrain (run python pipeline/run.py --lidar)")
+        messages.append("no data/derived/ground_1m.f32: flat terrain (run python pipeline/run.py --lidar)")
     elif tuple(float(v) for v in box) != terrain.box():
         messages.append("the lidar ground raster covers %s but the data now needs %s: re-run python pipeline/run.py --lidar"
                         % (terrain.box(), box))
@@ -1293,6 +1448,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         messages.append("data/building-specs/%s: keys not in FacadeSpec dropped: %s" % (f, ", ".join(keys)))
     overridden = apply_overrides(entries, messages)
     entries, duplicates, inside = drop_skipped(entries, info, duplicates, inside, overridden["skipped"], messages)
+    rebase_info(entries, info)
     props = load_props(PROPS_SRC, messages)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1306,9 +1462,12 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     write_array(out_dir / "areas.json", area_feats)
     statue = victory_salute(terrain, derived_dir)
     statue_is_prop = any(q["id"] == statue["id"] for q in props)
+    drawn_by = None if statue_is_prop else statue_prop(statue, props)
+    if drawn_by:
+        statue["tags"]["prop"] = drawn_by
     point_feats = build_points(points, terrain, None if statue_is_prop else statue)
     write_array(out_dir / "points.json", point_feats)
-    trees, n_osm_trees, n_osm_kept = build_trees(points, terrain, derived_dir, messages)
+    trees, n_osm_trees, n_osm_kept = build_trees(points, terrain, derived_dir, messages, entries)
     write_array(out_dir / "trees.json", trees)
     write_array(out_dir / "props.json", props)
 
@@ -1347,7 +1506,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept,
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
         "statue": {"x": statue["x"], "y": statue["y"], "z": statue["z"], "source": statue["tags"]["source:position"],
-                   "in": "props.json" if statue_is_prop else "points.json"},
+                   "in": "props.json" if statue_is_prop else "points.json", "drawnByProp": drawn_by},
         "messages": messages,
     }
     if not quiet:

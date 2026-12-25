@@ -15,11 +15,12 @@
  *     times a green of the blade's own, darker at the root and lighter and yellower at the tip. The normal
  *     points almost straight up on both faces, so the blades take the sun and the shadows as the lawn does.
  *
- * Every frame costs a uniform. Blades are copied to the GPU again only when the camera has moved 0.2 m,
- * turned 5 degrees or new tiles were made, and tiles are made a few thousand cells per frame, by distance
- * moved, never by the clock. Off on low quality: init() adds nothing and update() does nothing.
+ * Every frame costs a uniform. Blades are chosen for the view and copied to the GPU again only when the
+ * camera has moved 0.2 m, turned 4.5 degrees or new tiles were made (field.ts packs with that much room to
+ * spare), and tiles are made a few thousand cells per frame, by distance moved, never by the clock.
+ * Off on low quality: init() adds nothing and update() does nothing.
  */
-import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
 import type { GameSystem, PathFeature } from '../../../shared/types';
 import { fetchList, track } from '../data';
 import { streetGridAngle } from '../ground/classify';
@@ -27,7 +28,7 @@ import { currentGround } from '../ground/current';
 import type { GroundQuery } from '../ground/query';
 import { LAWN_COLOR } from '../ground/surfaces';
 import { advanceWind, releaseWind, WIND_GLSL, windUniforms } from '../wind';
-import { GrassField, PACK_MARGIN, PACK_SLACK, PRESETS, STRIDE, viewPlanes, type GrassPreset, type GrassView } from './field';
+import { GrassField, KEEP_BASE_MAX, PACK_MARGIN, PACK_SLACK, PRESETS, STRIDE, viewPlanes, type GrassPreset, type GrassView } from './field';
 import { lawnNoiseData, NOISE_SIZE } from './noise';
 
 export interface GrassSystemOptions {
@@ -77,9 +78,14 @@ const LEAN_MOWN = 0.22;
 const LEAN_WIND = 1.0;
 /** How far the shading normal follows the lean (0 = straight up). */
 const NORMAL_TILT = 0.3;
-/** Brightness at the root and at the tip, relative to the lawn's colour. */
-const TONE_ROOT = 0.78;
-const TONE_TIP = 1.16;
+/**
+ * Brightness at the root and at the tip, relative to the lawn's colour. A blade is a triangle, so two thirds of
+ * what shows of it is nearer the root: these two average to the lawn's own brightness over the blade.
+ */
+const TONE_ROOT = 0.74;
+const TONE_TIP = 1.5;
+/** One side of a blade is this much darker and the other this much lighter at the root: the fold along its middle. */
+const FOLD = 0.12;
 /** A camera that moved further than this in one frame was teleported: fill the ring at once. */
 const JUMP = 2.5;
 
@@ -89,7 +95,7 @@ uniform vec3 uGrassCam;      // camera, world
 uniform vec4 uGrassRing;     // radius, 1 / ( radius - near ), falloff, keepScale
 uniform vec4 uGrassShape;    // height (m), root width (m), widening per meter, growth rate
 uniform vec4 uGrassLean;     // own, mown, wind, normal tilt
-uniform vec2 uGrassTone;     // brightness at the root, at the tip
+uniform vec3 uGrassTone;     // brightness at the root, at the tip; the fold
 uniform vec2 uGrassRot;      // cos, sin of the street grid bearing: the lawn material's uGRot
 uniform vec3 uGrassColor;
 uniform sampler2D uGrassNoise;
@@ -110,7 +116,7 @@ float gRand = fract( gYaw * 0.61803 );
 
 // How alive: field.ts keepAt() again (not clamped at 1, so that inside "near" the last ranks finish growing).
 float gDist = distance( gRoot, uGrassCam );
-float gU = clamp( ( uGrassRing.x - gDist ) * uGrassRing.y, 0.0, 1.5 );
+float gU = clamp( ( uGrassRing.x - gDist ) * uGrassRing.y, 0.0, ${KEEP_BASE_MAX.toFixed(2)} );
 float gKeep = pow( gU, uGrassRing.z ) * uGrassRing.w;
 float gAlive = clamp( ( gKeep - ( gRank + 0.5 ) / 256.0 ) * uGrassShape.w, 0.0, 1.0 );
 
@@ -124,10 +130,10 @@ gCol *= 1.0 + 0.06 * gStripe;
 float gDry = smoothstep( 0.58, 0.9, gNa.b * 0.7 + gNb.b * 0.3 );
 gCol = mix( gCol, gCol * vec3( 1.35, 1.12, 0.8 ), gDry * 0.55 );
 // a green of its own, then root to tip
-gCol *= 0.86 + 0.28 * gTint;
-gCol *= mix( vec3( 0.94, 1.0, 1.05 ), vec3( 1.07, 1.0, 0.9 ), gRand );
+gCol *= 0.8 + 0.4 * gTint;
+gCol *= mix( vec3( 0.92, 1.0, 1.06 ), vec3( 1.09, 1.0, 0.88 ), gRand );
 float gAlong = position.y;
-vGrassColor = gCol * mix( uGrassTone.x, uGrassTone.y, gAlong ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
+vGrassColor = gCol * mix( uGrassTone.x, uGrassTone.y, gAlong ) * ( 1.0 + uGrassTone.z * 2.0 * position.x ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
 
 // Shape. The blade turns its flat side to the camera (to within a third of a turn, by blade), so none is edge-on.
 float gH = uGrassShape.x * gTall * gAlive;
@@ -160,7 +166,6 @@ function makeNoise(): DataTexture {
 }
 
 export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem {
-  let group: Group | null = null;
   let mesh: Mesh | null = null;
   let geometry: InstancedBufferGeometry | null = null;
   let material: MeshStandardMaterial | null = null;
@@ -179,7 +184,7 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
     uGrassRing: { value: [10, 0.125, 2.5, 1] },
     uGrassShape: { value: [HEIGHT, 0.008, WIDEN, GROW] },
     uGrassLean: { value: [LEAN_OWN, LEAN_MOWN, LEAN_WIND, NORMAL_TILT] },
-    uGrassTone: { value: [TONE_ROOT, TONE_TIP] },
+    uGrassTone: { value: [TONE_ROOT, TONE_TIP, FOLD] },
     uGrassRot: { value: [1, 0] },
     uGrassColor: { value: [...LAWN_COLOR] },
     uGrassNoise: { value: null as DataTexture | null },
@@ -207,7 +212,6 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
       field = new GrassField(preset, ground, noiseData ? { data: noiseData, cos: Math.cos(gridAngle), sin: Math.sin(gridAngle) } : null);
       field.clip = options.clip ?? null;
     }
-    if (mesh) mesh.visible = false;
     if (geometry) geometry.instanceCount = 0;
     if (stats) Object.assign(stats, { blades: 0, triangles: 0, tiles: 0, drawCalls: 0, keepScale: 1, storedBlades: 0, storedBytes: 0 });
   };
@@ -237,6 +241,8 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
       geometry = new InstancedBufferGeometry();
       // One triangle: x is across the blade (-0.5 .. 0.5), y along it (0 root, 1 tip). The shader does the rest.
       geometry.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0]), 3));
+      // Never read (the shader sets the normal), but without the attribute three.js shades the material flat.
+      geometry.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
       blades = new InstancedBufferAttribute(new Float32Array(preset.maxBlades * STRIDE), STRIDE);
       blades.setUsage(DynamicDrawUsage);
       geometry.setAttribute('aBlade', blades);
@@ -258,25 +264,20 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );\nnonPerturbedNormal = normal;');
       };
 
+      // `visible` is left to whoever wants the grass hidden (the lab's ?grass=0): with no blades to draw the
+      // instance count is 0, and three.js then issues no draw call.
       mesh = new Mesh(geometry, material);
-      mesh.name = 'nature:grass:blades';
+      mesh.name = 'nature:grass';
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = true; // against `sphere`, kept around the ring
       mesh.matrixAutoUpdate = false;
-      mesh.visible = false;
-
-      // The group is what other code switches on and off; the mesh inside is switched by this system.
-      group = new Group();
-      group.name = 'nature:grass';
-      group.matrixAutoUpdate = false;
-      group.add(mesh);
       stats = {
         blades: 0,
         triangles: 0,
         tiles: 0,
         drawCalls: 0,
-        geometryBytes: blades.array.byteLength + 36,
+        geometryBytes: blades.array.byteLength + 72,
         textureBytes: NOISE_SIZE * NOISE_SIZE * 4,
         radius: preset.radius,
         density: preset.density,
@@ -285,12 +286,12 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
         storedBlades: 0,
         storedBytes: 0,
       };
-      group.userData = stats;
-      ctx.scene.add(group);
+      mesh.userData = stats;
+      ctx.scene.add(mesh);
     },
 
     update(dt, ctx) {
-      if (!group || !mesh || !geometry || !blades || !preset || !stats) return;
+      if (!mesh || !geometry || !blades || !preset || !stats) return;
       advanceWind(dt, self);
       const ground = currentGround();
       if (ground !== bound) bind(ground);
@@ -323,6 +324,8 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
       if (field.backlog && field.work(x, z, jumped ? Infinity : preset.cellsPerFrame) > 0) repack = true;
       const fov = cam.getEffectiveFOV();
       if (!repack) repack = packedAt.distanceToSquared(last) >= PACK_SLACK * PACK_SLACK || fx * packedDir.x + fy * packedDir.y + fz * packedDir.z < turnLimit || fov !== packedFov || cam.aspect !== packedAspect;
+      // thinned to fit the budget and now with room to spare: pack again until it has filled out
+      if (!repack) repack = field.keepScale < 1 && field.packed < preset.maxBlades * 0.9;
       fresh = false;
       if (!repack) return;
 
@@ -341,7 +344,6 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
         blades.addUpdateRange(0, count * STRIDE);
         blades.needsUpdate = true;
       }
-      mesh.visible = count > 0;
       uniforms.uGrassRing.value[3] = field.keepScale;
       sphere.center.copy(last);
       sphere.radius = preset.radius + PACK_SLACK + 0.5;
@@ -359,11 +361,10 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
     dispose() {
       gone = true;
       releaseWind(self);
-      group?.removeFromParent();
+      mesh?.removeFromParent();
       geometry?.dispose();
       material?.dispose();
       noise?.dispose();
-      group = null;
       mesh = null;
       geometry = null;
       material = null;

@@ -57,8 +57,8 @@ const material = new ShaderMaterial({
 });
 material.name = 'overlay:capture';
 
-/** Things that are not architecture: they would only scribble over the drawing. */
-const CLUTTER = /overlay|statue|sky|cloud|tree|leaf|leaves|foliage|grass|hedge|shrub|flower|bird|people|person|crowd|water|lamp|bench|debug|particle/i;
+/** Things that are not architecture: they would only scribble over the drawing. Checked down to the level of whole models. */
+const CLUTTER = /overlay|statue|sky|cloud|tree|leaf|leaves|foliage|grass|hedge|shrub|flower|bird|people|person|crowd|water|lamp|bench|furniture|vehicle|debug|particle|model:prop:/i;
 
 /** Oriented box around a footprint, for leaving a building out of the picture. */
 export function holeFor(e: BuildingEntry, margin = 1.5): { hole: Vector4; turn: Vector4 } {
@@ -107,12 +107,12 @@ export async function capture(renderer: WebGLRenderer, scene: Scene, pose: Pose,
   camera.updateMatrixWorld();
 
   const hidden: Object3D[] = [];
-  scene.traverse((o) => {
-    if (!o.visible) return;
-    if ((o as Light).isLight) return;
-    if (CLUTTER.test(o.name) || (o as { isPoints?: boolean }).isPoints || (o as { isLine?: boolean }).isLine || (o as { isSprite?: boolean }).isSprite) hidden.push(o);
-    else if (o.name.startsWith('placeholder:light')) hidden.push(o);
-  });
+  const sort = (o: Object3D): void => {
+    if (!o.visible || (o as Light).isLight) return;
+    if (CLUTTER.test(o.name) || (o as { isPoints?: boolean }).isPoints || (o as { isLine?: boolean }).isLine || (o as { isSprite?: boolean }).isSprite || o.name.startsWith('placeholder:light')) hidden.push(o);
+    else if (!o.name.startsWith('model:')) for (const c of o.children) sort(c); // parts of a building may be called anything
+  };
+  sort(scene);
   const u = material.uniforms as { uHole: { value: Vector4[] }; uTurn: { value: Vector4[] }; uHoles: { value: number } };
   u.uHoles.value = Math.min(MAX_HOLES, without.length);
   without.slice(0, MAX_HOLES).forEach((e, i) => {

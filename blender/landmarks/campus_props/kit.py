@@ -3,7 +3,7 @@
 Palette. Small parts (bronze, granite, dark joints, roof metal ...) would each cost a draw call as a material of their
 own. They share one material instead: an image of big one-colour blocks plus a roughness/metalness image. A face picks
 its block by name: any material name listed in PALETTE works in every geo.Mesh builder. The blocks are 32 px and the
-face samples the middle, so neither WebP nor mip levels mix the colours of two blocks (check_palette reads it back).
+face samples the middle, so neither WebP nor the first four mip levels mix the colours of two blocks.
 """
 import json
 import math
@@ -33,11 +33,11 @@ REPORT = []
 PALETTE = {
     "bronze": ("#4a3b2c", 0.45, 0.6), "granite": ("#4b4846", 0.35, 0.0), "granite_dark": ("#2b2a2b", 0.3, 0.0),
     "bowl_glaze": ("#b3b595", 0.5, 0.0), "bowl_inside": ("#8f9a86", 0.55, 0.0), "nozzle": ("#2c2d2f", 0.5, 0.5),
-    "ball": ("#6e4a33", 0.16, 0.0), "slot": ("#231f1b", 0.9, 0.0), "wet_stone": ("#8d7c5e", 0.35, 0.0),
+    "ball": ("#8a5a30", 0.16, 0.0), "slot": ("#231f1b", 0.9, 0.0), "wet_stone": ("#8d7c5e", 0.35, 0.0),
     "joint": ("#6d655b", 0.95, 0.0), "roof": ("#4a4f50", 0.45, 0.35), "roof_rib": ("#3d4142", 0.45, 0.35),
-    "capband": ("#4f4a45", 0.7, 0.0), "mullion": ("#3a3a38", 0.5, 0.2), "tile_green": ("#5f8574", 0.4, 0.0),
+    "capband": ("#38332f", 0.7, 0.0), "mullion": ("#3a3a38", 0.5, 0.2), "tile_green": ("#5f8574", 0.4, 0.0),
     "tile_cream": ("#ddd2b6", 0.5, 0.0), "letter": ("#3f362c", 0.5, 0.4), "plaque": ("#33302d", 0.4, 0.3),
-    "foot": ("#a39d92", 0.9, 0.0), "lens": ("#f2ead6", 0.35, 0.0), "red_line": ("#b04a4c", 0.7, 0.0),
+    "foot": ("#a39d92", 0.9, 0.0), "lens": ("#f2ead6", 0.35, 0.0), "red_line": ("#96494a", 0.7, 0.0),
     "blue_line": ("#4b6f93", 0.7, 0.0), "drain": ("#3a3a3a", 0.6, 0.3), "steel": ("#b9bcbd", 0.35, 0.8),
     "dark_tile": ("#5e7a78", 0.3, 0.0), "soil": ("#4a3d30", 1.0, 0.0),
 }
@@ -69,7 +69,7 @@ def library():
     """A fresh mats.Library that already holds the palette material."""
     lib = mats.Library()
     b, o = _palette_images()
-    lib.add(mats.pbr("palette", base=b, orm=o))
+    lib.add(bpy.data.materials.get("palette") or mats.pbr("palette", base=b, orm=o))
     return lib
 
 
@@ -81,6 +81,10 @@ class Mesh(geo.Mesh):
             uv = [palette_uv(mat)] * len(idx)
             mat = "palette"
         super().face(idx, mat, smooth, uv, isl)
+
+    def geo_face(self, pts, mat, uv):
+        """A flat face with ready-made UVs (copying faces from another Mesh)."""
+        super().face([self.vert(p) for p in pts], mat, False, uv, None)
 
     def turned(self, c, runs, mat, n=24, phase=0.0, uv_scale=None):
         """A turned shape with crisp edges: `runs` is a list of profiles, each smooth in itself."""
@@ -126,26 +130,18 @@ class Ground:
                 + (grid[iz + 1, ix] * (1 - fx) + grid[iz + 1, ix + 1] * fx) * fz)
 
     def top(self, pos):
-        """f(u, v) -> height of the higher of the two grounds at campus-grid (u, v) from pos, relative to raw ground
-        at pos (the height of the prop's origin)."""
+        """f(u, v) -> height of the drawn (blurred) ground at campus-grid (u, v) from pos, relative to the raw ground at
+        pos (the height of the prop's origin). Pads follow the drawn ground only: the raw one is up to 15 cm off it, and
+        a pad that also cleared the raw one stood on a dark step. The drawn triangles rise up to 4.4 cm over this
+        field round the arch, 3.6 cm on the Tower Lawn and 0.4 cm at the paseo fountain (measured in the game), which
+        is what the lifts of the pads are for."""
         z0 = self.at(self.raw, *pos)
         c, s = math.cos(dims.THETA), math.sin(dims.THETA)
 
         def f(u, v):
             e, n = pos[0] + u * c - v * s, pos[1] + u * s + v * c
-            return max(self.at(self.raw, e, n), self.at(self.smooth, e, n)) - z0
+            return self.at(self.smooth, e, n) - z0
         return f
-
-    def plane(self, pos, half_u, half_v, c=(0.0, 0.0), lift=0.03):
-        """(z0, zu, zv): the plane z = z0 + zu * u + zv * v that follows the ground over a rectangle and lies at least
-        `lift` above it everywhere."""
-        f = self.top(pos)
-        pts = [(c[0] + half_u * i / 6, c[1] + half_v * j / 6) for i in range(-6, 7) for j in range(-6, 7)]
-        A = np.array([(1.0, u, v) for u, v in pts])
-        h = np.array([f(u, v) for u, v in pts])
-        k = np.linalg.lstsq(A, h, rcond=None)[0]
-        k[0] += float(np.max(h - A @ k)) + lift
-        return tuple(float(x) for x in k)
 
 
 # ------------------------------------------------------------------------------------------------------------- output

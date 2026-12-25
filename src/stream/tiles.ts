@@ -10,18 +10,22 @@ import type { Family } from '../facade/core/palette';
 import type { Bank } from './bank';
 import type { Cargo } from './cargo';
 import type { Fader, Lane } from './fade';
-import type { GpuTile } from './format';
+import type { GpuPart, GpuTile } from './format';
 import { type ChunkMeshes, type FarChunk, type FarRange, type Passes, type StreamMesh, chunkMeshes, farChunk } from './mesh';
-import { FAMILY_ORDER } from './pack';
+import { FAMILY_ORDER, GLASS_GROUP } from './pack';
 import { type Fine, type Item, type ItemInit, type Level, makeItem } from './planner';
 import type { Reconciled, ToMake } from './reconcile';
 import { type StreamSettings, midOf } from './settings';
+import { glassCasts } from './shadow';
 import { type RegionInfo, type RegionLine, type TileInfo, type WorldBox, tileOrigin } from './tile-index';
 
 export const TILE_POOL = 'tiles';
 export const REGION_POOL = 'regions';
 /** The far level is drawn with this family, whatever the building is made of. */
 const FAR_FAMILY: Family = 'paint';
+
+/** Lets the sun through: the glass of a building whose interior is loaded. */
+const isClear = (p: GpuPart): boolean => p.group === GLASS_GROUP && !glassCasts(p.building);
 
 /** Meters of detail missing one level down: window reveals and brick from lod 1, whole windows and doors from far. */
 const TILE_GAIN: [number, number] = [0.25, 1.5];
@@ -183,7 +187,7 @@ export class TileLayer {
       next: () => {
         const c = left.shift();
         if (!c) return;
-        const made = chunkMeshes(c, tile.origin, (g) => this.bank.get(FAMILY_ORDER[g]!), this.passes);
+        const made = chunkMeshes(c, tile.origin, (g) => this.bank.get(FAMILY_ORDER[g]!), this.passes, isClear);
         for (const { group, mesh } of made.meshes) {
           mesh.name = `${item.id}:${level}:${FAMILY_ORDER[group]}`;
           this.group.add(mesh);
@@ -287,6 +291,11 @@ export class TileLayer {
   /** Call when a level of a tile has become ready, or the far level of its region: what casts and what is seen may change. */
   arrived(item: TileItem): void {
     if (!item.fading) this.settle(item);
+  }
+
+  /** The glass of some building has started or stopped casting. */
+  shade(): void {
+    for (const r of this.regions) for (const t of r.tiles) for (const c of t.levels.flatMap((l) => l ?? [])) c.shade();
   }
 
   dispose(): void {

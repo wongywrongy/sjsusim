@@ -28,12 +28,14 @@ import { type Fine, type Item, Planner, type View } from './planner';
 import { reconcile } from './reconcile';
 import { SETTINGS, type StreamSettings } from './settings';
 import { type FileInfo, type RegionInfo, type TileIndex, checkIndex, checkRegion, regionIdOf, regionOrigin } from './tile-index';
+import { watchGlass } from './shadow';
 import { REGION_POOL, type RegionItem, TILE_POOL, type TileItem, TileLayer } from './tiles';
 import { WorkerClient } from './workers';
 import { type ZoneFiles, watchZones } from './zones';
 
 export type { FamilyMaterials } from './bank';
 export { SETTINGS, type StreamSettings } from './settings';
+export { setGlassCasts } from './shadow';
 export { type Zone, type ZoneFiles, addZone } from './zones';
 
 export interface StreamOptions {
@@ -157,6 +159,7 @@ class StreamSystem implements GameSystem {
   /** Called whenever something has landed or failed; only while the player waits. */
   private onChange: (() => void) | null = null;
   private stopZones: (() => void) | null = null;
+  private stopGlass: (() => void) | null = null;
   private readonly view: View = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0, vx: 0, vz: 0 };
   private plannedAt = 0;
   private plannedX = Infinity;
@@ -225,6 +228,10 @@ class StreamSystem implements GameSystem {
     this.stopZones = watchZones((zone, added) => {
       if (added) this.planner.add([this.objects.addZone(zone)]);
       else for (const it of this.objects.items.filter((i) => i.zone === zone)) this.removeObject(it);
+    });
+    this.stopGlass = watchGlass((id) => {
+      this.objects.shade(id);
+      this.tiles.shade();
     });
     this.look(ctx, 0);
     window.__stream = this.handle();
@@ -697,6 +704,7 @@ class StreamSystem implements GameSystem {
   dispose(): void {
     this.stopped = true;
     this.stopZones?.();
+    this.stopGlass?.();
     for (const a of this.aborts.values()) a.abort();
     this.aborts.clear();
     this.decoder.dispose();

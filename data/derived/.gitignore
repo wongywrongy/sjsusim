@@ -1,0 +1,4 @@
+# Large lidar rasters (49 MB): not in git.
+# Rebuild them with: python pipeline/run.py --lidar   (see pipeline/README.md, "Rasters for other tracks")
+# The plain build (npm run data) does not need them: it reads ground_1m.f32, which is committed.
+*.npy

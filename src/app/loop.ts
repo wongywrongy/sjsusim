@@ -1,6 +1,7 @@
 /**
  * The order of one frame, with no three.js and no DOM in it, so the tests run the code the game runs.
  *
+ *   (before the first frame: startSystems, every system's init() in list order)
  *   input, once
  *   for each 60 Hz step the frame pays for:   the player, then every system's step(), in list order
  *   the camera and ctx.player, placed between the last two steps
@@ -10,6 +11,65 @@
  * step() is where things move and decide: fixed length, no camera, no wall clock. update() only draws.
  */
 import type { GameContext, GameSystem } from '../../shared/types';
+
+export interface StartOptions {
+  /**
+   * May `sys` start while `before`, the system ahead of it in the list, is still starting? Default: never, so every
+   * system finds the ones before it finished. The shell says yes only for two neighbours of its own default list that
+   * are known not to need each other (slots.ts, `early`); a page's own systems always start one after the other.
+   */
+  together?: (sys: GameSystem, before: GameSystem) => boolean;
+  /** Called as each system begins to start, with its place in the list. */
+  progress?: (index: number, of: number) => void;
+  report?: (message: string, error: unknown) => void;
+  now?: () => number;
+}
+
+export interface Started {
+  /** The systems that started, in list order whichever finished first: that is the order of step() and update(). */
+  running: GameSystem[];
+  /** Per id: milliseconds its init() took, or "failed: <why>". */
+  ms: Record<string, number | string>;
+}
+
+/**
+ * `await init(ctx)` for each system, in list order. One that fails is reported and left out; the others go on.
+ * Resolves when all of them have started or failed.
+ */
+export async function startSystems(list: readonly GameSystem[], ctx: GameContext, options: StartOptions = {}): Promise<Started> {
+  const report = options.report ?? ((message: string, error: unknown) => console.error(message, error));
+  const now = options.now ?? (() => performance.now());
+  const ms: Record<string, number | string> = {};
+  const started = new Set<GameSystem>();
+  const start = async (sys: GameSystem): Promise<void> => {
+    const t0 = now();
+    try {
+      await sys.init(ctx);
+      started.add(sys);
+      ms[sys.id] = Math.round(now() - t0);
+    } catch (e) {
+      // One broken track must not take the game down; it does show up as a console error.
+      report(`[app] system "${sys.id}" failed to start:`, e);
+      ms[sys.id] = `failed: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  };
+  let open: Promise<void>[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const sys = list[i]!;
+    const before = list[i - 1];
+    if (!(before && options.together?.(sys, before))) {
+      await Promise.all(open);
+      open = [];
+    }
+    options.progress?.(i, list.length);
+    open.push(start(sys));
+  }
+  await Promise.all(open);
+  // The report lists the systems in list order too, not in the order they happened to finish.
+  const ordered: Record<string, number | string> = {};
+  for (const sys of list) if (sys.id in ms) ordered[sys.id] = ms[sys.id]!;
+  return { running: list.filter((sys) => started.has(sys)), ms: ordered };
+}
 
 /** Calls the systems. One that throws in step() or update() is switched off, with one report; the others go on. */
 export class SystemRunner {

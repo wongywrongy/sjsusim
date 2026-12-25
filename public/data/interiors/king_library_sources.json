@@ -1,0 +1,13 @@
+{
+ "about": "Which parts of king_library.json follow a source and which are placed by guess.",
+ "floors": {
+  "1": "spine, columns, atrium, escalators, desks from photos; rooms on both sides placed by guess from the library's own list of ground-floor services",
+  "2": "atrium edge and campus-end rooms from photos; the rest of the plan is a guess",
+  "3": "repeats floor 2's plan",
+  "4": "atrium edge from photos; study floor by its description",
+  "5": "atrium edge from photos; corridor with display cases from a photo, its place is a guess",
+  "6": "stack floor from photos of floors 6 to 8; plan is a guess",
+  "7": "repeats floor 6",
+  "8": "reading room from photos, its place from lidar; the rest repeats floor 6"
+ }
+}

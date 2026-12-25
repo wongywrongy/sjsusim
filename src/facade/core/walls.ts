@@ -44,6 +44,19 @@ const smooth = (a: number, b: number, x: number): number => {
 
 export { topAt };
 
+/** Where a wall begins: in the ground when it stands on it, else where the lower neighbour's roof is. */
+export function wallFoot(vol: Volume, run: Run): number {
+  return vol.ground && run.baseT < 0.05 ? Math.min(0, run.footT) : run.baseT;
+}
+
+/**
+ * Ambient occlusion for the bottom of a box that now starts at `foot` under the ground, chosen so the
+ * value at the ground line stays `aoGround` when it runs straight up to `aoTop` at `top`.
+ */
+export function footAo(aoGround: number, aoTop: number, foot: number, top: number): number {
+  return foot < 0 && top > 0.5 ? Math.max(0.2, aoGround + ((aoTop - aoGround) * foot) / top) : aoGround;
+}
+
 export function runFrame(vol: Volume, run: Run): Frame {
   return makeFrame(run.ax, run.az, run.bx, run.bz, vol.y0, run.uOff, 0);
 }
@@ -68,13 +81,15 @@ function wallMaterial(spec: StyleSpec, vol: Volume, run: Run): (t: number) => st
 }
 
 /** Ambient occlusion on a wall: dark at the ground, under eaves and in inside corners. */
-function wallAo(spec: StyleSpec, vol: Volume, run: Run): (s: number, t: number) => number {
+function wallAo(spec: StyleSpec, vol: Volume, run: Run, straightFoot = false): (s: number, t: number) => number {
   const grounded = vol.ground && run.baseT < 0.05;
   const overhang = vol.roof.kind !== 'flat' ? Math.max(spec.eave, 0.2) : spec.pent ? 0.4 : 0;
   const L = run.length;
   return (s, t) => {
     let a = 1;
-    if (grounded) a *= 0.6 + 0.4 * smooth(0, 1.7, t);
+    // Far away the part under the ground has no row of its own: its lowest point is shaded so that the
+    // straight line up to the 1.7 m row passes the ground line as dark as it should be (or as near as 0 allows).
+    if (grounded) a *= t < 0 && straightFoot ? Math.max(0, 0.6 + (0.4 * t) / 1.7) : 0.6 + 0.4 * smooth(0, 1.7, t);
     else if (run.baseT > 0.05) a *= 0.72 + 0.28 * smooth(0, 1.0, t - run.baseT);
     if (overhang > 0) a *= 0.7 + 0.3 * smooth(0, 0.5 + overhang, topAt(run, s) - t);
     if (run.turn0 < -0.3) a *= 0.76 + 0.24 * smooth(0, 1.3, s);
@@ -88,9 +103,11 @@ export function emitWalls(ctx: EmitCtx, vol: Volume): void {
   for (const run of vol.runs) {
     if (run.hidden || run.length < 1e-3) continue;
     const f = runFrame(vol, run);
-    const panel = new WallPanel(run.length, run.baseT, run.top);
+    const panel = new WallPanel(run.length, wallFoot(vol, run), run.top);
     const topMin = panel.tTopMin;
     if (vol.ground && run.baseT < 0.05) {
+      // the ground line keeps its own row, so the part under the ground costs two triangles and the shading above it stays as it was
+      if (ctx.lod < 2) panel.addLevel(0);
       if (spec.baseH > 0.02 && ctx.lod < 2) panel.addLevel(spec.baseH);
       panel.addLevel(1.7);
     } else if (run.baseT > 0.05) {
@@ -105,7 +122,14 @@ export function emitWalls(ctx: EmitCtx, vol: Volume): void {
     // The plan only keeps openings that fit, so addOpening accepts them all; the check stays as a guard.
     const cut: Opening[] = [];
     if (ctx.lod < 2) for (const o of run.openings) if ((ctx.detail <= -2 && isPane(o)) || panel.addOpening(o)) cut.push(o);
-    panel.emit(ctx.w, f, wallMaterial(spec, vol, run), wallAo(spec, vol, run));
+    let material = wallMaterial(spec, vol, run);
+    if (ctx.lod === 2 && panel.tBottom < 0) {
+      // without a row at the ground line the lowest band is judged where its part above the ground lies
+      const above = material;
+      const mid = Math.min(0.85, vol.H / 2);
+      material = (t) => above(t < mid ? mid : t);
+    }
+    panel.emit(ctx.w, f, material, wallAo(spec, vol, run, ctx.lod === 2));
     for (const o of cut) emitOpening(ctx, f, o);
   }
 }

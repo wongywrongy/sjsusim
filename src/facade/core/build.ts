@@ -47,7 +47,11 @@ function emit(plan: BuildingPlan, lod: 0 | 1 | 2, detail: Detail, doorways: Emit
     else {
       emitWalls(ctx, vol);
       emitRoof(ctx, vol);
-      if (lod === 2) return;
+      if (lod === 2) {
+        // massing and roof only; an invented penthouse is massing
+        emitRooftop(ctx, vol, i);
+        return;
+      }
       emitBands(ctx, vol);
       emitPilasters(ctx, vol);
       emitCornerBoards(ctx, vol);

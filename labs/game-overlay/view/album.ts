@@ -16,7 +16,7 @@ const CSS = `
 #ov-album i.later { opacity: 0.55; border-style: dashed; }
 #ov-story { position: fixed; left: 50%; top: 12vh; width: min(780px, 86vw); transform: translateX(-50%); text-align: center; z-index: 5; pointer-events: none; font: 400 clamp(19px, 2.5vh + 4px, 31px)/1.42 Georgia, "Iowan Old Style", "Times New Roman", serif; color: #fff; text-shadow: 0 0 2px rgba(3, 12, 28, .95), 0 1px 12px rgba(3, 12, 28, .9), 0 0 34px rgba(3, 12, 28, .8); opacity: 0; transition: opacity 0.6s; text-wrap: balance; }
 #ov-story.on { opacity: 1; }
-#ov-story.low { top: auto; bottom: 8.5vh; font-size: clamp(17px, 1.9vh + 4px, 26px); }
+#ov-story.low { top: auto; bottom: max(84px, 12.5vh); font-size: clamp(17px, 1.9vh + 4px, 26px); }
 @media (max-width: 700px) { #ov-album { bottom: 34px; left: 8px; gap: 4px; } #ov-album i { width: 40px; height: 29px; } #ov-story.low { bottom: 92px; } }
 `;
 

@@ -1,10 +1,18 @@
-"""Download the raw files the backdrop is built from, once each.
+"""Download the raw files the backdrop is built from, about 83 MB. They are not in git (data/raw/.gitignore).
 
-    .venv\\Scripts\\python.exe tools/backdrop/fetch.py            # downloads what is missing
-    .venv\\Scripts\\python.exe tools/backdrop/fetch.py osm        # one source only
-    .venv\\Scripts\\python.exe tools/backdrop/fetch.py osm --force
+    .venv\\Scripts\\python.exe -I -X utf8 tools/backdrop/fetch.py                # downloads what is missing
+    .venv\\Scripts\\python.exe -I -X utf8 tools/backdrop/fetch.py dem imagery    # these sources only
+    .venv\\Scripts\\python.exe -I -X utf8 tools/backdrop/fetch.py osm --force    # again, over the old file
+    .venv\\Scripts\\python.exe -I -X utf8 tools/backdrop/fetch.py --check        # no download, only compare
+    ... --to some/folder                                                     # somewhere else than data/raw
+    ... --latest                                                             # OpenStreetMap as it is today
 
-Everything lands in data/raw/backdrop_*. The build (build.py) never goes online.
+Only needed to rebuild: the game reads public/data/backdrop/, which is in git. The build (build.py) never goes online.
+
+After a download every file is compared with raw_files.json, the fingerprints of what the shipped files were built from.
+If all are the same, build.py gives the shipped bytes. OpenStreetMap is asked for its state at that time (OSM_DATE);
+the other three only offer their current state, so they can change. A build from changed files works, but its result
+has to be looked at again. After that, `--check --record` stores the new fingerprints.
 
 | Name    | File                              | Source and license                                              |
 |---------|-----------------------------------|-----------------------------------------------------------------|
@@ -13,6 +21,7 @@ Everything lands in data/raw/backdrop_*. The build (build.py) never goes online.
 | imagery | backdrop_imagery_near.png, _far   | USGS "Imagery Only" tiles (NAIP, Landsat), public domain        |
 | trees   | backdrop_street_trees.csv         | City of San Jose Open Data, Street Tree layer, CC BY            |
 """
+import hashlib
 import io
 import json
 import math
@@ -24,7 +33,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / "data" / "raw"
+RAW = ROOT / "data" / "raw"      # --to changes it
+RECORD = Path(__file__).resolve().parent / "raw_files.json"
 sys.path.insert(0, str(ROOT / "shared"))
 import coords  # noqa: E402
 
@@ -61,14 +71,16 @@ def get(url, data=None, timeout=300, tries=4, pause=8):
 # ---------------------------------------------------------------- OpenStreetMap
 
 OVERPASS = "https://overpass-api.de/api/interpreter"
+#: The state of the map the shipped files were built from (`osm3s.timestamp_osm_base` of that download).
+OSM_DATE = "2026-12-25T04:40:29Z"
 
 
-def overpass_query():
+def overpass_query(latest=False):
     s, w, n, e = city_bbox_deg()
     roads = ("motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian|road|busway"
              "|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link")
     return (
-        "[out:json][timeout:240][maxsize:1073741824][bbox:%.5f,%.5f,%.5f,%.5f];(" % (s, w, n, e)
+        "[out:json][timeout:240][maxsize:1073741824]%s[bbox:%.5f,%.5f,%.5f,%.5f];(" % ("" if latest else '[date:"%s"]' % OSM_DATE, s, w, n, e)
         + 'way["building"];relation["building"]["type"="multipolygon"];'
         + 'way["building:part"];relation["building:part"]["type"="multipolygon"];'
         + 'way["highway"~"^(%s)$"];' % roads
@@ -87,12 +99,12 @@ def fetch_osm(force):
     out = RAW / "backdrop_osm.json"
     if out.exists() and not force:
         return print("exists: %s" % out.name)
-    query = overpass_query()
+    query = overpass_query("--latest" in sys.argv)
     print("Overpass query:\n  %s" % query)
     body = get(OVERPASS, urllib.parse.urlencode({"data": query}).encode("utf-8"), timeout=400, tries=2, pause=30)
     data = json.loads(body)
     if data.get("remark"):
-        raise SystemExit("Overpass did not finish: %s" % data["remark"])
+        raise SystemExit("Overpass did not finish: %s\nIf it is the date it cannot do, --latest asks for today's map." % data["remark"])
     if len(data["elements"]) < 5000:
         raise SystemExit("suspiciously few elements: %d" % len(data["elements"]))
     out.write_bytes(body)
@@ -219,16 +231,73 @@ def fetch_trees(force):
     print("wrote %s: %d trees, %.1f MB" % (out.name, len(rows), out.stat().st_size / 1e6))
 
 
+# ---------------------------------------------------------------- are these the same files?
+
+FILES = {
+    "osm": ["backdrop_osm.json"], "dem": ["backdrop_dem_near.tif", "backdrop_dem_far.tif"],
+    "imagery": ["backdrop_imagery_near.png", "backdrop_imagery_near.json", "backdrop_imagery_far.png", "backdrop_imagery_far.json"],
+    "trees": ["backdrop_street_trees.csv"],
+}
+
+
+def fingerprint(path):
+    """SHA-256 of what a file says, not of how it was packed: pixels of a PNG, map elements without the answer's header."""
+    if path.suffix == ".png":
+        from PIL import Image
+        with Image.open(path) as im:
+            body = ("%s %d %d " % (im.mode, *im.size)).encode() + im.tobytes()
+    elif path.name == "backdrop_osm.json":
+        elements = json.loads(path.read_bytes())["elements"]
+        elements.sort(key=lambda e: (e["type"], e["id"]))
+        body = json.dumps(elements, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    else:
+        body = path.read_bytes()
+    return hashlib.sha256(body).hexdigest()
+
+
+def check(names, record):
+    """Compare with raw_files.json. True if everything is there and the same."""
+    known = json.loads(RECORD.read_text(encoding="utf-8")) if RECORD.exists() else {}
+    same = True
+    for f in (f for n in names for f in FILES[n]):
+        if not (RAW / f).exists():
+            print("  missing    %s" % f)
+            same = False
+            continue
+        now = fingerprint(RAW / f)
+        if record:
+            known[f] = now
+        same &= known.get(f) == now
+        print("  %s %s" % ("same      " if known.get(f) == now else "DIFFERENT ", f))
+    if record:
+        RECORD.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        print("wrote %s" % RECORD.name)
+    elif not same:
+        print("Not what the shipped files were built from: build.py will give a different result. Look at it before shipping.")
+    return same
+
+
 SOURCES = {"osm": fetch_osm, "dem": fetch_dem, "imagery": fetch_imagery, "trees": fetch_trees}
 
 
 def main(argv):
-    force = "--force" in argv
+    global RAW
+    argv = list(argv)
+    if "--to" in argv:
+        i = argv.index("--to")
+        RAW = Path(argv[i + 1]).resolve()
+        RAW.mkdir(parents=True, exist_ok=True)
+        del argv[i:i + 2]
     names = [a for a in argv if not a.startswith("-")] or list(SOURCES)
-    for name in names:
-        if name not in SOURCES:
-            raise SystemExit("unknown source %r; pick from %s" % (name, ", ".join(SOURCES)))
-        SOURCES[name](force)
+    unknown = [a for a in argv if a.startswith("-") and a not in ("--force", "--check", "--record", "--latest")]
+    unknown += [n for n in names if n not in SOURCES]
+    if unknown:
+        raise SystemExit("unknown: %s. Sources are %s" % (", ".join(unknown), ", ".join(SOURCES)))
+    if "--check" not in argv:
+        for name in names:
+            SOURCES[name]("--force" in argv)
+    if not check(names, "--record" in argv) and "--check" in argv:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

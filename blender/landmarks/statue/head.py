@@ -308,6 +308,8 @@ def build(Q, f, fine=True):
         if len(i):
             c = cells(Q[i], 0.0058, 2)
             tuft[i] = F32(0.0024) * np.sqrt(np.maximum(1 - (c / F32(0.0046)) ** 2, 0)) - F32(0.0012)
+    dot = np.hypot(Q[:, 0], (Q[:, 2] - F32(f.mouth_z - 0.0165)) * F32(1.3))   # the small patch under the lip stays plain
+    tuft = tuft * smoothstep(0.0060, 0.0100, dot)
     d = d - g * (F32(0.0024 if f.beard == "full" else 0.0014) + tuft * F32(1.0 if f.beard == "full" else 0.7))
     return smin(d, ear(q, f), 0.004)
 

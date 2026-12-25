@@ -47,9 +47,9 @@ for (const [k, v] of new URLSearchParams(o.with ?? '')) url.searchParams.set(k, 
 const browser = await openChrome(gpu);
 let exit = 0;
 const hard = setTimeout(() => {
-  console.error('[run] FAILED: took more than 4 minutes; closing the browser to free the GPU');
+  console.error('[run] FAILED: took too long; closing the browser');
   void browser.close().finally(() => process.exit(124));
-}, 240_000);
+}, o.full ? 240_000 : 90_000);
 try {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await noReloads(context);

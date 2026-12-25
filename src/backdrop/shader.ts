@@ -2,12 +2,19 @@
 import { ShaderChunk, ShaderLib } from 'three';
 
 /**
- * Keep everything in front of the far plane. Low quality ends the view at 1500 m, which would cut off most of downtown:
- * whatever lies further is squeezed onto the far plane instead. Those things then share one depth, so they are drawn
- * from far to near (see `farFirst` in index.ts). The hills lie a hair behind that (HILL_DEPTH), the sky at 1.
+ * Keep everything in front of the far plane. Low quality ends the view at 1500 m, which would cut off most of downtown.
+ * So the last tenth of the view distance has to hold everything from there to infinity, still in the right order. That
+ * leaves one step of depth for some 20 m, so whatever shares a step is drawn from far to near (`farFirst` in index.ts).
+ * The hills lie a hair behind (HILL_DEPTH), the sky at 1.
  */
 export const DEPTH_CLAMP = /* glsl */ `
-  gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999998);
+  if (projectionMatrix[2][3] < 0.0) {
+    float start = 0.9 * projectionMatrix[3][2] / (projectionMatrix[2][2] + 1.0);
+    if (gl_Position.w > start) {
+      float before = projectionMatrix[3][2] / start - projectionMatrix[2][2];
+      gl_Position.z = 0.999998 * gl_Position.w - max(0.0, 0.999998 - before) * start;
+    }
+  }
 `;
 export const HILL_DEPTH = '0.999999';
 

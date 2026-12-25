@@ -17,6 +17,7 @@ import control  # noqa: E402
 import doors  # noqa: E402
 import parking  # noqa: E402
 import roads  # noqa: E402
+import tracks  # noqa: E402
 import walk  # noqa: E402
 from coords import r  # noqa: E402
 
@@ -61,19 +62,19 @@ def roads_json(R, spots):
     return {"version": 1, "lanes": by_id(lanes), "turns": by_id(turns), "junctions": by_id(junctions), "parking": by_id(spots)}
 
 
-def walk_json(W):
+def walk_json(W, junctions):
     nodes = [compact({"id": walk.key_str(n), "x": r(W.xz[n][0], 2), "z": r(W.xz[n][1], 2), "door": W.door_at.get(n)}) for n in W.at_node if W.at_node[n]]
     edges = [compact({
         "id": e["id"], "a": walk.key_str(e["a"]), "b": walk.key_str(e["b"]), "kind": e["kind"], "points": line(e["points"]), "width": r(e["width"], 2),
-        "junction": e["junction"], "phase": e["phase"], "guessed": sorted(set(e["guessed"])),
+        "junction": e["junction"] if e["junction"] in junctions else None, "phase": e["phase"], "guessed": sorted(set(e["guessed"])),
     }) for e in W.edges.values()]
     by_id = lambda rows: sorted(rows, key=lambda x: x["id"])  # noqa: E731
     return {"version": 1, "nodes": by_id(nodes), "edges": by_id(edges)}
 
 
-def doors_json(rows):
+def doors_json(rows, W):
     return [{"id": d["id"], "building": d["building"], "x": r(d["p"][0], 2), "z": r(d["p"][1], 2), "bearingDeg": r(d["bearing"], 1) % 360,
-             "width": r(d["width"], 2), "source": d["source"]} for d in rows if "p_node" in d]
+             "width": r(d["width"], 2), "source": d["source"]} for d in rows if W.door_at.get(d.get("p_node")) == d["id"] and W.at_node[d["p_node"]]]
 
 
 def write(name, data):
@@ -87,6 +88,7 @@ def main():
     obs = geo.Obstacles(m.solid)
     R = roads.Roads(m, obs)
     control.assign(R)
+    tracks.build(R)
     W = walk.Walk(m, obs, R)
     W.join()
     found = doors.collect(m, W, R, W.notes)
@@ -96,7 +98,7 @@ def main():
     spots = parking.curb(R) + parking.lots(R, walk_lines)
     data = roads_json(R, spots)
     write("roads.json", data)
-    feet, ways_in = walk_json(W), doors_json(found)
+    feet, ways_in = walk_json(W, {j["id"] for j in data["junctions"]}), doors_json(found, W)
     write("walk.json", feet)
     write("doors.json", ways_in)
     if "--notes" in sys.argv:
