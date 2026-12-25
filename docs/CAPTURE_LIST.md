@@ -24,8 +24,8 @@ It was made from the notes in `docs/modeling/` and `data/building-specs/` on 202
 - Cloudy days show the wall colors best.
 - For size, lay a tape measure pulled out to 1 m, or a sheet of letter paper (28 cm long), against the thing.
 - Write measurements in a note, or photograph the tape so that the numbers can be read.
-- Save pictures in `refs/<folder>/`. The folder is under each name in the list. Make it if it is not there. Put `kyle` in the file
-  name: `kyle-north-side.jpg`.
+- Save pictures in `refs/<folder>/`. The folder is under each name in the list. Make it if it is not there. Put `own` in the file
+  name: `own-north-side.jpg`.
 - They are for looking at only. `refs/` is never uploaded or shipped, and no photo becomes a texture.
 
 **Directions.** The campus is turned, so this page uses the streets. *North* is toward San Fernando Street, *south* toward San Salvador
