@@ -36,3 +36,11 @@ One line each. Newest last.
 - Version 1.0 is frozen at 02:15 on Dec 25 (owner: finish the plan, then end the swarm). What is not in the main game by then is off and listed as such.
 - The passing-period prototype is deleted; Dusk Run is the game. It stays in the git history.
 - `npm run build` needs only Node: shrub placement (Python) runs with `npm run data`, not with the build.
+- One shared surface layer adds grain, relief, joints and stains to every wall and pavement instead of new textures per building; it adds no draw calls.
+- Tree trunks the survey put inside a road are moved behind the curb by the map pipeline (645). 15 with no room there are left out.
+- The statue stands in a lawn with a narrow brick ring, as in the photos. Its two ground lights at night are invented.
+- Rooms in 12 academic buildings are generated from a kit: only the door, its floor height and the outline are real. They are marked approximate in the data.
+- The aerial photo layer on the ground stays off in version 1 (`?photo=1` shows it): its raw pixels can't be in the repo, and the game's own materials look better up close.
+- Walls and ground use 1K color pictures at `medium` and `high`; `high` adds 1K relief maps (512 px at `medium`).
+- Up to four jobs share the RTX 4090.
+- Cut from version 1.0: bike docks, shade from neighboring buildings in the bakes, five small campus buildings as models, tier 2 interiors, the test block on the Paseo.

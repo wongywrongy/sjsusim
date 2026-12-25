@@ -8,8 +8,8 @@ import { root } from './gpu.mjs';
 export async function serve(dir) {
   dir = resolve(dir);
   const { preview } = await import('vite');
-  // Several parts may run at once: each starts looking for a free port somewhere else.
-  const server = await preview({ root, logLevel: 'error', build: { outDir: dir }, preview: { host: '127.0.0.1', port: 4200 + (process.pid % 700), strictPort: false } });
+  // Port 0: the system picks a free one. Windows reserves whole ranges (4342-4441 on this PC), so a number of our own can fail.
+  const server = await preview({ root, logLevel: 'error', build: { outDir: dir }, preview: { host: '127.0.0.1', port: 0, strictPort: false } });
   const requests = new Map();
   server.httpServer.on('request', (req) => {
     const path = decodeURIComponent((req.url ?? '/').split('?')[0]);

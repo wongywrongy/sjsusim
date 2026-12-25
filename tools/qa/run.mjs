@@ -8,6 +8,7 @@
 //   node tools/qa/run.mjs --final                the last checks before a release, on the build in dist/ as it is
 //                                                (--build: `npm run build` first; --site DIR: another one): the four contact sheets, the three browsers, the scripted player in the running
 //                                                game, the map and the models against their sources. Report: .tmp/qa/final/report.md
+//   node tools/qa/run.mjs --final --again a,b    run these parts once more, keep the folder's results of the others, write the report anew
 //   --jobs N   parts without GPU that may run at once. Default: as many as the free memory allows, at most 4
 //
 // The build comes first and everything is checked on that one copy, so files that other agents save meanwhile change
@@ -48,14 +49,16 @@ const final = argv.includes('--final');
 if (final) argv.splice(argv.indexOf('--final'), 1);
 const release = final && argv.includes('--build'); // the real `npm run build`, into dist/
 if (release) argv.splice(argv.indexOf('--build'), 1);
-const o = { site: '', out: join(SCRATCH, final ? 'final/run' : 'run'), only: '', skip: '', jobs: 0, report: '' };
-const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N] [--final [--build]]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
+const o = { again: '', site: '', out: join(SCRATCH, final ? 'final/run' : 'run'), only: '', skip: '', jobs: 0, report: '' };
+const usage = (m) => { console.error(`[qa] ${m}\nusage: node tools/qa/run.mjs [--only a,b | --again a,b] [--skip a,b] [--site DIR] [--out DIR] [--report FILE] [--jobs N] [--final [--build]]\nparts: ${PARTS.map((p) => p.id).join(', ')}`); process.exit(2); };
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
   if (!argv[i].startsWith('--') || !(k in o) || argv[i + 1] === undefined) usage(`don't understand "${argv[i]}"`);
   o[k] = k === 'jobs' ? Number(argv[++i]) : argv[++i];
 }
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const again = Boolean(o.again); // run these parts, keep what the folder has of the others, write the report anew
+if (again) o.only = o.again;
 for (const id of [...list(o.only), ...list(o.skip)]) if (!PARTS.some((p) => p.id === id)) usage(`there is no part "${id}"`);
 o.out = resolve(o.out);
 const isDefault = o.out === join(SCRATCH, 'run');
@@ -66,7 +69,7 @@ if (release) mkdirSync(o.site, { recursive: true });
 else if (o.site) { o.site = resolve(o.site); if (!existsSync(join(o.site, 'index.html'))) usage(`${o.site} is not a finished build: it has no index.html`); }
 const chosen = PARTS.filter((p) => (o.only ? list(o.only).includes(p.id) : final ? FINAL.includes(p.id) : !p.finalOnly) && !list(o.skip).includes(p.id));
 const dist = o.site || join(o.out, 'dist');
-if (!o.site && !chosen.some((p) => p.id === 'build') && chosen.some((p) => p.id !== 'code')) chosen.unshift(PARTS[0]); // the others need it
+if (!again && !o.site && !chosen.some((p) => p.id === 'build') && chosen.some((p) => p.id !== 'code')) chosen.unshift(PARTS[0]); // the others need it
 
 // ---------- a clean folder, one run at a time ----------
 
@@ -78,7 +81,7 @@ if (existsSync(flag)) {
   if (alive) usage(`another run (process ${pid}) is using ${o.out}. Give yours its own --out`);
 }
 const before = existsSync(join(o.out, 'summary.json')) ? readJson(join(o.out, 'summary.json')) : null;
-if (existsSync(o.out)) {
+if (existsSync(o.out) && !again) {
   if (!(o.out + sep).startsWith(SCRATCH + sep)) { if (readdirSync(o.out).length) usage(`${o.out} is not empty, and only folders under .tmp/qa/ are emptied`); }
   else for (const e of readdirSync(o.out)) if (join(o.out, e) !== dist) rmSync(join(o.out, e), { recursive: true, force: true });
 }
@@ -97,6 +100,7 @@ const WORD = { pass: 'pass', warn: 'pass, with warnings', fail: 'FAIL', notrun: 
 /** Run one part; whatever happens, there is a result. */
 async function runPart(p, extra) {
   const file = join(o.out, `${p.id}.json`);
+  rmSync(file, { force: true }); // --again: a part that crashes must not pass with its old result
   const [command, args] = p.run;
   // A part may wait a long time for its turn on the GPU; its own time limit starts when it has the lock.
   const r = await run(command, [...args, '--out', o.out, ...extra], { timeout: p.gpu ? 50 * 60_000 : 180_000 });

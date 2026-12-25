@@ -3,12 +3,11 @@
 The brief is `SWARM_PROMPT.md`. Read it. This file holds the shared rules, the commands and the checks.
 Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
-## Version 1.0 freeze (owner, Dec 25: finish v1.0, then the swarm ends)
+## Version 1.0 is done, the swarm has ended (owner, Dec 25)
 
-- **Cutoff: 02:15.** What isn't in the main game (`/`, not a lab page) and working at medium by then is switched off and listed as weak or not started. No new scope, no second passes, no new helpers.
-- Land early: put the working version behind its slot first, improve after. The main game has to start at any minute.
-- The map changes one last time (Geodata's run around 01:00). After that nobody changes `public/data/` by hand or by rerun, except the lead. Interiors then check their door thresholds against the drawn ground once more.
-- Last report, 12 lines or fewer: what is in the main game, one picture from there at medium, what it costs at medium (draw calls, triangles, texture MB), what is weak or guessed, any license that isn't CC0. Then stop: no servers, browsers or Blender left running.
+- No new agent waves unless the owner asks. State, weak spots and the next three things: `docs/STATUS.md`. How to run: `README.md`.
+- After any change: `npm run typecheck`, `npm test`, `npm run build`, then `node tools/qa/run.mjs --final` (about 10 minutes, tests `dist/` in Chrome, Edge and Firefox).
+- After a landmark model changes: `node tools/bake/bake.mjs --all`, then `node tools/assets/gpu-models.mjs`.
 
 ## Priorities right now (from the owner)
 
@@ -21,7 +20,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 - Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
 - Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
 - **Know when to stop.** For shapes, done is when a student would recognize it and nothing is visibly broken at eye height: at most two rounds of in-game pictures per building or room. For trees, surfaces and light, done is when the picture holds up beside a photo of the same place. Don't chase errors under 10 cm, identical bytes, seams you only see at 1 m, or faults in another track: send its owner one message and go on. Don't sit and wait for a picture if you can hand over without it.
-- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to three jobs share it.
+- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to four jobs share it.
 
 ## Shared rules (lead-owned; ask the lead to change them)
 
@@ -34,7 +33,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 - **Folders.** Write only inside your own folders (table below). Read anything.
 - **Git.** Only the lead runs git. Don't commit, stash, checkout or reset.
 - **npm.** Add packages only with `node tools/lock-run.mjs npm -- npm install <pkg>`.
-- **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to three jobs run on the RTX 4090 at once while 4.5 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
+- **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to four jobs run on the RTX 4090 at once while 4.5 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
   `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the card named in `SJSU_GPU_NAME`, by default the RTX 4090 (`tools/blender.mjs` sets it on the second machine). Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
 - **Performance.** Never judge frame rate on the 4090. The target is a MacBook Air at 1080p medium and a recent phone. Report draw calls, triangles, texture memory and download bytes instead.
 - **Light baking.** Not until the lead marks a building `shapeFinal`. Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.

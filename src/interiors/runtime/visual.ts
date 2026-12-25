@@ -74,7 +74,8 @@ export class InteriorVisual {
   /** 1 while the camera stands outdoors, 0 indoors; takes a second to change. -1: not known yet. */
   private outdoors = -1;
   private clock = 0;
-  private seen = '';
+  /** Zone the camera was in when the visible ones were last picked, '' outdoors, null: pick again. */
+  private seen: string | null = null;
   private gone = false;
 
   private constructor(
@@ -159,7 +160,7 @@ export class InteriorVisual {
     this.stats.zones++;
     this.stats.triangles += z.triangles;
     this.stats.geometryMB += z.bytes / 1e6;
-    this.seen = '';
+    this.seen = null; // '' is what it is outdoors: the new zone would stay hidden from there
   }
 
   private block(root: Object3D): void {
@@ -336,7 +337,7 @@ export class InteriorVisual {
     // which zones can be seen from where the camera is
     const zone = room ? space.data.zones.find((z) => z.id === room.zone) : null;
     const key = zone ? zone.id : '';
-    if (key !== this.seen || !this.stats.shown.length) this.show(zone ?? null, key);
+    if (key !== this.seen) this.show(zone ?? null, key);
     this.pickDetail(c);
   }
 
@@ -352,7 +353,7 @@ export class InteriorVisual {
       if (on) this.stats.shown.push(z.data.id);
     }
     for (const p of this.pieces) {
-      const on = list.has(this.names[p.zone]!);
+      const on = this.zones[p.zone]!.root !== null && list.has(this.names[p.zone]!); // no floor yet, no furniture
       if (p.solid >= 0) this.solid!.setVisibleAt(p.solid, on);
       if (p.glass >= 0) this.glass!.setVisibleAt(p.glass, on);
     }

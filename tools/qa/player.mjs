@@ -296,21 +296,41 @@ for (const [a, b] of [['4th and San Fernando', 'King Library'], ['King Library',
 
 // ---------- 1. main routes ----------
 
+/** The first `d` meters of a line. */
+const upTo = (points, d) => {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len >= d) return [...out, [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len]];
+    d -= len;
+    out.push(b);
+  }
+  return out;
+};
 let routeMeters = 0;
 const walkedRoutes = [];
 for (const r of routes) {
-  const pts = route(r.from, r.to);
+  let pts = route(r.from, r.to);
   if (!pts || pts.length < 2) {
     part.add('fail', `route:${r.name}`, `${r.name}: no open way between ${at(...r.from)} and ${at(...r.to)}: every path is cut by a building`, { rank: 100 });
     marks.push({ x: r.from[0], z: r.from[1], label: r.name, color: '#d11' });
     continue;
   }
-  const w = follow(pts, `route ${r.name}`, { run: false });
+  let w = follow(pts, `route ${r.name}`, { run: false });
+  // A path may run on past the closed edge of the world (src/streets/ends.ts), where nobody is meant to get: walk up to it.
+  const edge = !w.done && w.blocks.find((b) => !b.passed);
+  let cut = 0;
+  if (edge && /^streets:end:/.test(edge.solid ?? '') && edge.d > 0.8 * w.length) {
+    cut = w.length - edge.d;
+    pts = upTo(pts, edge.d - 1);
+    w = follow(pts, `route ${r.name}`, { run: false });
+  }
   const back = follow([...pts].reverse(), `route ${r.name}, back`);
   routeMeters += w.walked + back.walked;
   walkedRoutes.push(pts);
   const bad = [...w.blocks, ...back.blocks].filter((b) => !b.passed);
-  if (w.done && back.done) part.add('pass', `route:${r.name}`, `${r.name}: ${w.length.toFixed(0)} m, walked there and ran back`);
+  if (w.done && back.done) part.add('pass', `route:${r.name}`, `${r.name}: ${w.length.toFixed(0)} m, walked there and ran back${cut ? `; the last ${cut.toFixed(0)} m of the path lie behind the closed edge of the world at ${at(edge.x, edge.z)}` : ''}`);
   else {
     const b = bad[0] ?? { x: pts[0][0], z: pts[0][1] };
     part.add('fail', `route:${r.name}`, `${r.name}: stuck at ${at(b.x, b.z)} after ${(b.d ?? 0).toFixed(0)} of ${w.length.toFixed(0)} m${b.solid ? `, at ${names.get(b.solid) ?? b.solid}` : ''}`, { rank: 90, x: b.x, z: b.z });

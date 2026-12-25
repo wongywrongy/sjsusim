@@ -239,6 +239,12 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     self.indoors?.leave(b.entry.id, ME);
   }
 
+  /** Part of another building's model? Models name their doors alike ("door_main"). Streaming calls a model's group "model:<id>". */
+  function ofAnother(o: Object3D, id: string): boolean {
+    for (let p: Object3D | null = o; p; p = p.parent) if (p.name.startsWith('model:')) return p.name !== `model:${id}`;
+    return false;
+  }
+
   /** Stand-ins for what is now really there: plain floors behind the glass, shut door leaves, the ground under the house. */
   function hideExterior(b: Building): void {
     if (!b.visual || !b.space) return;
@@ -254,7 +260,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
         if (!b.ground.has(o)) b.ground.set(o, cutGround(o, b.entry.outline));
       } else if (cuts.length + open.length && (o as Mesh).isMesh && !own.has(o) && !b.ground.has(o)) b.ground.set(o, cutBoxes(o as Mesh, cuts, grid, open));
       if (!o.visible || !o.name || o === b.visual!.group) return;
-      if (names.some((n) => o.name.startsWith(n))) {
+      if (names.some((n) => o.name.startsWith(n)) && !ofAnother(o, b.entry.id)) {
         o.visible = false;
         b.hidden.push(o);
       }

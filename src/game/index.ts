@@ -114,6 +114,9 @@ export function createGameSystem(): DuskRunSystem {
 
   let offered: string | null = null;
   let unoffer: (() => void) | null = null;
+  /** The goal, in a line that stays on screen during a run. */
+  let task = '';
+  let untask: (() => void) | null = null;
 
   const body = (): Body => {
     const s = app.controller!.state;
@@ -127,6 +130,24 @@ export function createGameSystem(): DuskRunSystem {
     unoffer?.();
     unoffer = id ? hud.prompt({ id: `dusk-run:${id}`, label }, use) : null;
     offered = id;
+  }
+
+  function goal(text: string): void {
+    if (text === task) return;
+    untask?.();
+    untask = text ? hud.message(text, { stay: true }) : null;
+    task = text;
+  }
+
+  /** What to do next, for somebody who has read nothing. */
+  function whatNow(): string {
+    const run = state.run;
+    if (!field || state.phase !== 'run' || !run) return '';
+    const to = field.goal.name;
+    if ((run.carriers[ME]?.light ?? 1) <= 0) return 'The light went out. Get a new one at a burning lamp';
+    if (run.called) return `Every place is awake. Bring the light to ${to}`;
+    const awake = field.quarters.filter((q) => run.quarters[q.id]!.at >= 0).length;
+    return `Light the dark lamps: ${awake} of ${field.quarters.length} places awake`;
   }
 
   /** The map: where to take the light, or the quarters that are still dark with the lamps they need, and the way so far. */
@@ -164,6 +185,7 @@ export function createGameSystem(): DuskRunSystem {
       lamps!.darken(home.x, home.z, clock.value);
       lamps!.light(f.home, clock.value + 0.4, clock.value);
       hud.limit({ time: false });
+      hud.message('Carry the light past the dark lamps before it fades', { seconds: 6 });
       sound.play('go');
       map();
     } else if (e.type === 'given-up') {
@@ -190,11 +212,10 @@ export function createGameSystem(): DuskRunSystem {
       const p = app.controller!.state;
       const y = from.groundY;
       sparks.fly(new Vector3(from.x, y + from.height, from.z), new Vector3(p.x + Math.sin(p.yaw) * 60, y + 30, p.z - Math.cos(p.yaw) * 60));
-      hud.message(`${f.quarters.find((q) => q.id === e.quarter)!.name}  ${e.joined} / ${f.quarters.length}`, { seconds: 2.6 });
+      hud.message(`${f.quarters.find((q) => q.id === e.quarter)!.name} is awake, ${e.joined} of ${f.quarters.length}`, { seconds: 3 });
       sound.play('checkpoint', { volume: 0.9 });
     } else if (e.type === 'call') {
       shaftTo = 1;
-      hud.message(f.goal.name, { seconds: 4 });
       sound.play('go', { pitch: 0.75 });
       map();
     } else if (e.type === 'out') {
@@ -351,6 +372,7 @@ export function createGameSystem(): DuskRunSystem {
         result = '';
       }
 
+      goal(finale.running ? '' : whatNow());
       const what = finale.running ? null : offer(state, ME, body(), f);
       if (finale.skippable) show('skip', 'Back to the ground', () => finale.skip());
       else show(what, what ? LABELS[what] : '', () => (wishes[ME] = what!));
@@ -374,6 +396,7 @@ export function createGameSystem(): DuskRunSystem {
 
     dispose() {
       show(null);
+      goal('');
       if (field) hud.map({});
       hud.limit({ time: true });
       release();

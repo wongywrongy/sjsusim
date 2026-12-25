@@ -290,6 +290,7 @@ async function visit(b) {
     if (r.full || !FIRST.has(b.id)) {
       await page.waitForTimeout(400);
       const file = join(inDir, `${b.name.toLowerCase().replace(/\W+/g, '_').slice(0, 24)}.png`);
+      await page.screenshot({ path: file.replace('.png', '_ahead.png') });
       await page.evaluate(() => { const c = window.__game.controller; c.setView(c.state.yaw + Math.PI, 0); }); // toward the way in
       await page.waitForTimeout(300);
       await page.screenshot({ path: file });
@@ -307,8 +308,16 @@ async function visit(b) {
 if (live) {
   const dump = join(o.out, 'game_walls.json');
   writeFileSync(dump, JSON.stringify(live));
-  const off = samples.map(([x, z], i) => ({ x, z, d: Math.abs(ground[i] - world.groundAt(x, z)) })).sort((a, b) => b.d - a.d);
+  // The survey has one height per meter, so beside a wall or a steep edge it can't say on which side of a cell the drop is:
+  // the game's height counts against the survey's heights within one cell. The plain difference is reported too.
+  const cell = Array.from({ length: 81 }, (_, i) => [((i % 9) - 4) / 4, (Math.floor(i / 9) - 4) / 4]).filter(([a, b]) => Math.hypot(a, b) <= 1);
+  const off = samples.map(([x, z], i) => {
+    const near = cell.map(([a, b]) => world.groundAt(x + a, z + b));
+    return { x, z, game: ground[i], file: world.groundAt(x, z), plain: Math.abs(ground[i] - world.groundAt(x, z)), d: Math.max(0, ground[i] - Math.max(...near), Math.min(...near) - ground[i]) };
+  }).sort((a, b) => b.d - a.d);
   const diffs = off.map((q) => q.d);
+  const plain = [...off].sort((a, b) => b.plain - a.plain);
+  part.numbers.groundPlainWorst = plain.slice(0, 8).map((q) => Object.fromEntries(Object.entries(q).map(([k, n]) => [k, Math.round(n * 100) / 100])));
   const count = (re) => Object.entries(kinds).reduce((n, [k, l]) => n + (re.test(k) ? l.length : 0), 0);
   const solid = { trees: count(/^tree/), hedges: count(/hedge|shrub|clump|plant|bed/), cars: count(/car/), masts: count(/pole|stop|signpost|hydrant|bus/), furniture: count(/^furniture/), props: count(/^prop/), buildings: count(/^building/) };
   part.numbers.solid = solid;
@@ -316,7 +325,7 @@ if (live) {
   part.numbers.groundDifferenceM = Math.round(diffs[0] * 1000) / 1000;
   for (const k of ['trees', 'cars', 'masts', 'furniture', 'buildings']) if (!solid[k]) part.add('fail', `solid:${k}`, `no ${k} are solid in the running game`, { rank: 90 });
   if (diffs[0] > 0.6) part.add('fail', 'world:ground', `the running game's ground is up to ${diffs[0].toFixed(2)} m off the survey ground of the data files, at ${off.filter((q) => q.d > 0.6).slice(0, 4).map((q) => at(q.x, q.z)).join(', ')}`, { rank: 80 });
-  else part.add('pass', 'world', `solid in the running game: ${Object.entries(solid).map(([k, n]) => `${n} ${k}`).join(', ')}. Its ground is within ${diffs[0].toFixed(2)} m of the data files (lowered streets)`);
+  else part.add('pass', 'world', `solid in the running game: ${Object.entries(solid).map(([k, n]) => `${n} ${k}`).join(', ')}. Its ground is within ${diffs[0].toFixed(2)} m of the survey within one 1 m cell (plain difference at most ${plain[0].plain.toFixed(2)} m, at ${at(plain[0].x, plain[0].z)})`);
 }
 const gameWorld = live ? { ...world, collision: restoreCollision(data.collision.CollisionWorld, live) } : world;
 const R2 = R - 2e-3;
