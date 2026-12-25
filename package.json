@@ -18,6 +18,7 @@
     "check:refs": "node tools/check-refs-leak.mjs public"
   },
   "dependencies": {
+    "clipper2-ts": "^3.0.1",
     "three": "0.188.0"
   },
   "devDependencies": {

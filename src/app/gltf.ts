@@ -1,0 +1,36 @@
+/**
+ * GLB loading with every compression the art tracks may export: meshopt, Draco and KTX2 textures.
+ * This module is imported lazily (only when the manifest names a model), so the loaders are not in the first download.
+ * The Draco and Basis decoder files are three's own, found through the URLs built into its loaders: Vite serves them
+ * in dev and copies them into the build, so nothing here (or in any other track's loader) has to set a decoder path.
+ */
+import type { Group, WebGLRenderer } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+
+let loader: GLTFLoader | null = null;
+let draco: DRACOLoader | null = null;
+let ktx2: KTX2Loader | null = null;
+
+function getLoader(renderer: WebGLRenderer): GLTFLoader {
+  if (loader) return loader;
+  draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG); // the smaller decoder build, enough for glTF
+  ktx2 = new KTX2Loader().detectSupport(renderer);
+  loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(draco).setKTX2Loader(ktx2);
+  return loader;
+}
+
+/** Parse GLB bytes into a scene graph. Rejects on anything that is not a loadable binary glTF. */
+export async function parseGLB(bytes: ArrayBuffer, renderer: WebGLRenderer, resourcePath: string): Promise<Group> {
+  if (bytes.byteLength < 20 || new DataView(bytes).getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB file (bad magic number)');
+  const gltf = await getLoader(renderer).parseAsync(bytes, resourcePath);
+  return gltf.scene;
+}
+
+export function disposeLoaders(): void {
+  draco?.dispose();
+  ktx2?.dispose();
+  loader = draco = ktx2 = null;
+}

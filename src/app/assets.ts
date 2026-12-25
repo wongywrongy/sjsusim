@@ -1,0 +1,111 @@
+/**
+ * What exists under public/, and fetching it.
+ *
+ * `asset-index.json` (written by vite.config.ts, live in dev and at build time) lists every file under public/ with
+ * its size. The app asks the index before it asks the network, so a missing data file or GLB is a warning and a
+ * fallback, never a 404 in the console.
+ */
+
+const BASE = import.meta.env.BASE_URL;
+
+export class Assets {
+  private readonly index: Record<string, number>;
+  /** False if the index itself could not be read (then nothing is assumed to exist). */
+  readonly indexed: boolean;
+  private loaded = 0;
+  private planned = 0;
+  onProgress: ((fraction: number, label: string) => void) | null = null;
+
+  private constructor(index: Record<string, number> | null) {
+    this.index = index ?? {};
+    this.indexed = index !== null;
+  }
+
+  static async load(): Promise<Assets> {
+    try {
+      const res = await fetch(`${BASE}asset-index.json`, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json: unknown = await res.json();
+      if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('not an object');
+      return new Assets(json as Record<string, number>);
+    } catch (e) {
+      console.warn(`[app] asset-index.json is not available (${(e as Error).message}); running without campus data.`);
+      return new Assets(null);
+    }
+  }
+
+  static empty(): Assets {
+    return new Assets({});
+  }
+
+  /** Path relative to public/, e.g. "data/manifest.json". */
+  has(path: string): boolean {
+    return Object.prototype.hasOwnProperty.call(this.index, clean(path));
+  }
+
+  size(path: string): number {
+    return this.index[clean(path)] ?? 0;
+  }
+
+  url(path: string): string {
+    return BASE + clean(path);
+  }
+
+  /** Every indexed path under a folder, e.g. list("models/"). */
+  list(prefix: string): string[] {
+    return Object.keys(this.index).filter((p) => p.startsWith(prefix));
+  }
+
+  /** Tell the loading bar how many bytes are coming. */
+  plan(paths: string[]): void {
+    for (const p of paths) this.planned += this.size(p);
+  }
+
+  async json<T>(path: string): Promise<T> {
+    const res = await fetch(this.url(path));
+    if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+    const text = await res.text();
+    this.advance(this.size(path), path);
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new Error(`${path}: not valid JSON (starts with "${text.slice(0, 30).replace(/\s+/g, ' ')}")`);
+    }
+  }
+
+  async buffer(path: string): Promise<ArrayBuffer> {
+    const res = await fetch(this.url(path));
+    if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+    const reader = res.body?.getReader();
+    if (!reader) {
+      const buf = await res.arrayBuffer();
+      this.advance(buf.byteLength, path);
+      return buf;
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+      this.advance(value.byteLength, path);
+    }
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.byteLength;
+    }
+    return out.buffer;
+  }
+
+  private advance(bytes: number, label: string): void {
+    this.loaded += bytes;
+    this.onProgress?.(this.planned > 0 ? Math.min(1, this.loaded / this.planned) : 1, label);
+  }
+}
+
+function clean(path: string): string {
+  return path.replace(/^\.?\/+/, '');
+}

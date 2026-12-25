@@ -1,0 +1,453 @@
+"""Check public/data/ against shared/types.ts (a hand-written mirror of those types).
+
+    python pipeline/validate.py          # exit code 1 on any error
+
+Strict: unknown keys, wrong types, wrong ring winding, closed rings, NaN,
+duplicate ids, a terrain.bin of the wrong size... are all errors.
+Independent of build.py on purpose: it re-derives winding with its own code
+and re-reads the raw building list to make sure nothing was dropped.
+Pure standard library.
+"""
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "public" / "data"
+RAW = ROOT / "data" / "raw"
+
+TIERS = {"landmark", "campus", "backdrop"}
+HEIGHT_SOURCES = {"lidar", "osm:height", "osm:levels", "building:part", "default", "override"}
+ROOF_SHAPES = {"flat", "gabled", "hipped", "shed", "pyramidal", "complex"}
+TREE_SOURCES = {"lidar", "osm", "city"}
+LANDMARKS = {"w25774628", "w25774796", "w25774831", "w25774723", "w25774741", "w25774742", "w25774740",
+             "w594034896", "w411542659"}
+
+ENTRY_KEYS = {"id", "name", "kind", "tier", "campus", "anchor", "footprint", "baseY", "height", "heightSource",
+              "levels", "roof", "parts", "material", "collision", "model", "interior", "sources", "qa"}
+ENTRY_REQUIRED = ENTRY_KEYS - {"parts", "model", "interior", "qa"}
+
+
+class Report:
+    def __init__(self):
+        self.errors = []
+        self.warnings = []
+
+    def err(self, where, msg):
+        self.errors.append("%s: %s" % (where, msg))
+
+    def warn(self, where, msg):
+        self.warnings.append("%s: %s" % (where, msg))
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def is_str(v):
+    return isinstance(v, str)
+
+
+def shoelace_xz(ring):
+    s = 0.0
+    n = len(ring)
+    for i in range(n):
+        s += ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1]
+    return 0.5 * s
+
+
+def crossings(ring):
+    def o(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    n = len(ring)
+    c = 0
+    for i in range(n):
+        a1, a2 = ring[i], ring[(i + 1) % n]
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            b1, b2 = ring[j], ring[(j + 1) % n]
+            d1, d2, d3, d4 = o(b1, b2, a1), o(b1, b2, a2), o(a1, a2, b1), o(a1, a2, b2)
+            if ((d1 > 0 > d2) or (d1 < 0 < d2)) and ((d3 > 0 > d4) or (d3 < 0 < d4)):
+                c += 1
+    return c
+
+
+def check_xz_list(rep, where, pts, min_len):
+    if not isinstance(pts, list) or len(pts) < min_len:
+        rep.err(where, "needs a list of at least %d [x, z] points" % min_len)
+        return False
+    for p in pts:
+        if not (isinstance(p, list) and len(p) == 2 and is_num(p[0]) and is_num(p[1])):
+            rep.err(where, "bad point %r" % (p,))
+            return False
+    return True
+
+
+def check_ring(rep, where, ring, want_ccw_up):
+    """Outer rings are CCW seen from above: with -Z north that is a NEGATIVE shoelace sum over (x, z)."""
+    if not check_xz_list(rep, where, ring, 3):
+        return 0.0
+    if ring[0] == ring[-1]:
+        rep.err(where, "ring is closed (first point repeated at the end)")
+    for i in range(len(ring)):
+        if ring[i] == ring[(i + 1) % len(ring)]:
+            rep.err(where, "repeated consecutive point %r" % (ring[i],))
+            break
+    a = shoelace_xz(ring)
+    if abs(a) < 1e-4:
+        rep.err(where, "zero-area ring")
+    elif (a < 0) != want_ccw_up:
+        rep.err(where, "wrong winding (%s expected)" % ("counter-clockwise seen from above" if want_ccw_up else "clockwise seen from above"))
+    x = crossings(ring)
+    if x:
+        rep.warn(where, "ring crosses itself %d time(s)" % x)
+    return abs(a)
+
+
+def check_polygon(rep, where, poly):
+    if not isinstance(poly, dict) or set(poly) - {"outer", "holes"} or "outer" not in poly:
+        rep.err(where, "polygon must be {outer, holes?}")
+        return 0.0
+    area = check_ring(rep, where + ".outer", poly["outer"], True)
+    if "holes" in poly:
+        if not isinstance(poly["holes"], list) or not poly["holes"]:
+            rep.err(where, "holes must be a non-empty list when present")
+        else:
+            for i, h in enumerate(poly["holes"]):
+                area -= check_ring(rep, "%s.holes[%d]" % (where, i), h, False)
+    if area <= 0:
+        rep.err(where, "polygon area is not positive")
+    return area
+
+
+def check_tags(rep, where, tags):
+    if not isinstance(tags, dict) or not all(is_str(k) and is_str(v) for k, v in tags.items()):
+        rep.err(where, "tags must be an object of strings")
+
+
+def check_keys(rep, where, obj, allowed, required):
+    if not isinstance(obj, dict):
+        rep.err(where, "must be an object")
+        return False
+    extra = set(obj) - allowed
+    missing = required - set(obj)
+    if extra:
+        rep.err(where, "unknown keys %s" % sorted(extra))
+    if missing:
+        rep.err(where, "missing keys %s" % sorted(missing))
+    return not missing
+
+
+def check_entry(rep, e):
+    w = "manifest[%s]" % (e.get("id") if isinstance(e, dict) else "?")
+    if not check_keys(rep, w, e, ENTRY_KEYS, ENTRY_REQUIRED):
+        return
+    if not (is_str(e["id"]) and re.match(r"^[wr]\d+$", e["id"])):
+        rep.err(w, "id must look like w123 or r123")
+    if not (e["name"] is None or (is_str(e["name"]) and e["name"])):
+        rep.err(w, "name must be a non-empty string or null")
+    if not (is_str(e["kind"]) and e["kind"]):
+        rep.err(w, "kind must be a non-empty string")
+    if e["tier"] not in TIERS:
+        rep.err(w, "bad tier %r" % (e["tier"],))
+    if not isinstance(e["campus"], bool):
+        rep.err(w, "campus must be boolean")
+    a = e["anchor"]
+    if not (isinstance(a, list) and len(a) == 3 and all(is_num(v) for v in a)):
+        rep.err(w, "anchor must be [x, y, z]")
+    if not (isinstance(e["footprint"], list) and e["footprint"]):
+        rep.err(w, "footprint must be a non-empty list of polygons")
+    else:
+        for i, p in enumerate(e["footprint"]):
+            check_polygon(rep, "%s.footprint[%d]" % (w, i), p)
+    if not is_num(e["baseY"]):
+        rep.err(w, "baseY must be a number")
+    elif isinstance(a, list) and len(a) == 3 and is_num(a[1]) and abs(a[1] - e["baseY"]) > 1e-6 and "model" not in e:
+        rep.warn(w, "anchor y %s differs from baseY %s" % (a[1], e["baseY"]))
+    if not (is_num(e["height"]) and e["height"] > 0):
+        rep.err(w, "height must be a positive number, got %r" % (e["height"],))
+    elif e["height"] > 150:
+        rep.warn(w, "height %s m is very tall" % e["height"])
+    if e["heightSource"] not in HEIGHT_SOURCES:
+        rep.err(w, "bad heightSource %r" % (e["heightSource"],))
+    if not (e["levels"] is None or (is_num(e["levels"]) and e["levels"] > 0)):
+        rep.err(w, "levels must be a positive number or null")
+    r = e["roof"]
+    if check_keys(rep, w + ".roof", r, {"shape", "ridgeHeight", "ridgeAzimuthDeg"}, {"shape"}):
+        if r["shape"] not in ROOF_SHAPES:
+            rep.err(w, "bad roof shape %r" % (r["shape"],))
+        if "ridgeHeight" in r and not (is_num(r["ridgeHeight"]) and r["ridgeHeight"] >= e["height"] - 1e-6):
+            rep.err(w, "roof.ridgeHeight must be a number at or above height (both are above baseY)")
+        if "ridgeAzimuthDeg" in r and not (is_num(r["ridgeAzimuthDeg"]) and 0 <= r["ridgeAzimuthDeg"] < 180):
+            rep.err(w, "roof.ridgeAzimuthDeg must be in [0, 180)")
+    if "parts" in e:
+        if not (isinstance(e["parts"], list) and e["parts"]):
+            rep.err(w, "parts must be a non-empty list when present")
+        else:
+            for i, p in enumerate(e["parts"]):
+                pw = "%s.parts[%d]" % (w, i)
+                if not check_keys(rep, pw, p, {"footprint", "minHeight", "height", "roof"}, {"footprint", "minHeight", "height"}):
+                    continue
+                check_polygon(rep, pw + ".footprint", p["footprint"])
+                if not (is_num(p["minHeight"]) and is_num(p["height"]) and p["height"] > p["minHeight"] >= 0):
+                    rep.err(pw, "need height > minHeight >= 0")
+                if "roof" in p and p["roof"] not in ROOF_SHAPES:
+                    rep.err(pw, "bad roof %r" % (p["roof"],))
+    m = e["material"]
+    if check_keys(rep, w + ".material", m, {"wall", "roof", "style"}, {"wall", "roof"}):
+        if not all(is_str(v) and v for v in m.values()):
+            rep.err(w, "material values must be non-empty strings")
+    c = e["collision"]
+    if not isinstance(c, dict) or c.get("type") not in ("footprint", "polygons", "none"):
+        rep.err(w, "bad collision")
+    elif c["type"] == "polygons":
+        if set(c) != {"type", "polygons"} or not isinstance(c["polygons"], list):
+            rep.err(w, "collision.polygons missing")
+        else:
+            for i, ring in enumerate(c["polygons"]):
+                check_xz_list(rep, "%s.collision.polygons[%d]" % (w, i), ring, 3)
+    elif set(c) != {"type"}:
+        rep.err(w, "collision has unknown keys")
+    if "model" in e:
+        mo = e["model"]
+        if check_keys(rep, w + ".model", mo, {"path", "rotationYDeg", "scale", "shapeFinal", "baked"}, {"path"}):
+            if not is_str(mo["path"]):
+                rep.err(w, "model.path must be a string")
+            for k in ("rotationYDeg", "scale"):
+                if k in mo and not is_num(mo[k]):
+                    rep.err(w, "model.%s must be a number" % k)
+            for k in ("shapeFinal", "baked"):
+                if k in mo and not isinstance(mo[k], bool):
+                    rep.err(w, "model.%s must be boolean" % k)
+    if "interior" in e:
+        it = e["interior"]
+        if check_keys(rep, w + ".interior", it, {"tier", "status", "path"}, {"tier", "status"}):
+            if it["tier"] not in (1, 2, 3) or it["status"] not in ("done", "approximate", "not started"):
+                rep.err(w, "bad interior")
+    s = e["sources"]
+    if not (isinstance(s, list) and s and all(is_str(v) and v for v in s)):
+        rep.err(w, "sources must be a non-empty list of strings")
+    if "qa" in e:
+        q = e["qa"]
+        if check_keys(rep, w + ".qa", q, {"osmHeight", "lidarHeight", "lidarPoints", "builtAfterLidar"}, set()):
+            for k in ("osmHeight", "lidarHeight", "lidarPoints"):
+                if k in q and not is_num(q[k]):
+                    rep.err(w, "qa.%s must be a number" % k)
+            if "builtAfterLidar" in q and not isinstance(q["builtAfterLidar"], bool):
+                rep.err(w, "qa.builtAfterLidar must be boolean")
+
+
+def load(rep, name):
+    p = PUBLIC / name
+    if not p.exists():
+        rep.err(name, "missing")
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"), parse_constant=lambda c: float("nan"))
+    except ValueError as exc:
+        rep.err(name, "not valid JSON: %s" % exc)
+        return None
+
+
+def unique_ids(rep, name, items):
+    seen = set()
+    for it in items:
+        i = it.get("id") if isinstance(it, dict) else None
+        if i in seen:
+            rep.err(name, "duplicate id %r" % (i,))
+        seen.add(i)
+    return seen
+
+
+def validate():
+    rep = Report()
+    info = {}
+
+    # ---- manifest ----
+    man = load(rep, "manifest.json")
+    if man is not None:
+        if check_keys(rep, "manifest", man, {"version", "y0", "buildings"}, {"version", "y0", "buildings"}):
+            if man["version"] != 1:
+                rep.err("manifest", "version must be 1")
+            if not is_num(man["y0"]):
+                rep.err("manifest", "y0 must be a number")
+            if not isinstance(man["buildings"], list):
+                rep.err("manifest", "buildings must be a list")
+            else:
+                for e in man["buildings"]:
+                    check_entry(rep, e)
+                ids = unique_ids(rep, "manifest", man["buildings"])
+                raw = json.loads((RAW / "buildings.json").read_text(encoding="utf-8"))["elements"]
+                want = {("w" if e["type"] == "way" else "r") + str(e["id"]) for e in raw}
+                if want - ids:
+                    rep.err("manifest", "%d raw buildings are missing: %s" % (len(want - ids), sorted(want - ids)[:10]))
+                if ids - want:
+                    rep.err("manifest", "ids not in the raw data: %s" % sorted(ids - want)[:10])
+                by_id = {e.get("id"): e for e in man["buildings"] if isinstance(e, dict)}
+                for lid in sorted(LANDMARKS):
+                    if lid not in by_id:
+                        rep.err("manifest", "landmark %s missing" % lid)
+                    elif by_id[lid].get("tier") != "landmark":
+                        rep.err("manifest", "%s should be tier landmark" % lid)
+                info["buildings"] = len(man["buildings"])
+
+    # ---- terrain ----
+    tm = load(rep, "terrain.json")
+    if tm is not None and check_keys(rep, "terrain.json", tm,
+                                     {"minX", "minZ", "cell", "width", "depth", "minY", "maxY", "source"},
+                                     {"minX", "minZ", "cell", "width", "depth", "minY", "maxY", "source"}):
+        for k in ("minX", "minZ", "cell", "minY", "maxY"):
+            if not is_num(tm[k]):
+                rep.err("terrain.json", "%s must be a number" % k)
+        for k in ("width", "depth"):
+            if not (isinstance(tm[k], int) and tm[k] >= 2):
+                rep.err("terrain.json", "%s must be an integer >= 2" % k)
+        if tm["source"] not in ("lidar", "flat"):
+            rep.err("terrain.json", "bad source")
+        bp = PUBLIC / "terrain.bin"
+        if not bp.exists():
+            rep.err("terrain.bin", "missing")
+        elif not rep.errors or True:
+            raw_b = bp.read_bytes()
+            n = tm["width"] * tm["depth"] if isinstance(tm["width"], int) and isinstance(tm["depth"], int) else -1
+            if len(raw_b) != 4 * n:
+                rep.err("terrain.bin", "is %d bytes, expected width*depth*4 = %d" % (len(raw_b), 4 * n))
+            else:
+                vals = struct.unpack("<%df" % n, raw_b)
+                if not all(math.isfinite(v) for v in vals):
+                    rep.err("terrain.bin", "contains NaN or infinity")
+                else:
+                    lo, hi = min(vals), max(vals)
+                    if abs(lo - tm["minY"]) > 2e-3 or abs(hi - tm["maxY"]) > 2e-3:
+                        rep.err("terrain.json", "minY/maxY %s..%s do not match the data %s..%s" % (tm["minY"], tm["maxY"], lo, hi))
+                    info["terrain"] = "%dx%d %s Y %.2f..%.2f" % (tm["width"], tm["depth"], tm["source"], lo, hi)
+
+    # ---- paths ----
+    paths = load(rep, "paths.json")
+    if paths is not None:
+        if not isinstance(paths, list):
+            rep.err("paths.json", "must be an array")
+        else:
+            unique_ids(rep, "paths.json", paths)
+            for f in paths:
+                w = "paths[%s]" % (f.get("id") if isinstance(f, dict) else "?")
+                if not check_keys(rep, w, f, {"id", "kind", "name", "surface", "width", "points", "tags"},
+                                  {"id", "kind", "width", "points", "tags"}):
+                    continue
+                if not (is_str(f["id"]) and is_str(f["kind"]) and f["kind"]):
+                    rep.err(w, "id and kind must be strings")
+                for k in ("name", "surface"):
+                    if k in f and not is_str(f[k]):
+                        rep.err(w, "%s must be a string" % k)
+                if not (is_num(f["width"]) and 0 < f["width"] <= 60):
+                    rep.err(w, "width must be in (0, 60] m, got %r" % (f["width"],))
+                check_xz_list(rep, w + ".points", f["points"], 2)
+                check_tags(rep, w, f["tags"])
+            info["paths"] = len(paths)
+
+    # ---- areas ----
+    areas = load(rep, "areas.json")
+    if areas is not None:
+        if not isinstance(areas, list):
+            rep.err("areas.json", "must be an array")
+        else:
+            unique_ids(rep, "areas.json", areas)
+            n_campus = 0
+            for f in areas:
+                w = "areas[%s]" % (f.get("id") if isinstance(f, dict) else "?")
+                if not check_keys(rep, w, f, {"id", "kind", "name", "polygon", "line", "tags"}, {"id", "kind", "polygon", "tags"}):
+                    continue
+                if not (is_str(f["id"]) and is_str(f["kind"]) and f["kind"]):
+                    rep.err(w, "id and kind must be strings")
+                if "name" in f and not is_str(f["name"]):
+                    rep.err(w, "name must be a string")
+                if "line" in f and not isinstance(f["line"], bool):
+                    rep.err(w, "line must be boolean")
+                if f.get("line"):
+                    if not isinstance(f["polygon"], dict) or set(f["polygon"]) != {"outer"}:
+                        rep.err(w, "a line feature carries only polygon.outer")
+                    else:
+                        check_xz_list(rep, w + ".polygon.outer", f["polygon"]["outer"], 2)
+                else:
+                    check_polygon(rep, w + ".polygon", f["polygon"])
+                check_tags(rep, w, f["tags"])
+                n_campus += f["kind"] == "campus"
+            if n_campus != 1:
+                rep.err("areas.json", "expected exactly one campus outline, found %d" % n_campus)
+            info["areas"] = len(areas)
+
+    # ---- points ----
+    pts = load(rep, "points.json")
+    if pts is not None:
+        if not isinstance(pts, list):
+            rep.err("points.json", "must be an array")
+        else:
+            ids = unique_ids(rep, "points.json", pts)
+            for f in pts:
+                w = "points[%s]" % (f.get("id") if isinstance(f, dict) else "?")
+                if not check_keys(rep, w, f, {"id", "kind", "name", "x", "y", "z", "tags"}, {"id", "kind", "x", "y", "z", "tags"}):
+                    continue
+                if not (is_str(f["id"]) and is_str(f["kind"]) and f["kind"]):
+                    rep.err(w, "id and kind must be strings")
+                if "name" in f and not is_str(f["name"]):
+                    rep.err(w, "name must be a string")
+                if not all(is_num(f[k]) for k in ("x", "y", "z")):
+                    rep.err(w, "x, y, z must be numbers")
+                check_tags(rep, w, f["tags"])
+            if "victory_salute" not in ids:
+                rep.err("points.json", "the Olympic Black Power Statue (id victory_salute) is missing")
+            elif next(f for f in pts if f.get("id") == "victory_salute").get("kind") != "statue":
+                rep.err("points.json", "victory_salute must have kind 'statue'")
+            info["points"] = len(pts)
+
+    # ---- trees ----
+    trees = load(rep, "trees.json")
+    if trees is not None:
+        if not isinstance(trees, list):
+            rep.err("trees.json", "must be an array")
+        else:
+            for i, t in enumerate(trees):
+                w = "trees[%d]" % i
+                if not check_keys(rep, w, t, {"x", "y", "z", "height", "crownRadius", "species", "source"},
+                                  {"x", "y", "z", "height", "crownRadius", "source"}):
+                    continue
+                if not all(is_num(t[k]) for k in ("x", "y", "z", "height", "crownRadius")):
+                    rep.err(w, "x, y, z, height, crownRadius must be numbers")
+                elif not (0 < t["height"] <= 80 and 0 < t["crownRadius"] <= 25):
+                    rep.err(w, "implausible size: height %s, crownRadius %s" % (t["height"], t["crownRadius"]))
+                if "species" in t and not (is_str(t["species"]) and t["species"]):
+                    rep.err(w, "species must be a non-empty string")
+                if t["source"] not in TREE_SOURCES:
+                    rep.err(w, "bad source %r" % (t["source"],))
+            info["trees"] = len(trees)
+    return rep, info
+
+
+def main():
+    rep, info = validate()
+    kinds = {}
+    for wmsg in rep.warnings:
+        k = wmsg.split(": ", 1)[1].split(" ")[0:3]
+        kinds[" ".join(k)] = kinds.get(" ".join(k), 0) + 1
+    for wmsg in rep.warnings[:12]:
+        print("  warning: %s" % wmsg)
+    if len(rep.warnings) > 12:
+        print("  ... %d warnings in total" % len(rep.warnings))
+    for e in rep.errors[:60]:
+        print("  ERROR: %s" % e)
+    if len(rep.errors) > 60:
+        print("  ... %d errors in total" % len(rep.errors))
+    print("validate: %s, %d errors, %d warnings %s" % ("FAILED" if rep.errors else "ok", len(rep.errors), len(rep.warnings), info))
+    return 1 if rep.errors else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    sys.exit(main())

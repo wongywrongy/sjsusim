@@ -1,0 +1,381 @@
+/**
+ * Start the game. One entry point for the real page (main.ts) and for lab pages:
+ *
+ *   import { startApp } from '../../src/app/start';
+ *   const game = await startApp({ replace: { 'light-placeholder': myLight }, add: [myDebugSystem] });
+ *
+ *   1. renderer and UI            2. asset index, manifest, terrain, props (or the flat fallback)
+ *   3. world: ground + collision  4. player spawn from the URL, the `view` option or Tower Lawn
+ *   5. systems: the list in systems.ts, changed by `replace` and `add`
+ *   6. loop: input -> fixed-step player -> systems.update -> render -> stats
+ *
+ * `window.__ready` turns true after frames have been drawn with every tracked load settled.
+ * `window.__stats` holds the last frame's renderer counts. `window.__game` is the handle this returns.
+ */
+import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
+import type { GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta } from '../../shared/types';
+import { PlayerController } from '../player/controller';
+import { PlayerInput } from '../player/input';
+import { PLAYER } from '../player/state';
+import { Assets } from './assets';
+import { type Composition, composeSystems } from './compose';
+import { type AppContext, PLACEHOLDER, QUALITY } from './context';
+import { Heightfield } from './heightfield';
+import { type ViewParams, formatView, parseParams } from './params';
+import { checkProps, resolveModels, resolveProps } from './placements';
+import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
+import { nightFactor, sunPosition, wrapHours } from './sun';
+import { systems as defaultSystems } from './systems';
+import { UI } from './ui';
+import { DEFAULT_HOURS, DEFAULT_SPAWN, type World, buildWorld, checkManifest } from './world';
+
+export interface StartOptions extends Composition {
+  /**
+   * The view to start from when the URL does not give one, written like the query string:
+   * `'pos=-22,56&look=20,2&time=18'`. The URL still wins, field by field.
+   */
+  view?: string;
+}
+
+/** `window.__game`, and what `startApp` resolves to. */
+export interface Game {
+  ctx: AppContext;
+  controller: PlayerController;
+  /** Ids of the running systems, in order. */
+  systems: string[];
+  /** Stand at (x, z) on the ground. */
+  teleport(x: number, z: number): void;
+  /** Compass yaw and pitch in degrees. */
+  look(yawDeg: number, pitchDeg?: number): void;
+  setTime(hours: number): void;
+  /** The query string that reproduces the current view. */
+  view(): string;
+  /**
+   * Jump to a view written like the query string (`'pos=190,820,-60&look=0,-90&time=9'`). Resolves once it has been
+   * drawn with nothing still loading, so a screenshot taken then shows it. Also `window.__view`.
+   */
+  goto(query: string): Promise<void>;
+}
+
+// The first two are what tools/shot.mjs reads on any page, lab pages included, so they are typed loosely here:
+// a lab that fills `window.__stats` with its own numbers needs no declaration of its own.
+declare global {
+  interface Window {
+    __ready: boolean;
+    /** The game puts a RenderStats (renderer.ts) here. */
+    __stats: Record<string, unknown>;
+    __game: Game;
+    /** What `tools/shot.mjs --view` calls for each extra view. */
+    __view: (query: string) => Promise<void>;
+  }
+}
+
+const DEG = Math.PI / 180;
+let started: Promise<Game> | null = null;
+
+export function startApp(options: StartOptions = {}): Promise<Game> {
+  if (started) {
+    console.warn('[app] startApp was called again; the game is already running.');
+    return started;
+  }
+  window.__ready = false;
+  const params = parseParams(location.search);
+  if (options.view) {
+    const d = parseParams(`?${options.view.replace(/^\?/, '')}`);
+    for (const p of d.problems) params.problems.push(`startApp view: ${p}`);
+    if (!params.pos && d.pos) {
+      params.pos = d.pos;
+      params.fly ||= d.fly;
+    }
+    params.look ??= d.look;
+    params.time ??= d.time;
+    params.quality ??= d.quality;
+  }
+  const ui = new UI(params);
+  for (const p of params.problems) console.warn(`[app] ${p}`);
+  started = boot(options, params, ui).catch((e: unknown) => {
+    console.error('[app] could not start:', e);
+    ui.fatal(e instanceof Error ? e.message : String(e));
+    throw e;
+  });
+  return started;
+}
+
+async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
+  const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: 'data/terrain.bin', props: 'data/props.json' };
+  const haveManifest = assets.has(files.manifest);
+  const haveTerrain = assets.has(files.terrainMeta) && assets.has(files.terrainBin);
+  const haveProps = assets.has(files.props);
+  if (!haveManifest && !haveTerrain && !haveProps) {
+    if (!params.flat) console.info('[app] public/data is empty: running on the flat plane with no buildings.');
+    return buildWorld(null, null);
+  }
+  assets.plan([...(haveManifest ? [files.manifest] : []), ...(haveTerrain ? [files.terrainMeta, files.terrainBin] : []), ...(haveProps ? [files.props] : [])]);
+
+  const manifest = haveManifest
+    ? assets
+        .json<unknown>(files.manifest)
+        .then((json): Manifest => {
+          const { manifest: m, dropped } = checkManifest(json);
+          if (dropped.length) console.warn(`[app] manifest.json: ${dropped.length} entries dropped: ${dropped.slice(0, 8).join('; ')}`);
+          resolveModels(m, assets);
+          return m;
+        })
+        .catch((e: Error) => {
+          console.warn(`[app] manifest.json could not be used (${e.message}). No buildings.`);
+          return null;
+        })
+    : Promise.resolve(null);
+
+  const terrain = haveTerrain
+    ? Promise.all([assets.json<TerrainMeta>(files.terrainMeta), assets.buffer(files.terrainBin)])
+        .then(([meta, bin]) => Heightfield.fromFiles(meta, bin))
+        .catch((e: Error) => {
+          console.warn(`[app] terrain could not be used (${e.message}). Flat ground.`);
+          return null;
+        })
+    : Promise.resolve(null);
+
+  // No props.json is normal: no props. A prop whose file is missing is left out before its outline becomes a wall.
+  const props = haveProps
+    ? assets
+        .json<unknown>(files.props)
+        .then((json): HeroProp[] => {
+          const { props: list, dropped } = checkProps(json);
+          if (dropped.length) console.warn(`[app] props.json: ${dropped.length} entries dropped: ${dropped.slice(0, 8).join('; ')}`);
+          return resolveProps(list, assets);
+        })
+        .catch((e: Error) => {
+          console.warn(`[app] props.json could not be used (${e.message}). No props.`);
+          return [];
+        })
+    : Promise.resolve<HeroProp[]>([]);
+
+  return buildWorld(await manifest, await terrain, await props);
+}
+
+async function boot(options: StartOptions, params: ViewParams, ui: UI): Promise<Game> {
+  const level: QualityLevel = params.quality ?? (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium');
+  const settings = QUALITY[level];
+
+  let renderer: WebGLRenderer;
+  try {
+    renderer = createRenderer(ui.canvas, settings);
+  } catch {
+    throw new Error('This browser or device could not start WebGL 2, which the campus needs. Try a current Chrome, Firefox or Safari.');
+  }
+  ui.canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    ui.fatal('The graphics context was lost. Reload the page to continue.');
+  });
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(65, 1, 0.1, settings.viewDistance);
+  const resize = () => fitRenderer(renderer, camera, settings);
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ---------- data ----------
+  ui.progress(0.02, 'Finding the campus\u2026');
+  const assets = params.flat ? Assets.empty() : await Assets.load();
+  assets.onProgress = (f) => ui.progress(0.05 + 0.75 * f, 'Loading the campus\u2026');
+  const world = await loadWorld(assets, params);
+
+  // ---------- context ----------
+  const time = { hours: wrapHours(params.time ?? DEFAULT_HOURS), night: 0, sunDir: new Vector3(0, 1, 0) };
+  const syncTime = () => {
+    time.hours = wrapHours(time.hours);
+    const s = sunPosition(time.hours);
+    time.sunDir.set(s.x, s.y, s.z);
+    time.night = nightFactor(s.elevation);
+  };
+  syncTime();
+
+  const pending = new Set<Promise<unknown>>();
+  const ctx: AppContext = {
+    scene,
+    camera,
+    renderer,
+    manifest: world.manifest,
+    quality: level,
+    groundAt: world.groundAt,
+    player: { position: new Vector3(), velocity: new Vector3() },
+    time,
+    world,
+    assets,
+    settings,
+    params,
+    track<T>(load: Promise<T>): Promise<T> {
+      pending.add(load);
+      const done = () => pending.delete(load);
+      load.then(done, done);
+      return load;
+    },
+  };
+
+  // ---------- player ----------
+  const input = new PlayerInput(ui.canvas);
+  const controller = new PlayerController(world, input);
+  /** Same rule for the URL and for goto(): two numbers stand on the ground, three put the camera exactly there. */
+  const place = (pos: { x: number; y: number | null; z: number }, fly: boolean): void => {
+    const standingEye = world.groundAt(pos.x, pos.z) + PLAYER.eyeHeight;
+    if (fly || (pos.y !== null && pos.y > standingEye + 0.5)) {
+      controller.flyTo(pos.x, pos.y ?? standingEye, pos.z);
+    } else {
+      const moved = controller.teleport(pos.x, pos.z);
+      if (moved > 0.05) console.warn(`[app] (${pos.x}, ${pos.z}) is inside a building or outside the map; standing ${moved.toFixed(1)} m away at (${controller.state.x.toFixed(2)}, ${controller.state.z.toFixed(2)}).`);
+    }
+  };
+  controller.setView((params.look?.yaw ?? DEFAULT_SPAWN.yawDeg) * DEG, (params.look?.pitch ?? DEFAULT_SPAWN.pitchDeg) * DEG);
+  place(params.pos ?? { x: DEFAULT_SPAWN.x, y: null, z: DEFAULT_SPAWN.z }, params.fly);
+  controller.apply(camera, ctx.player.position, ctx.player.velocity);
+
+  // ---------- systems ----------
+  const systemReport: Record<string, number | string> = {};
+  const composed = await composeSystems(defaultSystems, options);
+  composed.errors.forEach((message, i) => {
+    console.error(`[app] ${message}`);
+    systemReport[`not loaded #${i}`] = `failed: ${message}`;
+  });
+  for (const message of composed.warnings) console.warn(`[app] ${message}`);
+
+  const running: GameSystem[] = [];
+  for (let i = 0; i < composed.list.length; i++) {
+    ui.progress(0.8 + (0.2 * i) / composed.list.length, 'Building the campus\u2026');
+    const sys = composed.list[i]!;
+    const t0 = performance.now();
+    try {
+      await sys.init(ctx);
+      running.push(sys);
+      systemReport[sys.id] = Math.round(performance.now() - t0);
+    } catch (e) {
+      // One broken track must not take the game down; it does show up as a console error.
+      console.error(`[app] system "${sys.id}" failed to start:`, e);
+      systemReport[sys.id] = `failed: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+
+  // ---------- UI wiring ----------
+  ui.progress(1, '');
+  ui.loaded();
+  input.enabled = !ui.needsStart;
+  ui.onStart = (touch) => {
+    input.enabled = true;
+    ui.hideStart();
+    if (touch) ui.setTouchHints();
+    else input.requestLock();
+  };
+  input.onLockChange = (locked) => {
+    if (locked || input.touchSeen || !ui.needsStart) return;
+    input.enabled = false;
+    ui.showStart(true);
+  };
+  const debug = params.debug || controller.state.mode === 'fly';
+  input.onKey = (code) => {
+    if (!debug) return;
+    if (code === 'KeyF') controller.toggleFly();
+    else if (code === 'BracketRight') time.hours += 0.5;
+    else if (code === 'BracketLeft') time.hours -= 0.5;
+    else if (code === 'KeyP') {
+      const q = game.view();
+      console.info(`[app] view: ${location.origin}${location.pathname}${q}`);
+      void navigator.clipboard?.writeText(`${location.origin}${location.pathname}${q}`).catch(() => {});
+    }
+  };
+
+  // ---------- stats and the script handle ----------
+  const stats = emptyStats();
+  stats.systems = systemReport;
+  const describeWorld = () => ({
+    hasData: world.hasData,
+    terrain: { source: world.heightfield.meta.source, width: world.heightfield.meta.width, depth: world.heightfield.meta.depth, cell: world.heightfield.meta.cell, ...scene.getObjectByName(PLACEHOLDER.terrain)?.userData },
+    buildings: { inManifest: world.manifest.buildings.length, walls: world.collision.wallCount, generated: scene.getObjectByName(PLACEHOLDER.buildings)?.userData ?? null },
+    props: world.props.length,
+    models: { ...scene.getObjectByName('models')?.userData },
+  });
+
+  // "Settled" = three frames in a row drawn with nothing still loading. It sets __ready the first time and
+  // answers goto() every time.
+  let settled = 0;
+  const waiting: (() => void)[] = [];
+  const whenSettled = (): Promise<void> =>
+    new Promise((resolve) => {
+      settled = 0;
+      waiting.push(resolve);
+    });
+
+  const game: Game = {
+    ctx,
+    controller,
+    systems: running.map((s) => s.id),
+    teleport: (x, z) => void controller.teleport(x, z),
+    look: (yawDeg, pitchDeg = 0) => controller.setView(yawDeg * DEG, pitchDeg * DEG),
+    setTime: (hours) => {
+      time.hours = hours;
+    },
+    view: () => formatView(controller.eye(), controller.state.yaw, controller.state.pitch, time.hours, level),
+    goto: (query) => {
+      const v = parseParams(`?${query.replace(/^\?/, '')}`);
+      for (const p of v.problems) console.warn(`[app] goto: ${p}`);
+      if (v.quality && v.quality !== level) console.warn(`[app] goto: quality is fixed at start (${level}); "${v.quality}" needs a page load.`);
+      if (v.time !== null) time.hours = v.time;
+      if (v.look) controller.setView(v.look.yaw * DEG, v.look.pitch * DEG);
+      if (v.pos) place(v.pos, v.fly);
+      return whenSettled();
+    },
+  };
+  window.__stats = stats;
+  window.__game = game;
+  window.__view = game.goto;
+
+  // ---------- the loop ----------
+  let last = performance.now();
+  let frame = 0;
+  let hudAt = 0;
+  const failedUpdates = new Set<string>();
+  const tick = (now: number) => {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+
+    controller.update(dt);
+    controller.apply(camera, ctx.player.position, ctx.player.velocity, dt);
+    syncTime();
+    for (const sys of running) {
+      if (!sys.update || failedUpdates.has(sys.id)) continue;
+      try {
+        sys.update(dt, ctx);
+      } catch (e) {
+        failedUpdates.add(sys.id);
+        console.error(`[app] system "${sys.id}" threw in update and was switched off:`, e);
+      }
+    }
+
+    renderer.info.reset();
+    renderer.render(scene, camera);
+    frame++;
+    readStats(renderer, stats, frame, level);
+    ui.drawStick(input.stick);
+
+    settled = pending.size === 0 ? settled + 1 : 0;
+    if (settled === 3) {
+      stats.world = describeWorld();
+      window.__ready = true;
+      for (const resolve of waiting.splice(0)) resolve();
+    }
+    if (params.debug && now - hudAt > 200) {
+      hudAt = now;
+      const s = controller.state;
+      const e = controller.eye();
+      const yaw = (((s.yaw / DEG) % 360) + 360) % 360;
+      ui.setHud(
+        `eye  ${e.x.toFixed(1)}, ${e.y.toFixed(2)}, ${e.z.toFixed(1)}   look ${yaw.toFixed(0)}, ${(s.pitch / DEG).toFixed(0)}   ${s.mode}${s.grounded ? '' : ' (air)'}\n` +
+          `time ${time.hours.toFixed(2)} h   ${level}   ${stats.width}x${stats.height}\n` +
+          `draw calls ${stats.calls}   triangles ${stats.triangles.toLocaleString('en-US')}   textures ${stats.textures}   geometries ${stats.geometries}\n` +
+          `F fly   P copy view URL   [ ] time`,
+      );
+    }
+  };
+  requestAnimationFrame(tick);
+  return game;
+}

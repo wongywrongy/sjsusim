@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest';
+import type { Polygon, TerrainMeta, XZ } from '../../shared/types';
+import { MeshBuilder, extrudePolygon, polygonArea, signedAreaMap } from './extrude';
+import { Heightfield } from './heightfield';
+import { formatView, parseParams } from './params';
+import { nightFactor, sunPosition } from './sun';
+import { buildWorld, checkManifest } from './world';
+
+const deg = Math.PI / 180;
+
+describe('heightfield', () => {
+  const meta: TerrainMeta = { minX: -10, minZ: 20, cell: 2, width: 4, depth: 3, minY: 0, maxY: 11, source: 'lidar' };
+  // heights[iz * width + ix]
+  const hf = new Heightfield(meta, new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
+
+  it('returns sample values at sample positions (node-registered grid)', () => {
+    expect(hf.heightAt(-10, 20)).toBe(0);
+    expect(hf.heightAt(-8, 20)).toBe(1);
+    expect(hf.heightAt(-10, 22)).toBe(4);
+    expect(hf.heightAt(-4, 24)).toBe(11);
+    expect(hf.maxX).toBe(-4);
+    expect(hf.maxZ).toBe(24);
+  });
+
+  it('interpolates between samples and clamps outside', () => {
+    expect(hf.heightAt(-9, 20)).toBeCloseTo(0.5, 6);
+    expect(hf.heightAt(-9, 21)).toBeCloseTo(2.5, 6);
+    expect(hf.heightAt(-1000, -1000)).toBe(0);
+    expect(hf.heightAt(1000, 1000)).toBe(11);
+  });
+
+  it('rejects files that do not match each other', () => {
+    expect(() => Heightfield.fromFiles(meta, new ArrayBuffer(10))).toThrow(/expected width \* depth \* 4 = 48/);
+    expect(() => Heightfield.fromFiles({ ...meta, width: Number.NaN }, new ArrayBuffer(48))).toThrow(/width/);
+    const ok = Heightfield.fromFiles(meta, new Float32Array(12).fill(3).buffer);
+    expect(ok.heightAt(-7, 22)).toBe(3);
+  });
+
+  it('has a flat fallback', () => {
+    const flat = Heightfield.flat();
+    expect(flat.isFlat).toBe(true);
+    expect(flat.heightAt(123, -456)).toBe(0);
+  });
+});
+
+describe('sun', () => {
+  it('is due south and 52.7 degrees up at noon on the equinox', () => {
+    const s = sunPosition(12, 265);
+    expect(s.elevation / deg).toBeGreaterThan(52);
+    expect(s.elevation / deg).toBeLessThan(54);
+    expect(s.x).toBeCloseTo(0, 6);
+    expect(s.z).toBeGreaterThan(0); // +Z is south
+    expect(Math.hypot(s.x, s.y, s.z)).toBeCloseTo(1, 9);
+  });
+
+  it('rises in the east and sets in the west', () => {
+    expect(sunPosition(8).x).toBeGreaterThan(0.5);
+    expect(sunPosition(16).x).toBeLessThan(-0.5);
+    expect(sunPosition(0).y).toBeLessThan(0);
+    expect(sunPosition(9).azimuth / deg).toBeLessThan(180);
+    expect(sunPosition(15).azimuth / deg).toBeGreaterThan(180);
+  });
+
+  it('is higher in June than in December', () => {
+    expect(sunPosition(12, 172).elevation).toBeGreaterThan(sunPosition(12, 355).elevation + 40 * deg);
+  });
+
+  it('turns day into night through twilight', () => {
+    expect(nightFactor(30 * deg)).toBe(0);
+    expect(nightFactor(-20 * deg)).toBe(1);
+    expect(nightFactor(-2 * deg)).toBeGreaterThan(0);
+    expect(nightFactor(-2 * deg)).toBeLessThan(1);
+  });
+});
+
+describe('url parameters', () => {
+  it('parses a full view', () => {
+    const p = parseParams('?pos=-22,1.65,56&look=20,-5&time=13.5&quality=high');
+    expect(p.pos).toEqual({ x: -22, y: 1.65, z: 56 });
+    expect(p.look).toEqual({ yaw: 20, pitch: -5 });
+    expect(p.time).toBe(13.5);
+    expect(p.quality).toBe('high');
+    expect(p.problems).toEqual([]);
+  });
+
+  it('accepts x,z and yaw alone, and defaults everything else', () => {
+    const p = parseParams('?pos=10,-20&look=90');
+    expect(p.pos).toEqual({ x: 10, y: null, z: -20 });
+    expect(p.look).toEqual({ yaw: 90, pitch: 0 });
+    expect(p.time).toBeNull();
+    expect(p.quality).toBeNull();
+    expect(p.ui).toBe('auto');
+    expect(parseParams('').pos).toBeNull();
+  });
+
+  it('reports bad values instead of guessing', () => {
+    const p = parseParams('?pos=1,2,x&look=&time=25&quality=ultra');
+    expect(p.pos).toBeNull();
+    expect(p.look).toBeNull();
+    expect(p.time).toBeNull();
+    expect(p.quality).toBeNull();
+    expect(p.problems).toHaveLength(4);
+  });
+
+  it('clamps pitch and reads flags', () => {
+    expect(parseParams('?look=0,-135').look).toEqual({ yaw: 0, pitch: -90 });
+    const p = parseParams('?fly=1&flat=1&ui=0&debug');
+    expect([p.fly, p.flat, p.ui, p.debug]).toEqual([true, true, 'off', true]);
+    expect(parseParams('?ui=1').ui).toBe('on');
+  });
+
+  it('round-trips through formatView', () => {
+    const q = formatView({ x: -22.004, y: 1.65, z: 56.129 }, 380 * deg, -5.04 * deg, 13.5, 'medium');
+    expect(q).toBe('?pos=-22,1.65,56.13&look=20,-5&time=13.5&quality=medium');
+    const p = parseParams(q);
+    expect(p.pos).toEqual({ x: -22, y: 1.65, z: 56.13 });
+    expect(p.look).toEqual({ yaw: 20, pitch: -5 });
+  });
+});
+
+describe('extrusion', () => {
+  // A 20 x 10 building north-east of the origin (north is -Z), listed counter-clockwise in map view.
+  const outer: XZ[] = [[10, -30], [30, -30], [30, -40], [10, -40]];
+
+  const check = (polygon: Polygon, y0: number, y1: number) => {
+    const m = new MeshBuilder();
+    extrudePolygon(m, polygon, y0, y1, [1, 0, 0], [0, 1, 0]);
+    const p = m.positions;
+    const n = m.normals;
+    let cx = 0;
+    let cz = 0;
+    for (const [x, z] of polygon.outer) {
+      cx += x / polygon.outer.length;
+      cz += z / polygon.outer.length;
+    }
+    for (let t = 0; t < m.indices.length; t += 3) {
+      const [a, b, c] = [m.indices[t]! * 3, m.indices[t + 1]! * 3, m.indices[t + 2]! * 3];
+      const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!;
+      const vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+      const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
+      // The winding agrees with the stored normal (so back-face culling shows the outside).
+      expect(gx * n[a]! + gy * n[a + 1]! + gz * n[a + 2]!).toBeGreaterThan(0);
+    }
+    return { m, cx, cz };
+  };
+
+  it('fills exactly the footprint, north stays north', () => {
+    const { m } = check({ outer }, 2, 14);
+    expect(signedAreaMap(outer)).toBeGreaterThan(0);
+    const b = m.bounds();
+    expect(b.min).toEqual([10, 2, -40]);
+    expect(b.max).toEqual([30, 14, -30]);
+    expect(m.triangleCount).toBe(4 * 2 + 2); // four walls and a cap
+  });
+
+  it('points wall normals outward and the roof up, whichever way the ring winds', () => {
+    for (const ring of [outer, [...outer].reverse()]) {
+      const { m, cx, cz } = check({ outer: ring }, 0, 10);
+      const p = m.positions;
+      const n = m.normals;
+      let roof = 0;
+      for (let i = 0; i < p.length; i += 3) {
+        if (n[i + 1] === 1) {
+          roof++;
+          expect(p[i + 1]).toBe(10);
+        } else {
+          expect(n[i + 1]).toBe(0);
+          expect((p[i]! - cx) * n[i]! + (p[i + 2]! - cz) * n[i + 2]!).toBeGreaterThan(0); // away from the centre
+        }
+      }
+      expect(roof).toBe(4);
+    }
+  });
+
+  it('leaves a courtyard open, with walls facing into it', () => {
+    const hole: XZ[] = [[15, -33], [15, -37], [25, -37], [25, -33]];
+    const polygon = { outer, holes: [hole] };
+    const { m } = check(polygon, 0, 10);
+    expect(polygonArea(polygon)).toBeCloseTo(200 - 40, 9);
+    const p = m.positions;
+    const n = m.normals;
+    let capArea = 0;
+    for (let t = 0; t < m.indices.length; t += 3) {
+      const [a, b, c] = [m.indices[t]! * 3, m.indices[t + 1]! * 3, m.indices[t + 2]! * 3];
+      if (n[a + 1] !== 1) continue;
+      capArea += Math.abs((p[b]! - p[a]!) * (p[c + 2]! - p[a + 2]!) - (p[b + 2]! - p[a + 2]!) * (p[c]! - p[a]!)) / 2;
+    }
+    expect(capArea).toBeCloseTo(160, 6); // the roof does not cover the courtyard
+    for (let i = 0; i < p.length; i += 3) {
+      const onHole = p[i]! > 10.5 && p[i]! < 29.5 && p[i + 2]! > -39.5 && p[i + 2]! < -30.5;
+      if (onHole && n[i + 1] === 0) expect((p[i]! - 20) * n[i]! + (p[i + 2]! + 35) * n[i + 2]!).toBeLessThan(0); // toward the courtyard centre
+    }
+  });
+
+  it('ignores degenerate input', () => {
+    const m = new MeshBuilder();
+    extrudePolygon(m, { outer: [[0, 0], [1, 1]] }, 0, 5, [1, 1, 1], [1, 1, 1]);
+    extrudePolygon(m, { outer }, 5, 5, [1, 1, 1], [1, 1, 1]);
+    expect(m.vertexCount).toBe(0);
+  });
+});
+
+describe('world', () => {
+  const entry = (over: Record<string, unknown> = {}) => ({
+    id: 'w1', name: 'Test', kind: 'yes', tier: 'campus', campus: true, anchor: [5, 0, 5], footprint: [{ outer: [[0, 0], [10, 0], [10, 10], [0, 10]] }], baseY: 0, height: 9,
+    heightSource: 'default', levels: null, roof: { shape: 'flat' }, material: { wall: 'concrete', roof: 'roof_gravel' }, collision: { type: 'footprint' }, sources: [], ...over,
+  });
+
+  it('keeps good entries and drops bad ones with a reason', () => {
+    const { manifest, dropped } = checkManifest({
+      version: 1,
+      y0: 25.4,
+      buildings: [entry(), entry({ id: 'w1' }), entry({ id: 'w2', height: 0 }), entry({ id: 'w3', footprint: [{ outer: [[0, 0]] }] }), entry({ id: 'w4', collision: { type: 'polygons' } }), entry({ id: 'w5' })],
+    });
+    expect(manifest.buildings.map((b) => b.id)).toEqual(['w1', 'w5']);
+    expect(manifest.y0).toBe(25.4);
+    expect(dropped).toEqual(['w1: duplicate id', 'w2: bad height', 'w3: bad footprint', 'w4: bad collision polygons']);
+  });
+
+  it('refuses things that are not a manifest', () => {
+    expect(() => checkManifest('<!doctype html>')).toThrow(/manifest/);
+    expect(() => checkManifest({ version: 2, buildings: [] })).toThrow(/version/);
+  });
+
+  it('builds a flat empty world when there is no data', () => {
+    const w = buildWorld(null, null);
+    expect(w.hasData).toBe(false);
+    expect(w.groundAt(1, 2)).toBe(0);
+    expect(w.collision.wallCount).toBe(0);
+    expect(w.bounds.maxX).toBeGreaterThan(500);
+  });
+});

@@ -1,0 +1,63 @@
+<!-- The page around the 3D view, one copy for every page. vite.config.ts puts it in place of the "app-shell" comment
+     in index.html, so the loading screen shows before any script; ui.ts adds it to pages without it (lab pages). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101418; color: #f2f0ea; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
+  .layer { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; }
+  [hidden] { display: none !important; }
+
+  #loading { background: #101418; flex-direction: column; gap: 14px; transition: opacity 0.4s; }
+  #loading h1, #start h1 { margin: 0; font-size: 30px; font-weight: 650; letter-spacing: 0.01em; }
+  #loading p, #start p { margin: 0; opacity: 0.8; }
+  #bar { width: min(320px, 70vw); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+  #bar > i { display: block; height: 100%; width: 0; background: #e5a823; transition: width 0.15s; }
+  #loading-label { font-size: 13px; opacity: 0.65; min-height: 1.4em; }
+
+  #start { background: rgba(10, 14, 18, 0.5); cursor: pointer; border: 0; padding: 0; color: inherit; font: inherit; width: 100%; height: 100%; }
+  #start > div { background: rgba(14, 18, 24, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 26px 34px 22px; max-width: min(440px, 84vw); backdrop-filter: blur(6px); }
+  #start strong { display: inline-block; margin: 16px 0 12px; padding: 10px 22px; border-radius: 999px; background: #e5a823; color: #14181d; font-size: 16px; }
+  #start small { display: block; opacity: 0.72; font-size: 13px; }
+
+  #credits { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 0 8px calc(5px + env(safe-area-inset-bottom)); pointer-events: none; font-size: 11.5px; color: rgba(255, 255, 255, 0.92); text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.8); z-index: 5; }
+  #credits a { color: inherit; pointer-events: auto; }
+  #credits span:last-child { text-align: right; white-space: nowrap; }
+
+  #hud { position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 9px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre; pointer-events: none; z-index: 4; }
+  #fatal { background: #101418; flex-direction: column; gap: 10px; padding: 24px; z-index: 9; }
+  #fatal h1 { margin: 0; font-size: 22px; }
+  #fatal p { margin: 0; max-width: 520px; opacity: 0.85; }
+
+  #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.08); pointer-events: none; z-index: 3; }
+  #stick > i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); }
+</style>
+
+<canvas id="view" tabindex="0" aria-label="3D view of the campus"></canvas>
+
+<div id="loading" class="layer" role="status">
+  <h1>SJSU Campus Walk</h1>
+  <p>Unofficial student project</p>
+  <div id="bar"><i></i></div>
+  <div id="loading-label">Loading&hellip;</div>
+</div>
+
+<button id="start" class="layer" hidden>
+  <div>
+    <h1>SJSU Campus Walk</h1>
+    <p>Explore San Jos&eacute; State University's main campus on foot.</p>
+    <strong id="start-action">Click to walk</strong>
+    <small id="start-help">W A S D to move &middot; mouse to look &middot; Shift to run &middot; Space to jump &middot; Esc to pause</small>
+  </div>
+</button>
+
+<pre id="hud" hidden></pre>
+<div id="stick" hidden><i></i></div>
+
+<div id="fatal" class="layer" hidden role="alert">
+  <h1>The campus could not start</h1>
+  <p id="fatal-text"></p>
+</div>
+
+<div id="credits">
+  <span>Unofficial student project. Not affiliated with San Jos&eacute; State University.</span>
+  <span>&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span>
+</div>

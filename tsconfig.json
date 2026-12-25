@@ -1,0 +1,25 @@
+{
+  // One config for the whole repo: app, tracks' systems, lab pages, tests and the Vite config.
+  // `npm run typecheck` = tsc --noEmit over everything in "include". Vite does the actual compiling.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable", "webworker.importscripts"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["vite/client", "node"],
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "noEmit": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "useDefineForClassFields": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "shared", "labs", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", ".tmp", "refs", "data", ".venv"]
+}
