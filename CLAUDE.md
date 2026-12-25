@@ -44,7 +44,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
 | Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
 | Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
-| Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md`. One building each for other agents: `blender/interiors/<name>/`, `public/models/interiors/<name>*`, `public/data/interiors/<name>*`, `labs/interiors-<name>/`, `credits/interior-<name>.md`. Names: `king_library`, `morris_dailey` |
+| Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md`. One building each for other agents: `blender/interiors/<name>/`, `public/models/interiors/<name>*`, `public/data/interiors/<name>*`, `labs/interiors-<name>/`, `credits/interior-<name>.md`. Names: `king_library`, `morris_dailey`, `event_center`, `rec_center` |
 | Guides and credits | `docs/ADD_A_BUILDING.md`, `docs/CAPTURE_LIST.md`, `docs/INTERIORS.md`, `CREDITS.md`, `tools/build-credits.mjs` |
 | Nav (roads, walkways, doors as data) | `tools/nav/`, `public/data/nav/`, `data/raw/nav_*`, `labs/nav/`, `credits/nav.md` |
 | Game prototypes, one agent each | `labs/game-<name>/` |
