@@ -44,6 +44,8 @@ export class PlayerBody {
   private lit = -1;
   /** A pose held for pictures: whatever a lab wants. */
   stage: ((s: BodyState) => void) | null = null;
+  /** A camera of the lab's own, as an offset from the feet in the body's frame (right, up, ahead). Only with the view from behind. */
+  lens: [number, number, number] | null = null;
 
   constructor(
     private readonly ctx: AppContext,
@@ -173,11 +175,12 @@ export class PlayerBody {
     const seated = b.riding > 0 && this.seat && ride?.pose;
     const pose = this.poser.update(
       b,
-      { yaw: wrapAngle(p.yaw - b.heading), pitch: p.pitch, own, floor: this.floor, x: at.x, y: this.y, z: at.z, bike: seated ? this.seat!.hold(own, ride!.pose!.crank) : null },
+      { yaw: wrapAngle(p.yaw - b.heading), pitch: p.pitch, own, floor: this.floor, x: at.x, y: this.y, z: at.z, bike: seated ? this.seat!.hold(own ? this.eyeAhead(ride!.pose!, camera) : null, ride!.pose!.crank) : null },
       dt,
     );
     const eyes = pose.at('head');
     const lookYaw = wrapAngle(p.yaw - b.heading);
+    figure.eyelids = own ? 0 : blinkAt(b.age);
     figure.look(Math.max(-1.1, Math.min(1.1, -lookYaw)), Math.max(-0.7, Math.min(0.7, -p.pitch * 0.7)));
 
     const g = figure.group;
@@ -206,11 +209,25 @@ export class PlayerBody {
       camera.position.set(eye.x, eye.y, eye.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.set(p.pitch, -p.yaw, 0);
+      if (this.lens) {
+        const [r, u, f] = this.lens;
+        camera.position.set(at.x + cos * r + sin * f, this.y + u, at.z + sin * r - cos * f);
+        camera.lookAt(at.x, this.y + (u > 1.4 ? 1.5 : 1), at.z);
+      }
       camera.updateMatrixWorld();
-      figure.shown = far > CHASE.nearest;
+      figure.shown = this.lens !== null || far > CHASE.nearest;
     } else {
       figure.shown = true;
-      if (!riding && b.riding === 0 && this.sway > 0) this.bob(camera, b);
+      if (!riding && b.riding === 0) {
+        // Looking down, the head goes forward and the eyes come over the feet instead of over the chest.
+        const t = Math.max(0, Math.min(1, (-p.pitch - 0.3) / 0.9));
+        const over = 0.12 * t * t * (3 - 2 * t);
+        camera.position.x += Math.sin(p.yaw) * over;
+        camera.position.z -= Math.cos(p.yaw) * over;
+        camera.position.y -= over * 0.3;
+        if (this.sway > 0) this.bob(camera, b);
+        camera.updateMatrixWorld();
+      }
     }
   }
 
@@ -220,7 +237,11 @@ export class PlayerBody {
     const up = 0.008 * go + 0.008 * Math.max(0, Math.min(1, (b.speed - 2.4) / 3.6));
     const land = b.landed < 0.45 ? Math.min(0.07, 0.012 * b.impact) * Math.sin((Math.PI * b.landed) / 0.45) : 0;
     camera.position.y += this.sway * (up * Math.cos(4 * Math.PI * b.round) - land);
-    camera.updateMatrixWorld();
+  }
+
+  /** Meters the camera is ahead of the rear axle, along the bike. */
+  private eyeAhead(pose: { x: number; z: number; heading: number }, camera: AppContext['camera']): number {
+    return (camera.position.x - pose.x) * Math.sin(pose.heading) - (camera.position.z - pose.z) * Math.cos(pose.heading);
   }
 
   private readonly mover = { x: 0, y: 0, z: 0, radius: 0.08, height: 1.6, stepUp: 0.42 };
@@ -252,6 +273,15 @@ export class PlayerBody {
     if (ride) ride.firstPerson = true;
     this.figure.dispose();
   }
+}
+
+/** Eyelids at an age in seconds: shut for a moment every three to six seconds, now and then twice. Same for everybody who asks. */
+export function blinkAt(age: number, who = 0): number {
+  const k = Math.floor((age + who * 1.7) / 4.3);
+  const h = Math.abs(Math.sin((k + who * 13.1) * 127.1) * 43758.5453) % 1;
+  const t = age + who * 1.7 - k * 4.3 - 0.4 - h * 3;
+  const one = (x: number) => (x < 0 || x > 0.2 ? 0 : x < 0.07 ? x / 0.07 : x < 0.1 ? 1 : (0.2 - x) / 0.1);
+  return Math.max(one(t), h > 0.75 ? one(t - 0.32) : 0);
 }
 
 const UP = new Vector3(0, 1, 0);

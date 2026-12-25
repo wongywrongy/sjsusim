@@ -47,6 +47,10 @@ export interface RunReport {
   models: { withinMeters: number; passed: number; seconds: number; longest: number; longestId: string }[];
   /** Models drawn as a plain block at any distance: seconds, summed over all of them. */
   plainSeconds: number;
+  /** Who draws what in the frame with the most triangles: "pass group" -> draws and triangles. */
+  heaviest: { at: number; calls: number; triangles: number; by: { what: string; calls: number; triangles: number }[] };
+  /** Single draws that blocked the main thread, nearly always for a program that was not compiled ahead. */
+  slowDraws: { at: number; ms: number; what: string }[];
   /** Present if the run checked for holes. */
   holes?: { checks: number; rays: number; through: number; buildingsChecked: number; missing: { at: number; id: string; distance: number }[] };
 }
@@ -69,6 +73,52 @@ export function spread(values: number[], digits = 1): Spread {
   const v = [...values].sort((a, b) => a - b);
   const q = (p: number): number => round(v[Math.min(v.length - 1, Math.floor(p * v.length))] ?? 0, digits);
   return { median: q(0.5), p95: q(0.95), p99: q(0.99), max: round(v.at(-1) ?? 0, digits) };
+}
+
+type Draws = Map<string, { calls: number; triangles: number }>;
+
+/** Looks over the renderer's shoulder: every draw of a frame by pass and top-level group, and the ones that take long. */
+class Spy {
+  frame: Draws = new Map();
+  slow: { ms: number; what: string }[] = [];
+  private readonly names = new WeakMap<object, [top: string, full: string]>();
+  private readonly undo: () => void;
+
+  constructor({ renderer, scene }: Game['ctx']) {
+    const was = renderer.renderBufferDirect;
+    const { render } = renderer.info;
+    const spy = this;
+    renderer.renderBufferDirect = function (camera, inScene, geometry, material, object, group) {
+      const [calls, triangles, t0] = [render.calls, render.triangles, performance.now()];
+      was.call(this, camera, inScene, geometry, material, object, group);
+      const ms = performance.now() - t0;
+      let name = spy.names.get(object);
+      if (!name) {
+        const path: string[] = [];
+        for (let o: typeof object | null = object; o && o !== scene; o = o.parent) path.unshift(o.name || o.type);
+        spy.names.set(object, (name = [path[0] ?? '?', path.join(' > ')]));
+      }
+      const pass = (inScene as unknown) === null ? 'shadow' : 'main';
+      const key = `${pass} ${name[0]}`;
+      const sum = spy.frame.get(key) ?? { calls: 0, triangles: 0 };
+      sum.calls += render.calls - calls;
+      sum.triangles += render.triangles - triangles;
+      spy.frame.set(key, sum);
+      if (ms > 30) spy.slow.push({ ms: round(ms, 0), what: `${pass} ${name[1]} [${material.name || material.type}]` });
+    };
+    this.undo = () => (renderer.renderBufferDirect = was);
+  }
+
+  next(): { draws: Draws; slow: Spy['slow'] } {
+    const out = { draws: this.frame, slow: this.slow };
+    this.frame = new Map();
+    this.slow = [];
+    return out;
+  }
+
+  stop(): void {
+    this.undo();
+  }
 }
 
 /** Within the first, a hand-made model must never show its light version (medium and high). */
@@ -107,8 +157,10 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
     controller.flyTo(p.x, ctx.groundAt(p.x, p.z) + EYE, p.z);
     controller.setView(p.yaw * DEG, 0);
   };
+  // Everything around the start is loaded and drawn. (goto() without a view would go to the spawn point.)
+  const first = runner.pose(0);
+  await game.goto(`pos=${first.x},${first.z}&look=${((first.yaw % 360) + 360) % 360},0`);
   place(0);
-  await game.goto(''); // everything around the start is loaded and drawn
   const checker = options.holes ? new HoleCheck(ctx.manifest.buildings) : null;
   const holes = { checks: 0, rays: 0, through: 0, buildingsChecked: 0, missing: [] as { at: number; id: string; distance: number }[] };
   stream.resetPeaks();
@@ -120,6 +172,9 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
   const models = RINGS.map(() => ({ seconds: 0, longest: 0, longestId: '', passed: new Set<string>(), now: new Map<string, number>() }));
   let plain = 0;
   const longTasks: number[] = [];
+  const spy = new Spy(ctx);
+  const slowDraws: RunReport['slowDraws'] = [];
+  let heaviest = { at: 0, calls: 0, triangles: 0, draws: new Map() as Draws };
   const observer = typeof PerformanceObserver !== 'undefined' ? new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((e) => round(e.duration, 0)))) : null;
   observer?.observe({ type: 'longtask' });
 
@@ -130,11 +185,14 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
     const frame = (now: number): void => {
       const end = performance.now();
       const t = (now - start) / 1000;
+      const seen = spy.next();
       if (last > 0) {
         const interval = now - last;
         const s = stream.stats;
         const render = window.__stats as { calls: number; triangles: number };
         rows.push({ t, interval, main: end - now, streaming: s.workMs, uploadMB: s.uploadMB, calls: render.calls, triangles: render.triangles, geometryMB: s.geometryMB, modelMB: s.modelGeometryMB + s.modelTextureMB });
+        for (const d of seen.slow) slowDraws.push({ at: round(t), ...d });
+        if (render.triangles > heaviest.triangles) heaviest = { at: round(t), calls: render.calls, triangles: render.triangles, draws: seen.draws };
         RINGS.forEach((ring, i) => {
           const missing = stream.missing(ring);
           const w = waiting[i]!;
@@ -186,6 +244,7 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
     requestAnimationFrame(frame);
   });
   observer?.disconnect();
+  spy.stop();
 
   const { stats } = stream;
   const totals = { downloadedMB: stats.downloadedMB, files: stats.files, dropped: stats.dropped, cancelled: stats.cancelled, failed: stats.failed };
@@ -222,6 +281,8 @@ export async function runRoute(game: Game, stream: StreamHandle, route: Route, o
     late: RINGS.map((withinMeters, i) => ({ withinMeters, tileSeconds: round(late[i]!.seconds), longest: round(late[i]!.longest, 2), longestId: late[i]!.longestId, shareOfTime: round(late[i]!.frames / Math.max(1, rows.length), 3) })),
     models: RINGS.map((withinMeters, i) => ({ withinMeters, passed: models[i]!.passed.size, seconds: round(models[i]!.seconds), longest: round(models[i]!.longest, 2), longestId: models[i]!.longestId })),
     plainSeconds: round(plain),
+    heaviest: { at: heaviest.at, calls: heaviest.calls, triangles: heaviest.triangles, by: [...heaviest.draws].map(([what, d]) => ({ what, ...d })).sort((a, b) => b.triangles - a.triangles) },
+    slowDraws: slowDraws.sort((a, b) => b.ms - a.ms).slice(0, 25),
     ...(checker ? { holes } : {}),
   };
 }

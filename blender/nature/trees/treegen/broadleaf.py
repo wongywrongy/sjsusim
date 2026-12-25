@@ -87,7 +87,7 @@ def make_lobes(spec, r):
     return np.vstack([c, top]), np.r_[size, R * 0.34]
 
 
-def grow(wood, tips_from, points, step, reach, kill, r, up=0.12, keep=0.35, rounds=160, max_nodes=5200):
+def grow(wood, tips_from, points, step, reach, kill, r, up=0.12, keep=0.35, rounds=160, max_nodes=9000):
     """Space colonization from the given nodes towards the points."""
     P = np.array(wood.pos)
     src = np.asarray(tips_from)
@@ -206,11 +206,20 @@ def skeleton(spec, r):
             wood.chain(limb[j], limb_path(r, q0, unit(along[j] * 0.75 + aim * 0.6), q1, unit(aim + UP * spec.get("tip_up", 0.25)), step, spec.get("crook", 0.05) * 1.2), limb_no)
     # points to grow towards
     vol = size**3
-    n = np.maximum(12, (spec.get("points", 1900) * vol / vol.sum()).astype(int))
+    total = spec.get("points", 2300) * np.clip((R / 3.9) ** 1.4, 0.55, 1.7)
+    n = np.maximum(12, (0.62 * total * vol / vol.sum()).astype(int))
     pts = []
     for c, s, m in zip(lobes, size, n):
         v = r.normal(size=(m, 3))
         pts.append(c + unit(v) * (r.random(m) ** 0.42)[:, None] * s * [1, 1, spec.get("squash", 0.82)])
+    # The masses alone would leave windows of sky between them: the rest of the points fill the whole crown outline.
+    m = int(0.38 * total)
+    prof = np.array(spec["profile"])
+    t = r.random(m) ** 0.9
+    ring = np.interp(t, prof[:, 0], prof[:, 1]) * R * np.sqrt(r.uniform(0.12, 0.98, m))
+    a = r.uniform(0, 6.2832, m)
+    ring = ring * (1 + 0.16 * value_noise(np.stack([np.cos(a) * 2, np.sin(a) * 2, t * 5], 1), 23, 2))
+    pts.append(np.stack([np.cos(a) * ring, np.sin(a) * ring, base + (H - base) * (0.03 + 0.95 * t)], 1))
     pts = np.concatenate(pts)
     axis = np.array([np.interp(pts[:, 2], P[trunk_ids[0]][:, 2], P[trunk_ids[0]][:, i]) for i in (0, 1)]).T
     clear = np.linalg.norm(pts[:, :2] - axis, axis=1) > 0.35 * smooth(base + (H - base) * 0.6, base, pts[:, 2])
@@ -287,7 +296,11 @@ def twig_cards(spec, r, nodes, info):
     mid = np.array([0, 0, base + (H - base) * 0.42])
     outward = unit((P[thin] - mid) * [1, 1, 0.8])
     per = spec.get("per_node", 1.0)
-    want = spec["cards"]
+    if "lai" in spec:
+        one = np.mean([m["size"][0] * m["size"][1] * m["cover"] * (m["box"][2] - m["box"][0]) * (m["box"][3] - m["box"][1]) for m in info[:2]]) * spec.get("card_scale", 1.0) ** 2
+        want = int(spec["lai"] * np.pi * R * R / one)
+    else:
+        want = spec["cards"]
     parts = []
     # one at each tip, then along the wood on alternating sides
     passes = max(1, int(np.ceil((want - tips.sum()) / max(len(thin), 1))) + 1)
@@ -318,36 +331,42 @@ def twig_cards(spec, r, nodes, info):
 
 
 def root_flare(rad0, amount, r, lobes=5):
-    """Trunk cross-section: buttresses that fade out in the first half meter, and a trunk that is never quite round."""
+    """Trunk cross-section: roots that spread into the ground, uneven, and a trunk that is never quite round."""
     ph, ph2 = r.uniform(0, 6.28, 2)
+    at = np.arange(lobes) * 2 * np.pi / lobes + r.normal(0, 0.28, lobes) + ph
+    big = r.uniform(0.45, 1.25, lobes)
+    wide = r.uniform(5.0, 11.0, lobes)
 
     def make(z):
         def shape(th, idx):
             zz = np.maximum(z[idx], 0)[:, None]
-            f = np.exp(-zz / (0.9 * rad0 + 0.12))
-            rib = 0.62 + 0.38 * np.cos(lobes * th[None] + ph + 0.6 * np.sin(2 * th[None]))
-            return 1 + amount * f * rib + 0.035 * np.cos(2 * th[None] + ph2 + zz * 0.8) + 0.025 * np.cos(3 * th[None] + ph - zz * 1.3)
+            f = np.exp(-zz / (0.9 * rad0 + 0.10))
+            root = np.max([b * np.exp(w * (np.cos(th - q) - 1)) for q, b, w in zip(at, big, wide)], axis=0)[None]
+            return 1 + amount * (0.38 * f + 1.15 * f**1.7 * root) + 0.035 * np.cos(2 * th[None] + ph2 + zz * 0.8) + 0.025 * np.cos(3 * th[None] + ph - zz * 1.3)
         return shape
     return make
 
 
 def wood_mesh(mesh, lines, spec, r, level):
-    """Bark for one detail level: 0 near, 1 middle."""
+    """Bark for one detail level: 0 close, 1 near, 2 middle."""
     tile = spec["bark_tile"]
-    cut = (0.0105, 0.030)[level] * (1 if level == 0 else spec.get("mid_cut", 1.0)) * spec.get("cut", 1.0)
+    cut = (0.0075, 0.0105, 0.030)[level] * (spec.get("mid_cut", 1.0) if level == 2 else 1) * spec.get("cut", 1.0)
     for ln in lines:
         pts, rad = ln["pts"], ln["rad"]
         top = rad.max()
         if not ln["trunk"] and top < cut:
             continue
-        if level == 1:  # stop where the wood gets thin
+        if level == 2:  # stop where the wood gets thin
             keep = max(2, int(np.sum(rad > cut * 0.5)))
             pts, rad = pts[:keep], rad[:keep]
         if len(pts) < 2:
             continue
         flex = ln["flex"][:len(pts)]
         if level == 0:
-            sides = 16 if top > 0.16 else 12 if top > 0.10 else 8 if top > 0.055 else 5 if top > 0.032 else 4 if top > 0.022 else 3
+            sides = 28 if ln["trunk"] and top > 0.08 else 16 if top > 0.10 else 11 if top > 0.055 else 7 if top > 0.032 else 5 if top > 0.018 else 3
+            tol = 0.10 * rad + 0.010
+        elif level == 1:
+            sides = 18 if ln["trunk"] and top > 0.08 else 12 if top > 0.10 else 8 if top > 0.055 else 5 if top > 0.032 else 4 if top > 0.022 else 3
             tol = 0.16 * rad + 0.016
         else:
             sides = 9 if top > 0.16 else 7 if top > 0.09 else 5 if top > 0.05 else 3
@@ -356,11 +375,11 @@ def wood_mesh(mesh, lines, spec, r, level):
         shape = None
         if ln["trunk"]:
             z = pts[:, 2]
-            low = [np.argmin(np.abs(z - h)) for h in ((0.0, 0.12, 0.3, 0.55, 1.0) if level == 0 else (0.0, 0.3))]
+            low = [np.argmin(np.abs(z - h)) for h in ((0.0, 0.12, 0.3, 0.55, 1.0) if level < 2 else (0.0, 0.3))]
             idx = np.unique(np.r_[idx, low])
             fine, fr, ff = pts[idx], rad[idx], flex[idx]
-            if level == 0 and spec.get("stems", 1) == 1:  # more rings where the roots flare
-                zs = np.array([-0.30, -0.02, 0.08, 0.2, 0.36, 0.6, 0.95])
+            if level < 2 and spec.get("stems", 1) == 1:  # more rings where the roots flare
+                zs = np.array([-0.30, -0.02, 0.05, 0.12, 0.2, 0.3, 0.44, 0.65, 0.95] if level == 0 else [-0.30, -0.02, 0.08, 0.2, 0.36, 0.6, 0.95])
                 up = pts[:, 2] > 1.05
                 q = np.stack([np.interp(zs, z, pts[:, i]) for i in range(3)], 1)
                 fine = np.vstack([q, pts[idx][pts[idx][:, 2] > 1.05]])
@@ -378,7 +397,7 @@ def merge_cards(cards, info, spec, r):
     area = cards.area(info)
     total = area.sum()
     big = np.array([m["size"][0] * m["size"][1] * m["cover"] * (m["box"][2] - m["box"][0]) * (m["box"][3] - m["box"][1]) for m in info])[2:4].mean()
-    want = int(np.clip(total / big * spec.get("mid_fill", 1.0), 120, spec.get("mid_cards", 600)))
+    want = int(np.clip(total / big * spec.get("mid_fill", 1.0), 60, spec.get("mid_cards", 600)))
     c = cards.center(info)
     # groups of equal leaf area: split the longest side again and again
     groups = [np.arange(len(cards))]
@@ -401,7 +420,7 @@ def merge_cards(cards, info, spec, r):
     f = cards.face[pick] * 0.45 + unit(away * [1, 1, 0.4]) * 0.8 + r.normal(0, 0.45, (n, 3))
     sprite = r.integers(2, 4, n)
     unit_area = np.array([m["size"][0] * m["size"][1] * m["cover"] * (m["box"][2] - m["box"][0]) * (m["box"][3] - m["box"][1]) for m in info])[sprite]
-    scale = np.clip(np.sqrt(ga * spec.get("mid_area", 1.12) / unit_area), 0.55, 1.75)
+    scale = np.clip(np.sqrt(ga * spec.get("mid_area", 1.12) / unit_area), 0.6, 1.4)
     out = Cards(foot=np.array([np.average(c[g], axis=0, weights=area[g]) for g in groups]), dir=d, face=f, scale=scale, sprite=sprite,
                 flex=np.array([cards.flex[g].mean() for g in groups]), phase=cards.phase[pick], tint=np.array([cards.tint[g].mean() for g in groups]))
     out.foot = 2 * out.foot - out.center(info)  # centered on the group instead of hanging from it

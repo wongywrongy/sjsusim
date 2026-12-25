@@ -81,6 +81,40 @@
    }
   ]
  },
+ "garage_police": {
+  "budgets": {
+   "garage_police": {
+    "triangles": 6104,
+    "drawCalls": 10,
+    "MB": 1.57,
+    "textureMemoryMB": 29.3
+   },
+   "garage_police_lod1": {
+    "triangles": 606,
+    "drawCalls": 3,
+    "MB": 0.18,
+    "textureMemoryMB": 2.7
+   }
+  },
+  "openings": [
+   {
+    "name": "lobby",
+    "x": 274.5,
+    "z": 191.82,
+    "y": 0.5,
+    "bearingDeg": 59.2,
+    "width": 3.6
+   },
+   {
+    "name": "north service",
+    "x": 258.39,
+    "z": 167.18,
+    "y": 0.55,
+    "bearingDeg": 59.2,
+    "width": 1.05
+   }
+  ]
+ },
  "garage_south": {
   "budgets": {
    "garage_south": {

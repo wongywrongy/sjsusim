@@ -2,39 +2,48 @@ import { Group, PerspectiveCamera, Scene, type WebGLRenderTarget, type WebGLRend
 import { describe, expect, it } from 'vitest';
 import { Compiler } from './compile';
 
-/** Draws the scene into `into`, as src/light/picture.ts does, and notes the target every compile was made for. */
-function fake(scene: Scene, into: WebGLRenderTarget | null) {
+/** Draws the scene into `into.target`, as src/light/picture.ts does, and notes the target every compile was made for. */
+function fake(scene: Scene, into: { target: WebGLRenderTarget | null }) {
   let now: WebGLRenderTarget | null = null;
   const made: (WebGLRenderTarget | null)[] = [];
-  let drawn = 0;
+  const hidden: boolean[] = [];
+  const camera = new PerspectiveCamera();
   const renderer = {
     getRenderTarget: () => now,
     setRenderTarget: (t: WebGLRenderTarget | null) => void (now = t),
     compileAsync: async () => void made.push(now),
-    render(s: Scene) {
-      drawn++;
-      expect(s.visible).toBe(false);
-      (s.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, s, null, into);
+    render(s: Scene, c: PerspectiveCamera) {
+      hidden.push(!s.visible);
+      (s.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, s, c, into.target);
     },
   };
-  return { compiler: new Compiler(renderer as unknown as WebGLRenderer, scene, new PerspectiveCamera()), made, target: () => now, drawn: () => drawn };
+  return { compiler: new Compiler(renderer as unknown as WebGLRenderer, scene, camera), renderer, camera, made, hidden, target: () => now };
 }
 
 describe('compiling ahead of time', () => {
-  it('builds for a render target when the game draws into one, and leaves everything as it was', async () => {
+  it('builds for the very target the game draws into, looked up once with nothing in the scene', async () => {
     const scene = new Scene();
     const hook = scene.onBeforeRender;
-    const f = fake(scene, {} as WebGLRenderTarget);
+    const picture = {} as WebGLRenderTarget;
+    const f = fake(scene, { target: picture });
     await f.compiler.ahead(new Group());
     await f.compiler.ahead(new Group());
-    expect(f.made.map((t) => t !== null)).toEqual([true, true]);
-    expect([f.target(), f.drawn(), scene.visible, scene.onBeforeRender === hook]).toEqual([null, 1, true, true]);
+    expect(f.made.map((t) => t === picture)).toEqual([true, true]);
+    expect([f.target(), f.hidden, scene.visible]).toEqual([null, [true], true]);
+    f.compiler.dispose();
+    expect(scene.onBeforeRender).toBe(hook);
   });
 
-  it('builds for the canvas when the game draws straight to it', async () => {
-    const f = fake(new Scene(), null);
+  it('follows when the game draws somewhere else, and ignores what other cameras do', async () => {
+    const scene = new Scene();
+    const into: { target: WebGLRenderTarget | null } = { target: null };
+    const f = fake(scene, into);
     await f.compiler.ahead(new Group());
+    const picture = (into.target = {} as WebGLRenderTarget);
+    f.renderer.render(scene, new PerspectiveCamera());
     await f.compiler.ahead(new Group());
-    expect([f.made, f.drawn()]).toEqual([[null, null], 1]);
+    f.renderer.render(scene, f.camera);
+    await f.compiler.ahead(new Group());
+    expect(f.made.map((t) => (t === picture ? 'picture' : t))).toEqual([null, null, 'picture']);
   });
 });

@@ -39,6 +39,10 @@ export const FOOTPRINTS: Record<FurnitureKind, Footprint> = {
   precast_bin: { minX: -0.29, maxX: 0.29, minZ: -0.29, maxZ: 0.312 },
   recycling_bin: { minX: -0.29, maxX: 0.29, minZ: -0.29, maxZ: 0.29 },
   round_planter: { minX: -0.44, maxX: 0.44, minZ: -0.44, maxZ: 0.44 },
+  // The city's street things: the shaft only, so a mast or a meter never closes a walk.
+  street_light: { minX: -0.11, maxX: 0.11, minZ: -0.11, maxZ: 0.11 },
+  parking_meter: { minX: -0.05, maxX: 0.05, minZ: -0.05, maxZ: 0.05 },
+  parking_meter_twin: { minX: -0.05, maxX: 0.05, minZ: -0.05, maxZ: 0.05 },
 };
 
 interface Standing {
@@ -84,6 +88,15 @@ export function writeMatrix(out: Float32Array, o: number, x: number, y: number, 
   out[o + 13] = y;
   out[o + 14] = z;
   out[o + 15] = 1;
+}
+
+/** Stretch the model of a matrix written by `writeMatrix` along its own side, height and front. Where it stands does not change. */
+export function scaleMatrix(out: Float32Array, o: number, side: number, height: number, front: number): void {
+  for (let j = 0; j < 3; j++) {
+    out[o + j] = out[o + j]! * side;
+    out[o + 4 + j] = out[o + 4 + j]! * height;
+    out[o + 8 + j] = out[o + 8 + j]! * front;
+  }
 }
 
 /** The footprint as a ring in the world: four corners, for CollisionWorld.addRing. */

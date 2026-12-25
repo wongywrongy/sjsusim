@@ -230,6 +230,132 @@
         "lod1": 205
       }
     },
+    "parking_meter": {
+      "bbox": {
+        "max": [
+          0.068,
+          1.47,
+          0.066
+        ],
+        "min": [
+          -0.068,
+          0.0,
+          -0.066
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.068,
+            1.47,
+            0.059
+          ],
+          "min": [
+            -0.068,
+            0.0,
+            -0.059
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.0572,
+            1.47,
+            0.066
+          ],
+          "min": [
+            -0.0572,
+            0.0,
+            -0.066
+          ]
+        }
+      },
+      "files": {
+        "lod0": "parking_meter_lod0.glb",
+        "lod1": "parking_meter_lod1.glb"
+      },
+      "foot": {
+        "max": [
+          0.05,
+          0.05
+        ],
+        "min": [
+          -0.05,
+          -0.05
+        ]
+      },
+      "name": "parking_meter",
+      "triangles": {
+        "lod0": 276,
+        "lod1": 46
+      },
+      "vertices": {
+        "lod0": 301,
+        "lod1": 48
+      }
+    },
+    "parking_meter_twin": {
+      "bbox": {
+        "max": [
+          0.183,
+          1.47,
+          0.066
+        ],
+        "min": [
+          -0.183,
+          0.0,
+          -0.066
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.183,
+            1.47,
+            0.059
+          ],
+          "min": [
+            -0.183,
+            0.0,
+            -0.059
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.1722,
+            1.47,
+            0.066
+          ],
+          "min": [
+            -0.1722,
+            0.0,
+            -0.066
+          ]
+        }
+      },
+      "files": {
+        "lod0": "parking_meter_twin_lod0.glb",
+        "lod1": "parking_meter_twin_lod1.glb"
+      },
+      "foot": {
+        "max": [
+          0.05,
+          0.05
+        ],
+        "min": [
+          -0.05,
+          -0.05
+        ]
+      },
+      "name": "parking_meter_twin",
+      "triangles": {
+        "lod0": 520,
+        "lod1": 94
+      },
+      "vertices": {
+        "lod0": 574,
+        "lod1": 110
+      }
+    },
     "picnic_table": {
       "bbox": {
         "max": [
@@ -281,6 +407,74 @@
       "vertices": {
         "lod0": 3329,
         "lod1": 308
+      }
+    },
+    "street_light": {
+      "bbox": {
+        "max": [
+          0.1768,
+          9.745,
+          2.72
+        ],
+        "min": [
+          -0.1768,
+          0.0,
+          -0.1768
+        ]
+      },
+      "bboxByLod": {
+        "lod0": {
+          "max": [
+            0.1768,
+            9.745,
+            2.72
+          ],
+          "min": [
+            -0.1768,
+            0.0,
+            -0.1768
+          ]
+        },
+        "lod1": {
+          "max": [
+            0.143,
+            9.6998,
+            2.72
+          ],
+          "min": [
+            -0.143,
+            0.0,
+            -0.0909
+          ]
+        }
+      },
+      "files": {
+        "lod0": "street_light_lod0.glb",
+        "lod1": "street_light_lod1.glb"
+      },
+      "foot": {
+        "max": [
+          0.11,
+          0.11
+        ],
+        "min": [
+          -0.11,
+          -0.11
+        ]
+      },
+      "light": [
+        0.0,
+        9.6,
+        2.4
+      ],
+      "name": "street_light",
+      "triangles": {
+        "lod0": 750,
+        "lod1": 70
+      },
+      "vertices": {
+        "lod0": 734,
+        "lod1": 82
       }
     },
     "waste_bin": {

@@ -151,7 +151,7 @@ export class ObjectLayer {
         id: p.id,
         pool: MODEL_POOL,
         box: [p.x - r, p.y, p.z - r, p.x + r, p.y + top, p.z + r],
-        near: p.lod1Path ? p.lod1Distance * this.s.modelNear : EVERYWHERE,
+        near: p.lod1Path ? Math.max(p.lod1Distance * this.s.modelNear[0], this.s.modelNear[1]) : EVERYWHERE,
         early: this.s.early[1],
         mid: EVERYWHERE,
         size: [guess(p.path), guess(p.lod1Path)],

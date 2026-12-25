@@ -11,8 +11,8 @@ export interface StreamSettings {
   mid: number;
   /** A region's buildings appear, at their simplest, within this many meters: near the camera's far plane. */
   region: number;
-  /** Hand-made models show their full version within the distance they ask for, times this. */
-  modelNear: number;
+  /** Hand-made models show their full version within the distance they ask for, times the first, but at least within the second. */
+  modelNear: [number, number];
   /** Load full detail this many meters before it is shown: [tiles, hand-made models]. It waits in memory, undrawn. */
   early: [number, number];
   /** On screen before the player can walk: hand-made models within this many meters in full, further ones light. */
@@ -47,9 +47,9 @@ export interface StreamSettings {
 const MB = 1e6;
 
 export const SETTINGS: Readonly<Record<QualityLevel, StreamSettings>> = {
-  low: { near: 32, mid: 130, region: 1300, modelNear: 1, early: [10, 10], firstFull: 0, first: [90, 700], lookAhead: 3, downloads: 4, mainThreadMs: 2, uploadBytes: 0.8 * MB, tileGeometry: 30 * MB, modelGeometry: 14 * MB, modelTextures: 33 * MB, fade: 0.35, shadowWidth: [0, 150] },
-  medium: { near: 64, mid: 260, region: 2500, modelNear: 1, early: [40, 100], firstFull: 80, first: [140, 1000], lookAhead: 3, downloads: 8, mainThreadMs: 2, uploadBytes: 2.5 * MB, tileGeometry: 90 * MB, modelGeometry: 55 * MB, modelTextures: 230 * MB, fade: 0.35, shadowWidth: [200, 200] },
-  high: { near: 150, mid: 600, region: 3500, modelNear: 1.5, early: [80, 200], firstFull: 180, first: [250, 1500], lookAhead: 3, downloads: 12, mainThreadMs: 3, uploadBytes: 6 * MB, tileGeometry: 300 * MB, modelGeometry: 200 * MB, modelTextures: 1000 * MB, fade: 0.35, shadowWidth: [400, 400] },
+  low: { near: 32, mid: 130, region: 1300, modelNear: [1, 0], early: [10, 10], firstFull: 0, first: [90, 700], lookAhead: 3, downloads: 4, mainThreadMs: 2, uploadBytes: 0.8 * MB, tileGeometry: 30 * MB, modelGeometry: 14 * MB, modelTextures: 33 * MB, fade: 0.35, shadowWidth: [0, 150] },
+  medium: { near: 64, mid: 260, region: 2500, modelNear: [1, 50], early: [40, 100], firstFull: 60, first: [140, 1000], lookAhead: 3, downloads: 8, mainThreadMs: 2, uploadBytes: 2.5 * MB, tileGeometry: 90 * MB, modelGeometry: 55 * MB, modelTextures: 230 * MB, fade: 0.35, shadowWidth: [200, 200] },
+  high: { near: 150, mid: 600, region: 3500, modelNear: [1.5, 80], early: [80, 200], firstFull: 120, first: [250, 1500], lookAhead: 3, downloads: 12, mainThreadMs: 3, uploadBytes: 6 * MB, tileGeometry: 300 * MB, modelGeometry: 200 * MB, modelTextures: 1000 * MB, fade: 0.35, shadowWidth: [400, 400] },
 };
 
 /** Up to twice the distance for a tile whose buildings are tall: a tower is seen over the roofs in front of it. */

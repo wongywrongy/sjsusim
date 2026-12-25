@@ -1,7 +1,7 @@
 /**
  * Where the grass blades are. Plain numbers, no three.js: runs in Node, in a worker and in the browser.
  *
- * THE LAWN IS A FIXED PATTERN IN THE WORLD. Space is cut into square cells (2.3 cm at medium quality),
+ * THE LAWN IS A FIXED PATTERN IN THE WORLD. Space is cut into square cells (2.8 cm at medium quality),
  * each cell holds at most one blade, and everything about that blade (where in the cell it stands, which
  * way it leans, how tall, which green) comes from a hash of the cell's own number. So a blade never
  * changes: not when the player walks away and back, not on the next load, not on another machine.
@@ -19,8 +19,8 @@
  *
  * A blade stands on a lawn triangle of the drawn ground (LawnSource is the ground's height query) and takes
  * its height from that triangle, so it meets the ground exactly on slopes, at curbs and on draped terrain.
- * In the lawn's 0.3 m edge band blades thin out and shorten, following the same ragged line of bare earth
- * the lawn material draws.
+ * In the lawn's 0.3 m edge band blades follow what the lawn material draws there: where the edge is worn,
+ * bare earth and then thin short grass; elsewhere grass up to the edging cut, taller there and leaning out.
  *
  * One blade is four numbers: x, y, z of its root and one packed value (see packBlade).
  */
@@ -34,18 +34,27 @@ export interface GrassPreset {
   density: number;
   /** Meters from the camera within which every blade is alive. */
   near: number;
+  /** Meters from the camera at which the near lawn has thinned to nothing (at most `radius`). */
+  mid: number;
   /** Meters from the camera beyond which there are none. */
   radius: number;
   /**
-   * How fast blades thin out between the two: the share alive is ((radius - d) / (radius - near)) ^ falloff.
+   * How fast the near lawn thins out: the share alive is ((mid - d) / (mid - near)) ^ falloff.
    * Seen from eye height, far blades overlap each other and each is drawn wider, so few are needed there.
    */
   falloff: number;
+  /**
+   * The far lawn: this share of the blades stays alive out to `farStart` meters and thins from there to none
+   * at `radius`. They are the same blades, drawn several times wider and a little taller (system.ts), so a
+   * few dozen tufts per square meter keep the lawn rough where single blades are too thin to see. 0 = none.
+   */
+  far: number;
+  farStart: number;
   /** Most blades drawn at once. One blade is one triangle, so this is the triangle budget. */
   maxBlades: number;
   /**
    * Most cells looked at per frame while moving; a jump (first frame, teleport) is filled at once. Tiles are
-   * planned every PACK_SLACK meters, and one such step asks for up to about 6,000 cells at medium and 15,000
+   * planned every PACK_SLACK meters, and one such step asks for up to about 4,300 cells at medium and 12,300
    * at high: the limit lets one frame make them all, so the lawn is never behind a walker. At 20 m/s (a car)
    * nearly every frame works at the limit and still keeps up.
    */
@@ -58,10 +67,14 @@ export interface GrassPreset {
  * (eye 1.65 m) in the middle of a lawn that fills the ring, 16:9 at 65 degrees, looking anywhere, packed
  * with PACK_SLACK and PACK_MARGIN. grass.test.ts holds them to it. A wider screen or a lower eye sees more;
  * pack() then thins every tile by the same factor, so the triangle count never goes over.
+ *
+ * Blades per square meter on the ground, by meters from a standing player's feet:
+ *   medium   2 m 1070 | 4 m 560 | 6 m 220 | 8 to 12 m 59 (tufts) | 14 m 35 | 15 m 21 | none from 16.5 m
+ *   high     2 m 3030 | 4 m 1890 | 6 m 990 | 8 m 410 | 10 to 16 m 109 (tufts) | 18 m 63 | 20 m 20 | none from 21 m
  */
 export const PRESETS: Record<'medium' | 'high', GrassPreset> = {
-  medium: { density: 1900, near: 2, radius: 9, falloff: 2.5, maxBlades: 45_000, cellsPerFrame: 10_000 },
-  high: { density: 3850, near: 2.5, radius: 12, falloff: 2.5, maxBlades: 150_000, cellsPerFrame: 24_000 },
+  medium: { density: 1300, near: 2, mid: 11, radius: 16.5, falloff: 2.8, far: 0.045, farStart: 12.5, maxBlades: 45_000, cellsPerFrame: 10_000 },
+  high: { density: 3100, near: 2.5, mid: 13, radius: 21, falloff: 2.6, far: 0.035, farStart: 16, maxBlades: 150_000, cellsPerFrame: 24_000 },
 };
 
 /** The ground as this file needs it; ground/query.ts GroundQuery fits. */
@@ -126,29 +139,39 @@ export function makeLayout(density: number, seed = 7001, tileTarget = TILE_TARGE
 }
 
 /**
- * The shader does not stop the curve below at 1: inside `near` it lets (radius - d) / (radius - near) run on
+ * The shader does not stop the near lawn's curve at 1: inside `near` it lets (mid - d) / (mid - near) run on
  * up to this value, so that the last ranks, which begin to grow at `near`, finish growing a little inside it.
  */
 export const KEEP_BASE_MAX = 1.5;
 
-/** Share of the blades that are alive at a distance: 1 near the camera, 0 at the radius. */
+/**
+ * Share of the blades that are alive at a distance: 1 near the camera, 0 at the radius. The larger of the
+ * near lawn's curve and the far lawn's; system.ts (VERT_BLADE) and setReach() below repeat it.
+ */
 export function keepAt(preset: GrassPreset, distance: number): number {
-  const t = (preset.radius - distance) / (preset.radius - preset.near);
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  return Math.pow(t, preset.falloff);
+  const t = (preset.mid - distance) / (preset.mid - preset.near);
+  const close = t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(t, preset.falloff);
+  const f = (preset.radius - distance) / (preset.radius - preset.farStart);
+  const far = f <= 0 ? 0 : preset.far * Math.min(1, f);
+  return Math.max(close, far);
 }
+
+/** Height of a blade per step of its packed height, as a share of the nominal height: 0.4 at step 0. */
+export const TALL_MIN = 0.4;
+export const TALL_STEP = 0.06;
+/** The tallest blade the mower leaves; taller ones are the tufts along an edge it does not reach, and lean out. */
+export const TALL_MOWN = 1.3;
 
 /**
  * The fourth number of a blade, exact in a 32-bit float (24 bits):
- *   rank 0..255 | yaw 0..255 (of a full turn) | height 0..15 (0.4 to 1.3 of the nominal height) | tint 0..15
+ *   rank 0..255 | yaw 0..255 (of a full turn) | height 0..31 (0.4 to 2.26 of the nominal height) | tint 0..7
  */
 export function packBlade(rank: number, yaw: number, tall: number, tint: number): number {
-  return rank + 256 * (yaw + 256 * (tall + 16 * tint));
+  return rank + 256 * (yaw + 256 * (tall + 32 * tint));
 }
 
 export function unpackBlade(q: number): { rank: number; yaw: number; tall: number; tint: number } {
-  return { rank: q & 255, yaw: (q >>> 8) & 255, tall: (q >>> 16) & 15, tint: (q >>> 20) & 15 };
+  return { rank: q & 255, yaw: (q >>> 8) & 255, tall: (q >>> 16) & 31, tint: (q >>> 21) & 7 };
 }
 
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -204,27 +227,52 @@ export function scatter(layout: Layout, tx: number, tz: number, sym: number, shi
       const w = 1 - u - v;
       if (w < -1e-7) continue;
       // on this triangle; a cell holds one blade, so stop looking either way
-      const weight = u * tris[p + 3]! + v * tris[p + 7]! + w * tris[p + 11]!;
+      const wa = tris[p + 3]!;
+      const wb = tris[p + 7]!;
+      const wc = tris[p + 11]!;
+      const weight = u * wa + v * wb + w * wc;
       let tall = 0.75 + (0.55 * ((h >>> 24) & 15)) / 15;
+      let yaw = (h >>> 16) & 255;
       if (weight < 0.999) {
-        // The lawn material's cut edge: bare earth first, then thin grass (ground/material.ts, G_LAWN).
-        let ragged = weight * 0.3;
+        // The lawn's edge band, as the lawn material draws it (ground/material.ts, G_LAWN: the same numbers).
+        // Where feet wear the edge: bare earth, then thin short grass. Elsewhere grass up to the edging cut, and
+        // within a hand's width of it the tufts the mower does not reach: taller, and leaning out over the paving.
+        const inset = weight * 0.3; // meters from the lawn's edge
+        let ragged = inset;
+        let cutAt = inset;
+        let wear = 0;
         if (edge) {
-          const gu = (x * edge.cos - z * edge.sin) * 0.0885 + 0.37;
-          const gv = (x * edge.sin + z * edge.cos) * 0.0885 + 0.11;
-          ragged += (sampleNoise(edge.data, gu, gv, 0) - 0.5) * 0.1 + (sampleNoise(edge.data, gu, gv, 3) - 0.5) * 0.05;
+          const gx = x * edge.cos - z * edge.sin;
+          const gz = x * edge.sin + z * edge.cos;
+          const bu = gx * 0.0885 + 0.37;
+          const bv = gz * 0.0885 + 0.11;
+          const br = sampleNoise(edge.data, bu, bv, 0) - 0.5;
+          ragged += br * 0.1 + (sampleNoise(edge.data, bu, bv, 3) - 0.5) * 0.05;
+          cutAt += br * 0.02;
+          wear = smoothstep(0.5, 0.78, sampleNoise(edge.data, gx * 0.0031 + 0.61, gz * 0.0031 + 0.23, 2) * 0.5 + sampleNoise(edge.data, gx * 0.0137, gz * 0.0137, 0) * 0.5);
         }
-        const bare = 1 - smoothstep(0.03, 0.09, ragged);
+        const bare = 1 - smoothstep(0.03, 0.09, ragged - (-0.06 + 0.19 * wear));
         const full = smoothstep(0.05, 0.3, ragged);
-        // the share of the ground that is grass there: 1 - max( bare, thin )
-        const chance = Math.min(1 - bare, 0.55 + 0.45 * full);
-        if ((mix32(h ^ 0x51ed270b) & 0xffff) / 65536 >= chance) break;
-        tall *= 0.55 + 0.45 * full;
+        const thin = (1 - full) * 0.45 * (0.35 + 0.65 * wear) * (1 - smoothstep(0.8, 1, weight));
+        const cut = 1 - smoothstep(0.012, 0.04, cutAt);
+        // the share of the ground that is grass there
+        const h2 = mix32(h ^ 0x51ed270b);
+        if ((h2 & 0xffff) / 65536 >= 1 - Math.max(bare, thin, cut)) break;
+        const fringe = (1 - wear) * (1 - smoothstep(0.08, 0.26, inset));
+        const worn = 0.55 + 0.45 * full;
+        tall *= worn + (1.15 + (0.6 * ((h2 >>> 16) & 255)) / 255 - worn) * fringe;
+        // Out of the lawn is down the slope of the edge weight over this triangle (d: twice its area, signed).
+        const ox = -((wa - wc) * (bz - cz) + (wb - wc) * (cz - az)) / d;
+        const oz = -((wa - wc) * (cx - bx) + (wb - wc) * (ax - cx)) / d;
+        if ((ox !== 0 || oz !== 0) && ((h2 >>> 24) & 255) / 255 < 0.25 + 0.75 * fringe) {
+          // within an eighth of a turn of straight out
+          yaw = (Math.round((Math.atan2(oz, ox) / (2 * Math.PI)) * 256 + (((h >>> 16) & 255) / 255 - 0.5) * 64) + 512) & 255;
+        }
       }
       out[o] = x;
       out[o + 1] = u * tris[p + 1]! + v * tris[p + 5]! + w * tris[p + 9]!;
       out[o + 2] = z;
-      out[o + 3] = packBlade(Math.floor((k * 256) / cells), (h >>> 16) & 255, Math.min(15, Math.max(0, Math.round(((tall - 0.4) / 0.9) * 15))), (h >>> 28) & 15);
+      out[o + 3] = packBlade(Math.floor((k * 256) / cells), yaw, Math.min(31, Math.max(0, Math.round((tall - TALL_MIN) / TALL_STEP))), (h >>> 29) & 7);
       o += STRIDE;
       break;
     }
@@ -642,10 +690,13 @@ export class GrassField {
    * the shader gives a blade height when ((radius - d) / (radius - near)) ^ falloff * keepScale > (rank + 0.5) / 256.
    */
   private setReach(scale: number, slack: number): void {
-    const { radius, near, falloff } = this.preset;
+    const { radius, near, mid, falloff, far, farStart } = this.preset;
     for (let r = 0; r < 256; r++) {
-      const base = Math.pow((r + 0.5) / (256 * scale), 1 / falloff);
-      const reach = base >= KEEP_BASE_MAX ? 0 : radius - (radius - near) * base + slack;
+      // alive where keepAt() * scale > q * scale: the further of the near lawn's reach and the far lawn's
+      const q = (r + 0.5) / (256 * scale);
+      const base = Math.pow(q, 1 / falloff);
+      let reach = base >= KEEP_BASE_MAX ? 0 : mid - (mid - near) * base + slack;
+      if (q < far) reach = Math.max(reach, radius - (radius - farStart) * (q / far) + slack);
       this.reach2[r] = reach > 0 ? reach * reach : 0;
     }
     this.reach2[256] = 0;
@@ -698,8 +749,8 @@ export class GrassField {
     const cy = view.y;
     const cz = view.z;
     const p = view.planes;
-    // a blade reaches about 10 cm from its root, and the camera may drift by the slack
-    const pad = 0.1 + slack;
+    // a blade reaches at most 14 cm from its root (an edge tuft, leaning), and the camera may drift by the slack
+    const pad = 0.14 + slack;
     const far = radius + slack;
     let total = 0;
     let tiles = 0;

@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import roadway  # noqa: E402
 import rules  # noqa: E402
 import specs  # noqa: E402
 import structures  # noqa: E402
@@ -164,8 +165,8 @@ LANDMARKS = {"w25774628", "w25774796", "w25774831", "w25774723", "w25774741", "w
              "w594034896", "w411542659"}
 
 ENTRY_KEYS = {"id", "name", "kind", "tier", "campus", "anchor", "footprint", "baseY", "height", "heightSource",
-              "levels", "roof", "parts", "material", "collision", "model", "facade", "interior", "sources", "qa"}
-ENTRY_REQUIRED = ENTRY_KEYS - {"parts", "model", "facade", "interior", "qa"}
+              "levels", "roof", "roofColor", "parts", "material", "collision", "model", "facade", "interior", "sources", "qa"}
+ENTRY_REQUIRED = ENTRY_KEYS - {"parts", "model", "facade", "interior", "qa", "roofColor"}
 
 
 class Report:
@@ -328,6 +329,8 @@ def check_entry(rep, e):
         rep.err(w, "id must look like w123 or r123, or ov1a2b for a building from Overture")
     if not (e["name"] is None or (is_str(e["name"]) and e["name"])):
         rep.err(w, "name must be a non-empty string or null")
+    if "roofColor" in e and not (is_str(e["roofColor"]) and re.match(r"^#[0-9a-f]{6}$", e["roofColor"])):
+        rep.err(w, "roofColor must look like #a1b2c3")
     if not (is_str(e["kind"]) and e["kind"]):
         rep.err(w, "kind must be a non-empty string")
     if e["tier"] not in TIERS:
@@ -728,11 +731,18 @@ def validate():
         if not isinstance(trees, list):
             rep.err("trees.json", "must be an array")
         else:
+            tree_ids = set()
             for i, t in enumerate(trees):
                 w = "trees[%d]" % i
-                if not check_keys(rep, w, t, {"x", "y", "z", "height", "crownRadius", "species", "source"},
-                                  {"x", "y", "z", "height", "crownRadius", "source"}):
+                if not check_keys(rep, w, t, {"id", "x", "y", "z", "height", "crownRadius", "species", "source"},
+                                  {"id", "x", "y", "z", "height", "crownRadius", "source"}):
                     continue
+                if not (is_str(t["id"]) and t["id"]):
+                    rep.err(w, "id must be a non-empty string")
+                elif t["id"] in tree_ids:
+                    rep.err(w, "id %r is used twice" % (t["id"],))
+                else:
+                    tree_ids.add(t["id"])
                 if not all(is_num(t[k]) for k in ("x", "y", "z", "height", "crownRadius")):
                     rep.err(w, "x, y, z, height, crownRadius must be numbers")
                 elif not (0 < t["height"] <= 80 and 0 < t["crownRadius"] <= 25):
@@ -753,6 +763,33 @@ def validate():
                 if len(inside) > 20:
                     rep.err("trees.json", "%d trunks stand inside building outlines" % len(inside))
                 info["treesInBuildings"] = len(inside)
+            # no trunk in a roadway that the rule of roadway.py would move behind the curb
+            road = roadway.load()
+            if road is not None:
+                left, kept = [], 0
+                for i, t in enumerate(trees):
+                    if not (isinstance(t, dict) and is_num(t.get("x")) and is_num(t.get("z"))):
+                        continue
+                    out = road.way_out(t["x"], t["z"])
+                    if out is None:
+                        continue
+                    move, to = out
+                    free = to is not None and move <= roadway.MAX_MOVE and not road.inside(round(to[0], 2), round(to[1], 2))
+                    if free and isinstance(man, dict) and isinstance(man.get("buildings"), list):
+                        free = not trunks_in_buildings([{"x": round(to[0], 2), "z": round(to[1], 2)}], man["buildings"])
+                    if free:
+                        left.append((i, move))
+                    else:
+                        kept += 1
+                for i, move in left[:20]:
+                    rep.err("trees[%d]" % i, "the trunk at (%s, %s) stands in a roadway, %.1f m from the place behind the curb"
+                            % (trees[i].get("x"), trees[i].get("z"), move))
+                if len(left) > 20:
+                    rep.err("trees.json", "%d trunks stand in a roadway" % len(left))
+                if kept:
+                    rep.warn("trees.json", "%d trunks stay in a roadway: more than %.0f m from the place behind the nearest curb, or nowhere to go there"
+                             % (kept, roadway.MAX_MOVE))
+                info["treesInRoadway"] = "%d to move, %d kept" % (len(left), kept)
             info["trees"] = len(trees)
     return rep, info
 

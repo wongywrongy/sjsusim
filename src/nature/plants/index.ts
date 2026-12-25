@@ -4,6 +4,7 @@
  *   data.ts       public/data/plants.json (where everything stands) as arrays and as a texture
  *   levels.ts     which plants are drawn in a picture, and at which level, within a triangle budget
  *   bark.ts       the ragged layer of bark under them
+ *   walls.ts      the low concrete seat walls in front of some beds
  *   material.ts   how leaves, distant shrubs, shadows and bark are lit
  *
  * Nothing here stops a body: that is public/data/plants_solid.json, which the world loads itself. The models come from
@@ -25,6 +26,7 @@ import { BarkSheet } from './bark';
 import { decodePlants, plantTexels, type PlantFile, type PlantTable, SHAPES } from './data';
 import { type LevelPlan, plantLists, PlantPicker } from './levels';
 import { createPlantMaterials, type PlantManifest, plantUniforms, setFrame } from './material';
+import { createWalls } from './walls';
 
 const DATA = 'data/plants.json';
 const MODELS = 'models/nature/plants/';
@@ -32,11 +34,11 @@ const TEXTURES = 'textures/nature/plants/';
 const SHEETS = ['twigs', 'parts', 'mat'] as const;
 const MB = 1e6;
 
-/** Limits per picture. Medium: 25 draws and 120,000 triangles with shadows, 6 MB of textures, set by the lead. */
+/** Limits per picture. Medium: 25 draws and 120,000 triangles with shadows, set by the lead. High is for strong graphics cards. */
 export const PLANS: Record<QualityLevel, LevelPlan & { bark: number }> = {
   low: { triangles: 30_000, near: 0, mid: 13, reach: 60, cover: 20, shadow: 0, bark: 40 },
-  medium: { triangles: 85_000, near: 9, mid: 30, reach: 120, cover: 34, shadow: 28, bark: 70 },
-  high: { triangles: 220_000, near: 16, mid: 48, reach: 170, cover: 55, shadow: 40, bark: 100 },
+  medium: { triangles: 92_000, near: 7, mid: 28, reach: 130, cover: 32, shadow: 28, bark: 70 },
+  high: { triangles: 900_000, near: 24, mid: 75, reach: 220, cover: 80, shadow: 55, bark: 130 },
 };
 
 export interface PlantStats {
@@ -74,7 +76,7 @@ export function createPlantSystem(): PlantSystem {
   async function start(app: AppContext): Promise<void> {
     const { assets, renderer } = app;
     const plan = PLANS[app.quality];
-    const files = [DATA, `${MODELS}plants.json`, `${MODELS}plants.glb`, `${TEXTURES}mulch.ktx2`, ...SHEETS.flatMap((s) => [`${TEXTURES}${s}.ktx2`, `${TEXTURES}${s}_data.ktx2`])];
+    const files = [DATA, `${MODELS}plants.json`, `${MODELS}plants.glb`, `${TEXTURES}mulch.ktx2`, `${TEXTURES}wall.ktx2`, ...SHEETS.flatMap((s) => [`${TEXTURES}${s}.ktx2`, `${TEXTURES}${s}_data.ktx2`])];
     const missing = files.filter((f) => !assets.has(f));
     if (missing.length > 0) {
       console.warn(`[plants] missing: ${missing.join(', ')}. No shrubs. See src/nature/plants/index.ts for how to build them.`);
@@ -86,7 +88,8 @@ export function createPlantSystem(): PlantSystem {
     const stacks = [true, false].map((color) => new PictureStack(SHEETS.length, { color, repeat: true, anisotropy: color ? Math.min(app.settings.anisotropy, 4) : 1, name: color ? 'plants color' : 'plants light' }));
     cleanup.push(() => stacks.forEach((s) => s.dispose()));
     const bark: { value: CompressedTexture | null } = { value: null };
-    cleanup.push(() => bark.value?.dispose());
+    const concrete: { value: CompressedTexture | null } = { value: null };
+    cleanup.push(() => [bark, concrete].forEach((t) => t.value?.dispose()));
 
     const [file, manifest, shapes] = await Promise.all([
       assets.json<PlantFile>(DATA),
@@ -97,14 +100,15 @@ export function createPlantSystem(): PlantSystem {
         if (!gone) stacks[i]!.put(layer, t);
         t.dispose();
       })),
-      loader.load(`${TEXTURES}mulch.ktx2`).then((t) => {
+      ...([['mulch', bark], ['wall', concrete]] as const).map(async ([name, into]) => {
+        const t = await loader.load(`${TEXTURES}${name}.ktx2`);
         t.wrapS = t.wrapT = RepeatWrapping;
         t.minFilter = LinearMipmapLinearFilter;
         t.magFilter = LinearFilter;
         t.anisotropy = app.settings.anisotropy;
         t.colorSpace = SRGBColorSpace;
         t.needsUpdate = true;
-        bark.value = t;
+        into.value = t;
       }),
     ] as const);
     loader.close();
@@ -138,7 +142,7 @@ export function createPlantSystem(): PlantSystem {
       places.dispose();
       materials.dispose();
     });
-    stats.textureMB = (stacks[0]!.bytes + stacks[1]!.bytes + texels.data.byteLength + (bark.value?.mipmaps ?? []).reduce((n, m) => n + (m.data as unknown as ArrayBufferView).byteLength, 0)) / MB;
+    stats.textureMB = (stacks[0]!.bytes + stacks[1]!.bytes + texels.data.byteLength + [bark, concrete].flatMap((t) => t.value?.mipmaps ?? []).reduce((n, m) => n + (m.data as unknown as ArrayBufferView).byteLength, 0)) / MB;
 
     // ---------- meshes ----------
     const lists = plantLists();
@@ -184,6 +188,11 @@ export function createPlantSystem(): PlantSystem {
     const sheet = new BarkSheet(file.mulch, table, materials.bark, plan.bark, heightAt);
     root.add(sheet.mesh);
     cleanup.push(() => sheet.dispose());
+    const walls = file.walls?.length && concrete.value ? createWalls(file.walls, concrete.value, heightAt) : null;
+    if (walls) {
+      root.add(walls.mesh);
+      cleanup.push(() => walls.dispose());
+    }
     const eye = app.camera.getWorldPosition(new Vector3());
     while (!gone && !sheet.prepare(eye.x, eye.z, 4)) await rest();
     if (gone) return;
@@ -212,6 +221,7 @@ export function createPlantSystem(): PlantSystem {
         places.needsUpdate = true;
         picker.settle();
         sheet.reset();
+        walls?.stand();
         fresh = true;
       });
     }
@@ -243,7 +253,7 @@ export function createPlantSystem(): PlantSystem {
         shade.mesh.visible = casters.count > 0;
       }
       fresh = false;
-      let draws = sheet.mesh.visible ? 1 : 0;
+      let draws = (sheet.mesh.visible ? 1 : 0) + (walls ? 1 : 0);
       for (const b of batches) {
         b.sync();
         if (b.list.count > 0) draws++;
@@ -251,7 +261,7 @@ export function createPlantSystem(): PlantSystem {
       Object.assign(stats, picker.drawn);
       stats.barkTriangles = sheet.triangles;
       stats.draws = draws + stats.shadowDraws;
-      stats.triangles = picker.triangles + sheet.triangles + stats.shadowTriangles;
+      stats.triangles = picker.triangles + sheet.triangles + stats.shadowTriangles + (walls?.triangles ?? 0);
       stats.peakDraws = Math.max(stats.peakDraws, stats.draws);
       stats.peakTriangles = Math.max(stats.peakTriangles, stats.triangles);
     };

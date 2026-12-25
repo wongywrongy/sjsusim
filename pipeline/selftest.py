@@ -123,6 +123,7 @@ def main():
     # the steps of other tracks (city layers, city photos) read their own data folders: every case runs without them
     saved_tracks = (build.CITY_LAYERS, build.PHOTO_FIXES, validate.OTHER_TRACKS)
     build.CITY_LAYERS = build.PHOTO_FIXES = validate.OTHER_TRACKS = False
+    saved_roadway, build.roadway.FILE = build.roadway.FILE, None       # the cases bring no streets of their own
     saved_trees = (build.TREE_FIXES, build.TREE_RULE)
     build.TREE_FIXES = WORK / "no-tree-fixes.json"
     c = Checks()
@@ -590,6 +591,7 @@ def main():
         build.SPECS_DIR, build.PROPS_SRC, build.OVERRIDES, validate.PUBLIC, validate.OVERRIDES = saved
         build.LANDMARKS_DIR, validate.LANDMARKS_DIR, validate.ASSETS, build.AREA_FIXES = saved_more
         build.CITY_LAYERS, build.PHOTO_FIXES, validate.OTHER_TRACKS = saved_tracks
+        build.roadway.FILE = saved_roadway
         build.TREE_FIXES, build.TREE_RULE = saved_trees
     print("selftest: %s, %d checks passed, %d failed (fixtures and output in %s)"
           % ("FAILED" if c.failed else "ok", c.passed, c.failed, WORK.relative_to(ROOT).as_posix()))

@@ -11,8 +11,8 @@ from .core import linear_to_srgb, rng, smooth, srgb_to_linear, value_noise
 from .images import blur, read_rgba, shrink
 
 SOURCES = Path(__file__).resolve().parents[1] / "sources" / "bark"
-W, H = 1024, 1024
-ORDER = ["sycamore", "fissured", "zelkova", "oak", "smooth", "redwood", "cypress", "pine", "palm", "date"]
+W, H = 2048, 2048
+ORDER = ["sycamore", "fissured", "zelkova", "oak", "smooth", "redwood", "cypress", "pine", "palm", "date", "foot", "boots"]
 
 # file, wanted average color (sRGB 0..255), contrast, saturation
 BARK = {
@@ -24,18 +24,18 @@ BARK = {
     "redwood": ("metasequoia_bark", (118, 82, 62), 0.9, 0.85),
     "cypress": ("chinese_cedar_bark", (104, 86, 70), 0.9, 0.8),
     "pine": ("knotted_pine_bark", (106, 98, 88), 0.9, 0.6),
-    "palm": ("palm_tree_bark", (128, 104, 82), 1.0, 0.9),
+    "palm": ("palm_tree_bark", (112, 94, 78), 1.0, 0.8),
     "date": ("palm_bark", (108, 92, 74), 0.9, 0.8),
+    # Paseo de Cesar Chavez: the smooth dark lower trunk, and the leaf bases above it
+    "foot": ("palm_bark", (88, 70, 58), 1.25, 1.0),
+    "boots": ("palm_bark", (122, 92, 66), 0.9, 1.0),
 }
 
 
 def fit_layer(im):
-    """1024 x 2048 pictures are halved in height; square ones too, and stacked twice."""
-    if im.shape[1] > W:
-        im = shrink(im, im.shape[1] // W)
-    h, w = im.shape[:2]
-    out = im.reshape(h // 2, 2, w, -1).mean(1)
-    return out if out.shape[0] == H else np.concatenate([out, out])
+    """The sources are stored at half height. Those that cover only half the length are stacked twice."""
+    assert im.shape[1] == W, im.shape
+    return im if im.shape[0] == H else np.concatenate([im, im])
 
 
 def grade(rgb, target, contrast, saturation):
@@ -47,9 +47,11 @@ def grade(rgb, target, contrast, saturation):
     return np.clip(rel / rel.mean((0, 1)) * goal, 0.004, 0.85)
 
 
-def date_scars(color, data):
-    """The diamond scars that cut leaf stalks leave on a Canary Island date palm, wound around the trunk."""
-    across, rows = 7, 30  # per layer: 1.4 m around, 2.8 m along
+BOOTS = (8, 26)  # leaf bases per layer, around and along: 1.3 m x 2.6 m. palm.py maps its modelled ones onto these
+
+
+def date_scars(color, data, across=7, rows=30, deep=1.0):
+    """The diamond scars that leaf stalks leave on a palm trunk, wound around it. Date palms: 1.4 m around, 2.8 m along."""
     kx, ky = W / 512, H / 1024  # everything below is in steps of 2.7 mm
     y, x = np.mgrid[0:H, 0:W].astype(float)
     x, y = x / kx, y / ky
@@ -80,7 +82,9 @@ def date_scars(color, data):
     n = np.stack([-gx, gy], -1)
     data[..., :2] = np.clip(data[..., :2] * 0.7 + n * 0.8, -0.95, 0.95)
     data[..., 3] *= 0.45 + 0.55 * smooth(0.0, 0.3, best)
-    shade = (0.42 + 0.72 * inside) * (1 + 0.13 * pick * inside)
+    shade = (0.42 / deep + (1.14 - 0.42 / deep) * inside) * (1 + 0.13 * deep * pick * inside)
+    if deep > 1:  # a fan palm's stubs are split at the top and bleached at the edges
+        shade *= 1 + 0.35 * smooth(0.0, -0.45, cy) * inside
     color *= shade[..., None]
     color *= 1 + 0.18 * inside[..., None] * np.array([1.0, 0.72, 0.35])
     return color, data
@@ -96,4 +100,6 @@ def layer(name):
     data = np.dstack([fit_layer(nrm)[..., :2], fit_layer(arm)[..., 1:2], fit_layer(arm)[..., 0:1]])
     if name == "date":
         color, data = date_scars(color, data)
+    if name == "boots":
+        color, data = date_scars(color, data, *BOOTS, 2.0)
     return np.dstack([linear_to_srgb(color), np.clip(data[..., 3], 0, 1)]), data

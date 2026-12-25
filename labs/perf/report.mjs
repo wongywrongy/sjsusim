@@ -23,6 +23,10 @@ export function printReport(r) {
   for (const l of r.late) console.log(`  within ${l.withinMeters} m: ${l.longest > 0 ? `a tile was behind for at most ${l.longest} s (${l.longestId}); something was behind ${(l.shareOfTime * 100).toFixed(0)}% of the time` : 'every tile was always at the level it should be'}`);
   for (const m of r.models) console.log(`  hand-made models within ${m.withinMeters} m: ${m.passed} passed, ${m.longest > 0 ? `not in full for ${m.seconds} s in all, longest ${m.longest} s (${m.longestId})` : 'every one always in full'}`);
   console.log(`  models drawn as a plain block, at any distance: ${r.plainSeconds} s in all`);
+  console.log(`\n  heaviest frame, at ${r.heaviest.at} s: ${n(r.heaviest.calls)} draws, ${n(r.heaviest.triangles)} triangles`);
+  for (const d of r.heaviest.by.slice(0, 14)) console.log(`    ${d.what.padEnd(34)}${n(d.calls).padStart(6)} draws ${n(d.triangles).padStart(11)} triangles`);
+  if (r.slowDraws.length) console.log(`\n  draws that blocked for more than 30 ms:`);
+  for (const d of r.slowDraws) console.log(`    ${String(d.ms).padStart(5)} ms at ${d.at} s  ${d.what}`);
   if (r.holes) {
     const h = r.holes;
     const ids = [...new Set(h.missing.map((m) => m.id))];

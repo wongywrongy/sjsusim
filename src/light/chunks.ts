@@ -21,7 +21,7 @@ import { GLASS_BLEND, GLASS_F0, GLASS_GLSL, GLASS_LIGHT, GLASS_MATERIAL, GLASS_S
 import { U, lcU, samplers } from './uniforms';
 
 export interface ChunkOptions {
-  /** Shadow filter: 4 or 9 filtered taps. */
+  /** Shadow filter: 4 or 9 filtered taps for near things, twice as many for far ones. */
   taps: 4 | 9;
   /** Lamps that can light one point. */
   lamps: 4 | 6 | 8;
@@ -74,8 +74,9 @@ vec3 lcSkyAt( vec3 d, float lod ) {
 vec3 lcAir( vec3 d, float dist ) {
 	return lcSkyAt( vec3( d.x, max( d.y, 0.014 ), d.z ), mix( 5.0, 1.5, smoothstep( 100.0, 2500.0, dist ) ) );
 }
+/** The city's own haze lies low and close: the first few hundred meters count more, so that rows of trees and buildings part. */
 vec3 lcThrough( float d, float height ) {
-	return exp( - lcU[ LC_U_HAZE ].rgb * d * exp( - max( 0.0, height ) * 0.0008 ) );
+	return exp( - lcU[ LC_U_HAZE ].rgb * ( d * exp( - max( 0.0, height ) * 0.0008 ) + 620.0 * ( 1.0 - exp( - d * 0.0035 ) ) * exp( - max( 0.0, height ) * 0.012 ) ) );
 }
 /** What lies past the modelled world: a flat city floor below the horizon (with its lights at night), sky above it. */
 vec3 lcBeyond( vec3 d, float camY, vec3 tint ) {
@@ -288,8 +289,8 @@ bool lcLampLight( int id, out IncidentLight l ) {
 		end *= smoothstep( 1.2, - 0.6, length( v.xz ) - reach );
 	}
 	#endif
-	// A lantern is not a point: leaves that hang against it would burn out if it were.
-	l.color = b.rgb * ( a.w * lcU[ LC_U_NIGHT ].y * end * end * shape / ( d2 + 3.5 ) );
+	// A lantern is not a point: leaves that hang against it would burn out if it were. Street lights keep off what is close even more.
+	l.color = b.rgb * ( a.w * lcU[ LC_U_NIGHT ].y * end * end * shape / ( d2 + ( b.w > 0.0 ? max( 3.5, 0.16 * a.w - 4.0 ) : 3.5 ) ) );
 	l.direction = mat3( viewMatrix ) * dir;
 	l.visible = true;
 	return true;
@@ -308,63 +309,108 @@ ${GLASS_GLSL(o.mirror)}
 #endif
 `;
 
-const SHADOWS = /* glsl */ `
+const rounded = (x: number) => x.toFixed(4);
+/** Even spread of `n` points over a disc, as GLSL lines that add up `term(x, y, k)`. */
+const disc = (n: number, term: (x: string, y: string, k: number) => string) =>
+  Array.from({ length: n }, (_, k) => {
+    const r = Math.sqrt((k + 0.5) / n);
+    const a = k * 2.399963 + 0.6;
+    return `\ts += ${term(rounded(r * Math.cos(a)), rounded(r * Math.sin(a)), k)};`;
+  }).join('\n');
+/**
+ * What is nearer than these distances (m, toward the sun) counts as near and gets a crisp shadow; what is farther gets the
+ * wide half-shadow of the sun's disc. Four limits instead of one, so that nothing jumps where a wall passes from one to the other.
+ */
+const NEAR = [2, 3.4, 5.8, 10];
+
+const SHADOWS = (o: ChunkOptions) => /* glsl */ `
 #if defined( LC_ON ) && defined( LC_LIT ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
 #define LC_CASCADED
+const vec4 LC_NEAR = vec4( ${NEAR.map((x) => x.toFixed(1)).join(', ')} );
 
-/** One cascade: filtered shadow, and how close to the edge of its tile the point is (1 = on it). */
-float lcCascade( sampler2DShadow map, int i, float ndl, float blur, out float edge ) {
+/**
+ * Where this point lies in cascade \`i\`: place in the atlas and depth. It is moved toward the sun, just far enough that
+ * a filter \`r\` texels wide does not meet the surface itself. Moving it that way instead of along the surface keeps every
+ * shadow edge in place, so that the cascades agree where they meet.
+ */
+vec3 lcPlace( int i, float ndl, float r ) {
 	int a = LC_U_CASCADES + i * 4;
 	vec4 info = lcU[ a + 3 ];
-	vec4 w = vec4( lcP + lcG * info.x * ( 0.9 + 1.9 * ( 1.0 - ndl ) ), 1.0 );
-	vec3 c = vec3( dot( lcU[ a ], w ), dot( lcU[ a + 1 ], w ), dot( lcU[ a + 2 ], w ) );
-	vec2 e = abs( ( c.xy - info.yz ) * 4.0 - 1.0 );
-	edge = max( max( e.x, e.y ), step( 1.0, c.z ) * 2.0 );
-	if ( edge >= 1.0 ) return 1.0;
-	float r = clamp( blur / info.x, info.w, 3.4 ) * lcU[ LC_U_SUN2 ].w;
-	#if LC_TAPS == 4
-		return 0.25 * ( texture( map, vec3( c.xy + vec2( - r, - 0.4 * r ), c.z ) ) + texture( map, vec3( c.xy + vec2( 0.4 * r, - r ), c.z ) )
-			+ texture( map, vec3( c.xy + vec2( r, 0.4 * r ), c.z ) ) + texture( map, vec3( c.xy + vec2( - 0.4 * r, r ), c.z ) ) );
-	#else
-		float s = 4.0 * texture( map, c );
-		s += 2.0 * ( texture( map, vec3( c.xy + vec2( r, 0.0 ), c.z ) ) + texture( map, vec3( c.xy - vec2( r, 0.0 ), c.z ) )
-			+ texture( map, vec3( c.xy + vec2( 0.0, r ), c.z ) ) + texture( map, vec3( c.xy - vec2( 0.0, r ), c.z ) ) );
-		s += texture( map, vec3( c.xy + vec2( r ), c.z ) ) + texture( map, vec3( c.xy - vec2( r ), c.z ) )
-			+ texture( map, vec3( c.xy + vec2( r, - r ), c.z ) ) + texture( map, vec3( c.xy + vec2( - r, r ), c.z ) );
-		return s * 0.0625;
-	#endif
+	float m = ( r + 1.3 ) * info.x;
+	float tan2 = sqrt( max( 0.0, 1.0 - ndl * ndl ) ) / max( ndl, 0.04 );
+	float push = m * min( tan2, 1.6 );
+	vec4 w = vec4( lcP + lcU[ LC_U_SUN ].xyz * push + lcG * ( max( 0.0, m * tan2 - push ) * ndl + 0.2 * info.x ), 1.0 );
+	return vec3( dot( lcU[ a ], w ), dot( lcU[ a + 1 ], w ), dot( lcU[ a + 2 ], w ) );
+}
+/** Share of the sun that gets past what lies around \`c\`, within \`r\` (atlas units), as seen from the depths \`z\`. */
+#define LC_TAP( x, y, d ) textureLod( map, vec3( c + r * vec2( x, y ), d ), 0.0 )
+float lcCrisp( sampler2DShadow map, vec2 c, vec4 z, float r ) {
+${o.taps === 4 ? `	return 0.25 * ( LC_TAP( - 1.0, - 0.4, z.x ) + LC_TAP( 0.4, - 1.0, z.y ) + LC_TAP( 1.0, 0.4, z.z ) + LC_TAP( - 0.4, 1.0, z.w ) );` : `	return 0.25 * LC_TAP( 0.0, 0.0, z.y )
+		+ 0.125 * ( LC_TAP( 1.0, 0.0, z.x ) + LC_TAP( - 1.0, 0.0, z.y ) + LC_TAP( 0.0, 1.0, z.z ) + LC_TAP( 0.0, - 1.0, z.w ) )
+		+ 0.0625 * ( LC_TAP( 1.0, 1.0, z.x ) + LC_TAP( - 1.0, - 1.0, z.z ) + LC_TAP( 1.0, - 1.0, z.w ) + LC_TAP( - 1.0, 1.0, z.w ) );`}
+}
+/** The same in a wide disc. */
+float lcWide( sampler2DShadow map, vec2 c, vec4 z, float r ) {
+	float s = 0.0;
+${disc(o.taps === 4 ? 8 : 16, (x, y, k) => `LC_TAP( ${x}, ${y}, z.${'xyzw'[(k * (o.taps === 4 ? 3 : 7)) % 4]} )`)}
+	return s * ${o.taps === 4 ? '0.125' : '0.0625'};
+}
+
+/** Sun on this point according to cascade \`i\`. \`blur\`: half-shadow of a building's edge here, m. */
+float lcCascade( sampler2DShadow map, int i, float ndl, float blur ) {
+	float unit = lcU[ LC_U_SUN2 ].w;
+	int a = LC_U_CASCADES + i * 4;
+	vec4 info = lcU[ a + 3 ];
+	float r = i > 1 ? clamp( blur / info.x, info.w, 3.0 ) : info.w;
+	vec3 c = lcPlace( i, ndl, r );
+	float lit = lcCrisp( map, c.xy, vec4( c.z ), r * unit );
+	if ( i < 2 ) {
+		// Near things as they are, minus what is far; the far part always from the second cascade: its texels are about as
+		// wide as the half-shadow of a tree.
+		vec3 l = lcU[ LC_U_SUN ].xyz;
+		if ( lit < 1.0 ) lit -= lcCrisp( map, c.xy, c.z + LC_NEAR * dot( lcU[ a + 2 ].xyz, l ), r * unit );
+		else lit = 0.0;
+		int b = LC_U_CASCADES + 4;
+		float wide = clamp( max( 0.11, blur ) / lcU[ b + 3 ].x, 1.0, ${o.taps === 4 ? '3.4' : '5.0'} );
+		vec3 q = lcPlace( 1, ndl, wide );
+		lit = clamp( lit + lcWide( map, q.xy, q.z + LC_NEAR * dot( lcU[ b + 2 ].xyz, l ), wide * unit ), 0.0, 1.0 );
+		// Where a near thing and a far one overlap, each part alone lets a sliver of sun through; both together do not.
+		if ( lit > 0.0 && lit < 1.0 ) lit = min( lit, 3.0 * lcCrisp( map, q.xy, vec4( q.z ), 0.8 * wide * unit ) );
+	}
+	return lit;
 }
 
 float lcSunShadow( sampler2DShadow map, float ndl ) {
 	vec2 line = lcSunLine();
 	float far = mix( 1.0, lcFarShadow( line ), lcU[ LC_U_DEBUG ].z );
-	// Shadows blur with the distance to what casts them. The height map knows that distance for buildings, so close to
-	// the edge of a building's shadow the filter opens up; everywhere else it stays sharp for people, posts and leaves.
+	// The height map knows how far away the edge is that throws a building's shadow: the farther, the softer.
 	float soft = line.y * lcU[ LC_U_SUN2 ].x;
-	float off = abs( line.x ) * lcU[ LC_U_SUN2 ].y;
-	float blur = soft * ( 1.0 - smoothstep( 1.0, 2.0, off / ( 2.0 * soft + 0.9 ) ) );
-	for ( int i = 0; i < 4; i ++ ) {
-		float texel = lcU[ LC_U_CASCADES + i * 4 + 3 ].x;
-		if ( texel <= 0.0 ) break;
-		float next = i < 3 ? lcU[ LC_U_CASCADES + i * 4 + 7 ].x : 0.0;
-		// Softer than this map can draw smoothly: use the next, coarser one, which also covers this place.
-		if ( next > 0.0 && blur > texel * 3.4 ) continue;
-		float edge;
-		float s = lcCascade( map, i, ndl, blur, edge );
-		if ( edge >= 1.0 ) continue;
-		float f = smoothstep( 0.84, 0.985, edge );
+	float blur = soft * ( 1.0 - smoothstep( 1.0, 2.0, abs( line.x ) * lcU[ LC_U_SUN2 ].y / ( 2.0 * soft + 0.9 ) ) );
+	// The finest cascade that has this place. No lookups in this loop: Windows would unroll them all and compile for minutes.
+	int at = 4;
+	float edge = 0.0;
+	for ( int i = 3; i >= 0; i -- ) {
+		vec4 info = lcU[ LC_U_CASCADES + i * 4 + 3 ];
+		vec3 c = lcPlace( i, ndl, 1.0 );
+		vec2 e = abs( ( c.xy - info.yz ) * 4.0 - 1.0 );
+		float d = max( max( e.x, e.y ), step( 1.0, c.z ) * 2.0 );
+		if ( info.x > 0.0 && d < 0.985 ) {
+			at = i;
+			edge = d;
+		}
+	}
+	float s = far;
+	if ( at < 4 ) {
+		s = lcCascade( map, at, ndl, blur );
+		float f = smoothstep( 0.8, 0.98, edge );
 		if ( f > 0.0 ) {
 			float behind = far;
-			if ( next > 0.0 ) {
-				float e2;
-				float s2 = lcCascade( map, i + 1, ndl, blur, e2 );
-				if ( e2 < 1.0 ) behind = s2;
-			}
+			if ( at < 3 && lcU[ LC_U_CASCADES + min( at, 2 ) * 4 + 7 ].x > 0.0 ) behind = lcCascade( map, at + 1, ndl, blur );
 			s = mix( s, behind, f );
 		}
-		return mix( 1.0, s, lcU[ LC_U_DEBUG ].w );
+		s = mix( 1.0, s, lcU[ LC_U_DEBUG ].w );
 	}
-	return far;
+	return s;
 }
 #endif
 `;
@@ -474,7 +520,7 @@ export function installChunks(o: ChunkOptions): void {
   installed = true;
 
   set('common', `${ShaderChunk.common}\n${COMMON(o)}`);
-  set('shadowmap_pars_fragment', `${ShaderChunk.shadowmap_pars_fragment}\n${SHADOWS}`);
+  set('shadowmap_pars_fragment', `${ShaderChunk.shadowmap_pars_fragment}\n${SHADOWS(o)}`);
 
   edit('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 

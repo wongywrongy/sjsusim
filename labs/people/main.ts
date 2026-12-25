@@ -4,7 +4,8 @@
  *   &body=1                                   the view from behind
  *   &walk=0,1&run=1&for=2.5                   hold the stick (strafe, forward) for so many seconds, then take the picture
  *   &bike=1                                   on the bike
- *   &from=dx,dy,dz                            a camera of its own, that far from the player, looking at the chest
+ *   &jump=1.5                                 with walk: hold jump after so many seconds
+ *   &from=right,up,ahead                      with body=1: a camera of its own, meters from the feet, looking at the player
  * `window.__people` is the running system.
  */
 import { startApp } from '../../src/app/start';
@@ -39,6 +40,7 @@ async function show(q: Look): Promise<void> {
   settings.set('thirdPerson', q.body === '1');
   const plain = Object.entries(q).filter(([k]) => !['body', 'walk', 'run', 'for', 'bike', 'from', 'jump'].includes(k));
   await game.goto(plain.map(([k, v]) => `${k}=${v}`).join('&'));
+  if (people.player) people.player.lens = q.from ? (q.from.split(',').map(Number) as [number, number, number]) : null;
   const riding = () => ride.riding;
   if ((q.bike === '1') !== riding()) ride.toggle();
   if (q.walk || q.bike) {
@@ -48,6 +50,7 @@ async function show(q: Look): Promise<void> {
     await seconds(Number(q.for ?? 2));
   } else await seconds(0.7);
 }
-Object.assign(window, { __shot: show });
+// The screenshot tool asks for the game's own hook first, so the lab takes its place.
+Object.assign(window, { __shot: show, __view: (text: string) => show(Object.fromEntries(new URLSearchParams(text.replace(/^[^?]*\?/, '')))) });
 const first = Object.fromEntries(new URLSearchParams(location.search)) as Look;
-if (first.body || first.walk || first.bike) void show(first);
+if (first.body || first.walk || first.bike) await show(first);

@@ -13,6 +13,8 @@ import { type Node, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { B, BONES, COUNT, PARENT, type RestJoints, type V3, legOf, restFrames } from '../../src/people/bones';
+import type { Pose } from '../../src/people/motion';
+import { Rig } from '../../src/people/rig';
 import { type Arr, mul, mulInv, nlerp, normalize, rotate } from '../../src/people/quat';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,6 +65,31 @@ function sample(tr: Track, t: number, out: number[]): void {
   const f = tr.step || j === i ? 0 : Math.max(0, Math.min(1, (t - ts[i]!) / (ts[j]! - ts[i]!)));
   if (width === 4) nlerp(out, 0, Array.from({ length: 4 }, (_, k) => v[i * 4 + k]!), 0, Array.from({ length: 4 }, (_, k) => v[j * 4 + k]!), 0, f);
   else for (let k = 0; k < 3; k++) out[k] = v[i * 3 + k]! * (1 - f) + v[j * 3 + k]! * f;
+}
+
+/**
+ * The performer stands with feet and arms wide apart, which looks tense on slimmer people. Standing clips bring the feet
+ * together to this many meters; in all calm clips the arms hang closer by this angle.
+ */
+const STANCE = 0.21;
+const TUCK = (9 * Math.PI) / 180;
+const STANDING = /^(idle|idle_b|listen|talk|phone_talk|arms_folded|lamp|wave|nod|drink|reach|door)$/;
+const CALM = /^(idle|idle_b|listen|talk|walk|walk_f|walk_easy|walk_formal|walk_back|nod)$/;
+const mannequin = new Rig(BONES.map((n, i) => ({ name: n, parent: PARENT[i]!, head: [...joints[n]!.head] as [number, number, number], tail: [...joints[n]!.tail] as [number, number, number] })));
+function calm(name: string, pose: Pose): void {
+  const r = mannequin.solve(pose);
+  if (CALM.test(name))
+    for (const s of ['l', 'r'] as const) {
+      const a = (s === 'l' ? -1 : 1) * TUCK;
+      r.turn(pose, `upperarm_${s}`, [0, 0, Math.sin(a / 2), Math.cos(a / 2)]);
+    }
+  if (STANDING.test(name)) {
+    const [l, q] = [r.at('foot_l'), r.at('foot_r')];
+    const apart = l[0] - q[0], mid = (l[0] + q[0]) / 2;
+    const k = Math.min(1, STANCE / Math.max(0.01, apart)) / 2;
+    r.reach(pose, 'foot_l', mid + apart * k, l[1], l[2]);
+    r.reach(pose, 'foot_r', mid - apart * k, q[1], q[2]);
+  }
 }
 
 const header: Record<string, unknown> = {};
@@ -124,6 +151,10 @@ for (const [name, [file, loop, moves]] of Object.entries(CLIPS)) {
       if (PARENT[i]! < 0) L.set(C.subarray(i * 4, i * 4 + 4), (f * COUNT + i) * 4);
       else mulInv(L, (f * COUNT + i) * 4, C, PARENT[i]! * 4, C, i * 4);
       if (i === 0) for (let k = 0; k < 3; k++) hips[f * 3 + k] = (w.p[k]! - joints.pelvis!.head[k]!) / LEG;
+    }
+    if (STANDING.test(name) || CALM.test(name)) {
+      const pose: Pose = { q: L.subarray(f * COUNT * 4, (f + 1) * COUNT * 4), hips: hips.subarray(f * 3, f * 3 + 3) };
+      calm(name, pose);
     }
     for (const s of ['l', 'r'] as const) feet[s].push(world.get(nodes.get(`ball_${s}`)!)!.p as unknown as V3);
     void p;

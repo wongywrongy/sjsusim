@@ -8,7 +8,7 @@
  * draw and with which cameras. The lookup is in chunks.ts.
  */
 import {
-  DepthFormat, DepthTexture, type Frustum, LessEqualCompare, LightShadow, LinearFilter, type Matrix4, NearestFilter, OrthographicCamera, type PerspectiveCamera,
+  DepthFormat, DepthTexture, DoubleSide, FrontSide, type Frustum, LessEqualCompare, LightShadow, LinearFilter, type Material, type Matrix4, type Mesh, NearestFilter, type Object3D, OrthographicCamera, type PerspectiveCamera,
   RedFormat, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget, Frustum as FrustumClass, Matrix4 as Matrix4Class,
 } from 'three';
 import { MAX_CASCADES, U, lcU, setU } from './uniforms';
@@ -203,4 +203,20 @@ export class SunShadow extends LightShadow<OrthographicCamera> {
   texels(): number[] {
     return this.options.reach.map((_, i) => lcU[(U.CASCADES + i * 4 + 3) * 4]!);
   }
+}
+
+/**
+ * three draws only the back of things into a shadow map. A wall then starts to throw its shadow at its far face, and a
+ * thin line of sun creeps in along its foot. With both sides in the map there is no gap; the push toward the sun in
+ * chunks.ts keeps surfaces from shading themselves. Only the shadow draw changes, and no triangle is added.
+ */
+export function closeShadows(root: Object3D): void {
+  const fix = (m: Material) => {
+    if (m.shadowSide === null && m.side === FrontSide) m.shadowSide = DoubleSide;
+  };
+  root.traverse((o) => {
+    const m = (o as Mesh).castShadow ? (o as Mesh).material : undefined;
+    if (Array.isArray(m)) m.forEach(fix);
+    else if (m) fix(m);
+  });
 }

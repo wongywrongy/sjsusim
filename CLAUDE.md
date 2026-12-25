@@ -3,6 +3,13 @@
 The brief is `SWARM_PROMPT.md`. Read it. This file holds the shared rules, the commands and the checks.
 Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
+## Version 1.0 freeze (owner, Dec 25: finish v1.0, then the swarm ends)
+
+- **Cutoff: 02:15.** What isn't in the main game (`/`, not a lab page) and working at medium by then is switched off and listed as weak or not started. No new scope, no second passes, no new helpers.
+- Land early: put the working version behind its slot first, improve after. The main game has to start at any minute.
+- The map changes one last time (Geodata's run around 01:00). After that nobody changes `public/data/` by hand or by rerun, except the lead. Interiors then check their door thresholds against the drawn ground once more.
+- Last report, 12 lines or fewer: what is in the main game, one picture from there at medium, what it costs at medium (draw calls, triangles, texture MB), what is weak or guessed, any license that isn't CC0. Then stop: no servers, browsers or Blender left running.
+
 ## Priorities right now (from the owner)
 
 **1. Immersion: trees, textures and depth (owner, Dec 25: "trees, texture, and just like depth really break the immersion").** Everything seen from eye height has to hold up next to a real photo in `refs/`: full crowns and dappled shade, surfaces with relief, joints, stains and wear, dark corners, soft contact shadows, windows with something behind the glass.

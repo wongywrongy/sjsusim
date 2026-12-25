@@ -11,5 +11,11 @@
     "tags": {"highway": "pedestrian", "area": "yes", "surface": "concrete", "source": "aerial"},
     "polygon": {"outer": [[217.83, -156.32], [213.5, -163.54], [216.52, -165.33], [215.07, -167.76], [199.05, -158.0], [204.58, -149.11]]},
     "note": "Paved court in the recess at the north door of the Student Union, up to the paving of the walk. Grown 0.4 m into the building and the walk."
+  },
+  "fix_spartan_memorial_front_door": {
+    "kind": "pedestrian",
+    "tags": {"highway": "pedestrian", "area": "yes", "surface": "concrete", "source": "aerial"},
+    "polygon": {"outer": [[-16.2, 124.9], [-10.9, 124.6], [-10.5, 121.0], [-4.8, 127.6], [-7.4, 130.4], [-10.3, 132.6], [-13.0, 130.1], [-16.6, 125.8]]},
+    "note": "Paved forecourt between the walk and the front door of the Spartan Memorial, drawn over the city's 2026 aerial photo (6 cm). The map stops the walk short, so a planting bed lay in front of the door. The bed north-west of it stays. Grown 0.4 m into the building and onto the walk."
   }
 }

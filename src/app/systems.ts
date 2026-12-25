@@ -28,8 +28,26 @@ const ride = createSlot({
   load: async () => (await import('../ride')).createRideSystem({ onBell: () => void import('../audio').then((m) => m.sound.bell()) }),
 });
 
+// The player's body and the people on campus. Right after the bike, whose pose it reads; the bike and the insides
+// are handed over as getters because either may be absent or a stand-in. `background`: nobody waits for it to walk.
+const people = createSlot({
+  id: 'people',
+  name: 'people',
+  background: true,
+  load: async () => (await import('../people')).createPeopleSystem({ ride: () => ride.running[0] ?? null, interiors: () => interiors.running[0] ?? null }),
+});
+
+// Dusk Run, the game on top of the walk. After the bike and the body, before the light: its finale moves the camera in
+// update(), and the light and streaming have to see that camera. `background`: the player walks first.
+const game = createSlot({ id: 'game', name: 'game', background: true, load: async () => (await import('../game')).createGameSystem() });
+
 // The light sets up the shadows and the picture that everything after it is drawn into.
 const light = createSlot({ id: 'light-placeholder', name: 'light', load: async () => (await import('../light')).createLight(), standIn: () => [createPlaceholderLight()] });
+
+// Soft tone from the city's aerial photos on the ground's own materials: stains, worn paths, lawn tone. Before the
+// ground, because it adds to the ground's shader, which is then compiled once. Its init returns at once; without its
+// files (they are not in git) it does nothing.
+const photo = createSlot({ id: 'photo', name: 'photo', load: async () => (await import('../nature/photo')).createPhotoGroundSystem() });
 
 // Ground, street furniture and grass. Stand-in: the terrain mesh with a painted map.
 // `ownGroundAt`: walkers and wheels stand on the ground that is drawn (lowered streets, curbs), not 0.14 m above it.
@@ -44,6 +62,8 @@ const models = createSpareSlot('models', () => (stream.real ? 'stream draws the 
 
 // No stand-ins from here on: left out or failed, they are simply not there. `background`: the player can walk before
 // these have started. Ground, walls and the buildings close by are enough to begin; the rest joins when it is up.
+// Street markings, curbs, signals, signs and what stands along the streets.
+const streets = createSlot({ id: 'streets', name: 'streets', background: true, load: async () => (await import('../streets')).createStreetsSystem() });
 const trees = createSlot({ id: 'trees', name: 'trees', background: true, load: async () => (await import('../nature/trees')).createTreeSystem() });
 // Hedges, shrubs and beds. What of them stops a body is data the world loads itself (src/player/plants.ts).
 const plants = createSlot({ id: 'plants', name: 'plants', background: true, load: async () => (await import('../nature/plants')).createPlantSystem() });
@@ -56,7 +76,7 @@ const audio = createSlot({ id: 'audio', name: 'audio', background: true, load: a
 // Insides of buildings: floors, walls and doors as data near each door, and what you see behind them.
 const interiors = createSlot({ id: 'interiors', name: 'interiors', background: true, load: async () => (await import('../interiors')).createInteriorSystem() });
 
-export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, plants, backdrop, audio, interiors];
+export const systems: SystemEntry[] = [ride, people, game, light, photo, nature, stream, models, streets, trees, plants, backdrop, audio, interiors];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

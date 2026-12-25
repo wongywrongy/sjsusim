@@ -30,7 +30,12 @@ export async function loadWorld(pub = join(root, 'public')) {
   // Outside steps, terraces, railings and blocks, through the game's own reader. The file's `terrain` patches are not read
   // here, as in the game: `npm run data` has already worked them into the terrain.
   const structures = reader.checkStructures(existsSync(file('structures.json')) ? readJson(file('structures.json')) : { structures: [] });
-  const world = app.buildWorld(manifest, heightfield, props, structures.file);
+  // Trunks, hedges and shrubs, from the files start.ts reads (PLANT_FILES there).
+  const some = (p) => (existsSync(join(pub, p)) ? readJson(join(pub, p)) : null);
+  const table = some('models/nature/trees/trees.json');
+  const ways = some('data/nav/walk.json') ?? some('data/paths.json');
+  const plants = { trees: table ? some('data/trees.json') : null, variants: table?.variants ?? null, areas: table ? some('data/areas.json') : null, ways: Array.isArray(ways) ? ways : ways?.edges ?? null, solid: some('data/plants_solid.json') };
+  const world = app.buildWorld(manifest, heightfield, props, structures.file, plants);
   const { height, stepUp } = state.PLAYER;
   /** The player's body at (x, z) with its feet at `y`: it stands on the highest floor it could step on from there. */
   const bodyAt = (x, z, y = world.groundAt(x, z)) => ({ y: storeys.floorUnder(world, x, z, y, stepUp), height, stepUp });
@@ -41,7 +46,7 @@ export async function loadWorld(pub = join(root, 'public')) {
     if (top === null || top === ground) return [ground];
     return top > ground && top < ground + height ? [top] : [ground, top];
   };
-  return { pub, world, manifest, dropped: [...dropped, ...checked.dropped, ...structures.dropped], missing, heightfield, paths: opt('paths.json'), areas: opt('areas.json'), points: opt('points.json'), trees: opt('trees.json'), props, structures: structures.file.structures, bodyAt, levelsAt, app, collision, sim, state, extrude, placements, storeys };
+  return { pub, world, manifest, dropped: [...dropped, ...checked.dropped, ...structures.dropped], missing, heightfield, paths: opt('paths.json'), areas: opt('areas.json'), points: opt('points.json'), trees: opt('trees.json'), props, structures: structures.file.structures, plants, bodyAt, levelsAt, app, collision, sim, state, extrude, placements, storeys };
 }
 
 // ---------- plane geometry ----------

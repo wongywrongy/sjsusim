@@ -35,6 +35,8 @@ import { buildSurfaceMap } from '../../src/ride/surface';
 import { switchVehicle } from '../../src/ride/vehicle';
 
 const dusk = createGameSystem();
+/** Seed when none is given: the good rider's steadiest try. */
+const TRY = 3;
 /** Pictures: the show stands still. */
 let still = false;
 /** Keeps a live test rider on the bike. */
@@ -185,7 +187,7 @@ async function view(query: string): Promise<void> {
   }
   const [what = '', n = '0'] = (q.get('until') ?? '').split(':');
   const t = Number(q.get('t') ?? 0);
-  const tape = await rehearse(q.get('bot') as RiderId, Number(q.get('seed') ?? 1), (g) => (what ? MOMENTS[what]!(g, Number(n)) : g.run!.time >= t));
+  const tape = await rehearse(q.get('bot') as RiderId, Number(q.get('seed') ?? TRY), (g) => (what ? MOMENTS[what]!(g, Number(n)) : g.run!.time >= t));
   const live = Math.min(tape.at, Number(q.get('live') ?? 2.5));
   const take = tape.tape(tape.at - live);
   put(take);
@@ -210,7 +212,7 @@ if (url.has('t') || url.has('until')) {
   await view(location.search);
   window.__ready = true;
 } else if (url.has('bot')) {
-  const { tape } = await rehearse(url.get('bot') as RiderId, Number(url.get('seed') ?? 1), () => true);
+  const { tape } = await rehearse(url.get('bot') as RiderId, Number(url.get('seed') ?? TRY), () => true);
   const take = tape(0);
   put(take);
   drive(take.rider);

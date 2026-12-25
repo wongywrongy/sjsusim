@@ -16,7 +16,7 @@ export const GRID_BEARING = 59;
 export const NOON_SUN = 4;
 /** Share of the true brightness change (in stops) that is left after adaptation. */
 const ADAPT = 0.29;
-const EXPOSURE_DAY = 0.68;
+const EXPOSURE_DAY = 0.65;
 const EXPOSURE_NIGHT = 1.05;
 
 /** A full moon gives 1/400,000 of the sun's light. */
@@ -27,11 +27,11 @@ const CITY_GLOW: RGB = [9.2e-7, 8.3e-7, 7.8e-7];
 const CIRRUS_FILL = 1.22;
 /**
  * Open shade by day. Lit by nothing but blue sky it would come out navy, as it does on slide film. The eye and every
- * phone take most of that color out and lift the shade a little; photographs of the campus show nearly gray concrete
- * there. Only what falls on surfaces is changed: the sky itself keeps its color, and after sunset the blue comes back.
+ * phone take a good part of that color out; photographs of the campus show dark concrete with a touch of blue there, five
+ * to ten times darker than in the sun. Only what falls on surfaces is changed: the sky itself keeps its color, and after sunset the blue comes back.
  */
-const SHADE_NEUTRAL = 0.8;
-const SHADE_LIFT = 1.32;
+const SHADE_NEUTRAL = 0.68;
+const SHADE_LIFT = 0.94;
 /**
  * Golden hour. True as the sun's color is, a screen shows it as nearly white, because a film curve bleaches what is
  * bright. So the low sun is a little weaker and deeper in color here, the shade opposite keeps more of its blue and is

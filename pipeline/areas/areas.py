@@ -17,12 +17,15 @@ import geom  # noqa: E402
 FILE = ROOT / "data" / "areas.json"
 #: ground around the boundary, for things that stick out of it (campus: 10 m past its outermost building)
 MARGIN = 60
-#: downloads reach this far past the terrain, so its edge is measured from real data
+#: heights, trees and roofs are measured this far past the terrain, so nothing changes at its edge
+WORK_MARGIN = 20
+RASTER = 128
+#: downloads reach this far past that
 FETCH_MARGIN = 30
 
 
 class Area:
-    def __init__(self, entry):
+    def __init__(self, entry, cache=None, public=None):
         self.name, self.priority, self.hold = entry["name"], entry["priority"], entry.get("hold")
         b = entry["boundary"]
         self.lonlat = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])] if not isinstance(b[0], list) else [tuple(p) for p in b]
@@ -33,11 +36,25 @@ class Area:
         self.above = []          # the areas that come first, highest priority first
         self.neighbors = []      # names
         self.uncovered = 0.0     # m2 of the boundary on nobody's terrain
-        cache = ROOT / "data" / "cache" / "areas" / self.name
+        cache = Path(cache or ROOT / "data" / "cache" / "areas") / self.name
         self.cache = cache
         self.raw = ROOT / "data" / "raw" if self.campus else cache / "raw"
         self.derived = ROOT / "data" / "derived" if self.campus else cache / "derived"
-        self.public = ROOT / "public" / "data" if self.campus else ROOT / "public" / "data" / "areas" / self.name
+        self.public = ROOT / "public" / "data" if self.campus else Path(public or ROOT / "public" / "data" / "areas") / self.name
+
+    def work(self):
+        """The box everything is measured and built on: terrain, boundary and WORK_MARGIN around. border.py cuts it down.
+
+        Its corner lies a multiple of RASTER from the corner of campus: gaps in the lidar are filled on ever coarser rasters,
+        and they are filled with the same heights only where those rasters coincide."""
+        a, b, m, c = self.terrain, self.frame(), WORK_MARGIN, campus_terrain()
+        x0, z0 = min(a[0], math.floor(b[0])) - m, min(a[1], math.floor(b[1])) - m
+        return (c[0] + math.floor((x0 - c[0]) / RASTER) * RASTER, c[1] + math.floor((z0 - c[1]) / RASTER) * RASTER,
+                max(a[2], math.ceil(b[2])) + m, max(a[3], math.ceil(b[3])) + m)
+
+    def ask_box(self):
+        """What OpenStreetMap is asked for: the work box as west, south, east, north. Campus was asked for its boundary."""
+        return self.box() if self.campus else lonlat_box(self.work())
 
     def box(self):
         """West, south, east, north of the boundary."""
@@ -94,17 +111,19 @@ def lonlat_box(box, margin=0.0):
     return tuple(round(v, 6) for v in (west, south, east, north))
 
 
-def load(path=FILE, campus=campus_terrain):
-    """-> {name: Area}, highest priority first. SystemExit says what is wrong with the file."""
+def load(path=FILE, cache=None, public=None):
+    """-> {name: Area}, highest priority first. SystemExit says what is wrong with the file.
+
+    `cache`, `public`: other folders than data/cache/areas/ and public/data/areas/, for the self-test."""
     entries = json.loads(Path(path).read_text(encoding="utf-8"))["areas"]
-    out = [Area(e) for e in sorted(entries, key=lambda e: (e["priority"], e["name"]))]
+    out = [Area(e, cache, public) for e in sorted(entries, key=lambda e: (e["priority"], e["name"]))]
     for what in ("name", "priority"):
         if len({getattr(a, what) for a in out}) != len(out):
             raise SystemExit("%s: every area needs its own %s" % (path, what))
     for i, a in enumerate(out):
         a.above = out[:i]
         if a.campus:
-            a.terrain = campus()
+            a.terrain = campus_terrain()
             continue
         x0, z0, x1, z1 = a.frame()
         box = (float(math.floor(x0) - MARGIN), float(math.floor(z0) - MARGIN), float(math.ceil(x1) + MARGIN), float(math.ceil(z1) + MARGIN))
@@ -113,7 +132,7 @@ def load(path=FILE, campus=campus_terrain):
         if min(box[2] - box[0], box[3] - box[1]) < 8:
             raise SystemExit("area %s lies wholly on the terrain of %s: move its boundary outward" % (a.name, ", ".join(b.name for b in a.above)))
         a.terrain = box
-        a.fetch = a.fetch or lonlat_box((min(box[0], x0), min(box[1], z0), max(box[2], x1), max(box[3], z1)), FETCH_MARGIN)
+        a.fetch = a.fetch or lonlat_box(a.work(), FETCH_MARGIN)
         # on a 2 m raster: the part of the boundary that no terrain carries
         boxes = [b.terrain for b in a.above] + [box]
         bare = [1 for x in range(int(x0) + 1, int(x1), 2) for z in range(int(z0) + 1, int(z1), 2)

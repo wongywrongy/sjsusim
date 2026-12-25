@@ -1,8 +1,8 @@
 """Lidar for an area other than campus: which USGS tiles it needs, and the rasters, buildings and trees from them.
 
-Same steps and code as pipeline/lidar/stage.py. Two things are taken from campus instead of being measured again, so that both
-sides of a border agree: the shift between lidar and map (data/derived/lidar_meta.json) and the height of Y = 0
-(shared/frame.json). Needs .venv. The tiles of data/lidar/ are used where they lie; new ones go to data/cache/lidar_tiles/,
+Same steps and code as pipeline/lidar/stage.py. Three things are taken from campus instead of being measured again, so that both
+sides of a border agree: the shift between lidar and map, the shift of the street tree list (data/derived/lidar_meta.json) and
+the height of Y = 0 (shared/frame.json). Needs .venv. The tiles of data/lidar/ are used where they lie; new ones go to data/cache/lidar_tiles/,
 because the campus stage reads every tile in data/lidar/.
 """
 import json
@@ -61,7 +61,7 @@ def remote_size(url):
 def download(area):
     """Fetch what is missing with pipeline/fetch_lidar.py's own ranges and resuming."""
     import fetch_lidar
-    todo = [u for u in tiles(area.terrain) if on_disk(u) is None]
+    todo = [u for u in tiles(area.work()) if on_disk(u) is None]
     if not todo:
         return 0
     DIR.mkdir(parents=True, exist_ok=True)
@@ -73,7 +73,7 @@ def download(area):
 
 
 def rasters(area, log=print):
-    """data/derived/ of campus, for this area: ground, heights, classes, buildings.json, trees.json."""
+    """data/derived/ of campus, for this area: ground, heights, classes, buildings.json, trees.json. On the work box."""
     import numpy as np
     from lidar import buildings as lb
     from lidar import common, ingest, rasters as ras, stage, trees
@@ -82,10 +82,10 @@ def rasters(area, log=print):
     raw_before = osm.RAW
     campus_areas = osm.load_areas()
     campus = build.find_campus(campus_areas)
-    paths = [on_disk(u) for u in tiles(area.terrain)]
+    paths = [on_disk(u) for u in tiles(area.work())]
     if None in paths:
         raise SystemExit("lidar tiles are missing: run the lidar-tiles step first")
-    keep = ingest.CACHE, ingest.tile_paths, ingest.expected_tiles, stage.DERIVED, trees.CITY_FILE
+    keep = ingest.CACHE, ingest.tile_paths, ingest.expected_tiles, stage.DERIVED, trees.CITY_FILE, trees.city_offset
     try:
         osm.RAW = area.raw
         ingest.CACHE, stage.DERIVED = area.cache / "points", area.derived
@@ -94,10 +94,17 @@ def rasters(area, log=print):
         trees.CITY_FILE = area.raw / "sanjose_street_trees.geojson"
         meta = json.loads((cfg.ROOT / "data" / "derived" / "lidar_meta.json").read_text(encoding="utf-8"))
         shift = tuple(meta["alignment"]["applied"][k] for k in ("dx", "dz"))
-        grid = common.Grid(area.terrain)
+        grid = common.Grid(area.work())
         points = ingest.Points(ingest.run(grid, log=log))
         buildings = osm.load_buildings()[0]
-        labels = ras.rasterize_polygons(grid, [b["polygons"] for b in buildings])
+        moved = meta["trees"]["city"]["positionCorrection"]
+        trees.city_offset = lambda *_: ((moved["dx"], moved["dz"]), moved["tiePoints"], moved["tiePointMad"])
+        # the ground is bridged under every building, also under those of a higher area: own ones first, labels count from there
+        osm.RAW = area.cache / "osm"
+        mine = {b["id"] for b in buildings}
+        standing = buildings + [b for b in osm.load_buildings()[0] if b["id"] not in mine]
+        osm.RAW = area.raw
+        labels = ras.rasterize_polygons(grid, [b["polygons"] for b in standing])
         R = ras.accumulate(points, grid, shift, log=log)
         ground, _ = ras.ground_surface(R, labels > 0, log=log)
         dsm, _ = ras.surface_height(R, ground)
@@ -110,10 +117,10 @@ def rasters(area, log=print):
         parts, _ = build.attach_parts(buildings, osm.load_areas())
         rec = lb.analyse(buildings, grid, R, ground, labels, set(), parts, log=log)
         common.write_json_lines(area.derived / "buildings.json", rec)
-        found, _ = trees.detect(points, grid, R, ground, labels, buildings, campus, shift, log=log)
+        found, _ = trees.detect(points, grid, R, ground, labels, standing, campus, shift, log=log)
         found = [t for t in found if cfg.on_terrain(area, t["x"], t["z"])]
         trees.write(area.derived / "trees.json", found)
         log("  %d of %d buildings measured, %d trees" % (sum(1 for r in rec.values() if r["use"]), len(rec), len(found)))
     finally:
         osm.RAW = raw_before
-        ingest.CACHE, ingest.tile_paths, ingest.expected_tiles, stage.DERIVED, trees.CITY_FILE = keep
+        ingest.CACHE, ingest.tile_paths, ingest.expected_tiles, stage.DERIVED, trees.CITY_FILE, trees.city_offset = keep

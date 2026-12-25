@@ -1,17 +1,18 @@
 /**
- * The picture chain for high quality. The normal path (medium, low) needs none of this: every material applies haze and
- * film curve itself and draws straight to the canvas. Here the scene is drawn into a high dynamic range target first,
- * which buys three things: contact shadows in corners from the depth buffer, a small lens glow around lamps and sun
- * glints, and edges that are averaged before the film curve is undone, so thin bright window frames do not crawl.
+ * The picture chain. Low quality needs none of this: every material applies haze and film curve itself and draws straight
+ * to the canvas. At medium the scene goes into a target of its own, finished picture and all, so that its depth can be
+ * read: that gives shade in corners and where things touch (passes: scene, occlusion, blur, copy). At high the target has
+ * a high dynamic range, which buys two more things: a small lens glow around lamps and sun glints, and edges that are
+ * averaged before the film curve is undone, so thin bright window frames do not crawl.
  *
- *   const picture = new Picture(renderer, scene, { samples: 4, occlusion: true, glow: 0.035 });
+ *   const picture = new Picture(renderer, scene, { samples: 4, corners: 6, glow: 0.035, hdr: true });
  *   picture.install();          // from now on renderer.render(scene, camera) to the canvas goes through the chain
  *   picture.dispose();          // back to normal
  *
- * createLight() does this when the quality level asks for it. Passes: scene, occlusion, blur, glow (down and up), film.
+ * createLight() does this when the quality level asks for it. Passes at high: scene, occlusion, blur, glow (down and up), film.
  */
 import {
-  type Camera, ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoColorSpace, type Object3D, type PerspectiveCamera, RGBAFormat, RGFormat, type Texture,
+  type Camera, ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoColorSpace, SRGBColorSpace, UnsignedByteType, type Object3D, type PerspectiveCamera, RGBAFormat, RGFormat, type Texture,
   UnsignedIntType, Vector2, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import { Pass } from './pass';
@@ -20,10 +21,12 @@ import { U, lcU, samplers, setU, shared } from './uniforms';
 export interface PictureOptions {
   /** Samples per pixel for edges. */
   samples: number;
-  /** Screen-space occlusion in corners and where things touch. */
-  occlusion: boolean;
+  /** Screen-space occlusion in corners and where things touch: directions per pixel, 0 = off. */
+  corners: number;
   /** Share of the light that the lens spreads around. 0 = off. */
   glow: number;
+  /** Light with its full range in the target, film at the end. Without: the finished 8-bit picture. */
+  hdr: boolean;
 }
 
 const OCCLUSION = /* glsl */ `
@@ -50,19 +53,21 @@ void main() {
 	vec3 r = at( vUv + vec2( pixel.x, 0.0 ) ) - p, l = p - at( vUv - vec2( pixel.x, 0.0 ) );
 	vec3 t = at( vUv + vec2( 0.0, pixel.y ) ) - p, b = p - at( vUv - vec2( 0.0, pixel.y ) );
 	vec3 n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) );
-	// Reach: 0.9 m near the player, growing with distance so that eaves and doorways still show 60 m away.
-	float reach = 0.9 + 0.018 * z;
-	vec2 span = min( reach / z / lens.xy * 0.5, vec2( 0.09, 0.09 * lens.x / lens.y ) );
-	float noise = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
-	float turn = noise * 1.04719755;
-	float start = fract( noise * 7.13 );
+	// Reach: a good meter near the player, growing with distance so that eaves and doorways still show 60 m away.
+	float reach = 1.15 + 0.022 * z;
+	vec2 span = min( reach / z / lens.xy * 0.5, vec2( 0.11, 0.11 * lens.x / lens.y ) );
+	// Sixteen different patterns in every 4 x 4 pixels: the blur averages exactly that many, so no weave is left.
+	ivec2 tile = ivec2( gl_FragCoord.xy ) & 3;
+	float noise = ( float( ( ( tile.x ^ tile.y ) & 1 ) * 8 + ( tile.y & 1 ) * 4 + ( ( tile.x ^ tile.y ) >> 1 ) * 2 + ( tile.y >> 1 ) ) + 0.5 ) / 16.0;
+	float turn = noise * TURN;
+	float start = ( float( ( tile.x + 2 * tile.y ) & 3 ) + 0.5 ) * 0.25;
 	float sum = 0.0;
-	for ( int i = 0; i < 6; i ++ ) {
-		float a = turn + float( i ) * 1.04719755;
+	for ( int i = 0; i < DIRECTIONS; i ++ ) {
+		float a = turn + float( i ) * TURN;
 		vec2 dir = vec2( cos( a ), sin( a ) ) * span;
 		float top = 0.0;
-		for ( int k = 0; k < 4; k ++ ) {
-			float s = ( float( k ) + start + 0.15 ) * 0.25;
+		for ( int k = 0; k < STEPS; k ++ ) {
+			float s = ( float( k ) + start + 0.15 ) / float( STEPS );
 			vec3 v = at( vUv + dir * s * s ) - p;
 			float d2 = dot( v, v );
 			float rise = dot( v, n ) / sqrt( d2 + 1e-6 );
@@ -70,7 +75,7 @@ void main() {
 		}
 		sum += top;
 	}
-	gl_FragColor = vec4( 1.0 - clamp( sum / 6.0 * 1.25, 0.0, 0.9 ), z, 0.0, 1.0 );
+	gl_FragColor = vec4( 1.0 - clamp( sum / float( DIRECTIONS ) * 1.7, 0.0, 0.92 ), z, 0.0, 1.0 );
 }
 `;
 
@@ -147,6 +152,15 @@ void main() {
 }
 `;
 
+/** The finished picture, as it is. */
+const COPY = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D source;
+void main() {
+	gl_FragColor = vec4( textureLod( source, vUv, 0.0 ).rgb, 1.0 );
+}
+`;
+
 const plain = (w: number, h: number, format: typeof RGBAFormat | typeof RGFormat = RGBAFormat) =>
   new WebGLRenderTarget(w, h, {
     type: HalfFloatType, format, colorSpace: NoColorSpace, depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping,
@@ -166,6 +180,7 @@ export class Picture {
   private readonly shrink: Pass;
   private readonly grow: Pass;
   private readonly film: Pass;
+  private readonly copy: Pass;
   private readonly size = new Vector2();
   private readonly last = new Matrix4();
   private original: WebGLRenderer['render'] | null = null;
@@ -177,27 +192,34 @@ export class Picture {
     const depth = new DepthTexture(1, 1, UnsignedIntType);
     depth.minFilter = depth.magFilter = NearestFilter;
     this.target = new WebGLRenderTarget(1, 1, {
-      type: HalfFloatType, format: RGBAFormat, colorSpace: NoColorSpace, samples: options.samples, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, depthTexture: depth,
-      storeMultisampledDepthBuffer: options.occlusion, resolveDepthBuffer: options.occlusion,
+      type: options.hdr ? HalfFloatType : UnsignedByteType, format: RGBAFormat, colorSpace: options.hdr ? NoColorSpace : SRGBColorSpace, samples: options.samples, generateMipmaps: false,
+      minFilter: LinearFilter, magFilter: LinearFilter, depthTexture: depth, storeMultisampledDepthBuffer: options.corners > 0, resolveDepthBuffer: options.corners > 0,
     });
+    if (!options.hdr) {
+      // Materials are to write the same finished pixels as to the canvas. three does that for the targets of a headset;
+      // stored as they come, without a second conversion.
+      (this.target as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
+      this.target.texture.internalFormat = 'RGBA8';
+    }
     this.target.texture.name = 'light:picture';
     const tex = () => uniform<Texture | null>(null);
-    this.occlusion = new Pass('occlusion', OCCLUSION, { depth: uniform(depth as Texture), lens: this.lens, pixel: this.pixel });
+    this.occlusion = new Pass('occlusion', OCCLUSION, { depth: uniform(depth as Texture), lens: this.lens, pixel: this.pixel }, { DIRECTIONS: Math.max(1, options.corners), STEPS: options.corners > 4 ? 4 : 3, TURN: ((2 * Math.PI) / Math.max(1, options.corners)).toFixed(8) });
     this.blur = new Pass('occlusion blur', BLUR, { source: uniform(this.rough.texture as Texture), pixel: uniform(new Vector2()) });
     this.shrink = new Pass('glow down', DOWN, { source: tex(), pixel: uniform(new Vector2()), first: uniform(0) });
     this.grow = new Pass('glow up', UP, { source: tex(), same: tex(), pixel: uniform(new Vector2()), spread: uniform(0.6) });
+    this.copy = new Pass('copy', COPY, { source: uniform(this.target.texture as Texture) });
     this.film = new Pass('film', FILM, { source: uniform(this.target.texture as Texture), halo: tex(), glow: uniform(options.glow), exposure: uniform(1) }, {}, true);
   }
 
   /** Point the materials at the occlusion map. Before the first material is built. */
   share(): void {
-    if (this.options.occlusion) samplers.lcAO.value = shared(this.smooth.texture);
+    if (this.options.corners > 0) samplers.lcAO.value = shared(this.smooth.texture);
   }
 
   /** Megabytes of screen buffers at the current size. */
   get megabytes(): number {
     const p = this.size.x * this.size.y;
-    return ((p * 12 * Math.max(1, this.options.samples) + p * 12 + (p / 4) * 4 * 2 + (this.options.glow > 0 ? (p / 4) * 8 * 1.33 * 2 : 0)) / 1e6);
+    return ((p * (this.options.hdr ? 12 : 8) * (Math.max(1, this.options.samples) + 1) + (p / 4) * 4 * 2 + (this.options.glow > 0 ? (p / 4) * 8 * 1.33 * 2 : 0)) / 1e6);
   }
 
   /** Take over `renderer.render` for this scene. Every other call (other scenes, render targets) stays as it is. */
@@ -249,17 +271,19 @@ export class Picture {
     const exposure = renderer.toneMappingExposure;
     const night = U.NIGHT * 4 + 3;
     const strength = U.BAKED * 4 + 3;
-    lcU[night] = exposure;
-    lcU[strength] = this.options.occlusion && this.fresh > 0 ? 1 : 0;
+    if (this.options.hdr) lcU[night] = exposure;
+    lcU[strength] = this.options.corners > 0 && this.fresh > 0 ? 1 : 0;
     try {
       renderer.setRenderTarget(this.target);
       this.original ? this.original.call(renderer, this.scene, camera) : renderer.render(this.scene, camera);
       lcU[night] = 0;
-      if (this.options.occlusion) this.occlude(camera);
+      if (this.options.corners > 0) this.occlude(camera);
       if (this.options.glow > 0) this.spread();
       renderer.setRenderTarget(null);
-      this.film.uniforms.exposure!.value = exposure;
-      this.film.render(renderer, null);
+      if (this.options.hdr) {
+        this.film.uniforms.exposure!.value = exposure;
+        this.film.render(renderer, null);
+      } else this.copy.render(renderer, null);
     } finally {
       lcU[night] = 0;
       renderer.setRenderTarget(null);
@@ -306,6 +330,6 @@ export class Picture {
     lcU[U.BAKED * 4 + 3] = 0;
     for (const t of [this.target, this.rough, this.smooth, ...this.down, ...this.up]) t.dispose();
     this.target.depthTexture?.dispose();
-    for (const p of [this.occlusion, this.blur, this.shrink, this.grow, this.film]) p.dispose();
+    for (const p of [this.occlusion, this.blur, this.shrink, this.grow, this.film, this.copy]) p.dispose();
   }
 }

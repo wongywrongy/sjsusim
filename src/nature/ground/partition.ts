@@ -300,7 +300,7 @@ function clipTo(rect: Rect64, b: Binned): Paths64 {
 }
 
 /** Distance in millimeters from a point to the nearest ring edge, looked up through a hash grid. */
-function edgeDistance(rings: Paths64, reach: number): (x: number, y: number) => number {
+export function edgeDistance(rings: Paths64, reach: number): (x: number, y: number) => number {
   const CELL = Math.max(500, Math.ceil(reach));
   const grid = new Map<number, number[]>(); // cell -> flat [ax, ay, bx, by, ...]
   const cellKey = (cx: number, cy: number): number => (cx + 8192) * 16384 + (cy + 8192);

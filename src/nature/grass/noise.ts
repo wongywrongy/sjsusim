@@ -1,9 +1,9 @@
 /**
  * The lawn material's slow noise, as bytes. Pure: no three.js.
  *
- * The ground material (ground/material.ts, makeNoise) drives its colour drift, its dry patches and the
- * ragged bare strip at a lawn's edge from one small tiling noise texture. Blades have to agree with it,
- * or they would stand on the bare strip and differ in colour from the lawn under them. That function is
+ * The ground material (ground/material.ts, makeNoise) drives its colour drift, its clumps, stripes, dry,
+ * clover and worn patches and the look of a lawn's edge from one small tiling noise texture. Blades have to
+ * agree with it, or they would stand on bare earth and differ in colour from the lawn under them. That function is
  * private to the material, so this is the same code again: SAME SEEDS, SAME MATHS. If one changes, change
  * the other (better: export it there and delete this copy).
  */

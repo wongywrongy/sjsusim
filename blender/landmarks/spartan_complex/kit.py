@@ -506,7 +506,7 @@ def finish(here, name, bid, base, sp, model, solid, views, height=3.8):
         used = {k: lib[k] for k in m.mats}
         m.to_object(fr, used, scene.collection(file), tex_scale=size)
         objs[lod] = m.objects
-        budgets[file] = export(name + "/build.py", file, m.objects)
+        budgets[file] = export(name + "/build.py", file, m.objects, extras=any(q.get("extras") for q in sp.values()))
         print("[materials]", file, [used[k].name for k in m.mats])
     for lod, oo in objs.items():
         for o in oo:

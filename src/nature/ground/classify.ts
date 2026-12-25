@@ -168,6 +168,8 @@ export function pathOnGround(p: PathFeature): string | null {
  * Surveyed sidewalks (areas of kind "sidewalk"), in meters. A mapped sidewalk line within `replaces` of one is
  * not drawn. The guessed band along the curb within `reach` of one becomes planting strip where it is at least
  * `minStrip` wide: grass within `lawnNear` of a lawn, yard grass within `yardNear` of a residential block.
+ * Anywhere else it stays paved: the 2026 aerials show concrete from the walk to the curb on 4th Street and on
+ * the downtown blocks, with the street trees in wells (which the tree wells add by themselves).
  */
 const SIDEWALK = { replaces: 4, reach: 3.5, minStrip: 0.8, lawnNear: 6, yardNear: 1.5 };
 
@@ -443,8 +445,8 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
   const apron = inflatePaths(streetU, (CURB_WIDTH + opts.apron) * SCALE, JoinType.Round, EndType.Polygon, 2, 30);
 
   // Where a sidewalk was surveyed, the band along the curb is no longer a guess: what is left of it beside
-  // the sidewalk is the planting strip. Grass next to a lawn, dry grass next to a yard, mulch otherwise.
-  // Slivers narrower than SIDEWALK.minStrip stay paved.
+  // the sidewalk is the planting strip. Grass next to a lawn, dry grass next to a yard; paved otherwise
+  // (it falls through to 'street sidewalks'). Slivers narrower than SIDEWALK.minStrip stay paved.
   let strip: Paths64 = [];
   if (surveyedU.length) {
     const near = inflatePaths(surveyedU, SIDEWALK.reach * SCALE, JoinType.Round, EndType.Polygon, 2, 100);
@@ -478,7 +480,6 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     { surf: SURF.concrete, label: 'paving around campus walks', paths: intersect(union(haloConcrete, FillRule.NonZero), campusU, FillRule.NonZero) },
     { surf: SURF.lawn, label: 'planting strips beside lawns', paths: stripLawn },
     { surf: SURF.yard, label: 'planting strips beside yards', paths: stripYard },
-    { surf: SURF.base, label: 'planting strips', paths: strip },
     { surf: SURF.concrete, label: 'street sidewalks', paths: apron },
     { surf: SURF.base, label: 'explicit mulch', paths: u(SURF.base) },
   ];

@@ -264,7 +264,7 @@ def run(work, gpu, samples):
     uv0 = np.fromfile(os.path.join(folder, "uv0.f32"), np.float32).reshape(-1, 2) * [1, -1] + [0, 1]
     ch, sc = np.load(os.path.join(work, "charts.npz")), np.load(os.path.join(work, "scene.npz"))
 
-    looks, slot, keep = [], np.zeros(len(tri) // 3, np.int32), np.ones(len(tri) // 3, bool)
+    glass, looks, slot, keep = [], [], np.zeros(len(tri) // 3, np.int32), np.ones(len(tri) // 3, bool)
     for q in info["prims"]:
         s = slice(q["first"], q["first"] + q["count"])
         l = Look(q["material"], WALL, q["coverage"])
@@ -272,6 +272,7 @@ def run(work, gpu, samples):
             # Glass lets the light through; after dark it glows with the rooms behind it. Doors and railings: see lamps.json.
             l = Look(q["material"], 0.0, 0.0)
             l.glow = (WINDOW, None, False)
+            glass.append(l)
             keep[s] = q["glows"]
         elif q["extras"].get("night") == "windows":
             pic = None
@@ -283,7 +284,6 @@ def run(work, gpu, samples):
             l.glow = (float(np.mean(q["emissive"])) * q["emissiveStrength"], pic, False)
         slot[s] = len(looks)
         looks.append(l)
-    glass = [l for l in looks if l.glow and l.glow[1] is None]
     for l in lamps:
         if not l["triangles"]:
             continue

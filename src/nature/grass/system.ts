@@ -7,13 +7,18 @@
  *   - one blade is one triangle, drawn as one instance of a three-vertex template. Its four numbers
  *     (root x, y, z and a packed rank, yaw, height, tint) are the only data sent per blade;
  *   - the vertex shader grows it: height by how alive it is at its distance from the camera (the same
- *     curve field.ts packs by), width a little wider far away so thin grass still covers, a lean of its
- *     own plus the mowing stripe's plus the wind's;
+ *     curve field.ts packs by), a lean of its own plus the mowing stripe's plus the wind's. Where few
+ *     blades are alive each is drawn wider and a little taller, by the share alive: single blades at
+ *     the feet, tufts several centimeters wide from 8 m out, so the lawn stays rough to the ring's end
+ *     with a few dozen triangles per square meter;
+ *   - blades taller than the mower leaves are the tufts along a lawn's edge (field.ts turns them to
+ *     point out of the lawn): they lean far over, across the edging cut and onto the paving;
  *   - the fade at the ring's edge is blades shrinking into the ground and thinning out. Nothing is
  *     transparent and nothing is cut by alpha, so there is no sorting and no popping;
- *   - colour is the lawn material's own (same drift, stripes and dry patches, from a copy of its noise),
- *     times a green of the blade's own, darker at the root and lighter and yellower at the tip. The normal
- *     points almost straight up on both faces, so the blades take the sun and the shadows as the lawn does.
+ *   - colour is the lawn material's own (same drift, clumps, stripes, dry and clover patches, from a copy
+ *     of its noise), times a green of the blade's own, darker at the root and lighter and yellower at the
+ *     tip. On worn ground blades are fewer and shorter, in clover lower and broader. The normal points
+ *     almost straight up on both faces, so the blades take the sun and the shadows as the lawn does.
  *
  * Every frame costs a uniform. Blades are chosen for the view and copied to the GPU again only when the
  * camera has moved 0.2 m, turned 4.5 degrees or new tiles were made (field.ts packs with that much room to
@@ -26,7 +31,7 @@ import { currentGround } from '../ground/current';
 import type { GroundQuery } from '../ground/query';
 import { LAWN_COLOR } from '../ground/surfaces';
 import { advanceWind, releaseWind, WIND_GLSL, windUniforms } from '../wind';
-import { GrassField, KEEP_BASE_MAX, PACK_MARGIN, PACK_SLACK, PRESETS, STRIDE, viewPlanes, type GrassPreset, type GrassView } from './field';
+import { GrassField, KEEP_BASE_MAX, PACK_MARGIN, PACK_SLACK, PRESETS, STRIDE, TALL_MIN, TALL_MOWN, TALL_STEP, viewPlanes, type GrassPreset, type GrassView } from './field';
 import { lawnNoiseData, NOISE_SIZE } from './noise';
 
 export interface GrassSystemOptions {
@@ -66,14 +71,24 @@ const HEIGHT = 0.055;
 const WIDTH_PER_CELL = 0.3;
 const WIDTH_MIN = 0.004;
 const WIDTH_MAX = 0.012;
-/** Extra width per meter of distance: far blades are few, each has to cover more. */
-const WIDEN = 0.25;
-/** A blade grows from nothing to full height while this share (1 / GROW) of the ranks wakes after it. */
-const GROW = 8;
+/**
+ * Where a share s of the blades is alive, each is drawn 1 / sqrt(s) times wider, so the lawn stays covered:
+ * at most this many times (a tuft 4 cm wide at medium), and this much taller where next to none are alive.
+ */
+const WIDEN_MAX = 5.5;
+const TUFT_TALL = 0.35;
+/**
+ * A blade of rank r begins to grow where the share alive passes r and stands at full height where it passes
+ * (1 + GROW) r, wherever that is: far tufts stand as tall as the blades at the feet. (Growth by a fixed step of
+ * the share, as before, left everything beyond 6 m a third of its height or less.)
+ */
+const GROW = 0.5;
 /** Tip offset per unit of height: a lean of the blade's own, toward the mower's travel, and per unit of wind push. */
 const LEAN_OWN = 0.35;
 const LEAN_MOWN = 0.22;
 const LEAN_WIND = 1.0;
+/** An edge tuft leans this much more for each unit of height above the mower's cut: about 55 degrees at the tallest. */
+const LEAN_EDGE = 3.0;
 /** How far the shading normal follows the lean (0 = straight up). */
 const NORMAL_TILT = 0.3;
 /**
@@ -90,8 +105,9 @@ const JUMP = 2.5;
 const VERT_PARS = /* glsl */ `
 attribute vec4 aBlade;       // root x, y, z; rank, yaw, height and tint packed (field.ts packBlade)
 uniform vec3 uGrassCam;      // camera, world
-uniform vec4 uGrassRing;     // radius, 1 / ( radius - near ), falloff, keepScale
-uniform vec4 uGrassShape;    // height (m), root width (m), widening per meter, growth rate
+uniform vec4 uGrassRing;     // near lawn: mid, 1 / ( mid - near ), falloff; keepScale
+uniform vec4 uGrassFar;      // far lawn: radius, 1 / ( radius - farStart ), share alive; how much taller a lone tuft is
+uniform vec4 uGrassShape;    // height (m), root width (m), most widening, growth span
 uniform vec4 uGrassLean;     // own, mown, wind, normal tilt
 uniform vec3 uGrassTone;     // brightness at the root, at the tip; the fold
 uniform vec2 uGrassRot;      // cos, sin of the street grid bearing: the lawn material's uGRot
@@ -109,25 +125,39 @@ float gRank = mod( gQ, 256.0 );
 gQ = floor( gQ / 256.0 );
 float gYaw = mod( gQ, 256.0 );
 gQ = floor( gQ / 256.0 );
-float gTall = 0.4 + 0.06 * mod( gQ, 16.0 );
-float gTint = floor( gQ / 16.0 ) / 15.0;
+float gTall = ${TALL_MIN.toFixed(2)} + ${TALL_STEP.toFixed(2)} * mod( gQ, 32.0 );
+float gTint = floor( gQ / 32.0 ) / 7.0;
 float gRand = fract( gYaw * 0.61803 );
+float gDice = fract( sin( dot( gRoot.xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
 
-// How alive: field.ts keepAt() again (not clamped at 1, so that inside "near" the last ranks finish growing).
+// How alive: field.ts keepAt() again, the larger of the near lawn's share and the far lawn's (the near one not
+// clamped at 1, so that inside "near" the last ranks finish growing). A blade has height where the share is
+// above its rank: field.ts packs by exactly that line.
 float gDist = distance( gRoot, uGrassCam );
 float gU = clamp( ( uGrassRing.x - gDist ) * uGrassRing.y, 0.0, ${KEEP_BASE_MAX.toFixed(2)} );
-float gKeep = pow( gU, uGrassRing.z ) * uGrassRing.w;
-float gAlive = clamp( ( gKeep - ( gRank + 0.5 ) / 256.0 ) * uGrassShape.w, 0.0, 1.0 );
+float gEnd = clamp( ( uGrassFar.x - gDist ) * uGrassFar.y, 0.0, 1.0 );
+float gKeep = max( pow( gU, uGrassRing.z ), uGrassFar.z * gEnd ) * uGrassRing.w;
+float gRankN = ( gRank + 0.5 ) / 256.0;
+float gAlive = clamp( ( gKeep - gRankN ) / ( gRankN * uGrassShape.w + 0.004 ), 0.0, 1.0 );
 
 // The lawn's colour at the root: ground/material.ts, G_MACRO and G_LAWN, line for line.
 vec2 gGrid = vec2( gRoot.x * uGrassRot.x - gRoot.z * uGrassRot.y, gRoot.x * uGrassRot.y + gRoot.z * uGrassRot.x );
 vec4 gNa = textureLod( uGrassNoise, gGrid * 0.0137, 0.0 );
 vec4 gNb = textureLod( uGrassNoise, gGrid * 0.0885 + vec2( 0.37, 0.11 ), 0.0 );
+vec4 gNc = textureLod( uGrassNoise, gGrid * 0.0031 + vec2( 0.61, 0.23 ), 0.0 );
 vec3 gCol = uGrassColor * mix( 0.87, 1.13, gNa.g * 0.6 + gNb.g * 0.4 );
-float gStripe = clamp( ( abs( fract( gGrid.y / 2.8 ) - 0.5 ) * 4.0 - 1.0 ) * 6.0, - 1.0, 1.0 );
-gCol *= 1.0 + 0.06 * gStripe;
-float gDry = smoothstep( 0.58, 0.9, gNa.b * 0.7 + gNb.b * 0.3 );
-gCol = mix( gCol, gCol * vec3( 1.35, 1.12, 0.8 ), gDry * 0.55 );
+gCol *= mix( 0.89, 1.11, gNb.a * 0.6 + gNb.r * 0.4 );
+float gStripe = clamp( ( abs( fract( gGrid.y / 2.8 + ( gNa.a - 0.5 ) * 0.1 ) - 0.5 ) * 4.0 - 1.0 ) * 2.5, - 1.0, 1.0 ) * smoothstep( 0.3, 0.75, gNc.r );
+gCol *= 1.0 + 0.04 * gStripe;
+float gDry = smoothstep( 0.52, 0.86, gNa.b * 0.55 + gNc.g * 0.3 + gNb.b * 0.15 );
+gCol = mix( gCol, gCol * vec3( 1.42, 1.16, 0.74 ), gDry * 0.6 );
+float gClover = smoothstep( 0.6, 0.78, gNa.a * 0.45 + gNb.g * 0.55 ) * ( 1.0 - gDry );
+gCol = mix( gCol, gCol * vec3( 0.6, 0.84, 0.7 ), gClover * 0.75 );
+// worn ground inside the lawn (the edge band is field.ts's): as much earth as the material shows, that many blades gone,
+// and what is left of the grass short and gone to straw
+float gSoil = smoothstep( 0.7, 0.9, gNc.b * 0.5 + gNa.r * 0.5 ) * ( 0.25 + 0.45 * gNb.g );
+gAlive *= step( gSoil * 1.4, gDice );
+gCol = mix( gCol, gCol * vec3( 1.42, 1.16, 0.74 ), gSoil * 0.6 );
 // a green of its own, then root to tip
 gCol *= 0.8 + 0.4 * gTint;
 gCol *= mix( vec3( 0.92, 1.0, 1.06 ), vec3( 1.09, 1.0, 0.88 ), gRand );
@@ -135,10 +165,13 @@ float gAlong = position.y;
 vGrassColor = gCol * mix( uGrassTone.x, uGrassTone.y, gAlong ) * ( 1.0 + uGrassTone.z * 2.0 * position.x ) * mix( vec3( 1.0 ), vec3( 1.1, 1.03, 0.8 ), gAlong );
 
 // Shape. The blade turns its flat side to the camera (to within a third of a turn, by blade), so none is edge-on.
-float gH = uGrassShape.x * gTall * gAlive;
-float gW = uGrassShape.y * ( 0.4 + 0.6 * gAlive ) * ( 1.0 + uGrassShape.z * gDist );
+// Few alive: each wider and a little taller. In the last stretch before the ring's end they sink into the ground.
+float gFew = clamp( gKeep, 0.02, 1.0 );
+float gOver = max( gTall - ${TALL_MOWN.toFixed(2)}, 0.0 );   // taller than mown: a tuft at the lawn's edge
+float gH = uGrassShape.x * gTall * gAlive * ( 1.0 + uGrassFar.w * ( 1.0 - gFew ) ) * smoothstep( 0.0, 0.6, gEnd ) * ( 1.0 - 0.3 * gClover ) * ( 1.0 - 0.5 * gSoil );
+float gW = uGrassShape.y * ( 0.4 + 0.6 * gAlive ) * min( inversesqrt( gFew ), uGrassShape.z ) * ( 1.0 + 0.6 * gClover + 0.5 * gOver );
 float gAngle = gYaw * ( 6.2831853 / 256.0 );
-vec2 gLean = vec2( cos( gAngle ), sin( gAngle ) ) * uGrassLean.x
+vec2 gLean = vec2( cos( gAngle ), sin( gAngle ) ) * ( uGrassLean.x * ( 1.0 + ${LEAN_EDGE.toFixed(2)} * gOver ) )
 	+ vec2( uGrassRot.x, - uGrassRot.y ) * ( gStripe * uGrassLean.y )   // neighbouring mower passes lean opposite ways
 	+ windAt( gRoot.xz ) * uGrassLean.z;
 vec3 gUp = normalize( vec3( gLean.x, 1.0, gLean.y ) );
@@ -181,7 +214,8 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
   const uniforms = {
     uGrassCam: { value: new Vector3() },
     uGrassRing: { value: [10, 0.125, 2.5, 1] },
-    uGrassShape: { value: [HEIGHT, 0.008, WIDEN, GROW] },
+    uGrassFar: { value: [16, 0.25, 0, TUFT_TALL] },
+    uGrassShape: { value: [HEIGHT, 0.008, WIDEN_MAX, GROW] },
     uGrassLean: { value: [LEAN_OWN, LEAN_MOWN, LEAN_WIND, NORMAL_TILT] },
     uGrassTone: { value: [TONE_ROOT, TONE_TIP, FOLD] },
     uGrassRot: { value: [1, 0] },
@@ -231,8 +265,9 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
 
       const cell = 1 / Math.sqrt(preset.density);
       const width = Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, WIDTH_PER_CELL * cell));
-      uniforms.uGrassRing.value = [preset.radius, 1 / (preset.radius - preset.near), preset.falloff, 1];
-      uniforms.uGrassShape.value = [HEIGHT, width, WIDEN, GROW];
+      uniforms.uGrassRing.value = [preset.mid, 1 / (preset.mid - preset.near), preset.falloff, 1];
+      uniforms.uGrassFar.value = [preset.radius, 1 / (preset.radius - preset.farStart), preset.far, TUFT_TALL];
+      uniforms.uGrassShape.value = [HEIGHT, width, WIDEN_MAX, GROW];
       uniforms.uGrassRot.value = [Math.cos(gridAngle), Math.sin(gridAngle)];
       uniforms.uGrassNoise.value = noise;
 

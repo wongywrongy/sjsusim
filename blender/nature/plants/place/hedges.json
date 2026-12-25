@@ -1,5 +1,10 @@
 {
   "about": "Planting traced by hand from the lidar picture and the 2026 aerial photo (looked at, nothing taken from it). hedges: clipped, along a line. walls: low concrete seat walls; steps are [width, height] from the walkway inwards, to the right of the line. rows: plants at equal steps. masses: dense beds, tall in the middle, low at the rim. With frame paseo the numbers are [meters along 7th Street from (86, -172) on bearing 149, meters to the right of it]; otherwise game x, z. place.py adds the four hedges OpenStreetMap has.",
+  "clear": {
+    "about": "Nothing grows here, whatever the rules say: the science lawn, the lawns of Paseo de San Carlos, the walks west of the modular offices.",
+    "areas": ["photo_science_grass_1", "photo_carlos_grass_1", "photo_carlos_grass_2", "photo_carlos_grass_3", "photo_carlos_grass_4", "photo_carlos_grass_5", "photo_carlos_grass_6", "photo_carlos_grass_7", "w411545836", "w557220478", "w557220479", "w557220490"],
+    "paved": [[[284, -268], [334, -268], [334, -200], [284, -200]]]
+  },
   "frames": { "paseo": { "origin": [86, -172], "bearing": 149 } },
   "hedges": [
     { "name": "rose garden, west corner", "height": 0.85, "line": [[-4.2, -51.0], [1.2, -39.6], [12.0, -45.9]] },
@@ -19,14 +24,14 @@
     { "name": "Wellness Center, south bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[234.6, 24.0], [257.0, 24.0]] }
   ],
   "walls": [
-    { "name": "Central Classroom, north", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[90.3, 20.8], [99.3, 20.8]] },
-    { "name": "Central Classroom, middle", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[107.1, 20.8], [139.8, 20.8]] },
-    { "name": "Central Classroom, south", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[147.7, 20.8], [180.9, 20.8]] },
-    { "name": "Central Classroom, end 1", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[99.3, 21.8], [99.3, 25.9]] },
-    { "name": "Central Classroom, end 2", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[107.1, 25.9], [107.1, 21.8]] },
-    { "name": "Central Classroom, end 3", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[139.8, 21.8], [139.8, 25.9]] },
-    { "name": "Central Classroom, end 4", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[147.7, 25.9], [147.7, 21.8]] },
-    { "name": "Central Classroom, end 5", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[180.9, 21.8], [180.9, 25.9]] },
+    { "name": "Central Classroom, north", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[92.4, 22.64], [99.6, 22.66]] },
+    { "name": "Central Classroom, middle", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[111.0, 22.75], [139.8, 22.98]] },
+    { "name": "Central Classroom, south", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[147.7, 23.03], [180.9, 23.27]] },
+    { "name": "Central Classroom, end 1", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[99.6, 23.64], [99.6, 26.6]] },
+    { "name": "Central Classroom, end 2", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[111.0, 26.2], [111.0, 23.73]] },
+    { "name": "Central Classroom, end 3", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[139.8, 23.96], [139.8, 26.8]] },
+    { "name": "Central Classroom, end 4", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[147.7, 27.0], [147.7, 24.01]] },
+    { "name": "Central Classroom, end 5", "frame": "paseo", "steps": [[0.42, 0.50]], "line": [[180.9, 24.25], [180.9, 27.0]] },
     { "name": "Wellness Center, north", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[202.6, 19.5], [224.1, 19.5]] },
     { "name": "Wellness Center, north end", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[224.1, 17.5], [224.1, 23.6]] },
     { "name": "Wellness Center, south", "frame": "paseo", "steps": [[0.42, 0.48]], "line": [[234.2, 19.5], [264.0, 19.5]] },

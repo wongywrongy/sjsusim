@@ -5,7 +5,7 @@ Only needed when a source changes: the results in sources/ are part of the repo,
     python -I blender/nature/trees/prepare_sources.py <download folder> <sources folder>
 
 <download folder>/acg/LeafSetNNN/a.zip   ambientCG "2K-JPG" zips
-<download folder>/ph/<asset>/{Diffuse,nor_gl,arm}.jpg   Poly Haven 1k jpgs
+<download folder>/ph/<asset>/{Diffuse,nor_gl,arm}.jpg   Poly Haven 2k jpgs (stored at half height, see treegen/bark.py)
 """
 import io
 import sys
@@ -68,7 +68,8 @@ def main(src: Path, dst: Path):
     for b in BARKS:
         for part, short in (("Diffuse", "color"), ("nor_gl", "normal"), ("arm", "arm")):
             im = Image.open(src / "ph" / b / f"{part}.jpg").convert("RGB")
-            im.save(dst / "bark" / f"{b}_{short}.jpg", quality=90, optimize=True)
+            im = im.resize((im.width, im.height // 2), Image.BOX)
+            im.save(dst / "bark" / f"{b}_{short}.jpg", quality=88, optimize=True)
         print(b, im.size)
 
 

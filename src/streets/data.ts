@@ -40,6 +40,7 @@ export const loadRoads = (ctx: GameContext): Promise<RoadGraph> => json(ctx, 'da
 export const loadWalk = (ctx: GameContext): Promise<WalkGraph> => json(ctx, 'data/nav/walk.json');
 export const loadPaths = (ctx: GameContext): Promise<PathFeature[]> => json(ctx, 'data/paths.json');
 
+export const loadPoints = (ctx: GameContext): Promise<{ id: string; kind: string; x: number; z: number }[]> => json(ctx, 'data/points.json');
 export const loadAreas = (ctx: GameContext): Promise<AreaFeature[]> => json(ctx, 'data/areas.json');
 
 /** Wrap a load so `window.__ready` (and so every screenshot) waits for it. */

@@ -252,7 +252,7 @@ def rooms(B):
     w3 = C.east(C.track(F.TR["w"]))
     B.on("second")
     R("gym.air", "atrium", w3, CEIL + 0.3, HIGH + 0.1, "Over the courts")
-    R("second.track", "gym", [(W, -0.7), (54.0, -0.7), (54.0, -2.4), (E, -2.4), (E, 34.5), (W, 34.5)], CEIL + 0.3, TOP + 0.4, "Running track")
+    R("second.track", "gym", [(W, -0.7), (54.0, -0.7), (54.0, -2.4), (E, -2.4), (E, 34.1), (20.8, 34.1), (20.8, 34.5), (W, 34.5)], CEIL + 0.3, TOP + 0.4, "Running track")
     B.on("ground")
     R("gym", "gym", rect(W, FRONT, E, N), G - 0.2, CEIL + 0.3, "Gym")
     R("corridor", "corridor", [(W, -0.7), (4.0, -0.7), (4.0, CS), (E, CS), (E, FRONT), (W, FRONT)], G - 0.2, CEIL + 0.3, "Gym corridor")

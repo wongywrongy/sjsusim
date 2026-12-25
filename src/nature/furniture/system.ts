@@ -1,8 +1,12 @@
 /**
  * Street furniture as a game system: benches, picnic tables, lamp posts, bike racks, bins and bollards
  * at the mapped places (place.ts), and the mall lamps, plaza lamps, globe lamps, bollard lights, emergency
- * phones and bins the campus props track surveyed (fixed.ts), standing on the drawn ground, drawn as instances.
+ * phones and bins the campus props track surveyed (fixed.ts), and the city's street lights and parking
+ * meters (street.ts), standing on the drawn ground, drawn as instances.
  *
+ *   - The city's street lights are one mast model, stretched to the height and the arm of each light. Its
+ *     lens is where the Light track puts that light (points.json, the same rule), so this system keeps no
+ *     lamp list for them. Masts and meters stand exactly where the city's list has them.
  *   - Surveyed spots are drawn exactly as given, with that track's models. Where one stands, the same
  *     thing from the map is left out, and a mapped waste bin elsewhere gets the same precast bin.
  *   - What stands where is plain data (`furnitureItems`, items.ts). It is filled from the map files
@@ -34,8 +38,9 @@ import type { GroundClip } from '../ground/view';
 import { groundLampLights, isLamp } from '../lamps';
 import { mappedPoints, PROPS_INDEX, surveyedItems, type PropsFile } from './fixed';
 import { ALL_FURNITURE_KINDS, furnitureItems, LAMP_KINDS, type FurnitureItem, type FurnitureKind } from './items';
-import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, newStand, nextLevel, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
+import { FAR, FOOTPRINTS, HIDDEN, NEAR, footprintRing, lodBands, newStand, nextLevel, scaleMatrix, standOn, writeMatrix, type Footprint, type LodBands, type Stand } from './layout';
 import { emptyReport, placeFurniture, type PlaceInput, type PlaceReport } from './place';
+import { MAST, streetItems } from './street';
 
 export interface FurnitureSystemOptions {
   /** Place only what stands inside this circle (the lab). */
@@ -105,9 +110,14 @@ const LOD_KEYS = ['lod0', 'lod1'] as const;
 const NEAR_RANGE: Record<FurnitureKind, number> = {
   bench: 25, picnic_table: 25, lamp_post: 25, waste_bin: 25, bike_rack: 15, bollard: 15,
   mall_lamp: 25, mall_lamp_blue: 25, plaza_lamp: 25, globe_lamp: 25, path_bollard_light: 15, emergency_phone: 25, precast_bin: 25, recycling_bin: 25, round_planter: 25,
+  street_light: 40, parking_meter: 15, parking_meter_twin: 15,
 };
 /** Nothing is drawn beyond this, per quality level. */
 const FAR_RANGE: Record<QualityLevel, number> = { low: 120, medium: 250, high: 350 };
+/** Small things are not drawn as far as that: a parking meter is a few pixels at 100 m. */
+const FAR_CAP: Partial<Record<FurnitureKind, number>> = { parking_meter: 110, parking_meter_twin: 110 };
+/** Kinds whose far model casts a shadow on medium and high: posts tall enough for the shadow to be missed. */
+const FAR_SHADOWS: ReadonlySet<FurnitureKind> = new Set<FurnitureKind>([...LAMP_KINDS, 'street_light']);
 /** A camera that moves further than this in one frame was put somewhere else: levels start afresh, so a view looks the same however it was reached. */
 const JUMP = 10;
 
@@ -126,6 +136,10 @@ const GLOW: [number, number, number] = [2.64, 1.45, 0.63];
 interface ModelInfo {
   files?: { lod0?: string; lod1?: string };
   bbox?: { min?: number[]; max?: number[] };
+  /** What stands on the ground, where the bbox is wider (a street light's arm): [x, z] of two corners. */
+  foot?: { min?: number[]; max?: number[] };
+  /** Middle of the lamp in the model's frame. For the street light: [0, the height it is built at, its arm]. */
+  light?: number[];
 }
 
 /** The footprint campus_props.json gives for a model (its "foot": [x, z] of two corners), or null. */
@@ -297,6 +311,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   let surveyed: FurnitureItem[] = [];
   let propsDir = '';
   let footprints: Polygon[] = [];
+  /** The size the street light model is built at. */
+  let mast = MAST;
   const glow: IUniform<Vector3> = { value: new Vector3() };
   /** Where the eye was at the last update(); NaN makes the next one sort everything afresh. */
   const eye = new Vector3(Number.NaN, 0, 0);
@@ -406,7 +422,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     const mesh = makeMesh(k, geometry, LOD_KEYS[lod]);
     // What is close casts through the kind's shadow mesh (makeShade). Far things cast nothing, except lamp
     // posts on medium and high: a post is tall enough for its shadow to be missed.
-    mesh.castShadow = lod === FAR && LAMP_KINDS.has(k.kind) && quality !== 'low';
+    mesh.castShadow = lod === FAR && FAR_SHADOWS.has(k.kind) && quality !== 'low';
     mesh.receiveShadow = true;
     return { mesh, geometry, triangles: (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3, bytes: bytesOf(geometry) };
   };
@@ -486,7 +502,18 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
         else if (surf === SURF.road) report.adjusted['surveyed spot: stands on a carriageway'] = (report.adjusted['surveyed spot: stands on a carriageway'] ?? 0) + 1;
       }
     }
-    const placed = [...fromMap, ...fixed].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    // The city's street lights and parking meters, exactly where its list has them.
+    const listed = streetItems(data.points, data.paths, mast);
+    const street = listed.filter((s) => kinds.some((k) => k.kind === s.kind && k.files[FAR]));
+    if (street.length < listed.length) report.skipped['street light or parking meter: no model file'] = listed.length - street.length;
+    if (ground) {
+      for (const it of street) {
+        const surf = ground.sample(it.x, it.z, hit) ? hit.surf : null;
+        const why = surf === SURF.slab ? 'stands inside a building footprint' : surf === SURF.road ? 'stands on a carriageway' : null;
+        if (why) report.adjusted[`${it.kind}: ${why}`] = (report.adjusted[`${it.kind}: ${why}`] ?? 0) + 1;
+      }
+    }
+    const placed = [...fromMap, ...fixed, ...street].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const heightAt = ground ? (x: number, z: number): number => ground.heightAt(x, z) : (x: number, z: number): number => ctx.groundAt(x, z);
     const hanging: string[] = [];
     const stoodOn = (it: FurnitureItem, box: Footprint): number => {
@@ -522,6 +549,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
         // once more for the lean, which is no part of the item: wide things follow sloping ground with all their feet
         standOn(heightAt, it, k.box, stand);
         writeMatrix(k.matrices, i * 16, it.x, it.y, it.z, it.bearing, stand.slopeX, stand.slopeZ);
+        if (it.scale) scaleMatrix(k.matrices, i * 16, it.scale[0], it.scale[1], it.scale[2]);
         const lean = Math.hypot(stand.slopeX, stand.slopeZ);
         if (lean > 0.002) leaning++;
         if (lean > maxLean) maxLean = lean;
@@ -622,6 +650,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       footprints = (ctx.manifest?.buildings ?? []).flatMap((b) => b.footprint ?? []);
 
       const far = FAR_RANGE[quality];
+      const built = index?.models?.['street_light']?.light;
+      mast = built && built[1]! > 1 && built[2]! > 0.1 ? { height: built[1]!, arm: built[2]! } : MAST;
       const under = (dir: string, file: string | undefined): string | null => (file && dir ? dir + file : null);
       kinds = ALL_FURNITURE_KINDS.map((kind): KindState => {
         // our own model, else the campus props track's
@@ -629,8 +659,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
         const prop = info ? undefined : props?.models?.[kind];
         return {
           kind,
-          bands: lodBands(Math.min(NEAR_RANGE[kind], far), far),
-          box: (info ? footprintOf(info.bbox) : footOf(prop?.foot)) ?? FOOTPRINTS[kind],
+          bands: lodBands(Math.min(NEAR_RANGE[kind], far), Math.min(far, FAR_CAP[kind] ?? far)),
+          box: (info ? (footOf(info.foot) ?? footprintOf(info.bbox)) : footOf(prop?.foot)) ?? FOOTPRINTS[kind],
           files: info ? [under(DIR, info.files?.lod0), under(DIR, info.files?.lod1)] : [under(propsDir, prop?.files?.lod0), under(propsDir, prop?.files?.lod1)],
           items: [],
           matrices: new Float32Array(0),

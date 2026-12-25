@@ -14,6 +14,8 @@ import { type World, buildWorld, checkManifest } from '../app/world';
 import { EPS } from './collision';
 import { placeOnGround, stepPlayer } from './sim';
 import { PLAYER, type PlayerState, createPlayerState, emptyCommand } from './state';
+import { floorUnder } from './storeys';
+import { checkStructures } from './structures';
 
 const R = PLAYER.radius;
 const TEN_SECONDS = 10 * PLAYER.hz;
@@ -29,11 +31,14 @@ class Probe {
   check(s: PlayerState, what: string): void {
     this.steps++;
     const where = `${what}, tick ${s.tick}, at (${s.x.toFixed(3)}, ${s.y.toFixed(3)}, ${s.z.toFixed(3)})`;
-    const inside = this.world.collision.solidAt(s.x, s.z);
+    // Near terraces and stairs a wall has a bottom and a top, so there the question is asked for this body on its floor.
+    const floor = floorUnder(this.world, s.x, s.z, s.y, PLAYER.stepUp);
+    const body = this.world.floors?.near(s.x, s.z) ? { y: floor, height: PLAYER.height, stepUp: PLAYER.stepUp } : undefined;
+    const inside = this.world.collision.solidAt(s.x, s.z, body);
     if (inside) throw new Error(`inside footprint ${inside}: ${where}`);
-    const d = this.world.collision.distanceToWalls(s.x, s.z, R + 1);
+    const d = this.world.collision.distanceToWalls(s.x, s.z, R + 1, body);
     if (d < R - EPS) throw new Error(`${d.toFixed(4)} m from a wall, less than the radius ${R}: ${where}`);
-    const above = s.y - this.world.groundAt(s.x, s.z);
+    const above = s.y - Math.min(floor, this.world.groundAt(s.x, s.z));
     if (above < -1e-6) throw new Error(`${(-above).toFixed(4)} m below the ground: ${where}`);
     if (!Number.isFinite(s.x + s.y + s.z + s.vx + s.vy + s.vz)) throw new Error(`not a number: ${where}`);
     if (d < this.minWall) this.minWall = d;
@@ -204,7 +209,9 @@ function realWorld(): { world: World; path: XZ[]; pathName: string; targets: str
   expect(dropped, 'manifest entries the game had to drop').toEqual([]);
   const bin = readFileSync(dataUrl('terrain.bin'));
   const hf = Heightfield.fromFiles(JSON.parse(readFileSync(dataUrl('terrain.json'), 'utf8')) as TerrainMeta, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
-  const world = buildWorld(manifest, hf);
+  // The world as the game builds it: buildings that have blocks in structures.json stand as those, not as their outline.
+  const structures = existsSync(dataUrl('structures.json')) ? checkStructures(JSON.parse(readFileSync(dataUrl('structures.json'), 'utf8'))).file : null;
+  const world = buildWorld(manifest, hf, [], structures);
 
   // The path: the clear footpath of at least 80 m that starts closest to where this data starts a player.
   let path: XZ[] = [];

@@ -51,8 +51,9 @@ def splat(a, sheet, bark, axes, window, w, h, seed=1):
     E = np.max([np.hypot(X[T[:, i]] - X[T[:, j]], Y[T[:, i]] - Y[T[:, j]]) for i, j in ((0, 1), (1, 2), (2, 0))], axis=0)
     cls = np.searchsorted(CLASSES, np.minimum(E * 1.2 + 0.5, CLASSES[-1]))
     kind = a["data"][T[:, 0], 0] > 0.5
-    # which pyramid level matches a pixel: leaf pictures hold about 1.3 mm, bark about 4 mm per texel at the top
-    lod_leaf = int(np.clip(np.round(np.log2(max(px, 1e-6) / 0.0013)), 0, len(sheet) - 1))
+    second = (a["data"][T[:, 0], 0] > 0.15) & ~kind  # the other bark of a palm
+    # which pyramid level matches a pixel: leaf pictures hold about 0.65 mm per texel at the top
+    lod_leaf = int(np.clip(np.round(np.log2(max(px, 1e-6) / 0.00065)), 0, len(sheet) - 1))
     for c in np.unique(cls):
         n = CLASSES[c]
         B = lattice(n)
@@ -74,7 +75,10 @@ def splat(a, sheet, bark, axes, window, w, h, seed=1):
             K = bark[0]
             bx = (np.mod(u, 1) * K.shape[1]).astype(int) % K.shape[1]
             by = (np.mod(-v, 1) * K.shape[0]).astype(int) % K.shape[0]
-            rgb = np.where(leaf[:, None], tex[:, :3], K[by, bx, :3])
+            wood = K[by, bx, :3]
+            if len(bark) > 1:
+                wood = np.where(np.repeat(second[t], len(B))[:, None], bark[1][by, bx, :3], wood)
+            rgb = np.where(leaf[:, None], tex[:, :3], wood)
             ok &= ~leaf | (r.random(len(leaf)) < tex[:, 3])
             pid = (iy * w + ix)[ok]
             z = zs[ok]
@@ -89,7 +93,7 @@ def splat(a, sheet, bark, axes, window, w, h, seed=1):
             W = B[bid]
             Vs = V[tid]
             tint = np.sum(a["data"][Vs, 3] * W, 1)
-            col[pid] = rgb[src] * np.where(leaf[src], 0.82 + 0.36 * tint, 1.0)[:, None]
+            col[pid] = rgb[src] * np.where(leaf[src], 0.82 + 0.36 * tint, 0.5 + tint)[:, None]
             vis[pid] = np.einsum("nvk,nv->nk", a["vis"][Vs], W)
             nrm[pid] = np.einsum("nvk,nv->nk", a["nrm"][Vs], W)
             leafy[pid] = leaf[src]

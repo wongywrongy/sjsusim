@@ -96,7 +96,10 @@ def main():
     W = walk.Walk(m, obs, R)
     W.join()
     found = doors.collect(m, W, R, W.notes)
-    W.connect_doors([d for d in found if not d.get("service")])       # a service door is listed, but no route starts or ends there
+    pieces = doors.walks(m, found, W.notes)                            # bridges and galleries: those doors get no made-up stair
+    led = {a["id"] for a, _, _ in pieces}
+    W.connect_doors([d for d in found if not d.get("service") and d["id"] not in led])       # a service door is listed, but no route starts or ends there
+    W.connect_doors(doors.tie(W, pieces))
     W.finish(around.Around(W).run)
     walk_lines = [m.line(w) for w in sorted(m.ways) if m.ways[w][1].get("highway") in ("footway", "path", "pedestrian", "steps") and m.ways[w][1].get("area") != "yes"] + W.bent_lines
     spots = parking.curb(R, walk_lines) + parking.lots(R, walk_lines)

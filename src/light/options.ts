@@ -29,22 +29,24 @@ export interface LightLevel {
   posts: { reach: number; most: number; sides: number; shadows: boolean };
   /** Width of the sky panorama. */
   sky: number;
-  /** High dynamic range chain with screen-space occlusion and glow. */
+  /** Shade in corners and where things touch, from the depth of the last frame: directions looked in per pixel (half size). 0 = off. */
+  corners: 0 | 4 | 6;
+  /** High dynamic range chain with glow. */
   hdr: boolean;
 }
 
 export const LEVELS: Record<QualityLevel, LightLevel> = {
   low: {
     cell: 3, paintCell: 6, volumeCell: 4.5, layers: 8, rays: 5, tile: 512, cascades: [9, 34, 130], live: 1, refresh: 90, taps: 4, lamps: 4, lampReach: true, mirror: 9,
-    posts: { reach: 45, most: 18, sides: 3, shadows: false }, sky: 256, hdr: false,
+    posts: { reach: 45, most: 18, sides: 3, shadows: false }, sky: 256, corners: 0, hdr: false,
   },
   medium: {
     cell: 1.5, paintCell: 3, volumeCell: 3, layers: 12, rays: 7, tile: 1024, cascades: [8, 26, 80, 250], live: 2, refresh: 120, taps: 4, lamps: 6, lampReach: true, mirror: 16,
-    posts: { reach: 95, most: 60, sides: 5, shadows: true }, sky: 384, hdr: false,
+    posts: { reach: 95, most: 60, sides: 5, shadows: true }, sky: 384, corners: 4, hdr: false,
   },
   high: {
     cell: 1, paintCell: 2, volumeCell: 2, layers: 12, rays: 9, tile: 2048, cascades: [10, 34, 110, 330], live: 2, refresh: 60, taps: 9, lamps: 8, lampReach: true, mirror: 26,
-    posts: { reach: 140, most: 110, sides: 6, shadows: true }, sky: 512, hdr: true,
+    posts: { reach: 140, most: 110, sides: 6, shadows: true }, sky: 512, corners: 6, hdr: true,
   },
 };
 
@@ -65,7 +67,7 @@ export interface LightOptions {
   off?: ('ambient' | 'reflections' | 'far' | 'near' | 'haze')[];
 }
 
-/** Read `?date= ?clouds= ?lamps= ?ev= ?adapt= ?hdr= ?light=` from a query string. What is not given stays undefined. */
+/** Read `?date= ?clouds= ?lamps= ?ev= ?adapt= ?hdr= ?corners= ?light=` from a query string. What is not given stays undefined. */
 export function optionsFromUrl(search: string): LightOptions {
   const q = new URLSearchParams(search);
   const num = (k: string) => {
@@ -86,6 +88,7 @@ export function optionsFromUrl(search: string): LightOptions {
   if (ev !== undefined) o.ev = Math.max(-4, Math.min(4, ev));
   if (q.has('adapt')) o.adapt = q.get('adapt') !== '0';
   if (q.has('hdr')) o.level = { hdr: q.get('hdr') !== '0' };
+  if (q.get('corners') === '0') o.level = { ...o.level, corners: 0 };
   const parts = q.get('light');
   if (parts) o.off = parts.split(',').map((s) => s.trim().replace(/^-/, '')).filter((s): s is NonNullable<LightOptions['off']>[number] => ['ambient', 'reflections', 'far', 'near', 'haze'].includes(s));
   return o;

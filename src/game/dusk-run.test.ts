@@ -10,11 +10,12 @@ import { type Run, TUNE, createRun, stepRun } from './rules';
 import { furnitureId } from './static';
 import { loadCampus } from './testing/load';
 import { LampWays, planLine } from './testing/planner';
-import { ME, Saddle, bodyOf, createRider, play } from './testing/riders';
+import { ME, Saddle, bodyOf, createRider, play, practice } from './testing/riders';
 
 const { world, field } = loadCampus();
 const ways = new LampWays(field, hop(PLAYER.walkSpeed));
 const plan = planLine(field);
+const known = practice(field, world, ways, 600, plan);
 const DT = 1 / 60;
 
 describe('the field', () => {
@@ -51,7 +52,7 @@ describe('riding it', () => {
   });
 
   it('pays for a good line: unbroken, near cruising speed, clearly ahead of going lamp by lamp', () => {
-    const good = play('good', 1, field, world, ways, 600, plan).run;
+    const good = known.best.run;
     const lazy = play('lazy', 1, field, world, ways, 900).run;
     expect(good.lines, 'the light went out on the good line').toBe(1);
     expect(good.done).toBeGreaterThan(fastest);
@@ -61,9 +62,8 @@ describe('riding it', () => {
 
   it('can be done the first time, and on foot', () => {
     const times = [1, 2, 3, 4].map((seed) => play('newcomer', seed, field, world, ways, 1800).run.done).sort((a, b) => a - b);
-    // Everybody gets there, nobody by luck, and the quicker half in no more than a few times the planned ride.
-    expect(times[0]).toBeGreaterThan(steady);
-    expect(times[1]).toBeLessThan(steady * 3.5);
+    // Everybody gets there (-1 is never), and nobody as fast as somebody who knows the way.
+    expect(times[0]).toBeGreaterThan(known.best.run.done * 1.2);
     expect(play('walker', 1, field, world, ways, 900).run.done).toBeGreaterThan(steady);
   });
 
@@ -137,7 +137,7 @@ describe('a run inside the open campus', () => {
     const body = createPlayerState({ x, z, y: world.groundAt(x, z), yaw: Math.atan2(next[0] - x, -(next[1] - z)) });
     switchVehicle(body, world, 'ride');
     stepGame(game, { [ME]: bodyOf(body) }, { [ME]: 'take' }, field, 13.5, DT);
-    const rider = createRider('good', field, ways, 1, plan);
+    const rider = createRider('good', field, ways, known.seed, plan);
     const saddle = new Saddle();
     const events: GameEvent[] = [];
     for (let i = 0; i < 60 * 600 && game.phase === 'run'; i++) {

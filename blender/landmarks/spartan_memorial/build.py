@@ -95,7 +95,7 @@ def specs():
         "wood": dict(tex=T.wood(512, (1.2, 1.2), 7, "#4b3725", 6), rough=0.75, normal=0.8, far="timber"),
         "timber": dict(color="#452f1f", rough=0.7),
         "glass": dict(tex=kit.glass_atlas(), rough=0.12, metal=0.3),
-        "leaded_glass": dict(tex=leaded(), rough=0.2, metal=0.2, far="glass"),
+        "leaded_glass": dict(tex=leaded(), rough=0.25, metal=0.1, far="glass", extras={"rooms": False}),     # keeps its picture: not clear glass
         "tile": dict(tex=T.barrel_tile(512, profile=0.0, **tile), rough=0.9, normal=0.9, far="tile_flat"),
         "tile_flat": dict(tex=T.barrel_tile(512, profile=1.0, **tile), rough=0.9),
         "step": dict(tex=T.concrete(512, 3.0, "#b1aca0", 9, mottle=0.08, pits=0.4), rough=0.9, normal=0.6, far="stone"),

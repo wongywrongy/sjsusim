@@ -46,7 +46,7 @@ export function plantUniforms(m: PlantManifest): PlantUniforms {
     uPlants: { value: null }, uPlOrigin: { value: new Vector3() }, uPlStep: { value: new Vector3() }, uPlColor: { value: null }, uPlData: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
     uPlKind: { value: KINDS.map((k) => {
       const s = m.shapes[LOOKS[k].shape];
-      return new Vector4(k === 'climber' || k === 'cover' || k === 'ivy' ? 1 : 1 / s.height, k === 'hedge' ? 1 : 0.5 / s.radius, LOOKS[k].species, LOOKS[k].reed ? 1 : 0);
+      return new Vector4(LOOKS[k].shape === 'patch' ? 1 : 1 / s.height, k === 'hedge' ? 1 : 0.5 / s.radius, LOOKS[k].species, LOOKS[k].reed ? 1 : 0);
     }) },
     uPlTone: { value: KINDS.map((k) => new Vector3(...LOOKS[k].tone)) },
     uPlFlower: { value: FLOWERS.map((c) => new Vector3(...c)) },
@@ -65,7 +65,9 @@ const PLANT_GLSL = /* glsl */ `
 #define PL_HEDGE ${HEDGE}
 #define PL_CLIMBER ${CLIMBER}
 #define PL_COVER ${KINDS.indexOf('cover')}
-#define PL_IVY ${KINDS.indexOf('ivy')}
+#define PL_BOX ${KINDS.indexOf('box')}
+#define PL_BALL ${KINDS.indexOf('ball')}
+#define PL_ROUND( k ) ( k < PL_HEDGE || k == PL_BALL || k == PL_BOX )
 uniform highp usampler2D uPlants;
 uniform vec3 uPlOrigin;
 uniform vec3 uPlStep;
@@ -90,11 +92,25 @@ Plant plRead( uint word ) {
 	if ( p.kind == PL_HEDGE ) p.scale.z = p.size.z * 1.25;
 	return p;
 }
+// No two shrubs alike: soft swellings and dents that belong to this plant. q: natural size, foot at 0
+vec3 plSwell( vec3 q, float seed, float much ) {
+	vec3 s = seed * vec3( 17.0, 29.0, 41.0 );
+	float a = sin( q.x * 4.1 + q.y * 1.3 + s.x ) + sin( q.z * 4.7 - q.y * 1.1 + s.y ) + sin( ( q.x + q.z ) * 2.9 + q.y * 3.3 + s.z );
+	float b = sin( q.x * 2.7 + s.z ) + sin( q.z * 3.1 + s.x );
+	return q * ( vec3( 1.0 ) + much * vec3( a * 0.42, b * 0.32, a * 0.42 ) );
+}
+// The round clipped shrub pulled out into a box with soft corners: boxy() in plantgen/shapes.py
+vec3 plBox( vec3 q ) {
+	float far_ = max( length( q.xz ), 1e-4 ), k = far_ / max( max( abs( q.x ), abs( q.z ) ), 1e-4 );
+	float up = clamp( ( q.y - 0.5 ) / 0.47, 0.0, 1.0 );
+	q.xz *= ( 1.0 + ( k - 1.0 ) * 0.85 ) * ( 1.0 + 0.3825 * up * up * up );
+	return q;
+}
 `;
 
 const VARYINGS = /* glsl */ `
 flat varying uint vPlWord;
-flat varying vec4 vPlLook;     // shade, warmth, phase, 1 = picture
+flat varying vec4 vPlLook;     // shade, warmth, phase, 1 = picture of a plant without its flowers
 flat varying vec3 vPlTone;
 flat varying vec3 vPlPetal;
 varying vec4 vPlVis;           // light through the plant's own leaves: direction (world), average
@@ -126,6 +142,9 @@ const VERTEX_MAIN = /* glsl */ `
 	vPlLook = vec4( float( ( pl.look >> 3 ) & 31 ) / 15.5 - 1.0, float( ( pl.look >> 8 ) & 15 ) / 7.5 - 1.0, float( ( pl.look >> 12 ) & 15 ) / 16.0, 0.0 );
 	vPlTone = uPlTone[ pl.kind ];
 	vPlPetal = uPlFlower[ plFlower ];
+#ifdef PL_FAR
+	vPlLook.w = plFlower == 0 ? 1.0 : 0.0;
+#endif
 	vec3 objectNormal;
 	vec3 plL;                                          // from the foot, world axes
 #ifdef PL_FAR
@@ -149,6 +168,14 @@ const VERTEX_MAIN = /* glsl */ `
 		float part = _data.x;
 		vec3 q = _pivot * 32.0, p = position * 32.0;
 		bool twig = part > 0.9;
+		if ( PL_ROUND( pl.kind ) ) {
+			// a twig moves as a whole with its foot; the closed inside follows point by point
+			vec3 to = twig ? q : p;
+			if ( pl.kind == PL_BOX ) to = plBox( to );
+			to = plSwell( to, vPlLook.z + vPlLook.x, pl.kind == PL_BALL || pl.kind == PL_BOX ? 0.07 : 0.21 );
+			p += to - ( twig ? q : p );
+			q = to;
+		}
 		// A bigger shrub has more room between its twigs, not much bigger leaves
 		vec3 P = twig ? q * pl.scale + ( p - q ) * ( pl.kind == PL_HEDGE ? 1.0 : pow( 0.5 * ( pl.scale.x + pl.scale.y ), 0.55 ) ) : p * pl.scale;
 		if ( abs( part - 0.62 ) < 0.04 && plFlower == 0 ) P = vec3( 0.0 );
@@ -160,6 +187,10 @@ const VERTEX_MAIN = /* glsl */ `
 			turn = mat3( vec3( 0.0, 1.0, 0.0 ), vec3( sn, 0.0, cs ), vec3( cs, 0.0, - sn ) ) * mat3( cr, 0.0, - sr, 0.0, 1.0, 0.0, sr, 0.0, cr );
 		}
 		plL = turn * P;
+		if ( pl.kind == PL_HEDGE ) {
+			vec2 along = ( pl.at.xz + plL.xz ) * 1.9;
+			plL *= vec3( 1.0 ) + vec3( 0.045, 0.030, 0.045 ) * vec3( abs( sn ), 1.0, abs( cs ) ) * ( sin( along.x + 1.7 * sin( along.y ) ) + 0.6 * sin( along.y * 2.3 + along.x * 1.4 ) );
+		}
 		objectNormal = turn * normal;
 		vPlVis = vec4( turn * ( color.xyz * 2.0 - 1.0 ), color.w );
 		vec2 push = windAt( pl.at.xz + plL.xz );
@@ -271,6 +302,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 		}
 	#endif
 	float plPetal = smoothstep( 0.16, 0.38, min( plC.r, min( plC.g, plC.b ) ) );
+	#ifdef PL_FAR
+		if ( vPlLook.w * plPetal > 0.3 ) discard;
+	#endif
 	plGreen = saturate( ( plC.g - plC.r ) * 4.0 / max( plC.g, 1e-3 ) ) * ( 1.0 - plPetal );
 	vec3 plLeaf = mix( vec3( dot( plC.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), plC.rgb, 0.86 ) * vec3( 0.95, 0.90, 0.95 ) * vPlTone;
 	plLeaf *= vec3( 1.0 + 0.14 * vPlLook.y, 1.0 + 0.03 * vPlLook.y, 1.0 - 0.14 * vPlLook.y ) * ( 1.0 + 0.14 * vPlLook.x );
@@ -300,8 +334,9 @@ const FRAGMENT_NORMAL = /* glsl */ `
 const FRAGMENT_SKY = /* glsl */ `
 	{
 		float sky = saturate( plVis.w + 0.5 * dot( plVis.xyz, normal * mat3( viewMatrix ) ) );
-		sky = mix( sky, 1.0, 0.07 );
-		irradiance *= mix( vec3( 0.80, 1.0, 0.62 ), vec3( 1.0 ), sky ) * sky;
+		sky = mix( sky, 1.0, 0.16 );
+		// the sky shines through a leaf as well: what makes a hedge in the shade green and not black
+		irradiance *= mix( vec3( 0.80, 1.0, 0.62 ), vec3( 1.0 ), sky ) * sky * ( vec3( 1.0 ) + vec3( 0.85, 0.95, 0.40 ) * plThrough * plGreen ) * ( 0.80 + 0.55 * vPlUV.w );
 		plVis.w = sky;
 	}
 `;
@@ -403,7 +438,7 @@ function bark(uniforms: PlantUniforms, picture: { value: CompressedTexture | nul
 		vec4 chips = texture( uPlBark, vBarkUV * 0.5 );
 		float rough_ = texture( uPlBark, vBarkUV.yx * 0.171 + 0.3 ).a;
 		float away = length( vViewPosition );
-		diffuseColor.a = smoothstep( 0.42, 0.60, vBark.x + ( chips.a - 0.218 ) * 2.0 + ( rough_ - 0.218 ) * 2.4 ) * ( 1.0 - smoothstep( 0.8, 1.0, away / uPlEdge.y ) );
+		diffuseColor.a = smoothstep( 0.44, 0.60, vBark.x + ( chips.a - 0.218 ) * 1.5 + ( rough_ - 0.218 ) * 1.5 ) * ( 1.0 - smoothstep( 0.8, 1.0, away / uPlEdge.y ) );
 		if ( diffuseColor.a < 0.01 ) discard;
 		vec3 c = vec3( ${BARK} ) * mix( vec3( dot( chips.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / 0.0413 ), chips.rgb / vec3( ${BARK_MEAN} ), 0.6 ) * ( 0.72 + 0.28 * rough_ / 0.218 );
 		// low cover too far away to be drawn: its color, with its own light and dark

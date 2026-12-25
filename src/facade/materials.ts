@@ -308,7 +308,8 @@ const FRAG_GLASS_F0 = /* glsl */ `
 /** Goes in front of <aomap_fragment>: the per-vertex occlusion. */
 const FRAG_AO = /* glsl */ `
 {
-	float fkAo = vFkColor.a;
+	// Stronger than the byte says, so that wall feet, eaves and inside corners read from eye height. Open wall is 1 and stays 1.
+	float fkAo = pow( vFkColor.a, 1.5 );
 	reflectedLight.indirectDiffuse *= fkAo;
 	reflectedLight.indirectSpecular *= fkAo;
 	// a little of it survives in direct light too, which reads as contact shadow

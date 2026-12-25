@@ -3,10 +3,10 @@
  * The file is written by blender/nature/plants/place/place.py; its format is described there and in `PlantFile`.
  */
 
-/** In the order of the file. The number of a kind is its place here. */
-export const KINDS = ['privet', 'blossom', 'laurel', 'rose', 'hedge', 'agapanthus', 'grass', 'paradise', 'cover', 'ivy', 'climber'] as const;
+/** In the order of the file. The number of a kind is its place here (four bits: 16 at most); from `cover` on they are flat patches. */
+export const KINDS = ['privet', 'blossom', 'laurel', 'rose', 'hedge', 'agapanthus', 'grass', 'paradise', 'ball', 'box', 'fan', 'cover', 'ivy', 'carpet', 'climber'] as const;
 export type Kind = (typeof KINDS)[number];
-export const SHAPES = ['bush', 'arch', 'hedge', 'patch', 'tuft', 'paradise'] as const;
+export const SHAPES = ['bush', 'arch', 'hedge', 'patch', 'tuft', 'paradise', 'ball', 'fanpalm'] as const;
 export type Shape = (typeof SHAPES)[number];
 
 export const HEDGE = KINDS.indexOf('hedge');
@@ -37,11 +37,15 @@ export const LOOKS: Record<Kind, KindLook> = {
   laurel: { shape: 'arch', species: 2, tone: [1.05, 1.0, 0.95], flowers: [0], group: 1 },
   rose: { shape: 'arch', species: 1, tone: [1.05, 0.95, 0.95], flowers: [3, 2, 1, 5, 3, 6], group: 2.4 },
   hedge: { shape: 'hedge', species: 0, tone: [1.0, 1.0, 0.95], flowers: [0], group: 1 },
-  agapanthus: { shape: 'tuft', species: 0, tone: [1, 1, 1], flowers: [4, 0, 4, 7, 0], group: 0 },
+  agapanthus: { shape: 'tuft', species: 0, tone: [1, 1, 1], flowers: [0, 4, 0, 0, 7, 0, 1], group: 0 },
   grass: { shape: 'tuft', species: 0, reed: true, tone: [1, 1, 1], flowers: [0], group: 1 },
   paradise: { shape: 'paradise', species: 0, tone: [1, 1, 1], flowers: [0], group: 1 },
+  ball: { shape: 'ball', species: 0, tone: [1.02, 1.0, 0.92], flowers: [0], group: 1 },
+  box: { shape: 'ball', species: 1, tone: [0.92, 0.92, 0.92], flowers: [6, 2, 6, 1], group: 12 },
+  fan: { shape: 'fanpalm', species: 0, tone: [1, 1, 1], flowers: [0], group: 1 },
   cover: { shape: 'patch', species: 0, tone: [1.1, 1.08, 1.0], flowers: [0], group: 1 },
   ivy: { shape: 'patch', species: 3, tone: [1.0, 1.0, 1.0], flowers: [0], group: 1 },
+  carpet: { shape: 'patch', species: 1, tone: [0.95, 0.95, 0.9], flowers: [3, 2, 1, 3, 4], group: 7 },
   climber: { shape: 'patch', species: 3, tone: [1.0, 1.0, 0.95], flowers: [0], group: 1 },
 };
 
@@ -59,6 +63,13 @@ export interface PlantFile {
   version: number;
   plants: Record<string, PlantColumns>;
   mulch: { cell: number; minX: number; minZ: number; rows: string[] };
+  walls?: SeatWall[];
+}
+
+/** A low concrete wall: from, to; steps of [width, height], the first one along the line, the others to its right. */
+export interface SeatWall {
+  line: [[number, number], [number, number]];
+  steps: [number, number][];
 }
 
 export interface PlantTable {

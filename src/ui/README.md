@@ -69,7 +69,6 @@ Optional: don't call the systems' `step()` while `ui.paused`. In version 1 nothi
 
 **Pages that lean on the old shell.** These ids are gone: `#loading`, `#bar`, `#loading-label`, `#credits`, `#fatal`, `#fatal-text`. `#view`, `#start`, `#start-action`, `#start-help` and `#hud` still exist, but `#start` is now the button on the sign and not a card over the whole view.
 
-- `labs/game-passing-period/game.ts` fills `#start` with its own sheet (`dressStart`) and shows it again in `restart()`. Its keys M and R also belong to the menus now: call `hud.limit({ map: false })` to get M back; R only counts while an `other` prompt is up.
 - `labs/game-dusk-run/` has its own copy of the old markup, and `main.ts` uses its `#start` as a title card. A page without `#open` gets the new opening screen added, so both would show: take the copy out and let the game use `hud`. Its M (mute) needs `hud.limit({ map: false })` as well.
 - `labs/game-overlay` should be looked at once after the change.
 

@@ -34,6 +34,14 @@ float lcNoise( vec2 p ) {
 	return mix( mix( lcHash( i ), lcHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( lcHash( i + vec2( 0.0, 1.0 ) ), lcHash( i + vec2( 1.0 ) ), f.x ), f.y );
 }
 
+/** Above 0 inside a tree crown: a rounded body with tufts. The map mixes crown and nothing at its rim; dividing by the cover undoes that. */
+float lcCrown( vec4 h, vec3 q ) {
+	float top = h.g / clamp( h.a * 1.3, 0.35, 1.0 );
+	float u = ( q.y - h.b ) / max( top, 1.0 ) - 0.6;
+	vec2 k = vec2( dot( q.xz, vec2( 0.8, 0.6 ) ), q.y + 0.5 * dot( q.xz, vec2( - 0.6, 0.8 ) ) );
+	float tuft = 0.55 * lcNoise( k * 0.8 ) + 0.45 * lcNoise( k * 2.3 ) - 0.5;
+	return top < 1.8 ? - 1.0 : smoothstep( 0.04, 0.5, h.a ) - 6.0 * u * u + 1.3 * tuft - 0.12;
+}
 /** What stands in direction \`r\` from \`p\`, a point on a wall. \`sun\`: the sun's light, \`shade\`: light in the shade. */
 vec3 lcSurroundings( vec3 p, vec3 r, vec3 sun, vec3 shade ) {
 	vec2 uv = ( p.xz - lcU[ LC_U_MAP ].xy ) * lcU[ LC_U_MAP ].zw;
@@ -52,9 +60,7 @@ vec3 lcSurroundings( vec3 p, vec3 r, vec3 sun, vec3 shade ) {
 		bool inside = h.r - h.b > 1.5 && min( q.y, p.y + r.y * before ) < h.r - 0.2;
 		if ( inside && out2 ) { what = 2; break; }
 		out2 = out2 || ! inside;
-		// Crowns end in tufts, not in a line.
-		float tuft = h.g * ( 0.82 + 0.3 * lcNoise( q.xz * 0.9 + q.y * 0.7 ) );
-		if ( out2 && h.g > 1.5 && h.a > 0.12 && q.y < h.b + tuft && q.y > h.b + 0.22 * h.g ) { what = 3; break; }
+		if ( out2 && lcCrown( h, q ) > 0.0 ) { what = 3; break; }
 		if ( q.y > h.b + 90.0 ) break;
 		before = t;
 		t *= ${((steps > 20 ? 125 : 88) ** (1 / steps)).toFixed(3)};
@@ -65,10 +71,11 @@ vec3 lcSurroundings( vec3 p, vec3 r, vec3 sun, vec3 shade ) {
 		for ( int i = 0; i < 6; i ++ ) {
 			float c = 0.5 * ( a + t );
 			vec4 g = textureLod( lcHigh, uv + per * c, 0.0 );
-			bool hit = what == 2 ? g.r - g.b > 1.5 : g.g > 1.5 && p.y + r.y * c < g.b + g.g * 0.95;
+			bool hit = what == 2 ? g.r - g.b > 1.5 : lcCrown( g, p + r * c ) > 0.0;
 			if ( hit ) t = c; else a = c;
 		}
-		if ( what == 2 && p.y + r.y * t > h.r - 0.2 ) what = 0;
+		// The roof itself lies a cell or two further in than the wall.
+		if ( what == 2 && p.y + r.y * t > max( h.r, textureLod( lcHigh, uv + per * ( t + 2.5 * cell ), 0.0 ).r ) - 0.2 ) what = 0;
 	}
 	vec3 seen;
 	if ( what == 0 ) {

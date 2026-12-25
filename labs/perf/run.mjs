@@ -94,7 +94,7 @@ try {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(report, null, 2));
   console.log(`[run] wrote ${out}`);
-  for (const w of warnings) console.log(`[run] warning: ${w}`);
+  for (const w of new Set(warnings.map((w) => w.replace(/\(\d+,\d+\)/, '(line)')))) console.log(`[run] warning: ${w}`);
   for (const e of errors) console.error(`[run] console error: ${e}`);
   const near = report.models[0];
   if (quality !== 'low' && near.longest > 0) console.error(`[run] FAILED: a hand-made model within ${near.withinMeters} m was not shown in full`);

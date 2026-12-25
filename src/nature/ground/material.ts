@@ -14,7 +14,8 @@
  *     slow noise, which removes the visible repeat; structured ones (brick, brushed concrete) tile as laid;
  *   - a small tiling noise texture drives slow brightness drift, dry patches in lawns and ripples on water;
  *   - concrete gets scored joints computed in the shader (anti-aliased), with a small tint per slab;
- *   - a lawn gets mowing stripes and, in its 0.3 m edge band, a ragged strip of bare earth.
+ *   - a lawn gets clumps, faint mowing stripes, dry and clover patches and worn spots, and in its 0.3 m
+ *     edge band a dark edging cut with either grass up to it or, where worn, a ragged strip of bare earth.
  *
  * Until the textures arrive the ground shows the flat target colours, so the campus is never blank.
  * Lights, shadows (sun cascades included) and fog are three's own: this only patches where the
@@ -203,21 +204,40 @@ if ( ( gFlags & 2 ) != 0 && ! gWall ) {
 
 #ifdef G_LAWN
 if ( ( gFlags & 4 ) != 0 ) {
-	// Mowing: neighbouring passes of a 1.4 m deck lean opposite ways and catch the light differently.
-	float tri = abs( fract( gGrid.y / 2.8 ) - 0.5 ) * 4.0 - 1.0;
+	// THE BLADES REPEAT THIS BLOCK: grass/system.ts VERT_BLADE has the colour line for line, grass/field.ts
+	// scatter() the edge band number for number. Change all three together.
+	// The lawn's slow weather, features 10 to 20 m across: r how well the mower's stripes show, g thirst, b wear.
+	vec4 gNc = textureLod( uGNoise, gGrid * 0.0031 + vec2( 0.61, 0.23 ), 0.0 );
+	// clumps half a meter across
+	gAlbedo *= mix( 0.89, 1.11, gNb.a * 0.6 + gNb.r * 0.4 );
+	// Mowing: neighbouring passes of a 1.4 m deck lean opposite ways and catch the light differently. Faint,
+	// a little off the straight line, and gone where the lawn has grown out since.
+	float tri = abs( fract( gGrid.y / 2.8 + ( gNa.a - 0.5 ) * 0.1 ) - 0.5 ) * 4.0 - 1.0;
 	float seen = clamp( 1.4 / ( gFw.y * 3.0 ), 0.0, 1.0 );
-	gAlbedo *= 1.0 + 0.06 * clamp( tri * 6.0, - 1.0, 1.0 ) * seen;
-	// thirsty patches
-	float dry = smoothstep( 0.58, 0.9, gNa.b * 0.7 + gNb.b * 0.3 );
-	gAlbedo = mix( gAlbedo, gAlbedo * vec3( 1.35, 1.12, 0.8 ), dry * 0.55 );
-	// the cut edge: a ragged strip of bare earth, then thin grass
+	gAlbedo *= 1.0 + 0.04 * clamp( tri * 2.5, - 1.0, 1.0 ) * smoothstep( 0.3, 0.75, gNc.r ) * seen;
+	// thirsty patches, broad and gone to straw
+	float dry = smoothstep( 0.52, 0.86, gNa.b * 0.55 + gNc.g * 0.3 + gNb.b * 0.15 );
+	gAlbedo = mix( gAlbedo, gAlbedo * vec3( 1.42, 1.16, 0.74 ), dry * 0.6 );
+	// clover: darker and bluer, a meter or so across
+	float clover = smoothstep( 0.6, 0.78, gNa.a * 0.45 + gNb.g * 0.55 ) * ( 1.0 - dry );
+	gAlbedo = mix( gAlbedo, gAlbedo * vec3( 0.6, 0.84, 0.7 ), clover * 0.75 );
+	// Wear, where feet cut across: inside the lawn thin grass with earth showing through; in the edge band it
+	// decides between grass up to the edging cut and a ragged strip of bare earth with thin grass behind it.
+	float worn = gNc.b * 0.5 + gNa.r * 0.5;
+	float soil = smoothstep( 0.7, 0.9, worn ) * ( 0.25 + 0.45 * gNb.g );
+	float cut = 0.0;
 	if ( vGEdge < 0.999 ) {
+		float wear = smoothstep( 0.5, 0.78, worn );
 		float ragged = vGEdge * 0.3 + ( gNb.r - 0.5 ) * 0.10 + ( gNb.a - 0.5 ) * 0.05;
-		float bare = 1.0 - smoothstep( 0.03, 0.09, ragged );
-		float thin = ( 1.0 - smoothstep( 0.05, 0.3, ragged ) ) * 0.45;
-		gAlbedo = mix( gAlbedo, uGSoil * ( 0.75 + 0.5 * gNb.g ), max( bare, thin ) );
+		float bare = 1.0 - smoothstep( 0.03, 0.09, ragged - mix( - 0.06, 0.13, wear ) );
+		float thin = ( 1.0 - smoothstep( 0.05, 0.3, ragged ) ) * 0.45 * mix( 0.35, 1.0, wear ) * ( 1.0 - smoothstep( 0.8, 1.0, vGEdge ) );
+		soil = max( soil, max( bare, thin ) );
 		gRough = mix( gRough, 1.0, bare );
+		// the edging cut: a dark line of earth, a finger wide, along every lawn edge
+		cut = 1.0 - smoothstep( 0.012, 0.04, vGEdge * 0.3 + ( gNb.r - 0.5 ) * 0.02 );
 	}
+	gAlbedo = mix( gAlbedo, uGSoil * ( 0.75 + 0.5 * gNb.g ), soil );
+	gAlbedo = mix( gAlbedo, uGSoil * 0.45, cut );
 }
 #endif
 

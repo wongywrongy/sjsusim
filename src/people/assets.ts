@@ -21,8 +21,9 @@ export interface PersonModel {
 function plain(src: BufferGeometry, unit: number): BufferGeometry {
   const g = new BufferGeometry();
   const get = (n: string) => src.getAttribute(n) as BufferAttribute;
+  const lid = src.getAttribute('_blink') as BufferAttribute | undefined;
   const n = get('position').count;
-  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bones = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), part = new Uint8Array(n * 4);
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bones = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), part = new Uint8Array(n * 4), blink = new Int8Array(n * 4);
   const [p, q, u, b, w, k] = [get('position'), get('normal'), get('uv'), get('_bones'), get('_weights'), get('_part')];
   for (let i = 0; i < n; i++) {
     for (let c = 0; c < 3; c++) {
@@ -36,6 +37,7 @@ function plain(src: BufferGeometry, unit: number): BufferGeometry {
       weights[i * 4 + c] = Math.round(w.getComponent(i, c) * 255);
     }
     part[i * 4] = k.getX(i);
+    if (lid) for (let c = 0; c < 3; c++) blink[i * 4 + c] = Math.round(lid.getComponent(i, c) * 127);
   }
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new Int8BufferAttribute(nor, 4, true));
@@ -43,6 +45,7 @@ function plain(src: BufferGeometry, unit: number): BufferGeometry {
   g.setAttribute('_bones', new Uint8BufferAttribute(bones, 4));
   g.setAttribute('_weights', new Uint8BufferAttribute(weights, 4, true));
   g.setAttribute('_part', new Uint8BufferAttribute(part, 4));
+  g.setAttribute('_blink', new Int8BufferAttribute(blink, 4, true));
   const index = src.index!;
   const ix = new Uint32Array(index.count);
   for (let i = 0; i < ix.length; i++) ix[i] = index.getX(i);

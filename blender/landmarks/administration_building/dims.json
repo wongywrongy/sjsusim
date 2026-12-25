@@ -1,0 +1,60 @@
+{
+ "administration_building": {
+  "budgets": {
+   "administration_building": {
+    "triangles": 9262,
+    "drawCalls": 6,
+    "MB": 1.6,
+    "textureMemoryMB": 24
+   },
+   "administration_building_lod1": {
+    "triangles": 1184,
+    "drawCalls": 3,
+    "MB": 0.2,
+    "textureMemoryMB": 2.7
+   }
+  },
+  "openings": [
+   {
+    "name": "main",
+    "x": 43.57,
+    "z": -173.49,
+    "y": -0.44,
+    "bearingDeg": 59.2,
+    "width": 3.8
+   },
+   {
+    "name": "south_west",
+    "x": 15.76,
+    "z": -135.99,
+    "y": -0.48,
+    "bearingDeg": 239.2,
+    "width": 1.9
+   },
+   {
+    "name": "north_wing",
+    "x": -11.25,
+    "z": -168.93,
+    "y": -0.48,
+    "bearingDeg": 239.2,
+    "width": 1.9
+   },
+   {
+    "name": "court",
+    "x": 31.21,
+    "z": -169.94,
+    "y": -0.48,
+    "bearingDeg": 239.2,
+    "width": 2.0
+   },
+   {
+    "name": "patio",
+    "x": 15.09,
+    "z": -144.14,
+    "y": -0.48,
+    "bearingDeg": 239.2,
+    "width": 2.0
+   }
+  ]
+ }
+}

@@ -88,6 +88,7 @@ def ground(B):
     m.flat(o[:2] + [(-36.3, 15.8), (-50.1, 15.8), (-50.1, 13.3), (-36.6, 13.3)] + o[o.index((-36.6, 13.3)) + 1:], CEIL, C.CEILING, up=False)
     m.flat([(-50.1, 15.8), (-36.3, 15.8), (-36.3, 25.3), (-36.7, 25.3), (-36.7, 20.15), (-50.1, 20.15)], CEIL, C.CEILING, up=False)
     C.between(m, C.west(C.track()), C.west(C.track(F.TR["w"])), CEIL, C.CEILING, up=False)
+    m.flat([(-36.95, -1.2), (-36.55, -1.2), (-36.55, 8.62), (-36.95, 8.43)], CEIL, C.CEILING, up=False)       # the wall downstairs stands 0.3 m further out than the one upstairs
     far = C.arc(OVAL[0], OVAL[1], OVAL[2] + 3.4, OVAL[3] + 0.6, 270, 90, 14)                 # a turquoise field on the ceiling along the oval, in flat facets [P 22, 24]
     far = [(p[0] - (1.5 if i % 4 == 2 else 0.0), p[1]) for i, p in enumerate(far)]
     for i in range(14):
@@ -289,6 +290,7 @@ def climbing(B):
                     hold(m, c, nn, 0.05 + 0.06 * rng.random(), ("plastic", holds[(i * 3 + rng.randrange(3)) % 7]), rng)
     m.flat([(-50.55, 1.8), (-36.6, 8.55), (-36.9, 9.2), (-50.3, 2.8)], top, C.WHITE)
     m.upright((-36.6, 8.55), (-50.55, 1.8), top, 10.16, C.WHITE)
+    m.upright((-36.55, 8.53), (-36.96, 8.42), CEIL, top, C.WHITE)      # from the end of the climbing wall to the wall upstairs
     B.stop(a, b, G - 1, 10.2)
     B.stop(P(0.3, 0.55, 0)[:2], P(L - 0.3, 0.55, 0)[:2], G - 0.2, 3.0, clear=True)
     for k in range(9):                                              # ropes from drums at the top

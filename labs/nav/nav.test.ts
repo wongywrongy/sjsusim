@@ -64,7 +64,8 @@ describe('nearest', () => {
 });
 
 describe('walk between doors', () => {
-  const doors = nav.doors;
+  // Service doors are drawn but nobody walks to them, so they have no walking node.
+  const doors = nav.doors.filter((d) => !d.service);
 
   it('is the shortest way, joined up from door to door', () => {
     const from = doors[0]!;
@@ -83,6 +84,11 @@ describe('walk between doors', () => {
 
   it('reaches every door from the first one', () => {
     expect(doors.filter((d) => !nav.walk(doors[0]!.id, d.id)).map((d) => d.id)).toEqual([]);
+  });
+
+  it('never leads to a service door', () => {
+    const nodes = new Set(nav.walkways.nodes.map((n) => n.door));
+    expect(nav.doors.filter((d) => d.service && nodes.has(d.id)).map((d) => d.id)).toEqual([]);
   });
 
   it('keeps off steps when asked', () => {

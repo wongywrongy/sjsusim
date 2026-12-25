@@ -38,7 +38,7 @@ export const plantLists = (): PlantLists => ({ near: SHAPES.map(() => new Instan
 
 const SHAPE_OF = KINDS.map((k) => SHAPES.indexOf(LOOKS[k].shape));
 /** Low things that end in green paint instead of a picture. */
-const LOW = KINDS.map((k) => k === 'cover' || k === 'ivy');
+const LOW = KINDS.map((k) => LOOKS[k].shape === 'patch' && k !== 'climber');
 /** No picture either: these keep their middle model to the end. */
 const SOLID = KINDS.map((_, i) => i === HEDGE || i === CLIMBER);
 

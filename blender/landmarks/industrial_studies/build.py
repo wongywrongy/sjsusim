@@ -18,7 +18,7 @@ import kit  # noqa: E402
 from lib import geo, paths  # noqa: E402
 
 NAME, OSM = "industrial_studies", "w25774737"
-WALL, TRIM, BASE, YARD, FRAME, ROOF = "#b5a794", "#c4b7a4", "#7d4a3c", "#a98f7e", "#c9c6bd", "#88877c"
+WALL, TRIM, BASE, YARD, FRAME, ROOF = "#bbafa0", "#c9beae", "#8c6250", "#b5a192", "#c9c6bd", "#88877c"
 DOWN, DECK, TOP, LOW = -2.2, 8.28, 8.5, 4.9
 UP, DN = (5.2, 7.0), (1.3, 3.1)
 BANDS = [(1.3, BASE)]

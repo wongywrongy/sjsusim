@@ -1,4 +1,4 @@
-"""One tree model: from a species entry to the vertex arrays of its near and middle detail level."""
+"""One tree model: from a species entry to the vertex arrays of its three detail levels: close, near, middle."""
 import numpy as np
 
 from . import broadleaf, conifer, light, palm
@@ -8,8 +8,10 @@ from .species import BARK_TILE, BROADLEAF, CONIFER, PALM
 
 ALL = {**BROADLEAF, **CONIFER, **PALM}
 
-# Triangles allowed per model (tools/assets/budgets.json: 15,000 near, 3,000 middle) and the share of it for bark.
-LIMIT, WOOD = (14_800, 2_900), (4_300, 850)
+# Triangles allowed per model (tools/assets/budgets.json: 40,000 and 3,000 middle) and the share of it for bark.
+# close: strong graphics cards up to about 45 m. near: the same further out, and laptops close by. middle: laptops.
+LIMIT, WOOD = (39_000, 14_500, 2_950), (9_500, 4_200, 760)
+LEVELS = ("hi", "near", "mid")
 
 
 def variants():
@@ -20,6 +22,9 @@ def spec_of(kind, i):
     base = {k: v for k, v in ALL[kind].items() if k != "variants"}
     s = {**base, **base.pop("_", {}), **ALL[kind]["variants"][i]}
     s["bark_tile"] = BARK_TILE[s["bark"]]
+    s["name"] = f"{kind}_{i}"
+    if "second" in s:
+        s["second_tile"] = BARK_TILE[s["second"]]
     return s
 
 
@@ -35,8 +40,6 @@ def natural(spec, near):
     """Measured size of the finished model: what the game scales from."""
     P = near["pos"]
     leaf = near["data"][:, 0] > 0.5
-    if spec.get("boots"):  # stubs on the trunk are not part of the crown
-        leaf &= np.hypot(P[:, 0], P[:, 1]) > 0.5
     rad = np.hypot(P[leaf, 0], P[leaf, 1])
     top = float(np.percentile(P[leaf, 2], 99.7))
     return {"height": top, "radius": float(np.percentile(rad, 97)), "base": float(np.percentile(P[leaf, 2], 1.0))}
@@ -65,12 +68,12 @@ def thinned(cards, most, r):
 
 
 def build(kind, i, info, rays=96):
-    """Returns (spec, [near arrays, middle arrays], size). info: the sprite measurements of the species' leaf sheet."""
+    """Returns (spec, arrays per level, size). info: the sprite measurements of the species' leaf sheet."""
     spec = spec_of(kind, i)
     lods = []
     if kind in PALM:
         fn = {"fan": palm.build_fan, "date": palm.build_date, "clump": palm.build_clump}[spec["make"]]
-        for level in (0, 1):
+        for level in range(3):
             m = Mesh()
             fn(m, spec, rng("tree", kind, i), info, level)
             lods.append(m.arrays())
@@ -81,17 +84,17 @@ def build(kind, i, info, rays=96):
         grow = broadleaf.build if kind in BROADLEAF else conifer.build_column if spec.get("column") else conifer.build
         lines, cards = grow(spec, r, info)
         vol = light.from_cards(cards, info)
-        for level in (0, 1):
+        for level in range(3):
             m, used = fitted_wood(lines, spec, kind, i, level)
-            most = int((LIMIT[level] - used) / (3.16 if level == 0 else 3.4))
-            if level == 0:
+            most = int((LIMIT[level] - used) / (3.16 if level < 2 else 3.4))
+            if level < 2:
                 c = thinned(cards, most, rng("thin", kind, i))
             else:
                 c = broadleaf.merge_cards(cards, info, {**spec, "mid_cards": min(spec.get("mid_cards", 600), most)}, rng("mid", kind, i))
             # twigs deep inside the crown are flat: two triangles instead of four, and nobody can tell
             light_in = vol.visibility_at(c.center(info), dirs=48)[:, 3]
-            deep = light_in < np.quantile(light_in, 0.42 if level == 0 else 0.30)
-            add_cards(m, c.take(np.nonzero(~deep)[0]), info, fold=0.38 if level == 0 else 0.42)
+            deep = light_in < np.quantile(light_in, 0.42 if level < 2 else 0.30)
+            add_cards(m, c.take(np.nonzero(~deep)[0]), info, fold=0.38 if level < 2 else 0.42)
             add_cards(m, c.take(np.nonzero(deep)[0]), info, fold=0)
             lods.append(m.arrays())
         amount = 0.55

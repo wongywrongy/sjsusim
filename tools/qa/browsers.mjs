@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The finished production build in the browsers people have: Chrome, Edge and Firefox, as installed on this machine.
-// In each one: does it start, on which graphics adapter, without console errors, warnings or failed requests? Do the W key
-// and the camera work? Do three views look the same as in Chrome? Safari can't be tested here, and the report says so.
-//   node tools/qa/browsers.mjs [--site DIR] [--out DIR] [--only firefox]
+// In each one, at medium and at high: does it start, on which graphics adapter, without console errors, warnings or failed
+// requests? Do the W key and the camera work? An interior is loaded too. Do the views look the same as in Chrome? Safari
+// can't be tested here, and the report says so.
+//   node tools/qa/browsers.mjs [--site DIR] [--out DIR] [--only firefox] [--quality medium,high]
 // Without --site it builds the current sources first, into <out>/dist.
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +17,7 @@ import { serve } from './lib/serve.mjs';
 import { readJson } from './lib/world.mjs';
 import { contactSheet, viewQuery } from './shots.mjs';
 
-const o = partArgs({ only: '' });
+const o = partArgs({ only: '', quality: 'medium,high' });
 const part = startPart('browsers', 'Production build in Chrome, Edge and Firefox', o.out);
 if (!o.site) {
   o.site = join(o.out, 'dist');
@@ -30,6 +31,8 @@ const BROWSERS = [
   // The installed Firefox, driven over WebDriver BiDi. It hides the exact model ("NVIDIA ... or similar").
   { id: 'firefox', name: 'Firefox', channel: 'moz-firefox', adapter: /NVIDIA/ },
 ].filter((b) => !o.only || o.only.split(',').includes(b.id));
+const RUNS = o.quality.split(',').flatMap((quality) => BROWSERS.map((b) => ({ ...b, browser: b.name, id: `${b.id}_${quality}`, name: `${b.name}, ${quality}`, quality })));
+const READY_MS = 120_000;
 
 const fixed = readJson(join(root, 'tools/qa/views.json')).views;
 const viewOf = (id, time) => { const q = viewQuery(fixed.find((v) => v.id === id).view); q.set('time', String(time)); return decodeURIComponent(q.toString()); };
@@ -37,6 +40,7 @@ const VIEWS = [
   { id: 'tower_hall', title: 'Tower Hall 13:00', query: viewOf('tower_hall_lawn', 13) },
   { id: 'king_library', title: 'King Library 17:00', query: viewOf('king_library_plaza', 17) },
   { id: 'campus_village', title: 'Campus Village 22:00', query: viewOf('campus_village', 22) },
+  { id: 'student_union_door', title: 'Student Union, south entrance 15:30', query: 'pos=234.8,-115.5&look=329,2&time=15.5' }, // near enough to load the interior
 ];
 const dir = join(o.out, 'browsers');
 mkdirSync(dir, { recursive: true });
@@ -48,13 +52,13 @@ let gpu = null;
 let relax = () => {};
 try {
   const pw = await import('playwright-core');
-  gpu = await takeGpu(`qa: production build in ${BROWSERS.map((b) => b.name).join(', ')}`);
-  relax = hardLimit(150_000, part.id, () => open?.close());
-  for (const b of BROWSERS) {
+  gpu = await takeGpu(`qa: production build in ${RUNS.map((b) => b.name).join('; ')}`);
+  relax = hardLimit(60_000 + RUNS.length * 150_000, part.id, () => open?.close());
+  for (const b of RUNS) {
     const r = { ...b, version: '', errors: [], warnings: [], renderer: null, readyMs: 0, walked: null, looked: null, pictures: {}, stats: null, requests: [] };
     seen.push(r);
     try {
-      open = b.id !== 'firefox' ? (await launchChrome({ channel: b.channel })).browser : await pw.firefox.launch({ channel: b.channel, headless: true });
+      open = b.browser !== 'Firefox' ? (await launchChrome({ channel: b.channel })).browser : await pw.firefox.launch({ channel: b.channel, headless: true });
       r.version = open.version();
       const context = await open.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       const page = await context.newPage();
@@ -62,11 +66,11 @@ try {
       page.on('response', (q) => { if (q.status() >= 400 && !/favicon/.test(q.url())) r.errors.push(`HTTP ${q.status()}: ${q.url()}`); });
       site.requests.clear();
       const t0 = Date.now();
-      await page.goto(`${site.url}/`, { waitUntil: 'load', timeout: 45_000 }); // as a visitor opens it
-      const ready = await page.waitForFunction(() => window.__ready === true, null, { timeout: 40_000 }).then(() => true, () => false);
+      await page.goto(`${site.url}/?quality=${b.quality}`, { waitUntil: 'load', timeout: 60_000 });
+      const ready = await page.waitForFunction(() => window.__ready === true, null, { timeout: READY_MS }).then(() => true, () => false);
       r.readyMs = Date.now() - t0;
       r.requests = [...site.requests];
-      if (!ready) r.errors.push(`the game was not ready after 40 s${await page.evaluate(() => document.body.innerText.slice(0, 200)).then((t) => (t.trim() ? `; the page says: ${t.trim().replace(/\s+/g, ' ')}` : ''), () => '')}`);
+      if (!ready) r.errors.push(`the game was not ready after ${READY_MS / 1000} s${await page.evaluate(() => document.body.innerText.slice(0, 200)).then((t) => (t.trim() ? `; the page says: ${t.trim().replace(/\s+/g, ' ')}` : ''), () => '')}`);
       r.renderer = await webglRenderer(page);
       if (ready) {
         // One second of the real W key, and a turn of the head by script.
@@ -77,7 +81,8 @@ try {
         const after = await page.evaluate(() => ({ ...window.__game.controller.state }));
         r.walked = Math.hypot(after.x - before.x, after.z - before.z);
         for (const v of VIEWS) {
-          await page.evaluate((q) => window.__view(q), v.query);
+          const drawn = await Promise.race([page.evaluate((q) => window.__view(q), v.query).then(() => true), page.waitForTimeout(60_000).then(() => false)]);
+          if (!drawn) r.errors.push(`"${v.title}" was still loading after 60 s`);
           const file = join(dir, `${v.id}_${b.id}.png`);
           await page.screenshot({ path: file, type: 'png' });
           r.pictures[v.id] = file;
@@ -106,9 +111,10 @@ async function difference(a, b) {
   return n / (p.length / 3);
 }
 
-const reference = seen.find((r) => Object.keys(r.pictures).length === VIEWS.length);
+const referenceOf = (r) => seen.find((q) => q.quality === r.quality && Object.keys(q.pictures).length === VIEWS.length);
 for (const r of seen) {
-  const who = `${r.name} ${r.version}`.trim();
+  const reference = referenceOf(r);
+  const who = `${r.browser} ${r.version.split('.')[0]} at ${r.quality}`;
   const errors = [...new Set(r.errors)];
   for (const e of errors) part.add('fail', `error:${r.id}:${e.slice(0, 60)}`, `${who}: ${e.slice(0, 280)}`, { rank: 98 });
   for (const w of new Set(r.warnings.map((t) => t.slice(0, 200)))) if (!/GPU stall due to ReadPixels/.test(w)) part.add('warn', `warning:${r.id}:${w.slice(0, 60)}`, `${who}, warning: ${w}`, { rank: 6 });
@@ -122,9 +128,9 @@ for (const r of seen) {
     const off = [];
     for (const v of VIEWS) if (r.pictures[v.id]) off.push([v, await difference(reference.pictures[v.id], r.pictures[v.id])]);
     const [v, worst] = off.sort((p, q) => q[1] - p[1])[0];
-    part.numbers[`differenceTo${reference.name}_${r.id}`] = Math.round(worst * 1e4) / 1e4;
-    if (worst > 0.05) part.add(worst > 0.3 ? 'fail' : 'warn', `looks:${r.id}`, `${who} looks different from ${reference.name} on ${(worst * 100).toFixed(0)}% of "${v.title}"`, { rank: 50, pictures: [reference.pictures[v.id], r.pictures[v.id]] });
-    else part.add('pass', `looks:${r.id}`, `${who} looks like ${reference.name}: at most ${(worst * 100).toFixed(1)}% of a picture differs`);
+    part.numbers[`differenceTo${reference.browser}_${r.id}`] = Math.round(worst * 1e4) / 1e4;
+    if (worst > 0.05) part.add(worst > 0.3 ? 'fail' : 'warn', `looks:${r.id}`, `${who} looks different from ${reference.browser} on ${(worst * 100).toFixed(0)}% of "${v.title}"`, { rank: 50, pictures: [reference.pictures[v.id], r.pictures[v.id]] });
+    else part.add('pass', `looks:${r.id}`, `${who} looks like ${reference.browser}: at most ${(worst * 100).toFixed(1)}% of a picture differs`);
   }
 }
 
@@ -136,12 +142,12 @@ if (first) {
   addBudget(part, 'beforeWalkMB', Math.round(wire / 1e4) / 100, 'download before the player can move, in MB', { digits: 1 });
   Object.assign(part.numbers, { firstLoadRequests: first.requests.length, firstLoadMB: Math.round(bytes / 1e4) / 100, firstLoadGzippedMB: Math.round(wire / 1e4) / 100 });
 }
-part.numbers.browsers = seen.map((r) => ({ name: r.name, version: r.version, renderer: r.renderer, readyMs: r.readyMs, ...r.stats }));
+part.numbers.browsers = seen.map((r) => ({ name: r.browser, quality: r.quality, version: r.version, errors: [...new Set(r.errors)].length, warnings: new Set(r.warnings).size, renderer: r.renderer, readyMs: r.readyMs, ...r.stats }));
 
 const sheet = join(o.out, 'browsers.jpg');
 const cells = VIEWS.flatMap((v) => seen.map((r) => ({ file: r.pictures[v.id], label: `${v.title}, ${r.name}`, note: r.version.split('.')[0], bad: r.errors.length > 0 }))).filter((c) => c.file && existsSync(c.file));
 if (cells.length) await contactSheet(cells, sheet, { columns: seen.length, title: 'The production build in each browser' });
 process.exitCode = part.finish({
   checked: seen.filter((r) => r.version).length, pictures: cells.length ? [sheet] : [],
-  summary: `${seen.map((r) => `${r.name} ${r.version.split('.')[0] || 'did not start'}: ${new Set(r.errors).size} errors, ${new Set(r.warnings).size} warnings`).join('; ')}. First load ${part.numbers.firstLoadMB ?? '?'} MB (${part.numbers.firstLoadGzippedMB ?? '?'} MB gzipped). Safari was NOT tested. GPU ${part.numbers.gpuSeconds} s.`,
+  summary: `${seen.map((r) => `${r.browser} ${r.version.split('.')[0] || 'did not start'} at ${r.quality}: ${new Set(r.errors).size} errors, ${new Set(r.warnings).size} warnings`).join('; ')}. First load ${part.numbers.firstLoadMB ?? '?'} MB (${part.numbers.firstLoadGzippedMB ?? '?'} MB gzipped). Safari was NOT tested. GPU ${part.numbers.gpuSeconds} s.`,
 });

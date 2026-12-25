@@ -22,7 +22,7 @@ from treegen import glb  # noqa: E402
 from treegen.images import read_rgba, shrink, to8, write_png  # noqa: E402
 
 RAW = ROOT / ".tmp" / "plants" / "build"
-MULCH = ROOT / "public" / "textures" / "nature" / "ground" / "mulch_albedo_512.webp"
+GROUND = [ROOT / "public" / "textures" / "nature" / "ground" / f"{n}.webp" for n in ("mulch_albedo_512", "concrete_albedo_1k")]
 
 # Whole plants for the distance: shape, species (place on sheet 0), flowers, half width and height shown, in natural size.
 FAR = {
@@ -71,7 +71,8 @@ def main():
     (RAW / "plants.json").write_text(json.dumps(meta, sort_keys=True), encoding="utf-8")
     for n, s in meta["shapes"].items():
         print(f"[plants] {n:9s} near {s['triangles'][0]:4d}  mid {s['triangles'][1]:3d} triangles", flush=True)
-    MULCH.read_bytes()  # opened here so that it travels to the second machine; pack.mjs uses it
+    for f in GROUND:
+        f.read_bytes()  # opened here so that it travels to the second machine; pack.mjs uses it
     subprocess.run(["node", str(HERE / "pack.mjs"), str(RAW)], check=True, cwd=ROOT)
 
 

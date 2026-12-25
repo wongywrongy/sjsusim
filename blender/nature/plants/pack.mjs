@@ -61,13 +61,15 @@ for (const s of ['twigs', 'parts', 'mat']) {
   await texture(s, sharp(join(raw, `${s}.png`)), COLOR);
   await texture(`${s}_data`, sharp(join(raw, `${s}_data.png`)), DATA);
 }
-// The bark mulch of the beds: the ground's own picture (Poly Haven wood_chips, CC0), small, its unevenness in alpha.
-const src = resolve('public/textures/nature/ground/mulch_albedo_512.webp');
-const { data: px, info } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-const rgba = Buffer.alloc(info.width * info.height * 4);
-for (let i = 0; i < info.width * info.height; i++) {
-  for (let c = 0; c < 3; c++) rgba[i * 4 + c] = px[i * 3 + c];
-  rgba[i * 4 + 3] = Math.round(0.3 * px[i * 3] + 0.59 * px[i * 3 + 1] + 0.11 * px[i * 3 + 2]);
+// The bark mulch of the beds and the concrete of the seat walls: the ground's own pictures (Poly Haven wood_chips and
+// brushed_concrete_03, CC0), their unevenness in alpha.
+for (const [name, file] of [['mulch', 'mulch_albedo_512'], ['wall', 'concrete_albedo_1k']]) {
+  const { data: px, info } = await sharp(resolve(`public/textures/nature/ground/${file}.webp`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const rgba = Buffer.alloc(info.width * info.height * 4);
+  for (let i = 0; i < info.width * info.height; i++) {
+    for (let c = 0; c < 3; c++) rgba[i * 4 + c] = px[i * 3 + c];
+    rgba[i * 4 + 3] = Math.round(0.3 * px[i * 3] + 0.59 * px[i * 3 + 1] + 0.11 * px[i * 3 + 2]);
+  }
+  await texture(name, sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }), COLOR);
 }
-await texture('mulch', sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }), COLOR);
 console.log(`[pack] ${(bytes / 1e6).toFixed(2)} MB in all`);

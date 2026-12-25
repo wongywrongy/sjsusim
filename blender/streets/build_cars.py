@@ -315,7 +315,7 @@ class Body:
         e = max(e, b + 0.004)
         lean = c.get("lean", 0.36)
         We = W - 0.05 - lean * max(0.0, e - b) - 0.02
-        side = [(W - 0.17, f), (W - 0.055, f + 0.008), (W - 0.018, f + 0.09), (W, 0.52), (W - 0.004, 0.66), (W - 0.02, b - 0.09), (W - 0.047, b)]
+        side = [(0.0, f), (W - 0.17, f), (W - 0.055, f + 0.008), (W - 0.018, f + 0.09), (W, 0.52), (W - 0.004, 0.66), (W - 0.02, b - 0.09), (W - 0.047, b)]
         glass = [(W - 0.05 + (We - W + 0.05) * t + 0.014 * math.sin(math.pi * t) * min(1, (e - b) / 0.2), b + (e - b) * t) for t in np.linspace(0, 1, 9)][1:]
         cab = self.shift(u) * smoothstep(self.glass0 - 0.25, self.glass0 + 0.1, u) * (1 - smoothstep(self.glass1 - 0.05, self.glass1 + 0.2, u))
         roof = []
@@ -323,7 +323,7 @@ class Body:
             x = We * (1 - t)
             roof.append((x, self.top(u - cab * (1 - t) ** 2) - 0.03 * (1 - t) ** 2.4 if e > b + 0.005 else e + (self.top(u) - e) * (1 - (1 - t) ** 2)))
         pts = np.array(side + glass + roof)
-        marks = [0, 2, len(side) - 1, len(side) + len(glass) - 1, len(pts) - 1]
+        marks = [0, 1, 3, len(side) - 1, len(side) + len(glass) - 1, len(pts) - 1]
         # even steps, then rounded: every corner of the section gets a soft radius
         seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
         s = np.concatenate([[0], np.cumsum(seg)])
@@ -334,11 +334,11 @@ class Body:
         w = 14
         k = np.arange(-w, w + 1) * (s[-1] / (n - 1))
         g = np.exp(-0.5 * (k / c.get("round", 0.022)) ** 2)
-        left = 2 * q[0] - q[1:w + 1][::-1]
+        left = q[1:w + 1][::-1] * np.array([-1, 1])
         right = q[-w - 1:-1][::-1] * np.array([-1, 1])
         full = np.concatenate([left, q, right])
         q = np.stack([np.convolve(full[:, i], g / g.sum(), "valid") for i in (0, 1)], 1)
-        q[-1, 0] = 0
+        q[-1, 0] = q[0, 0] = 0
         out = []
         for i, m in enumerate(cols):
             a, z = s[marks[i]], s[marks[i + 1]]
@@ -361,22 +361,22 @@ class Body:
         U = self.stations(rows)
         rings, along = [], []
         R0, R1 = c.get("nose", (0.17, 0.15)), c.get("tail", (0.13, 0.12))
-        caps = [0.0, 0.3, 0.6, 0.82, 0.94] if rows > 40 else [0.0, 0.6, 0.94] if rows > 20 else [0.0, 0.9]
-        def ring(u, k, off):
+        caps = [0.0, 0.3, 0.6, 0.82, 0.94] if rows > 34 else [0.0, 0.6, 0.94] if rows > 20 else [0.0, 0.9]
+        def ring(u, k):
             q = self.section(u, cols)
             h0 = 0.52
             rings.append(np.stack([q[:, 0] * k, h0 + (q[:, 1] - h0) * k], 1))
-            along.append(u + off)
+            along.append(u)
         for k in caps:
-            ring(0.0, k * (1 - R0[1]), -0.022 * (1 - k * k))
+            ring(0.0, k * (1 - R0[1]))
         for u in U:
             k = 1.0
             for d, (r, a) in ((u, R0), (self.L - u, R1)):
                 if d < r:
                     k = min(k, 1 - a * (1 - math.sqrt(max(0.0, 1 - (1 - d / r) ** 2))))
-            ring(u, k, 0)
+            ring(u, k)
         for k in caps[::-1]:
-            ring(self.L, k * (1 - R1[1]), 0.018 * (1 - k * k))
+            ring(self.L, k * (1 - R1[1]))
         q = np.array(rings)
         u = np.array(along)[:, None]
         x, z = q[..., 0].copy(), q[..., 1]
@@ -384,8 +384,22 @@ class Body:
         f0, f1 = np.clip(1 - u / 0.95, 0, 1) ** 1.6, np.clip(1 - (self.L - u) / 0.8, 0, 1) ** 1.6
         b0, b1 = c.get("bow", (0.30, 0.15))
         l0, l1 = c.get("rake", (0.16, 0.10))
-        y = u + f0 * (b0 * (np.abs(x) / self.W) ** 2.6 + l0 * np.maximum(0, z - 0.50) + 0.10 * np.maximum(0, 0.36 - z)) \
-              - f1 * (b1 * (np.abs(x) / self.W) ** 2.6 + l1 * np.maximum(0, z - 0.55) + 0.10 * np.maximum(0, 0.40 - z))
+        over = lambda d: 0.5 * (d + np.sqrt(d * d + 0.0016))
+        nose = lambda x, z: b0 * (np.abs(x) / self.W) ** 2.6 + l0 * over(z - 0.50) + 0.10 * over(0.36 - z)
+        rear = lambda x, z: b1 * (np.abs(x) / self.W) ** 2.6 + l1 * over(z - 0.55) + 0.10 * over(0.40 - z)
+        y = u + f0 * nose(x, z) - f1 * rear(x, z)
+        # the flat middle of nose and tail swells a little; it is one smooth function of x and z
+        nc = len(caps)
+        ends = []
+        for rows_, edge_, face, sign in ((slice(0, nc), nc, nose, -1), (slice(-nc, None), -nc - 1, rear, 1)):
+            w_, zc, hh = np.abs(x[edge_]).max(), (z[edge_].max() + z[edge_].min()) / 2, (z[edge_].max() - z[edge_].min()) / 2
+            def out_of(x, z, face=face, w_=w_, zc=zc, hh=hh):
+                return 0.02 * np.clip(1 - (x / w_) ** 2, 0, 1) * np.clip(1 - ((z - zc) / hh) ** 2, 0, 1) - face(x, z)
+            y[rows_] = (0 if sign < 0 else self.L) + sign * out_of(x[rows_], z[rows_])
+            e = 1e-3
+            gx = (out_of(x[rows_] + e, z[rows_]) - out_of(x[rows_] - e, z[rows_])) / (2 * e)
+            gz = (out_of(x[rows_], z[rows_] + e) - out_of(x[rows_], z[rows_] - e)) / (2 * e)
+            ends.append((rows_, unit(np.stack([-gx, np.full(gx.shape, float(sign)), -gz], -1))))
         # what the side does between the wheels: a hollow, a crease above it, and a swell around each arch
         a0, a1, R = c["axles"][0], c["axles"][1], c["wheel"]
         out = smoothstep(0.55, 0.8, x / self.W)
@@ -400,24 +414,25 @@ class Body:
         P = np.stack([x, y - self.L / 2, z], -1)
         dr, dc = np.gradient(P, axis=0), np.gradient(P, axis=1)
         dc[:, -1] = np.array([-1.0, 0, 0]) * np.linalg.norm(dc[:, -1], axis=-1, keepdims=True)   # level across the middle
+        dc[:, 0] = np.array([1.0, 0, 0]) * np.linalg.norm(dc[:, 0], axis=-1, keepdims=True)
         N = np.cross(dc, dr)
         weak = np.linalg.norm(N, axis=-1) < 1e-9
         N[weak] = np.array([0, 0, 1.0])
         N = unit(N)
-        N[0], N[-1] = np.array([0, -1.0, 0]), np.array([0, 1.0, 0])
         # the surface looks outward: up on the roof
         if N[len(N) // 2, -1, 2] < 0:
             N = -N
-            N[0], N[-1] = np.array([0, -1.0, 0]), np.array([0, 1.0, 0])
-        N[:, -1, 0] = 0
+        for rows_, n in ends:
+            N[rows_] = n
+        N[:, -1, 0] = N[:, 0, 0] = 0
         N = unit(N)
-        P[:, -1, 0] = 0
+        P[:, -1, 0] = P[:, 0, 0] = 0
         return P - N * inset, N
 
     def y(self, u):
         return u - self.L / 2
 
-    def windows(self):
+    def windows(self, lod=0):
         """Outlines of the side windows in (y, z)."""
         c = self.c
         u = np.linspace(self.glass0, self.glass1 + 0.1, 240)
@@ -429,12 +444,27 @@ class Body:
             if k.sum() < 3:
                 continue
             v, l, h = u[k], lo[k], hi[k]
-            line = np.concatenate([np.stack([v, l], 1), np.stack([v, h], 1)[::-1]])
-            keep = np.concatenate([[True], np.linalg.norm(np.diff(line, axis=0), axis=1) > 0.012])
-            line = line[keep]
+            line = np.concatenate([simple(np.stack([v, l], 1), TOL[lod]), simple(np.stack([v, h], 1)[::-1], TOL[lod])])
             line[:, 0] -= self.L / 2
             out.append(line)
         return out
+
+
+def simple(line, tol):
+    """The same open line with every point left out that lies closer than `tol` to it."""
+    p = np.array(line, float)
+    if len(p) < 3:
+        return p
+    d = p[-1] - p[0]
+    L = np.linalg.norm(d)
+    off = np.abs((p[:, 0] - p[0, 0]) * d[1] - (p[:, 1] - p[0, 1]) * d[0]) / L if L > 1e-9 else np.linalg.norm(p - p[0], axis=1)
+    k = int(np.argmax(off))
+    if off[k] < tol:
+        return p[[0, -1]]
+    return np.concatenate([simple(p[:k + 1], tol)[:-1], simple(p[k:], tol)])
+
+
+TOL = (0.0012, 0.005, 0.02, 0.06)
 
 
 def grow(poly, d):
@@ -458,13 +488,18 @@ def rounded(x0, x1, z0, z1, r, n=4):
 def shell(b, lod):
     """The outer skin, cut into what it is made of. lod 0 has every gap, 1 the windows and lights, 2 and 3 the windows."""
     c = b.c
-    rows, cols = [(76, (3, 12, 7, 10)), (32, (2, 5, 3, 4)), (15, (1, 2, 1, 2)), (9, (1, 1, 1, 1))][lod]
+    rows, cols = [(66, (2, 2, 11, 6, 9)), (26, (1, 1, 5, 2, 4)), (13, (1, 1, 2, 1, 1)), (8, (1, 1, 1, 1, 1))][lod]
     P, N = b.surface(rows, cols)
     s = grid(P, N, "paint")
     y, L, W = b.y, b.L, b.W
     a0, a1, R = c["axles"][0], c["axles"][1], c["wheel"]
+    s.s[s.n.mean(1)[:, 2] < -0.72] = S["gap"]
+    if lod < 3:
+        for a in (a0, a1):
+            r = R + c.get("arch", 0.055)
+            cut(s, TOP, [(W - 0.40, y(a) - r), (W + 0.1, y(a) - r), (W + 0.1, y(a) + r), (W - 0.40, y(a) + r)], "under", lambda q: (q.n.mean(1)[:, 2] < -0.3) & (q.p[:, :, 2].mean(1) < b.floor(a) + 0.09), ("paint", "gap"))
     # glass
-    win = b.windows()
+    win = b.windows(lod)
     for w in win:
         if lod < 2:
             cut(s, SIDE, grow(w, 0.016), "gap", sideways(0.3))
@@ -472,12 +507,12 @@ def shell(b, lod):
         cut(s, SIDE, w, "glass", sideways(0.3), ("paint", "gap"))
     if lod < 2:
         for a, z in c["pillars"]:       # black posts between the windows
-            t = np.linspace(a, z, 5)
+            t = np.linspace(a, z, 2)
             lo, hi = b.belt(t) + 0.035, np.array([b.edge(v) for v in t]) - c.get("pillar", 0.05)
             cut(s, SIDE, np.stack([np.concatenate([t, t[::-1]]) - L / 2, np.concatenate([lo, hi[::-1]])], 1), "gloss", sideways(0.3), ("paint", "gap"))
     def across(u, back):
         """A line over the car at `u`, bent the way the glass is."""
-        x = np.linspace(0, 1, 9)
+        x = np.linspace(0, 1, (9, 5, 2, 2)[lod])
         We = W - 0.07 - c.get("lean", 0.36) * max(0, b.edge(u) - b.belt(u)) - c.get("post", 0.075)
         return np.stack([x * We, y(u) + (1 if back else -1) * -0 + (b.sweep[0] if not back else -b.sweep[1]) * x ** 2], 1)
     g0, g1 = c["windshield"]
@@ -497,6 +532,9 @@ def shell(b, lod):
         if lod < 2:
             cut(s, FRONT, [(-0.01, z0 - 0.03), (x1 + 0.035, z0 - 0.03), (x2 + 0.035, z1 + 0.03), (-0.01, z1 + 0.03)], "gap", backward(0.25))
         cut(s, FRONT, rear, "glass", backward(0.25), ("paint", "gap"))
+    if lod == 3:
+        cut(s, FRONT, c["lights"]["tail"], "tail", backward())
+        return s
     # lights
     h = c["lights"]
     for poly, mask in ((h["front"], forward()), (h["side"], lambda q: sideways(0.3)(q) & ~forward()(q))):
@@ -519,16 +557,16 @@ def shell(b, lod):
         cut(s, SIDE, [(-L, 0), (L, 0), (L, b.floor(L / 2) + 0.035), (-L, b.floor(L / 2) + 0.035)], "trim", lambda q: q.p[:, :, 0].mean(1) > -1)
     # nose and tail
     for poly in c["grille"]:
-        cut(s, FRONT, poly, "gap", forward(0.2))
+        cut(s, FRONT, poly, "gap", forward(0.2), ("paint", "trim"))
     if lod < 2:
         for poly in c.get("tailtrim", []):
             cut(s, FRONT, poly, "trim", backward(0.1))
     if lod == 0:
         gap = 0.007
         for line in c["gaps"]["side"]:
-            cut(s, SIDE, strip([(y(u), z) for u, z in line], gap), "gap", sideways(0.2))
+            cut(s, SIDE, strip([(y(u), z) for u, z in line], gap), "gap", lambda q: sideways(0.2)(q) & ~forward(0.3)(q) & ~backward(0.3)(q))
         for line in c["gaps"]["top"]:
-            cut(s, TOP, strip([(x, y(u)) for x, u in line], gap), "gap", upward(0.2))
+            cut(s, TOP, strip([(x, y(u)) for x, u in line], gap), "gap", upward(0.6))
         for line in c["gaps"]["rear"]:
             cut(s, FRONT, strip(line, gap), "gap", backward(0.1))
         for line in c["gaps"].get("front", []):
@@ -555,10 +593,14 @@ def wheel(c, a, lod, L):
     h = w / 2
     at = dict(x=x, y=a - L / 2, z=R)
     if lod >= 2:
-        n = 10 if lod == 2 else 6
-        s = lathe([(-h, rr * 0.5), (-h, R - 0.015), (h, R - 0.015), (h, rr)], n, "rubber", **at)
-        return s.add(lathe([(h, rr), (h - 0.02, 0.001)], n, "rim", **at))
-    side = 44 if lod == 0 else 16
+        if lod == 3:
+            t = np.linspace(0, 2 * math.pi, 9)
+            ring = lambda r, d=0.0: [(x + h + d, a - L / 2 + r * math.cos(v), R + r * math.sin(v)) for v in t]
+            return flat([[(x + h, a - L / 2, R), p, q] for p, q in zip(ring(R), ring(R)[1:])], "rubber", (1, 0, 0)).add(
+                flat([[(x + h + 0.01, a - L / 2, R), p, q] for p, q in zip(ring(rr, 0.01)[::2], ring(rr, 0.01)[2::2])], "rim", (1, 0, 0)))
+        s = lathe([(-h, R - 0.01), (h, R - 0.01), (h, rr)], 12, "rubber", **at)
+        return s.add(lathe([(h, rr), (h - 0.02, 0.001)], 12, "rim", **at))
+    side = 36 if lod == 0 else 14
     if lod == 0:
         prof = [(-h + 0.01, rr), (-h - 0.004, rr + 0.03), (-h + 0.002, R - 0.045), (-h + 0.02, R - 0.008), (-h + 0.04, R),
                 (-0.040, R), (-0.037, R - 0.008), (-0.028, R - 0.008), (-0.025, R), (0.025, R), (0.028, R - 0.008), (0.037, R - 0.008), (0.040, R),
@@ -566,7 +608,7 @@ def wheel(c, a, lod, L):
     else:
         prof = [(-h, rr), (-h, R - 0.03), (-h + 0.03, R), (h - 0.03, R), (h, R - 0.03), (h - 0.002, rr)]
     s = lathe(prof, side, "rubber", **at)
-    s.add(lathe([(h - 0.006, rr + 0.002), (h - 0.004, rr - 0.006), (h - 0.014, rr - 0.014), (h - 0.03, rr - 0.02), (-h + 0.02, rr - 0.03)], side, "rim", **at))
+    s.add(lathe([(h - 0.006, rr + 0.002), (h - 0.004, rr - 0.006), (h - 0.014, rr - 0.014), (h - 0.03, rr - 0.02), (-h + 0.02, rr - 0.03)] if lod == 0 else [(h - 0.004, rr + 0.002), (h - 0.05, rr - 0.02)], side, "rim", **at))
     s.add(lathe([(-0.012, rr - 0.02), (-0.02, 0.001)], side, "gap", **at))
     n, pair, w0, w1 = c["spokes"]
     face, hub = h - 0.028, 0.062
@@ -593,7 +635,8 @@ def wheel(c, a, lod, L):
         s.add(rbox((x + 0.01, a - L / 2 + 0.115, R + 0.03), (0.07, 0.07, 0.17), 0.012, "trim", 1))
         for k in range(5):
             t = 2 * math.pi * k / 5 + 0.3
-            s.add(rbox((x + face + 0.002, a - L / 2 + 0.036 * math.cos(t), R + 0.036 * math.sin(t)), (0.014, 0.015, 0.015), 0.004, "gap", 1))
+            q = np.array([x + face + 0.007, a - L / 2 + 0.036 * math.cos(t), R + 0.036 * math.sin(t)])
+            s.add(quad(q + (0, -.008, -.008), q + (0, .008, -.008), q + (0, .008, .008), q + (0, -.008, .008), "gap", (1, 0, 0)))
     return s
 
 
@@ -605,10 +648,6 @@ def underside(b, lod):
     s = Soup()
     z = b.floor(L / 2) + 0.02
     ins = W - 0.40
-    ends = [0.30, a0 - r, a0 + r, a1 - r, a1 + r, L - 0.25]
-    for i, (u, v) in enumerate(zip(ends, ends[1:])):
-        w = ins if i in (1, 3) else W - 0.10
-        s.add(quad((0, b.y(u), z), (w, b.y(u), z), (w, b.y(v), z), (0, b.y(v), z), "under", (0, 0, -1)))
     if lod < 2:
         for a in (a0, a1):
             t = np.linspace(0, math.pi, 17 if lod == 0 else 8)
@@ -626,6 +665,8 @@ def details(b, lod):
     """What sticks out: mirrors, handles, plates, wipers, rails."""
     c, L, W = b.c, b.L, b.W
     s = Soup()
+    if lod == 2:
+        return s.add(quad((0, b.y(L) + 0.02, c["plates"][1] - 0.07), (0.15, b.y(L) + 0.02, c["plates"][1] - 0.07), (0.15, b.y(L) + 0.02, c["plates"][1] + 0.07), (0, b.y(L) + 0.02, c["plates"][1] + 0.07), "plate", (0, 1, 0)))
     m = c["mirror"]
     k = 3 if lod == 0 else 1
     mx, my, mz = W + 0.075, b.y(m[0]), m[1]
@@ -635,7 +676,7 @@ def details(b, lod):
         s.add(quad((mx - 0.075, my + 0.066, mz - 0.045), (mx + 0.075, my + 0.066, mz - 0.045), (mx + 0.075, my + 0.066, mz + 0.045), (mx - 0.075, my + 0.066, mz + 0.045), "chrome", (0, 1, 0)))
         s.add(quad((mx - 0.085, my + 0.0655, mz - 0.055), (mx + 0.085, my + 0.0655, mz - 0.055), (mx + 0.085, my + 0.0655, mz + 0.055), (mx - 0.085, my + 0.0655, mz + 0.055), "gap", (0, 1, 0)))
     if lod < 2:
-        P, _ = b.surface(60, (2, 8, 4, 4))
+        P, _ = b.surface(60, (1, 2, 8, 4, 4))
         flatp = P.reshape(-1, 3)
         def on(u, z):
             d = (flatp[:, 1] - b.y(u)) ** 2 + (flatp[:, 2] - z) ** 2 + (flatp[:, 0] < W * 0.6)
@@ -656,13 +697,13 @@ def details(b, lod):
                 s.add(quad((0.155, y - sign * 0.003, z - 0.08), (0.155, y - sign * 0.05, z - 0.08), (0.155, y - sign * 0.05, z + 0.08), (0.155, y - sign * 0.003, z + 0.08), "trim", (1, 0, 0)))
                 s.add(quad((0, y - sign * 0.003, z + 0.08), (0.155, y - sign * 0.003, z + 0.08), (0.155, y - sign * 0.05, z + 0.08), (0, y - sign * 0.05, z + 0.08), "trim", (0, 0, 1)))
         if c.get("rails"):
-            u = np.linspace(*c["rails"], 9 if lod == 0 else 4)
+            u = np.linspace(*c["rails"], 15 if lod == 0 else 5)
             pts = []
             for v in u:
                 e = b.edge(v)
                 x = W - 0.07 - c.get("lean", 0.36) * max(0, e - b.belt(v)) - 0.02
-                lift = 0.045 if 0 < (v - u[0]) / (u[-1] - u[0]) < 1 else 0.0
-                pts.append((x, b.y(v), e + 0.012 + lift))
+                lift = 0.030 * (1 - abs(2 * (v - u[0]) / (u[-1] - u[0]) - 1) ** 6)
+                pts.append((x, b.y(v), e + 0.016 + lift))
             s.add(tube(pts, 0.014, "trim", 6 if lod == 0 else 4))
     if lod == 0:
         # wipers on the lower edge of the windshield, only on one side each but close enough mirrored
@@ -671,8 +712,10 @@ def details(b, lod):
             q = x / (W - 0.07)
             return (x, b.y(u + b.sweep[0] * q * q), b.top(u) + 0.012 - 0.03 * q ** 2.4)
         s.add(tube([ws(0.03, g0 + 0.035), ws(0.30, g0 + 0.05), ws(0.55, g0 + 0.06)], 0.007, "trim", 5))
-        s.add(rbox((0, b.y(c["fin"][0]), c["fin"][1]), (0.03, 0.13, 0.05), 0.014, "gloss", 2))
-        for x, u, z in c.get("exhaust", []):
+        s.add(rbox((0, b.y(c["fin"][0]), b.top(c["fin"][0]) + 0.008), (0.03, 0.12, 0.05), 0.014, "gloss", 2))
+        for x, _, z in c.get("exhaust", []):
+            col = flatp[(np.abs(flatp[:, 0] - x) < 0.1) & (np.abs(flatp[:, 2] - z) < 0.06)]
+            u = (col[:, 1].max() if len(col) else L / 2 - 0.1) + L / 2 - 0.085
             s.add(tube([(x, b.y(u), z), (x, b.y(u) + 0.10, z)], 0.032, "chrome", 12))
             s.add(tube([(x, b.y(u) + 0.10, z), (x, b.y(u), z)], 0.027, "gap", 12))
     return s
@@ -681,8 +724,12 @@ def details(b, lod):
 def lamps(b):
     """Behind the clear lens: two round projectors and a strip."""
     s = Soup()
-    for x, u, z, r in b.c["lights"]["bulbs"]:
+    P0, _ = b.surface(60, (1, 2, 8, 4, 4))
+    skin = P0.reshape(-1, 3)
+    skin = skin[skin[:, 1] < b.y(0.7)]
+    for x, _, z, r in b.c["lights"]["bulbs"]:
         n = 14
+        u = skin[np.argmin((skin[:, 0] - x) ** 2 + (skin[:, 2] - z) ** 2), 1] + b.L / 2 + 0.062
         P, N = [], []
         for i in range(5):
             t = math.pi / 2 * i / 4
@@ -696,40 +743,47 @@ def lamps(b):
 def cabin(b):
     """Seats, dash and the inside of the skin, seen through the glass."""
     c, L, W = b.c, b.L, b.W
-    P, N = b.surface(40, (2, 5, 5, 6), 0.05)
+    P, N = b.surface(28, (1, 1, 4, 3, 5), 0.05)
     s = grid(P, N, "cloth", flip=True)
     y = b.y
     for w in b.windows():
-        cut(s, SIDE, w, "glass", lambda q: q.n.mean(1)[:, 0] < -0.3, ("cloth",))
+        cut(s, SIDE, grow(simple(w, 0.01), 0.02), "glass", lambda q: q.n.mean(1)[:, 0] < -0.05, ("cloth",))
     g0, g1 = c["windshield"]
-    c0, c1 = g0 - 0.10, c["seatback"]
+    def opening(u0, u1, bend, side):
+        x = np.linspace(0, 1, 7)
+        a, z_ = [np.stack([x * (W - 0.03 - c.get("lean", 0.36) * max(0, b.edge(u) - b.belt(u))) , y(u) + bend * x ** 2], 1) for u in (u0, u1)]
+        cut(s, TOP, np.concatenate([a, z_[::-1]]), "glass", side, ("cloth",))
+    opening(g0 - 0.15, g1 + 0.03, b.sweep[0], lambda q: (q.n.mean(1)[:, 2] < -0.1) & (q.p[:, :, 2].mean(1) > b.belt(g0) - 0.1))
+    if "rearglass" in c:
+        opening(c["rearglass"][0] - 0.12, c["rearglass"][1] + 0.12, -b.sweep[1], lambda q: q.n.mean(1)[:, 2] < -0.1)
+    if "backglass" in c:
+        x1, x2, z0, z1 = c["backglass"]
+        cut(s, FRONT, [(-0.01, z0 - 0.02), (x1 + 0.02, z0 - 0.02), (x2 + 0.02, z1 + 0.02), (-0.01, z1 + 0.02)], "glass", lambda q: q.n.mean(1)[:, 1] < -0.2, ("cloth",))
+    c0, c1 = g0 - 0.10, c["seatback"] + (0.3 if "backglass" in c else 0)
     u = s.p.mean(1)[:, 1] + L / 2
     z = s.p.mean(1)[:, 2]
     keep = (s.s != S["glass"]) & (u > c0) & (u < c1) & (z > 0.30)
     up = s.n.mean(1)[:, 2]
     s.s[(up < -0.55) & (z > 1.0)] = S["liner"]
-    # nothing across the windshield and the rear window
-    screen = (up < -0.2) & ((u < g1 + 0.03) | (u > c.get("rearglass", (99, 0))[0] - 0.03))
-    s = s.pick(keep & ~screen)
+    s = s.pick(keep)
     s.add(quad((0, y(c0), 0.31), (W - 0.1, y(c0), 0.31), (W - 0.1, y(c1), 0.31), (0, y(c1), 0.31), "cloth", (0, 0, 1)))
     deck = b.belt(g0) - 0.03
     s.add(quad((0, y(g0 - 0.05), deck), (W - 0.12, y(g0 + 0.02), deck - 0.01), (W - 0.12, y(g0 + 0.62), deck - 0.03), (0, y(g0 + 0.60), deck), "trim", (0, 0, 1)))
-    s.add(rbox((0, y(g0 + 0.62), deck - 0.13), (2 * W - 0.24, 0.22, 0.24), 0.06, "trim", 2).pick(slice(None)))
+    s.add(rbox((0, y(g0 + 0.62), deck - 0.13), (2 * W - 0.24, 0.22, 0.24), 0.06, "trim", 2))
     f = c["seats"][0]
     x = W * 0.46
     hip = c.get("hip", 0.52)
     def seat(u, x, width, slot="cloth"):
-        s.add(rbox((x, y(u), hip - 0.08), (width, 0.52, 0.20), 0.07, slot, 3))
-        s.add(rbox((x, y(u + 0.30), hip + 0.27), (width, 0.17, 0.62), 0.075, slot, 3, rot_x(-16)))
+        s.add(rbox((x, y(u), hip - 0.08), (width, 0.52, 0.20), 0.07, slot, 2))
+        s.add(rbox((x, y(u + 0.30), hip + 0.27), (width, 0.17, 0.62), 0.075, slot, 2, rot_x(-16)))
         s.add(rbox((x, y(u + 0.42), hip + 0.70), (min(0.27, width * 0.5), 0.10, 0.19), 0.045, slot, 2, rot_x(-10)))
     seat(f, x, 0.50)
     for r in c["seats"][1:]:
-        s.add(rbox((0, y(r), hip - 0.06), (2 * W - 0.42, 0.50, 0.20), 0.07, "cloth", 3))
-        s.add(rbox((0, y(r + 0.30), hip + 0.26), (2 * W - 0.42, 0.16, 0.58), 0.07, "cloth", 3, rot_x(-18)))
+        s.add(rbox((0, y(r), hip - 0.06), (2 * W - 0.42, 0.50, 0.20), 0.07, "cloth", 2))
+        s.add(rbox((0, y(r + 0.30), hip + 0.26), (2 * W - 0.42, 0.16, 0.58), 0.07, "cloth", 2, rot_x(-18)))
         s.add(rbox((x, y(r + 0.42), hip + 0.62), (0.26, 0.09, 0.15), 0.04, "cloth", 2, rot_x(-10)))
     # keep to one half: the mirror image makes the other
-    s = s.pick(s.p[:, :, 0].min(1) > -1e-4) if False else clip_half(s)
-    return s
+    return clip_half(s)
 
 
 def clip_half(s):
@@ -787,10 +841,10 @@ def build(name):
             glass = pane.mirror()
             recess(s, "glass", 0.02, "gap")
             s = s.pick(s.s != S["glass"])
-            recess(s, "lens", 0.055, "bucket")
+            recess(s, "lens", 0.07, "bucket")
             s.s[s.s == S["lens"]] = S["bucket"]
             # the open part of the grille lies back (door gaps are as narrow as they look and stay)
-            wide = (s.s == S["gap"]) & (s.p[:, :, 1].mean(1) < b.y(0.45)) & (s.p[:, :, 2].mean(1) < b.c["grille"][0][2][1] + 0.02)
+            wide = (s.s == S["gap"]) & (s.n.mean(1)[:, 2] > -0.5) & (s.p[:, :, 1].mean(1) < b.y(0.45)) & (s.p[:, :, 2].mean(1) < b.c["grille"][0][2][1] + 0.02)
             s.s[wide] = S["amber"]
             recess(s, "amber", 0.022, "gap")
             s.s[s.s == S["amber"]] = S["gap"]
@@ -890,8 +944,8 @@ def indexed(s, ao):
 
 # ---- preview ----
 LOOK = {"paint": ("#6d1a1c", 0.28, 0.35), "trim": ("#1a1b1c", 0.62, 0), "gloss": ("#08090a", 0.15, 0), "gap": ("#040404", 0.9, 0), "rubber": ("#17171a", 0.85, 0),
-        "rim": ("#9a9da1", 0.32, 0.9), "chrome": ("#d5d8da", 0.12, 1), "glass": ("#0b1012", 0.05, 0), "lens": ("#cfd6da", 0.05, 0), "tail": ("#6e0709", 0.12, 0), "amber": ("#b85a10", 0.2, 0),
-        "bucket": ("#54585c", 0.3, 0.8), "cloth": ("#2a2a2c", 0.9, 0), "liner": ("#8d8a84", 0.95, 0), "plate": ("#d8dade", 0.5, 0), "under": ("#0b0b0b", 0.95, 0), "disc": ("#7b7d80", 0.4, 0.9), "led": ("#c22a24", 0.15, 0)}
+        "rim": ("#9a9da1", 0.32, 0.9), "chrome": ("#d5d8da", 0.12, 1), "glass": ("#0b1012", 0.05, 0), "lens": ("#cfd6da", 0.05, 0), "tail": ("#8d0a0d", 0.08, 0), "amber": ("#b85a10", 0.2, 0),
+        "bucket": ("#54585c", 0.3, 0.8), "cloth": ("#2a2a2c", 0.9, 0), "liner": ("#8d8a84", 0.95, 0), "plate": ("#d8dade", 0.5, 0), "under": ("#0b0b0b", 0.95, 0), "disc": ("#7b7d80", 0.4, 0.9), "led": ("#ff6a5a", 0.15, 0)}
 
 
 def look(name, glass=False):
@@ -948,7 +1002,7 @@ def main():
             for v, (eye, at, lens) in views.items():
                 if pick and v not in pick:
                     continue
-                files.append(render.still(paths.scratch("streets", "car_%s_%s.png" % (name, v)), render.camera(name + v, eye, at, lens), size=(960, 540), samples=48))
+                files.append(render.still(paths.scratch("streets", "car_%s_%s.png" % (name, v)), render.camera(name + v, eye, at, lens), size=(960, 540), samples=32))
             for q in o:
                 bpy.data.objects.remove(q)
             continue

@@ -1451,8 +1451,8 @@
    "kind": "swing",
    "a": [-48.6, 15.97],
    "b": [-48.6, 14.62],
-   "h": 0.17,
-   "height": 2.1,
+   "h": 0.171,
+   "height": 2.099,
    "level": "ground",
    "outside": true,
    "out": [-1, 0],
@@ -2192,7 +2192,7 @@
    "path": "models/interiors/event_center/bowl_w.glb",
    "sees": ["bowl_w", "bowl_e", "conc_sw", "conc_nw", "conc_se", "conc_ne", "lower"],
    "first": true,
-   "bytes": 240144
+   "bytes": 240288
   },
   {
    "id": "bowl_e",
@@ -6779,5 +6779,6 @@
   {"id": "n.order.1.4", "kind": "queue", "p": [-18.775, 23.739, 6.25], "yawDeg": 312.546, "room": "n.entry", "of": "n.order.1", "n": 4}
  ],
  "lifts": [],
- "hideExterior": ["door_lobby", "door_concourse_"]
+ "hideExterior": ["door_lobby", "door_concourse_"],
+ "cutExterior": [[-22.9, -33.1, 7.7, -18, -28.25, 7.8], [-22.9, 29.95, 7.7, -18, 34.8, 7.8]]
 }

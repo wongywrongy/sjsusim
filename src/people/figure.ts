@@ -54,6 +54,11 @@ export class Figure {
     v.y = pitch;
   }
 
+  /** 0 open .. 1 shut. */
+  set eyelids(shut: number) {
+    this.uniforms.peSolo.value[3]!.z = shut;
+  }
+
   /** Not drawn while the camera is inside it. The shadow stays. */
   set shown(on: boolean) {
     this.body.visible = on;

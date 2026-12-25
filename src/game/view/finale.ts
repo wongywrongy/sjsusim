@@ -41,6 +41,10 @@ export class Finale {
   get flying(): boolean {
     return this.t >= 0 && this.flies;
   }
+  /** Still something to skip: not once it is on its way down. */
+  get skippable(): boolean {
+    return this.flying && this.t < this.back;
+  }
   /** Enough seen: straight back down. */
   skip(): void {
     if (this.flying) this.back = Math.min(this.back, Math.max(this.t, HOLD));

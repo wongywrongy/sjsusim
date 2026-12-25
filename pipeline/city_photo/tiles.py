@@ -11,7 +11,7 @@ ground, and where nothing is known our own material stays as it is.
 Stored value: sqrt(ratio / 4), so 0.5 is neutral. The grid is fixed in world meters: tile (i, j) covers
 x 63 i .. 63 (i + 1), z 63 j .. 63 (j + 1), plus a border of 0.5 m on every side so neighbors filter alike.
 
-    <out_textures>/<level>/<i>_<j>.ktx2     level 1: 512 px (0.125 m), level 0: 1024 px (0.0625 m), only inside `fine`
+    <out_textures>/<level>/<i>_<j>.ktx2     level 1: 512 px (0.125 m); level 0: 1024 px (0.0625 m), only with `fine`
     <out_textures>/far.ktx2                 the whole box at 0.5 m per pixel
     <out_data>/index.json                   grid, list of tiles, far picture, surface tints for the view from the air
 
@@ -22,6 +22,7 @@ import json
 import math
 import shutil
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -45,11 +46,11 @@ RANGE = 4.0        # the largest ratio a texel can hold
 GROUP = {"concrete": 1, "plates": 1, "curb": 1, "steps": 1, "road": 2, "parking": 2, "asphalt": 2, "lawn": 3, "base": 4, "garden": 4,
          "treeWell": 4, "soil": 5, "urban": 6, "yard": 7, "pavers": 8, "court": 9}
 # How each surface takes the photo: exponent, smallest and largest ratio, blur in meters, shadow below this share of the reference.
-RULE = {"concrete": (1.0, 0.55, 1.45, 0, 0.62), "plates": (1.0, 0.55, 1.45, 0, 0.62), "curb": (0.6, 0.7, 1.3, 0.3, 0.62), "steps": (0.5, 0.7, 1.3, 0.3, 0.62),
+RULE = {"concrete": (1.0, 0.55, 1.2, 0, 0.62), "plates": (1.0, 0.55, 1.2, 0, 0.62), "curb": (0.6, 0.7, 1.3, 0.3, 0.62), "steps": (0.5, 0.7, 1.3, 0.3, 0.62),
         "road": (0.9, 0.7, 1.4, 1.2, 0.58), "parking": (1.35, 0.55, 3.6, 0, 0.55), "asphalt": (1.2, 0.6, 2.4, 0, 0.55),
         "lawn": (1.0, 0.45, 2.0, 0, 0.5), "base": (0.8, 0.5, 2.0, 0.25, 0.4), "garden": (0.8, 0.5, 2.0, 0.25, 0.4), "treeWell": (0.6, 0.6, 1.6, 0.4, 0.4),
         "soil": (1.0, 0.5, 1.6, 0, 0.55), "pavers": (0.8, 0.6, 1.5, 0, 0.55), "court": (0.7, 0.6, 1.6, 0, 0.5),
-        "urban": (1.0, 0.3, 3.2, 0, 0.0), "yard": (1.0, 0.3, 3.2, 0, 0.0)}
+        "urban": (0.35, 0.6, 1.5, 0.5, 0.0), "yard": (0.35, 0.6, 1.5, 0.5, 0.0)}
 OPEN = ("urban", "yard")   # not mapped in detail: here the photo's own color counts, not its deviation from one surface
 
 
@@ -326,7 +327,7 @@ def _tile(ground, photos, refs, x0, z0, w, h, step):
     out += (np.clip(lum, lo, hi) - lum)[..., None]
     # Color casts stay small on paving; the photo's haze and compression shift them more than the ground does.
     cast = out - out.mean(2, keepdims=True)
-    limit = np.where(open_land, 0.7, np.where(grp == 4, 0.3, np.where(grp == 3, 0.17, 0.1)))[..., None]
+    limit = np.where(open_land, 0.12, np.where(grp == 4, 0.3, np.where(grp == 3, 0.17, 0.1)))[..., None]
     out = out.mean(2, keepdims=True) + np.clip(cast, -limit, limit)
     out[grp == 0] = 0
     return np.exp(out)
@@ -340,23 +341,44 @@ def _half(a):
     return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
 
-def build(area="campus", box=None, out_textures=None, out_data=None, fine=None, data=None, only=None, encode=True, log=print):
-    """`box`: what the layer covers (default: all of our ground). `fine`: where the 0.0625 m tiles exist (default: campus)."""
+_job = {}   # what a worker process keeps between tiles
+
+
+def _open(area, data):
+    ground = Ground(CACHE, Path(data))
+    refs = references(area, ground)
+    _job.update(ground=ground, refs=refs, photos={y: Photos(area, y) for y in YEARS if y in refs}, work=CACHE / f"tiles_{area}")
+
+
+def _make(i, j, close):
+    """One tile: writes its pictures, returns its share of the far picture (whole 0.5 m cells without the border)."""
+    step = STEP if close else 2 * STEP
+    pad, m = round(MARGIN / step), round((SIZE + 2 * RIM) / step)
+    r = _tile(_job["ground"], _job["photos"], _job["refs"], i * SIZE - RIM - MARGIN, j * SIZE - RIM - MARGIN, m + 2 * pad, m + 2 * pad, step)
+    if r is None:
+        return i, j, None, []
+    r = r[pad:pad + m, pad:pad + m]
+    near = _encode(_half(r) if close else r)
+    if (np.abs(near.astype(int) - 128) > 2).mean() < 0.002:
+        return i, j, None, []
+    Image.fromarray(near).save(_job["work"] / "1" / f"{i}_{j}.png")
+    if close:
+        Image.fromarray(_encode(r)).save(_job["work"] / "0" / f"{i}_{j}.png")
+    rim, k = round(RIM / step), round(FAR / step)
+    core = r[rim:-rim, rim:-rim]
+    return i, j, core.reshape(core.shape[0] // k, k, core.shape[1] // k, k, 3).mean((1, 3)), [1, 0] if close else [1]
+
+
+def build(area="campus", box=None, out_textures=None, out_data=None, fine=None, data=None, only=None, encode=True, workers=3, log=print):
+    """`box`: what the layer covers (default: all of our ground). `fine`: box that also gets 0.0625 m tiles (default: none,
+    the game shows soft tones only). `only`: tiles (i, j) to make again; the others stay as they are."""
     out_textures = Path(out_textures or ROOT / "public" / "textures" / "city" / area)
     out_data = Path(out_data or ROOT / "public" / "data" / "city_photo" / area)
     data = Path(data or ROOT / "public" / "data")
     ground = Ground(CACHE, data)
     refs = references(area, ground, log)
-    photos = {y: Photos(area, y) for y in YEARS if y in refs}
     bx = box or ground.box
     bx = (max(bx[0], ground.box[0]), max(bx[1], ground.box[1]), min(bx[2], ground.box[2]), min(bx[3], ground.box[3]))
-    if fine is None:
-        ring = next((f["polygon"]["outer"] for f in json.loads((data / "areas.json").read_text(encoding="utf-8")) if f["kind"] == "campus"), None)
-        r = np.array(ring) if ring else np.array([[bx[0], bx[1]], [bx[2], bx[3]]])
-        fine = (*(r.min(0) - 30), *(r.max(0) + 30))
-        fine_ring = r
-    else:
-        fine_ring = np.array([[fine[0], fine[1]], [fine[2], fine[1]], [fine[2], fine[3]], [fine[0], fine[3]]])
     work = CACHE / f"tiles_{area}"
     for lv in (0, 1):
         (work / str(lv)).mkdir(parents=True, exist_ok=True)
@@ -365,38 +387,23 @@ def build(area="campus", box=None, out_textures=None, out_data=None, fine=None, 
     far_file = work / "far.npy"
     far = np.load(far_file) if only and far_file.exists() else np.full((fh, fw, 3), 1.0, np.float32)
     n = round((SIZE + 2 * RIM) / STEP)
-    listed = {}
+    jobs = []
     for j in range(math.floor(bx[1] / SIZE), math.ceil(bx[3] / SIZE)):
         for i in range(math.floor(bx[0] / SIZE), math.ceil(bx[2] / SIZE)):
-            x0, z0 = i * SIZE - RIM, j * SIZE - RIM
-            if only and (i, j) not in only:
-                continue
-            close = _near_ring(np.array([x0 + SIZE / 2, z0 + SIZE / 2]), fine_ring, 50)
-            step = STEP if close else 2 * STEP
-            pad, m = round(MARGIN / step), round((SIZE + 2 * RIM) / step)
-            r = _tile(ground, photos, refs, x0 - MARGIN, z0 - MARGIN, m + 2 * pad, m + 2 * pad, step)
-            if r is None:
-                continue
-            r = r[pad:pad + m, pad:pad + m]
-            near = _encode(_half(r) if close else r)
-            if (np.abs(near.astype(int) - 128) > 2).mean() < 0.002:
-                continue
-            Image.fromarray(near).save(work / "1" / f"{i}_{j}.png")
-            listed[(i, j)] = [1]
-            if close:
-                Image.fromarray(_encode(r)).save(work / "0" / f"{i}_{j}.png")
-                listed[(i, j)].append(0)
-            # its share of the far picture: whole 0.5 m cells without the border
-            rim = round(RIM / step)
-            core = r[rim:-rim, rim:-rim]
-            k = round(FAR / step)
-            q = core.reshape(core.shape[0] // k, k, core.shape[1] // k, k, 3).mean((1, 3))
-            cx, cz = round((i * SIZE - fx0) / FAR), round((j * SIZE - fz0) / FAR)
-            a0, b0 = max(0, -cx), max(0, -cz)
-            sub = q[b0:fh - cz, a0:fw - cx]
-            if sub.size:
-                far[cz + b0:cz + b0 + sub.shape[0], cx + a0:cx + a0 + sub.shape[1]] = sub
-        log(f"  row {j}: {len(listed)} tiles so far")
+            if not only or (i, j) in only:
+                jobs.append((i, j, bool(fine) and fine[0] < (i + 1) * SIZE and i * SIZE < fine[2] and fine[1] < (j + 1) * SIZE and j * SIZE < fine[3]))
+    listed = {}
+    with ProcessPoolExecutor(workers, initializer=_open, initargs=(area, str(data))) as pool:
+        for count, (i, j, q, levels) in enumerate(pool.map(_make, *zip(*jobs)), 1):
+            if q is not None:
+                listed[(i, j)] = levels
+                cx, cz = round((i * SIZE - fx0) / FAR), round((j * SIZE - fz0) / FAR)
+                a0, b0 = max(0, -cx), max(0, -cz)
+                sub = q[b0:fh - cz, a0:fw - cx]
+                if sub.size:
+                    far[cz + b0:cz + b0 + sub.shape[0], cx + a0:cx + a0 + sub.shape[1]] = sub
+            if count % 20 == 0:
+                log(f"  {count} of {len(jobs)} tiles", flush=True)
     np.save(far_file, far)
     Image.fromarray(_encode(far)).save(work / "far.png")
     tint = {}
@@ -420,18 +427,6 @@ def build(area="campus", box=None, out_textures=None, out_data=None, fine=None, 
         (out_data / "index.json").write_text(json.dumps(index, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
         log(f"  {out_data / 'index.json'}: {len(index['tiles']['1'])} tiles, {len(index['tiles']['0'])} of them also fine")
     return index
-
-
-def _near_ring(c, ring, reach):
-    """True when a point lies in the ring or within `reach` meters of it."""
-    a, b = ring, np.roll(ring, -1, 0)
-    d = b - a
-    t = np.clip(((c - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
-    if np.hypot(*(a + d * t[:, None] - c).T).min() <= reach:
-        return True
-    cross = (a[:, 1] > c[1]) != (b[:, 1] > c[1])
-    x = a[:, 0] + (c[1] - a[:, 1]) * d[:, 0] / np.where(d[:, 1] == 0, 1e-9, d[:, 1])
-    return bool((cross & (c[0] < x)).sum() % 2)
 
 
 def _pack(work, out, index, log):

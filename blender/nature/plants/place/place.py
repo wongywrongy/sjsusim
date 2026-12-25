@@ -1,7 +1,11 @@
 """Where every shrub, hedge and patch of ground cover of the campus stands.
 
-    .venv/Scripts/python blender/nature/plants/place/place.py          writes public/data/plants.json and plants_solid.json
-    ... place.py --map                                                 also .tmp/plants/map_plants_*.png to look at
+    python blender/nature/plants/place/place.py               writes public/data/plants.json and plants_solid.json (a minute or two)
+    python blender/nature/plants/place/place.py --if-stale    the same, but done at once if nothing it reads has changed
+    ... --map                                                 also .tmp/plants/map_plants_*.png to look at
+
+Any Python 3.9+ will do: it runs itself again inside .venv, like pipeline/run.py. The fingerprint of everything it reads
+stands at the head of plants.json ("inputs").
 
 Reads public/data (buildings, doors, walkways, trees), the ground the game draws (surfaces.ts), low_growth.png (lidar,
 see evidence.py) and hedges.json, which holds what was traced by hand: hedges, seat walls, rows and beds. In this
@@ -10,22 +14,62 @@ with a lower one in front; plants wherever the lidar saw low growth; loose group
 walls. Nothing stands on a walkway, in front of a door, at a lamp or a bench, on stairs or terraces: checked at the end,
 and the script fails if one does. Same input, same bytes.
 """
+import hashlib
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
-import numpy as np
-from PIL import Image, ImageDraw
-from scipy import ndimage as nd
-from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import unary_union
-from shapely.strtree import STRtree
-
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 DATA = ROOT / "public" / "data"
+VENV = ROOT / ".venv"
+READS = ["terrain.json", "terrain.bin", "areas.json", "paths.json", "points.json", "trees.json", "manifest.json", "structures.json", "props.json", "nav/walk.json", "nav/doors.json"]
+
+
+def fingerprint():
+    """Of the data, of this folder, and of the code that turns the data into the ground the game draws."""
+    code = [*HERE.glob("*.py"), *HERE.glob("*.ts"), *HERE.glob("*.json"), HERE / "low_growth.png", HERE.parents[1] / "trees" / "treegen" / "core.py", ROOT / "src" / "nature" / "terrain.ts", ROOT / "src" / "nature" / "lamps.ts"]
+    code += [f for d in ("ground", "furniture") for f in (ROOT / "src" / "nature" / d).glob("*.ts") if not f.name.endswith(".test.ts")]
+    h = hashlib.sha256()
+    for f in sorted(code, key=lambda f: f.relative_to(ROOT).as_posix()) + [DATA / n for n in READS]:
+        b = f.read_bytes()
+        if f.suffix not in (".bin", ".png"):
+            b = b.replace(b"\r\n", b"\n")
+        h.update(f"{f.relative_to(ROOT).as_posix()} {len(b)}\n".encode())
+        h.update(b)
+    return h.hexdigest()[:32]
+
+
+def start():
+    """Before anything is imported that a plain Python lacks: is there work to do, and is this the right Python?"""
+    if "--if-stale" in sys.argv:
+        old = DATA / "plants.json"
+        if old.exists() and (DATA / "plants_solid.json").exists():
+            with old.open(encoding="utf-8") as f:
+                if f'"inputs":"{fingerprint()}"' in f.read(2000):
+                    print("[plants] up to date")
+                    raise SystemExit(0)
+    if Path(sys.prefix).resolve() != VENV.resolve():
+        python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        if not python.exists():
+            raise SystemExit("[plants] the plants are out of date and .venv is not there. Set it up as pipeline/README.md says, then run this again.")
+        sys.stdout.flush()
+        raise SystemExit(subprocess.run([str(python), "-X", "utf8", str(Path(__file__).resolve()), *sys.argv[1:]], cwd=ROOT).returncode)
+
+
+if __name__ == "__main__":
+    start()
+
+import numpy as np  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
+from scipy import ndimage as nd  # noqa: E402
+from shapely.geometry import LineString, Point, Polygon  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
+from shapely.strtree import STRtree  # noqa: E402
+
 WORK = ROOT / ".tmp" / "plants" / "place"
 sys.path.insert(0, str(HERE.parent))
 from plantgen import shapes  # noqa: E402,F401  (puts the tree toolkit on the path)
@@ -33,6 +77,7 @@ from treegen.core import rng, value_noise  # noqa: E402
 
 X0, Z0, X1, Z1, C = -240, -520, 600, 440, 0.25
 W, H = int((X1 - X0) / C), int((Z1 - Z0) / C)
+TRACED = json.loads((HERE / "hedges.json").read_text(encoding="utf-8"))
 KINDS = ["privet", "blossom", "laurel", "rose", "hedge", "agapanthus", "grass", "paradise", "ball", "box", "fan", "cover", "ivy", "carpet", "climber"]
 LOW = ("cover", "ivy", "carpet")
 #        radius per meter of height, and the size range: height low, high
@@ -115,6 +160,8 @@ class Site:
         # Walkways of every kind, as wide as they are mapped, and a hand's width more
         edges = load("nav/walk.json")["edges"]
         self.walks = [(LineString(e["points"]), e["width"]) for e in edges if len(e["points"]) > 1 and LineString(e["points"]).length > 0.05]
+        # "open" ways are lines somebody could walk over a plaza, not paths with a width: a low wall may stand beside one
+        self.beside = [g.buffer(0.3 if e["kind"] == "open" else min(w, 8) / 2 + 0.22, cap_style="flat") for (g, w), e in zip(self.walks, [e for e in edges if len(e["points"]) > 1 and LineString(e["points"]).length > 0.05])]
         walk = [g.buffer(min(w, 8) / 2 + 0.35, cap_style="flat" if g.length > 2 else "round") for g, w in self.walks]
         feet = [p for p in load("paths.json") if p["kind"] in ("footway", "path", "pedestrian", "steps", "cycleway", "corridor", "service") and len(p["points"]) > 1]
         walk += [LineString(p["points"]).buffer(min(p.get("width") or 2, 8) / 2 + 0.3) for p in feet]
@@ -135,8 +182,17 @@ class Site:
         slope = np.hypot(*np.gradient(nd.uniform_filter(np.nan_to_num(height), 3), C))
         ok = ~np.isin(self.surf, list(HARD)) & ~self.keep & ~self.building & (slope < 0.6)
 
+        # Lawns and paving that were drawn after the photos of 2026: the lidar of 2020 knows nothing about them
+        areas = load("areas.json")
+        clear = TRACED["clear"]
+        shape = {a["id"]: Polygon(a["polygon"]["outer"], a["polygon"].get("holes") or []).buffer(0) for a in areas if a["kind"] in ("grass", "pedestrian", "garden") and len(a["polygon"]["outer"]) > 3}
+        new = shape_mask([shape[a["id"]] for a in areas if a["id"].startswith("photo_") and a["kind"] in ("grass", "pedestrian")])
+        beds = shape_mask([shape[a["id"]] for a in areas if a["id"].startswith("photo_") and a["kind"] == "garden"])
+        ok &= ~(shape_mask([shape[i].buffer(0.4) for i in clear["areas"] if i in shape]) & ~beds)
+        ok &= ~(shape_mask([Polygon(p) for p in clear["paved"]]) & np.isin(self.surf, list(PAVED)))
+
         # Only on campus: inside the outline, or close to a campus building beyond the street
-        outline = next(a for a in load("areas.json") if a["kind"] == "campus")["polygon"]["outer"]
+        outline = next(a for a in areas if a["kind"] == "campus")["polygon"]["outer"]
         near = [g.buffer(12) for g in self.walls.values()]
         self.ok = ok & (np.asarray(rings([outline])).astype(bool) | shape_mask(near))
         self.free = nd.distance_transform_edt(self.ok) * C  # room around a point
@@ -150,6 +206,7 @@ class Site:
         # fronds of low palms, parasols and railings are not shrubs
         no = shape_mask([Point(t["x"], t["z"]).buffer(3.2) for t in self.trees if str(t.get("species", "")).startswith("palm") and t["height"] < 9])
         no |= np.isin(self.surf, [3, 4]) & (np.repeat(np.repeat(top, 2, 0), 2, 1) > 1.4)
+        no |= new & ~beds
         seen &= ~no[::2, ::2]
         seen = nd.binary_opening(seen, np.ones((2, 2)))
         lab, n = nd.label(seen, np.ones((3, 3)))
@@ -250,7 +307,7 @@ def pick(kinds, x, z, seed, size=9.0, other=0):
 
 def traced():
     """hedges.json with every place in game meters."""
-    doc = json.loads((HERE / "hedges.json").read_text(encoding="utf-8"))
+    doc = TRACED
     for key in ("hedges", "walls", "rows", "masses"):
         for one in doc[key]:
             f = doc["frames"].get(one.get("frame"))
@@ -266,7 +323,7 @@ def traced():
 
 def seat_walls(g, walls):
     """Low concrete walls beside the walkways, cut where a way or a door goes through. Returns [{line, steps}]."""
-    open_ = unary_union([ln.buffer(min(w, 3) / 2 + 0.25, cap_style="flat") for ln, w in g.s.walks] + g.s.doors)
+    open_ = unary_union(g.s.beside + g.s.doors)
     out, feet = [], []
     for w in walls:
         wide = sum(a for a, _ in w["steps"])
@@ -552,6 +609,11 @@ def solids(g):
                 continue
             h = max(parts[k][1] for k in tree.query(q) if parts[k][0].intersects(q))
             out.append({"id": "", "ring": [[round(x, 2), round(z, 2)] for x, z in list(q.exterior.coords)[:-1]], "height": round(float(h), 2)})
+    return out
+
+
+def wall_solids(g):
+    out = []
     for wl in g.walls:
         (x0, z0), (x1, z1) = wl["line"]
         L = np.hypot(x1 - x0, z1 - z0)
@@ -560,6 +622,10 @@ def solids(g):
             a, b = n * at, n * (at + wide)
             out.append({"id": "", "ring": [[round(float(x), 2), round(float(z), 2)] for x, z in ((x0 + a[0], z0 + a[1]), (x1 + a[0], z1 + a[1]), (x1 + b[0], z1 + b[1]), (x0 + b[0], z0 + b[1]))], "height": high})
             at += wide
+    return out
+
+
+def numbered(out):
     out.sort(key=lambda o: (o["ring"][0], len(o["ring"])))
     for i, o in enumerate(out):
         o["id"] = f"plant:{i}"
@@ -567,7 +633,7 @@ def solids(g):
 
 
 def check(g, solid):
-    """Fails if anything stands in the way of someone walking."""
+    """Fails if anything stands in the way of someone walking. Seat walls are cut to measure in seat_walls()."""
     walks = [ln.buffer(min(w, 8) / 2 + 0.15, cap_style="flat") for ln, w in g.s.walks]
     tree, doors = STRtree(walks), STRtree(g.s.doors)
     bad = []
@@ -575,12 +641,12 @@ def check(g, solid):
         p = Polygon(o["ring"]).buffer(0)
         hit = max([walks[k].intersection(p).area for k in tree.query(p)] + [g.s.doors[k].intersection(p).area for k in doors.query(p)] + [0])
         if hit > 0.02:
-            bad.append((o["id"], o["ring"][0], round(hit, 2)))
+            bad.append((o["ring"][0], round(hit, 2)))
     if bad:
         raise SystemExit(f"[plants] {len(bad)} plants stand on a walkway or before a door: {bad[:8]}")
 
 
-def write(g, cover, solid):
+def write(g, cover, solid, inputs):
     order = sorted(range(len(g.items)), key=lambda i: (KINDS.index(g.items[i][0]), g.items[i][1] // 24, g.items[i][2] // 24, g.items[i][1], g.items[i][2]))
     plants = {}
     for k in KINDS:
@@ -607,7 +673,7 @@ def write(g, cover, solid):
             i = j
         lines.append("".join(out))
     head = "Written by blender/nature/plants/place/place.py. Do not edit. x, z: steps in cm; h, w, y: 2 cm; turn: degrees. mulch: rows of half-meter corners from (minX, minZ), a..j = 0..9 followed by how many. walls: from, to; steps [width, height], first one along the line, the others to the right of it."
-    doc = {"about": head, "version": 1, "plants": plants, "mulch": {"cell": 0.5, "minX": X0, "minZ": Z0, "rows": lines}, "walls": g.walls}
+    doc = {"about": head, "inputs": inputs, "version": 1, "plants": plants, "mulch": {"cell": 0.5, "minX": X0, "minZ": Z0, "rows": lines}, "walls": g.walls}
     (DATA / "plants.json").write_text(json.dumps(doc, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     (DATA / "plants_solid.json").write_text(json.dumps(solid, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
@@ -643,6 +709,7 @@ def picture(g, solid, cover, name, x0, z0, x1, z1, m=0.09):
 
 
 def main():
+    inputs = fingerprint()  # before reading: whatever changes meanwhile makes the result stale
     s = Site()
     g = Garden(s)
     by_hand(g)
@@ -655,7 +722,8 @@ def main():
     bark_beds(g)
     cover, solid = mulch(g), solids(g)
     check(g, solid)
-    write(g, cover, solid)
+    solid = numbered(solid + wall_solids(g))
+    write(g, cover, solid, inputs)
     print("[plants]", len(g.items), "plants", dict(sorted(Counter(p[0] for p in g.items).items())))
     print("[plants] mulch cells", int((cover > 0).sum()), " solid outlines", len(solid), "with", sum(len(o["ring"]) for o in solid), "corners")
     for f in ("plants.json", "plants_solid.json"):
@@ -675,6 +743,9 @@ def main():
         picture(g, solid, cover, "union", 120, -240, 280, -60)
         picture(g, solid, cover, "king", -240, -90, -60, 60)
         picture(g, solid, cover, "village", 380, -60, 560, 120)
+        picture(g, solid, cover, "science", -90, 120, 170, 270)
+        picture(g, solid, cover, "portables", 260, -280, 360, -190)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -46,7 +46,7 @@ const quad = (surf: SurfId, x0: number, z0: number, x1: number, z1: number, w0 =
 const endless = (): LawnSource => source(quad(SURF.lawn, -500, -500, 500, 500), () => 0);
 
 /** Everything alive within 6 m, so tiles near the camera are complete. */
-const DENSE: GrassPreset = { density: 400, near: 6, radius: 12, falloff: 2, maxBlades: 400_000, cellsPerFrame: 1000 };
+const DENSE: GrassPreset = { density: 400, near: 6, mid: 12, radius: 12, falloff: 2, far: 0, farStart: 6, maxBlades: 400_000, cellsPerFrame: 1000 };
 
 /** Every blade stored within `reach` meters of (x, z): [x, y, z, packed]. */
 function stored(field: GrassField, x: number, z: number, reach: number): number[][] {
@@ -85,7 +85,7 @@ describe('the cell order', () => {
   });
 
   it('packs a blade into a number a 32-bit float holds exactly', () => {
-    for (const [rank, yaw, tall, tint] of [[0, 0, 0, 0], [255, 255, 15, 15], [17, 200, 9, 3], [128, 1, 15, 0]] as const) {
+    for (const [rank, yaw, tall, tint] of [[0, 0, 0, 0], [255, 255, 31, 7], [17, 200, 9, 3], [128, 1, 15, 0]] as const) {
       const q = packBlade(rank, yaw, tall, tint);
       expect(Math.fround(q)).toBe(q);
       expect(unpackBlade(q)).toEqual({ rank, yaw, tall, tint });
@@ -237,27 +237,56 @@ describe('blades stand on lawn and nowhere else', () => {
   });
 });
 
-describe('the cut edge of a lawn', () => {
-  // weight 0 along z = 0 rising to 1 at z = 0.3, as the ground mesh marks a lawn's edge band
-  const ground = source([...quad(SURF.lawn, -6, 0, 6, 0.3, 0, 1), ...quad(SURF.lawn, -6, 0.3, 6, 4)], () => 0);
-  const field = new GrassField(DENSE, ground);
-  field.manage(0, 1.65, 1);
-  field.work(0, 1, Infinity);
-  const all = stored(field, 0, 1, 5).filter(([x]) => Math.abs(x!) < 4);
+describe('the edge of a lawn', () => {
+  // weight 0 along z = 0 rising to 1 at z = 0.3, as the ground mesh marks a lawn's edge band; the paving lies at z < 0
+  const lawnAt = (x: number): LawnSource => source([...quad(SURF.lawn, x - 6, 0, x + 6, 0.3, 0, 1), ...quad(SURF.lawn, x - 6, 0.3, x + 6, 4)], () => 0);
+  const blades = (x: number, noise: { data: Uint8Array; cos: number; sin: number } | null): number[][] => {
+    const field = new GrassField(DENSE, lawnAt(x), noise);
+    field.manage(x, 1.65, 1);
+    field.work(x, 1, Infinity);
+    return stored(field, x, 1, 5).filter(([bx]) => Math.abs(bx! - x) < 4);
+  };
+  const perM2 = (list: number[][], area: number): number => list.length / area;
+  const tall = (list: number[][]): number => list.reduce((s, b) => s + unpackBlade(b[3]!).tall, 0) / list.length;
 
-  it('is bare for the first centimeters, then thin and short', () => {
+  it('where it is not worn: grass up to the edging cut, and tufts there that are taller and lean out of the lawn', () => {
+    const all = blades(0, null);
     const band = all.filter(([, , z]) => z! < 0.3);
     const inner = all.filter(([, , z]) => z! >= 1 && z! < 3);
     expect(inner.length).toBeGreaterThan(5000);
-    for (const [, , z] of band) expect(z!).toBeGreaterThan(0.03 - 1e-6);
-    const perM2 = (list: number[][], area: number): number => list.length / area;
-    const thin = perM2(band.filter(([, , z]) => z! >= 0.1), 8 * 0.2);
+    // none in the cut itself
+    for (const [, , z] of band) expect(z!).toBeGreaterThan(0.012 - 1e-6);
+    const fringe = band.filter(([, , z]) => z! >= 0.05 && z! < 0.15);
     const full = perM2(inner, 8 * 2);
     expect(full).toBeGreaterThan(DENSE.density * 0.97);
-    expect(thin).toBeGreaterThan(full * 0.5);
-    expect(thin).toBeLessThan(full * 0.92);
-    const tall = (list: number[][]): number => list.reduce((s, b) => s + unpackBlade(b[3]!).tall, 0) / list.length;
-    expect(tall(band)).toBeLessThan(tall(inner) * 0.85);
+    expect(perM2(fringe, 8 * 0.1)).toBeGreaterThan(full * 0.8);
+    expect(tall(fringe)).toBeGreaterThan(tall(inner) * 1.3);
+    // out of the lawn is toward -z: nearly all tufts lean within an eighth of a turn of that
+    const out = fringe.filter((b) => Math.sin((unpackBlade(b[3]!).yaw / 256) * 2 * Math.PI) < -0.7);
+    expect(out.length).toBeGreaterThan(fringe.length * 0.8);
+    // and nothing inside the lawn is taller than the mower leaves it
+    for (const b of inner) expect(unpackBlade(b[3]!).tall).toBeLessThanOrEqual(15);
+  });
+
+  it('where it is worn: bare earth along the edge, then thin short grass', () => {
+    // a stretch of edge where the lawn material's wear noise is at its highest for 8 m (ground/material.ts, G_LAWN)
+    const noise = { data: lawnNoiseData(), cos: 1, sin: 0 };
+    const wearAt = (x: number): number => sampleNoise(noise.data, x * 0.0031 + 0.61, 0.15 * 0.0031 + 0.23, 2) * 0.5 + sampleNoise(noise.data, x * 0.0137, 0.15 * 0.0137, 0) * 0.5;
+    let at = NaN;
+    for (let x = -2000; x < 2000 && Number.isNaN(at); x += 1) {
+      let low = 1;
+      for (let dx = -4; dx <= 4; dx += 0.5) low = Math.min(low, wearAt(x + dx));
+      if (low > 0.8) at = x;
+    }
+    expect(Number.isNaN(at)).toBe(false);
+    const all = blades(at, noise);
+    const inner = all.filter(([, , z]) => z! >= 1 && z! < 3);
+    const strip = all.filter(([, , z]) => z! < 0.1);
+    const behind = all.filter(([, , z]) => z! >= 0.2 && z! < 0.3);
+    expect(perM2(strip, 8 * 0.1)).toBeLessThan(perM2(inner, 8 * 2) * 0.15);
+    expect(behind.length).toBeGreaterThan(100);
+    expect(tall(behind)).toBeLessThan(tall(inner) * 0.95);
+    for (const b of all) expect(unpackBlade(b[3]!).tall).toBeLessThanOrEqual(15);
   });
 });
 

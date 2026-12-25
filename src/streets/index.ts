@@ -5,11 +5,14 @@
  *   loadStreetSurface(ctx)    ./surface: the outline of the asphalt, for the ground system
  *   offStreet(surface)        ./surface: where a post or a tree goes that would stand in the road
  *   currentSignals()          ./signals: the state of every traffic light, as plain data
+ *   currentCars()             the parked cars as plain data, ids after their parking space
  *
  * Importing this file is cheap; the parts load when the system starts.
  */
 import type { GameContext, GameSystem, XZ } from '../../shared/types';
-import { track } from './data';
+import { type ParkedCar, carHeight, carOutline } from './cars/layout';
+import type { Cars } from './cars/draw';
+import { hasFile, loadPoints, track } from './data';
 import type { Flat } from './flat';
 import type { Item } from './furniture';
 import type { Props } from './props';
@@ -17,10 +20,20 @@ import type { Signals } from './signals';
 
 export type { CurbRamp, StreetSurface } from './surface';
 export type { Light, SignalState, Walk } from './signals';
+export type { ParkedCar } from './cars/layout';
 
+let standing: readonly ParkedCar[] = [];
+/** Every parked car of the running game. Empty until the streets are up. */
+export const currentCars = (): readonly ParkedCar[] => standing;
+
+interface Walls {
+  addRing?(id: string, ring: XZ[], range?: { lo: number; hi: number } | null): void;
+  isFree?(x: number, z: number, r: number): boolean;
+  group?(name: string): Walls;
+}
 interface Shell {
   clock?: { tick: number; dt: number };
-  world?: { collision?: { addRing?(id: string, ring: XZ[]): void } };
+  world?: { collision?: Walls };
 }
 
 /** Radius of what stops a walker, meters. Plastic posts bend. */
@@ -30,6 +43,7 @@ export function createStreetsSystem(): GameSystem {
   let flat: Flat | null = null;
   let props: Props | null = null;
   let signals: Signals | null = null;
+  let cars: Cars | null = null;
   let gone = false;
   const seconds = (ctx: GameContext): number => {
     const c = (ctx as Shell).clock;
@@ -58,12 +72,33 @@ export function createStreetsSystem(): GameSystem {
       const r = SOLID[i.kind];
       if (r) collision?.addRing?.(`streets:${i.id}`, Array.from({ length: 6 }, (_, k): XZ => [i.x + r * Math.cos((k * Math.PI) / 3), i.z + r * Math.sin((k * Math.PI) / 3)]));
     }
-    const standing = await createProps(ctx, items, ctx.groundAt, signals);
-    if (gone) return standing.dispose();
-    props = standing;
+    const posts = await createProps(ctx, items, ctx.groundAt, signals);
+    if (gone) return posts.dispose();
+    props = posts;
     props.group.userData = props.stats;
     props.update(ctx.camera.position, ctx.time.night, seconds(ctx));
     ctx.scene.add(props.group);
+
+    if (!hasFile(ctx, 'models/streets/cars.glb')) return;
+    const [{ parkedCars }, { createCars }, { default: curbPaint }, { default: garages }, points] = await Promise.all([
+      import('./cars/layout'), import('./cars/draw'), import('./curb-paint.json'), import('./garage-spots.json'), loadPoints(ctx),
+    ]);
+    const spots = (kind: Item['kind']): XZ[] => items.filter((i) => i.kind === kind).map((i): XZ => [i.x, i.z]);
+    const parked = parkedCars({
+      roads: plan.roads, walk: plan.walk, inside: insideOf(plan.surface), heightAt: ctx.groundAt, free: (x, z, r) => collision?.isFree?.(x, z, r) ?? true,
+      hydrants: spots('hydrant'), busStops: spots('bus'), meters: points.filter((p) => p.kind === 'parking_meter').map((p): XZ => [p.x, p.z]),
+      curbPaint: curbPaint as [string, XZ[]][], garages: garages as Record<string, number[][]>,
+    });
+    // cars on a deck stop only who stands there; the building around them is somebody else's outline
+    const decks = collision?.group?.('streets:garages');
+    for (const c of parked) (c.garage ? decks : collision)?.addRing?.(`streets:${c.id}`, carOutline(c), carHeight(c));
+    const drawn = await createCars(ctx, parked);
+    if (gone) return drawn.dispose();
+    standing = parked;
+    cars = drawn;
+    cars.group.userData = cars.stats;
+    cars.update(ctx.camera.position);
+    ctx.scene.add(cars.group);
   }
 
   return {
@@ -78,11 +113,15 @@ export function createStreetsSystem(): GameSystem {
     update(_dt, ctx) {
       flat?.update(ctx.camera.position);
       props?.update(ctx.camera.position, ctx.time.night, seconds(ctx));
+      cars?.update(ctx.camera.position);
     },
     dispose() {
       gone = true;
       flat?.dispose();
       props?.dispose();
+      if (cars) standing = [];
+      cars?.dispose();
+      cars = null;
       void import('./signals').then((m) => m.currentSignals() === signals && m.setCurrentSignals(null));
       flat = null;
       props = null;

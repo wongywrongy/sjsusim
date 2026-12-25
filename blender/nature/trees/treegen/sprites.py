@@ -386,9 +386,9 @@ def finish(tris, textures, window, px_w, px_h, ao_depth, through=0.42):
 def frame(tris, square=True, pad=0.012):
     """The part of the picture plane to draw: x centered on the stem, y from the stem's foot upwards."""
     P = np.concatenate(tris.p)
-    half = np.percentile(np.abs(P[..., 0]), 99.8) + pad
-    top = np.percentile(P[..., 1], 99.9) + pad
-    low = min(0.0, np.percentile(P[..., 1], 0.3)) - pad
+    half = np.abs(P[..., 0]).max() + pad
+    top = P[..., 1].max() + pad
+    low = min(0.0, P[..., 1].min()) - pad
     if square:
         s = max(2 * half, top - low)
         return (-s / 2, low, s / 2, low + s)
@@ -413,7 +413,7 @@ BROWN = (0.085, 0.055, 0.032)
 LEAFY = {
     "plane": dict(files=["leafset010_0", "leafset010_1", "leafset010_2", "leafset010_3"], target=(88, 108, 54), leaf=0.135, gap=0.030, side=[8, 9], twig=0.56,
                   cluster=1.22, angle=62, tilt=0.55, curl=30, fold=12, stem=0.0042, stem_color=(0.12, 0.095, 0.05), hang=0.30, contrast=0.7, warm=0.08, sag=0.22),
-    "elm": dict(files=["leafset001_0", "leafset001_1", "leafset001_2", "leafset001_3", "leafset001_4", "leafset001_5"], target=(80, 100, 52), leaf=0.058, gap=0.0165,
+    "elm": dict(files=["leafset001_0", "leafset001_1", "leafset001_2", "leafset001_3", "leafset001_4", "leafset001_5"], target=(80, 100, 52), leaf=0.062, gap=0.0135,
                 side=[13, 13], twig=0.52, cluster=1.18, angle=52, curl=24, stem=0.0030, stem_color=BROWN, hang=0.30, warm=0.08, sag=0.40),
     "mulberry": dict(files=["leafset023_0", "leafset023_1", "leafset023_3", "leafset023_4", "leafset014_1", "leafset014_3"], target=(88, 116, 50), leaf=0.115, gap=0.028,
                      side=[8, 9], twig=0.56, cluster=1.22, angle=58, tilt=0.48, curl=40, fold=14, stem=0.0042, stem_color=(0.16, 0.13, 0.08), hang=0.45, contrast=0.7, warm=0.08, sag=0.42),

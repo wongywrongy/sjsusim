@@ -98,20 +98,20 @@ def library(prefix, folder, far=False):
     deck = texgen.save_set(texgen.concrete(1024, 9.0, "#eeede8", 9, mottle=0.10, pits=0.25), folder, "deck", normal_strength=0.6)
     lib = mats.Library()
     if far:
-        lib.add(tinted(prefix + "_conc_far", half(conc, folder, "conc"), 0.88, normal=False), conc["meters"])
-        lib.add(tinted(prefix + "_deck_far", half(deck, folder, "deck"), 0.9, normal=False), deck["meters"])
+        lib.add(tinted(prefix + "_concrete_far", half(conc, folder, "conc"), 0.88, normal=False), conc["meters"])
+        lib.add(tinted(prefix + "_concrete_deck_far", half(deck, folder, "deck"), 0.9, normal=False), deck["meters"])
         lib.glass(prefix + "_glass_far", "#26323a", 0.12, 0.7)
-        names = {"conc": "conc_far", "deck": "deck_far", "glass": "glass_far"}
+        names = {"conc": "concrete_far", "deck": "concrete_deck_far", "glass": "glass_far"}
     else:
-        lib.add(tinted(prefix + "_conc", conc, 0.88), conc["meters"])
-        lib.add(tinted(prefix + "_deck", deck, 0.9, strength=0.6), deck["meters"])
+        lib.add(tinted(prefix + "_concrete", conc, 0.88), conc["meters"])
+        lib.add(tinted(prefix + "_concrete_deck", deck, 0.9, strength=0.6), deck["meters"])
         lib.add(tinted(prefix + "_paint", None, 0.7))
         lib.add(tinted(prefix + "_metal", None, 0.5, 0.25))
         lamp = mats.flat(prefix + "_lamp", "#f4f1e6", 0.4, emission="#fff1d6", emission_strength=6.0)
         lamp["night"] = "windows"                                                  # src/light/models.ts: fades in at dusk
         lib.add(lamp)
         lib.glass(prefix + "_glass", "#26323a", 0.08, 0.7)
-        names = {k: k for k in ("conc", "deck", "paint", "metal", "lamp", "glass")}
+        names = dict({k: k for k in ("paint", "metal", "lamp", "glass")}, conc="concrete", deck="concrete_deck")
     return {k: lib.materials[prefix + "_" + v] for k, v in names.items()}, {k: lib.tex_scale[prefix + "_" + v] for k, v in names.items() if prefix + "_" + v in lib.tex_scale}
 
 

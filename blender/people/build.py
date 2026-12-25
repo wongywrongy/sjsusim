@@ -28,6 +28,7 @@ from looks import LOOKS  # noqa: E402
 import addon_utils  # noqa: E402
 
 addon_utils.enable("bl_ext.user_default.mpfb", default_set=True, persistent=False)
+from bl_ext.user_default.mpfb.services.clothesservice import ClothesService  # noqa: E402
 from bl_ext.user_default.mpfb.services.humanservice import HumanService  # noqa: E402
 from bl_ext.user_default.mpfb.services.locationservice import LocationService  # noqa: E402
 from bl_ext.user_default.mpfb.services.targetservice import TargetService  # noqa: E402
@@ -72,12 +73,132 @@ def node_picture(obj, *names):
     return None
 
 
+def sneaker():
+    """Plain sneakers for the shape of shoes05 and shoes06: a knit upper, laces, a pale midsole. The pictures that come
+    with those two are photographs of shoes of real makes, so they are never used."""
+    name = "own:sneaker"
+    if name in _pictures:
+        return name
+    n = 1024
+    x, y = np.meshgrid((np.arange(n) + 0.5) / n, 1 - (np.arange(n) + 0.5) / n)  # y from the top
+    rng = np.random.default_rng(5)
+    g = 0.74 + 0.05 * np.sin(x * 900) * np.sin(y * 900) + 0.03 * rng.standard_normal((n, n))
+    line = np.array([(0.03, 0.30), (0.085, 0.47), (0.145, 0.62), (0.22, 0.76), (0.31, 0.875), (0.42, 0.965), (0.52, 0.99), (0.62, 0.965), (0.715, 0.875), (0.80, 0.74), (0.87, 0.6), (0.925, 0.46), (0.975, 0.29)])
+    d = np.full((n, n), 9.0)
+    for p, q in zip(line[:-1], line[1:]):
+        e = q - p
+        t = np.clip(((x - p[0]) * e[0] + (y - p[1]) * e[1]) / (e @ e), 0, 1)
+        d = np.minimum(d, np.hypot(x - p[0] - e[0] * t, y - p[1] - e[1] * t))
+    toe = (y > 0.80) & (d < 0.15)
+    g = np.where(toe, 0.80 + 0.01 * rng.standard_normal((n, n)), g)
+    g = np.where((np.abs(d - 0.15) < 0.004) & (y > 0.78), 0.5, g)
+    heel = (y < 0.47) & (d < 0.17)
+    g = np.where(heel, 0.66, g)
+    tongue = (np.abs(x - 0.515) < 0.075) & (y > 0.49) & (y < 0.77)
+    g = np.where(tongue, 0.60, g)
+    lace = (np.abs(x - 0.515) < 0.088) & (y > 0.51) & (y < 0.76) & (np.abs(((y + 0.12 * np.abs(x - 0.515)) / 0.042) % 1 - 0.5) < 0.24)
+    g = np.where(lace, 0.93, g)
+    g = np.where((x > 0.2) & (x < 0.74) & (y > 0.08) & (y < 0.485) & ~heel, 0.42 + 0.03 * rng.standard_normal((n, n)), g)
+    g = np.where(d < 0.052, 0.95, g)
+    g = np.where(np.abs(d - 0.055) < 0.004, 0.45, g)
+    sole = (y < 0.285) & (x > 0.24)
+    g = np.where(sole, 0.34 + 0.08 * (np.sin(x * 160) > 0), g)
+    sock = (x > 0.755) & (y > 0.84)
+    g = np.where(sock, 0.86 + 0.04 * np.sin(x * 700), g)
+    pic = np.ones((n, n, 4), np.float32)
+    pic[..., :3] = np.clip(g, 0, 1)[..., None]
+    _pictures[name] = pic
+    return name
+
+
+def strands():
+    """Short hair standing close: grey strokes along one axis, clear in between."""
+    name = "own:strands"
+    if name not in _pictures:
+        n = 512
+        rng = np.random.default_rng(3)
+        a = np.zeros((n, n))
+        for _ in range(5200):
+            x, y, l, t = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(14, 34), rng.normal(0, 0.28)
+            k = np.arange(int(l))
+            a[(y + k).astype(int) % n, (x + k * t).astype(int) % n] = rng.uniform(0.45, 1)
+        pic = np.ones((n, n, 4), np.float32)
+        pic[..., :3] = np.where(a > 0, a, 0.6)[..., None]
+        pic[..., 3] = a > 0
+        _pictures[name] = pic
+    return name
+
+
+def cut_at(p, z):
+    """Triangles above a height, those that cross it cut along it."""
+    V, N, B, W = list(p.v), list(p.normals), list(p.bones), list(p.weights)
+    T, U = [], []
+    for t, u in zip(p.tri, p.uv):
+        poly = [(p.v[i], p.normals[i], i, q) for i, q in zip(t, u)]
+        out = []
+        for k in range(3):
+            a, b = poly[k], poly[(k + 1) % 3]
+            if a[0][2] >= z:
+                out.append((a[2], a[3]))
+            if (a[0][2] >= z) != (b[0][2] >= z):
+                f = (z - a[0][2]) / (b[0][2] - a[0][2])
+                V.append(a[0] * (1 - f) + b[0] * f), N.append(a[1] * (1 - f) + b[1] * f)
+                near = a if f < 0.5 else b
+                B.append(p.bones[near[2]]), W.append(p.weights[near[2]])
+                out.append((len(V) - 1, a[3] * (1 - f) + b[3] * f))
+        for k in range(1, len(out) - 1):
+            T.append([out[0][0], out[k][0], out[k + 1][0]]), U.append([out[0][1], out[k][1], out[k + 1][1]])
+    q = Piece(p.name, p.part, np.array(V, np.float32), np.array(T, np.int32), np.array(U, np.float32), np.array(B, np.int32), np.array(W, np.float32), p.color, p.normal, p.ao, p.tint, p.density, p.flat)
+    q.normals = np.array(N, np.float32)
+    return q.keep(np.arange(len(T)))
+
+
+def soft(a, k):
+    """Average over a square of 2k+1 pixels, wrapping round."""
+    for axis in (0, 1):
+        c = np.cumsum(np.concatenate([np.take(a, range(-k, 0), axis), a, np.take(a, range(k + 1), axis)], axis), axis, dtype=np.float64)
+        c = np.concatenate([np.zeros_like(np.take(c, [0], axis)), c], axis)
+        a = np.take(c, range(2 * k + 1, 2 * k + 1 + a.shape[axis]), axis) - np.take(c, range(0, a.shape[axis]), axis)
+    return a / (2 * k + 1) ** 2
+
+
+def denim(path):
+    """Jeans without the bleached patches: only seams, pockets and weave stay, the colour is a tint like any other."""
+    pic = picture(path).copy()
+    H = pic.shape[0]
+    g = lin(pic[..., :3]) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    blue = (pic[..., 2] > pic[..., 0] * 1.04).astype(np.float32)
+    out = np.zeros_like(g)
+    for k, much in ((H // 90, 0.55), (H // 26, 0.45)):
+        n = soft(blue, k)
+        base = soft(g * blue, k) / np.maximum(n, 1e-3)
+        out += much * np.clip(g / np.maximum(base, 1e-3), 0.35, 1.6)
+    pic[..., :3] = srgb(np.clip(0.42 * out ** 0.8, 0, 1))[..., None]
+    _pictures[path] = pic
+
+
+def calm_skin(path):
+    """Skin pictures have lips and eyelids as red as lipstick. Red that goes far beyond the rest of the skin comes back."""
+    pic = picture(path).copy()
+    c = lin(pic[..., :3])
+    ratio = c[..., 0] / np.maximum(c[..., 1], 1e-3)
+    usual = float(np.median(ratio[c[..., 0] > 0.02]))
+    over = np.clip(ratio / usual - 1.08, 0, 1.5)
+    g = c[..., 0] / (usual * (1.08 + 0.42 * over))
+    much = (over > 0)[..., None]
+    fixed = np.stack([c[..., 0], np.maximum(c[..., 1], g), np.maximum(c[..., 2], g * 0.72 * c[..., 2] / np.maximum(c[..., 1], 1e-3))], axis=-1)
+    pic[..., :3] = srgb(np.where(much, fixed, c))
+    _pictures[path] = pic
+
+
 def plain(path, where):
     """The MakeHuman shirts have an emblem and orange piping. Every pixel that is not the shirt's blue gets the cloth
     around it instead, with the weave of a plain spot."""
     pic = picture(path).copy()
     r, g, b = pic[..., 0], pic[..., 1], pic[..., 2]
     cloth = (b > r * 1.6) & (b > g * 1.15) & (b > 0.25)
+    if where is WHITE:
+        cloth = np.minimum(np.minimum(r, g), b) > 0.7
     H, W = cloth.shape
     x, y = (np.arange(W) + 0.5)[None] / W, 1 - (np.arange(H) + 0.5)[:, None] / H
     shirt = np.zeros((H, W), bool)
@@ -105,7 +226,8 @@ def plain(path, where):
 
 
 _her = [(0, 0, 1, 0.41), (0.745, 0.565, 1, 0.87)]
-EMBLEM = {"female_casualsuit01": _her, "female_casualsuit02": _her, "female_sportsuit01": _her, "male_casualsuit02": [(0, 0, 1, 0.41), (0.785, 0, 1, 0.94)], "male_casualsuit04": [(0, 0, 1, 0.41)]}
+WHITE = [(0, 0, 1, 0.42)]
+EMBLEM = {"male_casualsuit06": WHITE, "female_casualsuit01": _her, "female_casualsuit02": _her, "female_sportsuit01": _her, "male_casualsuit02": [(0, 0, 1, 0.41), (0.785, 0, 1, 0.94)], "male_casualsuit04": [(0, 0, 1, 0.41)]}
 
 
 def crop(pic, u0, v0, u1, v1, w, h):
@@ -138,11 +260,13 @@ class Piece:
         self.color, self.normal, self.ao = color, normal, ao  # file paths
         self.tint, self.density, self.flat = tint, density, flat
         self.normals = None
+        self.blink = None
 
     def keep(self, faces):
         used, inv = np.unique(self.tri[faces], return_inverse=True)
         p = Piece(self.name, self.part, self.v[used], inv.reshape(-1, 3), self.uv[faces], self.bones[used], self.weights[used], self.color, self.normal, self.ao, self.tint, self.density, self.flat)
         p.normals = self.normals[used] if self.normals is not None else None
+        p.blink = self.blink[used] if self.blink is not None else None
         return p
 
 
@@ -163,7 +287,7 @@ def four(rows, count):
 def piece(obj, part, bones, **more):
     """The object as it stands, with its masks applied but not its skeleton."""
     for m in obj.modifiers:
-        if m.type == "ARMATURE":
+        if m.type == "ARMATURE" or (m.type == "MASK" and BARE and any(k in m.vertex_group for k in BARE)):
             m.show_viewport = False
     dg = bpy.context.evaluated_depsgraph_get()
     ev = obj.evaluated_get(dg)
@@ -204,6 +328,75 @@ def components(tri, count):
 
 
 # ---------- hidden faces ----------
+
+
+def under(p, over, gap):
+    """What of a garment pokes out of the one over it goes in."""
+    v = np.concatenate([q.v for q in over])
+    off = np.cumsum([0] + [len(q.v) for q in over])
+    tree = BVHTree.FromPolygons(v.tolist(), np.concatenate([q.tri + o for q, o in zip(over, off)]).tolist())
+    for i in range(len(p.v)):
+        n = Vector(p.normals[i]).normalized()
+        n.z *= 0.2
+        n.normalize()
+        at = Vector(p.v[i])
+        down = tree.ray_cast(at + n * 0.0005, -n, 0.05)
+        up = tree.ray_cast(at - n * 0.0005, n, 0.05)
+        if down[0] is not None and (up[0] is None or down[3] < up[3]):
+            p.v[i] = at - n * (down[3] + gap)
+        elif up[0] is not None and up[3] < gap:
+            p.v[i] = at - n * (gap - up[3])
+
+
+def tuck(pieces, tucked):
+    """Skin and socks go under the cloth: what pokes through goes in, what is well covered goes away."""
+    tops, bottoms = [p for p in pieces if p.part == TOP], [p for p in pieces if p.part == BOTTOM]
+    if tops and bottoms:
+        for p in tops if tucked else bottoms:
+            under(p, bottoms if tucked else tops, 0.007)
+    cloth = [p for p in pieces if p.part in (TOP, BOTTOM)]
+    if not cloth:
+        return pieces
+    v = np.concatenate([p.v for p in cloth])
+    off = np.cumsum([0] + [len(p.v) for p in cloth])
+    tri = np.concatenate([p.tri + o for p, o in zip(cloth, off)])
+    tree = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+    shoes = next((p for p in pieces if p.part == SHOES), None)
+    shod = shoes and BVHTree.FromPolygons(shoes.v.tolist(), shoes.tri.tolist())
+    out = []
+    for p in pieces:
+        if p.part not in (SKIN, SHOES):
+            out.append(p)
+            continue
+        covered = np.zeros(len(p.v), bool)
+        gap = 0.009 if p.part == SKIN else 0.006
+        for i in range(len(p.v)):
+            n = Vector(p.normals[i]).normalized()
+            at = Vector(p.v[i])
+            up = tree.ray_cast(at - n * 0.0005, n, 0.05)
+            down = tree.ray_cast(at + n * 0.0005, -n, 0.02 if p.part == SKIN else 0.03)
+            if down[0] is not None and abs(down[1].dot(n)) > 0.4 and (up[0] is None or down[3] < up[3]):
+                p.v[i] = at - n * (down[3] + gap)
+                covered[i] = True
+            elif up[0] is not None and abs(up[1].dot(n)) > 0.25:
+                covered[i] = True
+                if up[3] < gap:
+                    p.v[i] = at - n * (gap - up[3])
+        if p.part == SKIN:
+            # A shoe hides the foot in it: nothing has to move, it only has to go.
+            for i in range(len(p.v)) if shod else ():
+                if not covered[i] and p.v[i][2] < 0.3:
+                    n = Vector(p.normals[i]).normalized()
+                    covered[i] = shod.ray_cast(Vector(p.v[i]) - n * 0.004, n, 0.06)[0] is not None
+            bare = ~covered
+            for _ in range(2):
+                touch = bare[p.tri].any(axis=1)
+                bare[p.tri[touch]] = True
+            keep = bare[p.tri].any(axis=1)
+            print(f"  {p.name}: {len(p.tri)} -> {keep.sum()} triangles not under cloth", flush=True)
+            p = p.keep(np.flatnonzero(keep))
+        out.append(p)
+    return out
 
 
 def seen(pieces):
@@ -367,6 +560,11 @@ def tint_mean(p):
 # ---------- a person ----------
 
 HEAD_BONE = 0
+BARE = ()
+TARGETS = os.path.join(os.path.dirname(sys.modules["bl_ext.user_default.mpfb"].__file__), "data", "targets")
+CALM_FACE = {"eyebrows-{}-inner-up": 0.22, "eyebrows-{}-up": 0.25, "mouth-corner-puller": 0.32, "eye-{}-opened-up": 0.12}
+# Worn in the colours they come in: patterns, suits, glasses.
+KEEP_COLOUR = ("toigo_long_full_skirt", "toigo_skirt_with", "male_elegantsuit", "toigo_male", "toigo_female", "toigo_suit", "female_elegantsuit", "spam", "kwnet", "frankyaye_glasses")
 MOUTH = lambda u, v: ((u > 0.77) & (u < 0.965) & (v < 0.135)) | ((u < 0.125) & (v > 0.6) & (v < 0.73))
 
 
@@ -391,8 +589,22 @@ def stature(o):
     return float(np.ptp(v.reshape(-1, 3)[:, 2]))
 
 
+def features(body, name):
+    """Nobody has the average face: a dozen small changes of nose, chin, cheeks, mouth and skull, seeded by the name."""
+    rng = np.random.default_rng(sum(ord(c) * 31 ** i for i, c in enumerate(name)) % 2 ** 32)
+    for kind, count, most in (("nose", 5, 0.42), ("chin", 2, 0.4), ("head", 2, 0.3), ("mouth", 2, 0.3), ("cheek", 1, 0.4), ("forehead", 1, 0.35), ("ears", 1, 0.4), ("eyes", 2, 0.25)):
+        d = os.path.join(TARGETS, kind)
+        names = [f for f in sorted(os.listdir(d)) if f.endswith(".target.gz") and not f.startswith("r-") and not any(k in f for k in ("age", "fat", "epicanthus", "eyefold", "bag", "flaring", "philtrum", "dimples", "laugh", "wing", "flap", "shape", "square", "triangular", "diamond", "rectangular", "invertedtriangular", "angles", "trans-"))]
+        for f in rng.choice(names, min(count, len(names)), replace=False):
+            w = float(rng.uniform(0.35, 1) * most)
+            for g in {f, "r-" + f[2:] if f.startswith("l-") else f}:
+                TargetService.load_target(body, os.path.join(d, g), weight=w, name="own-" + g.split(".")[0])
+
+
 def person(name, s):
-    global HEAD_BONE
+    global HEAD_BONE, BARE
+    BARE = tuple(c.split(":")[0].split("_", 1)[1] for c in s["clothes"] if "pants" in c) if s.get("cut") else ()
+    strands()
     t0 = time.time()
     bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
     addon_utils.enable("bl_ext.user_default.mpfb", default_set=True, persistent=False)
@@ -416,16 +628,27 @@ def person(name, s):
     else:
         body = HumanService.create_human(macro_detail_dict=m, feet_on_ground=True)
     print(f"  {name}: {stature(body):.3f} m", flush=True)
+    race = max(m["race"], key=m["race"].get)
+    unit = lambda n: os.path.join(os.path.dirname(TARGETS), "targets", "expression", "units", race, f"{n}.target.gz")
+    # At rest these faces look stern. A relaxed one: brows up a little inside, the corners of the mouth up.
+    for n, w in {**CALM_FACE, **s.get("face", {})}.items():
+        for side in ("left", "right") if "{}" in n else ("",):
+            TargetService.load_target(body, unit(n.format(side)), weight=w, name="face-" + n.format(side))
+    features(body, name)
     rig = HumanService.add_builtin_rig(body, "game_engine")
     skin = asset("skins", s["skin"], ".mhmat")
     HumanService.set_character_skin(skin, body, skin_type="GAMEENGINE")
+    calm_skin(node_picture(body, "diffuse"))
 
     joints = [b for b in rig.data.bones]
     bones = {b.name: i for i, b in enumerate(joints)}
     HEAD_BONE = bones["head"]
     worn = []
-    for c in s["clothes"]:
-        o = HumanService.add_mhclo_asset(asset("clothes", c), body, asset_type="Clothes", subdiv_levels=0, material_type="GAMEENGINE")
+    only = {}
+    for c in [*s["clothes"], *([s["beard"]] if s.get("beard") else [])]:
+        c, _, half = c.partition(":")
+        only[c] = half
+        o = HumanService.add_mhclo_asset(asset("clothes", c), body, asset_type="Clothes", subdiv_levels=1 if c in ("cortu_cargo_pants",) else 0, material_type="GAMEENGINE")
         worn.append((c, o, asset("clothes", c)))
     hair = [HumanService.add_mhclo_asset(asset("hair", h), body, asset_type="Hair", subdiv_levels=0, material_type="GAMEENGINE") for h in ([s["hair"]] if s.get("hair") else [])]
     eyes = HumanService.add_mhclo_asset(asset("eyes", "low-poly"), body, asset_type="Eyes", subdiv_levels=0, material_type="GAMEENGINE")
@@ -436,19 +659,45 @@ def person(name, s):
     p = piece(body, SKIN, bones, color=node_picture(body, *diffuse))
     # The inside of the mouth has its own two corners of the skin picture. Lips stay closed here.
     at = p.uv.mean(axis=1)
+    closed = [TargetService.load_target(body, unit(f"eye-{side}-closure"), weight=1.0, name=f"blink-{side}") for side in ("left", "right")]
+    bpy.context.view_layer.update()
+    p.blink = piece(body, SKIN, bones).v - p.v
+    lash0 = piece(lashes, HAIR, bones)
+    ClothesService.fit_clothes_to_human(lashes, body, set_parent=False)
+    lash0.blink = piece(lashes, HAIR, bones).v - lash0.v
+    for k in closed:
+        k.value = 0
+    print(f"  eyelids move {np.linalg.norm(p.blink, axis=1).max() * 1000:.0f} mm, lashes {np.linalg.norm(lash0.blink, axis=1).max() * 1000:.0f} mm", flush=True)
     pieces = [p.keep(np.flatnonzero(~MOUTH(at[:, 0], at[:, 1])))]
     hips = rig.data.bones["pelvis"].head_local.z
     for c, o, path in worn:
         d = os.path.dirname(path)
         ao = next((os.path.join(d, f) for f in sorted(os.listdir(d)) if f.lower().endswith("_ao.png")), None)
+        jeans = c.startswith(("male_casualsuit", "female_casualsuit")) and c != "male_casualsuit01"
+        cloth = node_picture(o, *diffuse)
         if c in EMBLEM:
-            plain(node_picture(o, *diffuse), EMBLEM[c])
+            plain(cloth, EMBLEM[c])
+        if jeans:
+            kept = picture(cloth)
+            denim(cloth)
+            _pictures[cloth + "#denim"] = _pictures[cloth]
+            _pictures[cloth] = kept
         whole = piece(o, PLAIN, bones, color=node_picture(o, *diffuse), normal=node_picture(o, "normal"), ao=ao)
         if c.startswith(("shoes", "toigo_ankle", "toigo_mj", "toigo_ballet")):
             whole.part = SHOES
+            if c in ("shoes05", "shoes06"):
+                whole.color = sneaker()
+            pieces.append(whole)
+            continue
+        if c == s.get("beard"):
+            whole.part, whole.tint, whole.density = HAIR, True, 1.6
             pieces.append(whole)
             continue
         # A "suit" is several garments in one mesh: what hangs above the hips is a top, the rest a bottom.
+        if c.startswith(KEEP_COLOUR) or c in s.get("as_is", ()):
+            whole.part = PLAIN if c.startswith(("jujube", "spam", "frank", "toigo_round", "kwnet", "cult")) else BOTTOM if c.endswith(("skirt", "ruffle")) else PLAIN
+            pieces.append(whole)
+            continue
         comp = components(whole.tri, len(whole.v))
         z = whole.v[whole.tri].mean(axis=1)[:, 2]
         label = np.zeros(len(comp), int)
@@ -456,20 +705,25 @@ def person(name, s):
             f = comp == k
             label[f] = TOP if z[f].mean() > hips + 0.05 else BOTTOM
         for part in (TOP, BOTTOM):
-            if (label == part).any():
+            if (label == part).any() and only[c] in ("", {TOP: "top", BOTTOM: "bottom"}[part]):
                 p = whole.keep(np.flatnonzero(label == part))
-                p.part, p.tint, p.name = part, part == TOP, f"{c}:{'top' if part == TOP else 'bottom'}"
+                p.part, p.tint, p.name = part, True, f"{c}:{'top' if part == TOP else 'bottom'}"
+                if part == BOTTOM and jeans:
+                    p.color = cloth + "#denim"
+                if part == BOTTOM and s.get("cut"):
+                    p = cut_at(p, s["cut"])
                 pieces.append(p)
     for h in hair:
         p = piece(h, HAIR, bones, color=node_picture(h, *diffuse), tint=True, density=1.2)
         pieces.append(p)
     for o in (brows, lashes):
-        p = piece(o, HAIR, bones, color=node_picture(o, *diffuse), density=2.6)
+        p = lash0 if o is lashes else piece(o, HAIR, bones)
+        p.color, p.density = node_picture(o, *diffuse), 2.6
         pieces.append(p)
     p = piece(eyes, EYES, bones, color=os.path.join(DATA, "eyes", "materials", f"{s['eyes']}_eye.png"), density=3.5)
     pieces.append(p)
     pieces = extras.dress(name, s, pieces, rig, bones, Piece, dict(SKIN=SKIN, TOP=TOP, BOTTOM=BOTTOM, SHOES=SHOES, HAIR=HAIR, PLAIN=PLAIN, UNDER=UNDER))
-    pieces = seen(pieces)
+    pieces = seen(tuck(pieces, s.get('tucked', False)))
     for p in pieces:
         if p.tint and p.color:
             p.mean = tint_mean(p)
@@ -481,7 +735,7 @@ def person(name, s):
     save_png(normal, os.path.join(OUT, f"{name}_normal.png"))
 
     # One vertex per place on the body and place in the picture. Blender's axes become the game's: x, z, -y.
-    V, N, U, B, W, P, T = [], [], [], [], [], [], []
+    V, N, U, B, W, P, T, L = [], [], [], [], [], [], [], []
     base = 0
     turn = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], axis=1)
     for p in pieces:
@@ -493,10 +747,11 @@ def person(name, s):
         V.append(turn(p.v[i])), N.append(turn(n))
         uv = p.uv.reshape(-1, 2)[first]
         U.append(np.stack([uv[:, 0], 1 - uv[:, 1]], axis=1))
+        L.append(turn(p.blink[i]) if p.blink is not None else np.zeros((len(i), 3)))
         B.append(p.bones[i]), W.append(p.weights[i]), P.append(np.full(len(i), p.part))
         T.append(inv.reshape(-1, 3) + base)
         base += len(i)
-    arrays = dict(position=np.concatenate(V).astype("<f4"), normal=np.concatenate(N).astype("<f4"), uv=np.concatenate(U).astype("<f4"), bones=np.concatenate(B).astype("<u1"), weights=np.concatenate(W).astype("<f4"), part=np.concatenate(P).astype("<u1"), index=np.concatenate(T).astype("<u4"))
+    arrays = dict(position=np.concatenate(V).astype("<f4"), normal=np.concatenate(N).astype("<f4"), uv=np.concatenate(U).astype("<f4"), blink=np.concatenate(L).astype("<f4"), bones=np.concatenate(B).astype("<u1"), weights=np.concatenate(W).astype("<f4"), part=np.concatenate(P).astype("<u1"), index=np.concatenate(T).astype("<u4"))
     info, blob = {}, b""
     for k, a in arrays.items():
         info[k] = dict(type=a.dtype.str[1:], width=a.shape[1] if a.ndim > 1 else 1, count=len(a), at=len(blob))
@@ -507,6 +762,9 @@ def person(name, s):
     json.dump(info, open(os.path.join(OUT, f"{name}.json"), "w", encoding="utf-8"), indent=1)
     print(f"BUILT {name}: {base} vertices, {sum(len(p.tri) for p in pieces)} triangles, {arrays['position'][:, 1].max():.3f} m tall, {time.time() - t0:.1f} s", flush=True)
     return arrays, name
+
+
+SHOW = {TOP: 0x5B6F86, BOTTOM: 0x3B4F6B, HAIR: 0x3A2A20, PLAIN: 0x3C4043, UNDER: 0x7A3B3B}
 
 
 def preview(arrays, name):
@@ -533,7 +791,7 @@ def preview(arrays, name):
         mul = nt.nodes.new("ShaderNodeMix")
         mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
         mul.inputs["Factor"].default_value = 1
-        tint = {TOP: (0.10, 0.16, 0.30, 1), HAIR: (0.05, 0.03, 0.02, 1)}.get(part, (1, 1, 1, 1))
+        tint = {k: (*lin(np.array([(LOOKS[name].get('show', SHOW).get(k, SHOW[k]) >> s & 255) / 255 for s in (16, 8, 0)])), 1) for k in SHOW}.get(part, (1, 1, 1, 1))
         mul.inputs[7].default_value = tint
         nt.links.new(tx.outputs["Color"], mul.inputs[6])
         nt.links.new(mul.outputs[2], bs.inputs["Base Color"])

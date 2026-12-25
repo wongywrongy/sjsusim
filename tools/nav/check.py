@@ -316,6 +316,8 @@ def check_parking(m, obs, R, W, lanes):
 def check_walk(m, obs, W, D, junctions):
     nodes, edges = shape("node", W["nodes"]), shape("edge", W["edges"])
     doors = shape("door", D)
+    import doors as door_rules
+    over = {"door.%s" % a["id"]: set(w.get("over") or []) | {b["building"]} for a, b, w in door_rules.walks(m, D)}     # overrides.json: pieces on bridges
     step = defaultdict(set)
     degree = defaultdict(list)
     for e in W["edges"]:
@@ -338,7 +340,7 @@ def check_walk(m, obs, W, D, junctions):
             elif j["control"] == "signal" and e["kind"] == "crossing" and "phase" not in e:
                 note("crosswalk at a signal without a walk phase", e["id"], e["junction"])
         way = e["id"].split(".")[0]
-        own = {e["id"].split(".")[1].split(":")[0]} if way == "door" else set()
+        own = {e["id"].split(".")[1].split(":")[0]} | over.get(e["id"], set()) if way == "door" else set()
         if way[0] == "w" and way[1:].isdigit() and int(way[1:]) in m.ways and (m.passage(int(way[1:])) or m.underground(int(way[1:]))):
             continue
         inside = obs.inside_length(e["points"], own)

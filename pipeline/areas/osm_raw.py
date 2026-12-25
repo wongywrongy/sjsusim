@@ -1,6 +1,6 @@
 """OpenStreetMap for an area: the same five raw files campus has, asked from the Overpass API once.
 
-download() saves what the server sent in <area cache>/osm/. own() writes <area raw>/ from it without the buildings and points that
+download() saves what the server sent for the whole work box in <area cache>/osm/ (the ground is bridged under every building). own() writes <area raw>/ from it without the buildings and points that
 belong to a higher area. Roads and ground polygons stay whole here; border.py cuts them after the build.
 Campus is never asked again: its files in data/raw/ are the ones the project started with.
 """
@@ -17,7 +17,7 @@ import osm
 MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 USER_AGENT = "campus-geodata-pipeline/0.1"          # generic on purpose: nothing personal leaves this machine
-#: file -> Overpass selectors. Read off the campus files: for the campus box they give the same elements (see selftest.py)
+#: file -> Overpass selectors. Read off the campus files: for the campus box they give the same elements (checked 2026-12-25)
 QUERIES = {
     "buildings": ['way["building"]', 'relation["building"]'],
     "ways": ['way["highway"]'],
@@ -70,7 +70,7 @@ def write(path, data):
 def download(area, log=print):
     for name, path in files(area).items():
         if not path.exists():
-            data = ask(query(name, area.box()))
+            data = ask(query(name, area.ask_box()))
             data["elements"].sort(key=lambda e: (e["type"], e["id"]))
             write(path, data)
         log("  %-10s %5d elements" % (name, len(json.loads(path.read_text(encoding="utf-8"))["elements"])))

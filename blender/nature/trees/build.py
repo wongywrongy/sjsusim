@@ -78,27 +78,27 @@ def load_sheet(name):
 def load_bark(name):
     from treegen.images import read_rgba
     c = read_rgba(RAW / f"bark_{name}.png")[..., :3].astype(np.float64)
-    c = srgb_to_linear(shrink(c, 8).reshape(-1, 2, 64, 3).mean(1).repeat(2, 0))
-    return [np.dstack([c, np.ones(c.shape[:2])]).astype(np.float32)]
+    c = srgb_to_linear(shrink(c, 16))
+    return np.dstack([c, np.ones(c.shape[:2])]).astype(np.float32)
 
 
 def one_tree(kind, i, sheet, info, bk):
     t = time.time()
     spec, lods, size = model.build(kind, i, info)
     name = f"{kind}_{i}"
-    glb.write(RAW / f"{name}.glb", [("near", lods[0]), ("mid", lods[1])], name)
+    glb.write(RAW / f"{name}.glb", list(zip(model.LEVELS, lods)), name)
     color, vis, rows = far.paint(lods[0], sheet, bk)
     for part, c, v in zip(("level", "raised"), color, vis):
         write_png(RAW / f"far_{name}_{part}.png", to8(c))
         write_png(RAW / f"far_{name}_{part}_vis.png", to8(v))
     meta = {
-        "kind": kind, "sheet": spec["sheet"], "bark": spec["bark"],
+        "kind": kind, "sheet": spec["sheet"], "bark": spec["bark"], "second": spec.get("second", spec["bark"]),
         "height": round(size["height"], 3), "radius": round(size["radius"], 3), "base": round(size["base"], 3), "dbh": round(spec.get("dbh", spec.get("girth", [[0, 0.15]])[0][1] * 2), 3),
         "triangles": [int(len(a["tri"])) for a in lods], "vertices": [int(len(a["pos"])) for a in lods],
         "far": [[round(v, 3) for v in r] for r in rows],
     }
     (RAW / f"{name}.json").write_text(json.dumps(meta, sort_keys=True), encoding="utf-8")
-    log(f"{name:14s} {size['height']:5.1f} m  r {size['radius']:4.1f}  near {meta['triangles'][0]:6d}  mid {meta['triangles'][1]:5d}  {time.time() - t:5.1f} s")
+    log(f"{name:14s} {size['height']:5.1f} m  r {size['radius']:4.1f}  hi {meta['triangles'][0]:6d}  near {meta['triangles'][1]:6d}  mid {meta['triangles'][2]:5d}  {time.time() - t:5.1f} s")
     return name, lods[0], spec
 
 
@@ -150,15 +150,16 @@ def main():
     t0 = time.time()
     RAW.mkdir(parents=True, exist_ok=True)
     only = [k for k in args.only.split(",") if k]
-    todo = [(k, i) for k, i in model.variants() if not only or k in only]
+    todo = [(k, i) for k, i in model.variants() if not only or k in only or f"{k}_{i}" in only]
     sheets = sorted({model.spec_of(k, i)["sheet"] for k, i in todo}, key=sprites.ORDER.index)
     leaf_sheets(sheets)
-    if not only or "bark" in only or not (RAW / "bark_date.png").exists():
+    if not only or "bark" in only or not (RAW / "bark_boots.png").exists():
         bark_layers()
     loaded = {s: load_sheet(s) for s in sheets}
-    barks = {b: load_bark(b) for b in {model.spec_of(k, i)["bark"] for k, i in todo}}
+    both = lambda k, i: [model.spec_of(k, i)[b] for b in ("bark", "second") if b in model.spec_of(k, i)]
+    barks = {b: load_bark(b) for b in {b for k, i in todo for b in both(k, i)}}
     with ThreadPoolExecutor(args.threads) as pool:
-        jobs = [pool.submit(one_tree, k, i, *loaded[model.spec_of(k, i)["sheet"]], barks[model.spec_of(k, i)["bark"]]) for k, i in todo]
+        jobs = [pool.submit(one_tree, k, i, *loaded[model.spec_of(k, i)["sheet"]], [barks[b] for b in both(k, i)]) for k, i in todo]
         built = [j.result() for j in jobs]
     if args.blend:
         save_blend(built)

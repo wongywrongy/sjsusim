@@ -136,6 +136,84 @@ describe('the world with a structure in it', () => {
     expect(s.x).toBeLessThan(30.1);
   });
 
+  // QA's case, from the Student Union's sunken court: seats with risers of 0.475 m, taller than a step of 0.4 m, on
+  // ground half a meter below them. A walker passes under their low edge; a jump lifts it the last step onto them.
+  it('never leaves a body for good on seats too tall to climb: it walks along them and down, only not up', () => {
+    // Eight rows up a slope that runs along (0.8, 0.6), like the real ones not square to the axes.
+    const up: XZ = [0.8, 0.6];
+    const bowl: StructuresFile = {
+      structures: [{ building: 'bowl', floors: [{ id: 'seats', ring: [[52.4, 18.8], [60.4, 24.8], [55.6, 31.2], [47.6, 25.2]], slope: [50, 22, 0.475, 58, 28, 4.275], riser: 0.475 }], walls: [], blocks: [] }],
+    };
+    const w = buildWorld(manifestOf(building('shed', box(60, 0, 70, 10))), Heightfield.flatOver({ minX: -100, minZ: -100, maxX: 200, maxZ: 200 }), [], bowl);
+    const q = createWorldQuery(w);
+    const yawOf = (dx: number, dz: number) => Math.atan2(dx, -dz);
+    const push = (s: ReturnType<typeof createPlayerState>, dx: number, dz: number, ticks: number, jump = false) => {
+      const cmd = emptyCommand(yawOf(dx, dz), 0);
+      cmd.moveZ = 1;
+      for (let n = 0; n < ticks; n++) {
+        cmd.jump = jump && s.grounded;
+        stepPlayer(s, cmd, w);
+        expect(q.isFree(playerMover(s))).toBe(true);
+      }
+    };
+    const along = (s: { x: number; z: number }) => (s.x - 50) * up[0] + (s.z - 22) * up[1]; // meters past the low edge
+
+    const s = createPlayerState();
+    placeOnGround(s, 50 - 2 * up[0], 22 - 2 * up[1], w);
+    push(s, up[0], up[1], 240, true); // at the seats, jumping all the way
+    for (let n = 0; n < 60; n++) stepPlayer(s, emptyCommand(yawOf(up[0], up[1]), 0), w);
+    expect(s.grounded).toBe(true);
+    expect(s.y).toBeGreaterThan(0.475 - 1e-9); // lifted onto the seats
+    expect(s.y).toBeCloseTo(q.floorAt(playerMover(s)), 9);
+    expect(along(s)).toBeLessThan(1.5); // and no further up them than a jump reaches
+
+    const on = { ...s };
+    for (const jump of [false, true]) {
+      const t = { ...on };
+      push(t, up[0], up[1], 120, jump); // up: too tall, with or without jumping
+      expect(along(t) - along(on)).toBeLessThan(0.02);
+    }
+    for (const side of [1, -1]) {
+      const t = { ...on };
+      push(t, -up[1] * side, up[0] * side, 60); // along the row, both ways
+      expect(Math.hypot(t.x - on.x, t.z - on.z)).toBeGreaterThan(1);
+      expect(t.y).toBeCloseTo(on.y, 4);
+    }
+    for (const turn of [0, 0.7, -0.7]) {
+      const t = { ...on };
+      const [dx, dz] = [-up[0] * Math.cos(turn) + up[1] * Math.sin(turn), -up[1] * Math.cos(turn) - up[0] * Math.sin(turn)];
+      push(t, dx, dz, 120); // down, straight and at a slant: off the seats and back on the ground
+      expect(along(t)).toBeLessThan(-1);
+      expect(t.y).toBe(0);
+    }
+  });
+
+  it('pushes a body out that is not free where it stands, on its next step, instead of holding it for good', () => {
+    const w = world();
+    const q = createWorldQuery(w);
+    // In the mass under the terrace, feet on the ground: as if the block had arrived around it.
+    const s = createPlayerState();
+    Object.assign(s, { x: 10, y: 0, z: 25, grounded: true });
+    expect(q.isFree(playerMover(s))).toBe(false);
+    const cmd = emptyCommand(0, 0);
+    cmd.moveZ = 1;
+    stepPlayer(s, cmd, w);
+    expect(q.isFree(playerMover(s))).toBe(true);
+    expect(Math.hypot(s.x - 10, s.z - 25)).toBeLessThan(6); // the nearest way out, not somewhere across the map
+    const out = { x: s.x, z: s.z };
+    walkTo(w, s, s.x + (s.x - 10) * 2, s.z + (s.z - 25) * 2, 120); // and on from there
+    expect(Math.hypot(s.x - out.x, s.z - out.z)).toBeGreaterThan(1);
+
+    // The same for any body through ctx.query, here a wide one.
+    const cart = body(10, 25, 0, { radius: 0.8 });
+    const to = q.move(cart, 0.05, 0);
+    expect(to.hit).toBe(true);
+    expect(q.isFree({ ...cart, x: to.x, z: to.z })).toBe(true);
+    // And a body that is free is not moved about: one step is one step.
+    const free = body(-3, 25, 0);
+    expect(q.move(free, 0.05, 0)).toEqual({ x: -2.95, z: 25, hit: false });
+  });
+
   it('answers ctx.query for any body: floor, walls that cross it, room to stand', () => {
     const q = createWorldQuery(world());
     expect(q.floorAt(body(10, 25, 1.2))).toBe(1.2);

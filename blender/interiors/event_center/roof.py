@@ -114,6 +114,9 @@ def build(B):
             if u0 < u < u1:
                 B.prop("ec_speaker", u, -11.2, 12.3, 90)
                 B.prop("ec_speaker", u, N(-11.2), 12.3, -90)
+    # the outside model's roof towers reach down to 18.0: dark collars, or their pale feet show under the deck
+    for v0, v1 in ((-22.13, -15.25), (16.92, 23.77)):
+        B.zone("bowl_w").box(-14.98, v0 - 0.03, 17.96, -9.44, v1 + 0.03, F.DECK, DECK, skip="T")
     # what lamps, banks of floodlights and bright floors throw up under the roof and onto the end walls
     for u in (-17.0, -7.0, 3.0, 13.0, 23.0, 33.0, 43.0):
         for v, h in ((F.AXIS, 14.0), (-17.5, 12.6), (N(-17.5), 12.6)):

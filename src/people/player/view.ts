@@ -6,10 +6,10 @@ import type { Mover, WorldQuery } from '../../../shared/types';
 
 export const CHASE = {
   /** Meters behind the head, on foot and on the bike. */
-  back: 2.7,
+  back: 3.1,
   bike: 3.9,
   /** Over the right shoulder, and above the point between the eyes. */
-  side: 0.38,
+  side: 0.4,
   up: 0.12,
   /** What the camera needs around itself. The near plane is at 0.1 m. */
   room: 0.22,

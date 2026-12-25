@@ -59,6 +59,9 @@ def make():
     lower.lobby(B)
     concourse.shell(B)
     roof.build(B)
+    # the sill behind the louvres over the cut corners sticks 3 cm through the wall (kit/intrude.mjs; the other pieces it
+    # lists lie above a ceiling, are reveals of open doors, or face away)
+    B.cuts += [[-22.9, -33.1, 7.70, -18.0, -28.25, 7.80], [-22.9, 29.95, 7.70, -18.0, 34.8, 7.80]]
     print("seats:", count)
     return B
 

@@ -22,7 +22,7 @@ import { Ease, meterView } from './meter';
 import { prepareModels, setStoreys } from './models';
 import { LEVELS, type LightLevel, type LightOptions, optionsFromUrl } from './options';
 import { Picture } from './picture';
-import { SunShadow } from './shadows';
+import { SunShadow, closeShadows } from './shadows';
 import { Sky } from './sky';
 import { DEFAULT_DATE, type LocalDate, skyAtClock } from './solar';
 import { starTable } from './stars';
@@ -107,7 +107,8 @@ export function createLight(given: LightOptions = {}): LightSystem {
   let picture: Picture | null = null;
   let models: Object3D | null = null;
   let modelCheck = 0;
-  let postsElsewhere = false;
+  let sideCheck = 0;
+  let postsElsewhere = 0;
   const eased = new Ease(1.2);
   let metered = 0;
   let facing = { x: Number.NaN, y: 0, z: 0 };
@@ -187,7 +188,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       scene = ctx.scene;
       renderer = ctx.renderer;
       setStoreys(ctx.manifest.buildings);
-      installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, mirror: level.mirror, screenAO: level.hdr });
+      installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, mirror: level.mirror, screenAO: level.corners > 0 });
 
       const nature = import('../nature').then((n) => n.loadLampLights(ctx)).catch(() => null);
       const [trees, areas, paths, points, doors, built, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), list<PointFeature>(app, 'data/points.json'), list<Door>(app, 'data/nav/doors.json'), structuresOf(app), nature]);
@@ -248,8 +249,8 @@ export function createLight(given: LightOptions = {}): LightSystem {
       renderer.toneMapping = CustomToneMapping;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = PCFShadowMap;
-      if (level.hdr) {
-        picture = new Picture(renderer, ctx.scene, { samples: 4, occlusion: true, glow: 0.035 });
+      if (level.hdr || level.corners > 0) {
+        picture = new Picture(renderer, ctx.scene, { samples: 4, corners: level.corners, glow: level.hdr ? 0.035 : 0, hdr: level.hdr });
         picture.share();
         picture.install();
       }
@@ -288,6 +289,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
 
       // Models that arrive or leave change the cached far shadows; so does a jump.
       if (jumped || renderer.info.memory.geometries !== geometries) shadow.invalidate();
+      if (renderer.info.memory.geometries !== geometries || ++sideCheck % 120 === 0) closeShadows(ctx.scene);
       geometries = renderer.info.memory.geometries;
       shadow.prepare(cam);
       view.update(cam, now.lamps, size.y);
@@ -297,10 +299,13 @@ export function createLight(given: LightOptions = {}): LightSystem {
       if (++modelCheck % 30 === 1) {
         models = models?.parent ? models : (ctx.scene.getObjectByName('models') ?? null);
         if (models) prepareModels(models);
-        const posts = postsElsewhere ? null : ctx.scene.getObjectByName('nature:furniture');
-        if (posts) {
-          postsElsewhere = true;
-          view.drawnElsewhere(lamps.filter((l) => l.source === 'map' && l.kind === 'path').map((l) => l.id));
+        // Mapped lamps have real models once the furniture is there: path lamps at once, street masts when they have been placed.
+        const posts = ctx.scene.getObjectByName('nature:furniture');
+        const masts = ((posts?.userData as { items?: Record<string, number> } | undefined)?.items?.street_light ?? 0) > 0;
+        const elsewhere = posts ? (masts ? 2 : 1) : 0;
+        if (elsewhere !== postsElsewhere) {
+          postsElsewhere = elsewhere;
+          view.drawnElsewhere(lamps.filter((l) => l.source === 'map' && (l.kind === 'path' || (masts && l.kind === 'street'))).map((l) => l.id));
         }
       }
     },

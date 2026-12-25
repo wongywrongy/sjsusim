@@ -1,56 +1,45 @@
 # Dusk Run
 
-`npm run dev`, then http://localhost:5173/labs/game-dusk-run/ (W push, mouse or A/D steer, S brake, R restart, M mute; touch: left half moves, right half looks). Watch a test rider: `?live=1&bot=good`, `lazy`, `newcomer` or `wander`.
+The game of version 1. The code is in `src/game/`; this page is its test bench: `/labs/game-dusk-run/`, or `?bot=good` (`lazy`, `newcomer`, `walker`, `wander`, `&seed=2`) to watch a test rider. `main.ts` lists the options for pictures.
 
 ## The loop
 
-Campus is a dark hole in a lit city. You ride in along Paseo de San Antonio with a lantern that is burning out. Each dead lamp you sweep past lights up, feeds the lantern and makes you faster, more so the closer you pass. Speed burns the lantern faster. If it dies you lose your line, and any burning lamp starts a new one in another color. Wake all twelve quarters and Tower Hall calls you home. A wave of light rolls out, your ride is drawn from above, and your best ride returns as a ghost.
+A flame waits beside a lamp on Tower Lawn. Take it (E) and the sun goes down and the campus lamps go out. The light fades unless you pass it on: every lamp you sweep past burns again and tops you up, and your way becomes a line of light. Nine quarters each need a share of their lamps. When all are awake, Tower Hall calls with a shaft of light. Bring the light home, the rest of campus comes on in a wave, and the camera rises to watch your ride draw itself again.
 
-## Tuning (`tools/simulate.ts --seeds 24 --max 900`)
+Nothing holds the player. On foot or by bike, a run starts only by hand, can be put back at the first lamp, can be let go once the light has been out for 10 s, and ends by itself after 90 s in the dark. The hour then goes back to what it was.
 
-| Test rider | Finishes | Time | Lines | Lamps of 144 |
-|---|---|---|---|---|
-| Good line | 1 of 1 | 3:24 | 1 | 97 |
-| Lazy (nearest lamp) | 1 of 1 | 8:33 | 6 | 144 |
-| First-timer | 24 of 24 | 3:38 to 8:03, median 5:38 | 4 | 120 |
-| Wandering | 0 of 24 | - | - | 17 |
+## How it is worked out
 
-These riders know the paths and steer well. Expect real people to be slower. Measured with the landmark outlines of December 24. Lamps and routes come from the map and the walls, so run this again when either changes.
+- **Lamps, quarters, distances and the good line come from the map at every start** (`field.ts`, 0.9 s in a worker). They are the lamps Light draws, tested against everything solid: buildings, structures, props, furniture, trees and hedges. A lamp plays if someone on foot can carry the light to it.
+- **State is plain data** (`game.ts`, `rules.ts`), changed only in `step()`, for any number of carriers.
+- `places.ts` is the only campus-specific file: quarters by building id, start and goal.
 
-## Fun, and not
+## Numbers (simulated, map of December 25, 00:35)
 
-- **Good:** passing lamps at speed while windows come on, the dark gap at 4th Street, and the ending.
-- **Weak:** you do one thing for four minutes, with no tricks or surprises.
-- **Weak:** the best line never loses the light (lowest 24%), so experts race only the clock.
-- **Weak:** the layout never changes. I expect it to wear thin after five to ten rides.
-- **Unknown:** no person has played it or heard it.
+| Test rider | Finishes | Time |
+|---|---|---|
+| Good line, six tries | 6 of 6, each in one line | 3:01 to 3:17 |
+| Lazy, nearest lamp first | yes | 7:47 |
+| On foot | yes | 7:10 |
+| First-timer, 24 seeds | 24 of 24 | 4:30 to 21:25, median 10:15 |
+| Wandering | never | - |
 
-## How it teaches itself
+The good line is 1426 m with 243 lamps in play, and its longest dark stretch is 54 m. Test limits follow that length, so they move with the map.
 
-Key caps show only if you don't move. The first nine lamps stand in a row, so you light one by accident. If you stall, sparks lean toward the next lamp. The lantern gutters and a heartbeat starts before it dies.
+## Good, weak, unknown
 
-I showed screenshots to two AI agents that knew nothing about the game. They worked out the goal and the map. Still unclear to them: the second line color, why the light died, and where to go in the first seconds of Tower Hall's call if the beam is out of view.
-
-## Why only SJSU
-
-The start is a real row of lamps. The route is 7th Street, Paseo de San Carlos, the quad and the gaps between real buildings, and it ends at Tower Hall. **But only 10 of the 144 lamps are mapped.** I laid the other 134 along real footpaths.
+- **Good:** lamps coming on at speed, the red dying flame, the ending.
+- **Weak:** one action for the whole run, and the same layout every evening. It will wear thin after a handful of rides.
+- **Weak:** a simulated first ride takes about 10 minutes, not the 4 to 6 planned. Asking for fewer lamps (`share` in `places.ts`) hardly helps: 0.12 instead of 0.22 still gives 9:11, and one rider in 24 didn't finish within 25 minutes. Fewer quarters is the next thing to try, after a person has ridden it.
+- **Unknown:** no person has played it or heard its sounds.
 
 ## Needs
 
-- **Ride:** the real board and rider.
-- **Light:** one shared lamp system. Mine lights every lamp from one 7.6 MB texture.
-- **Facade, landmarks:** windows that switch on per building, above all in Tower Hall.
-- **Trees:** trunks you can hit. **Geodata:** more real lamps.
-- **Budget:** my own layer is about 8 draw calls and 31k triangles. The game's share is 25 and 25k at medium, 10 and 5k on phones, so it needs trimming.
+- **Light:** a switch per lamp. The game now writes strengths into Light's lamp table and hides the lit heads under dark glass; if that table changes, the campus stays lit during a run. Also a list of its lamps with ids, so the game needn't work out the same list again.
+- **Streaming or facades:** a switch per building for the windows. They burn all through a run.
+- **Ride:** the headlamp paints a white pool that competes with the flame. Off during a run?
+- **Budget:** at most 7 draw calls and about 4,800 triangles, counted, not measured.
 
 ## How it would grow
 
-- **Daily, first:** weather, closed paths and a new set of dead lamps, to fix the repetition.
-- **Friends:** ghosts (under 20 KB each), then several riders joining their lines.
-- **Bigger world:** it becomes what happens at sunset, and lamps you lit stay lit that evening.
-- **From people, cars and interiors:** people drawn to your light, cars to time at 4th Street, buildings to cut through, all on routes from `public/data/nav/`.
-- **Without them:** it still works. An empty, dark campus suits it.
-
-## Score: 7 out of 10
-
-The light and the ending are worth keeping whatever happens. It loses points for the single action, the fixed layout and never having been tried by hand. If you ride it twice and don't want a third go, cut the game and keep the finale.
+Weather and closed paths by the day, ghosts of friends (a ride is a few kB of points), several carriers joining one campus, and a longer run through the housing blocks in the east, whose lamps already play.

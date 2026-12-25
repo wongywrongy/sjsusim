@@ -352,7 +352,7 @@ export function createGameSystem(): DuskRunSystem {
       }
 
       const what = finale.running ? null : offer(state, ME, body(), f);
-      if (finale.flying) show('skip', 'Back to the ground', () => finale.skip());
+      if (finale.skippable) show('skip', 'Back to the ground', () => finale.skip());
       else show(what, what ? LABELS[what] : '', () => (wishes[ME] = what!));
 
       // The flame: waiting beside its lamp, or floating ahead of whoever carries it.

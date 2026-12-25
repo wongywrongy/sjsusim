@@ -97,7 +97,7 @@ const HEADS: Partial<Record<FieldLamp['head'], [half: number, from: number, to: 
 
 /** A closed drum, 1 wide to each side and 1 high. */
 function hood(): BufferGeometry {
-  const rings: [number, number][] = [[0, 0], [0.92, 0], [1, 0.12], [1, 0.88], [0.92, 1], [0, 1]];
+  const rings: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
   const p: number[] = [];
   const n: number[] = [];
   const S = 8;
@@ -110,8 +110,8 @@ function hood(): BufferGeometry {
         const up = k === 0 ? -1 : k === rings.length - 2 ? 1 : 0;
         n.push(up ? 0 : Math.cos(a), up, up ? 0 : Math.sin(a));
       };
-      v(k, i), v(k + 1, i + 1), v(k, i + 1);
-      v(k, i), v(k + 1, i), v(k + 1, i + 1);
+      if (rings[k]![0]) v(k, i), v(k + 1, i + 1), v(k, i + 1);
+      if (rings[k + 1]![0]) v(k, i), v(k + 1, i), v(k + 1, i + 1);
     }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));

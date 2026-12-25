@@ -1,5 +1,5 @@
 /**
- * Walks the Event Center without a renderer: the real campus data, the real floors and walls, terraces and stairs, no GLB.
+ * Walks the Event Center without a renderer: the real campus data, the real floors and walls, terraces, stairs and plants, no GLB.
  *   openArena  the world with this building in it
  *   Explorer   where a body can get to, starting outdoors (a flood over a grid)
  *   follow     the game's own walk mode along a path the explorer found
@@ -25,7 +25,12 @@ export async function openArena() {
   const bin = readFileSync(file('data/terrain.bin'));
   const terrain = Heightfield.fromFiles(json('data/terrain.json') as never, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
   const { file: structures } = checkStructures(json('data/structures.json'));
-  const world = buildWorld(manifest, terrain, [], structures);
+  // Trunks, hedges and shrubs as the game has them (src/app/start.ts): a new bed can close the way to a door.
+  const maybe = (path: string) => (existsSync(file(path)) ? (json(path) as never) : null);
+  const table = maybe('models/nature/trees/trees.json') as { variants?: never } | null;
+  const walk = maybe('data/nav/walk.json') as { edges?: never } | null;
+  const plants = { trees: maybe('data/trees.json'), variants: table?.variants ?? null, areas: maybe('data/areas.json'), ways: walk?.edges ?? null, solid: maybe('data/plants_solid.json') };
+  const world = buildWorld(manifest, terrain, [], structures, plants);
   const index = checkIndex(json('data/interiors/event_center_index.json'));
   const kit = existsSync(file(index.kit)) ? checkKit(json(index.kit)) : null;
   const indoors = new Indoors(index, kit, world.collision as never, world.groundAt, async (path) => json(path));

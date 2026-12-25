@@ -2,7 +2,8 @@
  * Test riders on the real bike. Each only returns a PlayerCommand, the same thing a keyboard makes, and moves through
  * stepPlayer, so what they can do is what a player can do.
  *
- *   good       knows campus: rides the planned line, passes lamps close, brakes for corners, sprints where the light allows
+ *   good       knows campus: rides the planned line, passes lamps close, brakes for corners, sprints where the light allows;
+ *              each seed takes the corners a little differently: practice() is the best of a few tries
  *   lazy       always the nearest dark lamp, never sprints
  *   newcomer   goes for dark lamps it can SEE, else for a quarter still dark on the map; steers late and a bit off,
  *              sprints on a whim, stops to look around, plans nothing
@@ -24,6 +25,8 @@ import { type LampWays, type Plan, lights, way } from './planner';
 
 export type RiderId = 'good' | 'lazy' | 'newcomer' | 'walker' | 'wander';
 export const ME = 'me';
+/** How the good rider takes corners, try by try: how far ahead they look, s, and how much pace they carry in. */
+const TRIES: [look: number, care: number][] = [[0.42, 1], [0.36, 0.92], [0.42, 0.85], [0.32, 0.8], [0.48, 0.9], [0.36, 0.74]];
 
 const bearing = (dx: number, dz: number) => Math.atan2(dx, -dz);
 export const bodyOf = (s: PlayerState): Body => ({ x: s.x, z: s.z, speed: Math.hypot(s.vx, s.vz) });
@@ -149,6 +152,8 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
   let hadLight = true;
   let wasDark = false;
   let want = -2;
+  /** Lamps in a row that no quarter needed: after a few, even a newcomer looks at the map. */
+  let astray = 0;
   let homeward = false;
   // hands
   let yaw = NaN;
@@ -205,7 +210,7 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
       const v = Math.hypot(s.vx, s.vz) > 1 ? bearing(s.vx, s.vz) : s.yaw;
       lamps.forEach((l, i) => {
         const d = Math.hypot(l.x - s.x, l.z - s.z);
-        if (d > 90 || lit(run, i) || !open(run, i)) return;
+        if (d > 90 || lit(run, i) || !open(run, i) || (astray >= 3 && !asleep(run, i))) return;
         const turn = Math.abs(wrapAngle(bearing(l.x - s.x, l.z - s.z) - v));
         const c = d * (1 + 1.1 * turn) * (0.85 + 0.3 * rnd()) * (asleep(run, i) ? 1 : 2.4);
         if (turn < 1.7 && c < best && segmentClear(col, here(s), l.pass, 0.05)) {
@@ -217,7 +222,7 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
         // Nothing in sight: stop, look at the map, make for the nearest quarter that is still dark.
         pause = 0.4 + rnd() * 1.2;
         want = along(s, (i) => asleep(run, i) && rnd() < 0.7);
-      }
+      } else astray = asleep(run, want) ? 0 : astray + 1;
     } else want = along(s, (i) => asleep(run, i));
     go(s, want >= 0 ? beside(want) : goal);
   }
@@ -292,7 +297,8 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
       }
 
       const clumsy = id === 'newcomer';
-      const { yaw: aim, safe } = f.steer(s, dt, clumsy ? 0.5 : 0.42, clumsy ? 1.12 : 1);
+      const [look, care] = clumsy ? [0.5, 1.12] : TRIES[id === 'good' ? (seed - 1) % TRIES.length : 0]!;
+      const { yaw: aim, safe } = f.steer(s, dt, look, care);
       if (clumsy) {
         offIn -= dt;
         if (offIn <= 0) {
@@ -380,6 +386,14 @@ export function play(id: RiderId, seed: number, field: Field, world: PlayerWorld
     if (i % 12 === 0) out.track.push(Math.round(s.x * 10) / 10, Math.round(s.z * 10) / 10);
   }
   return out;
+}
+
+/** What somebody rides who has done it a few times: the best of the good rider's tries, fewest lines first, then time. */
+export function practice(field: Field, world: PlayerWorld, ways: LampWays, limit: number, plan: Plan): { best: Outcome; seed: number; all: Outcome[] } {
+  const all = TRIES.map((_, i) => play('good', i + 1, field, world, ways, limit, plan));
+  const rank = (o: Outcome) => (o.run.done < 0 ? 1e6 : 0) + o.run.lines * 1e4 + o.run.done;
+  const best = all.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+  return { best, seed: all.indexOf(best) + 1, all };
 }
 
 export { rideSpeed, polylineLength, TUNE };

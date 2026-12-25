@@ -15,8 +15,9 @@ TEX = {
     "concrete": (lambda: texgen.concrete(512, 4.0, "#f1f0ec", 4, mottle=0.05, pits=0.35), 0.88, 0.0, 0.8),
     "gravel": (lambda: texgen.gravel(1024, 3.0, "#f1efe9", 8, stone=0.022, relief=0.006, tone=0.12), 0.95, 0.0, 0.8),
     "tile": (lambda: texgen.tiles(512, 8, 8, tile=(0.2, 0.2), joint=0.008, colors=("#f0efed", "#e9e8e6", "#f4f3f1"), grout="#b9b8b4", seed=31), 0.6, 0.0, 0.6),
+    "translucent_block": (lambda: texgen.tiles(512, 8, 8, tile=(0.19, 0.19), joint=0.012, colors=("#dfe6e0", "#cfd9d3", "#eaeeea"), grout="#fbfbf8", seed=5, bevel=0.03, relief=0.012), 0.22, 0.0, 1.0),
 }
-PLAIN = {"metal": (0.5, 0.25), "metal_panel": (0.38, 0.55), "metal_roof": (0.45, 0.3), "paint": (0.7, 0.0), "glassblock": (0.25, 0.1)}
+PLAIN = {"metal": (0.5, 0.25), "metal_panel": (0.38, 0.55), "metal_roof": (0.45, 0.3), "paint": (0.7, 0.0)}
 
 
 def library(prefix, folder, used, far=False, glass="#26323a"):
@@ -156,6 +157,28 @@ class Hall:
         if sill:
             m.c(color or self.wallc)
             m.wbox(wf, a - 0.06, b + 0.06, out, out + sill, c - 0.09, c - 0.005, mat, skip="K")
+
+    def ribbon(self, wf, s0, s1, c, d, group=3.7, panes=3, rows=(), depth=0.1, frame="#44736b", out=0.0, extra=0.0, post=0.13, color=None):
+        """A long band of panes in groups with double posts between them, so that the game puts a room of its own behind each
+        group. extra: height below the head of one more bar in every third group. Returns the hole."""
+        k = max(1, round((s1 - s0) / group))
+        w = (s1 - s0) / k
+        g = out - (0.02 if self.lod else depth + 0.02)
+        self.reveal(wf, (s0, s1, c, d), depth + 0.02, color or self.wallc, out=out)
+        for i in range(k):
+            a, b = s0 + w * i + (post / 2 if i else 0), s0 + w * (i + 1) - (post / 2 if i < k - 1 else 0)
+            more = (d - c - extra,) if extra and i % 3 == 1 else ()
+            self.window(wf, (a, b, c, d), cols=panes, rows=tuple(rows) + more, depth=depth, frame=frame, out=out, sill=0, reveal=False)
+            if i:
+                self.m.c(frame).poly([wf.P(a - post, c, g + 0.03), wf.P(a, c, g + 0.03), wf.P(a, d, g + 0.03), wf.P(a - post, d, g + 0.03)], "metal", wf.n3())
+        return (s0, s1, c, d)
+
+    def vent(self, wf, s, z, w=0.4, h=0.17, out=0.0, color="#6b6a63"):
+        if self.lod:
+            return
+        m, n = self.m, wf.n3()
+        m.c(color).wbox(wf, s - w / 2, s + w / 2, out, out + 0.02, z, z + h, "metal", skip="K")
+        m.c("#262624").poly([wf.P(s - w / 2 + 0.03, z + 0.03, out + 0.025), wf.P(s + w / 2 - 0.03, z + 0.03, out + 0.025), wf.P(s + w / 2 - 0.03, z + h - 0.03, out + 0.025), wf.P(s - w / 2 + 0.03, z + h - 0.03, out + 0.025)], "metal", n)
 
     def row(self, wf, first, bay, count, w, levels, **kw):
         """Holes for `count` windows on each level [(sill, head)]."""
@@ -333,7 +356,7 @@ def finish(track_file, folder, name, osm, prefix, build, views, args, glass="#26
         near = near or got
         H, fr = got[0], got[1]
         if lod:
-            H.m.fold({"concrete": "stucco", "metal": "stucco", "paint": "stucco", "lamp": "stucco", "tile": "stucco", "glassblock": "stucco", "metal_panel": "stucco", "metal_roof": "stucco"})
+            H.m.fold({"concrete": "stucco", "metal": "stucco", "paint": "stucco", "lamp": "stucco", "tile": "stucco", "translucent_block": "stucco", "metal_panel": "stucco", "metal_roof": "stucco"})
         lib, size = library(prefix, os.path.join(folder, "textures"), H.m.mats, far=lod == 1, glass=glass)
         H.m.to_object(fr, lib, scene.collection(H.m.name), tex_scale=size)
         objs[lod] = H.m.objects

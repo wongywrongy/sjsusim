@@ -33,3 +33,6 @@ One line each. Newest last.
 - Every area of the world is one entry in `data/areas.json` with one command to download and build it. Only campus is built until campus is done; then one test block next to it.
 - Looks before loading (owner, Dec 25): trees, textures and depth come first; the 10 second start and the download limits of the brief no longer count. Frame cost on a MacBook Air and memory still do.
 - The game starts at `high` on desktop graphics cards, at `medium` on laptops, at `low` on phones.
+- Version 1.0 is frozen at 02:15 on Dec 25 (owner: finish the plan, then end the swarm). What is not in the main game by then is off and listed as such.
+- The passing-period prototype is deleted; Dusk Run is the game. It stays in the git history.
+- `npm run build` needs only Node: shrub placement (Python) runs with `npm run data`, not with the build.

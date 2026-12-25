@@ -25,6 +25,17 @@ const SETS = {
     signals_night: 'pos=-262,-83&look=128,2&time=21',
     above_7th: 'pos=330,30,272&look=0,-45&time=13',
   },
+  cars: {
+    near_4th: 'pos=-211.5,-0.1&look=287,-14&time=15.5',
+    front_4th: 'pos=-216.5,2.9&look=11,-14&time=15.5',
+    near_10th: 'pos=584.7,51.5&look=286,-14&time=15.5',
+    row_san_fernando: 'pos=20,-262&look=68,-6&time=15.5',
+    lot: 'pos=139,-170&look=150,-10&time=15.5',
+    garage_roof: 'pos=215.4,14.4,226&look=160,-10&time=15.5',
+    garage_deck: 'pos=226.4,5.8,-440&look=20,-6&time=15.5',
+    above: 'pos=-200,45,60&look=20,-50&time=13',
+    night: 'pos=-211.5,-0.1&look=300,-8&time=21',
+  },
 };
 const [set = 'paint', query = ''] = process.argv.slice(2);
 // one set, several (paint+furniture), or the view parameters of a single picture

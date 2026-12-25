@@ -9,6 +9,8 @@ import { DoubleSide, type IUniform, type Material, MeshDepthMaterial, MeshStanda
 
 /** `_part` in the model files. */
 export const PART = { skin: 0, top: 1, bottom: 2, shoes: 3, hair: 4, plain: 5, eyes: 6, under: 7 } as const;
+/** Meters that a full `_blink` stands for: how far a point of the eyelid goes when the eye shuts. */
+export const BLINK = 0.03;
 /** Bones in the model files, and which two carry the head. */
 export const FILE_BONES = 53;
 
@@ -19,6 +21,7 @@ const PARS = /* glsl */ `
 attribute vec4 _bones;
 attribute vec4 _weights;
 attribute vec4 _part;
+attribute vec4 _blink;
 uniform highp sampler2D pePoses;
 uniform int peRows;
 #ifdef USE_BATCHING
@@ -43,6 +46,8 @@ void peSkin( vec3 at, vec3 n ) {
   pePose = peInfo( 0 );
   peLook = peInfo( 1 );
   int a = int( pePose.x ), b = int( pePose.y );
+  float shut = peInfo( 3 ).z;
+  if ( shut > 0.0 ) at += _blink.xyz * ( shut * ${BLINK.toFixed(3)} );
   peAt = vec3( 0.0 );
   peNormal = vec3( 0.0 );
   peHead = 0.0;
@@ -76,10 +81,12 @@ const VARYINGS = /* glsl */ `
 varying vec2 vPeUv;
 flat varying vec4 vPe; // layer, part, fade, shade of the skin
 flat varying vec3 vPeTint;
+varying float vPeHead;
 `;
 
 const SET = /* glsl */ `
 vPeUv = uv;
+vPeHead = peHead;
 vPe = vec4( pePose.w, _part.x, peLook.z, peLook.w );
 {
   vec4 c = peInfo( 2 );
@@ -91,11 +98,14 @@ vPe = vec4( pePose.w, _part.x, peLook.z, peLook.w );
 const FRAGMENT = /* glsl */ `
 uniform highp sampler2DArray peColors;
 uniform highp sampler2DArray peReliefs;
+uniform float peHeadless;
 float peNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 `;
 
 const COLOR = /* glsl */ `
 {
+  // Seen through the body's own eyes: no head and no neck, and nothing right in front of the lens.
+  if ( peHeadless > 0.5 && ( vPeHead > 0.12 || dot( vViewPosition, vViewPosition ) < 0.035 ) ) discard;
   vec3 at = vec3( vPeUv, vPe.x );
   vec4 texel = texture( peColors, at );
   if ( vPe.z < 1.0 && peNoise( gl_FragCoord.xy ) >= vPe.z ) discard;
@@ -150,13 +160,12 @@ function swap(text: string, find: string, put: string): string {
 }
 
 function patchVertex(shader: WebGLProgramParametersWithUniforms, visible: boolean): void {
-  let v = swap(shader.vertexShader, 'void main() {', `${visible ? `${VARYINGS}\nuniform float peHeadless;` : ''}\nPE_PARS\nvoid main() {`);
+  let v = swap(shader.vertexShader, 'void main() {', `${visible ? VARYINGS : ''}\nPE_PARS\nvoid main() {`);
   // getIndirectIndex is declared by the batching chunk, which comes before main as well.
   v = v.replace('PE_PARS', () => PARS);
   if (v.includes('#include <beginnormal_vertex>') && visible) {
     v = swap(v, '#include <beginnormal_vertex>', 'peSkin( position, normal );\nvec3 objectNormal = peNormal;');
     v = swap(v, '#include <begin_vertex>', `vec3 transformed = peAt;\n${SET}`);
-    v = swap(v, '#include <project_vertex>', '#include <project_vertex>\nif ( peHeadless > 0.5 && peHead > 0.4 ) gl_Position = vec4( 0.0, 0.0, - 10.0, 1.0 );');
   } else v = swap(v, '#include <begin_vertex>', 'peSkin( position, vec3( 0.0, 1.0, 0.0 ) );\nvec3 transformed = peAt;');
   shader.vertexShader = v;
 }

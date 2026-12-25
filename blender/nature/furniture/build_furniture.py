@@ -1,8 +1,10 @@
 # Street furniture for the SJSU campus (nature and ground track).
 #
 #   node tools/blender.mjs blender/nature/furniture/build_furniture.py
+#   node tools/blender.mjs blender/nature/furniture/build_furniture.py -- --only street_light,parking_meter
+#       (only those models; the others keep their entry in furniture.json, and the .blend is not written)
 #
-# Builds six models procedurally, each at two levels of detail, and writes
+# Builds the models procedurally, each at two levels of detail, and writes
 #   public/models/nature/furniture/<name>_lod0.glb, <name>_lod1.glb, furniture.json
 #   blender/nature/furniture/furniture.blend        (all models in a row, for inspection)
 #
@@ -16,9 +18,14 @@
 #     v = 1 - roughness here and the GLB reads back v = roughness.
 #   * NORMAL: custom split normals, face-area weighted inside each smooth fan, so flat bars and
 #     slats read flat, chamfers read as rounded edges and tubes read round.
-#   * lamp_post GLBs carry an empty node "light" at the centre of the globe.
+#   * lamp_post GLBs carry an empty node "light" at the centre of the globe, street_light GLBs at the
+#     middle of the lens. The street light is built 9.6 m high with a 2.4 m arm; the game stretches it
+#     to the height and the arm of each of the city's lights (light[1] and light[2] are those two sizes).
+#   * The city's street things (street_light, parking_meter, parking_meter_twin)
+#     keep their origin where they are fixed to the ground (the pole axis), whatever sticks out.
 #   * furniture.json: models.<name> = { files {lod0, lod1}, triangles {lod0, lod1}, vertices {lod0, lod1},
-#     bbox {min, max} (exported +Y up frame, both LODs together), bboxByLod, light [x, y, z] (lamp_post) }.
+#     bbox {min, max} (exported +Y up frame, both LODs together), bboxByLod, light [x, y, z] (lamps),
+#     foot {min [x, z], max [x, z]} (what stands on the ground, where the bbox is wider than that) }.
 #   * Every surface a player can see faces outwards and open ends are buried in a neighbouring part:
 #     the material is single sided. .tmp/nature/furniture/check_glb.mjs checks that from all round.
 #
@@ -50,12 +57,18 @@ BUDGETS = OrderedDict([
     ("bike_rack", (900, 150)),
     ("waste_bin", (2000, 250)),
     ("bollard", (400, 60)),
+    ("street_light", (900, 80)),
+    ("parking_meter", (400, 60)),
+    ("parking_meter_twin", (650, 110)),
+    ("bike_dock", (200, 40)),
+    ("bike_kiosk", (260, 50)),
 ])
 
 # LOD1 must fill the same box as LOD0 to within this many metres. The bollard is the exception:
 # its 60 triangles do not stretch to the 12 mm base flange, which is 4 cm wider than the pipe.
+# The far street light has no base plate and no photocell, the far kiosk no base plate.
 LOD_BBOX_TOLERANCE = 0.02
-LOD_BBOX_TOLERANCE_BY_MODEL = {"bollard": 0.045}
+LOD_BBOX_TOLERANCE_BY_MODEL = {"bollard": 0.045, "street_light": 0.10, "bike_kiosk": 0.08}
 
 # Ambient occlusion baked into the vertex colour.
 AO_MIN = 0.60        # darkest multiplier (fully occluded)
@@ -102,6 +115,16 @@ M_VOID = Mat((0.010, 0.010, 0.010), 0.0, 0.90)       # inside of the bin
 M_REFLECT = Mat((0.800, 0.800, 0.760), 0.0, 0.30)    # reflective band on the bollard
 M_PLUG = Mat((0.012, 0.012, 0.012), 0.0, 0.60)       # umbrella hole plug
 M_RIVET = Mat((0.110, 0.110, 0.115), 1.0, 0.45)      # black-oxide rivets on the bin hood
+M_POLE = Mat((0.500, 0.510, 0.520), 1.0, 0.58)       # weathered hot-dip galvanized street light mast
+M_HEAD = Mat((0.300, 0.310, 0.320), 0.0, 0.50)       # grey painted die-cast lamp housing
+M_LENS = Mat((0.850, 0.850, 0.800), 0.0, 0.30, 1.0)  # LED lens of the street light, emissive
+M_PHOTO = Mat((0.060, 0.080, 0.140), 0.0, 0.35)      # photocell on the lamp housing
+M_METER = Mat((0.150, 0.155, 0.165), 0.0, 0.45)      # grey powder coat of the parking meter
+M_GLASS = Mat((0.012, 0.014, 0.016), 0.0, 0.12)      # dark display glass
+M_PLATE = Mat((0.070, 0.072, 0.075), 0.0, 0.70)      # dark steel base plate with an anti-slip coat
+M_DOCK = Mat((0.330, 0.340, 0.350), 0.0, 0.50)       # light grey powder coat (bike dock, kiosk)
+M_PANEL = Mat((0.620, 0.630, 0.620), 0.0, 0.55)      # blank information panel
+M_SOLAR = Mat((0.015, 0.022, 0.060), 0.0, 0.18)      # solar panel
 
 
 # --------------------------------------------------------------------------------------------
@@ -229,6 +252,8 @@ class Kit:
         self.L_uv = bm.loops.layers.uv.new("UVMap")
         self.tally = OrderedDict()
         self.empties = OrderedDict()
+        self.pin = False     # True: the origin stays where the builder put it (the pole axis), only lowered to the ground
+        self.foot = None     # (min x, min y, max x, max y) of what stands on the ground, when the bbox is wider
 
     # ---- faces -------------------------------------------------------------------------
     def _face(self, verts, mat):
@@ -1042,6 +1067,212 @@ def build_bollard(k):
         k.bolt(V(0.106 * math.cos(a), 0.106 * math.sin(a), 0.012), up, 0.009, 0.006, "rivet", M_ZINC)
 
 
+# --------------------------------------------------------------------------------------------
+# 7. Street light of the city: tapered galvanized mast, upswept arm over the roadway, flat LED
+#    cobra head. Plain: no banners, no signs, no maker's shapes.
+# --------------------------------------------------------------------------------------------
+MAST_HEIGHT = 9.6     # middle of the lens above the ground: the median of the city's lamp heads in the lidar
+MAST_ARM = 2.4        # middle of the lens in front of the pole axis: the city's usual 8 ft arm
+
+
+def squircle(hw, hh, n, phase=0.0):
+    """Section between a box and an ellipse, counter-clockwise, half sizes hw x hh."""
+    out = []
+    for j in range(n):
+        a = phase + TAU * j / n
+        c, s = math.cos(a), math.sin(a)
+        out.append((hw * math.copysign(abs(c) ** 0.5, c), hh * math.copysign(abs(s) ** 0.5, s)))
+    return out
+
+
+def loft_front(k, sections, n, mat, label, **kw):
+    """Skin over sections that follow each other towards the front (-Y): (distance in front of
+    the origin, height of the middle, half width, half height). Both ends are closed."""
+    rings = [[V(a, -d, zc + b) for a, b in squircle(hw, hh, n, PI / n)] for d, zc, hw, hh in sections]
+    return k.grid(rings, mat, label, closed=True, cap0=True, cap1=True, **kw)
+
+
+def build_street_light(k):
+    hi = k.lod == 0
+    k.pin = True
+    k.foot = (-0.11, -0.11, 0.11, 0.11)       # the shaft; the base plate is flush with the pavement
+    H, ARM = MAST_HEIGHT, MAST_ARM
+    k.empties["light"] = V(0.0, -ARM, H)
+    pole = M_POLE
+    ZP = 9.02                     # top of the pole
+    R0, R1 = 0.105, 0.060         # shaft radius at the base plate and at the top
+    ZA = 8.76                     # where the arm leaves the pole
+    ZH = H + 0.047                # middle of the lamp housing; its lens looks down from H - 0.008
+    up = V(0.0, 0.0, 1.0)
+
+    def pole_r(z):
+        return R0 + (R1 - R0) * z / ZP
+
+    # the arm in the plane x = 0: (distance in front of the pole axis, height); it ends inside the housing
+    arm = [(0.0, ZA), (0.62, H - 0.05), (ARM - 0.38, ZH - 0.003)]
+
+    if not hi:
+        k.lathe([(R0, 0.0), (R1, ZP)], 6, pole, "shaft", cap1=True)
+        low = [arm[0], (0.42, H - 0.20), (0.95, ZH - 0.035), arm[2]]
+        k.sweep([V(0.0, -d, z) for d, z in low], circle_profile(0.034, 4, PI / 4), pole, "arm", V(1.0, 0.0, 0.0))
+        loft_front(k, [(ARM - 0.44, ZH, 0.046, 0.040), (ARM - 0.22, ZH + 0.004, 0.170, 0.058), (ARM + 0.24, ZH + 0.004, 0.170, 0.054),
+                       (ARM + 0.32, ZH, 0.080, 0.026)], 4, M_HEAD, "head", crease_v=30.0)
+        z = H - 0.008
+        k.poly([V(-0.105, -(ARM + 0.17), z), V(-0.105, -(ARM - 0.17), z), V(0.105, -(ARM - 0.17), z), V(0.105, -(ARM + 0.17), z)], M_LENS, "lens")
+        return
+
+    # base plate on its four anchor bolts
+    k.lathe([(0.250, 0.0), (0.250, 0.028, 'h'), (0.238, 0.032, 'h'), (0.090, 0.032)], 4, pole, "base", phase=PI / 4, crease_v=10.0)
+    for q in range(4):
+        a = q * PI / 2
+        p = V(0.190 * math.cos(a + PI / 4), 0.190 * math.sin(a + PI / 4), 0.032)
+        k.bolt(p, up, 0.019, 0.016, "hex", M_ZINC, spin=0.4 * q)
+        k.bolt(p + V(0.0, 0.0, 0.016), up, 0.010, 0.020, "stud", M_ZINC)
+    # weld collar, tapered shaft, domed cap
+    shaft = [(0.120, 0.026), (0.120, 0.044, 'h'), (pole_r(0.06), 0.060, 'h'), (pole_r(3.0), 3.0, 's'), (pole_r(6.0), 6.0, 's'),
+             (R1, ZP, 'h'), (R1 * 0.62, ZP + 0.022, 's'), (0.0, ZP + 0.030)]
+    k.lathe(shaft, 16, pole, "shaft")
+    # hand-hole cover on the pavement side, with two screws
+    a0, a1, n_a = rad(90.0 - 21.0), rad(90.0 + 21.0), 4
+    za, zb = 0.36, 0.60
+
+    def door_ring(z, lift):
+        r = pole_r(z) + lift
+        return [V(r * math.cos(a0 + (a1 - a0) * j / n_a), r * math.sin(a0 + (a1 - a0) * j / n_a), z) for j in range(n_a + 1)]
+
+    rings = [door_ring(za, -0.004), door_ring(za, 0.005), door_ring(zb, 0.005), door_ring(zb, -0.004)]
+    door = pole.scaled(0.86)
+    k.grid(rings, door, "door", closed=False, crease_u=40.0, crease_v=None, check=False)
+    for side in (0, n_a):
+        col = [r[side] for r in rings]
+        k.poly(col if side == 0 else list(reversed(col)), door, "door")
+    for z in (za + 0.030, zb - 0.030):
+        k.bolt(V(0.0, pole_r(z) + 0.004, z), V(0.0, 1.0, 0.02), 0.007, 0.004, "rivet", M_ZINC)
+    # clamp of the arm around the pole
+    rb = pole_r(ZA) + 0.013
+    k.lathe([(pole_r(ZA - 0.10) - 0.003, ZA - 0.100), (rb, ZA - 0.086, 'h'), (rb, ZA + 0.086, 'h'), (pole_r(ZA + 0.10) - 0.003, ZA + 0.100)], 16, pole, "clamp")
+    # the arm: out of the pole, up and over the roadway; both ends are buried
+    pts = fillet2d(arm, 1.1, 6)
+    k.sweep([V(0.0, -d, z) for d, z in pts], circle_profile(0.030, 8), pole, "arm", V(1.0, 0.0, 0.0))
+    # flat cobra head: neck on the arm, wide housing, short nose
+    loft_front(k, [(ARM - 0.44, ZH, 0.040, 0.036), (ARM - 0.33, ZH, 0.046, 0.040), (ARM - 0.27, ZH + 0.003, 0.100, 0.046),
+                   (ARM - 0.20, ZH + 0.005, 0.150, 0.052), (ARM + 0.21, ZH + 0.004, 0.150, 0.050), (ARM + 0.29, ZH, 0.120, 0.038),
+                   (ARM + 0.32, ZH - 0.002, 0.060, 0.022)], 8, M_HEAD, "head", crease_v=50.0)
+    # the lens under it, a little proud of the housing
+    k.prism(rect_profile(0.210, 0.018), Matrix.Translation((0.0, -ARM, H + 0.001)) @ Matrix.Rotation(PI / 2, 4, 'Z'), 0.340, M_LENS, "lens")
+    # photocell on top
+    k.lathe([(0.034, -0.012), (0.034, 0.034, 'h'), (0.026, 0.045, 's'), (0.0, 0.048)], 10, M_PHOTO, "photocell",
+            xf=Matrix.Translation((0.0, -(ARM - 0.06), ZH + 0.050)))
+
+
+# --------------------------------------------------------------------------------------------
+# 8. Parking meter: pipe post, coin vault, housing with a display and a domed top. One head, or
+#    two on a yoke. The display (front) looks at the pavement. No maker's shapes, no markings.
+# --------------------------------------------------------------------------------------------
+def meter_head(k, x, hi):
+    body = M_METER
+    dome = M_METER.scaled(0.55)
+    xf = Matrix.Translation((x, 0.0, 0.0))
+    if not hi:
+        k.lathe([(0.0, 0.985), (0.056, 0.985, 'h'), (0.066, 1.165, 'h'), (0.066, 1.400, 'h'), (0.0, 1.470)], 6, body, "head", xf=xf, phase=PI / 6,
+                row_mats=[body, body, body, dome])
+        return
+    k.lathe([(0.030, 0.985), (0.058, 0.990, 'h'), (0.058, 1.150, 'h'), (0.040, 1.160)], 12, body.scaled(0.8), "vault", xf=xf)
+    rings = []
+    for z, hw, hd, r in ((1.150, 0.050, 0.040, 0.012), (1.172, 0.068, 0.055, 0.016), (1.385, 0.068, 0.055, 0.016),
+                         (1.428, 0.062, 0.050, 0.020), (1.456, 0.042, 0.034, 0.016)):
+        rings.append([V(x + a, b, z) for a, b in rounded_rect(hw, hd, r, 2)])
+    rings.append([V(x, 0.0, 1.470)])
+    k.grid(rings, body, "head", closed=True, row_mats=[body, body, dome, dome, dome], crease_u=30.0)
+    k.prism(rect_profile(0.008, 0.070), Matrix.Translation((x, -0.055, 1.322)), 0.092, M_GLASS, "display")
+    k.prism(rect_profile(0.006, 0.046), Matrix.Translation((x, -0.055, 1.232)), 0.080, M_ZINC, "slot")
+    k.prism(rect_profile(0.006, 0.030), Matrix.Translation((x, 0.055, 1.350)), 0.050, M_GLASS, "status")
+
+
+def build_parking_meter(k, twin=False):
+    hi = k.lod == 0
+    k.pin = True
+    k.foot = (-0.05, -0.05, 0.05, 0.05)
+    top = 0.975 if twin else 0.990
+    if hi:
+        k.lathe([(0.062, 0.0), (0.062, 0.008, 'h'), (0.030, 0.008, 'h'), (0.030, top)], 10, M_GALV, "post")
+    else:
+        k.lathe([(0.030, 0.0), (0.030, top)], 5, M_GALV, "post")
+    if not twin:
+        meter_head(k, 0.0, hi)
+        return
+    section = circle_profile(0.028, 8) if hi else rect_profile(0.050, 0.050)
+    k.prism(section, Matrix.Translation((0.0, 0.0, 0.975)), 0.290, M_GALV, "yoke")
+    for x in (-0.115, 0.115):
+        meter_head(k, x, hi)
+
+
+def build_parking_meter_twin(k):
+    build_parking_meter(k, twin=True)
+
+
+# --------------------------------------------------------------------------------------------
+# 9. Bike share dock: one module of a station, a low post on its slice of the base plate. The bike
+#    comes in from the front. Modules stand side by side, DOCK_PITCH apart. Plain grey, no brand.
+# --------------------------------------------------------------------------------------------
+DOCK_PITCH = 0.75
+
+
+def build_bike_dock(k):
+    hi = k.lod == 0
+    k.pin = True
+    k.foot = (-0.11, -0.06, 0.11, 0.30)       # the post; the plate is walked over
+    side = [(-0.06, 0.020), (0.30, 0.020), (0.30, 0.760), (0.24, 0.820), (0.12, 0.820), (-0.06, 0.400)]
+    if not hi:
+        k.prism([(-0.62, 0.0), (0.42, 0.0), (0.42, 0.030), (-0.62, 0.030)], Matrix.Identity(4), DOCK_PITCH, M_PLATE, "plate")
+        k.prism([side[0], side[1], (0.30, 0.820), side[4], side[5]], Matrix.Identity(4), 0.220, M_DOCK, "post")
+        return
+    k.prism([(-0.62, 0.0), (0.42, 0.0), (0.42, 0.022), (0.40, 0.030), (-0.58, 0.030), (-0.62, 0.012)], Matrix.Identity(4), DOCK_PITCH, M_PLATE, "plate")
+    k.prism(side, Matrix.Identity(4), 0.220, M_DOCK, "post")
+    # the slot that takes the bike, on the sloping front
+    sy, sz = 0.18, 0.42
+    sl = math.hypot(sy, sz)
+    ty, tz = sy / sl, sz / sl
+    ny, nz = -tz, ty                    # out of the slope: to the front and up
+
+    def on_slope(s, out):
+        return (-0.06 + ty * s + ny * out, 0.400 + tz * s + nz * out)
+
+    k.prism([on_slope(0.09, -0.012), on_slope(0.36, -0.012), on_slope(0.36, 0.004), on_slope(0.09, 0.004)], Matrix.Identity(4), 0.060, M_VOID, "slot")
+    # wheel guides on the plate and the release button on top
+    for x in (-0.045, 0.045):
+        k.prism(rect_profile(0.018, 0.034), Matrix.Translation((x, -0.30, 0.036)) @ Matrix.Rotation(PI / 2, 4, 'Z'), 0.500, M_DOCK.scaled(0.7), "guides")
+    k.lathe([(0.024, -0.006), (0.024, 0.006, 'h'), (0.0, 0.009)], 8, M_ZINC, "button", xf=Matrix.Translation((0.0, 0.18, 0.820)))
+
+
+# --------------------------------------------------------------------------------------------
+# 10. Kiosk of a bike share station: a pillar with a screen, a blank panel and a small solar panel.
+# --------------------------------------------------------------------------------------------
+def build_bike_kiosk(k):
+    hi = k.lod == 0
+    k.pin = True
+    k.foot = (-0.18, -0.10, 0.18, 0.10)
+    HW, HD = 0.170, 0.090
+    solar = Matrix.Translation((0.0, 0.0, 2.150)) @ Matrix.Rotation(rad(-18.0), 4, 'X')
+    if not hi:
+        rings = [[V(a, b, z) for a, b in rect_profile(2 * HW, 2 * HD)] for z in (0.0, 1.860)]
+        k.grid(rings, M_DOCK, "pillar", closed=True, cap1=True, crease_v=30.0)
+        y = -HD - 0.004
+        k.poly([V(-0.12, y, 1.27), V(0.12, y, 1.27), V(0.12, y, 1.53), V(-0.12, y, 1.53)], M_GLASS, "screen")
+        k.poly([V(-0.13, y, 0.545), V(0.13, y, 0.545), V(0.13, y, 1.095), V(-0.13, y, 1.095)], M_PANEL, "panel")
+        k.lathe([(0.022, 1.80), (0.022, 2.15)], 3, M_FRAME, "mast")
+        k.prism(rect_profile(0.340, 0.022), solar, 0.460, M_SOLAR, "solar")
+        return
+    k.prism(rect_profile(0.440, 0.024), Matrix.Translation((0.0, 0.0, 0.012)), 0.560, M_PLATE, "plate")
+    rings = [[V(a, b, z) for a, b in rounded_rect(hw, hd, 0.030, 2)] for z, hw, hd in ((0.020, HW, HD), (1.800, HW, HD), (1.860, HW - 0.020, HD - 0.020))]
+    k.grid(rings, M_DOCK, "pillar", closed=True, cap1=True, crease_u=30.0)
+    k.prism(rect_profile(0.008, 0.260), Matrix.Translation((0.0, -HD, 1.400)), 0.240, M_GLASS, "screen")
+    k.prism(rect_profile(0.006, 0.550), Matrix.Translation((0.0, -HD, 0.820)), 0.260, M_PANEL, "panel")
+    k.prism(rect_profile(0.030, 0.080), Matrix.Translation((0.085, -HD - 0.006, 1.190)), 0.070, M_FRAME, "reader")
+    k.lathe([(0.022, 1.840), (0.022, 2.150)], 8, M_FRAME, "mast")
+    k.prism(rect_profile(0.340, 0.022), solar, 0.460, M_SOLAR, "solar")
+
+
 MODELS = OrderedDict([
     ("bench", (build_bench, 1101)),
     ("picnic_table", (build_picnic_table, 1102)),
@@ -1049,6 +1280,10 @@ MODELS = OrderedDict([
     ("bike_rack", (build_bike_rack, 1104)),
     ("waste_bin", (build_waste_bin, 1105)),
     ("bollard", (build_bollard, 1106)),
+    ("street_light", (build_street_light, 1107)),
+    ("parking_meter", (build_parking_meter, 1108)),
+    ("parking_meter_twin", (build_parking_meter_twin, 1109)),
+    # ("bike_dock", (build_bike_dock, 1110)), ("bike_kiosk", (build_bike_kiosk, 1111)):  cut from version 1.0, not built
 ])
 
 
@@ -1175,10 +1410,23 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     material = make_material()
 
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
+    for name in only or []:
+        if name not in MODELS:
+            raise SystemExit("[furniture] --only: no model called %s" % name)
+    index_path = os.path.join(OUT_DIR, "furniture.json")
+    kept = {}
+    if only:
+        with open(index_path, encoding="utf-8") as fh:
+            kept = {k: v for k, v in json.load(fh)["models"].items() if k in MODELS}
+
     report = OrderedDict()
     placed = []
     over = []
     for name, (builder, seed) in MODELS.items():
+        if only and name not in only:
+            continue
         entry = OrderedDict(name=name, files={}, triangles={}, vertices={}, bboxByLod={})
         offset = Vector((0.0, 0.0, 0.0))
         for lod in (0, 1):
@@ -1193,6 +1441,11 @@ def main():
                     offset.x = 0.0
                 if abs(offset.y) < 0.003:
                     offset.y = 0.0      # symmetric models stay on their axis
+                if kit.pin:
+                    offset = Vector((0.0, 0.0, -round(lo[2], 4)))
+                if kit.foot:
+                    x0, y0, x1, y1 = kit.foot       # exported frame: z = -y
+                    entry["foot"] = {"min": [r4(x0), r4(-y1)], "max": [r4(x1), r4(-y0)]}
             tally = kit.tally
             empties = OrderedDict((n, p + offset) for n, p in kit.empties.items())
             ob, tris = kit.finalize(offset, material)
@@ -1254,10 +1507,16 @@ def main():
             "TEXCOORD_0": "data, not texture coordinates: u = metalness, v = roughness",
             "NORMAL": "split normals: flat parts flat, tubes and turned parts smooth",
         },
-        models=report,
+        models=dict(kept, **report),
     )
-    with open(os.path.join(OUT_DIR, "furniture.json"), "w", encoding="utf-8", newline="\n") as fh:
+    with open(index_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(doc, sort_keys=True, indent=2) + "\n")
+    if only:
+        print("[furniture] wrote %s and furniture.json in %.1fs; the .blend is written by a full build" % (", ".join(only), time.time() - t_start))
+        if over:
+            print("[furniture] OVER BUDGET: " + "; ".join(over))
+            sys.exit(1)
+        return
 
     # lay the models out in a row and save the inspection file (LOD0 in front, LOD1 behind)
     x = 0.0

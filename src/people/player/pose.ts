@@ -19,7 +19,7 @@ export interface BikeHold {
   pedals: { l: P3; r: P3 };
   /** Radians the pedals point down at the toes. */
   toe: number;
-  /** Lean of the back, radians from upright. */
+  /** Lean of the back, radians from upright. Negative: seen from the saddle. */
   bent: number;
 }
 
@@ -124,11 +124,15 @@ export class BodyPoser {
     const { pose, rig } = this;
     if (v.own) {
       // Running, the hands come up far enough to be seen at the lower edge of the view.
-      const up = 0.42 * Math.max(0, Math.min(1, (b.speed - 2.6) / 2.5));
+      const up = smooth(Math.max(0, Math.min(1, (b.speed - 2.6) / 2.6)));
       if (up > 0) {
         rig.solve(pose);
-        axis(spin, 0, 1, 0, 0, -up);
-        for (const s of ['l', 'r'] as const) rig.turn(pose, `upperarm_${s}`, [...spin]);
+        for (const s of ['l', 'r'] as const) {
+          const [x, y, z] = rig.at(`hand_${s}`);
+          // Most at the front of the swing, nothing behind the back.
+          const front = up * Math.max(0, Math.min(1, (z + 0.12) / 0.3));
+          rig.reach(pose, `hand_${s}`, x + (s === 'l' ? 0.03 : -0.03) * front, y + 0.13 * front, z + 0.17 * front);
+        }
       }
     }
     const h = b.hand;
@@ -192,9 +196,11 @@ export class BodyPoser {
       const [e, w] = [B[`lowerarm_${s}`]!, B[`hand_${s}`]!];
       const arm = (i: number, j: number) => Math.hypot(rig.rest[i * 3]! - rig.rest[j * 3]!, rig.rest[i * 3 + 1]! - rig.rest[j * 3 + 1]!, rig.rest[i * 3 + 2]! - rig.rest[j * 3 + 2]!);
       const own = arm(e, B[`upperarm_${s}`]!) + arm(w, e);
-      const more = Math.max(1, Math.min(1.3, span / (own * 0.985)));
-      rig.stretch[e] = rig.stretch[w] = more;
-      if (more > 1) rig.solve(pose);
+      const more = Math.max(0, Math.min(0.42, span / 0.985 - own));
+      // The upper arm is nearly out of the picture: it takes most of what is missing.
+      rig.stretch[e] = 1 + (more * 0.68) / arm(e, B[`upperarm_${s}`]!);
+      rig.stretch[w] = 1 + (more * 0.32) / arm(w, e);
+      if (more > 0) rig.solve(pose);
       rig.reach(pose, `hand_${s}`, wrist[0], wrist[1], wrist[2], 1, [out * 0.7, -1, -0.2]);
       curl(pose, s, BAR);
     }

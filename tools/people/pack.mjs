@@ -20,6 +20,8 @@ const raw = join(root, '.tmp/people/raw');
 const out = join(root, 'public/models/people');
 const cache = join(root, '.tmp/people/ktx2');
 export const UNIT = 2.5;
+/** Meters that a full _BLINK stands for, as in src/people/material.ts. */
+const BLINK = 0.03;
 const [SKIN, TOP, BOTTOM, SHOES, HAIR, PLAIN, EYES, UNDER] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /** Triangles per part and level. Faces and hands get the most, see `importance`. */
@@ -150,7 +152,7 @@ async function pack(id) {
       local[i] = map.get(v);
     });
     const n = order.length;
-    const pos = new Int16Array(n * 4), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bones = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), part = new Uint8Array(n * 4);
+    const pos = new Int16Array(n * 4), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bones = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), part = new Uint8Array(n * 4), blink = new Int8Array(n * 4);
     order.forEach((v, i) => {
       for (let c = 0; c < 3; c++) {
         pos[i * 4 + c] = clampInt(a.position[v * 3 + c] / UNIT, 32767);
@@ -166,6 +168,7 @@ async function pack(id) {
       weights[i * 4] = left;
       for (let c = 0; c < 4; c++) bones[i * 4 + c] = a.weights[v * 4 + c] > 0 ? a.bones[v * 4 + c] : a.bones[v * 4];
       part[i * 4] = a.part[v];
+      for (let c = 0; c < 3; c++) blink[i * 4 + c] = clampInt(Math.max(-1, Math.min(1, a.blink[v * 3 + c] / BLINK)), 127);
     });
     const three = (src, T, norm) => {
       const x = new T(n * 3);
@@ -181,6 +184,7 @@ async function pack(id) {
       .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(uv).setNormalized(true).setBuffer(buffer))
       .setAttribute('_BONES', doc.createAccessor().setType('VEC4').setArray(bones).setBuffer(buffer))
       .setAttribute('_WEIGHTS', doc.createAccessor().setType('VEC4').setArray(weights).setNormalized(true).setBuffer(buffer))
+      .setAttribute('_BLINK', doc.createAccessor().setType('VEC4').setArray(blink).setNormalized(true).setBuffer(buffer))
       .setAttribute('_PART', doc.createAccessor().setType('VEC4').setArray(part).setBuffer(buffer));
     scene.addChild(doc.createNode(`lod${level}`).setMesh(doc.createMesh(`lod${level}`).addPrimitive(prim)).setScale([UNIT, UNIT, UNIT]));
     counts.push(index.length / 3);

@@ -96,6 +96,36 @@ export const CURB_WIDTH = 0.15;
 
 /** Real size in meters of each texture layer's photographed patch (ground.json repeats these). */
 const TILE = { grass: 1.4, concrete: 2.0, pavers: 1.98, asphalt: 4.04, mulch: 2.0, soil: 2.0 } as const;
+/**
+ * Paving slabs lay the concrete texture down this small: its brush lines, 12 mm apart at the photographed size, come
+ * out 3.7 mm apart, which is a broom finish. The ground material hides the repeat (own start and direction per slab).
+ */
+const BROOM_TILE = 0.62;
+
+/**
+ * The paving of the 7th Street paseo (El Paseo de Cesar E. Chavez) between its two cross rows of palms, measured on the
+ * 2026 city aerial (6 cm per pixel) with .tmp/nature/paseo/measure*.py: the layout, no pixels.
+ * A field of square slabs set on their corners, a small tile let in at every second crossing both ways, and a grey
+ * band all round in which the palms stand. Drawn by the ground material on the `plates` surface inside this box,
+ * until the paseo gets a surface id of its own.
+ */
+export const PASEO_7TH = {
+  /** Middle of the diamond field, world meters (x, z). */
+  center: [147.28, -50.43] as [number, number],
+  /** Compass bearing of its long axis in degrees; the joints run 45 degrees to either side of it. */
+  bearing: 329.19,
+  /** Half the field across (15 half diagonals) and along (88 half diagonals), meters. */
+  halfWidth: 7.572,
+  halfLength: 44.42,
+  /** Width of the band round the field, meters. 3.3 to 3.7 on the aerial; its own joints are not measured. */
+  border: 3.3,
+  /** Distance between parallel joints: the side of a slab. Corner to corner it is 2.019 m. */
+  pitch: 1.4277,
+  /** Where the joints lie at the centre, in pitches along the two joint directions; tiles sit where both counts are even. */
+  phase: [0.25, 0.25] as [number, number],
+  /** Side of the inlaid tile, meters (0.36 to 0.42 on the aerial and a photo). */
+  inlay: 0.39,
+} as const;
 
 const look = (layer: number, tile: number, color: RGB, flags = 0, yOffset = 0, joint = 0, rough: [number, number] = [0.72, 0.96], contrast = 1): SurfaceLook => ({
   layer,
@@ -122,8 +152,8 @@ const MATT: [number, number] = [0.86, 1.0];
 export const LOOKS: Record<SurfId, SurfaceLook> = {
   [SURF.base]: look(TEX.mulch, TILE.mulch, [0.1, 0.066, 0.042], FLAG.stochastic, 0, 0, MATT),
   [SURF.lawn]: look(TEX.grass, TILE.grass, LAWN_COLOR, FLAG.stochastic | FLAG.lawn, 0, 0, [0.78, 0.98]),
-  [SURF.concrete]: look(TEX.concrete, TILE.concrete, [0.34, 0.33, 0.3], FLAG.joints, 0, 1.5, [0.7, 0.95], 0.75),
-  [SURF.plates]: look(TEX.concrete, TILE.concrete, [0.38, 0.365, 0.33], FLAG.joints, 0, 3.0, [0.7, 0.95], 0.75),
+  [SURF.concrete]: look(TEX.concrete, BROOM_TILE, [0.34, 0.33, 0.3], FLAG.joints, 0, 1.5, [0.7, 0.95], 0.75),
+  [SURF.plates]: look(TEX.concrete, BROOM_TILE, [0.38, 0.365, 0.33], FLAG.joints, 0, 3.0, [0.7, 0.95], 0.75),
   [SURF.pavers]: look(TEX.pavers, TILE.pavers, [0.25, 0.118, 0.085], 0, 0, 0, [0.62, 0.94]),
   [SURF.asphalt]: look(TEX.asphalt, TILE.asphalt, [0.15, 0.15, 0.15], FLAG.stochastic, 0, 0, [0.78, 0.97]),
   [SURF.road]: look(TEX.asphalt, TILE.asphalt, [0.092, 0.092, 0.097], FLAG.stochastic, -CURB_DROP, 0, [0.74, 0.97]),
@@ -135,7 +165,7 @@ export const LOOKS: Record<SurfId, SurfaceLook> = {
   [SURF.garden]: look(TEX.mulch, TILE.mulch, [0.08, 0.062, 0.04], FLAG.stochastic, 0, 0, MATT),
   [SURF.soil]: look(TEX.soil, TILE.soil, [0.19, 0.14, 0.09], FLAG.stochastic, 0, 0, MATT),
   [SURF.steps]: look(TEX.concrete, TILE.concrete, [0.36, 0.35, 0.32], 0, 0, 0, [0.7, 0.95], 0.6),
-  [SURF.urban]: look(TEX.concrete, TILE.concrete, [0.27, 0.27, 0.26], FLAG.joints, 0, 3.0, [0.7, 0.95], 0.6),
+  [SURF.urban]: look(TEX.concrete, BROOM_TILE, [0.27, 0.27, 0.26], FLAG.joints, 0, 3.0, [0.7, 0.95], 0.6),
   [SURF.yard]: look(TEX.grass, TILE.grass, [0.15, 0.15, 0.062], FLAG.stochastic, 0, 0, [0.85, 1.0], 0.8),
   [SURF.treeWell]: look(TEX.mulch, TILE.mulch, [0.09, 0.06, 0.04], FLAG.stochastic, 0, 0, MATT),
 };

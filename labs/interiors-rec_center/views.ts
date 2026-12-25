@@ -24,6 +24,7 @@ export const VIEWS: Record<string, View> = {
   void: rc(-14.5, 26.5, S, -118, -8),
   climbing: rc(-37.5, 15.0, G, -140, 16),
   'climbing-wide': rc(-48.8, 14.8, G, -28, 12),
+  'climbing-north': rc(-42.0, 10.5, G, 80, 7),
   lounge: rc(-32.0, 1.5, G, 128, 8),
   balcony: rc(-37.0, 9.0, S, 168, -6),
   gym: rc(3.6, 4.2, G, 27, 7),

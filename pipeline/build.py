@@ -35,6 +35,7 @@ import coords  # noqa: E402
 
 import geom  # noqa: E402
 import osm  # noqa: E402
+import roadway  # noqa: E402
 import rules  # noqa: E402
 import specs  # noqa: E402
 import structures  # noqa: E402
@@ -1212,6 +1213,79 @@ def load_tree_fixes(path, messages):
     return out
 
 
+def tree_id(x, z, prefix="t"):
+    """Id of a tree without a number of its own: where it was first found, in centimeters."""
+    return "%s%d_%d" % (prefix, round(x * 100), round(z * 100))
+
+
+def finish_tree_ids(trees):
+    """Every tree gets an id, and no two the same one. Trees that come without (another track added them) get theirs from their place."""
+    seen = set()
+    for t in trees:
+        tid = t.get("id") or tree_id(t["x"], t["z"])
+        k = 1
+        while tid in seen:
+            k += 1
+            tid = "%s.%d" % (t.get("id") or tree_id(t["x"], t["z"]), k)
+        t["id"] = tid
+        seen.add(tid)
+
+
+def roof_colors(entries, derived_dir, messages):
+    """roofColor from data/derived/roof_colors.json (measured on the city photos): sure measurements only, and
+    only buildings without a model of their own. A color an override has set stays. -> how many"""
+    p = derived_dir / "roof_colors.json"
+    if not p.exists():
+        return 0
+    try:
+        seen = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        messages.append("data/derived/roof_colors.json cannot be read: %s" % str(exc)[:80])
+        return 0
+    n = 0
+    for e in entries:
+        c = seen.get(e["id"]) if isinstance(seen, dict) else None
+        if not isinstance(c, dict) or c.get("confidence") != "high" or (e.get("model") or {}).get("path") or "roofColor" in e:
+            continue
+        if isinstance(c.get("srgb"), str) and re.match(r"^#[0-9a-fA-F]{6}$", c["srgb"]):
+            e["roofColor"] = c["srgb"].lower()
+            n += 1
+    return n
+
+
+def clear_roadway(trees, entries, terrain, messages):
+    """Trunks that stand in a roadway go behind the nearest curb (roadway.py has the rule). -> report"""
+    rep = {"inRoad": 0, "moved": 0, "kept": [], "crowded": 0}
+    road = roadway.load(messages)
+    if road is None:
+        return None
+    boxes = [(geom.polygons_bbox(e["footprint"]), e) for e in entries]
+    in_building = lambda x, z: any(x0 <= x <= x1 and z0 <= z <= z1 and geom.point_in_polygons(x, z, e["footprint"]) for (x0, z0, x1, z1), e in boxes)  # noqa: E731
+    moved = []
+    for t in trees:
+        out = road.way_out(t["x"], t["z"])
+        if out is None:
+            continue
+        rep["inRoad"] += 1
+        move, to = out
+        if to is not None and move <= roadway.MAX_MOVE:
+            x, z = rxz(to[0]), rxz(to[1])
+            if not road.inside(x, z) and not in_building(x, z):
+                t["x"], t["z"], t["y"] = x, z, ry(terrain.at(x, z))
+                rep["moved"] += 1
+                moved.append(t)
+                continue
+        rep["kept"].append(t["id"])
+    cells = {}
+    for t in trees:
+        cells.setdefault((math.floor(t["x"] / 2), math.floor(t["z"] / 2)), []).append(t)
+    for t in moved:
+        ci, cj = math.floor(t["x"] / 2), math.floor(t["z"] / 2)
+        if any(o is not t and math.hypot(o["x"] - t["x"], o["z"] - t["z"]) < 1.0 for i in (ci - 1, ci, ci + 1) for j in (cj - 1, cj, cj + 1) for o in cells.get((i, j), ())):
+            rep["crowded"] += 1
+    return rep
+
+
 def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=None):
     """Lidar trees when data/derived/trees.json exists; OSM trees that no lidar tree explains are kept.
 
@@ -1228,7 +1302,7 @@ def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=
     p = derived_dir / "trees.json"
     lidar_trees = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
     for t in lidar_trees:
-        rec = {"x": rxz(t["x"]), "y": ry(terrain.at(t["x"], t["z"])), "z": rxz(t["z"]),
+        rec = {"id": tree_id(t["x"], t["z"]), "x": rxz(t["x"]), "y": ry(terrain.at(t["x"], t["z"])), "z": rxz(t["z"]),
                "height": ry(t["height"]), "crownRadius": ry(t["crownRadius"]), "source": t.get("source", "lidar")}
         if t.get("species"):
             rec["species"] = t["species"]
@@ -1242,7 +1316,8 @@ def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=
                 break
         if near:
             continue
-        rec = {"x": o["x"], "y": ry(terrain.at(o["x"], o["z"])), "z": o["z"],
+        rec = {"id": o["id"] if isinstance(o.get("id"), str) and o["id"] else tree_id(o["x"], o["z"]),
+               "x": o["x"], "y": ry(terrain.at(o["x"], o["z"])), "z": o["z"],
                "height": OSM_TREE_HEIGHT, "crownRadius": OSM_TREE_CROWN_RADIUS, "source": "osm"}
         if o["tags"].get("leaf_type") == "broadleaved":
             rec["species"] = "broadleaf_medium"
@@ -1272,7 +1347,7 @@ def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=
     fixes = load_tree_fixes(TREE_FIXES, messages)
     added = 0
     for a in fixes["add"]:
-        rec = {"x": rxz(a["x"]), "y": ry(terrain.at(a["x"], a["z"])), "z": rxz(a["z"]),
+        rec = {"id": tree_id(a["x"], a["z"]), "x": rxz(a["x"]), "y": ry(terrain.at(a["x"], a["z"])), "z": rxz(a["z"]),
                "height": ry(a["height"]), "crownRadius": ry(a["crownRadius"]), "source": "lidar"}
         if a.get("species"):
             rec["species"] = a["species"]
@@ -1284,6 +1359,7 @@ def build_trees(points, terrain, derived_dir, messages, entries=(), campus_ring=
             continue
         out.append(rec)
         added += 1
+    finish_tree_ids(out)       # ids are settled here, from where each tree was first found: no later fix changes them
     rep = {"added": added, "species": None}
     if TREE_RULE:
         keys, rep["species"] = tree_kinds.decide(out, campus_ring, fixes["species"])
@@ -1691,6 +1767,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     overridden = apply_overrides(entries, messages)
     entries, duplicates, inside = drop_skipped(entries, info, duplicates, inside, overridden["skipped"], messages)
     rebase_info(entries, info)
+    roofs_colored = roof_colors(entries, derived_dir, messages)
     props = load_props(PROPS_SRC, messages)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1753,6 +1830,8 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     areas_added = sorted((set(areas_added) | set(more_added)) & left)
     areas_changed = sorted(((set(areas_changed) | set(more_changed)) & left) - set(areas_added))
     steps_modeled = mark_modeled_steps(paths, grounds)
+    finish_tree_ids(trees)     # for trees another track added
+    off_road = clear_roadway(trees, entries, terrain, messages)
     write_array(out_dir / "paths.json", paths)
     write_array(out_dir / "areas.json", area_feats)
     write_array(out_dir / "points.json", point_feats)
@@ -1796,6 +1875,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "treesBySpecies": count(t.get("species", "(none)") for t in trees),
         "treesInCampus": sum(1 for t in trees if geom.point_in_polygon(t["x"], t["z"], campus_poly)),
         "osmTrees": n_osm_trees, "osmTreesKept": n_osm_kept, "treesAdded": tree_rep["added"], "treeSpecies": tree_rep["species"],
+        "treesOffRoad": off_road, "roofColors": roofs_colored,
         "terrain": tmeta, "y0": y0, "worldBox": list(box),
         "terrainFiles": {"terrain.bin": 4 * tmeta["width"] * tmeta["depth"], "terrain16.bin": terrain.packed_bytes, "stepsPerMeter": TERRAIN_STEPS},
         "structures": {"buildings": len(structs), "floors": sum(len(q["floors"]) for q in structs),
@@ -1850,6 +1930,11 @@ def print_stats(s):
     print("trees: %d %s, %d inside the campus outline (OSM trees: %d, kept: %d)"
           % (s["trees"], s["treesBySource"], s["treesInCampus"], s["osmTrees"], s["osmTreesKept"]))
     print("  by species: %s" % s["treesBySpecies"])
+    if s.get("treesOffRoad"):
+        r = s["treesOffRoad"]
+        print("  trunks in a roadway: %d, moved behind the curb: %d (%d of them now within 1 m of another tree), kept (more than %.0f m to move, or nowhere to go): %d"
+              % (r["inRoad"], r["moved"], r["crowded"], roadway.MAX_MOVE, len(r["kept"])))
+    print("roof colors from the city photos: %d buildings" % s.get("roofColors", 0))
     sp = s["treeSpecies"]
     if s["treesAdded"] or sp:
         print("  added by data/fixes/trees.json: %d (at the end of the list)%s" % (s["treesAdded"], "" if not sp else

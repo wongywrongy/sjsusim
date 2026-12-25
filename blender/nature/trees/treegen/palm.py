@@ -1,8 +1,11 @@
 """Palms: a trunk and a crown of real fronds, each a bent and folded sheet of its own, plus the skirt of dead leaves."""
 import numpy as np
 
-from .core import GOLDEN, UP, rotate, smooth, unit
-from .mesh import sheet_triangles, tube
+from .bark import BOOTS
+from .core import GOLDEN, UP, rng, rotate, smooth, unit
+from .mesh import Mesh, sheet_triangles, tube
+
+SECOND = 0.25  # "kind" of a vertex that uses the model's other bark
 
 
 def frond_axes(az, lift):
@@ -48,7 +51,7 @@ def petiole(mesh, pts, width, info, live, foot, phase, tint, level):
     wd = np.linspace(width * 1.5, width * 0.8, k)[:, None]
     half = h * 0.5
     ys = y0 + (0 if live else half) + half * np.linspace(0.96, 0.04, k)
-    if level == 0:
+    if level < 2:
         P = np.stack([pts - side * wd / 2 + up * wd * 0.2, pts - up * wd * 0.35, pts + side * wd / 2 + up * wd * 0.2], 1)
         us = np.array([0.08, 0.5, 0.92])
     else:
@@ -62,7 +65,7 @@ def petiole(mesh, pts, width, info, live, foot, phase, tint, level):
 def fan_leaf(mesh, r, foot, az, lift, stalk, scale, info, level, phase, sprite=0, droop=0.55, fold=0.45, sag=0.35):
     """Stalk, then the round pleated blade: folded along its rib, tips and sides bending down."""
     d, side, up = frond_axes(az, lift)
-    k = 5 if level == 0 else 3
+    k = 5 if level < 2 else 3
     s = np.linspace(0, 1, k)[:, None]
     pts = foot + d * s * stalk - UP * sag * stalk * s**2
     tint = float(np.clip(r.normal(0.5, 0.2), 0, 1))
@@ -76,7 +79,7 @@ def fan_leaf(mesh, r, foot, az, lift, stalk, scale, info, level, phase, sprite=0
     n = -n if n[2] < 0 else n
     m = info[sprite]
     R = 0.62 * scale
-    cols, rows = (7, 6) if level == 0 else (3, 3)
+    cols, rows = ((11, 9), (7, 6), (3, 3))[level]
     x = np.linspace(-1, 1, cols)
     y = np.linspace(-0.62, 1.0, rows)
     X, Y = np.meshgrid(x, y)
@@ -100,8 +103,8 @@ def hanging_leaf(mesh, r, foot, az, spread, length, info, level, phase, sprite):
     x0, x1 = (m["box"][0] - m["origin"][0]) * m["size"][0], (m["box"][2] - m["origin"][0]) * m["size"][0]
     y0, y1 = (m["box"][1] - m["origin"][1]) * m["size"][1], (m["box"][3] - m["origin"][1]) * m["size"][1]
     s = length / (y1 - min(y0, 0))
-    ys = np.linspace(y0, y1, 4 if level == 0 else 2)
-    xs = np.array([x0, 0, x1]) if level == 0 else np.array([x0, x1])
+    ys = np.linspace(y0, y1, (5, 3, 2)[level])
+    xs = np.array([x0, 0, x1]) if level < 2 else np.array([x0, x1])
     X, Y = np.meshgrid(xs, ys)
     t = (Y - y0) / (y1 - y0)
     drop = foot + out * (spread * np.sin(np.clip(t * 1.9, 0, 1.6)))[..., None] - UP * ((Y - y0) * s)[..., None]
@@ -114,7 +117,7 @@ def feather_leaf(mesh, r, foot, az, lift, length, curve, info, level, phase, spr
     """A date palm frond: the rib bends under its weight, leaflets rise from it in a V and close up towards the tip."""
     d, side, up = frond_axes(az, lift)
     m = info[sprite]
-    k = 10 if level == 0 else 5
+    k = (13, 9, 5)[level]
     s = np.linspace(0, 1, k)
     pts = [foot]
     ang = lift
@@ -147,33 +150,110 @@ def feather_leaf(mesh, r, foot, az, lift, length, curve, info, level, phase, spr
 
 
 def trunk(mesh, spec, r, level, foot=np.zeros(3), top=None, H=None):
+    """The trunk. Returns its top, and a function (height) -> (center, radius)."""
     H = H or spec["trunk"]
-    n = max(6, int(H / (0.9 if level == 0 else 3.0)))
+    n = max(6, int(H / (0.45, 0.9, 3.0)[level]))
     z = np.r_[-0.3, np.linspace(0, 1, n + 1) * H]
-    if level == 0:
-        z = np.unique(np.r_[z, [0.12, 0.3, 0.6, 1.1], H - np.array([1.3, 0.9, 0.5, 0.2])])
+    if level < 2:
+        z = np.unique(np.r_[z, [0.06, 0.14, 0.25, 0.4, 0.65, 1.0], H - np.array([1.3, 0.9, 0.5, 0.2])])
         z = z[(z >= -0.31) & (z <= H + 1e-6)]
-    t = np.clip(z / H, 0, 1)
     bow = spec.get("bow", 0.0) * H
     a = r.uniform(0, 6.28)
     end = np.array([0, 0, H]) if top is None else np.asarray(top) - foot
-    pts = foot + t[:, None] * (end * [1, 1, 0]) + np.stack([np.cos(a) * bow * np.sin(np.pi * t) * 0.8, np.sin(a) * bow * np.sin(np.pi * t) * 0.8, z], 1)
-    rad = np.interp(t, *zip(*spec["girth"]))
-    f = spec.get("foot_flare", 0.5)
-    rad = rad * (1 + f * np.exp(-np.maximum(z, 0) / 0.35))
-    if spec.get("bulb"):  # the ball of cut leaf stalks under a date palm's crown
-        rad = rad + spec["bulb"] * np.exp(-(((H - z) - 0.65) / 0.50) ** 2)
-    sides = (14 if spec["girth"][0][1] > 0.2 else 10 if spec["girth"][0][1] > 0.1 else 8) if level == 0 else (7 if spec["girth"][0][1] > 0.1 else 5)
+    f = spec.get("foot_flare", 0.42)
     ph = r.uniform(0, 6.28)
     rough = spec.get("rough", 0.015)
-    shape = lambda th, i: 1 + rough * np.sin(3 * th[None] + ph + z[i][:, None] * 5) + rough * np.sin(7 * th[None] - z[i][:, None] * 9)
-    tube(mesh, pts, rad, sides, spec["bark_tile"], 0.30 * t**2, 0.0, 0.5, shape, cap=True)
-    return pts[-1], a
+    thick = max(g for _, g in spec["girth"])
+    sides = ((30, 18, 9) if thick > 0.24 else (22, 14, 7) if thick > 0.1 else (10, 8, 5))[level]
+
+    def at(z):
+        z = np.asarray(z, float)
+        t = np.clip(z / H, 0, 1)
+        pts = foot + t[..., None] * (end * [1, 1, 0]) + np.stack([np.cos(a) * bow * np.sin(np.pi * t) * 0.8, np.sin(a) * bow * np.sin(np.pi * t) * 0.8, z], -1)
+        rad = np.interp(t, *zip(*spec["girth"])) * (1 + f * np.exp(-np.maximum(z, 0) / 0.30))
+        if spec.get("bulb"):  # the ball of cut leaf stalks under a date palm's crown
+            rad = rad + spec["bulb"] * np.exp(-(((H - z) - 0.65) / 0.50) ** 2)
+        return pts, rad
+
+    def piece(z, bark, cap, kind=0.0, tint=0.5):
+        pts, rad = at(z)
+        # rings, old roots at the foot, and never quite round
+        shape = lambda th, i: (1 + rough * np.sin(3 * th[None] + ph + z[i][:, None] * 5) + rough * np.sin(7 * th[None] - z[i][:, None] * 9)
+                               + 0.10 * np.exp(-np.maximum(z[i], 0) / 0.12)[:, None] * np.cos(9 * th[None] + ph) * np.cos(4 * th[None] - ph))
+        part = Mesh()
+        tube(part, pts, rad, sides, bark, 0.30 * np.clip(z / H, 0, 1) ** 2, 0.0, tint, shape, cap=cap)
+        d = part.data[0].copy()
+        d[:, 0] = kind
+        mesh.add(part.pos[0], part.nrm[0], part.uv[0], part.pivot[0], d, part.tri[0])
+
+    cut = spec.get("booted")
+    if cut:
+        piece(np.r_[z[z < cut - 0.05], cut + 0.12], spec["bark_tile"], False, 0.0, 0.42)
+        piece(np.r_[cut - 0.05, z[z > cut + 0.02]], spec["second_tile"], True, SECOND, 0.36 if level < 2 else 0.5)
+    else:
+        piece(z, spec["bark_tile"], True)
+    return at(H)[0], at
+
+
+def leaf_bases(mesh, spec, r, at, level):
+    """The criss-cross of old leaf bases on a California fan palm, modelled: split stubs that lean out and up, and the
+    ragged dark collar where the trimming stopped."""
+    lo, hi = spec["booted"], spec["trunk"] - 0.25
+    dz = (0.092, 0.150)[level]
+    rows = int((hi - lo) / dz)
+    P, N, UV, piv, D, T = [], [], [], [], [], []
+    count = 0
+
+    def stub(z, az, w, h, lean, tint, curl=0.0):
+        nonlocal count
+        c, rad = at(z)
+        out = np.array([np.cos(az), np.sin(az), 0.0])
+        side = np.array([-np.sin(az), np.cos(az), 0.0])
+        skew = r.normal(0, 0.12)
+        up = unit(UP + side * skew)
+        foot = c + out * (rad - 0.012)
+        e = lambda x, y, o: foot + side * (x * w) + up * (y * h) + out * o
+        notch = r.uniform(0.55, 0.85)
+        tl, tr = r.uniform(0.85, 1.12, 2)
+        q = [e(-0.52, 0, 0.0), e(0, -0.05, 0.030), e(0.52, 0, 0.0),
+             e(-0.46, 0.55, lean * 0.50), e(0, 0.50, lean * 0.62 + 0.016), e(0.46, 0.55, lean * 0.50),
+             e(-0.36, tl, lean - curl * h * 0.4), e(0, notch, lean * 0.86), e(0.36, tr, lean - curl * h * 0.4)]
+        s = 0.55
+        n = [out - side * s, out, out + side * s] * 3
+        n = unit(np.array(n) + UP * 0.12)
+        # onto one painted stub of the bark picture
+        row, col = int(r.integers(0, BOOTS[1])), int(r.integers(0, BOOTS[0]))
+        u0, v0 = (col + 0.5 + 0.5 * (row % 2)) / BOOTS[0], (row + 0.5) / BOOTS[1]
+        uv = np.array([[-0.5, -0.8], [0, -0.8], [0.5, -0.8], [-0.4, 0], [0, 0], [0.4, 0], [-0.25, 0.7], [0, 0.45], [0.25, 0.7]]) * [0.62 / BOOTS[0], 0.62 / BOOTS[1]]
+        P.append(np.array(q)); N.append(n); UV.append(uv + [u0, 1 - v0]); piv.append(np.repeat(c[None], 9, 0))
+        d = np.zeros((9, 4))
+        d[:, 0], d[:, 1] = SECOND, 0.30 * (z / spec["trunk"]) ** 2
+        d[:, 3] = np.clip(tint + np.array([-0.16] * 3 + [0.0] * 3 + [0.10] * 3), 0, 1)
+        D.append(d)
+        T.append(np.array([[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4], [3, 4, 7], [3, 7, 6], [4, 5, 8], [4, 8, 7]]) + count)
+        count += 9
+
+    for k in range(rows):
+        z = lo + 0.10 + k * dz
+        around = max(6, int(round(2 * np.pi * float(at(z)[1]) / (0.185 if level == 0 else 0.235))))
+        for j in range(around):
+            if r.random() < 0.05:
+                continue
+            az = (j + 0.5 * (k % 2)) * 2 * np.pi / around + r.normal(0, 0.05)
+            stub(z + r.normal(0, 0.012), az, (0.19, 0.25)[level] * r.uniform(0.85, 1.15), (0.17, 0.24)[level] * r.uniform(0.8, 1.25), r.uniform(0.045, 0.085), np.clip(r.normal(0.58, 0.13), 0.2, 0.95))
+    for j in range((34, 20)[level]):  # the collar: old bases that curl away and turn black
+        az = j * GOLDEN + r.normal(0, 0.1)
+        down = r.random() < 0.55
+        stub(lo + r.uniform(-0.16, 0.20), az, r.uniform(0.17, 0.26), (-1 if down else 1) * r.uniform(0.20, 0.34), r.uniform(0.09, 0.17), r.uniform(0.02, 0.22) if down else r.uniform(0.12, 0.5), 0.3)
+    mesh.add(np.concatenate(P), np.concatenate(N), np.concatenate(UV), np.concatenate(piv), np.concatenate(D), np.concatenate(T), 8)
 
 
 def build_fan(mesh, spec, r, info, level):
     """Washingtonia and windmill palm: long stalks, round fans, old leaves hanging below."""
-    top, _ = trunk(mesh, spec, r, level)
+    top, at = trunk(mesh, spec, r, level)
+    if spec.get("booted") and level < 2:
+        leaf_bases(mesh, spec, r, at, level)
+    r = rng("crown", spec["name"])  # the same crown at every level
     n = spec["fronds"]
     for i in range(n):
         f = (i + 0.5) / n  # 0 youngest, 1 oldest
@@ -183,16 +263,9 @@ def build_fan(mesh, spec, r, info, level):
         fan_leaf(mesh, r, foot, az, lift, spec["stalk"] * np.interp(f, [0, 0.2, 0.6, 1], [0.62, 0.92, 1.06, 0.92]) * r.uniform(0.86, 1.12), spec["fan"] * np.interp(f, [0, 0.1, 1], [0.62, 0.9, 1.0]) * r.uniform(0.92, 1.08),
                  info, level, (i * 0.618) % 1, sprite=0 if f < 0.84 else 1, droop=np.interp(f, [0, 0.5, 1], [0.10, 0.42, 0.95]), fold=np.interp(f, [0, 0.2, 1], [1.0, 0.55, 0.35]), sag=np.interp(f, [0, 0.4, 1], [0.02, 0.15, 0.34]))
     girth = spec["girth"][-1][1]
-    # stubs of old leaves all the way down the trunk, fewer near the ground: what makes these palms look shaggy
-    m = spec.get("boots", 0)
-    for i in range(m if level == 0 else m // 2):
-        az = i * GOLDEN * 2.1
-        t = 1 - ((i + 0.5) / (m if level == 0 else m // 2)) ** 0.8 * 0.9
-        wide = np.interp(t, *zip(*spec["girth"]))
-        foot = np.array([top[0] * t + np.cos(az) * wide * 0.9, top[1] * t + np.sin(az) * wide * 0.9, spec["trunk"] * t])
-        hanging_leaf(mesh, r, foot, az, r.uniform(0.05, 0.12), r.uniform(0.35, 0.65), info, level, (i * 0.618) % 1, 3)
     # dead leaves: first some that still stick out, then the thatch against the trunk
     m = spec.get("dead", 0)
+    m = m if level < 2 else m // 2
     for i in range(m):
         az = i * GOLDEN * 1.3 + 0.7
         f = (i + r.uniform(0.2, 0.8)) / m
@@ -205,7 +278,7 @@ def build_fan(mesh, spec, r, info, level):
 def build_date(mesh, spec, r, info, level):
     """Canary Island date palm: stout trunk, cut-stalk ball, a dense fountain of long feather leaves."""
     top, _ = trunk(mesh, spec, r, level)
-    n = spec["fronds"] if level == 0 else int(spec["fronds"] * 0.72)
+    n = spec["fronds"] if level < 2 else int(spec["fronds"] * 0.72)
     for i in range(n):
         f = (i + 0.5) / n
         lift = np.radians(np.interp(f, [0, 0.10, 0.35, 0.7, 1], [86, 74, 50, 12, -24])) + r.normal(0, 0.08)
@@ -213,8 +286,8 @@ def build_date(mesh, spec, r, info, level):
         foot = top + np.array([np.cos(az), np.sin(az), 0]) * np.interp(f, [0, 1], [0.05, 0.34]) - UP * 0.75 * f + UP * 0.1
         L = spec["frond"] * np.interp(f, [0, 0.12, 0.5, 1], [0.62, 0.9, 1.0, 0.92]) * r.uniform(0.92, 1.07)
         curve = np.radians(np.interp(f, [0, 0.3, 0.7, 1], [30, 72, 82, 62])) * r.uniform(0.85, 1.15)
-        feather_leaf(mesh, r, foot, az, lift, L, curve, info, level, (i * 0.618) % 1, 0, width=(1.0 if level == 0 else 1.25))
-    for i in range(spec.get("dead", 0) if level == 0 else spec.get("dead", 0) // 2):
+        feather_leaf(mesh, r, foot, az, lift, L, curve, info, level, (i * 0.618) % 1, 0, width=(1.0 if level < 2 else 1.25))
+    for i in range(spec.get("dead", 0) if level < 2 else spec.get("dead", 0) // 2):
         az = i * GOLDEN * 1.7
         foot = top + np.array([np.cos(az), np.sin(az), 0]) * 0.36 - UP * r.uniform(0.7, 1.0)
         feather_leaf(mesh, r, foot, az, np.radians(-30), spec["frond"] * 0.75, np.radians(48), info, level, (i * 0.618) % 1, 1, width=0.8)
