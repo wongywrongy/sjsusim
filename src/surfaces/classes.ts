@@ -40,26 +40,26 @@ export interface ClassSpec {
 /** First values, set by eye against photos of the campus. Walls there are painted and mostly clean: keep it quiet. */
 export const SPECS: Readonly<Record<SurfaceClass, ClassSpec>> = {
   // Sand-finish stucco with control joints every 16 ft and at the floor lines.
-  stucco: { set: 'stucco', relief: 0.9, rough: 0.5, hollow: 0.2, blotch: 0.07, streak: 0.15, weather: 0.035, foot: 0.5, joints: [4.88, 3.66, 0.24], patch: 0.6, colour: 0.5 },
+  stucco: { set: 'stucco', relief: 0.9, rough: 0.5, hollow: 0.2, blotch: 0.07, streak: 0.12, weather: 0.025, foot: 0.6, joints: [4.88, 3.66, 0.24], patch: 0.6, colour: 0.5 },
   // Cast in place: sheets of formwork 8 ft by 4 ft.
-  concrete: { set: 'concrete', relief: 0.8, rough: 0.5, hollow: 0.2, blotch: 0.1, streak: 0.2, weather: 0.05, foot: 0.5, joints: [2.44, 1.22, 0.28], patch: 0.25, colour: 0.7 },
+  concrete: { set: 'concrete', relief: 0.8, rough: 0.5, hollow: 0.2, blotch: 0.1, streak: 0.16, weather: 0.035, foot: 0.6, joints: [2.44, 1.22, 0.28], patch: 0.25, colour: 0.7 },
   // Precast panels, sandblasted: wide joints with sealant.
-  precast: { set: 'precast', relief: 0.8, rough: 0.5, hollow: 0.24, blotch: 0.07, streak: 0.18, weather: 0.04, foot: 0.45, joints: [3.05, 3.66, 0.5], patch: 0.1, colour: 0.6 },
+  precast: { set: 'precast', relief: 0.8, rough: 0.5, hollow: 0.24, blotch: 0.07, streak: 0.14, weather: 0.03, foot: 0.55, joints: [3.05, 3.66, 0.5], patch: 0.1, colour: 0.6 },
   // Panels whose joints the model draws itself.
-  panel: { set: 'precast', meters: 1.6, relief: 0.5, rough: 0.4, hollow: 0.14, blotch: 0.05, streak: 0.14, weather: 0.03, foot: 0.4, joints: [0, 0, 0], patch: 0, colour: 0.4 },
+  panel: { set: 'precast', meters: 1.6, relief: 0.5, rough: 0.4, hollow: 0.14, blotch: 0.05, streak: 0.12, weather: 0.03, foot: 0.5, joints: [0, 0, 0], patch: 0, colour: 0.4 },
   // Brick and block that bring their own picture of the courses: only the grit of the faces is added.
-  masonry: { set: 'concrete', meters: 0.9, relief: 0.55, rough: 0.5, hollow: 0.14, blotch: 0.08, streak: 0.14, weather: 0.03, foot: 0.45, joints: [0, 0, 0], patch: 0, colour: 0 },
+  masonry: { set: 'concrete', meters: 0.9, relief: 0.55, rough: 0.5, hollow: 0.14, blotch: 0.08, streak: 0.08, weather: 0.03, foot: 0.5, joints: [0, 0, 0], patch: 0, colour: 0 },
   // Painted metal and trim.
-  metal: { set: 'metal', relief: 0.4, rough: 0.5, hollow: 0.03, blotch: 0.03, streak: 0.12, weather: 0.02, foot: 0.16, joints: [0, 0, 0], patch: 0, colour: 0 },
+  metal: { set: 'metal', relief: 0.4, rough: 0.5, hollow: 0.03, blotch: 0.03, streak: 0.07, weather: 0.02, foot: 0.16, joints: [0, 0, 0], patch: 0, colour: 0 },
   // Clay tile that brings its own picture.
-  rooftile: { set: 'precast', meters: 1.0, relief: 0.6, rough: 0.5, hollow: 0.16, blotch: 0.12, streak: 0.1, weather: 0.03, foot: 0.2, joints: [0, 0, 0], patch: 0, colour: 0 },
+  rooftile: { set: 'precast', meters: 1.0, relief: 0.6, rough: 0.5, hollow: 0.16, blotch: 0.12, streak: 0.06, weather: 0.03, foot: 0.2, joints: [0, 0, 0], patch: 0, colour: 0 },
   // Cap sheet and ballast.
   flatroof: { set: 'flatroof', relief: 1.0, rough: 0.5, hollow: 0.3, blotch: 0.14, streak: 0, weather: 0, foot: 0, joints: [0, 0, 0], patch: 0, colour: 0.6 },
   // Stone facing in slabs.
-  stone: { set: 'precast', meters: 1.4, relief: 0.5, rough: 0.5, hollow: 0.12, blotch: 0.06, streak: 0.14, weather: 0.03, foot: 0.45, joints: [1.2, 0.6, 0.35], patch: 0, colour: 0.5 },
-  wood: { set: 'wood', relief: 0.8, rough: 0.5, hollow: 0.2, blotch: 0.08, streak: 0.14, weather: 0.03, foot: 0.4, joints: [0, 0, 0], patch: 0, colour: 0 },
+  stone: { set: 'precast', meters: 1.4, relief: 0.5, rough: 0.5, hollow: 0.12, blotch: 0.06, streak: 0.11, weather: 0.03, foot: 0.5, joints: [1.2, 0.6, 0.35], patch: 0, colour: 0.5 },
+  wood: { set: 'wood', relief: 0.8, rough: 0.5, hollow: 0.2, blotch: 0.08, streak: 0.08, weather: 0.03, foot: 0.45, joints: [0, 0, 0], patch: 0, colour: 0 },
   // One picture for walls, signs and glass together (atlases, palettes): wear only, and the shader leaves the smooth parts alone.
-  mixed: { set: 'metal', relief: 0.3, rough: 0.2, hollow: 0.03, blotch: 0.05, streak: 0.12, weather: 0.03, foot: 0.4, joints: [0, 0, 0], patch: 0, colour: 0 },
+  mixed: { set: 'metal', relief: 0.3, rough: 0.2, hollow: 0.03, blotch: 0.05, streak: 0.11, weather: 0.03, foot: 0.45, joints: [0, 0, 0], patch: 0, colour: 0 },
 };
 
 /** Names that the rules below would get wrong. Full material name, lower case. */
@@ -116,7 +116,7 @@ export function classOf(name: string): SurfaceClass | null {
 
 /** The four vectors the shader reads for a class (see chunks.ts for what each component is). */
 export function classUniforms(cls: SurfaceClass, spec: ClassSpec = SPECS[cls]): [number[], number[], number[], number[]] {
-  const set = PACK.sets[spec.set];
+  const set: { detail: number; colour: number; meters: number } = PACK.sets[spec.set];
   const colour = spec.colour > 0 ? set.colour : -1;
   return [
     [set.detail, 1 / (spec.meters ?? set.meters), spec.relief, spec.rough],

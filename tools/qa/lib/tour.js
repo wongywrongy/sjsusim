@@ -52,6 +52,26 @@ function flood(x0, y0, z0, { goal = null, within = 250, only = null, margin = 0.
 }
 const trail = (n) => { const out = []; for (let k = n; k; k = k.from) out.push([k.x, k.z, k.y]); return out; }; // from the end back to the start
 
+/** Straight lines across a door, side by side: free or not every 10 cm, from outside (t < 0) to inside. */
+function lines(door) {
+  const a = (door.bearingDeg * Math.PI) / 180;
+  const [ox, oz] = [Math.sin(a), -Math.cos(a)];
+  const out = [];
+  for (let side = -1.2; side <= 1.21; side += 0.15) {
+    const line = [];
+    let y = door.y;
+    for (let t = -0.7; t <= 0.91; t += 0.1) {
+      const [x, z] = [door.x - ox * t - oz * side, door.z - oz * t + ox * side];
+      const next = floorAt(x, z, y);
+      const ok = Math.abs(next - y) <= P.stepUp + 0.05 && free(x, z, next);
+      if (ok) y = next;
+      line.push({ t: Math.round(t * 10) / 10, x, z, y: next, free: ok });
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 const down = new Set();
 function press(keys) {
   for (const k of [...down]) if (!keys.includes(k)) { window.dispatchEvent(new KeyboardEvent('keyup', { code: k })); down.delete(k); }
@@ -77,15 +97,23 @@ window.__tour = {
     return { outside: null, points: null, reached: 0 };
   },
 
-  /** Is the way through the door open now? */
-  open(door) { return free(door.x, door.z, door.y, P.radius) || free(door.x - Math.sin((door.bearingDeg * Math.PI) / 180) * 0.4, door.z + Math.cos((door.bearingDeg * Math.PI) / 180) * 0.4, door.y, P.radius); },
+  /** Is the way through the door open now? Some straight line across the threshold, 0.7 m outside to 0.9 m inside, has to be free. */
+  open(door) { return lines(door).some((l) => l.every((q) => q.free)); },
+
+  /** What is in the way at a door, for the report: the best line across it, and what stands there. */
+  why(door) {
+    const best = lines(door).sort((a, b) => b.filter((q) => q.free).length - a.filter((q) => q.free).length)[0];
+    const bad = best.find((q) => !q.free);
+    if (!bad) return { free: true, floor: best.map((q) => Math.round((q.y - door.y) * 100) / 100) };
+    return { at: bad.t, x: bad.x, z: bad.z, step: Math.round((bad.y - door.y) * 100) / 100, near: near({ x: bad.x, z: bad.z, y: bad.y }) };
+  },
 
   inside(ring, far, deep) {
     const s = c.state;
     const { all } = flood(s.x, s.y, s.z, { within: far + 6, only: (x, z) => inRing(ring, x, z) || Math.hypot(x - s.x, z - s.z) < 5 });
     const rooms = all.filter((n) => inRing(ring, n.x, n.z));
     const at = rooms.filter((n) => n.d <= (deep ?? far)).pop(); // `all` is sorted by distance
-    return { points: at ? trail(at).reverse() : null, square: Math.round(rooms.length * STEP * STEP) };
+    return { points: at ? trail(at).reverse() : null, deepest: at?.d ?? 0, square: Math.round(rooms.length * STEP * STEP) };
   },
 
   /** `speed`: simulation steps per drawn frame. */

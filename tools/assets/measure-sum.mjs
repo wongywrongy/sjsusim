@@ -7,7 +7,8 @@
 //   --dist DIR      measure another build
 //   --quality low|medium|high     --size 1920x1080     --time 22     --only event_center,clark_hall     --no-tour
 //
-// Draw calls and triangles: the heaviest frame of about 1.5 s, every pass included. Textures and geometry: added up from the
+// Draw calls and triangles: the heaviest frame of 130 or more, every pass included. That is one in which the sun's wide shadow
+// views are drawn again, about one in 120 while standing and one per 10 m while walking; "usual" is the middle one. Textures and geometry: added up from the
 // calls that reserve graphics memory, so nothing is estimated; shadow maps count, screen-sized buffers are listed apart.
 // Pictures and all numbers go to .tmp/perf/sum/. Exit code 1: over a limit, a console error or a missing file.
 import { spawnSync } from 'node:child_process';
@@ -42,7 +43,7 @@ await underLock(fileURLToPath(import.meta.url), GPUS[4090].lock);
 /** Inside: a place in the building's own grid (u, v, floor) with a yaw counter-clockwise from +u, and a pitch. */
 const INSIDE = {
   event_center: [-1, 0.85, 0.05, 0, 9], // on the court, the whole bowl in view
-  king_library: [-26, -1.2, -0.4, 0, 3], // down the promenade toward the atrium
+  king_library: [-3, -3.8, -0.4, 24, 14], // the atrium
   morris_dailey: [-6.5, 2.5, 1.11, -6, 6], // back of the auditorium toward the stage
   rec_center: [3.6, 4.2, 0.17, 27, 7], // the gym
   student_union: [43.2, -14.5, 0.36, 118, -4], // the atrium
@@ -196,7 +197,7 @@ async function watch(ms) {
   let who = [];
   await frame();
   now = new Map();
-  for (const t0 = performance.now(); performance.now() - t0 < ms || calls.length < 20; ) {
+  for (const t0 = performance.now(); performance.now() - t0 < ms || calls.length < 130; ) {
     await frame();
     const s = window.__stats;
     if (s.calls > Math.max(0, ...calls)) who = [...now].map(([key, [c, t]]) => [key, c, t]);
@@ -260,7 +261,7 @@ try {
   console.log(`${await rendererOf(page)}\nready after ${((Date.now() - t0) / 1000).toFixed(0)} s, ${quality}, ${width} x ${height}. "!" is over the limit.\n`);
   const go = (query, ms) => page.evaluate(([q, limit]) => Promise.race([window.__view(q).then(() => true), new Promise((r) => setTimeout(() => r(false), limit))]), [query, ms]);
 
-  console.log(`${''.padEnd(26)}${'draws '.padStart(8)}${'triangles '.padStart(10)}${'textures '.padStart(10)}${'geometry '.padStart(10)}  draws most in that frame`);
+  console.log(`${''.padEnd(26)}${'draws '.padStart(8)}${'triangles '.padStart(10)}${'textures '.padStart(10)}${'geometry '.padStart(10)}  usual frame          most of the heaviest frame`);
   console.log(line({ id: `limit (${quality})`, ...max }));
   for (const s of stops) {
     let rest = await go(s.query, 30_000);
@@ -270,8 +271,13 @@ try {
     await page.screenshot({ path: join(out, `${quality}_${s.id.replaceAll(' ', '_')}.jpg`), type: 'jpeg', quality: 88 });
     const row = { id: s.id, rest, ...w };
     rows.push(row);
-    const top = [...w.who].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([key, c]) => `${key.replace('|', ' ')} ${c}`).join(', ');
-    console.log(`${line(row)}  ${top}${rest ? '' : '   (still loading after 30 s)'}`);
+    const groups = new Map();
+    for (const [key, c, t] of w.who) {
+      const e = groups.get(key.split(' > ')[0]) ?? [0, 0];
+      groups.set(key.split(' > ')[0], [e[0] + c, e[1] + t]);
+    }
+    const top = [...groups].sort((a, b) => b[1][1] - a[1][1]).slice(0, 3).map(([key, [c, t]]) => `${key.replace('|', ' ')} ${c} / ${(t / 1e6).toFixed(2)} M`).join(', ');
+    console.log(`${line(row)}  ${`${w.callsMid} / ${(w.trianglesMid / 1e6).toFixed(2)} M`.padEnd(19)}  ${top}${rest ? '' : '   (still loading after 30 s)'}`);
   }
 
   if (tour.length) {

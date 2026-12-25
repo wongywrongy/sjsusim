@@ -44,6 +44,7 @@ vec2 sfUv = vec2( 0.0 );  // meters along the surface
 float sfPlane = 0.0;      // the same number all over one flat wall
 float sfWallness = 0.0;   // 1 on walls, 0 on roofs and floors
 float sfGate = 0.0;       // 0 where the material is glass or metal
+float sfStreak = 0.0;     // how much darker the rain streaks make this pixel, if rain gets here
 float sfHash( vec2 p ) {
 	vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
 	p3 += dot( p3, p3.yzx + 33.33 );
@@ -103,10 +104,15 @@ const MAIN = /* glsl */ `
 	sfTone -= sfD.w * sfWallness * smoothstep( 0.55, 0.95, sfWear.g );
 	#ifdef SF_EDGE
 	{
-		float sfLen = 0.12 + 3.2 * sfWear.g * sfWear.g * sfWear.g * ( 0.3 + 1.4 * sfWear.r );
+		// Streaks come in groups with clean wall between them, and no two run equally far.
+		float sfHere = smoothstep( 0.25, 0.7, sfWear.r );
+		float sfLen = 0.12 + 3.2 * sfWear.g * sfWear.g * sfWear.g * ( 0.3 + 1.4 * sfWear.a );
 		float sfRun = 1.0 - smoothstep( 0.0, sfLen, vSfEdge.x );
 		float sfLine = 1.0 - smoothstep( 0.0, 0.12, vSfEdge.x );
-		sfTone -= sfB.z * vSfEdge.y * sfWallness * ( 0.75 * sfRun * sfRun + 0.25 * sfLine );
+		sfStreak = sfB.z * vSfEdge.y * sfWallness * ( 0.8 * sfRun * sfRun * sfHere + 0.2 * sfLine * ( 0.4 + 0.6 * sfHere ) );
+		#ifndef LC_LIT
+			sfTone -= sfStreak;
+		#endif
 	}
 	#endif
 	// Joints: thin dark grooves, at their true width close up and fading (not thickening) from far away.
@@ -133,7 +139,7 @@ const AFTER_LIGHT = /* glsl */ `
 	// Meters above the ground in front of the wall (Light's far map). Dirt is a darker surface, so it is taken from the
 	// light that came off the wall; that is the same as having darkened the wall's colour before.
 	float sfUp = lcP.y - lcF.b;
-	float sfRag = 0.12 + 0.5 * sfWear.b * sfWear.b;
+	float sfRag = 0.15 + 0.6 * sfWear.b * sfWear.b;
 	float sfSplash = 1.0 - smoothstep( 0.0, sfRag, sfUp );
 	float sfLow = 1.0 - smoothstep( 0.0, 2.4, sfUp );
 	vec3 sfSoil = mix( vec3( 1.0 ), vec3( 0.6, 0.54, 0.46 ), sfB.w * sfSplash ) * ( 1.0 - 0.2 * sfB.w * sfLow );
@@ -152,6 +158,12 @@ const AFTER_LIGHT = /* glsl */ `
 		sfSoil = mix( sfSoil, vec3( 1.0 + ( sfR3 - 0.45 ) * 0.1 ), sfIn * step( sfR0, sfC.w * 0.35 ) );
 	}
 	sfSoil = mix( vec3( 1.0 ), sfSoil, sfWallness * sfGate * step( - 1.5, sfUp ) );
+	// No rain, no streaks: under a roof or deep between walls little sky is seen (Light's skyline, or the baked share).
+	float sfSky = dot( 1.0 - lcS * lcS, vec4( 0.25 ) );
+	#if defined( LC_BAKED ) && defined( USE_AOMAP )
+		sfSky = min( sfSky, lcBakedSky * 1.6 );
+	#endif
+	sfSoil *= 1.0 - sfStreak * sfGate * smoothstep( 0.06, 0.24, sfSky );
 	diffuseColor.rgb *= sfSoil;
 	reflectedLight.directDiffuse *= sfSoil;
 	reflectedLight.indirectDiffuse *= sfSoil;

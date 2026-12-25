@@ -1,5 +1,5 @@
 {
-  "about": "Planting traced by hand from the lidar picture and the 2026 aerial photo (looked at, nothing taken from it). hedges: clipped, along a line. walls: low concrete seat walls; steps are [width, height] from the walkway inwards, to the right of the line. rows: plants at equal steps. masses: dense beds, tall in the middle, low at the rim. With frame paseo the numbers are [meters along 7th Street from (86, -172) on bearing 149, meters to the right of it]; otherwise game x, z. place.py adds the four hedges OpenStreetMap has.",
+  "about": "Planting traced by hand from the lidar picture and the 2026 aerial photo (looked at, nothing taken from it). hedges: clipped, along a line; on_paving: the map has paving there, the photo a hedge. walls: low concrete seat walls; steps are [width, height] from the walkway inwards, to the right of the line. rows: plants at equal steps. masses: dense beds, tall in the middle, low at the rim. With frame paseo the numbers are [meters along 7th Street from (86, -172) on bearing 149, meters to the right of it]; otherwise game x, z. place.py adds the four hedges OpenStreetMap has.",
   "clear": {
     "about": "Nothing grows here, whatever the rules say: the science lawn, the lawns of Paseo de San Carlos, the walks west of the modular offices.",
     "areas": ["photo_science_grass_1", "photo_carlos_grass_1", "photo_carlos_grass_2", "photo_carlos_grass_3", "photo_carlos_grass_4", "photo_carlos_grass_5", "photo_carlos_grass_6", "photo_carlos_grass_7", "w411545836", "w557220478", "w557220479", "w557220490"],
@@ -21,7 +21,8 @@
     { "name": "Clark Hall, curved hedge", "frame": "paseo", "height": 0.6, "width": 0.6, "line": [[62.4, 9.9], [62.4, 11.6], [63.1, 12.8], [64.4, 13.3], [65.7, 12.8], [66.3, 11.6], [66.3, 9.9]] },
     { "name": "Clark Hall, second curved hedge", "frame": "paseo", "height": 0.6, "width": 0.6, "line": [[70.9, 10.2], [69.5, 10.3], [68.7, 11.4], [68.8, 12.8], [69.8, 13.6], [71.0, 13.6]] },
     { "name": "Wellness Center, north bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[203.2, 24.2], [223.4, 24.2]] },
-    { "name": "Wellness Center, south bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[234.6, 24.0], [257.0, 24.0]] }
+    { "name": "Wellness Center, south bed", "frame": "paseo", "height": 0.95, "width": 1.0, "line": [[234.6, 24.0], [257.0, 24.0]] },
+    { "name": "rec center, north pool building", "on_paving": true, "height": 1.0, "width": 0.9, "line": [[334.29, 27.15], [338.16, 24.85], [365.94, 8.38]] }
   ],
   "walls": [
     { "name": "Central Classroom, north", "frame": "paseo", "steps": [[0.55, 0.40], [0.45, 0.64]], "line": [[92.4, 22.64], [99.6, 22.66]] },

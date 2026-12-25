@@ -343,8 +343,10 @@ export class ObjectLayer {
    * there the light version casts for the full one, as with tiles (`shadowWidth`), and things of a few texels nothing.
    */
   private choosePasses(item: ObjectItem, level: Fine, made: Loaded): void {
-    const wide = Math.max(this.s.shadowWidth[0], NARROW);
-    const widest = (item.placement?.radius ?? Infinity) * CASTS_UP_TO;
+    const radius = item.placement?.radius ?? Infinity;
+    // A statue's details are lost in the shadow of the middle distance already.
+    const wide = Math.min(Math.max(this.s.shadowWidth[0], NARROW), Math.max(40, radius * 20));
+    const widest = radius * CASTS_UP_TO;
     for (const p of made.parts) {
       const { mesh } = p;
       if (!mesh.isMesh) continue;

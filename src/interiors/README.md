@@ -29,6 +29,10 @@ A building's inside is data: one JSON file says what you walk on, what stops you
 
 **Furniture of your own** (auditorium seats, bleachers): `Interior(..., kit=True)` and `furniture.save_own("<name>", items)`. It makes `<name>_kit.json` and `<name>_kit.glb`, loaded and dropped with the building. An id the shared kit already has is an error. Surfaces (`kit/surfaces.py`) are shared by all; ask the Interiors track for a new one.
 
+**An ordinary classroom building** (one real door, invented lobby, hallway and two classrooms on the ground floor, marked `approximate`): add a line to `SPECS` in `blender/interiors/academic/build.py` with the door's number and floor height, and run that script. It prints "does not fit" and writes nothing if the rooms don't fit inside the outline. To switch one off, take the line out, delete `blender/interiors/<name>/index_entry.json` and run it again.
+
+**A doorway in a wall or glass front that is one big surface:** `B.opens` cuts exactly along the box; `B.cuts` only takes whole triangles.
+
 ## Look at it
 
 Without a browser: `kit/look.py` (walls that face the wrong way, holes) and `python blender/interiors/kit/preview.py <name> <out> "view:u,v,h,yaw,pitch"` (CPU picture, 20 s).

@@ -239,6 +239,13 @@ for (const p of data.paths) {
     }
   }
 }
+// Paths that almost touch: ends less than a meter apart, as some hand-corrected ones are, belong together.
+const squares = new Map();
+for (const [k, n] of nodes) { const q = `${Math.floor(n.p[0])},${Math.floor(n.p[1])}`; squares.set(q, [...(squares.get(q) ?? []), k]); }
+for (const [k, n] of nodes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of squares.get(`${Math.floor(n.p[0]) + i},${Math.floor(n.p[1]) + j}`) ?? []) {
+  const d = Math.hypot(nodes.get(m).p[0] - n.p[0], nodes.get(m).p[1] - n.p[1]);
+  if (m !== k && d < 1 && clearSegment(n.p, nodes.get(m).p)) n.to.push([m, d]);
+}
 const nearestNode = (x, z) => [...nodes].reduce((best, [k, n]) => { const d = Math.hypot(n.p[0] - x, n.p[1] - z); return d < best.d ? { k, d } : best; }, { k: null, d: Infinity }).k;
 function route(from, to) {
   const goal = nearestNode(...to);

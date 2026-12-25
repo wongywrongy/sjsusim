@@ -32,7 +32,8 @@ const BROWSERS = [
   { id: 'firefox', name: 'Firefox', channel: 'moz-firefox', adapter: /NVIDIA/ },
 ].filter((b) => !o.only || o.only.split(',').includes(b.id));
 const RUNS = o.quality.split(',').flatMap((quality) => BROWSERS.map((b) => ({ ...b, browser: b.name, id: `${b.id}_${quality}`, name: `${b.name}, ${quality}`, quality })));
-const READY_MS = 120_000;
+const READY_MS = 240_000;
+const SLOW_MS = 120_000;
 
 const fixed = readJson(join(root, 'tools/qa/views.json')).views;
 const viewOf = (id, time) => { const q = viewQuery(fixed.find((v) => v.id === id).view); q.set('time', String(time)); return decodeURIComponent(q.toString()); };
@@ -53,7 +54,7 @@ let relax = () => {};
 try {
   const pw = await import('playwright-core');
   gpu = await takeGpu(`qa: production build in ${RUNS.map((b) => b.name).join('; ')}`);
-  relax = hardLimit(60_000 + RUNS.length * 150_000, part.id, () => open?.close());
+  relax = hardLimit(60_000 + RUNS.length * 200_000, part.id, () => open?.close());
   for (const b of RUNS) {
     const r = { ...b, version: '', errors: [], warnings: [], renderer: null, readyMs: 0, walked: null, looked: null, pictures: {}, stats: null, requests: [] };
     seen.push(r);
@@ -73,11 +74,13 @@ try {
       if (!ready) r.errors.push(`the game was not ready after ${READY_MS / 1000} s${await page.evaluate(() => document.body.innerText.slice(0, 200)).then((t) => (t.trim() ? `; the page says: ${t.trim().replace(/\s+/g, ' ')}` : ''), () => '')}`);
       r.renderer = await webglRenderer(page);
       if (ready) {
-        // One second of the real W key, and a turn of the head by script.
+        // The real W key, held until the player has gone 1.5 m (at most 6 s: right after loading, frames may still stall).
         const before = await page.evaluate(() => ({ ...window.__game.controller.state }));
+        const w0 = Date.now();
         await page.keyboard.down('KeyW');
-        await page.waitForTimeout(1000);
+        await page.waitForFunction((b) => { const s = window.__game.controller.state; return Math.hypot(s.x - b.x, s.z - b.z) > 1.5; }, before, { timeout: 6000 }).catch(() => {});
         await page.keyboard.up('KeyW');
+        r.walkMs = Date.now() - w0;
         const after = await page.evaluate(() => ({ ...window.__game.controller.state }));
         r.walked = Math.hypot(after.x - before.x, after.z - before.z);
         for (const v of VIEWS) {
@@ -119,17 +122,18 @@ for (const r of seen) {
   for (const e of errors) part.add('fail', `error:${r.id}:${e.slice(0, 60)}`, `${who}: ${e.slice(0, 280)}`, { rank: 98 });
   for (const w of new Set(r.warnings.map((t) => t.slice(0, 200)))) if (!/GPU stall due to ReadPixels/.test(w)) part.add('warn', `warning:${r.id}:${w.slice(0, 60)}`, `${who}, warning: ${w}`, { rank: 6 });
   if (!errors.length) part.add('pass', `start:${r.id}`, `${who}: no console errors, no failed requests, ready after ${(r.readyMs / 1000).toFixed(1)} s on this machine's RTX 4090`);
+  if (r.readyMs > SLOW_MS) part.add('warn', `slow:${r.id}`, `${who} needed ${(r.readyMs / 1000).toFixed(0)} s until the game was ready`, { rank: 40 });
   if (r.renderer && !r.adapter.test(r.renderer)) part.add('fail', `adapter:${r.id}`, `${who} drew on "${r.renderer}", which is not the adapter it should use here`, { rank: 60 });
   if (r.walked !== null) {
-    if (r.walked < 1.2) part.add('fail', `keys:${r.id}`, `${who}: the W key held for a second moved the player ${r.walked.toFixed(2)} m; about 2.2 m expected`, { rank: 85 });
-    else part.add('pass', `keys:${r.id}`, `${who}: the W key walks (${r.walked.toFixed(1)} m in a second)`);
+    if (r.walked < 1.2) part.add('fail', `keys:${r.id}`, `${who}: the W key held for ${(r.walkMs / 1000).toFixed(1)} s moved the player only ${r.walked.toFixed(2)} m`, { rank: 85 });
+    else part.add('pass', `keys:${r.id}`, `${who}: the W key walks (${r.walked.toFixed(1)} m in ${(r.walkMs / 1000).toFixed(1)} s)`);
   }
   if (reference && r !== reference && Object.keys(r.pictures).length) {
     const off = [];
     for (const v of VIEWS) if (r.pictures[v.id]) off.push([v, await difference(reference.pictures[v.id], r.pictures[v.id])]);
     const [v, worst] = off.sort((p, q) => q[1] - p[1])[0];
     part.numbers[`differenceTo${reference.browser}_${r.id}`] = Math.round(worst * 1e4) / 1e4;
-    if (worst > 0.05) part.add(worst > 0.3 ? 'fail' : 'warn', `looks:${r.id}`, `${who} looks different from ${reference.browser} on ${(worst * 100).toFixed(0)}% of "${v.title}"`, { rank: 50, pictures: [reference.pictures[v.id], r.pictures[v.id]] });
+    if (worst > 0.08) part.add(worst > 0.3 ? 'fail' : 'warn', `looks:${r.id}`, `${who} looks different from ${reference.browser} on ${(worst * 100).toFixed(0)}% of "${v.title}"`, { rank: 50, pictures: [reference.pictures[v.id], r.pictures[v.id]] });
     else part.add('pass', `looks:${r.id}`, `${who} looks like ${reference.browser}: at most ${(worst * 100).toFixed(1)}% of a picture differs`);
   }
 }

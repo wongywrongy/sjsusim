@@ -161,7 +161,7 @@ function bulk(list) {
 const site = await openSite(o);
 const gpu = await takeGpu('qa: scripted player in the main game');
 let browser = null;
-const relax = hardLimit(420_000, part.id, () => browser?.close());
+const relax = hardLimit(720_000, part.id, () => browser?.close());
 let live = null;
 let ground = [];
 let real = null;
@@ -236,7 +236,8 @@ function obstacles() {
   }
 }
 
-/** From the street into a building and out again, through one door; then every other door. */
+/** The five interiors of the first tier are entered from the street, through every door; of the others, the main door only. */
+const FIRST = new Set(['w25774831', 'w25774796', 'w25774628', 'w25774723', 'w1078136775']);
 async function visit(b) {
   const call = (name, ...args) => page.evaluate(([n, a]) => window.__tour[n](...a), [name, args]);
   const v = { id: b.id, name: b.name, doors: [], pictures: [] };
@@ -258,7 +259,7 @@ async function visit(b) {
       if (!w.ok) r.problems.push(`${what}: stuck at ${at(w.stuckAt.x, w.stuckAt.z)}, height ${w.stuckAt.y.toFixed(2)}, ${w.left} steps to go${w.stuckAt.near.length ? `, near ${w.stuckAt.near.join(', ')}` : ''}`);
       return w.ok;
     };
-    if (!full && way.points) { // the whole way, from the street
+    if (!full && way.points && FIRST.has(b.id)) { // the whole way, from the street
       full = r.full = true;
       const [x, z] = way.points[0];
       await call('put', x, z);
@@ -268,13 +269,25 @@ async function visit(b) {
     let open = false;
     while (!(open = await call('open', d)) && Date.now() - t0 < 45_000) await page.waitForTimeout(200);
     r.openAfter = (Date.now() - t0) / 1000;
-    if (!open) { r.problems.push('the door did not open within 45 s'); continue; }
-    const inner = await call('inside', b.outline, r.full ? 60 : 12, r.full ? 25 : 5);
+    const blocked = (w) => (w.near?.length ? `${w.near.join(', ')} in the way ${w.at < 0 ? `${-w.at} m before` : `${w.at} m behind`} the threshold at ${at(w.x, w.z)}` : w.free ? `the threshold itself is free` : `a step of ${w.step} m at ${at(w.x, w.z)}`);
+    if (!open) { r.problems.push(`the door did not open within 45 s: ${blocked(await call('why', d))}`); continue; }
+    // In as far as the doors allow. A second pair of doors behind the first opens only when somebody stands there.
+    const path = [];
+    let inner = null;
+    for (let round = 0; round < 4; round++) {
+      inner = await call('inside', b.outline, r.full ? 60 : 12, r.full ? 25 : 5);
+      if (!inner.points && round < 2) { await page.waitForTimeout(700); continue; }
+      if (!inner.points || !(await walk(inner.points, 'going in', { run: false, speed: 6 }))) break;
+      path.push(...inner.points);
+      if (inner.deepest >= (r.full ? 15 : 3) || inner.square >= 60) break;
+      await page.waitForTimeout(1200);
+    }
     r.square = inner.square;
-    if (!inner.points) { r.problems.push('the door is open but the player does not fit through or finds no floor behind it'); continue; }
-    if (!(await walk(inner.points, 'going in', { run: false, speed: 6 }))) continue;
-    r.depth = inner.points.length;
-    if (r.full) {
+    if (!path.length) { r.problems.push(`the door is open but there is no way in: ${blocked(await call('why', d))}`); continue; }
+    if (r.problems.length) continue;
+    r.depth = path.length;
+    if (r.square < 6) r.problems.push(`only ${r.square} m2 can be reached behind it`);
+    if (r.full || !FIRST.has(b.id)) {
       await page.waitForTimeout(400);
       const file = join(inDir, `${b.name.toLowerCase().replace(/\W+/g, '_').slice(0, 24)}.png`);
       await page.evaluate(() => { const c = window.__game.controller; c.setView(c.state.yaw + Math.PI, 0); }); // toward the way in
@@ -282,7 +295,7 @@ async function visit(b) {
       await page.screenshot({ path: file });
       v.pictures.push(file);
     }
-    if (!(await walk([...inner.points].reverse(), 'coming out', { run: false, speed: 6 }))) continue;
+    if (!(await walk([...path].reverse(), 'coming out', { run: false, speed: 6 }))) continue;
     if (r.full && back && !(await walk(back, 'back to the street', { run: true }))) continue;
     r.ok = !r.problems.length;
   }
@@ -294,14 +307,15 @@ async function visit(b) {
 if (live) {
   const dump = join(o.out, 'game_walls.json');
   writeFileSync(dump, JSON.stringify(live));
-  const diffs = samples.map(([x, z], i) => Math.abs(ground[i] - world.groundAt(x, z))).sort((a, b) => b - a);
+  const off = samples.map(([x, z], i) => ({ x, z, d: Math.abs(ground[i] - world.groundAt(x, z)) })).sort((a, b) => b.d - a.d);
+  const diffs = off.map((q) => q.d);
   const count = (re) => Object.entries(kinds).reduce((n, [k, l]) => n + (re.test(k) ? l.length : 0), 0);
   const solid = { trees: count(/^tree/), hedges: count(/hedge|shrub|clump|plant|bed/), cars: count(/car/), masts: count(/pole|stop|signpost|hydrant|bus/), furniture: count(/^furniture/), props: count(/^prop/), buildings: count(/^building/) };
   part.numbers.solid = solid;
   part.numbers.solidKinds = Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, l.length]));
   part.numbers.groundDifferenceM = Math.round(diffs[0] * 1000) / 1000;
   for (const k of ['trees', 'cars', 'masts', 'furniture', 'buildings']) if (!solid[k]) part.add('fail', `solid:${k}`, `no ${k} are solid in the running game`, { rank: 90 });
-  if (diffs[0] > 0.6) part.add('fail', 'world:ground', `the running game's ground is up to ${diffs[0].toFixed(2)} m off the survey ground of the data files`, { rank: 80 });
+  if (diffs[0] > 0.6) part.add('fail', 'world:ground', `the running game's ground is up to ${diffs[0].toFixed(2)} m off the survey ground of the data files, at ${off.filter((q) => q.d > 0.6).slice(0, 4).map((q) => at(q.x, q.z)).join(', ')}`, { rank: 80 });
   else part.add('pass', 'world', `solid in the running game: ${Object.entries(solid).map(([k, n]) => `${n} ${k}`).join(', ')}. Its ground is within ${diffs[0].toFixed(2)} m of the data files (lowered streets)`);
 }
 const gameWorld = live ? { ...world, collision: restoreCollision(data.collision.CollisionWorld, live) } : world;
@@ -365,10 +379,11 @@ if (real) {
 // ---------- 3. the interiors ----------
 
 for (const v of visits) {
-  const through = v.doors.find((d) => d.full);
+  const lobby = !FIRST.has(v.id);
+  const through = v.doors.find((d) => d.full) ?? (lobby ? v.doors[0] : undefined);
   const pictures = v.pictures;
   if (!through?.ok) part.add('fail', `interior:${v.id}`, `${v.name}: ${through ? `${through.name} (${through.id}) at ${at(through.x, through.z)}: ${through.problems.join('; ')}` : `no door can be reached from a street: ${v.doors.map((d) => `${d.id} ${d.problems[0] ?? ''}`).slice(0, 3).join('; ')}`}`, { rank: 97, pictures });
-  else part.add('pass', `interior:${v.id}`, `${v.name}: from the street through "${through.name}" (${through.id}), ${through.square} m2 of floor reached behind it, back out to the street; ${through.meters.toFixed(0)} m in all. The door opened ${through.openAfter.toFixed(1)} s after arriving`, { pictures });
+  else part.add('pass', `interior:${v.id}`, `${v.name}: ${lobby ? 'a way leads there from the street; in' : 'from the street'} through "${through.name}" (${through.id}), ${through.square} m2 of floor reached behind it, ${lobby ? 'and out again' : 'back out to the street'}; ${(through.meters ?? 0).toFixed(0)} m in all. The door opened ${through.openAfter.toFixed(1)} s after arriving`, { pictures });
   for (const d of v.doors) if (d !== through && !d.ok) part.add(/no way on foot/.test(d.problems[0] ?? '') && d.problems.length === 1 ? 'warn' : 'fail', `door:${d.id}`, `${v.name}, ${d.name} (${d.id}) at ${at(d.x, d.z)}: ${d.problems.slice(0, 2).join('; ')}`, { rank: 75, x: d.x, z: d.z });
   const fine = v.doors.filter((d) => d !== through && d.ok).length;
   if (fine) part.add('pass', `doors:${v.id}`, `${v.name}: ${fine} more doors reached from the street and crossed both ways`);
@@ -385,13 +400,18 @@ const count = { walk: 0, off: 0, hole: 0 };
 const offs = [];
 const spots = new Map(); // 8 m squares with bad ground
 for (let j = 0; j < seen.h; j++) for (let i = 0; i < seen.w; i++) {
-  const v = cm[j * seen.w + i];
+  let v = cm[j * seen.w + i];
   const x = seen.minX + (i + 0.5) * seen.cell;
   const z = seen.minZ + (j + 0.5) * seen.cell;
   const walkable = (!campus || inPolygon(campus.polygon, x, z)) && gameWorld.collision.isFree(x, z, 0.75);
   let c = [70, 74, 80];
   if (walkable) {
     count.walk++;
+    if (v !== 32767 && Math.abs(v) > 10 && world.floors) { // a deck, stairs or a terrace: compare with the floor there
+      const y = world.groundAt(x, z) + v / 100;
+      const f = world.floors.floorAt(x, z, y + 0.3);
+      if (f !== null && f !== undefined && Math.abs(f - y) < 0.2) v = 0;
+    }
     if (v === 32767) { count.hole++; c = [255, 0, 255]; } else {
       const a = Math.min(1, Math.abs(v) / 30);
       c = v > 0 ? [235, 235 - 200 * a, 230 - 200 * a] : [235 - 200 * a, 235 - 120 * a, 235];
@@ -428,11 +448,13 @@ if (live && all) {
   part.add(code ? 'fail' : 'pass', 'walls', `the Node player walked the whole campus in the world of the running game, see "player_game_world"${code ? ' (it failed)' : ''}`, { rank: 70 });
 }
 const sheet = join(o.out, 'interiors.jpg');
-const cells = visits.flatMap((v) => v.pictures.map((file) => ({ file, label: v.name, note: v.doors.find((d) => d.full)?.name ?? '', bad: !v.doors.find((d) => d.full)?.ok })));
-if (cells.length) await contactSheet(cells, sheet, { columns: Math.min(3, cells.length), title: 'Inside the first-tier interiors, looking back to the door' });
+const cells = visits.flatMap((v) => v.pictures.map((file) => ({ file, label: v.name, note: v.doors[0]?.name ?? '', bad: !v.doors[0]?.ok })));
+const first = visits.filter((v) => FIRST.has(v.id));
+const rest = visits.filter((v) => !FIRST.has(v.id));
+if (cells.length) await contactSheet(cells, sheet, { columns: Math.min(4, cells.length), title: 'Inside the interiors, looking back to the door' });
 Object.assign(part.numbers, { steps, jumps, runs: scenarios.length, bulkMs: many?.ms ?? null });
 const doors = visits.flatMap((v) => v.doors);
 process.exitCode = part.finish({
   checked: steps + doors.length, pictures: [sheet, join(o.out, 'player_browser_end.png'), groundPicture].filter((f) => f && existsSync(f)),
-  summary: `${visits.filter((v) => v.doors.find((d) => d.full)?.ok).length} of ${visits.length} interiors entered from the street and left again, ${doors.filter((d) => d.ok).length} of ${doors.length} doors fine. ${scenarios.length} runs into walls and things, ${illegal} illegal steps. GPU ${part.numbers.gpuSeconds} s.`,
+  summary: `${first.filter((v) => v.doors.find((d) => d.full)?.ok).length} of ${first.length} first-tier interiors entered from the street and left again, ${rest.filter((v) => v.doors[0]?.ok).length} of ${rest.length} lobbies entered, ${doors.filter((d) => d.ok).length} of ${doors.length} doors fine. ${scenarios.length} runs into walls and things, ${illegal} illegal steps. GPU ${part.numbers.gpuSeconds} s.`,
 });

@@ -62,6 +62,9 @@ const models = createSpareSlot('models', () => (stream.real ? 'stream draws the 
 
 // No stand-ins from here on: left out or failed, they are simply not there. `background`: the player can walk before
 // these have started. Ground, walls and the buildings close by are enough to begin; the rest joins when it is up.
+// Wear on every wall: grain, joints, rain streaks, dirt at the foot. Adds itself to the walls' own materials as they arrive;
+// off at `low`.
+const surfaces = createSlot({ id: 'surfaces', name: 'surfaces', background: true, load: async () => (await import('../surfaces')).createSurfaces() });
 // Street markings, curbs, signals, signs and what stands along the streets.
 const streets = createSlot({ id: 'streets', name: 'streets', background: true, load: async () => (await import('../streets')).createStreetsSystem() });
 const trees = createSlot({ id: 'trees', name: 'trees', background: true, load: async () => (await import('../nature/trees')).createTreeSystem() });
@@ -76,7 +79,7 @@ const audio = createSlot({ id: 'audio', name: 'audio', background: true, load: a
 // Insides of buildings: floors, walls and doors as data near each door, and what you see behind them.
 const interiors = createSlot({ id: 'interiors', name: 'interiors', background: true, load: async () => (await import('../interiors')).createInteriorSystem() });
 
-export const systems: SystemEntry[] = [ride, people, game, light, photo, nature, stream, models, streets, trees, plants, backdrop, audio, interiors];
+export const systems: SystemEntry[] = [ride, people, game, light, photo, nature, stream, models, surfaces, streets, trees, plants, backdrop, audio, interiors];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

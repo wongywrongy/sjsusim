@@ -131,6 +131,11 @@ vec4 lcS;        // sine of the skyline in each sector
 vec3 lcBounce;   // light leaving the ground below
 float lcCover;   // tree crowns overhead
 float lcOcc;     // creases and contact, from the last frame
+/** Sunlight that has bounced off paving and walls into the shade: added after the baked map, which knows skylight only. */
+vec3 lcFill = vec3( 0.0 );
+#if defined( DOUBLE_SIDED ) && ( defined( ALPHA_TO_COVERAGE ) || defined( USE_ALPHATEST ) || defined( USE_ALPHAHASH ) )
+#define LC_FOLIAGE
+#endif
 /**
  * HOOK for lawns and leaves: a material may set this, 0..1, before lights_fragment_begin. Standing blades catch low sun
  * that a flat surface would miss, and shine less.
@@ -171,6 +176,9 @@ void lcBegin( vec3 viewPosition, vec3 n ) {
 			#ifdef LC_BAKED
 				same *= 0.4; // the baked map already has the creases; this adds doors, props and people
 			#endif
+			#ifdef LC_FOLIAGE
+				same *= 0.3; // leaves know their crown's own shade
+			#endif
 			lcOcc = 1.0 - ( 1.0 - a.r ) * same * lcU[ LC_U_BAKED ].w;
 		}
 	}
@@ -194,7 +202,14 @@ vec3 lcAmbient( vec3 n ) {
 		seeUp = min( seeUp * fix, vec4( 1.0 ) );
 		seeSide = min( seeSide * fix, vec4( 1.0 ) );
 	#endif
-	float open = 1.0 - 0.62 * lcCover;
+	// By day: 1. Sky light comes through and between leaves, more of it than the crown's outline says.
+	float day = smoothstep( 0.05, 0.4, lcU[ LC_U_GROUND ].w );
+	float open = 1.0 - mix( 0.62, 0.4, day ) * lcCover;
+	float seen = dot( mix( seeSide, seeUp, up ), vec4( 0.25 ) );
+	lcFill = lcU[ LC_U_GROUND ].rgb * ( day * ( 1.0 - 0.7 * seen ) * ( 0.36 - 0.22 * n.y ) );
+	#ifdef LC_FOLIAGE
+		lcFill *= vec3( 1.3, 1.4, 1.0 );
+	#endif
 	vec4 a = seeUp * up * open;
 	vec4 b = seeSide * turn * 0.7071 * open;
 	vec4 c = ( ( 1.0 - seeUp ) * up + ( 1.0 - seeSide ) * turn ) * 0.25;
@@ -471,6 +486,19 @@ const LAMPS = /* glsl */ `${GLASS_SUN}
 `;
 
 const BAKED_LAMPS = /* glsl */ `
+#ifdef LC_LIT
+	{
+		float lcCorner = lcOcc;
+		#ifdef USE_AOMAP
+			lcCorner *= sqrt( ambientOcclusion );
+		#endif
+		#ifdef STANDARD
+			reflectedLight.indirectDiffuse += BRDF_Lambert( material.diffuseContribution ) * lcFill * lcCorner;
+		#else
+			reflectedLight.indirectDiffuse += BRDF_Lambert( diffuseColor.rgb ) * lcFill * lcCorner;
+		#endif
+	}
+#endif
 #if defined( LC_BAKED ) && defined( USE_AOMAP ) && defined( LC_LIT )
 	// The night layer: lamps and lit rooms whose light on this building was baked. Fades in with the lamps.
 	reflectedLight.indirectDiffuse += BRDF_Lambert( diffuseColor.rgb ) * texture2D( aoMap, vAoMapUv ).b * lcU[ LC_U_BAKED ].rgb * lcU[ LC_U_NIGHT ].y;

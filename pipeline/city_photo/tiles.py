@@ -16,7 +16,10 @@ x 63 i .. 63 (i + 1), z 63 j .. 63 (j + 1), plus a border of 0.5 m on every side
     <out_data>/index.json                   grid, list of tiles, far picture, surface tints for the view from the air
 
 Needs what our ground is made of, as a picture: `npx tsx labs/photo/tools/surface.ts` (data/cache/city_photo/).
-Pictures in between lie in data/cache/city_photo/tiles_<area>/ and never leave the cache. One tile at a time in memory.
+Pictures in between lie in data/cache/city_photo/tiles_<area>/ and never leave the cache. Each worker holds one tile.
+
+The game leaves this layer off unless asked (src/nature/photo/index.ts). Known fault: where the photo was taken with a
+building's shadow on a lawn, the outline of that shadow is still faintly in the tone.
 """
 import json
 import math

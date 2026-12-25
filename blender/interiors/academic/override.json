@@ -1,0 +1,121 @@
+{
+ "r22601": {
+  "interior": {
+   "path": "data/interiors/engineering.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "r7974256": {
+  "interior": {
+   "path": "data/interiors/spartan_complex.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w1078136775": {
+  "interior": {
+   "path": "data/interiors/rec_center.json",
+   "status": "approximate",
+   "tier": 1
+  }
+ },
+ "w25774609": {
+  "interior": {
+   "path": "data/interiors/art_building.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774628": {
+  "interior": {
+   "path": "data/interiors/morris_dailey.json",
+   "status": "approximate",
+   "tier": 1
+  }
+ },
+ "w25774647": {
+  "interior": {
+   "path": "data/interiors/dwight_bentel_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774674": {
+  "interior": {
+   "path": "data/interiors/central_classroom.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774678": {
+  "interior": {
+   "path": "data/interiors/macquarrie_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774723": {
+  "interior": {
+   "path": "data/interiors/event_center.json",
+   "status": "approximate",
+   "tier": 1
+  }
+ },
+ "w25774728": {
+  "interior": {
+   "path": "data/interiors/music_building.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774768": {
+  "interior": {
+   "path": "data/interiors/washington_square_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774770": {
+  "interior": {
+   "path": "data/interiors/dudley_moorhead_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774784": {
+  "interior": {
+   "path": "data/interiors/hugh_gillis_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w25774796": {
+  "interior": {
+   "path": "data/interiors/king_library.json",
+   "status": "approximate",
+   "tier": 1
+  }
+ },
+ "w25774831": {
+  "interior": {
+   "path": "data/interiors/student_union.json",
+   "status": "approximate",
+   "tier": 1
+  }
+ },
+ "w25774833": {
+  "interior": {
+   "path": "data/interiors/business_tower.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ },
+ "w411542659": {
+  "interior": {
+   "path": "data/interiors/clark_hall.json",
+   "status": "approximate",
+   "tier": 3
+  }
+ }
+}

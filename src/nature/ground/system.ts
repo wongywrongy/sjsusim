@@ -252,6 +252,23 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
     q.heightAt(px, pz);
     live.initMs = Math.round((performance.now() - t0) * 10) / 10;
 
+    // The context map (dirt along the beds, shade at wall feet): behind the start, and not at low quality.
+    const cx = index.context;
+    if (cx && ctx.quality !== 'low' && hasFile(ctx, GROUND_DIR + cx.file)) {
+      const context = async (): Promise<void> => {
+        try {
+          const pixels = await inflate(new Uint8Array(await fetchBuffer(ctx, GROUND_DIR + cx.file)), cx.raw);
+          if (gone || !mat) return;
+          if (pixels.length !== cx.width * cx.height * 4) throw new Error(`${pixels.length} bytes for ${cx.width} x ${cx.height} pixels`);
+          mat.setContext(pixels, cx);
+          refresh();
+        } catch (e) {
+          console.warn(`[nature] ground context map not loaded; no dirt along beds, no shade at wall feet: ${(e as Error).message}`);
+        }
+      };
+      void track(ctx, context());
+    }
+
     const rest = async (): Promise<void> => {
       const loads = new Map(pending.map((c) => [c, raw(c)] as const));
       for (const l of loads.values()) l.catch(() => undefined);

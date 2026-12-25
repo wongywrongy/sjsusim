@@ -14,7 +14,7 @@
     { "id": "student_union", "title": "Student Union", "view": { "pos": [160, -50], "look": [8, 7] }, "subject": "w25774831", "stands": "beside the 7th Street paseo, facing the curved south front" },
     { "id": "7th_street_paseo", "title": "7th Street paseo (Paseo de Cesar E. Chavez)", "view": { "pos": [198, 36], "look": [329, 3] }, "subject": "w411545037", "stands": "middle of the paseo, looking campus north along it, Student Wellness Center on the left" },
     { "id": "campus_village", "title": "Campus Village", "view": { "pos": [452, 53], "look": [66, 11] }, "subject": "w25774742", "stands": "plaza between buildings A and C, facing the B tower" },
-    { "id": "king_library_plaza", "title": "King Library from the plaza", "view": { "pos": [-76, 11], "look": [290, 12] }, "subject": "w25774796", "stands": "path at the lawn edge of the plaza, facing the campus entrance" },
+    { "id": "king_library_plaza", "title": "King Library from the plaza", "view": { "pos": [-92, -15], "look": [281, 14] }, "subject": "w25774796", "stands": "plaza in front of the campus entrance; moved from (-76, 11) on Dec 25, where an oak from the lidar survey now stands 6 m ahead" },
     { "id": "event_center", "title": "Event Center", "view": { "pos": [204, 45], "look": [58, 6] }, "subject": "w25774723", "stands": "7th Street paseo, facing the west front" },
     { "id": "clark_hall", "title": "Clark Hall", "view": { "pos": [68, -43], "look": [349, 9] }, "subject": "w411542659", "stands": "lawn edge south of the plaza, facing the main (south) entrance" },
     { "id": "paseo_de_san_carlos", "title": "Paseo de San Carlos", "view": { "pos": [70, 181], "look": [59, 3] }, "subject": "r7974256", "stands": "south walkway, looking campus east along the paseo" },

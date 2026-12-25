@@ -123,9 +123,13 @@ function upright(L: Float32Array, hips: Float32Array, frames: number, loop: bool
   const W = [0.4, 0.24, 0.06];
   const smooth = up.map((_, f) => W.reduce((s, w, k) => s + w * (k ? up[at(f - k)]! + up[at(f + k)]! : up[f]!), 0));
   const lean = legs.reduce((s, l) => s + l.lean, 0) / frames;
-  const back = Math.max(0, lean - LEAN);
+  // The turn starts above the pelvis, so it has to be larger than what the whole back gains.
+  const back = Math.max(0, lean - LEAN) * 1.5;
+  // Hips of a calm walker bob by a few centimeters, not more.
+  const high = poses.map((p, f) => p.hips[1]! * LEG + smooth[f]!);
+  const least = Math.min(...high), flat = Math.min(1, (0.055 * LEG) / Math.max(1e-6, Math.max(...high) - least));
   poses.forEach((p, f) => {
-    p.hips[1] = p.hips[1]! + smooth[f]! / LEG;
+    p.hips[1] = (least + (high[f]! - least) * flat) / LEG;
     const [a, b] = legs[f]!.feet;
     r.solve(p);
     r.reach(p, 'foot_l', a!.foot[0], a!.foot[1], a!.foot[2]);

@@ -8,15 +8,15 @@ Collected 2026-12-24 from public pages. Run `python tools/fetch_refs.py` to down
 
 ## Coverage
 
-Last checked 2026-12-24 against `refs/`, `docs/modeling/interior-*.md` and `public/data/interiors/`.
+Last checked 2026-12-25, for version 1.0, against `public/data/interiors/index.json`.
 
-**You can't walk into any building in the main game yet.** Three interiors have rooms, but the interiors system is not in the list the game starts
-(`src/app/systems.ts`). Until it is, look at them on the lab pages: `/labs/interiors/` and `/labs/interiors-morris_dailey/`.
+**You can walk into 17 buildings in the main game**, straight from the street and without a loading screen: five modeled ones (tier 1) and
+twelve generated ones (tier 3). None is finished: all 17 count as approximate. Tier 2 has not been started.
 
 | Status | Means |
 |---|---|
 | **done** | Every public room is built, matches its plan or photos, and you can walk in from outside. |
-| **approximate** | Something is built, but part of it is missing or guessed. Every tier 3 interior ends here, because it comes from a kit. |
+| **approximate** | Something is built and you can walk in, but part of it is missing or guessed. Every tier 3 interior ends here, because its rooms are invented. |
 | **not started** | There is nothing to load: no file for it in `public/data/interiors/`. Notes or measurements may exist. |
 
 - **Tier 1:** model the real interior.
@@ -27,25 +27,30 @@ Last checked 2026-12-24 against `refs/`, `docs/modeling/interior-*.md` and `publ
 
 | Building | Tier | Status | Plan | Photos inside | Modeling note | Now |
 |---|---|---|---|---|---|---|
-| Student Union | 1 | approximate | all three levels | good, but none of the bowling center, theater, bookstore or food court | `interior-student-union.md` | The atrium on three levels, the main corridors, the junction with the information center, the study space, the bookstore and the east lobby are built. The ballrooms, meeting rooms, dining, bowling center, theater and offices are not; their doors stay shut. The south, north and east entrances are set to open |
-| King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8 are built. The atrium, the escalators and the reading room follow photos; where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing. Its doors are in `king_library_index.json`, not yet in the shared `index.json` |
-| Tower Hall: Morris Dailey Auditorium | 1 | approximate | none | three, all toward the stage | `interior-morris-dailey.md` | The hall, stage, balcony, lobby and upper foyer are built, and the main entrance is set to open. No photo shows the lobby, the foyer, the rear wall or the balcony, so those are guesses. The rest of Tower Hall is closed |
-| Event Center | 1 | not started | none, and no seating chart | arena and concourse | `interior-event-center.md` | |
-| Spartan Recreation and Aquatic Center | 1 | not started | none | good; where the rooms are is worked out from sight lines | `interior-rec-center.md` | |
+| Student Union | 1 | approximate | all three levels | good, but none of the bowling center, theater, bookstore or food court | `interior-student-union.md` | All three levels: the atrium and its stairs, the corridors, the junction with the information center, the study space, the bookstore front, the dining hall, bowling and billiards, the coffee shop, one ballroom with its foyer and one meeting room. 8 of 19 doors open. The theater, the offices, the Welcome Center and the other ballrooms and meeting rooms are missing; their doors stay shut. Dining and bowling are laid out without a photo |
+| King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8, with 8 open doors on the campus and the city side. The atrium, the escalators and the reading room follow photos; where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing |
+| Tower Hall: Morris Dailey Auditorium | 1 | approximate | none | three, all toward the stage | `interior-morris-dailey.md` | The hall, stage, balcony, lobby and upper foyer. The main entrance is open, the other 15 doors are shut. No photo shows the lobby, the foyer, the rear wall or the balcony, so those are guesses. The rest of Tower Hall is closed |
+| Event Center | 1 | approximate | published seating and floor plans, looked at online; not in `refs/` | arena and concourse | `interior-event-center.md` | The lobby, the concourse with its foyers and food stands, the seating bowl and the arena floor. All 13 doors are open. The 4,010 fixed seats follow the seating plan. Locker rooms, offices and backstage are missing |
+| Spartan Recreation and Aquatic Center | 1 | approximate | none | good; where the rooms are is worked out from sight lines | `interior-rec-center.md` | The entrance lobby, climbing hall, fitness and machine floors, cardio deck and running track, gym, multi-activity court, studios, a multipurpose room and two terraces. 8 of 17 doors open. Where the inside walls and the upper floor's rooms run is a guess, listed in `rec_center_sources.json`. Changing rooms and offices are missing; the pools are outdoors |
 | Campus Village B | 2 | not started | whole floors with a scale bar, and units | none | `interior-tier2.md` | |
 | Campus Village A | 2 | not started | whole floors with a scale bar, and one unit | one room | `interior-tier2.md` | |
 | Campus Village C, Campus Village 2 | 2 | not started | single rooms only | none | `interior-tier2.md` | |
 | Joe West Hall, Washburn Hall | 2 | not started | single rooms only | none | `interior-tier2.md` | |
 | Interdisciplinary Science Building | 2 | not started | none | drawings only, no photo | `interior-tier2.md` | |
 | Hammer Theatre | 2 | not started | seating map, and room sizes as text | small pictures of each room | `interior-tier2.md` | |
-| Clark Hall | 3 | not started | none | two rooms (100H and 412) | none | |
-| Sweeney Hall | 3 | not started | none | one room | none | |
-| Engineering, Duncan, MacQuarrie, Boccardo, Business Tower, Dudley Moorhead, Washington Square, Hugh Gillis, Central Classroom, Science, Art, Music, Industrial Studies, Dwight Bentel, Uchida, Spartan Complex, Student Wellness Center | 3 | not started | none | none | none | Needs the Classroom Search Tool, by hand, and a visit |
+| Clark Hall | 3 | approximate | none | two rooms (100H and 412), not used | none | Generated: one real door, then an invented lobby, hallway and two classrooms on the ground floor. Everything else is shut |
+| Dudley Moorhead, Hugh Gillis, MacQuarrie, Central Classroom, Dwight Bentel, Music, Washington Square, Art, Business Tower, Engineering, Spartan Complex | 3 | approximate | none | none | none | The same as Clark Hall, with the same rooms in four color schemes. Only the door, its floor height and the outline of the building are real |
+| Sweeney Hall | 3 | not started | none | one room | none | No door where the generated rooms fit inside the outline |
+| Duncan, Boccardo, Industrial Studies, Uchida, Science | 3 | not started | none | none | none | No door where the generated rooms fit inside the outline |
+| Student Wellness Center | 3 | not started | none | none | none | Not tried |
 
 The housing buildings and the Student Union also have 3D or video tours to look at in a browser. The links are below.
 Spartan Village on the Paseo is off the map, so it has no tier. We have plans of three of its floors.
 
 What to photograph, where to stand, and which pages to save by hand: `docs/CAPTURE_LIST.md`.
+
+The real rooms of the tier 3 buildings need the Classroom Search Tool, by hand, and a visit. The generated ones come from
+`blender/interiors/kit/simple.py` and the list in `blender/interiors/academic/build.py`; the index marks them `"approximate": true`.
 
 **Keep this table up to date.** Change the status when a file lands in `public/data/interiors/` or a building's doors start to open
 (`"opens": true` in `public/data/interiors/index.json`).

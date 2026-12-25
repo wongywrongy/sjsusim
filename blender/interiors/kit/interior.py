@@ -54,6 +54,7 @@ class Interior:
         self.hide = list(hide)
         self.cuts = []                                       # boxes [u0, v0, h0, u1, v1, h1]: parts of the outside model that stand in a room, see intrude.mjs
         self.opens = []                                      # the same, but cut along the sides of the box: doorways, whole rooms
+        self.approximate = False                             # True: invented rooms, see simple.py
         self.surfaces, self.walls, self.blocks, self.doors, self.rooms = [], [], [], [], []
         self.lights, self.windows, self.props, self.spots, self.lifts = [], [], {}, [], []
         self.zones = {}
@@ -141,7 +142,7 @@ class Interior:
             rows.append(dict(id=d["id"], building=self.id, x=x, z=z, bearingDeg=(90 - yaw) % 360, width=math.dist(a, b), source=d["_source"] or "model",
                              y=d["h"], level=d["level"], room=d["room"], opens=d["kind"] not in ("shut",), name=d["name"]))
         rows.sort(key=lambda r: int(r["id"].split(":")[1]))
-        return dict(id=self.id, name=self.name, data="data/interiors/%s.json" % self.slug, doors=rows, outline=[self.to_world(*p) for p in self.outline])
+        return dict(id=self.id, name=self.name, data="data/interiors/%s.json" % self.slug, doors=rows, outline=[self.to_world(*p) for p in self.outline], **(dict(approximate=True) if self.approximate else {}))
 
     # ---- files
     def data(self, sizes=None):

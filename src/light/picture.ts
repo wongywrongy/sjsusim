@@ -34,28 +34,31 @@ varying vec2 vUv;
 uniform highp sampler2D depth;
 uniform vec4 lens;   // tan of half the view angles, near, far
 uniform vec2 pixel;  // of the full picture
-float dist( vec2 uv ) {
-	float d = textureLod( depth, uv, 0.0 ).r;
-	return lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
-}
-vec3 at( vec2 uv ) {
-	float z = dist( uv );
-	return vec3( ( uv * 2.0 - 1.0 ) * lens.xy * z, - z );
+/**
+ * The point behind one pixel of the full picture. By whole pixels, not by \`vUv\`: the middle of a half-size pixel lies
+ * exactly between four full-size ones, and a lookup there takes now one, now the other, which drew bands on flat ground.
+ */
+vec3 at( ivec2 t ) {
+	t = clamp( t, ivec2( 0 ), textureSize( depth, 0 ) - 1 );
+	float d = texelFetch( depth, t, 0 ).r;
+	float z = lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
+	return vec3( ( ( vec2( t ) + 0.5 ) * pixel * 2.0 - 1.0 ) * lens.xy * z, - z );
 }
 void main() {
-	vec3 p = at( vUv );
+	ivec2 here = ivec2( gl_FragCoord.xy ) * 2;
+	vec3 p = at( here );
 	float z = - p.z;
 	if ( z > 220.0 ) {
 		gl_FragColor = vec4( 1.0, z, 0.0, 1.0 );
 		return;
 	}
 	// The surface's direction from its neighbours, on the side without an edge.
-	vec3 r = at( vUv + vec2( pixel.x, 0.0 ) ) - p, l = p - at( vUv - vec2( pixel.x, 0.0 ) );
-	vec3 t = at( vUv + vec2( 0.0, pixel.y ) ) - p, b = p - at( vUv - vec2( 0.0, pixel.y ) );
+	vec3 r = at( here + ivec2( 1, 0 ) ) - p, l = p - at( here - ivec2( 1, 0 ) );
+	vec3 t = at( here + ivec2( 0, 1 ) ) - p, b = p - at( here - ivec2( 0, 1 ) );
 	vec3 n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) );
 	// Reach: a good meter near the player, growing with distance so that eaves and doorways still show 60 m away.
 	float reach = 1.15 + 0.022 * z;
-	vec2 span = min( reach / z / lens.xy * 0.5, vec2( 0.11, 0.11 * lens.x / lens.y ) );
+	vec2 span = min( reach / z / lens.xy * 0.5, vec2( 0.11, 0.11 * lens.x / lens.y ) ) / pixel;
 	// Sixteen different patterns in every 4 x 4 pixels: the blur averages exactly that many, so no weave is left.
 	ivec2 tile = ivec2( gl_FragCoord.xy ) & 3;
 	float noise = ( float( ( ( tile.x ^ tile.y ) & 1 ) * 8 + ( tile.y & 1 ) * 4 + ( ( tile.x ^ tile.y ) >> 1 ) * 2 + ( tile.y >> 1 ) ) + 0.5 ) / 16.0;
@@ -68,14 +71,14 @@ void main() {
 		float top = 0.0;
 		for ( int k = 0; k < STEPS; k ++ ) {
 			float s = ( float( k ) + start + 0.15 ) / float( STEPS );
-			vec3 v = at( vUv + dir * s * s ) - p;
+			vec3 v = at( here + ivec2( floor( dir * s * s + 0.5 ) ) ) - p;
 			float d2 = dot( v, v );
 			float rise = dot( v, n ) / sqrt( d2 + 1e-6 );
 			top = max( top, ( rise - 0.09 ) * clamp( 1.0 - d2 / ( reach * reach ), 0.0, 1.0 ) );
 		}
 		sum += top;
 	}
-	gl_FragColor = vec4( 1.0 - clamp( sum / float( DIRECTIONS ) * 1.7, 0.0, 0.92 ), z, 0.0, 1.0 );
+	gl_FragColor = vec4( 1.0 - clamp( sum / float( DIRECTIONS ) * 1.5, 0.0, 0.85 ), z, 0.0, 1.0 );
 }
 `;
 

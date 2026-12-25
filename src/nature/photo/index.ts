@@ -5,8 +5,12 @@
  *   createPhotoGroundSystem()   the game system. Start it before the ground, then nothing is compiled twice.
  *   photoGround.active          true while the layer is on the ground (Streets hides its own stall lines then)
  *
- * It switches itself off, without a message, on low quality, when the files are not there (they are not in git) and
- * on graphics cards that cannot keep them compressed. `?without=photo` leaves it out.
+ * OFF unless the address says `?photo=1` (lead's rule, Dec 25: only on if it clearly helps). At eye height the ground's
+ * own stains and joints do more, and from above the outline of a building's shadow still shows on the science lawn.
+ * To try it: `python -m pipeline.city_photo tiles`, then open the game with `?photo=1`.
+ *
+ * Even then it leaves itself out, without a message, on low quality, when the files are not there (they are not in
+ * git) and on graphics cards that cannot keep them compressed.
  * Tiny on purpose: the code behind it is downloaded only when the layer runs.
  */
 import type { GameContext, GameSystem } from '../../../shared/types';
@@ -21,13 +25,15 @@ export interface PhotoGroundState {
 
 export const photoGround: PhotoGroundState = { active: false, gpuBytes: 0, downloadBytes: 0, tiles: 0 };
 
-export function createPhotoGroundSystem(area = 'campus'): GameSystem {
+const asked = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('photo') === '1';
+
+export function createPhotoGroundSystem(area = 'campus', on = asked()): GameSystem {
   let impl: GameSystem | null = null;
   let gone = false;
   return {
     id: 'photo',
     async init(ctx: GameContext) {
-      if (ctx.quality === 'low') return;
+      if (!on || ctx.quality === 'low') return;
       const sys = (await import('./system')).createPhotoSystem(area, photoGround);
       if (gone) return;
       await sys.init(ctx);

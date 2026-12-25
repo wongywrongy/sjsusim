@@ -355,7 +355,7 @@ export function createGameSystem(): DuskRunSystem {
       if (finale.skippable) show('skip', 'Back to the ground', () => finale.skip());
       else show(what, what ? LABELS[what] : '', () => (wishes[ME] = what!));
 
-      // The flame: waiting beside its lamp, or floating ahead of whoever carries it.
+      // The light: waiting in its lamp, or floating ahead of whoever carries it.
       if (state.phase === 'run' && me) {
         const yaw = app.controller!.state.yaw;
         const ahead = 2.1;
@@ -366,8 +366,8 @@ export function createGameSystem(): DuskRunSystem {
         }
       } else if (finale.running) flame.update(dt, p.x, p.y + 1.18, p.z, 0);
       else {
-        const [x, z] = f.lamps[f.home]!.pass;
-        flame.update(dt, x, app.groundAt(x, z) + 1.35, z, 1, true);
+        const l = f.lamps[f.home]!;
+        flame.update(dt, l.x, l.groundY + l.height, l.z, 1, true);
       }
       lamps.update(now, p.x, p.z, wanted);
     },

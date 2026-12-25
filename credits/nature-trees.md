@@ -22,7 +22,7 @@ From ambientCG (Lennart Demes), CC0 1.0, https://docs.ambientcg.com/license/. Si
 
 ## Bark
 
-From Poly Haven, CC0 1.0, https://polyhaven.com/license. 1K color, normal and roughness maps.
+From Poly Haven, CC0 1.0, https://polyhaven.com/license. 2K color, normal and roughness maps (the upper half of each).
 
 | Files | Name | Author | Used for | URL |
 |---|---|---|---|---|
@@ -34,8 +34,8 @@ From Poly Haven, CC0 1.0, https://polyhaven.com/license. 1K color, normal and ro
 | `bark/metasequoia_bark_*.jpg` | Metasequoia Bark | Charlotte Baglioni | redwood | https://polyhaven.com/a/metasequoia_bark |
 | `bark/chinese_cedar_bark_*.jpg` | Chinese Cedar Bark | Charlotte Baglioni | Italian cypress | https://polyhaven.com/a/chinese_cedar_bark |
 | `bark/knotted_pine_bark_*.jpg` | Knotted Pine Bark | Dimitrios Savva | cedar, magnolia | https://polyhaven.com/a/knotted_pine_bark |
-| `bark/palm_tree_bark_*.jpg` | Palm Tree Bark | Dimitrios Savva, Rico Cilliers | fan palms | https://polyhaven.com/a/palm_tree_bark |
-| `bark/palm_bark_*.jpg` | Palm Bark | Charlotte Baglioni | date palm | https://polyhaven.com/a/palm_bark |
+| `bark/palm_tree_bark_*.jpg` | Palm Tree Bark | Dimitrios Savva, Rico Cilliers | tall fan palms | https://polyhaven.com/a/palm_tree_bark |
+| `bark/palm_bark_*.jpg` | Palm Bark | Charlotte Baglioni | date palm, trunk and old leaf bases of the stout fan palms | https://polyhaven.com/a/palm_bark |
 
 ## Shipped files
 

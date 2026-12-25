@@ -15,24 +15,29 @@
  *   - a small tiling noise texture drives slow brightness drift, dry patches in lawns and ripples on water;
  *   - concrete gets scored joints computed in the shader (anti-aliased), with a small tint per slab;
  *   - a lawn gets clumps, faint mowing stripes, dry and clover patches and worn spots, and in its 0.3 m
- *     edge band a dark edging cut with either grass up to it or, where worn, a ragged strip of bare earth.
+ *     edge band a dark edging cut with either grass up to it or, where worn, a ragged strip of bare earth;
+ *   - asphalt gets repair patches, tar-sealed cracks and, where cars park, oil;
+ *   - the context map baked with the ground (context.ts: meters to the nearest planting and the nearest wall,
+ *     tree cover) puts earth on the paving along every bed and lawn, grime at the foot of walls, and takes
+ *     sky light away at wall feet and under crowns. One texture read; nothing in the mesh.
  *
  * Until the textures arrive the ground shows the flat target colours, so the campus is never blank.
  * Lights, shadows (sun cascades included) and fog are three's own: this only patches where the
  * material's colour, roughness and normal come from.
  */
-import { DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
+import { ClampToEdgeWrapping, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 import type { GameContext, QualityLevel } from '../../../shared/types';
 import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
 import { hash2i, unit } from '../util/hash';
+import type { ContextIndex } from './context';
 import { groundLayer } from './layer';
 import { LAWN_SOIL_COLOR, LOOKS, PASEO_7TH, SURF, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
 
 /** Parts of the look that can be switched off one by one (lab: ?gm=<sum>), and that low quality drops. */
-export const FEATURE = { textures: 1, normals: 2, stochastic: 4, joints: 8, lawn: 16, water: 32, macro: 64 } as const;
-export const ALL_FEATURES = 127;
+export const FEATURE = { textures: 1, normals: 2, stochastic: 4, joints: 8, lawn: 16, water: 32, macro: 64, context: 128 } as const;
+export const ALL_FEATURES = 255;
 
-const DEFINE: Record<keyof typeof FEATURE, string> = { textures: 'G_TEX', normals: 'G_NORMALS', stochastic: 'G_STOCH', joints: 'G_JOINTS', lawn: 'G_LAWN', water: 'G_WATER', macro: 'G_MACRO' };
+const DEFINE: Record<keyof typeof FEATURE, string> = { textures: 'G_TEX', normals: 'G_NORMALS', stochastic: 'G_STOCH', joints: 'G_JOINTS', lawn: 'G_LAWN', water: 'G_WATER', macro: 'G_MACRO', context: 'G_CTX' };
 const LAYERS = TEX_NAMES.length;
 const DIR = 'textures/nature/ground/';
 const NOISE_SIZE = 128;
@@ -64,6 +69,8 @@ export interface GroundMaterial {
   /** Sky radiance reflected by water, linear. */
   setSky(r: number, g: number, b: number): void;
   setTime(seconds: number): void;
+  /** The context map of the shipped ground (context.ts): RGBA pixels, row 0 at the smallest z. */
+  setContext(pixels: Uint8Array, at: ContextIndex): void;
   /** True once the texture arrays are in use; false if they could not be loaded and the flat colours stay. */
   loaded: Promise<boolean>;
   dispose(): void;
@@ -100,6 +107,11 @@ uniform float uGTime;
 uniform vec4 uGPaseoA;                  // 7th Street paseo: centre x, centre z, cos and sin of its bearing
 uniform vec4 uGPaseoB;                  // its diamond field: half width, half length, width of the band round it, slab side (m)
 uniform vec4 uGPaseoC;                  // where the joints lie (slab sides, both ways), half an inlaid tile (m), 1 = draw it
+#ifdef G_CTX
+uniform sampler2D uGCtx;                // the context map: r to planting, g to a wall, b tree cover
+uniform vec4 uGCtxBox;                  // its corner x, z (m) and 1 / its size in meters, both ways
+uniform vec4 uGCtxScale;                // r and g to meters: meters = r * x - y, meters = g * z - w
+#endif
 flat varying vec3 vGSurf;
 varying float vGEdge;
 varying vec3 vGPos;
@@ -163,6 +175,8 @@ float pvInlay = 0.0;
 float pvInlayRim = 0.0;
 bool pvSwap = false;
 float pvPx = max( abs( gWx.x ) + abs( gWy.x ), abs( gWx.y ) + abs( gWy.y ) ) + 1e-6;   // a pixel on the ground, meters
+vec2 pvAt = vec2( 0.0 );                // on the paseo: meters across and along it, from its middle
+float gAo = 1.0;                        // share of the sky's light that reaches this place
 #ifdef G_JOINTS
 gPave = ( gFlags & 2 ) != 0 && ! gWall;
 if ( gPave ) {
@@ -172,6 +186,7 @@ if ( gPave ) {
 		vec2 along = vec2( uGPaseoA.w, - uGPaseoA.z );
 		vec2 uvp = vec2( dot( pd, across ), dot( pd, along ) );
 		vec2 au = abs( uvp );
+		pvAt = uvp;
 		vec2 hs = uGPaseoB.xy;
 		float bw = uGPaseoB.z;
 		float side = uGPaseoB.w;
@@ -287,12 +302,22 @@ if ( gPave ) {
 	// every slab its own tone, poured and worn on its own; one in six is newer and paler
 	float h = gHash( pvCell );
 	float h2 = gHash( pvCell + 17.3 );
-	gAlbedo *= 1.0 + ( ( h - 0.5 ) * 0.16 + step( 0.84, h2 ) * 0.07 ) * seen;
+	gAlbedo *= 1.0 + ( ( h - 0.5 ) * ( pvZone > 0.5 ? 0.26 : 0.16 ) + step( 0.84, h2 ) * 0.07 ) * seen;
 	gAlbedo.r *= 1.0 + ( h2 - 0.5 ) * 0.04 * seen;
 	gAlbedo.b *= 1.0 - ( h2 - 0.5 ) * 0.04 * seen;
 	// the paseo: a warm field, a paler and greyer band round it, dark blue-grey tiles let in
 	if ( pvZone > 1.5 ) gAlbedo *= vec3( 1.1, 1.1, 1.11 );
-	else if ( pvZone > 0.5 ) gAlbedo *= vec3( 1.0, 0.95, 0.86 );
+	else if ( pvZone > 0.5 ) gAlbedo *= vec3( 0.97, 0.95, 0.905 );
+	if ( pvZone > 0.5 ) {
+		// Where everybody walks: two darker, dirtier tracks along the middle, wandering a little, broken up by
+		// the slabs they cross (some hold the dirt, some were replaced).
+		float wander = ( gNa.r - 0.5 ) * 5.0;
+		float track = 1.0 - smoothstep( 1.2, 4.6, abs( abs( pvAt.x + wander ) - 2.6 ) );
+		float core = 1.0 - smoothstep( 0.3, 1.6, abs( abs( pvAt.x + wander ) - 2.6 ) );
+		float held = 0.55 + 0.45 * gHash( pvCell + 29.1 );
+		gAlbedo *= 1.0 - ( 0.13 * track + 0.09 * core * ( 0.4 + 0.6 * gNb.b ) ) * held * ( 1.0 - pvInlay );
+		gRough = mix( gRough, gRough * 0.9, core * held * 0.6 );
+	}
 	gAlbedo *= mix( vec3( 1.0 ), vec3( 0.58, 0.63, 0.72 ), pvInlay );
 	gRough = mix( gRough, gRough * 0.85, pvInlay );
 	#ifdef G_MACRO
@@ -361,6 +386,66 @@ if ( ( gFlags & 8 ) != 0 && ! gWall ) {
 	gN = ( r1 + r2 ) * 0.16;
 	gRough = 0.07;
 	gSky = 1.0;
+}
+#endif
+
+#ifdef G_MACRO
+if ( ( gId == ${SURF.asphalt} || gId == ${SURF.road} || gId == ${SURF.parking} ) && ! gWall ) {
+	// Asphalt as a city keeps it: laid at different times, cut open and patched, its cracks sealed with tar.
+	gAlbedo *= mix( 0.88, 1.1, gNa.a * 0.6 + gNb.r * 0.4 );
+	// repair patches: at most one to a plot of 11 by 17 m, square to the street, newer and darker, tar round the edge
+	vec2 plot = vec2( 11.0, 17.0 );
+	vec2 pi = floor( gGrid / plot );
+	vec2 pf = gGrid - pi * plot;
+	float has = step( gHash( pi + 2.3 ), 0.34 );
+	vec2 psz = vec2( 1.2 + 2.8 * gHash( pi + 9.1 ), 1.6 + 5.4 * gHash( pi + 4.7 ) );
+	vec2 pctr = plot * 0.5 + ( vec2( gHash( pi + 1.7 ), gHash( pi + 6.3 ) ) - 0.5 ) * ( plot - psz - 0.8 );
+	vec2 pq2 = abs( pf - pctr ) - psz * 0.5;
+	float pin = max( pq2.x, pq2.y );                         // meters outside the patch, negative inside
+	float patchIn = has * clamp( 0.5 - pin / pvPx, 0.0, 1.0 );
+	float tar = has * clamp( ( 0.03 - abs( pin ) ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 0.06 / pvPx );
+	gAlbedo *= mix( 1.0, mix( 0.7, 0.88, gHash( pi + 3.3 ) ), patchIn );
+	gRough = mix( gRough, gRough * 0.93, patchIn );
+	// sealed cracks: wandering lines of tar, here and there
+	float cv = gNa.r * 0.65 + gNb.a * 0.35 - 0.5;
+	float cm = abs( cv ) * pvPx / max( fwidth( cv ), 1e-6 );  // meters to the line
+	tar = max( tar, clamp( ( 0.022 - cm ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 0.044 / pvPx ) * smoothstep( 0.5, 0.66, gNa.g ) );
+	gAlbedo *= 1.0 - 0.5 * tar;
+	gRough = mix( gRough, 0.62, tar * 0.7 );
+	if ( gId == ${SURF.parking} ) {
+		// oil and tyre dirt where cars stand
+		float oil = smoothstep( 0.66, 0.86, gNb.g * 0.55 + gNb.b * 0.45 );
+		gAlbedo *= 1.0 - 0.3 * oil;
+		gRough = mix( gRough, 0.55, oil * 0.5 );
+	}
+}
+#endif
+
+#ifdef G_CTX
+{
+	vec4 cx = texture( uGCtx, ( vGPos.xz - uGCtxBox.xy ) * uGCtxBox.zw );
+	float toPlant = cx.r * uGCtxScale.x - uGCtxScale.y;      // meters to planted ground, negative inside it
+	float toWall = cx.g * uGCtxScale.z - uGCtxScale.w;       // meters to a building's wall, negative under the building
+	float crown = cx.b;
+	bool hard = ( gId >= ${SURF.concrete} && gId <= ${SURF.curb} ) || gId == ${SURF.court} || gId == ${SURF.steps} || gId == ${SURF.urban};
+	if ( hard && ! gWall ) {
+		// earth, mulch and leaves washed and kicked out of the beds: a ragged band a hand to two wide, and a damp
+		// darker meter behind it
+		float reach = mix( 0.07, 0.5, gNb.r * 0.6 + gNb.a * 0.4 );
+		float dirt = ( 1.0 - smoothstep( 0.0, reach + pvPx, toPlant ) ) * reach / ( reach + pvPx );
+		gAlbedo *= 1.0 - 0.14 * ( 1.0 - smoothstep( 0.0, 1.1, toPlant ) );
+		gAlbedo = mix( gAlbedo, uGSoil * ( 0.8 + 0.5 * gNb.g ), dirt * ( 0.5 + 0.4 * gNb.b ) );
+		gRough = mix( gRough, 1.0, dirt * 0.6 );
+		// under a crown: fallen leaves and sap stain the paving
+		gAlbedo *= 1.0 - 0.1 * crown * ( 0.4 + 0.6 * gNa.b );
+	}
+	if ( ! gWall ) {
+		// the foot of a building: splashed and seldom swept
+		float foot = 1.0 - smoothstep( 0.0, 0.7, max( toWall, 0.0 ) );
+		gAlbedo *= 1.0 - 0.2 * foot * ( 0.5 + 0.5 * gNb.g );
+	}
+	// How much of the sky is left: half at the foot of a wall, all of it four meters out; less under a crown.
+	gAo = mix( 0.52, 1.0, sqrt( clamp( toWall * 0.25, 0.0, 1.0 ) ) ) * ( 1.0 - 0.28 * crown );
 }
 #endif
 
@@ -463,7 +548,7 @@ function arrayTexture(data: Uint8Array, px: number, srgb: boolean, anisotropy: n
 export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted: number = ALL_FEATURES): GroundMaterial {
   const quality = ctx.quality;
   // Low: one sample per surface instead of two, and no ripples.
-  const allowed = quality === 'low' ? ALL_FEATURES & ~FEATURE.stochastic : ALL_FEATURES;
+  const allowed = quality === 'low' ? ALL_FEATURES & ~(FEATURE.stochastic | FEATURE.context) : ALL_FEATURES;
   const plan = TEXTURE_PLAN[quality];
 
   const surf = new Float32Array(SURF_COUNT * 4);
@@ -498,6 +583,9 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     uGPaseoA: { value: [PASEO_7TH.center[0], PASEO_7TH.center[1], Math.cos((PASEO_7TH.bearing * Math.PI) / 180), Math.sin((PASEO_7TH.bearing * Math.PI) / 180)] },
     uGPaseoB: { value: [PASEO_7TH.halfWidth, PASEO_7TH.halfLength, PASEO_7TH.border, PASEO_7TH.pitch] },
     uGPaseoC: { value: [PASEO_7TH.phase[0], PASEO_7TH.phase[1], PASEO_7TH.inlay / 2, 1] },
+    uGCtx: { value: null as DataTexture | null },
+    uGCtxBox: { value: [0, 0, 1, 1] },
+    uGCtxScale: { value: [1, 0, 1, 0] },
   };
 
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -515,10 +603,13 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
       .replace('#include <map_fragment>', surface)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`)
+      // the context map's sky share: light from the sky and the surroundings only, never the sun
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gAo;\nreflectedLight.indirectSpecular *= gAo;');
   };
 
   let texturesOn = false;
+  let contextOn = false;
   let features = 0;
   let textureBytes = Math.round((NOISE_SIZE * NOISE_SIZE * 4 * 4) / 3);
   const baseDefines = { ...material.defines };
@@ -526,6 +617,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     let m = mask & allowed;
     if (!texturesOn) m &= ~(FEATURE.textures | FEATURE.normals | FEATURE.stochastic);
     if (!(m & FEATURE.textures)) m &= ~(FEATURE.normals | FEATURE.stochastic);
+    if (!contextOn) m &= ~FEATURE.context;
     if (m === features && material.version > 0 && !force) return;
     features = m;
     const defines: Record<string, unknown> = { ...baseDefines };
@@ -595,9 +687,29 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     setTime(seconds) {
       uniforms.uGTime.value = seconds;
     },
+    setContext(pixels, at) {
+      if (disposed || quality === 'low') return;
+      const planted = at.planes[0];
+      const walls = at.planes[1];
+      if (!planted || !walls) return;
+      const t = new DataTexture(pixels, at.width, at.height, RGBAFormat, UnsignedByteType);
+      t.wrapS = t.wrapT = ClampToEdgeWrapping;
+      t.minFilter = t.magFilter = LinearFilter;
+      t.generateMipmaps = false;
+      t.colorSpace = NoColorSpace;
+      t.needsUpdate = true;
+      uniforms.uGCtx.value?.dispose();
+      uniforms.uGCtx.value = t;
+      uniforms.uGCtxBox.value = [at.x0, at.z0, 1 / (at.width * at.step), 1 / (at.height * at.step)];
+      uniforms.uGCtxScale.value = [255 * planted.unit, planted.zero * planted.unit, 255 * walls.unit, walls.zero * walls.unit];
+      if (!contextOn) textureBytes += at.width * at.height * 4;
+      contextOn = true;
+      apply(wantedNow);
+    },
     loaded,
     dispose() {
       disposed = true;
+      uniforms.uGCtx.value?.dispose();
       groundLayer.materials.delete(recompile);
       uniforms.uGAlbedo.value.dispose();
       uniforms.uGNrm.value.dispose();

@@ -7,4 +7,4 @@ import { createPhotoGroundSystem, photoGround } from '../../src/nature/photo';
 
 (window as unknown as { __photo: typeof photoGround }).__photo = photoGround;
 const area = new URLSearchParams(location.search).get('area') ?? 'campus';
-void startApp({ add: [createPhotoGroundSystem(area)] });
+void startApp({ add: [createPhotoGroundSystem(area, true)] });

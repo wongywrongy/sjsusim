@@ -11,18 +11,18 @@ export interface PackSet {
 
 export const PACK = {
   /** File per quality level, under public/textures/surfaces/. */
-  files: { medium: 'detail_1k.ktx2', high: 'detail_2k.ktx2' },
-  layers: { medium: 9, high: 13 },
+  files: { medium: 'detail_1k.ktx2', high: 'detail_1k.ktx2' },
+  layers: { medium: 9, high: 9 },
   /** Layer 0: blotches, streaks, grime, mottling. */
   wear: 0,
   wearMeters: 16,
   sets: {
-    stucco: { detail: 1, colour: 9, meters: 1.998 },
-    concrete: { detail: 2, colour: 10, meters: 1.805 },
-    precast: { detail: 3, colour: 11, meters: 2.4 },
+    stucco: { detail: 1, colour: -1, meters: 1.998 },
+    concrete: { detail: 2, colour: -1, meters: 1.805 },
+    precast: { detail: 3, colour: -1, meters: 2.4 },
     brick: { detail: 4, colour: -1, meters: 3 },
     tile: { detail: 5, colour: -1, meters: 2.5 },
-    flatroof: { detail: 6, colour: 12, meters: 2.2 },
+    flatroof: { detail: 6, colour: -1, meters: 2.2 },
     metal: { detail: 7, colour: -1, meters: 1 },
     wood: { detail: 8, colour: -1, meters: 1.2 },
   },

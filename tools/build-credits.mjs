@@ -35,14 +35,21 @@ const MUST = ['audio', 'data', 'models', 'textures'];
 /** Whose file is it, and where does the credit go? First match wins. From the ownership table in CLAUDE.md. */
 const OWNERS = [
   [/^models\/landmarks\/tower_hall/, 'Tower Hall', 'landmarks.md'],
-  [/^models\/landmarks\/(statue|king_library|student_union|event_center|campus_village|clark_hall|rec_center|campus_props|dwight_bentel_hall|uchida_hall)/, (m) => `Landmark ${m[1]}`, (m) => `landmark-${m[1]}.md`],
+  [/^models\/landmarks\/garage_/, 'Landmark parking_garages', 'landmark-parking_garages.md'],
+  [/^models\/landmarks\/(statue|king_library|student_union|event_center|campus_village|clark_hall|rec_center|campus_props|city_hall|business_tower|dining_commons)/, (m) => `Landmark ${m[1]}`, (m) => `landmark-${m[1]}.md`],
   [/^models\/landmarks\/([^/]+?)(?:_lod\d+)?(?:\.\w+$|\/)/, (m) => `Landmark ${m[1]}`, (m) => `landmark-${m[1]}.md`], // a new one, see docs/ADD_A_BUILDING.md
   [/^(?:models|data)\/interiors\/(king_library|morris_dailey|event_center|rec_center)/, (m) => `Interior ${m[1]}`, (m) => `interior-${m[1]}.md`],
   [/^(models|data)\/interiors\//, 'Interiors', 'interiors.md'],
+  [/^(models|textures|data)\/people\//, 'People', 'people.md'],
+  [/^(models|textures)\/streets\//, 'Streets', 'streets.md'],
+  [/^(models|textures)\/nature\/plants\/|^data\/plants/, 'Planting', 'nature-plants.md'],
   [/^(models|textures)\/nature\/trees\//, 'Trees', 'nature-trees.md'],
   [/^(models|textures)\/nature\//, 'Nature and ground', 'nature.md'],
   [/^models\/ride\//, 'Ride', 'ride.md'],
   [/^textures\/facade\//, 'Facade kit', 'facade.md'],
+  [/^textures\/surfaces\//, 'Surfaces', 'surfaces.md'],
+  [/^(textures\/city|data\/city_photo)\//, 'City photos', 'city.md'],
+  [/^models\/gpu\//, 'Streaming and performance', 'perf.md'],
   [/^textures\/light\//, 'Light', 'light.md'],
   [/^audio\//, 'Sound', 'audio.md'],
   [/^data\/backdrop\//, 'Backdrop', 'backdrop.md'],
@@ -105,7 +112,7 @@ const RAW = [
 const OWN = /\bour own\b|\bown work\b|\boriginal (model|work|texture|sound)s?\b|\bmade (here|by us|for this project|in this project)\b/i;
 const OURS = /^(ours|our own|project licen[sc]e)\b/i; // in a License column
 const FREE = /\bCC0\b|\bpublic domain\b/i;
-const LICENSE = /\bCC0\b|\bpublic domain\b|\bODbL\b|open database licen[sc]e|\bCC[- ]BY(-[A-Z]{2})*\b|\bMIT\b|\bApache\b|\bBSD\b|\bBSL\b|\bISC\b|\bOFL\b|open font licen[sc]e/i;
+const LICENSE = /\bCC0\b|\bpublic domain\b|\bODbL\b|open database licen[sc]e|\bCC[- ]BY(-[A-Z]{2})*\b|\bMIT\b|\bApache\b|\bBSD\b|\bBSL\b|\bISC\b|\bOFL\b|open font licen[sc]e|\bSTIX font licen[sc]e\b|\bbitstream vera\b/i;
 /** Not for anything that ships. */
 const FORBIDDEN = /\bCC[- ]BY[- ](NC|ND|SA[- ]NC|NC[- ]SA)\b|non-?commercial|no derivatives|all rights reserved/i;
 const NOTHING = /^(|[-–—?.]+|tbd|todo|unknown|none|n\/a)$/i;
@@ -323,9 +330,12 @@ export function buildCredits({ root, onlyCheck = false, showAll = false }, say =
     }
     return { track: 'Nobody (see the ownership table in CLAUDE.md)', file: '?.md' };
   }
+  /** models/gpu/ holds copies of the models with other textures (tools/assets/gpu-models.mjs): the credit of the model counts for its copy. */
+  const gpuCopy = (f) => f === 'models/gpu/index.json' || (f.startsWith('models/gpu/') && shipped.includes(`models/${f.slice(11)}`));
   const missing = new Map(); // track -> { file, files, byFolder, hints }
   const optional = [];
   for (const f of shipped) {
+    if (gpuCopy(f)) continue;
     const how = covered.get(f);
     if (how === 'file' || (how === 'folder' && !isModel(f))) continue;
     if (!MUST.includes(f.split('/')[0])) {
@@ -339,7 +349,7 @@ export function buildCredits({ root, onlyCheck = false, showAll = false }, say =
     if (hints.has(f)) m.hints.add(hints.get(f));
   }
   const nMissing = [...missing.values()].reduce((n, m) => n + m.files.length, 0);
-  const nChecked = shipped.filter((f) => MUST.includes(f.split('/')[0])).length;
+  const nChecked = shipped.filter((f) => MUST.includes(f.split('/')[0]) && !gpuCopy(f)).length;
 
   // ---------- CREDITS.md ----------
 

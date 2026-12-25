@@ -161,6 +161,9 @@
   "w1460567278": {
     "skip": true
   },
+  "w1526217009": {
+    "skip": true
+  },
   "w25774609": {
     "baseY": 0.11,
     "model": {"path":"models/landmarks/art_building.glb","lod1Path":"models/landmarks/art_building_lod1.glb"},

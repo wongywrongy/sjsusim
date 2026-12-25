@@ -7,7 +7,12 @@
  * is built a second time at its first draw, and the frame waits for it, up to seconds on a slow machine. So this watches
  * where the scene really goes and compiles for exactly that target.
  */
-import type { Object3D, PerspectiveCamera, Scene, WebGLRenderTarget, WebGLRenderer } from 'three';
+import type { Material, Mesh, Object3D, PerspectiveCamera, Scene, WebGLRenderTarget, WebGLRenderer } from 'three';
+
+/** What three keeps per material: every program it was ever built with. */
+interface Built {
+  programs?: Map<string, { isReady(): boolean }>;
+}
 
 export class Compiler {
   private readonly renderer: WebGLRenderer;
@@ -45,6 +50,16 @@ export class Compiler {
       renderer.setRenderTarget(before);
     }
     await job;
+    // three waits for one program per material. Glass seen from both sides has two, and the other one can take a second.
+    for (let i = 0; i < 1000 && !this.built(what); i++) await new Promise((done) => setTimeout(done, 10));
+  }
+
+  private built(what: Object3D): boolean {
+    let all = true;
+    what.traverse((o) => {
+      for (const m of [(o as Mesh).material ?? []].flat()) for (const p of (this.renderer.properties.get(m) as Built).programs?.values() ?? []) all &&= p.isReady();
+    });
+    return all;
   }
 
   /** Draw the scene once with nothing in it, to see where that goes. */

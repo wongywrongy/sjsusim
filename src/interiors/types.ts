@@ -33,6 +33,8 @@ export interface InteriorIndexEntry {
   doors: DoorBothSides[];
   /** World outline of the ground a loaded interior replaces. Being inside it also counts as near. */
   outline: XZ[];
+  /** Invented rooms behind a real door (tier 3, blender/interiors/academic/). */
+  approximate?: true;
 }
 
 /** An outside door from both sides. The first half (DoorLink) is where it stands outdoors, as in data/nav/doors.json, same id. */

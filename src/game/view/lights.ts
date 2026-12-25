@@ -1,6 +1,7 @@
 /**
- * The light itself: carried (a flame that floats ahead of whoever has it, and the ground it falls on), sent (sparks that
- * leave a woken quarter for Tower Hall) and calling (the shaft over Tower Hall once the campus is joined).
+ * The light itself: waiting (a warm glow in the head of its lamp), carried (a flame that floats ahead of whoever has it,
+ * and the ground it falls on), sent (sparks that leave a woken quarter for Tower Hall) and calling (the shaft over Tower
+ * Hall once the campus is joined).
  * How much light is left is read off the flame: big, gold and steady, or small, red and shaking.
  */
 import { BufferAttribute, BufferGeometry, CylinderGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, type Scene, type ShaderMaterial, Vector3 } from 'three';
@@ -10,7 +11,7 @@ export class Flame {
   readonly at = new Vector3();
   private readonly flame: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly pool: Mesh<BufferGeometry, ShaderMaterial>;
-  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 }, least: { value: 0.012 }, calls: { value: 0 } };
+  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 }, least: { value: 0.012 }, waits: { value: 0 } };
   private shown = 0;
   private set = false;
 
@@ -19,17 +20,18 @@ export class Flame {
       name: 'game:flame',
       uniforms: this.u,
       covers: true,
-      vertexHead: 'uniform vec3 at; uniform float size; uniform float least; uniform float calls; varying vec2 vAt;',
+      vertexHead: 'uniform vec3 at; uniform float size; uniform float least; uniform float waits; varying vec2 vAt;',
       vertex: /* glsl */ `
 	vec4 p = viewMatrix * vec4( at, 1.0 );
-	// Room above it for the embers of a light that waits.
-	vAt = position.xy * vec2( 1.0, position.y > 0.0 ? 1.0 + 3.0 * calls : 1.0 );
+	vAt = position.xy;
+	// A light that waits is inside its lamp: drawn just in front of the glass, on the same line of sight.
+	if ( waits > 0.5 ) p.xyz *= 1.0 - min( 0.45, - p.z * 0.3 ) / max( 0.5, - p.z );
 	p.xy += vAt * max( size, - p.z * least );
 	gl_Position = projectionMatrix * p;`,
-      fragmentHead: 'uniform float power; uniform float calls; varying vec2 vAt;',
+      fragmentHead: 'uniform float power; uniform float waits; varying vec2 vAt;',
       fragment: /* glsl */ `
 	float r = min( 1.0, length( vAt ) );
-	if ( r >= 1.0 && calls < 0.5 ) discard;
+	if ( r >= 1.0 ) discard;
 	float low = 1.0 - smoothstep( 0.12, 0.45, power );
 	float shake = 1.0 - low * 0.55 * ( 0.5 + 0.5 * sin( dClock * 31.0 + sin( dClock * 13.0 ) * 3.0 ) );
 	vec2 q = vAt * vec2( 1.15, vAt.y > 0.0 ? 0.8 : 1.25 );
@@ -37,11 +39,8 @@ export class Flame {
 	vec3 heart = mix( vec3( 1.0, 0.93, 0.74 ), vec3( 1.0, 0.55, 0.30 ), low );
 	vec3 skirt = mix( vec3( 1.0, 0.62, 0.24 ), vec3( 1.0, 0.22, 0.12 ), low );
 	glow = ( heart * exp( - f * 60.0 ) + skirt * ( exp( - f * 14.0 ) * 0.5 + pow( 1.0 - r, 2.5 ) * 0.2 ) ) * shake * smoothstep( 0.0, 0.06, power );
-	if ( calls > 0.5 ) for ( float i = 0.0; i < 7.0; i ++ ) {
-		float k = fract( dClock * 0.16 + i / 7.0 );
-		vec2 e = vAt - vec2( sin( dClock * 1.1 + i * 2.4 ) * ( 0.08 + 0.3 * k ), k * 3.8 );
-		glow += vec3( 1.0, 0.66, 0.26 ) * exp( - dot( e, e ) * 170.0 ) * smoothstep( 0.0, 0.08, k ) * ( 1.0 - k );
-	}`,
+	// Waiting: a calm, round glow, faint by day and full from dusk on.
+	if ( waits > 0.5 ) glow = ( vec3( 1.0, 0.86, 0.58 ) * exp( - r * r * 26.0 ) + vec3( 1.0, 0.66, 0.30 ) * pow( 1.0 - r, 2.6 ) * 0.42 ) * mix( 0.62, 1.0, smoothstep( 0.0, 0.5, lcU[ LC_U_NIGHT ].y ) );`,
     }));
     this.flame.name = 'game:flame';
     this.flame.renderOrder = 53;
@@ -85,7 +84,7 @@ export class Flame {
     }
   }
 
-  /** `power` 0..1. `waiting`: it stands still for somebody to take it, and is seen from far off, by day too. */
+  /** `power` 0..1. `waiting`: it burns calmly in its lamp until somebody takes it. */
   update(dt: number, x: number, y: number, z: number, power: number, waiting = false): void {
     this.shown += (power - this.shown) * Math.min(1, dt * 9);
     if (waiting || !this.set || Math.hypot(x - this.at.x, z - this.at.z) > 30) {
@@ -93,14 +92,14 @@ export class Flame {
       if (waiting || !this.set) this.shown = power;
       this.set = true;
     } else this.at.lerp(new Vector3(x, y, z), Math.min(1, dt * 9));
-    this.at.y += Math.sin(clock.value * 2.3) * 0.05 * dt * 9;
+    if (!waiting) this.at.y += Math.sin(clock.value * 2.3) * 0.05 * dt * 9;
     const on = this.shown > 0.004;
     this.flame.visible = this.pool.visible = on;
     if (!on) return;
     this.u.power.value = this.shown;
-    this.u.calls.value = waiting ? 1 : 0;
-    this.u.size.value = waiting ? 0.95 + 0.1 * Math.sin(clock.value * 2.3) : 0.26 + 0.3 * Math.sqrt(this.shown);
-    this.u.least.value = waiting ? 0.085 : 0.012;
+    this.u.waits.value = waiting ? 1 : 0;
+    this.u.size.value = waiting ? 0.8 + 0.03 * Math.sin(clock.value * 1.1) : 0.26 + 0.3 * Math.sqrt(this.shown);
+    this.u.least.value = waiting ? 0.024 : 0.012;
     const pos = this.pool.geometry.getAttribute('position') as BufferAttribute;
     const spot = this.pool.geometry.getAttribute('spot');
     const reach = 2.4 + 4.2 * Math.sqrt(this.shown);

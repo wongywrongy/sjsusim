@@ -263,10 +263,10 @@ describe('the default list', () => {
   const list = systems as GameSystem[];
 
   it('is the real game: the ride, light, ground, buildings, models, trees, backdrop, sound, interiors, under the ids labs replace', () => {
-    expect(list.map((s) => s.id)).toEqual(['ride', 'people', 'game', 'light-placeholder', 'photo', 'terrain-placeholder', 'buildings-placeholder', 'models', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
-    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['ride', 'people', 'game', 'light', 'photo', 'nature', 'stream', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
+    expect(list.map((s) => s.id)).toEqual(['ride', 'people', 'game', 'light-placeholder', 'photo', 'terrain-placeholder', 'buildings-placeholder', 'models', 'surfaces', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
+    expect(list.filter(isSlot).map((s) => s.name)).toEqual(['ride', 'people', 'game', 'light', 'photo', 'nature', 'stream', 'surfaces', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
     // Walking waits for the ride, the light, the ground and the buildings close by; nothing else.
-    expect(list.filter((s) => isSlot(s) && s.background).map((s) => s.id)).toEqual(['people', 'game', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
+    expect(list.filter((s) => isSlot(s) && s.background).map((s) => s.id)).toEqual(['people', 'game', 'surfaces', 'streets', 'trees', 'plants', 'backdrop', 'audio', 'interiors']);
     expect(list.every(isDefaultSlot)).toBe(true);
   });
 

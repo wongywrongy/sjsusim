@@ -265,8 +265,9 @@ class Garden:
         h = float(np.clip(h * r.uniform(0.86, 1.14), lo, hi))
         return self.add(kind, x, z, h, 2 * k * h * r.uniform(0.92, 1.12), near=near, room=room)
 
-    def hedge(self, line, height, width=0.85, check=True):
-        """Pieces of about one meter along a line; pieces that would stand in the way are left out."""
+    def hedge(self, line, height, width=0.85, check=True, open_=None):
+        """Pieces of about one meter along a line; pieces that would stand in the way are left out.
+        open_: the only ground that counts as in the way, for a hedge seen in the photo on ground mapped as paved."""
         g = LineString(line)
         n = max(1, round(g.length / 1.0))
         done = 0
@@ -274,7 +275,10 @@ class Garden:
             a, b = g.interpolate(k / n, normalized=True), g.interpolate((k + 1) / n, normalized=True)
             x, z, L = (a.x + b.x) / 2, (a.y + b.y) / 2, a.distance(b)
             i, j = self.s.at(x, z)
-            if check and (not self.s.ok[i, j] or self.s.free[i, j] < width * 0.48 or self.crowded(x, z, 0.35, 0.7)):
+            if open_ is not None:
+                if open_.intersects(LineString([a, b]).buffer(width / 2, cap_style="flat")):
+                    continue
+            elif check and (not self.s.ok[i, j] or self.s.free[i, j] < width * 0.48 or self.crowded(x, z, 0.35, 0.7)):
                 continue
             self.items.append(("hedge", x, z, height, L, float(np.degrees(np.arctan2(-(b.y - a.y), b.x - a.x)) % 180), width))
             self.cells.setdefault((int(x // 2), int(z // 2)), []).append((x, z, width * 0.55))
@@ -345,7 +349,12 @@ def seat_walls(g, walls):
 def by_hand(g):
     doc = traced()
     wall = seat_walls(g, doc["walls"])
-    n = sum(g.hedge(h["line"], h["height"], h.get("width", 0.85)) for h in doc["hedges"])
+    n, open_ = 0, unary_union(g.s.beside + g.s.doors)
+    for h in doc["hedges"]:
+        wide = h.get("width", 0.85)
+        n += g.hedge(h["line"], h["height"], wide, open_=open_ if h.get("on_paving") else None)
+        if h.get("on_paving"):
+            g.block([LineString(h["line"]).buffer(wide / 2 + 0.45)])
     for a in load("areas.json"):
         if a["kind"] == "hedge":
             n += g.hedge(a["polygon"]["outer"], 1.0)

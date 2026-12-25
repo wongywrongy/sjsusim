@@ -5,6 +5,7 @@ Run everything from the repo root.
 | I want to | Command |
 |---|---|
 | check everything and get a report | `node tools/qa/run.mjs`, then open `.tmp/qa/report.md` |
+| do the last checks before a release | `node tools/qa/run.mjs --final`, then open `.tmp/qa/final/report.md` |
 | take several screenshots | `node tools/qa/shots.mjs list.json --out .tmp/<track> --sheet` |
 | look at the 12 fixed viewpoints | `node tools/qa/shots.mjs views --sheet --out .tmp/<track>/views` |
 | check my landmark model before it is placed | `node tools/qa/check-models.mjs --only <name> --out .tmp/<track>/qa` |
@@ -22,6 +23,8 @@ Everything that opens a browser queues for the GPU by itself, so never wrap thes
 ```
 node tools/qa/run.mjs                          everything, about a minute plus waiting for the GPU
 node tools/qa/run.mjs --only pictures,views    some parts; the report says what was left out
+node tools/qa/run.mjs --final                  before a release: `npm run build` into dist/, then the parts sheets, player_browser,
+                                               browsers, source and models on it. With --site DIR it checks a finished build
 node tools/qa/run.mjs --site DIR --out DIR     check a finished build; DIR/report.md is its report
 ```
 
@@ -39,8 +42,9 @@ since the last run, the budgets, and what was not tested. `.tmp/qa/run/summary.j
 | `models` | `check-models.mjs` | each GLB against its footprint, the lidar, the collision outline and `tools/assets/budgets.json`; loose parts that hang in the air | |
 | `facades` | `check-facades.mjs` | every generated building, built by the facade kit in Node: loose storeys and rails, walls that end above the ground | |
 | `pictures` | `check-pictures.mjs` | 36 pictures; floating, sunk and hanging things, flicker, missing textures, black or blown-out areas, budgets | yes |
-| `player_browser` | `player-browser.mjs` | real keys in Chrome, replayed in Node: same path? Is the ground you see the ground you stand on? | yes |
-| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox: errors, a short walk, three views compared, first download | yes |
+| `sheets` | `sheets.mjs` | only with `--final`: the 12 viewpoints at noon, golden hour and night (medium) and golden hour (high), one sheet each | yes |
+| `player_browser` | `player-browser.mjs` | real keys; runs into walls, trees, cars, masts and furniture; from the street through every door of the five interiors and back; is the drawn ground the ground you stand on? Then `player.mjs` with the walls of the running game | yes |
+| `browsers` | `browsers.mjs` | the production build in Chrome, Edge and Firefox at medium and high: errors, a short walk, four views compared, first download. Not Safari | yes |
 
 Each part also works alone, with the same options: `--site DIR` (a finished build, which it serves itself), or `--url BASE`
 and `--pub DIR` (default: the shared dev server, which the GPU lock starts by itself, and `public/`), and `--out DIR`. It prints its findings and writes

@@ -14,8 +14,17 @@ You need no code. The rest of this page is how to make a model that fits, and ho
 
 ## Before you start (once)
 
-- [Node.js](https://nodejs.org/) 22 and [Python](https://www.python.org/) 3.9 or newer. Python needs no extra packages.
-- In the project folder (the one with `package.json`): `npm install`
+- [Node.js](https://nodejs.org/) 22 and [Python](https://www.python.org/) 3.12 or newer.
+- In the project folder (the one with `package.json`):
+
+  ```
+  npm install
+  python -m venv .venv
+  .venv/Scripts/python -m pip install -r pipeline/requirements.txt
+  ```
+
+  On a Mac the last line starts with `.venv/bin/python`. This puts the Python packages in the folder `.venv`. The step that moves
+  the bushes around your building needs them.
 - [Blender](https://www.blender.org/), or any other program that exports GLB files. The steps below were tested with Blender 5.3.
 
 ## 1. Find the building's id
@@ -131,14 +140,18 @@ What else you can put in the entry:
 npm run data
 ```
 
-It takes about half a minute. It builds the map files again and then the generated buildings around yours. Look for these two lines:
+It takes about two minutes. It builds the map files again, then the plants, the generated buildings and the ground around yours.
+Look for these lines:
 
 ```
-validate: ok, 0 errors, 0 warnings
+validate: ok, 0 errors, ... warnings
 [tiles] ... buildings, ... written, ... removed
+[gpu-models] ... files, ... made or removed
 ```
 
-This does not check that your GLB exists or fits. The next step does.
+If it stops with an error, the game is only half updated. Fix the error and run it again.
+
+It checks that your files are there, but not that the model fits. The next step does.
 
 ## 6. Check it
 
@@ -176,7 +189,8 @@ URL. The top of `tools/build-credits.mjs` shows how. Then run `npm run credits`.
 
 | What you see | Why | Fix |
 |---|---|---|
-| The old building is still there, and the check says `model "models/..." is not in public/. Drawing the generated building instead.` | The path in the entry is not the path of the file | Compare them letter by letter. The path starts with `models/`, not `public/`. The game prints the same line in the browser console (F12) |
+| `ERROR: manifest[...].model: path 'models/...' is not a file in public/` | The path in the entry is not the path of the file | Compare them letter by letter, capitals too. The path starts with `models/`, not `public/` |
+| `[plants] the plants are out of date and .venv is not there` | The Python packages are missing | Do "Before you start", then run `npm run data` again |
 | `JSONDecodeError` when you run `npm run data` | A comma or bracket is wrong in `buildings.json` | The message gives the line. Usually a comma is missing between two entries, or there is one too many after the last |
 | `note: override for unknown building id ... ignored` | The id is wrong | Check the number, and `w` or `r` in front |
 | `ERROR: manifest[...].model: unknown keys [...]` | A setting inside `model` is misspelled | Use the names in step 4 |
@@ -185,7 +199,7 @@ URL. The top of `tools/build-credits.mjs` shows how. Then run `npm run credits`.
 | `has no _lod1.glb next to it` | There is no simple version | Make one, see step 2 |
 | Parts are missing that you see in Blender | Modifiers were not applied | Tick Apply Modifiers and export again |
 | You walk through a part, or bump into nothing | The wall for the player is still the old outline | Add `collision`, see step 4 |
-| `python` is not found | On a Mac it may be called `python3` | Run `python3 pipeline/run.py`, then `npx tsx tools/assets/build-tiles.ts`. Together they are `npm run data` |
+| `python` is not found | On a Mac it may be called `python3` | Use `python3` to make `.venv`. Then run `source .venv/bin/activate` once in the same window: after that, `python` works there |
 
 To undo everything, delete your entry from `data/overrides/buildings.json` and run `npm run data` again. The generated building
 comes back. Then delete your GLB files and your credits file.

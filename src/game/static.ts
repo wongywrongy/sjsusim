@@ -4,13 +4,14 @@
  * what happened to arrive first.
  *
  * It is the strict version: building outlines AND the solid parts from structures.json that stop a bike, props, street
- * furniture, and the trunks and hedges that stand in the game. Whoever gets through here gets through in the game.
+ * furniture, the masts and parking meters of the city, and the trunks and hedges that stand in the game. Whoever gets through here gets through in the game.
  */
 import type { AreaFeature, BuildingEntry, HeroProp, PathFeature, PointFeature, StructuresFile, TreeRecord, WalkGraph } from '../../shared/types';
 import { type PropsFile, mappedPoints, surveyedItems } from '../nature/furniture/fixed';
 import type { FurnitureItem } from '../nature/furniture/items';
 import { FOOTPRINTS, footprintRing } from '../nature/furniture/layout';
 import { placeFurniture } from '../nature/furniture/place';
+import { streetItems } from '../nature/furniture/street';
 import { isLamp } from '../nature/lamps';
 import { CollisionWorld, collisionFromBuildings, pointInRing } from '../player/collision';
 import { type Standing, standPlants } from '../player/plants';
@@ -62,6 +63,8 @@ export function staticCollision(files: CampusFiles, groundAt: (x: number, z: num
     files.buildings.some((b) => b.footprint.some((p) => pointInRing(p.outer, x, z) && !(p.holes ?? []).some((h) => pointInRing(h, x, z))));
   const { points, surveyed } = furniture(files);
   for (const item of [...placeFurniture({ ...files, points }).filter((i) => !indoors(i.x, i.z)), ...surveyed]) col.addRing(furnitureId(item.id), footprintRing(item, FOOTPRINTS[item.kind]));
+  // The city's street lights and parking meters: src/nature stands them exactly where the list has them.
+  for (const item of streetItems(files.points, files.paths)) col.addRing(furnitureId(item.id), footprintRing(item, FOOTPRINTS[item.kind]));
   // Wheels roll over what is lower than a step.
   standPlants(col, { rounds: files.standing.rounds, clumps: files.standing.clumps.filter((c) => c.height > STEP) });
   return col;

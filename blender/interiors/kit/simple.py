@@ -225,6 +225,7 @@ def make(s):
     top = h + s.get("top", ROOM_H)
     levels = [("ground", "Ground floor", h)] + ([("upper", "Upper floors", h + 4)] if any(o[5] > h + 1.5 for o in s.get("others", [])) else [])
     B = Interior(s["id"], s["name"], x, z, (180 - bearing) % 360, ring, levels, s["slug"], hide=s.get("hide", ()))
+    B.approximate = True
     B.on("ground")
     B.zone("main", first=True)
     lob, hall, west, east = plan["lobby"], plan["hall"], plan["west"], plan["east"]

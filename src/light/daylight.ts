@@ -27,11 +27,11 @@ const CITY_GLOW: RGB = [9.2e-7, 8.3e-7, 7.8e-7];
 const CIRRUS_FILL = 1.22;
 /**
  * Open shade by day. Lit by nothing but blue sky it would come out navy, as it does on slide film. The eye and every
- * phone take a good part of that color out; photographs of the campus show dark concrete with a touch of blue there, five
- * to ten times darker than in the sun. Only what falls on surfaces is changed: the sky itself keeps its color, and after sunset the blue comes back.
+ * phone take a good part of that color out; photographs of the campus show clear, slightly blue concrete there, three
+ * to five times darker than in the sun. Only what falls on surfaces is changed: the sky itself keeps its color, and after sunset the blue comes back.
  */
-const SHADE_NEUTRAL = 0.68;
-const SHADE_LIFT = 0.94;
+const SHADE_NEUTRAL = 0.7;
+const SHADE_LIFT = 1.32;
 /**
  * Golden hour. True as the sun's color is, a screen shows it as nearly white, because a film curve bleaches what is
  * bright. So the low sun is a little weaker and deeper in color here, the shade opposite keeps more of its blue and is
