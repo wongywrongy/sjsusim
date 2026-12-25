@@ -5,7 +5,10 @@ Every blender/landmarks/<name>/structure.json is a `Structure` of shared/types.t
 structure, a list of them, or {"structures": [...]}. Other keys (about, why...) are ignored.
 
 A file with a problem is left out as a whole and named: build.py prints it, validate.py fails on it.
-Pure standard library; build.py and validate.py both read the files through load().
+Pure standard library; build.py and validate.py both read the files through load() or load_all().
+
+on_landmark() answers how much of a mapped path lies on the ground a landmark models itself, so that
+mapped steps are not drawn a second time over modeled ones (build.py marks them `drawn: false`).
 """
 import json
 import math
@@ -117,12 +120,19 @@ def parse(s, where):
 
 
 def load(landmarks_dir):
-    """-> (structures sorted by building, patches in the order they apply, problems).
+    """-> (structures sorted by building, patches in the order they apply, problems). See load_all()."""
+    return load_all(landmarks_dir)[:3]
+
+
+def load_all(landmarks_dir):
+    """-> (structures sorted by building, patches in the order they apply, problems, grounds).
 
     Files in the order of their folder names, structures and patches in the order of the file.
     Two structures for one building are merged. A patch is {"from": "<folder>", name, ring, y | slope}.
+    grounds: what each landmark models of the ground, for on_landmark(): one
+    {"from": "<folder>", "floors": [ring, ...], "patches": [ring, ...], "box": (x0, z0, x1, z1)} per folder.
     """
-    by_building, patches, problems = {}, [], []
+    by_building, patches, problems, grounds = {}, [], [], []
     files = sorted(landmarks_dir.glob("*/structure.json"), key=lambda p: p.parent.name) if landmarks_dir.is_dir() else []
     for path in files:
         name = path.parent.name
@@ -142,11 +152,19 @@ def load(landmarks_dir):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             problems.append("blender/landmarks/%s/structure.json left out: %s" % (name, str(exc)[:200]))
             continue
+        ground = {"from": name, "floors": [], "patches": []}
         for s, ps in got:
             into = by_building.setdefault(s["building"], {"building": s["building"], "floors": [], "walls": [], "blocks": []})
             for key in ("floors", "walls", "blocks"):
                 into[key].extend(s[key])
             patches.extend(dict(p, **{"from": name}) for p in ps)
+            ground["floors"].extend(f["ring"] for f in s["floors"])
+            ground["patches"].extend(p["ring"] for p in ps)
+        rings = ground["floors"] + ground["patches"]
+        if rings:
+            boxes = [geom.bbox(ring) for ring in rings]
+            ground["box"] = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+            grounds.append(ground)
     out = []
     for bid in sorted(by_building):
         s = by_building[bid]
@@ -154,7 +172,69 @@ def load(landmarks_dir):
         s["walls"].sort()
         s["blocks"].sort(key=lambda b: (b["lo"], b["hi"], b["ring"]))
         out.append(s)
-    return out, patches, problems
+    return out, patches, problems, grounds
+
+
+STEPS_REACH = 1.0          # m: this near a landmark's floor or patch still counts as lying on it
+STEPS_SHARE = 0.5          # more than this share of a path's length has to lie on it
+STEPS_STEP = 0.25          # m between the points a path is tested at
+
+
+def ring_gap(ring, x, z):
+    """Meters from (x, z) to a ring, 0 inside it."""
+    if geom.point_in_ring(x, z, ring):
+        return 0.0
+    best = math.inf
+    for i in range(len(ring)):
+        ax, az = ring[i]
+        bx, bz = ring[(i + 1) % len(ring)]
+        dx, dz = bx - ax, bz - az
+        d2 = dx * dx + dz * dz
+        t = 0.0 if d2 == 0 else min(1.0, max(0.0, ((x - ax) * dx + (z - az) * dz) / d2))
+        best = min(best, math.hypot(x - ax - t * dx, z - az - t * dz))
+    return best
+
+
+def path_samples(points, step=STEPS_STEP):
+    """Points along a polyline, about `step` apart -> [(x, z, the length each one stands for)]."""
+    out = []
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        length = math.hypot(bx - ax, bz - az)
+        n = max(1, int(math.ceil(length / step)))
+        for i in range(n):
+            t = (i + 0.5) / n
+            out.append((ax + t * (bx - ax), az + t * (bz - az), length / n))
+    return out
+
+
+def on_landmark(points, grounds, reach=STEPS_REACH, step=STEPS_STEP):
+    """How much of a path lies on ground that one landmark models itself -> (share 0..1, "<folder>" or None).
+
+    A landmark's own ground is its floors (stairs, landings, terraces) and, for a path that touches one
+    of its floors, its terrain patches too: there the patch says what the ground is where the stairs
+    end. A terrain patch alone never counts, or it would hide steps that nobody modeled. `reach` meters
+    beside a ring still count. Each landmark is measured by itself; the one that holds most is named,
+    the first in folder order when two hold the same.
+    """
+    samples = path_samples(points, step)
+    total = sum(w for _, _, w in samples)
+    if total <= 0:
+        return 0.0, None
+    x0, x1 = min(p[0] for p in points) - reach, max(p[0] for p in points) + reach
+    z0, z1 = min(p[1] for p in points) - reach, max(p[1] for p in points) + reach
+    best, name = 0.0, None
+    for g in grounds:
+        bx0, bz0, bx1, bz1 = g["box"]
+        if bx1 < x0 or bx0 > x1 or bz1 < z0 or bz0 > z1:
+            continue
+        near = lambda rings, x, z: any(ring_gap(ring, x, z) <= reach for ring in rings)      # noqa: E731
+        on_floor = [near(g["floors"], x, z) for x, z, _ in samples]
+        if not any(on_floor):
+            continue
+        length = sum(w for (x, z, w), f in zip(samples, on_floor) if f or near(g["patches"], x, z))
+        if length / total > best:
+            best, name = length / total, g["from"]
+    return best, name
 
 
 def patch_nodes(min_x, min_z, cell, width, depth, p):

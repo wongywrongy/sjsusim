@@ -61,6 +61,7 @@ def ground(B):
     m = B.m
     B.on("ground")
     B.walk("hall.ground", GROUND, G, feel="stone")
+    m.flat(rect(-50.44, 10.1, -50.07, 11.6), G + 0.002, C.STONE)
     # floors: stone-look boards in the lobby and along the way in, oak in the lounge, black rubber at the climbing wall, grey rubber fields
     corner = (-24.9, on_curve(-24.9))
     hard = [corner] + [p for p in curve()[::-1] if p[0] < -25.0] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-43.9, 21.15), (-44.12, 20.05), (-44.0, 20.05), (-44.0, 19.0),

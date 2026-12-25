@@ -128,7 +128,7 @@ function bulk(list) {
 const readWorld = (points) => {
   const { world: w, groundAt } = window.__game.ctx;
   const c = w.collision;
-  return { cell: c.cell, seg: Array.from(c.seg), solids: c.solids.map((s) => ({ id: s.id, rings: s.rings })), bounds: w.bounds, ground: points.map(([x, z]) => groundAt(x, z)) };
+  return { cell: c.cell, seg: Array.from(c.seg), solids: c.solids.map((s) => ({ id: s.id, rings: s.rings, range: s.range })), bounds: w.bounds, ground: points.map(([x, z]) => groundAt(x, z)) };
 };
 
 // ---------- under the GPU lock ----------
@@ -195,14 +195,15 @@ if (extra.length || lost.length) {
   const dump = join(o.out, 'game_walls.json');
   writeFileSync(dump, JSON.stringify({ cell: live.cell, solids: live.solids, extraWalls: free }));
   const c = new data.collision.CollisionWorld(live.cell);
-  for (const s of live.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) });
+  for (const s of live.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) }, s.range);
+  c.groups = world.collision.groups; // railings, from structures.json
   for (const w of free) c.addWall([w[0], w[1]], [w[2], w[3]]);
   replayWorld = { ...world, collision: c };
 }
 
 // ---------- 2 to 4. replay every step in Node ----------
 
-const insideOf = outlineJudge(manifest, data.props);
+const insideOf = outlineJudge(manifest, data.props, data.structures);
 let worst = { d: 0 };
 let steps = 0;
 let illegal = 0;
@@ -222,7 +223,8 @@ function replay(rec, what, spot) {
     if (jump) jumps++;
     const d = Math.hypot(s.x - x, s.y - y, s.z - z);
     if (!(d <= worst.d)) worst = { d, what, x, z };
-    const bad = insideOf(x, z) || replayWorld.collision.solidAt(x, z) ? 'inside a building' : replayWorld.collision.distanceToWalls(x, z, 1) < R - 2e-3 ? 'too close to a wall' : y < replayWorld.groundAt(x, z) - 1e-6 ? 'below the ground' : !Number.isFinite(x + y + z) ? 'nowhere' : '';
+    const body = data.bodyAt(x, z, y);
+    const bad = insideOf(x, z, body) || replayWorld.collision.solidAt(x, z, body) ? 'inside a building' : replayWorld.collision.distanceToWalls(x, z, 1, body) < R - 2e-3 ? 'too close to a wall' : y < body.y - 1e-6 ? 'below the ground' : !Number.isFinite(x + y + z) ? 'nowhere' : '';
     if (bad && illegal++ < 5) part.add('fail', `illegal:${what}:${bad}`, `in the browser the player was ${bad} at ${at(x, z)} while ${what}`, { rank: 95 });
   }
 }

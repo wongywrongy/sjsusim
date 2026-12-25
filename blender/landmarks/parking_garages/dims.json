@@ -166,7 +166,7 @@
  "garage_west": {
   "budgets": {
    "garage_west": {
-    "triangles": 26347,
+    "triangles": 26411,
     "drawCalls": 5,
     "MB": 0.82,
     "textureMemoryMB": 13.3

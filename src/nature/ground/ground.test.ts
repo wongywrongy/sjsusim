@@ -7,6 +7,7 @@ import { decodeTerrainBin, Terrain } from '../terrain';
 import { buildGround } from './build';
 import { openEdges, planArea } from './check';
 import type { GroundInput } from './classify';
+import { packChunk, packFrame, packGrid, snapChunk, unpackChunk } from './pack';
 import { cleanRing } from './partition';
 import { GroundQuery, type GroundHit } from './query';
 import { CURB_DROP, SURF } from './surfaces';
@@ -208,6 +209,66 @@ describe('ring cleanup', () => {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const data = join(root, 'public', 'data');
 const haveData = ['areas.json', 'paths.json', 'manifest.json', 'terrain.json', 'terrain.bin', 'trees.json'].every((f) => existsSync(join(data, f)));
+
+describe('ground packed into files', () => {
+  it('comes back as it was built, on a 4 mm grid', () => {
+    const g = buildGround(scene(), hill());
+    const frame = packFrame(g.mesh);
+    for (const c of g.mesh.chunks) {
+      const before = Float32Array.from(c.positions);
+      const grid = packGrid(frame, c.ix, c.iz);
+      snapChunk(c, grid);
+      let moved = 0;
+      for (let i = 0; i < before.length; i++) moved = Math.max(moved, Math.abs(before[i]! - c.positions[i]!));
+      expect(moved).toBeLessThan(0.0021);
+      const back = unpackChunk(packChunk(c, grid), c, grid);
+      expect(back.positions).toEqual(c.positions);
+      expect(back.normals).toEqual(c.normals);
+      expect(back.surf).toEqual(c.surf);
+      expect(back.indices).toEqual(c.indices);
+      expect(back.triSurf).toEqual(c.triSurf);
+    }
+  });
+
+  it('survives jumps across the whole chunk and across the index range', () => {
+    const grid = { x0: -2, z0: -2, step: 0.004, yStep: 0.001, yBase: -1 };
+    const positions = new Float32Array([254, 60, 0.4, 0, 0, 256, 128, 30, 1, 0.004, 0.001, 255.996]);
+    const chunk = {
+      ix: 0,
+      iz: 0,
+      min: [0, 0, 0] as [number, number, number],
+      max: [256, 60, 256] as [number, number, number],
+      positions,
+      normals: new Int8Array([0, 127, 0, 0, -127, 0, 0, 0, 90, -90, 3, 0, 0, 0, 127, 0]),
+      surf: new Uint8Array([1, 255, 0, 0, 17, 0, 1, 0, 6, 128, 0, 0, 255, 1, 1, 0]),
+      indices: new Uint32Array([3, 0, 1, 1, 2, 3]),
+      triSurf: new Uint8Array([1, 255]),
+    };
+    snapChunk(chunk, grid);
+    const back = unpackChunk(packChunk(chunk, grid), chunk, grid);
+    expect(back.positions).toEqual(chunk.positions);
+    expect(back.normals).toEqual(chunk.normals);
+    expect(back.surf).toEqual(chunk.surf);
+    expect(back.indices).toEqual(chunk.indices);
+    expect(back.triSurf).toEqual(chunk.triSurf);
+    expect(() => packChunk({ ...chunk, positions: new Float32Array([300, 0, 0]) }, grid)).toThrow();
+  });
+});
+
+describe('ground query on a ground that arrives in parts', () => {
+  it('answers from the fallback until the chunk is there', () => {
+    const g = buildGround(scene(), flat());
+    const chunks = g.mesh.chunks.splice(0);
+    const q = new GroundQuery(g.mesh, { heightAt: () => 99 }, 0.3);
+    expect(q.covers(0, 0)).toBe(false);
+    expect(q.heightAt(-20, 10)).toBe(99);
+    for (const c of chunks) q.addChunk(c);
+    expect(q.covers(0, 0)).toBe(true);
+    expect(q.heightAt(-20, 10)).toBeCloseTo(0, 5);
+    expect(q.mesh.chunks.length).toBe(chunks.length);
+    expect(q.gridAngle).toBe(0.3);
+  });
+});
 
 describe.skipIf(!haveData)('ground from public/data', () => {
   it('partitions the real map without gaps, overlaps or a triangle blow-up', () => {

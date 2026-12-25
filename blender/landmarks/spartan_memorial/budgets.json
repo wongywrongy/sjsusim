@@ -1,0 +1,14 @@
+{
+ "spartan_memorial": {
+  "triangles": 5564,
+  "drawCalls": 7,
+  "MB": 0.32,
+  "textureMemoryMB": 18
+ },
+ "spartan_memorial_lod1": {
+  "triangles": 290,
+  "drawCalls": 4,
+  "MB": 0.03,
+  "textureMemoryMB": 1.4
+ }
+}

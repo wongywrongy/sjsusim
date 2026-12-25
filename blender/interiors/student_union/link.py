@@ -326,7 +326,7 @@ def furniture(B):
     B.prop("table_low", -0.35, 15.4, G, 0)
     B.prop("lounge_round", -1.7, 15.5, G, 0, 2)
     B.prop("planter", 1.45, 12.6 + 0.55, G, 0)
-    B.prop("planter", FACE - 0.4, -11.0, G, 0)
+    B.prop("planter", FACE - 0.4, -10.1, G, 0)
     B.prop("bin_grey", FACE - 0.28, -9.9, G, 180)
     B.prop("bin_grey", -8.6, 11.3, G, 0)
     for v in (-3.6, -5.9, -8.0):

@@ -35,10 +35,10 @@ def specs():
     return {
         "white": dict(tex=T.stucco(1024, 4.0, "#dad4c8", 11, dash=0.0, grain=0.5, mottle=0.03, relief=0.0015), rough=0.92, normal=0.6),
         "pink": dict(tex=T.stucco(1024, 4.0, "#c9b6a6", 12, dash=0.35, grain=0.8, mottle=0.05, relief=0.003), rough=0.94, normal=0.8, far="white"),
-        "terra": dict(tex=T.tiles(1024, 4, 6, (1.392, 0.592), 0.008, colors=("#83483d", "#7b433a", "#894e42", "#7f463e"), grout="#a89486", seed=5, relief=0.004, tone=0.03),
+        "terra": dict(tex=T.tiles(1024, 4, 6, (1.392, 0.592), 0.008, colors=("#865149", "#7f4c45", "#8b574d", "#824f48"), grout="#a89689", seed=5, relief=0.004, tone=0.03),
                       rough=0.8, normal=0.7),
         "frame": dict(color="#d3d4cf", rough=0.45, metal=0.15, far="white"),
-        "glass": dict(tex=kit.glass_atlas(panel="#1b2f2a", tint="#1a2625"), rough=0.08, metal=0.35),
+        "glass": dict(tex=kit.glass_atlas(panel="#1f3a33", tint="#1a2625"), rough=0.08, metal=0.35),
         "tile": dict(tex=T.barrel_tile(512, profile=0.0, **tile), rough=0.88, normal=0.8, far="tile_flat"),
         "tile_flat": dict(tex=T.barrel_tile(512, profile=1.0, **tile), rough=0.88),
         "brick": dict(tex=T.brick(512, 8, 24, colors=("#7d4437", "#8a4d3e", "#74402f", "#92584a"), seed=8), rough=0.9, normal=0.8, far="terra"),
@@ -46,7 +46,7 @@ def specs():
         "step": dict(tex=T.concrete(1024, 3.0, "#aba79c", 9, mottle=0.08, pits=0.4, joints=(1.5, 1.5)), rough=0.9, normal=0.8, far="white"),
         "roof": dict(tex=T.concrete(512, 6.0, "#d9d8d2", 14, mottle=0.08, pits=0.0), rough=0.9, far="white"),
         "dark": dict(color="#2b3036", rough=0.35, metal=0.3, far="terra"),
-        "gold": dict(tex=T.concrete(512, 1.2, "#b08f63", 31, mottle=0.25, pits=1.0, relief=0.006), rough=0.95, normal=1.6, far="terra"),
+        "gold": dict(tex=T.concrete(512, 1.2, "#a8977a", 31, mottle=0.22, pits=1.0, relief=0.006), rough=0.95, normal=1.6, far="terra"),
     }
 
 

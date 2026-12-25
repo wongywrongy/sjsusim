@@ -222,7 +222,7 @@ def north(m):
         m.box(u - 0.3, u + 0.3, NP - 0.35, NP + 0.25, LOW, 3.8, "sage", skip="TB")
     # corner passage under the blank slab, with the entrance at the back
     e = WF((-23.6, 29.6), (-23.6, 26.0))
-    storefront(m, e, 0, e.L, FL, 3.8, 8, doors=(1.9,), sill=0.3)
+    storefront(m, e, 0, e.L, FL, 3.8, 8, doors=(1.05,), sill=0.3)
     m.box(NW, -23.6, GV1 - 0.6, 26.0, LOW, 3.86, "white", skip="SEB")
 
 
@@ -329,13 +329,13 @@ def garage_side(m):
 
 def west_wing(m):
     """End of the south wing and the low annex in front of it."""
-    f = WF((-32.9, EV0), (-32.9, -26.9))
+    f = WF((-32.35, EV0), (-32.35, -26.9))
     quad(m, f, 0, f.L, LOW, ROOF, "white")
-    quad(m, WF((-32.9, -26.9), (SU0, -26.9)), 0, 4.6, LOW, ROOF, "white")
+    quad(m, WF((-32.35, -26.9), (SU0, -26.9)), 0, 32.35 + SU0, LOW, ROOF, "white")
     a = WF((-28.9, GV0), (-28.9, EV0))
     quad(m, a, 0, a.L, LOW, ROOF, "white")
     quad(m, WF((NW, GV0), (-28.9, GV0)), 0, 3.13, LOW, ROOF, "white")
-    b = WF((-28.9, EV0), (-32.9, EV0))              # the gallery turns the corner here
+    b = WF((-28.9, EV0), (-32.35, EV0))              # the gallery turns the corner here
     quad(m, b, 0, b.L, LOW, ROOF, "white")
     for z in SLABS:
         m.wbox(b, 0.3, b.L - 0.3, 0.0, 0.03, z + 0.25, z + 3.3, "dark", skip="K")
@@ -351,7 +351,7 @@ def west_wing(m):
     m.poly([(-34.44, -22.52, 3.85), (-28.85, -22.52, 3.85), (-28.85, GV0, 3.85), (-34.44, GV0, 3.85)], "white", (0, 0, -1))
     storefront(m, WF((-33.6, GV0 - 0.8), (-33.6, -21.8)), 0, 12.54, FL, 3.85, 33, doors=(4.0,))
     quad(m, WF((-28.9, GV0 - .8), (-33.6, GV0 - .8)), 0, 4.7, LOW, 3.85, "white")
-    quad(m, WF((-33.6, -21.8), (-32.9, -21.8)), 0, 0.7, LOW, 3.85, "white")
+    quad(m, WF((-33.6, -21.8), (-32.35, -21.8)), 0, 33.6 - 32.35, LOW, 3.85, "white")
 
 
 def north_east(m):
@@ -411,7 +411,7 @@ def roof(m):
     z = ROOF
     # rectangles meet edge to edge: two faces in one plane render black in Cycles
     for r in ((NW, NE, v1, NP + .1), (NE, u1, v1, 30.99), (u1, 24.41, EV1, 30.99), (24.41, 27.11, EV1, 25.81), (NW, u0, v0, v1), (u1, EU - .05, EV0, EV1),
-              (-28.9, u1, EV0, v0), (-32.9, u1, -26.89, EV0), (u1, 32.18, -26.89, EV0)):
+              (-28.9, u1, EV0, v0), (-32.35, u1, -26.89, EV0), (u1, 32.18, -26.89, EV0)):
         m.poly([(r[0], r[2], z), (r[1], r[2], z), (r[1], r[3], z), (r[0], r[3], z)], "roof", (0, 0, 1))
     for wf in (WF((NE, NP), (NW, NP)), WF((NW, NP), (NW, GV0))):         # low upstand above the slab edges
         quad(m, wf, 0, wf.L, 15.4, z, "white", 0.0)
@@ -462,6 +462,7 @@ def site(m, st):
         st.floor(name, [a[:2], b[:2], c[:2], d[:2]], slope=(a[:2], FL, d[:2], z1), riser=round(h, 3))
         for s in (0.1, wf.L - 0.1):
             kit.railing(m, wf.P(s, 0, -0.35)[:2], wf.P(s, 0, run + 0.3)[:2], FL, "rail", h=0.9, rails=(0.92,), picket=0, post=9, t=0.05, z1=z1)
+            st.wall(wf.P(s, 0, -0.35)[:2], wf.P(s, 0, run + 0.3)[:2], z1 - 0.1, FL + 0.9)
 
     flight("corner steps", (w_edge, cv - 0.1), (w_edge, walk0 + 0.1), 3, -0.32)
     flight("paseo steps", (-21.2, v_edge), (-24.4, v_edge), 3, -0.36)
@@ -576,7 +577,7 @@ def main():
     scene.save_blend(paths.landmark("sweeney_hall", "sweeney_hall.blend"))
 
     u0, u1, v0, v1 = COURT
-    solid = [(-23.6, NE, v1, 28.2), (-23.6, -19.5, 28.2, 29.6), (NW, u0, 17.5, 26.0), (-23.5, u0, v0, 17.5), (-32.9, 32.18, -24.5, v0), (-32.9, SU0, -26.89, -24.5), (SU1, 32.18, -26.89, -24.5),
+    solid = [(-23.6, NE, v1, 28.2), (-23.6, -19.5, 28.2, 29.6), (NW, u0, 17.5, 26.0), (-23.5, u0, v0, 17.5), (-32.35, 32.18, -24.5, v0), (-32.35, SU0, -26.89, -24.5), (SU1, 32.18, -26.89, -24.5),
              (-33.6, -28.9, -21.8, GV0 - 0.8), (u1, EP, EV0, EV1), (NE - .1, 27.11, v1, 25.81), (NE - .1, 24.41, 25.81, 30.99), (NE - .3, NE, 28.2, NV), (-8.1, 1.2, 7.9, v1),
              (SU0 - .05, SU0 + .2, SV, -24.5), (SU1 - .2, SU1 + .05, SV, -24.5), (31.9, EU + .1, EV0 - .1, EV0 + .1), (31.9, EU, EV1 - .2, EV1), (-28.9, -23.5, EV0, GV0)]
     solid += [(u - .3, u + .3, NP - .35, NP + .25) for u in np.linspace(NW + 0.32, NE - 6.0, 6)]
@@ -592,7 +593,7 @@ def main():
     with open(os.path.join(HERE, "structure.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(st.d, separators=(",", ":")).replace('"walls"', '\n"walls"').replace('"blocks"', '\n"blocks"').replace('"terrain"', '\n"terrain"') + "\n")
     kit.write_json(HERE, "budgets.json", budgets)
-    doors = {"corner entrance": (-23.6, 27.7), "colonnade": (NE - 0.3 - 12.0, 28.2), "north-east": (27.11, EV1 + 3.4), "gallery walk 1": (-23.5, 8.5), "gallery walk 2": (-23.5, -2.5),
+    doors = {"corner entrance": (-23.6, 28.55), "colonnade": (NE - 0.3 - 12.0, 28.2), "north-east": (27.11, EV1 + 3.4), "gallery walk 1": (-23.5, 8.5), "gallery walk 2": (-23.5, -2.5),
              "garage side 1": (SU0 + 14.2, -24.5), "garage side 2": (SU0 + 38.2, -24.5), "annex": (-33.6, GV0 - 4.8)}
     print("[doors]", {k: [round(c, 1) for c in fr.grid_to_game(*p)] for k, p in doors.items()})
     if "--no-preview" in args:

@@ -161,7 +161,7 @@ def upper(B):
     B.stop((-42.6, -48.1), (-20.3, -48.1), S - 0.4, TOP, clear=True)
     # the terrace: paving and rail are the exterior's, people stand on it here
     out = [p for p in line if p[1] < -31.9]
-    B.walk("terrace_s", [(-15.40, -48.7), (-15.40, -32.1)] + [(p[0] - 0.35, p[1]) for p in out[::-1]] + [(-20.4, -48.7)], S)
+    B.walk("terrace_s", [(-15.40, -48.7), (-15.40, -32.1), (-18.1, -32.1)] + [(p[0] - 0.35, p[1]) for p in out[::-1]] + [(-20.4, -48.7)], S)
     B.stops([(-20.3, -48.45), (-15.25, -48.45), (-15.25, -32.25), (-17.6, -32.25)], S - 0.4, S + 1.1, clear=True)
     # lights: long lines along the curve, straight ones by the studios [P 32]
     for d in (1.6, 3.4, 5.2):

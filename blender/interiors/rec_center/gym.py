@@ -28,6 +28,7 @@ def ground(B):
     B.on("ground")
     B.walk("gym.floor", rect(W, FRONT, E, N), G, feel="wood")
     C.boards(m, rect(W, FRONT, E, N), G, C.MAPLE, C.MAPLES)
+    m.flat(rect(-0.8, N, 4.2, 33.87), G + 0.002, C.STONE)
     # north wall under the track: pads, low grilles, end of the long window, two pairs of doors to the paseo [P 35, X]
     s = lambda u: u - W
     wall(B, (W, N), (E, N), G, CEIL, C.WHITE, [Gap(0, s(-1.10), 0.52, 3.0), Gap(s(-0.80), s(4.20), G, 3.0)], base=C.BASE, t=0.2, stop=False)

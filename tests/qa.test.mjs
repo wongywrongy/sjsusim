@@ -9,7 +9,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { addBudget, budgets } from '../tools/qa/lib/budgets.mjs';
 import { bestShift, heightRaster, placeTriangles } from '../tools/qa/lib/glb.mjs';
 import { startPart } from '../tools/qa/lib/part.mjs';
-import { bearing, distToLine, inFootprint, norm180, outlineJudge, pathLength } from '../tools/qa/lib/world.mjs';
+import { reachable } from '../tools/qa/lib/reach.mjs';
+import { bearing, distToLine, inFootprint, loadWorld, norm180, outlineJudge, pathLength } from '../tools/qa/lib/world.mjs';
 import { clock, planShots, viewQuery } from '../tools/qa/shots.mjs';
 
 const out = mkdtempSync(join(tmpdir(), 'qa-test-'));
@@ -70,6 +71,16 @@ describe('the independent judge of where walls are', () => {
     expect(inside(220, 20)).toBeNull(); // in the footprint, but the outline to collide with is smaller
     expect(inside(-18.5, -18.5)).toBe('prop:kiosk');
     expect(inside(-500, 900)).toBeNull();
+  });
+
+  it('asks blocks with a bottom and a top about the body', () => {
+    const arcade = { building: 'yard', floors: [], walls: [], blocks: [{ ring: square(0, 0, 10), lo: 3, hi: 9 }] };
+    const at = outlineJudge({ buildings: [yard] }, [], [arcade]);
+    const body = (y) => ({ y, height: 1.8, stepUp: 0.4 });
+    expect(at(5, 5, body(0))).toBeNull(); // under it
+    expect(at(5, 5, body(2))).toBe('yard');
+    expect(at(5, 5, body(9))).toBeNull(); // on its roof
+    expect(at(30, 5, body(0))).toBeNull(); // the outline no longer counts
   });
 
   it('measures on the map: north is -z, east is +x', () => {
@@ -242,5 +253,28 @@ describe('the search for floating things (tools/qa/lib/probe.js), without a brow
     expect(r.sunk.map((f) => f.instance)).toEqual([1]);
     expect(r.buried.map((f) => f.instance)).toEqual([2]);
     expect(r.floatCount).toBe(0);
+  });
+});
+
+describe('the walk over outside steps and terraces', () => {
+  it('gets from the start to all seven doors of Dwight Bentel Hall, and to none of its raised ones without the steps', async () => {
+    const data = await loadWorld();
+    // x, z and the way the door faces, compass degrees (public/data/nav/doors.json)
+    const doors = { main: [74.42, 5.37, 329.1], 'lawn arch': [62, 35.13, 149.1], side: [58.76, 12.41, 329.1], 'brick portal': [48.16, 19.81, 329.1], 'west corner': [29.55, 48.74, 149.1], terrace: [81.74, 29.37, 149.1], 'terrace, east': [92.12, 23.15, 149.1] };
+    const reached = (d) => {
+      const map = reachable(d, { minX: -40, minZ: -30, maxX: 120, maxZ: 80, step: 0.25 });
+      const main = map.flood(d.app.DEFAULT_SPAWN.x, d.app.DEFAULT_SPAWN.z);
+      return Object.entries(doors).filter(([, [x, z, deg]]) => {
+        const [px, pz] = [x + Math.sin((deg * Math.PI) / 180) * 0.6, z - Math.cos((deg * Math.PI) / 180) * 0.6];
+        return map.touches(main, px, pz, 0.3, data.levelsAt(px, pz).at(-1) - 0.1); // on the landing, not beside it
+      }).map(([name]) => name);
+    };
+    expect(reached(data)).toEqual(Object.keys(doors));
+    const steps = /steps|ramp/;
+    const without = data.app.buildWorld(data.manifest, data.heightfield, data.props, { structures: data.structures.map((s) => ({ ...s, floors: s.floors.filter((f) => !steps.test(f.id)) })) });
+    const { floorUnder } = data.storeys;
+    const { height, stepUp } = data.state.PLAYER;
+    const bodyAt = (x, z, y = without.groundAt(x, z)) => ({ y: floorUnder(without, x, z, y, stepUp), height, stepUp });
+    expect(reached({ ...data, world: without, bodyAt })).not.toContain('main');
   });
 });

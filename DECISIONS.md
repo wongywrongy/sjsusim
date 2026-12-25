@@ -15,7 +15,7 @@ One line each. Newest last.
 - Version 1 is the outdoor campus plus one game. Interiors follow; the first one sets the pattern, then the rest run in parallel.
 - Memory, not GPU, limits the swarm: Blender runs share a few slots that open only while RAM is free, and one dev server serves everyone.
 - A recorder agent archives the whole build (images, depth and height maps, lidar, source history) in `making-of/`. It stays local, out of the public repo, until the owner decides to publish it.
-- The owner may turn this into a full game: a grounded open world with interiors, people and traffic. We design for it now ("Built to grow" in `CLAUDE.md`) and build people and traffic after version 1.
+- The owner may turn this into a full game: a grounded open world with interiors, people and traffic. We design for it now ("Built to grow" in `CLAUDE.md`). People (player body, first-person arms, campus crowd) joined version 1 at the owner's request; traffic comes after it.
 - Roads, signals, walkways and doors become one shared data set in `public/data/nav/`, read by the map, sound and ground markings now and by cars and people later.
 - People and cars get a fixed share of the performance budget from the start, so the empty campus can't use it all up.
 - `data/building-specs/*.json` are edited directly from now on; the scripts that first made them are not kept.

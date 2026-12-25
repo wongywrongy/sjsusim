@@ -21,9 +21,7 @@
  * Off on low quality: init() adds nothing and update() does nothing.
  */
 import { BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
-import type { GameSystem, PathFeature } from '../../../shared/types';
-import { fetchList, track } from '../data';
-import { streetGridAngle } from '../ground/classify';
+import type { GameSystem } from '../../../shared/types';
 import { currentGround } from '../ground/current';
 import type { GroundQuery } from '../ground/query';
 import { LAWN_COLOR } from '../ground/surfaces';
@@ -210,6 +208,9 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
     field = null;
     fresh = true;
     if (ground && preset) {
+      // The lawn material turns its stripes and its noise to the street grid; the blades turn with it.
+      gridAngle = ground.gridAngle;
+      uniforms.uGrassRot.value = [Math.cos(gridAngle), Math.sin(gridAngle)];
       field = new GrassField(preset, ground, noiseData ? { data: noiseData, cos: Math.cos(gridAngle), sin: Math.sin(gridAngle) } : null);
       field.clip = options.clip ?? null;
     }
@@ -225,10 +226,6 @@ export function createGrassSystem(options: GrassSystemOptions = {}): GameSystem 
       const base = PRESETS[ctx.quality];
       preset = options.density !== undefined && options.density > 0 ? { ...base, density: options.density } : base;
 
-      // The lawn material turns its stripes and its noise to the street grid; the blades must turn with it.
-      const paths = await track(ctx, fetchList<PathFeature>(ctx, 'data/paths.json', 'nature'));
-      if (gone) return;
-      gridAngle = streetGridAngle(paths);
       noiseData = lawnNoiseData();
       noise = makeNoise();
 

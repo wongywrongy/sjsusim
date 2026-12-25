@@ -534,6 +534,7 @@ def validate():
                                 info["terrain"] += ", terrain16.bin %d bytes" % pp.stat().st_size
 
     # ---- paths ----
+    grounds = structures.load_all(LANDMARKS_DIR)[3]
     paths = load(rep, "paths.json")
     if paths is not None:
         if not isinstance(paths, list):
@@ -542,9 +543,11 @@ def validate():
             unique_ids(rep, "paths.json", paths)
             for f in paths:
                 w = "paths[%s]" % (f.get("id") if isinstance(f, dict) else "?")
-                if not check_keys(rep, w, f, {"id", "kind", "name", "surface", "width", "points", "tags"},
+                if not check_keys(rep, w, f, {"id", "kind", "name", "surface", "width", "points", "tags", "drawn"},
                                   {"id", "kind", "width", "points", "tags"}):
                     continue
+                if "drawn" in f and f["drawn"] is not False:
+                    rep.err(w, "drawn may only be false (leave it out for a path that is drawn)")
                 if not (is_str(f["id"]) and is_str(f["kind"]) and f["kind"]):
                     rep.err(w, "id and kind must be strings")
                 for k in ("name", "surface"):
@@ -552,9 +555,19 @@ def validate():
                         rep.err(w, "%s must be a string" % k)
                 if not (is_num(f["width"]) and 0 < f["width"] <= 60):
                     rep.err(w, "width must be in (0, 60] m, got %r" % (f["width"],))
-                check_xz_list(rep, w + ".points", f["points"], 2)
+                ok_points = check_xz_list(rep, w + ".points", f["points"], 2)
                 check_tags(rep, w, f["tags"])
+                if f["kind"] == "steps" and ok_points is not False:
+                    # the same measure as build.py: steps on a landmark's own stairs are marked, no others
+                    share, name = structures.on_landmark(f["points"], grounds)
+                    if (share > structures.STEPS_SHARE) != (f.get("drawn") is False):
+                        rep.err(w, "%d %% of these steps lie on what blender/landmarks/%s models itself, so drawn: false is expected: re-run npm run data"
+                                % (round(share * 100), name) if share > structures.STEPS_SHARE else
+                                "drawn: false, but no landmark models these steps (%d %% on one): re-run npm run data" % round(share * 100))
             info["paths"] = len(paths)
+            not_drawn = sorted(f["id"] for f in paths if isinstance(f, dict) and f.get("drawn") is False)
+            if not_drawn:
+                info["pathsNotDrawn"] = "%d (%s)" % (len(not_drawn), ", ".join(not_drawn[:8]))
 
     # ---- areas ----
     areas = load(rep, "areas.json")

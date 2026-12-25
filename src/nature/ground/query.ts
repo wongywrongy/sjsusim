@@ -6,10 +6,14 @@
  * Each chunk gets a grid of bins listing the walkable triangles that touch them. Bins are built
  * the first time a chunk is asked about.
  */
-import type { Terrain } from '../terrain';
 import { chunkCounts } from './drape';
 import { NOT_WALKABLE, type GroundChunk, type GroundMesh } from './mesh';
 import type { SurfId } from './surfaces';
+
+/** Anything that knows a height everywhere: the terrain grid, or the shell's own ground. */
+export interface HeightSource {
+  heightAt(x: number, z: number): number;
+}
 
 export interface GroundHit {
   y: number;
@@ -150,14 +154,40 @@ export class GroundQuery {
   private readonly tri: GroundTri = { surf: 0, ax: 0, ay: 0, az: 0, wa: 1, bx: 0, by: 0, bz: 0, wb: 1, cx: 0, cy: 0, cz: 0, wc: 1 };
   private stamp = 0;
 
+  /**
+   * `terrain` answers where the mesh has nothing (outside the map, or a chunk that has not arrived yet).
+   * `gridAngle`: bearing of the street grid in radians, which paving joints, mowing stripes and grass blades follow.
+   */
   constructor(
     readonly mesh: GroundMesh,
-    readonly terrain: Terrain,
+    readonly terrain: HeightSource,
+    readonly gridAngle = 0,
   ) {
     const { nx, nz } = chunkCounts(mesh.bounds, mesh.chunkSize);
     this.nx = nx;
     this.nz = nz;
     for (const c of mesh.chunks) this.byKey.set(c.iz * nx + c.ix, c);
+  }
+
+  /** One more chunk of a ground that arrives in parts. It joins `mesh.chunks`. */
+  addChunk(c: GroundChunk): void {
+    const key = c.iz * this.nx + c.ix;
+    if (this.byKey.has(key)) return;
+    this.byKey.set(key, c);
+    this.mesh.chunks.push(c);
+  }
+
+  /** Build the bins of a chunk now (about 10 ms for the busiest one) instead of at the first question about it. */
+  prepare(ix: number, iz: number): void {
+    this.indexOf(ix, iz);
+  }
+
+  /** Is the chunk under (x, z) here? Always true for a ground that was built in one go. */
+  covers(x: number, z: number): boolean {
+    const { bounds, chunkSize } = this.mesh;
+    const ix = Math.floor((x - bounds.minX) / chunkSize);
+    const iz = Math.floor((z - bounds.minZ) / chunkSize);
+    return ix >= 0 && iz >= 0 && ix < this.nx && iz < this.nz && this.byKey.has(iz * this.nx + ix);
   }
 
   /** Bytes held by the bins built so far. */

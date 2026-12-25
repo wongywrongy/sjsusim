@@ -51,10 +51,11 @@ export interface DrapeOptions {
 /**
  * Chunks are 256 m so that the whole map is at most 25 draw calls (the ground's share is 15 to 60 a frame).
  * 0.15 m keeps every rise and dip a walker would notice on the blurred lidar terrain with about 8,000 cells
- * (13,000 with 1 m cells along the edges of the landmarks' terrain patches);
+ * and as many again for 1 m cells along the edges of the landmarks' terrain patches (7 km of them), where the
+ * mesh then is the terrain grid itself. The budget only stops a noisy height map from running away;
  * 0.03 m would need 50,000.
  */
-export const DEFAULT_DRAPE: DrapeOptions = { chunkSize: 256, tolerance: 0.15, minCell: 3, maxCells: 16000 };
+export const DEFAULT_DRAPE: DrapeOptions = { chunkSize: 256, tolerance: 0.15, minCell: 3, maxCells: 40000 };
 
 export interface DrapeCells {
   cells: Cell[];

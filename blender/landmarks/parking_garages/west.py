@@ -158,8 +158,8 @@ def build(lod):
             g.bar(p, q, 0, 0, lo - 0.1, (zc(p[0]), zc(q[0])), skip="KTBLR")
             p, q = ((0, v), (5.0, v)) if e < 0 else ((5.0, v), (0, v))
             g.bar(p, q, -0.01, 0, (zc(p[0]) - 0.1, zc(q[0]) - 0.1), z - DIP, skip="TBLR")
-            g.rails((-6.0, v), (0, v), (zc(-6.0), zc(0)), hs=(0.5, 0.95))
-            g.guard((-6.0, v), (0, v), (zc(-6.0), zc(0)))
+            g.rails((-6.0, v), (1.8, v), (zc(-6.0), zc(1.8)), hs=(0.5, 0.95))
+            g.guard((-6.0, v), (1.8, v), (zc(-6.0), zc(1.8)))
         # the split between the halves: a parapet on the high side, rails on the low side
         for v0, v1 in ((-38.5, -MID), (-MID, MID), (MID, 35.5)):
             g.bar((0, v0), (0, v1), 0.0, 0.24, z - 0.72, z + 1.05, seg=12, skip="LR")

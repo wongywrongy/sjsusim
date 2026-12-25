@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 import interiors.student_union as pkg  # noqa: E402
 from interiors.kit.interior import Interior  # noqa: E402
 from interiors.kit import furniture  # noqa: E402
+from interiors.kit.mesh import rect  # noqa: E402
 from interiors.student_union import atrium, ballroom, corridors, doors, facts as F, furniture as own, link, lower, square  # noqa: E402
 
 
@@ -21,7 +22,16 @@ def make():
     lower.build(B)
     ballroom.build(B)
     doors.outside(B)
+    old_front(B)
     return B
+
+
+def old_front(B):
+    """The outside model keeps the building's old fronts where they now stand indoors (kit/intrude.mjs lists them). Its pairs of
+    concrete columns are really there: nobody walks through them. The window that closed the east corridor is gone."""
+    for u0, v0, u1, v1, hi in ((4.30, -22.33, 6.57, -20.37, 8.60), (4.30, -12.57, 6.57, -10.61, 8.60), (63.29, -22.33, 65.56, -20.37, 4.40)):
+        B.block(rect(u0, v0, u1, v1), F.GROUND - 0.2, hi)
+    B.cuts += [[63.2, -20.34, 0.40, 66.4, -16.90, 4.40], [64.40, -20.60, 2.90, 64.60, -17.50, 4.40]]
 
 
 if __name__ == "__main__":

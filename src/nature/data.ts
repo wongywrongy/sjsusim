@@ -33,6 +33,12 @@ export function hasFile(ctx: GameContext, path: string): boolean {
   return a ? a.has(path) : true;
 }
 
+/** Bytes of a file as the shell's index has it; null when there is no index or the file is not in it. */
+export function fileSize(ctx: GameContext, path: string): number | null {
+  const a = assetsOf(ctx);
+  return a && a.has(path) ? a.size(path) : null;
+}
+
 export function fileUrl(ctx: GameContext, path: string): string {
   const a = assetsOf(ctx);
   return a ? a.url(path) : `${import.meta.env.BASE_URL}${path.replace(/^\.?\/+/, '')}`;

@@ -96,8 +96,14 @@ export function mappedPoints(
   const note = (why: string): void => {
     skipped[why] = (skipped[why] ?? 0) + 1;
   };
+  const ids = new Set(surveyed.map((i) => i.id));
   const kept: PointFeature[] = [];
   for (const p of points) {
+    // The survey names a thing it took over from the map by its map id: no two items may share one.
+    if (ids.has(p.id)) {
+      note(isBin(p) ? 'waste_bin: a surveyed bin stands there' : 'mapped point: the survey has it under the same id');
+      continue;
+    }
     if (Number.isFinite(p.x) && Number.isFinite(p.z)) {
       if (isLamp(p)) {
         if (insideBuilding(footprints, p.x, p.z)) {

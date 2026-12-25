@@ -938,6 +938,24 @@ def build_paths(ways):
     return out
 
 
+def mark_modeled_steps(paths, grounds):
+    """Mapped steps that lie on stairs or terraces a landmark models itself are not drawn a second time.
+
+    Such a path gets `drawn: false` and stays in the file: the route is still there for nav, sound and
+    the map. The measure is structures.on_landmark(); other kinds of paths are never marked.
+    -> [{"id", "landmark", "share"}] of the marked ones.
+    """
+    marked = []
+    for f in paths:
+        if f["kind"] != "steps":
+            continue
+        share, name = structures.on_landmark(f["points"], grounds)
+        if share > structures.STEPS_SHARE:
+            f["drawn"] = False
+            marked.append({"id": f["id"], "landmark": name, "share": round(share, 2)})
+    return marked
+
+
 def is_indoor(tags):
     return "indoor" in tags or "room" in tags
 
@@ -1637,7 +1655,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
     # Landmark structures: floors, walls and blocks go out as they are; their terrain patches change the
     # ground from here on (terrain.bin, points, trees). Every baseY above was taken from the lidar ground,
     # so a model's patches never move its own anchor.
-    structs, patches, struct_problems = structures.load(LANDMARKS_DIR)
+    structs, patches, struct_problems, grounds = structures.load_all(LANDMARKS_DIR)
     messages.extend(struct_problems)
     structures.write(out_dir / "structures.json", structs, patches)
     patched = structures.apply_patches(terrain, patches)
@@ -1650,6 +1668,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
             messages.append("%d terrain patches hold no terrain node (1 m grid) and change nothing: %s" % (len(idle), "; ".join(idle)))
     tmeta = terrain.write(out_dir)
     paths = build_paths(ways)
+    steps_modeled = mark_modeled_steps(paths, grounds)
     write_array(out_dir / "paths.json", paths)
     area_feats, skipped = build_areas(areas, ways, {b["id"] for b in buildings}, messages)
     area_feats, areas_added, areas_changed, areas_removed = fix_areas(area_feats, AREA_FIXES, messages)
@@ -1703,6 +1722,7 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
         "osmBuildings": len(buildings),
         "props": [q["id"] for q in props],
         "paths": len(paths), "areas": len(area_feats), "areasSkipped": skipped,
+        "stepsNotDrawn": steps_modeled,
         "areasByKind": count(f["kind"] for f in area_feats),
         "areaFixes": {"added": areas_added, "changed": areas_changed, "removed": areas_removed},
         "points": len(point_feats), "pointsByKind": count(f["kind"] for f in point_feats),
@@ -1750,6 +1770,9 @@ def print_stats(s):
     for m in s["overrideNotes"]:
         print("    %s" % m)
     print("paths: %d   areas: %d (skipped %s)   points: %d" % (s["paths"], s["areas"], s["areasSkipped"], s["points"]))
+    if s["stepsNotDrawn"]:
+        print("  mapped steps a landmark models itself (drawn: false): %s"
+              % ", ".join("%s (%s, %d %%)" % (q["id"], q["landmark"], round(q["share"] * 100)) for q in s["stepsNotDrawn"]))
     fx = s["areaFixes"]
     if fx["added"] or fx["changed"] or fx["removed"]:
         print("  area corrections: added %s, changed %s, removed %s" % (fx["added"], fx["changed"], fx["removed"]))

@@ -23,7 +23,7 @@ FLATS = {
     "unit": ("#a9adab", 0.55, 0.2), "sign": ("#ece8df", 0.5, 0.0), "vault": ("#5c87a8", 0.45, 0.1), "white": ("#d6d6d0", 0.5, 0.1),
 }
 TEXTURED = {
-    "tan": (("campus_props", "precast_base.png"), None, 2.6, "#f3e1d2", 0.88, "#bda995"),
+    "tan": (("campus_props", "precast_base.png"), None, 2.6, "#fffbfc", 0.88, "#c2b1a1"),
     "grey": (("rec_center", "conc.png"), None, 4.0, "#a3a29c", 0.92, "#9a9994"),
     "ribs": (("rec_center", "conc.png"), ("campus_village", "cv_seam_n.png"), 1.2, "#968a6e", 0.85, "#8d8269"),
     "brick": (("campus_village", "cv_brick.png"), ("campus_village", "cv_brick_n.png"), 2.032, "#a87a70", 0.9, "#5d3a31"),

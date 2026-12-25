@@ -25,10 +25,13 @@ A building's inside is data: one JSON file says what you walk on, what stops you
 8. The whole outer wall must be in the data, with gaps only at doors that open: the file takes the place of the building's solid outline.
 9. `B.save()` packs the zones, writes `public/data/interiors/<name>.json` and your `index_entry.json`, and puts the shared `index.json` together again. Nobody edits `index.json`.
 10. The exterior's stand-ins for what is now real (plain floors behind the glass, shut leaves of doors that open): name them in `Interior(..., hide=[...])`.
+11. `node blender/interiors/kit/intrude.mjs <name>` lists every piece of the exterior model that stands inside your rooms: footings below a cellar ceiling, old fronts, columns. Give real ones a `B.block`, box in what pokes through a ceiling, and take the rest out with `B.cuts += [[u0, v0, h0, u1, v1, h1]]` (triangles wholly inside the box).
 
 **Furniture of your own** (auditorium seats, bleachers): `Interior(..., kit=True)` and `furniture.save_own("<name>", items)`. It makes `<name>_kit.json` and `<name>_kit.glb`, loaded and dropped with the building. An id the shared kit already has is an error. Surfaces (`kit/surfaces.py`) are shared by all; ask the Interiors track for a new one.
 
 ## Look at it
+
+Without a browser: `kit/look.py` (walls that face the wrong way, holes) and `python blender/interiors/kit/preview.py <name> <out> "view:u,v,h,yaw,pitch"` (CPU picture, 20 s).
 
 `/labs/interiors/` runs the real game with plain stand-ins around the building. `?at=<place>` starts at a place from `labs/interiors/views.ts`, `&time=22` sets the hour, `?with=nature,trees,stream,backdrop` adds the real tracks.
 
@@ -37,5 +40,6 @@ A building's inside is data: one JSON file says what you walk on, what stops you
 - Rooms ordinary visitors can use, nothing else. Plain invented lettering, no logos.
 - Per building: under 200 draw calls and 800,000 triangles in view, zones under about 1.5 MB each. Seats and other repeats are props, not zone geometry.
 - Nothing asks "where is the player" in the data side. Give `ctx.query` a position, radius, height and step height.
+- The sun: walls, floors and ceilings above 0.1 m2 block it by themselves, in every loaded zone. So a room without a ceiling, or with one that faces up, gets sunlight.
 - No light baking: `light/field.ts` works the light out from lamps, windows, walls and floors when the building loads. The second UV set is there for later.
 - `npx vitest run src/interiors` before you report. Then look at every room at 13:00 and at 22:00.

@@ -293,7 +293,7 @@ def core(m):
                 m.wbox(wf, s - .55, s + .55, 0.03, 0.08, z0 + 1.2, z0 + 1.27, "frame", skip="KLR")
     # ground floor of the core: glass toward the court
     glazing(m, (C0 + 0.02, N0 + 5.4), (C0 + 0.02, S1 - 5.4), FL, SOF + 0.02, doors=((N0 - S1) / 2 + 5.4,))
-    for z0, z1, r, mat in ((TOP - 0.3, 31.6, (C0, C1, N0 - .5, 20.4), "panel"), (TOP - 0.3, 31.3, (C0, C1, -21.8, S1 + .5), "panel"),
+    for z0, z1, r, mat in ((TOP - 0.3, 30.5, (C0, C1, N0 - .5, 20.4), "panel"), (TOP - 0.3, 31.3, (C0, C1, -21.8, S1 + .5), "panel"),
                            (31.5, 34.2, (1.25, 12.9, S1 + .3, N0 - .1), "louver")):
         m.box(r[0], r[1], r[2], r[3], z0, z1, mat, skip="B", top="roof")
     m.box(C0, C1, S1 - .5, N0 + .5, 31.0, 31.6, "panel", skip="B", top="roof")
@@ -383,6 +383,7 @@ def steps(m, st, name, p, q, out, z0, z1, n, tread=0.36, rails=0):
         s = 0.12 + (wf.L - 0.24) * i / k
         P, Q = wf.P(s, 0, -0.35), wf.P(s, 0, run + 0.25)
         kit.railing(m, P[:2], Q[:2], z0, "rail", h=0.9, rails=(0.92,), picket=0, post=9, t=0.05, z1=z1)
+        st.wall(P[:2], Q[:2], z1 - 0.1, z0 + 0.9)
     return run
 
 
@@ -437,6 +438,7 @@ def podium(m, st):
     for k in range(10):
         u = -7.4 + 2.24 * k
         kit.railing(m, (u, BS[2] + 0.35), (u, BS[2] - r - 0.3), FL, "rail", h=0.9, rails=(0.92,), picket=0, post=9, t=0.05, z1=STREET)
+        st.wall((u, BS[2] + 0.35), (u, BS[2] - r - 0.3), STREET - 0.1, FL + 0.9)
     # forecourt: dark pavers in a light grid, four planters
     x0, x1, y0, y1 = PLAZA
     us, vs = [x0, x1], [y0, -49.45, -48.15, -45.4, y1]
@@ -470,7 +472,7 @@ def podium(m, st):
     st.ground("under the podium", (nw - 0.6, PE + 1.6, -30.0, PN), -0.93)
     st.ground("under the podium, street side", (nw - 0.6, PE + 1.6, BS[2], -30.0), slope=((0, -34.0), -0.55, (0, -28.0), -0.85))
     st.ground("court lawn", (bu0 - 1.0, bu1 + 1.0, bv0 - 1.0, bv1 + 1.0), FL - 0.03)
-    st.ground("paseo strip", (nw - 0.6, PE + 1.6, PN - 1.0, 46.4), PASEO)
+    st.ground("paseo strip", (nw - 0.6, PE + 1.6, PN - 1.0, 45.4), PASEO)
     st.ground("forecourt", (x0 - 0.5, x1 + 0.5, y0 - 0.5, BS[2] + 1.0), STREET - 0.05)
 
 

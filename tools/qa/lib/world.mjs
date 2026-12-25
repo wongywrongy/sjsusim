@@ -14,11 +14,11 @@ export const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(
 /** Load <pub>/data/*. `pub` is the public folder (or a build's output folder). Missing optional files give []. */
 export async function loadWorld(pub = join(root, 'public')) {
   pub = resolve(pub);
-  const [app, hf, collision, sim, state, extrude, placements] = await Promise.all(['src/app/world.ts', 'src/app/heightfield.ts', 'src/player/collision.ts', 'src/player/sim.ts', 'src/player/state.ts', 'src/app/extrude.ts', 'src/app/placements.ts'].map(src));
+  const [app, hf, collision, sim, state, extrude, placements, reader, storeys] = await Promise.all(['src/app/world.ts', 'src/app/heightfield.ts', 'src/player/collision.ts', 'src/player/sim.ts', 'src/player/state.ts', 'src/app/extrude.ts', 'src/app/placements.ts', 'src/player/structures.ts', 'src/player/storeys.ts'].map(src));
   const file = (n) => join(pub, 'data', n);
   for (const n of ['manifest.json', 'terrain.json', 'terrain.bin']) if (!existsSync(file(n))) throw new Error(`${file(n)} is missing`);
   const { manifest, dropped } = app.checkManifest(readJson(file('manifest.json')));
-  const bin = readFileSync(file('terrain.bin'));
+  const bin = readFileSync(file(existsSync(file('terrain16.bin')) ? 'terrain16.bin' : 'terrain.bin')); // the same choice as the game
   const heightfield = hf.Heightfield.fromFiles(readJson(file('terrain.json')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const opt = (n) => (existsSync(file(n)) ? readJson(file(n)) : []);
   // Models and props exactly as src/app/start.ts does it: what has no file is left out, a prop's outline is a wall.
@@ -27,8 +27,21 @@ export async function loadWorld(pub = join(root, 'public')) {
   placements.resolveModels(manifest, files, (m) => missing.push(m));
   const checked = placements.checkProps(opt('props.json'));
   const props = placements.resolveProps(checked.props, files, (m) => missing.push(m));
-  const world = app.buildWorld(manifest, heightfield, props);
-  return { pub, world, manifest, dropped: [...dropped, ...checked.dropped], missing, heightfield, paths: opt('paths.json'), areas: opt('areas.json'), points: opt('points.json'), trees: opt('trees.json'), props, app, collision, sim, state, extrude, placements };
+  // Outside steps, terraces, railings and blocks, through the game's own reader. The file's `terrain` patches are not read
+  // here, as in the game: `npm run data` has already worked them into the terrain.
+  const structures = reader.checkStructures(existsSync(file('structures.json')) ? readJson(file('structures.json')) : { structures: [] });
+  const world = app.buildWorld(manifest, heightfield, props, structures.file);
+  const { height, stepUp } = state.PLAYER;
+  /** The player's body at (x, z) with its feet at `y`: it stands on the highest floor it could step on from there. */
+  const bodyAt = (x, z, y = world.groundAt(x, z)) => ({ y: storeys.floorUnder(world, x, z, y, stepUp), height, stepUp });
+  /** Heights at which someone might stand here: on the ground, unless a floor cuts through them, and on the top floor. */
+  const levelsAt = (x, z) => {
+    const ground = bodyAt(x, z).y;
+    const top = world.floors.near(x, z) ? world.floors.floorAt(x, z, Infinity) : null;
+    if (top === null || top === ground) return [ground];
+    return top > ground && top < ground + height ? [top] : [ground, top];
+  };
+  return { pub, world, manifest, dropped: [...dropped, ...checked.dropped, ...structures.dropped], missing, heightfield, paths: opt('paths.json'), areas: opt('areas.json'), points: opt('points.json'), trees: opt('trees.json'), props, structures: structures.file.structures, bodyAt, levelsAt, app, collision, sim, state, extrude, placements, storeys };
 }
 
 // ---------- plane geometry ----------
@@ -70,24 +83,29 @@ export const inFootprint = (b, x, z) => b.footprint.some((p) => inPolygon(p, x, 
 
 /**
  * Which building or prop contains a point, from the map's own outlines, without the game's collision code: the judge for
- * the player checks. Returns an id or null.
+ * the player checks. Returns an id or null. What has blocks in structures.json counts as those instead of its outline: they
+ * have a bottom and a top, so they need the body that asks, { y, height, stepUp }. Without one they are solid all the way up.
  */
-export function outlineJudge(manifest, props = [], cell = 8) {
+export function outlineJudge(manifest, props = [], structures = [], cell = 8) {
   const grid = new Map();
   const key = (i, j) => i * 100003 + j;
-  const add = (id, rings) => {
+  const add = (id, rings, range = null) => {
     const xs = rings[0].map((p) => p[0]);
     const zs = rings[0].map((p) => p[1]);
     for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let j = Math.floor(Math.min(...zs) / cell); j <= Math.floor(Math.max(...zs) / cell); j++) {
       const k = key(i, j);
       if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push({ id, polygon: { outer: rings[0], holes: rings.slice(1) } });
+      grid.get(k).push({ id, range, polygon: { outer: rings[0], holes: rings.slice(1) } });
     }
   };
+  const blocks = new Set(structures.filter((s) => s.blocks.length).map((s) => s.building));
+  for (const s of structures) for (const b of s.blocks) add(s.building, [b.ring], b);
   for (const b of manifest.buildings) {
+    if (blocks.has(b.id)) continue;
     if (b.collision.type === 'polygons') for (const r of b.collision.polygons) add(b.id, [r]);
     else if (b.collision.type === 'footprint') for (const p of b.footprint) add(b.id, [p.outer, ...(p.holes ?? [])]);
   }
-  for (const p of props) if (p.collision) add(`prop:${p.id}`, [p.collision]);
-  return (x, z) => grid.get(key(Math.floor(x / cell), Math.floor(z / cell)))?.find((e) => inPolygon(e.polygon, x, z))?.id ?? null;
+  for (const p of props) if (p.collision && !blocks.has(p.id)) add(`prop:${p.id}`, [p.collision]);
+  const meets = (r, b) => !r || !b || (r.lo < b.y + b.height && r.hi > b.y + b.stepUp);
+  return (x, z, body) => grid.get(key(Math.floor(x / cell), Math.floor(z / cell)))?.find((e) => meets(e.range, body) && inPolygon(e.polygon, x, z))?.id ?? null;
 }

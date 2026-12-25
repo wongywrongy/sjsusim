@@ -13,10 +13,10 @@
  * `window.__stats` holds the last frame's renderer counts. `window.__game` is the handle this returns.
  */
 import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
-import type { AreaFeature, GameSystem, HeroProp, Manifest, PathFeature, QualityLevel, TerrainMeta, TreeRecord } from '../../shared/types';
+import type { AreaFeature, GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta, TreeRecord } from '../../shared/types';
 import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
-import type { PlantData, PlantSolid, TrunkVariant } from '../player/plants';
+import type { PlantData, PlantSolid, TrunkVariant, Way } from '../player/plants';
 import { createWorldQuery } from '../player/query';
 import { checkStructures } from '../player/structures';
 import { modelTextures } from './textures';
@@ -106,7 +106,7 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
 }
 
 /** Trees, the table of tree models (for the thickness of each trunk), the campus outline, mapped ways, hedges and shrubs. */
-const PLANT_FILES = { trees: 'data/trees.json', table: 'models/nature/trees/trees.json', areas: 'data/areas.json', paths: 'data/paths.json', solid: 'data/plants_solid.json' } as const;
+const PLANT_FILES = { trees: 'data/trees.json', table: 'models/nature/trees/trees.json', areas: 'data/areas.json', walk: 'data/nav/walk.json', paths: 'data/paths.json', solid: 'data/plants_solid.json' } as const;
 
 async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
   const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: assets.has('data/terrain16.bin') ? 'data/terrain16.bin' : 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };
@@ -156,19 +156,24 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
   // Without the tree table nobody knows how thick a trunk is: then there are no trunks, and no reason to read the trees.
   const haveTrees = assets.has(PLANT_FILES.trees) && assets.has(PLANT_FILES.table);
   const haveSolid = assets.has(PLANT_FILES.solid);
+  const waysFile = assets.has(PLANT_FILES.walk) ? PLANT_FILES.walk : PLANT_FILES.paths;
+  if (haveTrees || haveSolid) {
+    assets.plan([...(haveTrees ? [PLANT_FILES.trees, PLANT_FILES.table, PLANT_FILES.areas] : []), waysFile, ...(haveSolid ? [PLANT_FILES.solid] : [])].filter((p) => assets.has(p)));
+  }
   const plants: Promise<PlantData | null> =
     haveTrees || haveSolid
       ? Promise.all([
           haveTrees ? maybe<unknown>(PLANT_FILES.trees) : null,
           haveTrees ? maybe<{ variants?: unknown }>(PLANT_FILES.table) : null,
           haveTrees ? maybe<unknown>(PLANT_FILES.areas) : null,
-          maybe<unknown>(PLANT_FILES.paths),
+          // Walkways are the nav track's; the map's own paths only where there is no nav data.
+          maybe<{ edges?: unknown } | unknown[]>(waysFile).then((w) => (Array.isArray(w) ? w : (w?.edges ?? null))),
           haveSolid ? maybe<unknown>(PLANT_FILES.solid) : null,
-        ]).then(([trees, table, areas, paths, solid]) => ({
+        ]).then(([trees, table, areas, ways, solid]) => ({
           trees: list<TreeRecord>(trees),
           variants: list<TrunkVariant>(table?.variants),
           areas: list<AreaFeature>(areas),
-          paths: list<PathFeature>(paths),
+          ways: list<Way>(ways),
           solid: list<PlantSolid>(solid),
         }))
       : Promise.resolve(null);

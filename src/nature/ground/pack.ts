@@ -21,7 +21,7 @@
  */
 import type { StepsSpec } from './classify';
 import type { Bounds } from './classify';
-import type { GroundChunk } from './mesh';
+import type { GroundChunk, GroundMesh } from './mesh';
 
 export const GROUND_DIR = 'models/nature/ground/';
 export const GROUND_INDEX = `${GROUND_DIR}ground.json`;
@@ -76,6 +76,17 @@ export interface PackGrid {
 
 /** Positions may stand this far outside their chunk's square (curb faces on a chunk edge) and still fit. */
 const PACK_MARGIN = 2;
+
+/** Steps of the pack grid in meters: 4 mm across, 1 mm up. */
+export const PACK_STEP = 0.004;
+export const PACK_Y_STEP = 0.001;
+
+/** The grid a mesh is packed on: `yBase` sits a meter under its lowest point. */
+export function packFrame(mesh: Pick<GroundMesh, 'chunks' | 'bounds' | 'chunkSize'>): Pick<GroundIndex, 'bounds' | 'chunkSize' | 'step' | 'yStep' | 'yBase'> {
+  let minY = Infinity;
+  for (const c of mesh.chunks) minY = Math.min(minY, c.min[1]);
+  return { bounds: mesh.bounds, chunkSize: mesh.chunkSize, step: PACK_STEP, yStep: PACK_Y_STEP, yBase: Math.floor(Number.isFinite(minY) ? minY : 0) - 1 };
+}
 
 /** The grid of chunk (ix, iz). Every chunk counts in whole steps from the same world origin, so shared edges stay shared. */
 export function packGrid(index: Pick<GroundIndex, 'bounds' | 'chunkSize' | 'step' | 'yStep' | 'yBase'>, ix: number, iz: number): PackGrid {

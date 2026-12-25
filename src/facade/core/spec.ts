@@ -351,24 +351,39 @@ const featured = (hints: FacadeHints, re: RegExp): boolean => hints.features.som
  * Lay the spec over a resolved style preset: colours, storey heights, the window kit, and the
  * features the kit knows by name (see README: "FacadeSpec").
  */
+/** Gives a style another wall. Whatever the preset made of the wall (belts, sills, pilasters, balcony panels) follows. */
+export function swapWall(spec: StyleSpec, neu: string): void {
+  const old = spec.wall;
+  if (neu === old) return;
+  if (spec.gableWall === old) spec.gableWall = neu;
+  if (spec.pilaster && spec.pilaster.mat === old) spec.pilaster = { ...spec.pilaster, mat: neu };
+  if (spec.belt && spec.belt.mat === old) spec.belt = { ...spec.belt, mat: neu };
+  if (spec.eyebrow && spec.eyebrow.mat === old) spec.eyebrow = { ...spec.eyebrow, mat: neu };
+  if (spec.cornice && spec.cornice.mat === old) spec.cornice = { ...spec.cornice, mat: neu };
+  if (spec.balcony && spec.balcony.mat === old) spec.balcony = { ...spec.balcony, mat: neu };
+  if (spec.win.sillMat === old) spec.win = { ...spec.win, sillMat: neu };
+  if (spec.groundWin && spec.groundWin.sillMat === old) spec.groundWin = { ...spec.groundWin, sillMat: neu };
+  spec.wall = neu;
+}
+
+/** Colours the roof ('#rrggbb'): the roof itself, a pent roof, and a coping made of roofing. A value that is no colour changes nothing. */
+export function tintRoof(spec: StyleSpec, color: unknown): void {
+  if (parseHexColor(color) === null) return;
+  spec.roofMat = tintKey(spec.roofMat, color);
+  if (spec.pent) spec.pent = { ...spec.pent, mat: tintKey(spec.pent.mat, color) };
+  if (spec.copingMat.startsWith('roof_')) spec.copingMat = tintKey(spec.copingMat, color);
+}
+
+/** The spec says what the walls are made of or what colour they have, for the building or for one side. */
+export function hintsNameWall(hints: FacadeHints): boolean {
+  return !!(hints.wallColor || hints.wallBase || hints.sides.some((s) => s.wall !== null || s.wallColor !== null));
+}
+
 export function applyFacadeHints(spec: StyleSpec, hints: FacadeHints): void {
   // ---- what the wall is made of, then its colour ----
-  const swapWall = (neu: string): void => {
-    const old = spec.wall;
-    if (neu === old) return;
-    if (spec.gableWall === old) spec.gableWall = neu;
-    if (spec.pilaster && spec.pilaster.mat === old) spec.pilaster = { ...spec.pilaster, mat: neu };
-    if (spec.belt && spec.belt.mat === old) spec.belt = { ...spec.belt, mat: neu };
-    if (spec.eyebrow && spec.eyebrow.mat === old) spec.eyebrow = { ...spec.eyebrow, mat: neu };
-    if (spec.cornice && spec.cornice.mat === old) spec.cornice = { ...spec.cornice, mat: neu };
-    if (spec.balcony && spec.balcony.mat === old) spec.balcony = { ...spec.balcony, mat: neu };
-    if (spec.win.sillMat === old) spec.win = { ...spec.win, sillMat: neu };
-    if (spec.groundWin && spec.groundWin.sillMat === old) spec.groundWin = { ...spec.groundWin, sillMat: neu };
-    spec.wall = neu;
-  };
   // only when the spec names another kind of wall than the manifest's key already is
-  if (hints.wallBase && spec.key !== 'parking_garage' && materialDef(hints.wallBase).family !== materialDef(spec.wall).family) swapWall(hints.wallBase);
-  if (hints.wallColor) swapWall(tintKey(spec.wall, hints.wallColor));
+  if (hints.wallBase && spec.key !== 'parking_garage' && materialDef(hints.wallBase).family !== materialDef(spec.wall).family) swapWall(spec, hints.wallBase);
+  if (hints.wallColor) swapWall(spec, tintKey(spec.wall, hints.wallColor));
 
   if (hints.trimColor) {
     const c = hints.trimColor;
@@ -391,11 +406,7 @@ export function applyFacadeHints(spec: StyleSpec, hints: FacadeHints): void {
       spec.pent = { drop: 0.6, out: 0.5, mat: 'roof_tile_red' };
     }
   }
-  if (hints.roofColor) {
-    spec.roofMat = tintKey(spec.roofMat, hints.roofColor);
-    if (spec.pent) spec.pent = { ...spec.pent, mat: tintKey(spec.pent.mat, hints.roofColor) };
-    if (spec.copingMat.startsWith('roof_')) spec.copingMat = tintKey(spec.copingMat, hints.roofColor);
-  }
+  if (hints.roofColor) tintRoof(spec, hints.roofColor);
 
   // ---- storeys ----
   if (hints.storeyHeight !== null) {

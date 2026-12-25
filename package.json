@@ -6,6 +6,7 @@
   "description": "Unofficial student project: an explorable San Jose State University main campus in the browser.",
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm run postdata",
     "build": "vite build && node tools/check-refs-leak.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

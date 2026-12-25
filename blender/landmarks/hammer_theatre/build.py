@@ -21,7 +21,7 @@ import model as M  # noqa: E402
 from lib import footprint, paths, scene, texgen  # noqa: E402
 
 FLATS = {
-    "blue": ("#24406c", 0.5, 0.1), "trim": ("#1f365c", 0.5, 0.1), "navy": ("#172030", 0.6, 0.1), "inner": ("#2f3d56", 0.6, 0.0),
+    "blue": ("#213c64", 0.5, 0.1), "trim": ("#1f365c", 0.5, 0.1), "navy": ("#172030", 0.6, 0.1), "inner": ("#2f3d56", 0.6, 0.0),
     "joint": ("#131b28", 0.9, 0.0), "frame": ("#22262b", 0.45, 0.3), "door_metal": ("#343a41", 0.45, 0.3), "steel": ("#9a9fa1", 0.4, 0.5),
     "white": ("#e4e2da", 0.55, 0.0), "yellow": ("#f0cf1c", 0.5, 0.0), "cream": ("#e6dfca", 0.6, 0.0), "pink": ("#d4589b", 0.5, 0.0),
     "sky": ("#4c9bd4", 0.5, 0.0), "arc": ("#d2553f", 0.5, 0.0), "redline": ("#b52a33", 0.5, 0.0), "teal": ("#12966f", 0.45, 0.0),
@@ -66,7 +66,7 @@ def main():
     scene.reset()
     mean = ribs(paths.landmark(M.NAME, "textures"))
     textured = {
-        "rib": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#264474", mean), 0.6, "#264474"),
+        "rib": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#23406b", mean), 0.6, "#23406b"),
         "ribgrey": ((M.NAME, "rib_base.png"), (M.NAME, "rib_normal.png"), M.RIB, tint("#8b9092", mean), 0.5, "#8b9092"),
         "conc": (("dwight_bentel_hall", "concrete_base.png"), ("dwight_bentel_hall", "concrete_normal.png"), 4.8, picture_tint(paths.landmark("dwight_bentel_hall", "textures", "concrete_base.png"), "#a09f99"), 0.88, "#a09f99"),
         "stucco": (("rec_center", "conc.png"), None, 4.0, "#9a9284", 0.92, "#8c8578"),

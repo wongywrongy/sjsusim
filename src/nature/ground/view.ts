@@ -20,6 +20,8 @@ export interface GroundView {
   vertices: number;
   /** Bytes of vertex and index data on the GPU. */
   geometryBytes: number;
+  /** Draw one more chunk (the ground arrives chunk by chunk when it was built ahead of time). False: outside the clip circle. */
+  add(chunk: GroundChunk): boolean;
   dispose(): void;
 }
 
@@ -29,49 +31,50 @@ function touches(c: GroundChunk, clip: GroundClip): boolean {
   return dx * dx + dz * dz <= clip.radius * clip.radius;
 }
 
-export function createGroundView(mesh: GroundMesh, material: Material, clip: GroundClip | null = null): GroundView {
+export function createGroundView(mesh: Pick<GroundMesh, 'chunks'>, material: Material, clip: GroundClip | null = null): GroundView {
   const group = new Group();
   group.name = 'nature:ground';
-  let triangles = 0;
-  let vertices = 0;
-  let geometryBytes = 0;
-  const geometries: BufferGeometry[] = [];
-  for (const c of mesh.chunks) {
-    if (clip && !touches(c, clip)) continue;
-    const count = c.positions.length / 3;
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(c.positions, 3));
-    // four bytes per vertex keep the buffer aligned; the shader reads xyz
-    g.setAttribute('normal', new BufferAttribute(c.normals, 4, true));
-    g.setAttribute('aSurf', new BufferAttribute(c.surf, 4, false));
-    const index = count <= 65535 ? new Uint16Array(c.indices) : c.indices;
-    g.setIndex(new BufferAttribute(index, 1));
-    const min = new Vector3(c.min[0], c.min[1], c.min[2]);
-    const max = new Vector3(c.max[0], c.max[1], c.max[2]);
-    g.boundingBox = new Box3(min, max);
-    g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
-    const m = new Mesh(g, material);
-    m.name = `ground:${c.ix},${c.iz}`;
-    m.receiveShadow = true;
-    m.castShadow = false;
-    m.matrixAutoUpdate = false;
-    group.add(m);
-    geometries.push(g);
-    triangles += c.indices.length / 3;
-    vertices += count;
-    geometryBytes += c.positions.byteLength + c.normals.byteLength + c.surf.byteLength + index.byteLength;
-  }
   group.matrixAutoUpdate = false;
-  return {
+  const geometries: BufferGeometry[] = [];
+  const view: GroundView = {
     group,
-    chunks: geometries.length,
-    triangles,
-    vertices,
-    geometryBytes,
+    chunks: 0,
+    triangles: 0,
+    vertices: 0,
+    geometryBytes: 0,
+    add(c) {
+      if (clip && !touches(c, clip)) return false;
+      const count = c.positions.length / 3;
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(c.positions, 3));
+      // four bytes per vertex keep the buffer aligned; the shader reads xyz
+      g.setAttribute('normal', new BufferAttribute(c.normals, 4, true));
+      g.setAttribute('aSurf', new BufferAttribute(c.surf, 4, false));
+      const index = count <= 65535 ? new Uint16Array(c.indices) : c.indices;
+      g.setIndex(new BufferAttribute(index, 1));
+      const min = new Vector3(c.min[0], c.min[1], c.min[2]);
+      const max = new Vector3(c.max[0], c.max[1], c.max[2]);
+      g.boundingBox = new Box3(min, max);
+      g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
+      const m = new Mesh(g, material);
+      m.name = `ground:${c.ix},${c.iz}`;
+      m.receiveShadow = true;
+      m.castShadow = false;
+      m.matrixAutoUpdate = false;
+      group.add(m);
+      geometries.push(g);
+      view.chunks = geometries.length;
+      view.triangles += c.indices.length / 3;
+      view.vertices += count;
+      view.geometryBytes += c.positions.byteLength + c.normals.byteLength + c.surf.byteLength + index.byteLength;
+      return true;
+    },
     dispose() {
       group.removeFromParent();
       for (const g of geometries) g.dispose();
       geometries.length = 0;
     },
   };
+  for (const c of mesh.chunks) view.add(c);
+  return view;
 }

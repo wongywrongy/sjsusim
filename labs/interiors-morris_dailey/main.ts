@@ -53,13 +53,14 @@ if (q.get('sun') !== 'plain')
     else mat.shadowSide = DoubleSide;
   });
 
+/** With the game's own systems some task always stays open, so this never waits for idle for more than a few seconds. */
+const go = (query: string) => Promise.race([game.goto(query), new Promise<void>((r) => setTimeout(r, q.has('full') ? 2500 : 60_000))]);
+
 async function show(v: View, time?: number): Promise<void> {
   const [x, y, z] = v.eye;
   await interiors.hold(ID);
   camera = null;
-  // With the game's own systems some task always stays open, so never wait for idle for more than a few seconds.
-  const idle = game.goto(`pos=${x},${z}&look=${v.look.join()}&time=${time ?? 13}`);
-  await Promise.race([idle, new Promise((r) => setTimeout(r, q.has('full') ? 2500 : 60_000))]);
+  await go(`pos=${x},${z}&look=${v.look.join()}&time=${time ?? 13}`);
   const s = game.controller.state as unknown as Record<string, unknown>;
   Object.assign(s, { x, y: y - 1.65, z, vx: 0, vy: 0, vz: 0, mode: 'walk', grounded: true });
   game.controller.setView((v.look[0] * Math.PI) / 180, (v.look[1] * Math.PI) / 180);
@@ -80,7 +81,7 @@ const shot = async (query: Record<string, string>) => {
     await show(v, time);
   } else {
     camera = null;
-    await game.goto(new URLSearchParams(query).toString());
+    await go(new URLSearchParams(query).toString());
   }
   report();
 };

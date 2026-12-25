@@ -2,9 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { audit } from '../../src/interiors/audit';
+import { seams } from './seams';
 import { type Place, follow, openCenter } from './walker';
 
-const legs = (JSON.parse(readFileSync(new URL('./route.json', import.meta.url), 'utf8')) as { legs: { name: string; path: [number, number, number][] }[] }).legs;
+type Leg = { name: string; path: [number, number, number][] };
+const { legs, visit } = JSON.parse(readFileSync(new URL('./route.json', import.meta.url), 'utf8')) as { legs: Leg[]; visit: Leg[] };
 const places = (path: [number, number, number][]): Place[] => path.map(([u, v, y]) => ({ u, v, y }));
 
 describe('the recreation center from inside', () => {
@@ -21,6 +23,20 @@ describe('the recreation center from inside', () => {
     for (const id of ['lobby', 'climbing', 'fitness', 'south', 'court', 'gym', 'multipurpose', 'second.track', 'second.cardio', 'second.bay', 'terrace_s', 'terrace_n', 'outside']) expect(rooms).toContain(id);
     expect(lib.indoors.roomAt(state!.x, state!.y + 0.9, state!.z)).toBeNull();
   }, 60_000);
+
+  it('can be left through the gym to the paseo', async () => {
+    const lib = await openCenter();
+    let state;
+    for (const leg of visit) {
+      const w = follow(lib, places(leg.path), state);
+      expect(w.why, leg.name).toBe('');
+      state = w.state;
+    }
+  }, 60_000);
+
+  it('has no hairline gaps between floors or in doorways', async () => {
+    expect(await seams()).toEqual([]);
+  }, 120_000);
 
   it('has no holes, bare ground or places nobody can reach', async () => {
     const { space, query } = await openCenter();

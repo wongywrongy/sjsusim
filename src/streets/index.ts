@@ -39,7 +39,7 @@ export function createStreetsSystem(): GameSystem {
   async function start(ctx: GameContext): Promise<void> {
     const { createFlat, planStreets } = await import('./flat');
     const plan = await planStreets(ctx);
-    const painted = await createFlat(plan);
+    const painted = await createFlat(ctx, plan);
     if (gone) return painted?.dispose();
     if (painted) {
       flat = painted;

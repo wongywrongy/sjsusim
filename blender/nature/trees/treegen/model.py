@@ -35,6 +35,8 @@ def natural(spec, near):
     """Measured size of the finished model: what the game scales from."""
     P = near["pos"]
     leaf = near["data"][:, 0] > 0.5
+    if spec.get("boots"):  # stubs on the trunk are not part of the crown
+        leaf &= np.hypot(P[:, 0], P[:, 1]) > 0.5
     rad = np.hypot(P[leaf, 0], P[leaf, 1])
     top = float(np.percentile(P[leaf, 2], 99.7))
     return {"height": top, "radius": float(np.percentile(rad, 97)), "base": float(np.percentile(P[leaf, 2], 1.0))}

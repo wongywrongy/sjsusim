@@ -1,7 +1,8 @@
 /** The street markings in the scene: laid out from the nav data, draped on the drawn ground, one mesh per 220 m square. */
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
 import type { AreaFeature, GameContext, PathFeature, RoadGraph, WalkGraph, XZ } from '../../shared/types';
-import { currentGround } from '../nature/ground/current';
+import { currentGround, whenGround } from '../nature/ground/current';
+import type { GroundQuery } from '../nature/ground/query';
 import { loadAreas, loadPaths, loadRoads, loadWalk } from './data';
 import { drape } from './drape';
 import { INK, type PaintShape, paintStreets } from './paint';
@@ -51,9 +52,20 @@ export async function planStreets(ctx: GameContext): Promise<Plan> {
   return { roads, walk, paths, curbs, surface, shapes, buffers };
 }
 
-export async function createFlat({ shapes }: Plan): Promise<Flat | null> {
-  const ground = currentGround();
-  if (!ground) return null; // no drawn ground to paint on (?without=nature)
+/** The drawn ground once all of it is there, or null when the shell's stand-in is what lies there (?without=nature). */
+async function drawnGround(ctx: GameContext): Promise<GroundQuery | null> {
+  let there = currentGround();
+  // its last chunks may arrive after the player can walk; a missing ground system never answers
+  for (let waited = 0; !there && waited < 60 && !ctx.scene.getObjectByName('placeholder:terrain'); waited++) {
+    there = await Promise.race([whenGround(), new Promise<null>((r) => setTimeout(() => r(null), 500))]);
+  }
+  if (!there) console.warn('[streets] no drawn ground to paint on');
+  return there;
+}
+
+export async function createFlat(ctx: GameContext, { shapes }: Plan): Promise<Flat | null> {
+  const ground = await drawnGround(ctx);
+  if (!ground) return null;
   let spent = 0;
   // a few milliseconds at a time: the player may already be walking
   let since = performance.now();

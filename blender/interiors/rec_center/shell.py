@@ -17,6 +17,10 @@ def doors(B):
     extra = max(int(d["id"].split(":")[1]) for d in F.X["doors"])
     for d in F.X["doors"]:
         use, room, zone, name = F.DOORS[d["name"]]
+        if use != "shut":                                           # the floor in the doorway: without it the storey above is the only floor there
+            a, b, o = d["a"], d["b"], d["out"]
+            at = lambda p, s: (p[0] + o[0] * s, p[1] + o[1] * s)
+            B.walk("sill." + d["id"].split(":")[1], [at(a, -0.6), at(b, -0.6), at(b, 0.12), at(a, 0.12)], d["h"])
         src = "photo" if "photo" in d["source"] else "model"
         kw = dict(name=name, level=levels[d["level"]], source=src)
         if d["name"] == "main":                                     # six leaves: three pairs. The middle pair keeps the number.

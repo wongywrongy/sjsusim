@@ -22,7 +22,7 @@ import type { AreaFeature, Manifest, PathFeature, RoadGraph, StructuresFile, Ter
 import { buildGround } from '../../../src/nature/ground/build';
 import type { StreetOutlines } from '../../../src/nature/ground/classify';
 import { GROUND_FILES, groundPlan } from '../../../src/nature/ground/input';
-import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packChunk, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from '../../../src/nature/ground/pack';
+import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packChunk, packFrame, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from '../../../src/nature/ground/pack';
 import { GroundQuery } from '../../../src/nature/ground/query';
 import { decodeTerrainBin, Terrain } from '../../../src/nature/terrain';
 import { MEASURED, streetSurface } from '../../../src/streets/surface';
@@ -69,12 +69,8 @@ const built = buildGround(plan.input, terrain, plan.options);
 const t2 = performance.now();
 const mesh = built.mesh;
 
-let minY = Infinity;
-let maxY = -Infinity;
-for (const c of mesh.chunks) {
-  minY = Math.min(minY, c.min[1]);
-  maxY = Math.max(maxY, c.max[1]);
-}
+const frame = packFrame(mesh);
+const maxY = Math.max(...mesh.chunks.map((c) => c.max[1]));
 const inputs: Record<string, number> = {};
 for (const path of Object.values(GROUND_FILES)) if (existsSync(join(pub, path))) inputs[path] = statSync(join(pub, path)).size;
 
@@ -82,11 +78,7 @@ const index: GroundIndex = {
   format: GROUND_FORMAT,
   source: '',
   inputs,
-  bounds: mesh.bounds,
-  chunkSize: mesh.chunkSize,
-  step: 0.004,
-  yStep: 0.001,
-  yBase: Math.floor(minY) - 1,
+  ...frame,
   gridAngle: built.classified.gridAngle,
   triangles: mesh.triangles,
   vertices: mesh.vertices,
@@ -97,7 +89,7 @@ const index: GroundIndex = {
   flights: mesh.flights,
   chunks: [],
 };
-if (maxY - index.yBase > 65535 * index.yStep) throw new Error(`ground spans ${minY} to ${maxY} m: more than 16 bits of ${index.yStep} m`);
+if (maxY - index.yBase > 65535 * index.yStep) throw new Error(`ground reaches from ${index.yBase} to ${maxY} m: more than 16 bits of ${index.yStep} m`);
 
 const files = new Map<string, Uint8Array>();
 const hash = createHash('sha256');

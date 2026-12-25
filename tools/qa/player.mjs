@@ -4,7 +4,7 @@
 //   2. walks every campus footpath, both ways
 //   3. runs into every wall of every campus building: head-on, along it, jumping, then away again
 //   4. a seeded crowd of random walkers
-//   5. floods the free ground from the start point: which paths and courtyards can't be reached at all?
+//   5. floods the free ground, steps and terraces from the start point: which paths and courtyards can't be reached at all?
 // After every step: not inside a building, not closer to a wall than the player's radius, not below the ground.
 // "Inside a building" and "below the ground" are judged by the map's own outlines and heights, not by the collision code
 // under test, so a building that lost its walls is noticed.
@@ -16,25 +16,30 @@ import { join } from 'node:path';
 import { bearing, distToLine, inFootprint, inPolygon, loadWorld, outlineJudge, pathLength, readJson } from './lib/world.mjs';
 import { drawMap } from './lib/map.mjs';
 import { partArgs, startPart } from './lib/part.mjs';
+import { reachable } from './lib/reach.mjs';
 
 const o = partArgs({ walls: '', plant: false });
 const part = startPart(o.plant ? 'player_planted' : o.walls ? 'player_game_world' : 'player', o.plant ? 'Scripted player with planted faults' : o.walls ? 'Scripted player in Node, on the world dumped from the running game' : 'Scripted player: whole campus, simulation in Node', o.out);
 const data = await loadWorld(o.pub);
-const { world, manifest } = data;
+const { world, manifest, bodyAt, levelsAt } = data;
 const { stepPlayer, placeOnGround } = data.sim;
 const { PLAYER, createPlayerState } = data.state;
 const { CollisionWorld, EPS } = data.collision;
 if (o.walls) {
   const dump = readJson(o.walls);
   const c = new CollisionWorld(dump.cell);
-  for (const s of dump.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) });
+  for (const s of dump.solids) c.addPolygon(s.id, { outer: s.rings[0], holes: s.rings.slice(1) }, s.range);
+  c.groups = world.collision.groups; // railings, from structures.json
   for (const w of dump.extraWalls) c.addWall([w[0], w[1]], [w[2], w[3]]);
   world.collision = c;
 }
 const planted = [];
 if (o.plant) {
   const ghost = manifest.buildings.find((b) => /Clark Hall/.test(b.name ?? '')) ?? manifest.buildings.find((b) => b.campus);
-  world.collision = data.collision.collisionFromBuildings(manifest.buildings.filter((b) => b !== ghost));
+  const rest = data.structures.filter((s) => s.building !== ghost.id);
+  const broken = data.app.buildWorld({ ...manifest, buildings: manifest.buildings.filter((b) => b !== ghost) }, data.heightfield, data.props, { structures: rest });
+  world.collision = broken.collision;
+  world.floors = broken.floors;
   const [px, pz] = [data.app.DEFAULT_SPAWN.x, data.app.DEFAULT_SPAWN.z];
   const solid = world.groundAt;
   world.groundAt = (x, z) => solid(x, z) - (Math.hypot(x - px, z - pz) < 12 ? 0.3 : 0);
@@ -60,14 +65,19 @@ const stats = { steps: 0, minWall: Infinity, minAbove: Infinity, maxFall: 0 };
 const illegal = new Map(); // kind and place -> count, so one bad spot is one finding
 const marks = [];
 
-const insideOf = outlineJudge(manifest, data.props);
+const insideOf = outlineJudge(manifest, data.props, data.structures);
+/** Room for a person here, on the ground or on a terrace or step? */
+const isFree = (x, z) => levelsAt(x, z).some((y) => col.isFree(x, z, R, bodyAt(x, z, y)));
+const place = (s, x, z) => placeOnGround(s, x, z, world, levelsAt(x, z).find((y) => col.isFree(x, z, R, bodyAt(x, z, y))));
 const trueGround = data.heightfield.heightAt;
 
 function check(s, what) {
   stats.steps++;
-  const d = col.distanceToWalls(s.x, s.z, R + 0.5);
-  const above = s.y - trueGround(s.x, s.z);
-  const inside = insideOf(s.x, s.z);
+  const body = bodyAt(s.x, s.z, s.y);
+  const d = col.distanceToWalls(s.x, s.z, R + 0.5, body);
+  const floor = world.floors.near(s.x, s.z) ? world.floors.floorAt(s.x, s.z, s.y + PLAYER.stepUp) : null;
+  const above = s.y - (floor ?? trueGround(s.x, s.z));
+  const inside = insideOf(s.x, s.z, body);
   if (d < stats.minWall) stats.minWall = d;
   if (above < stats.minAbove) stats.minAbove = above;
   let why = '';
@@ -123,7 +133,7 @@ function follow(points, what, { run = true } = {}) {
   };
   const s = createPlayerState();
   const out = { length: total, walked: 0, blocks: [], ticks: 0, airborne: 0 };
-  if (!placeOnGround(s, points[0][0], points[0][1], world)) return { ...out, blocks: [{ d: 0, x: points[0][0], z: points[0][1], length: total, clear: false }] };
+  if (!place(s, points[0][0], points[0][1])) return { ...out, blocks: [{ d: 0, x: points[0][0], z: points[0][1], length: total, clear: false }] };
   let d = 0;
   let bestD = 0;
   let since = 0;
@@ -164,16 +174,16 @@ function follow(points, what, { run = true } = {}) {
     let solid = null;
     while (end < total) {
       const [x, z] = pointAt(end);
-      if (end > d + 0.6 && col.isFree(x, z, R)) break;
-      solid ??= col.solidAt(x, z);
+      if (end > d + 0.6 && isFree(x, z)) break;
+      solid ??= col.solidAt(x, z, bodyAt(x, z));
       end += 0.25;
     }
     let clear = true; // is there really something, or did the walker get stuck on open ground?
-    for (let e = d; e <= Math.min(total, d + 1.5); e += 0.1) if (!col.isFree(...pointAt(e), R)) { clear = false; break; }
+    for (let e = d; e <= Math.min(total, d + 1.5); e += 0.1) if (!isFree(...pointAt(e))) { clear = false; break; }
     out.blocks.push({ d, x: s.x, z: s.z, px: bx, pz: bz, length: end - d, solid, passed, clear });
     if (!passed) {
       const [x, z] = pointAt(Math.min(total, end));
-      if (end >= total || !placeOnGround(s, x, z, world)) break;
+      if (end >= total || !place(s, x, z)) break;
     }
     d = bestD = passed ? progress(s, d + 2.5) : end;
     since = 0;
@@ -206,7 +216,7 @@ const nodes = new Map();
 const key = (q) => `${q[0].toFixed(2)},${q[1].toFixed(2)}`;
 const clearSegment = (a, b) => {
   const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
-  for (let i = 0; i <= n; i++) if (!col.isFree(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, R)) return false;
+  for (let i = 0; i <= n; i++) if (!isFree(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false;
   return true;
 };
 for (const p of data.paths) {
@@ -352,8 +362,9 @@ let pushes = 0;
 let unreachable = 0;
 const trapped = [];
 for (const b of campusBuildings) {
-  const rings = b.collision.type === 'polygons' ? b.collision.polygons.map((r) => [r]) : b.footprint.map((p) => [p.outer, ...(p.holes ?? [])]);
-  for (const ring of rings.flat()) {
+  const blocks = data.structures.filter((s) => s.building === b.id).flatMap((s) => s.blocks);
+  const rings = blocks.length ? blocks.map((k) => [k.ring]) : b.collision.type === 'polygons' ? b.collision.polygons.map((r) => [r]) : b.footprint.map((p) => [p.outer, ...(p.holes ?? [])]);
+  for (const [r, ring] of rings.flat().entries()) {
     for (let i = 0; i < ring.length; i++) {
       const [ax, az] = ring[i];
       const [bx, bz] = ring[(i + 1) % ring.length];
@@ -363,16 +374,16 @@ for (const b of campusBuildings) {
       let nz = (bx - ax) / len;
       const mx = (ax + bx) / 2;
       const mz = (az + bz) / 2;
-      if (col.solidAt(mx + nx * 0.05, mz + nz * 0.05)) { nx = -nx; nz = -nz; }
-      const dist = [2.5, 1.2, 0.6].find((d) => col.isFree(mx + nx * d, mz + nz * d, R));
+      if (inPolygon({ outer: ring }, mx + nx * 0.05, mz + nz * 0.05) !== inPolygon({ outer: ring }, mx - nx * 0.05, mz - nz * 0.05) ? inPolygon({ outer: ring }, mx + nx * 0.05, mz + nz * 0.05) : col.solidAt(mx + nx * 0.05, mz + nz * 0.05)) { nx = -nx; nz = -nz; }
+      const dist = [2.5, 1.2, 0.6].find((d) => isFree(mx + nx * d, mz + nz * d));
       if (!dist) { unreachable++; continue; } // another building leans on this wall
       const s = createPlayerState();
-      placeOnGround(s, mx + nx * dist, mz + nz * dist, world);
+      place(s, mx + nx * dist, mz + nz * dist);
       const into = rad(bearing(-nx, -nz));
       const what = `running into ${b.name ?? b.id}`;
       pushes++;
       for (let k = 0; k < 60; k++) step(s, into, what);
-      const rest = col.distanceToWalls(s.x, s.z, 5);
+      const rest = col.distanceToWalls(s.x, s.z, 5, bodyAt(s.x, s.z, s.y));
       for (let k = 0; k < 50; k++) step(s, into + rad(35), what);
       for (let k = 0; k < 50; k++) step(s, into - rad(35), what, { jump: k % 30 === 0 });
       // Then turn round and leave. Someone who can't is stuck, unless the place is a niche with no way out.
@@ -384,7 +395,7 @@ for (const b of campusBuildings) {
         if (far >= 1.5) break;
       }
       if (far < 0.75) trapped.push({ id: b.id, x: x0, z: z0, far });
-      if (!(rest >= R - EPS)) part.add('fail', `wall:${b.id}:${i}`, `${b.name ?? b.id}: the player ended ${(rest * 100).toFixed(1)} cm from the wall at ${at(s.x, s.z)}`, { rank: 85 });
+      if (!(rest >= R - EPS)) part.add('fail', `wall:${b.id}:${r ? `${r}.` : ''}${i}`, `${b.name ?? b.id}: the player ended ${(rest * 100).toFixed(1)} cm from the wall at ${at(s.x, s.z)}`, { rank: 85 });
     }
   }
 }
@@ -418,60 +429,15 @@ const reach = (() => {
   if (!campus) return null;
   const xs = campus.polygon.outer.map((p) => p[0]);
   const zs = campus.polygon.outer.map((p) => p[1]);
-  const [x0, z0] = [Math.floor(Math.min(...xs)) - 25, Math.floor(Math.min(...zs)) - 25];
-  const [w, h] = [Math.ceil(Math.max(...xs)) + 25 - x0, Math.ceil(Math.max(...zs)) + 25 - z0];
-  const dist = new Float32Array(w * h); // -1 solid, else distance to the nearest wall (at most 2)
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const d = Math.min(2, col.distanceToWalls(x0 + i, z0 + j, 2));
-    dist[j * w + i] = d < R || col.solidAt(x0 + i, z0 + j) ? -1 : d;
-  }
-  const region = new Int32Array(w * h);
-  const sizes = [0];
-  const queue = new Int32Array(w * h);
-  const hit = {};
-  const open = (a, b) => {
-    if (dist[b] < 0) return false;
-    if (dist[a] > 1.05 || dist[b] > 1.05) return true;
-    const [ax, az, bx, bz] = [a % w, Math.floor(a / w), b % w, Math.floor(b / w)];
-    col.move(x0 + ax, z0 + az, bx - ax, bz - az, R, hit);
-    return Math.hypot(hit.x - x0 - bx, hit.z - z0 - bz) < 0.4;
-  };
-  const flood = (from) => {
-    const id = sizes.length;
-    let head = 0;
-    let tail = 0;
-    queue[tail++] = from;
-    region[from] = id;
-    while (head < tail) {
-      const c = queue[head++];
-      const i = c % w;
-      if (i > 0 && !region[c - 1] && open(c, c - 1)) { region[c - 1] = id; queue[tail++] = c - 1; }
-      if (i < w - 1 && !region[c + 1] && open(c, c + 1)) { region[c + 1] = id; queue[tail++] = c + 1; }
-      if (c >= w && !region[c - w] && open(c, c - w)) { region[c - w] = id; queue[tail++] = c - w; }
-      if (c < w * (h - 1) && !region[c + w] && open(c, c + w)) { region[c + w] = id; queue[tail++] = c + w; }
-    }
-    sizes.push(tail);
-    return id;
-  };
-  const cell = (x, z) => Math.round(z - z0) * w + Math.round(x - x0);
-  const main = flood(cell(start.x, start.z));
-  const pockets = [];
-  for (let c = 0; c < w * h; c++) {
-    if (region[c] || dist[c] < 0) continue;
-    const id = flood(c);
-    if (sizes[id] >= 12) pockets.push({ id, area: sizes[id], x: 0, z: 0, n: 0 });
-  }
-  const byId = new Map(pockets.map((p) => [p.id, p]));
-  for (let c = 0; c < w * h; c++) { const p = byId.get(region[c]); if (p) { p.x += x0 + (c % w); p.z += z0 + Math.floor(c / w); p.n++; } }
-  for (const p of pockets) { p.x /= p.n; p.z /= p.n; }
-  const regionAt = (x, z) => region[cell(x, z)] ?? 0;
-  return { main, area: sizes[main], pockets: pockets.filter((p) => onCampus(p.x, p.z)).sort((a, b) => b.area - a.area), regionAt };
+  const map = reachable(data, { minX: Math.floor(Math.min(...xs)) - 25, minZ: Math.floor(Math.min(...zs)) - 25, maxX: Math.ceil(Math.max(...xs)) + 25, maxZ: Math.ceil(Math.max(...zs)) + 25 });
+  const main = map.flood(start.x, start.z);
+  return { map, area: map.area(main), pockets: map.rest().filter((p) => onCampus(p.x, p.z)) };
 })();
 if (reach) {
   for (const p of reach.pockets) {
     const inside = manifest.buildings.find((b) => b.footprint.some((f) => (f.holes ?? []).some((h) => inPolygon({ outer: h }, p.x, p.z))));
     const place = data.areas.find((a) => a.name && !a.line && a.kind !== 'campus' && inPolygon(a.polygon, p.x, p.z))?.name;
-    const walk = footpaths.filter((f) => !elsewhere(f) && f.points.some((q) => reach.regionAt(q[0], q[1]) === p.id)).length;
+    const walk = footpaths.filter((f) => !elsewhere(f) && f.points.some((q) => reach.map.touches(p.id, q[0], q[1]))).length;
     part.add(p.area >= 40 && (walk || place || p.area > 150) ? 'warn' : 'pass', `pocket:${Math.round(p.x / 3)},${Math.round(p.z / 3)}`, `${p.area} m2 of open ground around ${at(p.x, p.z)}${place ? ` ("${place}")` : ''} can't be reached on foot${inside ? `: courtyard of ${inside.name ?? inside.id}` : ''}${walk ? `, ${walk} mapped footpath(s) lead there` : ''}`, { rank: Math.min(19, p.area / 60), x: p.x, z: p.z });
     if (p.area >= 40) marks.push({ x: p.x, z: p.z, label: `${p.area} m2`, color: '#06c' });
   }

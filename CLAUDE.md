@@ -52,6 +52,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Light | `src/light/`, `labs/light/`, `public/textures/light/`, `credits/light.md` |
 | Backdrop | `src/backdrop/`, `labs/backdrop/`, `tools/backdrop/`, `public/data/backdrop/`, `data/raw/backdrop_*`, `credits/backdrop.md` |
 | Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
+| People (player body, first-person arms and animation, third-person view, campus people) | `src/people/`, `labs/people/`, `blender/people/`, `public/models/people/`, `public/data/people/`, `tools/people/`, `credits/people.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
 | Planting (shrubs, hedges, ground cover, climbers; also takes over Trees) | `src/nature/plants/`, `blender/nature/plants/`, `public/models/nature/plants/`, `public/textures/nature/plants/`, `labs/plants/`, plus the Trees folders |
@@ -75,7 +76,7 @@ Scratch files go in `.tmp/<track>/` (ignored by git).
 
 ## Built to grow
 
-The owner may turn this into a full game: a grounded, realistic open world with interiors, people, traffic and drivable vehicles. Version 1 stays what the brief says. Don't build people or traffic yet, but don't build anything that blocks them.
+The owner may turn this into a full game: a grounded, realistic open world with interiors, people, traffic and drivable vehicles. Version 1 stays what the brief says, plus people: the owner asked for player models, campus people and first-person animation now (People track). Don't build traffic yet, but don't build anything that blocks it.
 
 - **State is plain data with a stable id**, kept apart from the object that draws it. It survives JSON.
 - **Anything that moves or decides runs in `step()`**, the fixed 60 Hz tick. It is seeded and never reads the camera, the wall clock or `Math.random()`. `update()` only draws.

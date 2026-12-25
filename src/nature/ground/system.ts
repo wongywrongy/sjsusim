@@ -1,18 +1,25 @@
 /**
- * The ground as a game system: loads areas, paths, trees and terrain, builds the meshes, draws them
- * with the ground material and publishes the height query (ground/current.ts).
+ * The ground as a game system: draws it with the ground material and publishes the height query
+ * (ground/current.ts).
+ *
+ * The mesh is built ahead of time (labs/nature/tools/build-ground.ts) and only loaded here: the chunks
+ * around the player before init() returns, the others behind it, one per task. When the shipped ground is
+ * missing or older than the data, the system warns and builds it here as before, which blocks for seconds.
  *
  * It takes the place of the shell's stand-in ground: an object named "placeholder:terrain" in the
  * scene is removed, so the two never z-fight whatever the order in systems.ts.
  */
 import type { HemisphereLight, Mesh, Object3D } from 'three';
-import type { AreaFeature, GameContext, GameSystem, PathFeature, TerrainMeta, TreeRecord } from '../../../shared/types';
-import { downloadBytes, fetchBuffer, fetchJson, fetchList, hasFile, track } from '../data';
-import { decodeTerrainBin, Terrain } from '../terrain';
+import type { AreaFeature, GameContext, GameSystem, PathFeature, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
+import { downloadBytes, fetchBuffer, fetchJson, fetchList, fileSize, hasFile, track } from '../data';
+import type { Terrain } from '../terrain';
 import { advanceWind, releaseWind, wind } from '../wind';
-import { buildGround, type BuildOptions } from './build';
+import type { BuildOptions } from './build';
+import type { StreetOutlines } from './classify';
 import { setCurrentGround } from './current';
 import { ALL_FEATURES, createGroundMaterial, type GroundMaterial } from './material';
+import type { GroundMesh } from './mesh';
+import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packFrame, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from './pack';
 import { GroundQuery } from './query';
 import { createGroundView, type GroundClip, type GroundView } from './view';
 
@@ -21,9 +28,12 @@ export interface GroundSystemOptions {
   clip?: GroundClip | null;
   /** Material feature bits (material.ts FEATURE). Default: all the quality level allows. */
   features?: number;
-  /** Use this terrain instead of public/data's (tests of draping and steps). */
+  /** Use this terrain instead of public/data's (tests of draping and steps). The ground is then built here. */
   terrain?: Terrain;
+  /** Build options. Giving any means the ground is built here. */
   build?: BuildOptions;
+  /** False: never use the ground that was built ahead of time. */
+  baked?: boolean;
   /**
    * Also make the shell's walking height follow the drawn ground (lowered streets, curbs, steps) by
    * replacing `world.groundAt`. Off by default: that function belongs to the app shell.
@@ -32,6 +42,16 @@ export interface GroundSystemOptions {
 }
 
 export interface GroundStats {
+  /** 'baked': loaded from models/nature/ground/. 'built': made here from the data files. */
+  source: 'baked' | 'built';
+  /** Milliseconds of the main thread this system used before init() returned: unpacking, bins and meshes, or the whole build. */
+  initMs: number;
+  /** Chunks and bytes init() waited for, and what has arrived by now. All of them: `complete`. */
+  startChunks: number;
+  startBytes: number;
+  loadedChunks: number;
+  loadedBytes: number;
+  complete: boolean;
   /** Whole map. */
   triangles: number;
   vertices: number;
@@ -52,6 +72,7 @@ export interface GroundStats {
 export interface GroundSystem extends GameSystem {
   stats(): GroundStats | null;
   material(): GroundMaterial | null;
+  /** The ground as far as it has arrived. Systems that sweep the whole map wait for whenGround() instead. */
   query(): GroundQuery | null;
 }
 
@@ -61,20 +82,37 @@ interface ShellWorld {
   groundAt?: (x: number, z: number) => number;
 }
 
-async function loadTerrain(ctx: GameContext, given: Terrain | undefined): Promise<Terrain> {
-  if (given) return given;
-  const world = (ctx as { world?: ShellWorld }).world;
-  const hf = world?.heightfield;
-  if (hf?.meta && hf.heights && hf.heights.length >= hf.meta.width * hf.meta.depth) return new Terrain(hf.meta, hf.heights);
-  if (hasFile(ctx, 'data/terrain.json') && hasFile(ctx, 'data/terrain.bin')) {
-    try {
-      const [meta, bin] = await Promise.all([fetchJson<TerrainMeta>(ctx, 'data/terrain.json'), fetchBuffer(ctx, 'data/terrain.bin')]);
-      return new Terrain(meta, decodeTerrainBin(bin, meta));
-    } catch (e) {
-      console.warn(`[nature] terrain not usable (${(e as Error).message}); the ground is flat`);
-    }
+/** Chunks this near the player are waited for; the rest arrive behind the first frame. Meters. */
+const START_REACH = 150;
+const BAKE = 'npx tsx labs/nature/tools/build-ground.ts';
+
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function inflate(bytes: Uint8Array, size: number): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'function') {
+    const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  return Terrain.flat(-700, -700, 700, 700, 0, 100);
+  const { inflateSync } = await import('three/addons/libs/fflate.module.js');
+  return inflateSync(bytes, { out: new Uint8Array(size) });
+}
+
+/** The index of the shipped ground, or null (with a warning) when it can not be trusted. */
+async function readIndex(ctx: GameContext): Promise<GroundIndex | null> {
+  try {
+    if (!hasFile(ctx, GROUND_INDEX)) throw new Error('it has not been built');
+    const index = await fetchJson<GroundIndex>(ctx, GROUND_INDEX);
+    if (index.format !== GROUND_FORMAT || !Array.isArray(index.chunks) || !index.chunks.length) throw new Error(`format ${index.format} is not ${GROUND_FORMAT}`);
+    for (const [path, bytes] of Object.entries(index.inputs ?? {})) {
+      const now = fileSize(ctx, path);
+      if (now !== null && now !== bytes) throw new Error(`${path} changed after it was built`);
+    }
+    for (const c of index.chunks) if (!hasFile(ctx, GROUND_DIR + c.file)) throw new Error(`${c.file} is missing`);
+    return index;
+  } catch (e) {
+    console.warn(`[nature] prebuilt ground not used: ${(e as Error).message}. Building it here, which blocks for seconds. Fix: ${BAKE}`);
+    return null;
+  }
 }
 
 function removeStandIn(ctx: GameContext): void {
@@ -87,6 +125,8 @@ function removeStandIn(ctx: GameContext): void {
   });
 }
 
+const distanceTo = (c: GroundIndexChunk, x: number, z: number): number => Math.hypot(Math.max(c.min[0] - x, 0, x - c.max[0]), Math.max(c.min[2] - z, 0, z - c.max[2]));
+
 export function createGroundSystem(options: GroundSystemOptions = {}): GroundSystem {
   let view: GroundView | null = null;
   let mat: GroundMaterial | null = null;
@@ -94,73 +134,243 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
   let stats: GroundStats | null = null;
   let hemi: HemisphereLight | null = null;
   let frame = 0;
+  let gone = false;
+  let published = false;
+  let restore: (() => void) | null = null;
+
+  /** Draw and stand on `q`; what both ways of getting a ground share. */
+  const adopt = (ctx: GameContext, q: GroundQuery, base: Omit<GroundStats, 'drawnTriangles' | 'drawnChunks' | 'geometryBytes' | 'textureBytes' | 'downloadBytes' | 'features' | 'chunks'>): GroundStats => {
+    query = q;
+    const material = (mat = createGroundMaterial(ctx, q.gridAngle, options.features ?? ALL_FEATURES));
+    const drawn = (view = createGroundView(q.mesh, material.material, options.clip ?? null));
+    removeStandIn(ctx);
+    ctx.scene.add(drawn.group);
+    if (options.ownGroundAt) {
+      const world = (ctx as { world?: ShellWorld }).world;
+      if (world) {
+        const shell = world.groundAt;
+        world.groundAt = (x, z) => q.heightAt(x, z);
+        restore = () => {
+          world.groundAt = shell;
+        };
+      }
+    }
+    const live = {
+      ...base,
+      chunks: 0,
+      drawnTriangles: 0,
+      drawnChunks: 0,
+      geometryBytes: 0,
+      textureBytes: 0,
+      downloadBytes: 0,
+      features: material.features,
+    } as GroundStats;
+    stats = live;
+    drawn.group.userData = live;
+    refresh();
+    // Textures stream in behind the first frame; screenshots wait for them.
+    void track(ctx, material.loaded.then(refresh));
+    return live;
+  };
+
+  const refresh = (): void => {
+    if (!stats || !view || !mat || !query) return;
+    stats.chunks = query.mesh.chunks.length;
+    stats.drawnTriangles = view.triangles;
+    stats.drawnChunks = view.chunks;
+    stats.geometryBytes = view.geometryBytes;
+    stats.textureBytes = mat.textureBytes();
+    stats.downloadBytes = downloadBytes('textures/nature/ground/') + downloadBytes(GROUND_DIR);
+    stats.features = mat.features;
+  };
+
+  const publish = (): void => {
+    if (gone || !query) return;
+    published = true;
+    if (stats) stats.complete = true;
+    refresh();
+    setCurrentGround(query);
+  };
+
+  /** The shipped ground: the chunks around the player now, the others in the background. */
+  async function load(ctx: GameContext, index: GroundIndex): Promise<void> {
+    const world = (ctx as { world?: ShellWorld }).world;
+    const shell = world?.groundAt ?? ((x: number, z: number) => ctx.groundAt(x, z));
+    const px = ctx.player.position.x;
+    const pz = ctx.player.position.z;
+    let first = index.chunks.filter((c) => distanceTo(c, px, pz) <= START_REACH);
+    if (!first.length) first = [index.chunks.reduce((a, b) => (distanceTo(a, px, pz) <= distanceTo(b, px, pz) ? a : b))];
+    const pending = index.chunks.filter((c) => !first.includes(c));
+    const raw = (c: GroundIndexChunk): Promise<Uint8Array> => fetchBuffer(ctx, GROUND_DIR + c.file).then((b) => inflate(new Uint8Array(b), c.raw));
+    const firstRaw = await track(ctx, Promise.all(first.map(raw)));
+    if (gone) return;
+
+    const t0 = performance.now();
+    const mesh: GroundMesh = {
+      chunks: [],
+      bounds: index.bounds,
+      chunkSize: index.chunkSize,
+      triangles: index.triangles,
+      vertices: index.vertices,
+      trianglesBySurf: Uint32Array.from(index.trianglesBySurf),
+      flights: index.flights,
+      unrestored: index.unrestored,
+    };
+    // until a chunk is here, the shell's own height answers for it
+    const q = new GroundQuery(mesh, { heightAt: shell }, index.gridAngle);
+    first.forEach((c, i) => q.addChunk(unpackChunk(firstRaw[i]!, c, packGrid(index, c.ix, c.iz))));
+    const live = adopt(ctx, q, {
+      source: 'baked',
+      initMs: 0,
+      startChunks: first.length,
+      startBytes: first.reduce((s, c) => s + c.bytes, 0),
+      loadedChunks: first.length,
+      loadedBytes: first.reduce((s, c) => s + c.bytes, 0),
+      complete: false,
+      triangles: index.triangles,
+      vertices: index.vertices,
+      buildMs: 0,
+      timing: { classify: 0, partition: 0, mesh: 0 },
+      flights: index.flights.length,
+      terrain: `baked ${index.source.slice(0, 12)}`,
+    });
+    // the bins under the player's feet now, so the first step does not pay for them
+    q.heightAt(px, pz);
+    live.initMs = Math.round((performance.now() - t0) * 10) / 10;
+
+    const rest = async (): Promise<void> => {
+      const loads = new Map(pending.map((c) => [c, raw(c)] as const));
+      for (const l of loads.values()) l.catch(() => undefined);
+      while (pending.length) {
+        // nearest to where the player is by now
+        const x = ctx.player.position.x;
+        const z = ctx.player.position.z;
+        let k = 0;
+        for (let i = 1; i < pending.length; i++) if (distanceTo(pending[i]!, x, z) < distanceTo(pending[k]!, x, z)) k = i;
+        const c = pending.splice(k, 1)[0]!;
+        let bytes: Uint8Array;
+        try {
+          bytes = await loads.get(c)!;
+        } catch {
+          try {
+            bytes = await raw(c);
+          } catch (e) {
+            console.error(`[nature] ground chunk ${c.file} did not load (${(e as Error).message}); that part of the map has no ground`);
+            continue;
+          }
+        }
+        await nextTask();
+        if (gone) return;
+        const chunk = unpackChunk(bytes, c, packGrid(index, c.ix, c.iz));
+        q.addChunk(chunk);
+        view?.add(chunk);
+        q.prepare(c.ix, c.iz);
+        live.loadedChunks++;
+        live.loadedBytes += c.bytes;
+      }
+      for (const c of first) {
+        await nextTask();
+        if (gone) return;
+        q.prepare(c.ix, c.iz);
+      }
+      publish();
+    };
+    void track(ctx, rest());
+  }
+
+  /** No usable shipped ground: make it from the data files, as the bake does. */
+  async function build(ctx: GameContext): Promise<void> {
+    const [{ buildGround }, { groundPlan }, { decodeTerrainBin, Terrain: TerrainClass }] = await Promise.all([import('./build'), import('./input'), import('../terrain')]);
+    const loadTerrain = async (): Promise<Terrain> => {
+      if (options.terrain) return options.terrain;
+      const hf = (ctx as { world?: ShellWorld }).world?.heightfield;
+      if (hf?.meta && hf.heights && hf.heights.length >= hf.meta.width * hf.meta.depth) return new TerrainClass(hf.meta, hf.heights);
+      if (hasFile(ctx, 'data/terrain.json') && hasFile(ctx, 'data/terrain.bin')) {
+        try {
+          const [meta, bin] = await Promise.all([fetchJson<TerrainMeta>(ctx, 'data/terrain.json'), fetchBuffer(ctx, 'data/terrain.bin')]);
+          return new TerrainClass(meta, decodeTerrainBin(bin, meta));
+        } catch (e) {
+          console.warn(`[nature] terrain not usable (${(e as Error).message}); the ground is flat`);
+        }
+      }
+      return TerrainClass.flat(-700, -700, 700, 700, 0, 100);
+    };
+    const structuresFile = async (): Promise<StructuresFile | null> => {
+      if (options.terrain || !hasFile(ctx, 'data/structures.json')) return null;
+      try {
+        return await fetchJson<StructuresFile>(ctx, 'data/structures.json');
+      } catch {
+        return null;
+      }
+    };
+    const [areas, paths, trees, terrain, structures, props] = await track(
+      ctx,
+      Promise.all([
+        fetchList<AreaFeature>(ctx, 'data/areas.json', 'nature'),
+        fetchList<PathFeature>(ctx, 'data/paths.json', 'nature'),
+        fetchList<TreeRecord>(ctx, 'data/trees.json', 'nature'),
+        loadTerrain(),
+        structuresFile(),
+        fetchList<{ id: string; x: number; z: number }>(ctx, 'data/props.json', 'nature'),
+      ]),
+    );
+    let streets: StreetOutlines | null = null;
+    try {
+      const { loadStreetSurface } = await import('../../streets/surface');
+      streets = await track(ctx, loadStreetSurface(ctx, paths));
+    } catch (e) {
+      console.warn(`[nature] street outlines not used (${(e as Error).message}); streets keep the widths in paths.json`);
+    }
+    if (gone) return;
+
+    const t0 = performance.now();
+    const plan = groundPlan(
+      {
+        areas,
+        paths,
+        footprints: ctx.manifest.buildings.flatMap((b) => b.footprint),
+        trees,
+        bounds: { minX: terrain.meta.minX, minZ: terrain.meta.minZ, maxX: terrain.maxX, maxZ: terrain.maxZ },
+        streets,
+        patches: structures?.terrain ?? [],
+        props,
+      },
+      options.build,
+    );
+    const built = buildGround(plan.input, terrain, plan.options);
+    // on the same grid as a shipped ground, so both stand in the same place to the millimeter
+    const grid = packFrame(built.mesh);
+    for (const c of built.mesh.chunks) snapChunk(c, packGrid(grid, c.ix, c.iz));
+    const buildMs = performance.now() - t0;
+    const q = new GroundQuery(built.mesh, built.terrain, built.classified.gridAngle);
+    const live = adopt(ctx, q, {
+      source: 'built',
+      initMs: 0,
+      startChunks: built.mesh.chunks.length,
+      startBytes: 0,
+      loadedChunks: built.mesh.chunks.length,
+      loadedBytes: 0,
+      complete: false,
+      triangles: built.mesh.triangles,
+      vertices: built.mesh.vertices,
+      buildMs: Math.round(buildMs),
+      timing: { classify: Math.round(built.timing.classify), partition: Math.round(built.timing.partition), mesh: Math.round(built.timing.mesh) },
+      flights: built.mesh.flights.length,
+      terrain: terrain.meta.source,
+    });
+    live.initMs = Math.round(performance.now() - t0);
+    publish();
+  }
+
   const self: GroundSystem = {
     id: 'nature-ground',
 
     async init(ctx) {
-      const [areas, paths, trees, terrain] = await track(
-        ctx,
-        Promise.all([
-          fetchList<AreaFeature>(ctx, 'data/areas.json', 'nature'),
-          fetchList<PathFeature>(ctx, 'data/paths.json', 'nature'),
-          fetchList<TreeRecord>(ctx, 'data/trees.json', 'nature'),
-          loadTerrain(ctx, options.terrain),
-        ]),
-      );
-      const t0 = performance.now();
-      const built = buildGround(
-        {
-          areas,
-          paths,
-          footprints: ctx.manifest.buildings.flatMap((b) => b.footprint),
-          trees: trees.map((t) => ({ x: t.x, z: t.z, crownRadius: t.crownRadius })),
-          bounds: { minX: terrain.meta.minX, minZ: terrain.meta.minZ, maxX: terrain.maxX, maxZ: terrain.maxZ },
-        },
-        terrain,
-        options.build,
-      );
-      const buildMs = performance.now() - t0;
-
-      query = new GroundQuery(built.mesh, built.terrain);
-      setCurrentGround(query);
-      if (options.ownGroundAt) {
-        const world = (ctx as { world?: ShellWorld }).world;
-        const q = query;
-        if (world) world.groundAt = (x, z) => q.heightAt(x, z);
-      }
-
-      mat = createGroundMaterial(ctx, built.classified.gridAngle, options.features ?? ALL_FEATURES);
-      view = createGroundView(built.mesh, mat.material, options.clip ?? null);
-      removeStandIn(ctx);
-      ctx.scene.add(view.group);
-
-      const material = mat;
-      const drawn = view;
-      const fill = (): GroundStats => ({
-        triangles: built.mesh.triangles,
-        vertices: built.mesh.vertices,
-        chunks: built.mesh.chunks.length,
-        drawnTriangles: drawn.triangles,
-        drawnChunks: drawn.chunks,
-        geometryBytes: drawn.geometryBytes,
-        textureBytes: material.textureBytes(),
-        downloadBytes: downloadBytes('textures/nature/ground/'),
-        buildMs: Math.round(buildMs),
-        timing: { classify: Math.round(built.timing.classify), partition: Math.round(built.timing.partition), mesh: Math.round(built.timing.mesh) },
-        flights: built.mesh.flights.length,
-        terrain: terrain.meta.source,
-        features: material.features,
-      });
-      stats = fill();
-      view.group.userData = stats;
-      // Textures stream in behind the first frame; screenshots wait for them.
-      void track(
-        ctx,
-        material.loaded.then(() => {
-          stats = fill();
-          drawn.group.userData = stats;
-        }),
-      );
+      gone = false;
+      const index = options.baked === false || options.terrain || options.build ? null : await track(ctx, readIndex(ctx));
+      if (gone) return;
+      if (index) await load(ctx, index);
+      else await build(ctx);
     },
 
     update(dt, ctx) {
@@ -168,7 +378,10 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
       advanceWind(dt, self);
       mat.setTime(wind.time);
       // Water mirrors the sky: take its brightness from the sky light, whoever provides it.
-      if (frame++ % 30 === 0 && (!hemi || !hemi.parent)) hemi = (ctx.scene.children.find((o) => (o as HemisphereLight).isHemisphereLight) as HemisphereLight | undefined) ?? null;
+      if (frame++ % 30 === 0) {
+        if (!hemi || !hemi.parent) hemi = (ctx.scene.children.find((o) => (o as HemisphereLight).isHemisphereLight) as HemisphereLight | undefined) ?? null;
+        refresh();
+      }
       if (hemi) {
         const k = hemi.intensity / Math.PI;
         mat.setSky(hemi.color.r * k, hemi.color.g * k, hemi.color.b * k);
@@ -179,8 +392,12 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
     },
 
     dispose() {
+      gone = true;
       releaseWind(self);
-      if (query) setCurrentGround(null);
+      if (published) setCurrentGround(null);
+      published = false;
+      restore?.();
+      restore = null;
       view?.dispose();
       mat?.dispose();
       view = null;
@@ -190,7 +407,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
       hemi = null;
     },
 
-    stats: () => (stats && mat ? { ...stats, features: mat.features } : stats),
+    stats: () => stats,
     material: () => mat,
     query: () => query,
   };

@@ -83,7 +83,11 @@ export interface InteriorData {
   kit?: string;
   /** Object name prefixes in the building's own (exterior) GLB to hide while this interior is shown. */
   hideExterior?: string[];
+  /** Parts of larger exterior objects that stand in a room: triangles wholly inside one of these boxes are not drawn meanwhile. */
+  cutExterior?: CutBox[];
 }
+
+export type CutBox = [u0: number, v0: number, h0: number, u1: number, v1: number, h1: number];
 
 /** The last one is optional: 1 = clear. Glass or a railing: stops a body, lets light through. */
 export type WallRow = [u0: number, v0: number, u1: number, v1: number, lo: number, hi: number, clear?: 1];

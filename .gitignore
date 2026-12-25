@@ -22,3 +22,6 @@ Thumbs.db
 /public/textures/city/
 /public/data/city_photo/
 /data/cache/city_aerial/
+
+# Copies of the models with textures for the graphics card: made by `npm run data` and before `npm run build`
+/public/models/gpu/

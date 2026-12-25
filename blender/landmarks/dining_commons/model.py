@@ -256,6 +256,7 @@ def structure():
         walls.append(((-PU, 0.0), (-PU, v), BOT, SLAB))                    # closed below the stair head
     blocks = [(box_ring(-LU, LU, -LV, LV), BOT, SLAB), (box_ring(-CU - 0.25, CU + 0.25, -CV - 0.25, CV + 0.25), SLAB, SOFFIT),
               (box_ring(LU, LU + 9.6, 7.4, 10.6), BOT, 1.5), (box_ring(-U, U, -V, V), FASCIA, TOP)]
+    blocks.append((box_ring(FL_U[2] + 0.1, -PU, -SW, SW), BOT, MID - 0.1))                       # nobody under the upper flight
     blocks += [(box_ring(u - 0.07, u + 0.07, v - 0.07, v + 0.07), BOT, 2.9) for u in (-15.7, -13.2) for v in (-33.05, -30.5)]  # canopy posts
     return floors, walls, blocks
 

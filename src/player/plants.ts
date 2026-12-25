@@ -11,13 +11,13 @@
  * is not stopped by it. Ids come from the position, not from the order in the file.
  *
  * TWO RULES, so that planting never closes a way:
- *   walkway   a round that would leave a mapped path less than PASSAGE (1.2 m) of clear width is left out
+ *   walkway   a round that would leave a mapped way less than PASSAGE (1.2 m) of clear width is left out
  *   passage   a round that would cut the free ground around it in two (a wall on one side, a wall or another trunk on
  *             the other) is made half as thick, and left out if that is still not enough. Measured twice: for a
  *             1.2 m walkway and for a walker's own width, so a narrow gap that could be walked stays walkable.
  * A round inside a building outline or a solid block is left out too: nobody gets there, or the inside is a room.
  */
-import type { AreaFeature, PathFeature, TreeRecord, XZ } from '../../shared/types';
+import type { AreaFeature, TreeRecord, XZ } from '../../shared/types';
 import { type VariantSize, insideRing, placeTrees } from '../nature/trees/placement';
 import type { Body, CollisionWorld } from './collision';
 import { pointInRing } from './collision';
@@ -59,6 +59,13 @@ export interface TrunkVariant extends VariantSize {
   dbh: number;
 }
 
+/** A mapped way with its width: a WalkEdge of the nav data, or a PathFeature. */
+export interface Way {
+  kind: string;
+  width: number;
+  points: XZ[];
+}
+
 /** One entry of public/data/plants_solid.json: an outline on the ground and its height above it. */
 export interface PlantSolid {
   id: string;
@@ -73,8 +80,8 @@ export interface PlantData {
   variants?: readonly TrunkVariant[] | null;
   /** For the campus outline, which decides the species of unnamed trees exactly as the drawn trees do. */
   areas?: readonly AreaFeature[] | null;
-  /** Mapped ways, for the walkway rule. */
-  paths?: readonly PathFeature[] | null;
+  /** Mapped ways, for the walkway rule: the edges of public/data/nav/walk.json, or paths.json where there is no nav data. */
+  ways?: readonly Way[] | null;
   solid?: readonly PlantSolid[] | null;
 }
 
@@ -134,7 +141,7 @@ export class Walkways {
   private readonly cells = new Map<number, number[]>();
   private widest = 0;
 
-  constructor(paths: readonly Pick<PathFeature, 'kind' | 'width' | 'points'>[], private readonly cell = 16) {
+  constructor(paths: readonly Way[], private readonly cell = 16) {
     for (const p of paths) {
       if (INDOOR.has(p.kind) || !(p.width > 0) || !Array.isArray(p.points)) continue;
       for (let i = 0; i + 1 < p.points.length; i++) {
@@ -331,7 +338,7 @@ export function addClumps(collision: CollisionWorld, clumps: readonly Clump[], o
  */
 export function addPlants(collision: CollisionWorld, data: PlantData, groundAt: (x: number, z: number) => number): PlantReport {
   const report = emptyReport();
-  const walkways = data.paths?.length ? new Walkways(data.paths) : null;
+  const walkways = data.ways?.length ? new Walkways(data.ways) : null;
   if (data.trees?.length && data.variants?.length) addRounds(collision, trunkRounds(data.trees, data.variants, { areas: data.areas, groundAt }), { walkways }, report);
   if (data.solid?.length) {
     const clumps: Clump[] = [];
