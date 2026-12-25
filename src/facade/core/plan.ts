@@ -8,7 +8,7 @@ import {
   areaUp, cleanRing, convexHull, cornerTurn, dist, distPointSeg, edgeNormal, minAreaRect, oppositeOverlap, orient, pointInPoly, polyArea,
   rectAlong, ringCentroid, type P2, type Poly, type Rect as BRect,
 } from './geom';
-import { knownMaterial, materialDef, tintKey } from './palette';
+import { capBrightness, knownMaterial, materialDef, tintKey } from './palette';
 import type { ProfilePoint, Rect } from './panel';
 import { hashString, mix32, Rng } from './rng';
 import { applyFacadeHints, hintsNameWall, readFacadeHints, sideFor, swapWall, tintRoof, windowFromHints, type EntranceHint, type EntranceKind, type FacadeHints, type SideHint } from './spec';
@@ -54,6 +54,9 @@ export interface FacadeOptions {
    */
   roofColor?: string;
 }
+
+/** The brightest a measured roof colour is taken (linear luminance): a white roof with its dirt. */
+export const ROOF_SEEN_MAX = 0.55;
 
 /** How far the walls go below the base when nobody says where the ground is. */
 export const FOOT_DEPTH = 4.5;
@@ -536,7 +539,7 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
   // A measured roof colour: over the style and over a described one, under one read off a photo.
   const roofSeen = opts.roofColor ?? (entry as { roofColor?: unknown }).roofColor;
   const specRoofFromPhoto = !!hints?.roofColor && (entry.facade as { confidence?: unknown } | undefined)?.confidence === 'photo';
-  if (roofSeen !== undefined && !specRoofFromPhoto) tintRoof(spec, roofSeen);
+  if (roofSeen !== undefined && !specRoofFromPhoto) tintRoof(spec, capBrightness(roofSeen, ROOF_SEEN_MAX));
 
   // ---- roof shape ----
   const ridge = Number(entry.roof?.ridgeHeight);

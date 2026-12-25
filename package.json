@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "data": "python pipeline/run.py",
+    "area": "python pipeline/areas/run.py",
     "postdata": "tsx tools/assets/build-tiles.ts && tsx labs/nature/tools/build-ground.ts && node tools/assets/gpu-models.mjs",
     "credits": "node tools/build-credits.mjs",
     "shot": "node tools/shot.mjs",

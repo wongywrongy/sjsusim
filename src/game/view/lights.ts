@@ -40,7 +40,7 @@ export class Flame {
 	if ( calls > 0.5 ) for ( float i = 0.0; i < 7.0; i ++ ) {
 		float k = fract( dClock * 0.16 + i / 7.0 );
 		vec2 e = vAt - vec2( sin( dClock * 1.1 + i * 2.4 ) * ( 0.08 + 0.3 * k ), k * 3.8 );
-		glow += vec3( 1.0, 0.66, 0.26 ) * exp( - dot( e, e ) * 260.0 ) * smoothstep( 0.0, 0.08, k ) * ( 1.0 - k );
+		glow += vec3( 1.0, 0.66, 0.26 ) * exp( - dot( e, e ) * 170.0 ) * smoothstep( 0.0, 0.08, k ) * ( 1.0 - k );
 	}`,
     }));
     this.flame.name = 'game:flame';
@@ -100,7 +100,7 @@ export class Flame {
     this.u.power.value = this.shown;
     this.u.calls.value = waiting ? 1 : 0;
     this.u.size.value = waiting ? 0.95 + 0.1 * Math.sin(clock.value * 2.3) : 0.26 + 0.3 * Math.sqrt(this.shown);
-    this.u.least.value = waiting ? 0.04 : 0.012;
+    this.u.least.value = waiting ? 0.085 : 0.012;
     const pos = this.pool.geometry.getAttribute('position') as BufferAttribute;
     const spot = this.pool.geometry.getAttribute('spot');
     const reach = 2.4 + 4.2 * Math.sqrt(this.shown);

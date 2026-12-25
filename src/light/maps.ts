@@ -223,6 +223,7 @@ export class LightMaps {
     samplers.lcVis.value = shared(this.volume.texture as unknown as Data3DTexture) as unknown as Texture;
     samplers.lcFar.value = shared(this.farResult.texture);
     samplers.lcGround.value = shared(this.ground.texture);
+    samplers.lcHigh.value = shared(this.heights);
     const { minX, minZ, width, depth, cell } = this.map;
     setU(U.MAP, minX, minZ, 1 / (width * cell), 1 / (depth * cell));
     setU(U.MAP2, cell, this.options.layers, TOP, 1);

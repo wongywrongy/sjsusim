@@ -20,16 +20,47 @@ export interface Plan {
   missing: number;
 }
 
+/**
+ * From open ground that no walk crosses (behind a garden wall, inside a hedge) to a spot that sees a walk: looked for step
+ * by step like water runs, as a person looks around. Null if the place is closed all around.
+ */
+function wayOut(field: Field, p: XZ): { line: XZ[]; node: number } | null {
+  const { collision: col, graph: g } = field;
+  const STEP = 0.7;
+  const thin = RIDER * 0.8;
+  const about = Array.from(g.x.keys()).filter((i) => Math.hypot(g.x[i]! - p[0], g.z[i]! - p[1]) < 60);
+  const from = new Map<string, string | null>([['0,0', null]]);
+  const at = (k: string): XZ => {
+    const [i, j] = k.split(',').map(Number);
+    return [p[0] + i! * STEP, p[1] + j! * STEP];
+  };
+  for (const k of from.keys()) {
+    const q = at(k);
+    const node = about.find((i) => Math.hypot(g.x[i]! - q[0], g.z[i]! - q[1]) < 9 && segmentClear(col, q, [g.x[i]!, g.z[i]!], thin));
+    if (node !== undefined) {
+      const line: XZ[] = [];
+      for (let c: string | null = k; c; c = from.get(c) ?? null) line.unshift(at(c));
+      return { line, node };
+    }
+    const [i, j] = k.split(',').map(Number);
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const n = `${i! + u},${j! + v}`;
+      if (!from.has(n) && Math.hypot(i! + u, j! + v) * STEP < 50 && segmentClear(col, q, at(n), thin)) from.set(n, k);
+    }
+  }
+  return null;
+}
+
 /** A ridable way between two points: straight where there is room, along the walks where there isn't. */
 export function way(field: Field, a: XZ, b: XZ, room = RIDER, cost?: (node: number) => number): XZ[] {
   const { collision: col, graph: g } = field;
   if (dist(a, b) < 45 && segmentClear(col, a, b, room)) return [a, b];
-  const near = (p: XZ) => {
-    const n = nearestNode(g, p[0], p[1], (i, d) => d < 50 && segmentClear(col, p, [g.x[i]!, g.z[i]!], RIDER * 0.85));
-    return n >= 0 ? n : nearestNode(g, p[0], p[1]);
+  const near = (p: XZ): { line: XZ[]; node: number } => {
+    const node = nearestNode(g, p[0], p[1], (i, d) => d < 50 && segmentClear(col, p, [g.x[i]!, g.z[i]!], RIDER * 0.85));
+    return node >= 0 ? { line: [p], node } : (wayOut(field, p) ?? { line: [p], node: nearestNode(g, p[0], p[1]) });
   };
-  const r = route(g, near(a), near(b), cost) ?? [];
-  return straighten(col, [a, ...r, b], room);
+  const [on, off] = [near(a), near(b)];
+  return straighten(col, [...on.line, ...(route(g, on.node, off.node, cost) ?? []), ...off.line.reverse()], room);
 }
 
 /** Lamp to lamp in hops a light survives: what the row of lanterns ahead looks like to somebody riding it. */

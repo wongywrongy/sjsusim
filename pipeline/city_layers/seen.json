@@ -14,13 +14,13 @@
   "n5681153717": [-291.8, 132.8], "n5681153718": [-283.2, 127.6]
  },
  "overture": {
-  "7b20722d": {"building": "industrial", "note": "two long white roofs in a yard"},
+  "7b20722d": {"note": "two buildings, drawn better in data/overrides/ground.json: w9000000001 and w9000000002"},
   "e4a7d48e": {"building": "yes", "note": "gray roof and brown roof behind a house"},
   "f72990c7": {"building": "garage", "note": "long brown roof"},
   "bf41e0a5": {"building": "garage", "note": "dark roof in a back yard"},
   "d40fcabd": {"building": "garage", "note": "hipped brown roof"},
   "33f10052": {"building": "shed", "note": "narrow roof along a fence"},
-  "3d401d05": {"building": "shed", "note": "flat brown roof in a vehicle yard"},
+  "3d401d05": {"note": "already in data/overrides/ground.json: w9000000003"},
   "bddd7278": {"building": "garage", "note": "gray roof, half under a tree"},
   "cbf7dedd": {"building": "garage", "note": "gray roof"},
   "6784c0c2": {"building": "shed", "note": "brown roof against the white building"},

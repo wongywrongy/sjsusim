@@ -119,18 +119,20 @@
     "why": "The same at every level. Nothing is fetched before the first click, so its share before walking is zero. Decoded sound sits in main memory, not on the GPU, about 15 times larger than the files: 49 to 52 MB were measured. It costs 0.02 ms per frame on average, as part of update()."
   },
   "files": {
-    "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside. 'aboutMB' is a usual file size, for information only.",
+    "why": "First match wins, paths are relative to public/. 'draws' counts primitives, which is what each instance costs per pass. 'texturePx' is the longest side of any texture inside. 'aboutMB' is a usual file size, for information only. Files without 'draws' are libraries of parts: each part is placed on its own.",
     "models": [
       { "match": "models/landmarks/*_lod1.glb", "triangles": 15000, "aboutMB": 1, "draws": 4, "texturePx": 1024, "textureMB": 12 },
       { "match": "models/landmarks/*.glb", "triangles": 200000, "aboutMB": 6, "draws": 12, "texturePx": 4096, "textureMB": 45, "needsLod1": true },
       { "match": "models/nature/furniture/*_lod1.glb", "triangles": 800, "aboutMB": 0.05, "draws": 2, "texturePx": 512, "textureMB": 2 },
       { "match": "models/nature/furniture/*.glb", "triangles": 5000, "aboutMB": 0.3, "draws": 3, "texturePx": 1024, "textureMB": 6, "needsLod1": true },
+      { "match": "models/nature/plants/plants.glb", "triangles": 15000, "aboutMB": 0.5, "texturePx": 2048, "textureMB": 24 },
+      { "match": "models/streets/furniture.glb", "triangles": 15000, "aboutMB": 0.5, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*_lod2.glb", "triangles": 300, "aboutMB": 0.1, "draws": 1, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.4, "draws": 2, "texturePx": 2048, "textureMB": 24 },
       { "match": "models/nature/**/*.glb", "triangles": 40000, "aboutMB": 1.5, "draws": 2, "texturePx": 2048, "textureMB": 24, "needsLod1": true },
       { "match": "models/ride/**/*_lod1.glb", "triangles": 3000, "aboutMB": 0.2, "draws": 2, "texturePx": 512, "textureMB": 3 },
       { "match": "models/ride/**/*.glb", "triangles": 30000, "aboutMB": 1.5, "draws": 6, "texturePx": 1024, "textureMB": 12, "needsLod1": true },
-      { "match": "models/people/**/*.glb", "triangles": 30000, "aboutMB": 1.2, "draws": 3, "texturePx": 1024, "textureMB": 3 },
+      { "match": "models/people/**/*.glb", "triangles": 30000, "aboutMB": 1.2, "draws": 4, "texturePx": 2048, "textureMB": 8 },
       { "match": "models/interiors/*_kit.glb", "triangles": 100000, "aboutMB": 3, "texturePx": 2048, "textureMB": 45 },
       { "match": "models/interiors/kit.glb", "triangles": 50000, "aboutMB": 2, "texturePx": 1024, "textureMB": 24 },
       { "match": "models/interiors/**/*.glb", "triangles": 100000, "aboutMB": 3, "draws": 12, "texturePx": 2048, "textureMB": 24 },

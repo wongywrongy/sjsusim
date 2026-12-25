@@ -1,20 +1,20 @@
 // A finished bake as one small file, and putting it onto a GLB.
 //
-// blender/bake/results/<name>.bake:  "BAKE" | u32 length of head | head (JSON) | triangles (brotli) | picture (KTX2)
+// blender/bake/results/<name>.bake:  "BAKE" | u32 length of head | head (JSON) | triangles (brotli) | picture (lossless WebP)
 //   triangles: per triangle 9 x int32 corner positions in 1/2048 m, then per triangle 6 x uint16 places in the picture.
 // Triangles are found again by where they are, within a few millimeters. So the bake survives another vertex order, other
 // materials or textures, quantized positions, and the odd small change of shape.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
-import { EXTMeshoptCompression, KHRTextureBasisu } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import { reorder, weldPrimitive } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { corners, indices, makeIO, placed } from './model.mjs';
 
 const UNIT = 2048;
 const NEAR = 0.006; // meters a corner may have moved and still be the same corner
-export const VERSION = 1;
+export const VERSION = 2;
 
 const bytes = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
 /** Column by column, difference by difference: positions repeat, so this halves the packed size. */
@@ -174,9 +174,11 @@ export async function compare(file, r) {
 /** Put the picture and its coordinates into the document that compare() read, and return the bytes of the new GLB. */
 export async function apply({ io, doc, parts, uv }, r) {
   const buffer = doc.getRoot().listBuffers()[0] ?? doc.createBuffer();
-  const texture = doc.createTexture('baked_light').setImage(new Uint8Array(r.picture)).setMimeType('image/ktx2').setURI('baked_light.ktx2');
+  const texture = doc.createTexture('baked_light').setImage(new Uint8Array(r.picture)).setMimeType('image/webp').setURI('baked_light.webp');
   for (const t of doc.getRoot().listTextures()) if (t !== texture && t.getName() === 'baked_light') t.dispose();
-  doc.createExtension(KHRTextureBasisu).setRequired(true);
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  // Bakes used to be KTX2 themselves; now tools/assets/gpu-models.mjs converts them with everything else.
+  if (!doc.getRoot().listTextures().some((t) => t.getMimeType() === 'image/ktx2')) doc.getRoot().listExtensionsUsed().find((e) => e.extensionName === 'KHR_texture_basisu')?.dispose();
   let first = 0;
   for (const { prim, material } of parts) {
     const count = indices(prim).length;

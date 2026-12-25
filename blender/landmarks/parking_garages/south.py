@@ -213,6 +213,8 @@ def build(lod):
     g.col("#6b3d32")
     kit.letters(g.m, "SOUTH GARAGE", WF((U1, V1), (U0, V1)), 6.8, E[1] - 0.1, 0.62, "paint")
     g.box(22.4, 28.4, V0 - 0.02, V0 + 0.1, 2.36, 2.52, "metal", "#e0b32c")
+    for u in (22.9, 27.9):                                                                                             # hangers of the clearance bar
+        g.box(u - 0.04, u + 0.04, V0 + 0.01, V0 + 0.07, 2.5, zf(1)(u, -40) - 0.55, "metal", "#e0b32c", "TB")
     # ---- paint, lamp posts
     for k in range(5):
         if lod and k < 4:

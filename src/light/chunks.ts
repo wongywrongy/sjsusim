@@ -17,6 +17,7 @@
  */
 import { ShaderChunk, ShaderLib } from 'three';
 import { FILM_GLSL } from './film';
+import { GLASS_BLEND, GLASS_F0, GLASS_GLSL, GLASS_LIGHT, GLASS_MATERIAL, GLASS_SUN, PANE_FRAGMENT_PARS, PANE_VERTEX, PANE_VERTEX_PARS } from './glass';
 import { U, lcU, samplers } from './uniforms';
 
 export interface ChunkOptions {
@@ -26,6 +27,8 @@ export interface ChunkOptions {
   lamps: 4 | 6 | 8;
   /** Look up how far each lamp reaches in every direction, so that light stops at walls. */
   lampReach: boolean;
+  /** Steps of the mirror picture in window glass through the height map. */
+  mirror: number;
   /** Read screen-space occlusion made from the last frame. */
   screenAO: boolean;
 }
@@ -300,38 +303,7 @@ vec3 lcLampTone( vec3 c ) {
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	return mix( c, mix( vec3( l ) * vec3( 1.06, 1.0, 0.86 ), c, 0.5 ) / ( 1.25 + 3.2 * l ), w );
 }
-#ifdef LC_ROOMS
-uniform float lcOpen; // 0 while the real rooms behind this glass are loaded (models.ts)
-/**
- * Rooms behind plain glass after dark: a grid of boxes in the plane of the wall, looked into along the view ray, about
- * half of them lit. \`v\` runs from the eye to the glass at \`p\`, \`n\` is the wall's normal, all in world space.
- */
-vec3 lcRooms( vec3 p, vec3 n, vec3 v ) {
-	float flat2 = length( n.xz );
-	if ( flat2 < 0.8 ) return vec3( 0.0 ); // roofs and canopies
-	const vec3 size = vec3( 4.6, 3.8, 6.5 );
-	vec2 h = n.xz / flat2;
-	vec2 q = vec2( p.z * h.x - p.x * h.y, p.y + 0.35 );
-	vec3 d = vec3( v.z * h.x - v.x * h.y, v.y, max( 0.03, - dot( v.xz, h ) ) );
-	d.xy += vec2( 1e-4 );
-	vec2 cell = floor( q / size.xy );
-	vec3 f = vec3( q - cell * size.xy, 0.0 );
-	vec3 t = ( step( vec3( 0.0 ), d ) * size - f ) / d;
-	float s = min( min( t.x, t.y ), t.z );
-	vec3 hit = f + d * s;
-	vec3 r = fract( sin( vec3( dot( vec3( cell, floor( h.x * 4.0 + 0.5 ) + 9.0 * floor( h.y * 4.0 + 0.5 ) ), vec3( 127.1, 311.7, 74.7 ) ) ) + vec3( 0.0, 1.7, 4.1 ) ) * 43758.5453 );
-	float on = step( 0.4, r.x ) * smoothstep( 0.0, 0.35, lcU[ LC_U_NIGHT ].y - 0.6 * r.y );
-	on = max( on, 0.07 * lcU[ LC_U_NIGHT ].y ); // a dark room still gets some light from the corridor
-	bool ceiling = s == t.y && d.y > 0.0;
-	float shade = ceiling ? 0.8 : ( s == t.y ? 0.32 : 0.6 );
-	vec3 l = vec3( 0.5, 0.92, 0.45 ) * size - hit;
-	vec3 c = vec3( shade * ( 0.12 + 0.95 / ( 1.0 + 0.16 * dot( l, l ) ) ) );
-	// Ceiling lights: two rows of panels.
-	vec2 k = fract( hit.xz / vec2( 2.3, 2.2 ) );
-	if ( ceiling ) c += 2.0 * step( abs( k.x - 0.5 ), 0.13 ) * step( abs( k.y - 0.5 ), 0.27 );
-	return c * mix( vec3( 1.0, 0.69, 0.39 ), vec3( 0.93, 0.96, 0.94 ), smoothstep( 0.4, 1.0, r.z ) ) * ( on * 0.62 );
-}
-#endif
+${GLASS_GLSL(o.mirror)}
 #endif
 #endif
 `;
@@ -415,7 +387,8 @@ const FAR_ONLY = /* glsl */ `#if defined( LC_LIT ) && UNROLLED_LOOP_INDEX == 0
 
 		`;
 
-const LAMPS = /* glsl */ `#if defined( LC_LIT ) && defined( RE_Direct )
+const LAMPS = /* glsl */ `${GLASS_SUN}
+#if defined( LC_LIT ) && defined( RE_Direct )
 
 	if ( lcU[ LC_U_NIGHT ].y > 0.0 ) {
 
@@ -458,18 +431,7 @@ const EVENING = /* glsl */ `
 #ifdef LC_EVENING
 	totalEmissiveRadiance *= lcU[ LC_U_NIGHT ].y;
 #endif
-#if defined( LC_ROOMS ) && defined( LC_LIT )
-	// Glass is what is dark and smooth: far models and atlases keep their windows in one material with frames and walls.
-	float lcPane = lcOpen * smoothstep( 0.55, 0.3, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
-	#ifdef USE_ROUGHNESSMAP
-		lcPane *= smoothstep( 0.29, 0.17, roughnessFactor );
-	#endif
-	if ( lcU[ LC_U_NIGHT ].y * lcPane > 0.0 ) {
-		// See-through glass is blended by its opacity later on; the light of a room is not.
-		totalEmissiveRadiance += lcPane * lcRooms( cameraPosition - vViewPosition * mat3( viewMatrix ), nonPerturbedNormal * mat3( viewMatrix ), - normalize( vViewPosition ) * mat3( viewMatrix ) ) / max( diffuseColor.a, 0.4 );
-	}
-#endif
-`;
+${GLASS_MATERIAL}`;
 
 const TONE = /* glsl */ `
 #ifdef LC_ON
@@ -549,6 +511,7 @@ export function installChunks(o: ChunkOptions): void {
 		#ifdef USE_ENVMAP
 			lcMirror *= envMapIntensity;
 		#endif
+		${GLASS_LIGHT}
 		radiance += lcMirror;
 		#ifdef USE_CLEARCOAT
 			clearcoatRadiance += lcReflect( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );
@@ -560,7 +523,11 @@ ${ShaderChunk.lights_fragment_maps}
 #endif
 `);
 
-  set('aomap_fragment', `${ShaderChunk.aomap_fragment}\n${BAKED_LAMPS}`);
+  set('aomap_fragment', `${ShaderChunk.aomap_fragment}\n${BAKED_LAMPS}\n#ifdef LC_ON\n${GLASS_BLEND}\n#endif\n`);
+  set('lights_physical_fragment', `${ShaderChunk.lights_physical_fragment}\n#ifdef LC_ON\n${GLASS_F0}\n#endif\n`);
+  set('uv_pars_vertex', `${ShaderChunk.uv_pars_vertex}\n${PANE_VERTEX_PARS}`);
+  set('uv_vertex', `${ShaderChunk.uv_vertex}\n${PANE_VERTEX}`);
+  set('uv_pars_fragment', `${ShaderChunk.uv_pars_fragment}\n${PANE_FRAGMENT_PARS}`);
   set('emissivemap_fragment', `${ShaderChunk.emissivemap_fragment}\n#ifdef LC_ON\n${EVENING}\n#endif\n`);
 
   // Film, haze, dither.

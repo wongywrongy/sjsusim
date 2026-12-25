@@ -485,8 +485,8 @@ def escalator(B, id, v, h0, h1, u1, pit=None, floor_to=1e9):
         ring = [(u0 + 0.3, y, foot), (uf, y, foot), (ub + 0.2, y, h1 - deep + 0.1), (u1 - 0.3, y, h1 - deep + 0.1), (u1 - 0.3, y, h1 + 0.22), (ub, y, h1 + 0.22), (ua, y, h0 + 0.22), (u0 + 0.3, y, h0 + 0.22)]
         m.face(ring if sg < 0 else ring[::-1], ("steel", "#b9bdc0"), grain=(ub - ua, 0, rise))
     y0, y1 = v - LANE - 0.2, v + LANE + 0.2
-    m.face([(uf, y1, foot), (ub + 0.2, y1, h1 - deep + 0.1), (ub + 0.2, y0, h1 - deep + 0.1), (uf, y0, foot)], ("steel", "#a4a9ac"), grain=(ub - ua, 0, rise))
-    m.flat(rect(ub + 0.2, y0, u1 - 0.3, y1), h1 - deep + 0.1, ("steel", "#a4a9ac"), up=False)
+    m.face([(uf, y1, foot), (ub + 0.2, y1, h1 - deep + 0.1), (ub + 0.2, y0, h1 - deep + 0.1), (uf, y0, foot)], ("paint", "#b4b8ba"), grain=(ub - ua, 0, rise))
+    m.flat(rect(ub + 0.2, y0, u1 - 0.3, y1), h1 - deep + 0.1, ("paint", "#b4b8ba"), up=False)
     # walking
     B.walk(id + ".step", rect(ua, v - LANE, ub, v + LANE), slope=(ua, v, h0, ub, v, h1), riser=0.2, feel="metal")
     # too low to stand under

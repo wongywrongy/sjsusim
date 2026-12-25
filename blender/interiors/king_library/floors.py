@@ -125,6 +125,9 @@ def build(B, lv):
     else:
         for v in (-3.7, 1.15):
             C.lamp_row(B, (-5.0, v), (end, v), top, w=0.12, lm=2700, k=3500)
+    if lv in "234":                                        # the glass box at the campus end
+        for v in (-3.7, 1.15):
+            C.lamp_row(B, (30.0, v), (41.8, v), top, w=0.12, lm=2700, k=3500)
     if lv in "5678":
         C.lamp_row(B, (F.COURT[1] + 2.0, SW + 0.5), (F.COURT[1] + 2.0, NE - 0.5), top, w=0.12, lm=2200, k=3500)
     # ---- contents

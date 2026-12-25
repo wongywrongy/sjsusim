@@ -71,7 +71,8 @@ export function spread(values: number[], digits = 1): Spread {
   return { median: q(0.5), p95: q(0.95), p99: q(0.99), max: round(v.at(-1) ?? 0, digits) };
 }
 
-const RINGS = [30, 60];
+/** Within the first, a hand-made model must never show its light version (medium and high). */
+const RINGS = [40, 100];
 
 async function countOwn(game: Game, runner: Runner, place: (t: number) => void, stops: number): Promise<RunReport['own']> {
   const { renderer, scene, camera } = game.ctx;

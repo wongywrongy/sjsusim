@@ -50,7 +50,7 @@
     "z": -460.5,
     "y": -1.11,
     "bearingDeg": 239.3,
-    "width": 2.8500000000000014
+    "width": 2.85
    },
    {
     "name": "9th Street stair and elevator, south",
@@ -59,7 +59,7 @@
     "z": -393.08,
     "y": -0.73,
     "bearingDeg": 239.3,
-    "width": 2.9000000000000057
+    "width": 2.9
    },
    {
     "name": "10th Street stair, north",
@@ -84,13 +84,13 @@
  "garage_south": {
   "budgets": {
    "garage_south": {
-    "triangles": 38174,
+    "triangles": 38190,
     "drawCalls": 5,
     "MB": 1.08,
     "textureMemoryMB": 13.3
    },
    "garage_south_lod1": {
-    "triangles": 6584,
+    "triangles": 6600,
     "drawCalls": 2,
     "MB": 0.21,
     "textureMemoryMB": 1.7

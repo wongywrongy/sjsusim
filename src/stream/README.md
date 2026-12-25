@@ -35,8 +35,22 @@ the models to it and says so. It keeps the names other code looks up: the groups
 Stale tiles never show a wrong campus: the game compares each building with the live manifest, hides what changed and
 builds those in a worker. That costs time on the player's machine, so a release should not ship them.
 
+The kit gets each building's real doors (`data/nav/doors.json`) and the ground around it (`site.ts`), so doors sit where
+they are and walls follow the slope. Buildings made in the browser get the doors and one ground height.
+
 The world has no edges. Tiles are 96 m cells of an endless grid, grouped in regions of 8 x 8. A building far away makes
 new files and one more line in `index.json`; no existing file changes. Regions beyond reach are not in memory.
+
+## Hand-made models
+
+Modelers write GLBs with WebP pictures, which lie uncompressed on the graphics card. `tools/assets/gpu-models.mjs` (part of
+`npm run data`) makes a copy of each in `public/models/gpu/` whose pictures stay compressed: a quarter of the memory. The
+game loads the copy only if it was made from the GLB as it is now, and otherwise the GLB itself: right, but four times
+heavier. So after changing a model run the tool, or near models may stay on their light version.
+
+When not everything fits (`allot` in `planner.ts`), the full version of what the player stands in front of comes first,
+then light versions of everything in reach, then more full ones by value. A model may step down to its light version while
+it is on screen.
 
 ## Interiors and other zones
 
@@ -78,7 +92,8 @@ the rest of the building casts from both sides, so none of it comes through the 
 Every item has a level for its distance: full, light, or what is there anyway (the region's far file; a plain block for
 a model; nothing for an interior). A level is worth `detail it adds / distance`, half of that behind the player, with
 the distance taken along the way the player is moving. The most valuable missing level loads first. When memory is
-full, the least valuable one goes, and never one that is on screen.
+full, the least valuable one goes. A building on screen never does; a hand-made model on screen goes down to its light
+version first.
 
 A building can't be missing: the far level of the surroundings is loaded before the player can walk, and an item
 only stops showing it once something better is on the GPU.
@@ -96,5 +111,7 @@ run `node labs/perf/run.mjs` (it waits for the `gpu` lock).
 | `planner.ts` | what to load, drop and show. Pure, tested on a simulated run |
 | `tiles.ts`, `mesh.ts`, `bank.ts`, `fade.ts`, `cargo.ts` | buildings on the GPU: one draw per region for the far level, shared materials, crossfades, paced uploads |
 | `objects.ts`, `zones.ts`, `shadow.ts` | GLBs, zones, and whose glass lets the sun in |
+| `converted.ts`, `compile.ts` | which file to load for a model; shaders built ahead, for the target the game draws into |
+| `site.ts` | doors, front side and ground of a building for the facade kit |
 | `tileset.ts`, `pack.ts`, `format.ts`, `tile-index.ts`, `reconcile.ts` | the files: building, packing, reading, comparing with the manifest |
 | `*.worker.ts`, `generate.ts` | decoding, and buildings made in the browser |

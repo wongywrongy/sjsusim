@@ -51,6 +51,8 @@ export interface BuildingEntry {
   parts?: { footprint: Polygon; minHeight: number; height: number; roof?: RoofShape }[];
   /** Keys into the material library; `style` picks a facade preset. */
   material: { wall: string; roof: string; style?: string };
+  /** "#rrggbb" measured from the city aerial photos. Absent when the measurement is unsure. */
+  roofColor?: string;
   /** 2.5D collision. "footprint" uses `footprint` as walls of `height`. */
   collision: { type: 'footprint' } | { type: 'polygons'; polygons: XZ[][] } | { type: 'none' };
   /** Present = this GLB replaces the generated building. Path is relative to public/. */
@@ -177,6 +179,8 @@ export interface PointFeature {
 
 /** trees.json: from lidar where possible. Never scattered at random. */
 export interface TreeRecord {
+  /** Stable across rebuilds. Refer to a tree by this, never by its place in the list. */
+  id?: string;
   x: number;
   /** Ground height at the trunk. */
   y: number;

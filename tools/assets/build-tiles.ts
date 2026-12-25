@@ -21,6 +21,7 @@ import { deflateSync } from 'three/addons/libs/fflate.module.js';
 import type { BuildingEntry, Manifest, PathFeature, TerrainMeta, XZ } from '../../shared/types';
 import { Heightfield } from '../../src/app/heightfield';
 import { doorsByBuilding } from '../../src/facade/core/doors';
+import { wallColors } from '../../src/facade/core/variety';
 import { streetHints } from '../../src/facade/street';
 import { FORMAT_VERSION } from '../../src/stream/format';
 import { fnv1aBytes, hex8 } from '../../src/stream/hash';
@@ -61,6 +62,7 @@ const manifest = read<Manifest>('public/data/manifest.json');
 const paths = existsSync(join(root, 'public/data/paths.json')) ? read<PathFeature[]>('public/data/paths.json') : [];
 const kit = kitFingerprint();
 const doors = doorsByBuilding(existsSync(join(root, 'public/data/nav/doors.json')) ? read<unknown>('public/data/nav/doors.json') : null);
+const walls = wallColors(manifest.buildings);
 /** The game's own ground, from the file the game prefers (src/app/start.ts). */
 function terrain(): Heightfield | null {
   const bin = ['terrain16.bin', 'terrain.bin'].map((f) => join(root, 'public/data', f)).find((f) => existsSync(f));
@@ -100,9 +102,9 @@ if (args.includes('--check')) {
     const live = new Map(manifest.buildings.map((e) => [e.id, e] as const));
     const moved = [...regions.values()].flatMap((r) => r.tiles).filter((t) => {
       const list = t.buildings.map((b) => live.get(b[0])).filter((e) => e !== undefined);
-      return list.length === t.buildings.length && t.site !== siteHash(list.map((entry) => ({ entry, site: siteOf(entry, null, doors, groundAt) })), groundAt);
+      return list.length === t.buildings.length && t.site !== siteHash(list.map((entry) => ({ entry, site: siteOf(entry, null, doors, walls, groundAt) })), groundAt);
     });
-    if (moved.length) problems.push(`doors or ground have changed under ${moved.length} tiles`);
+    if (moved.length) problems.push(`doors, walls or ground have changed under ${moved.length} tiles`);
     if (sum.added) problems.push(`${sum.added} buildings of the manifest are not in the tiles`);
     if (sum.changed) problems.push(`${sum.changed} buildings have changed in the manifest`);
     if (sum.gone + sum.modelled) problems.push(`${sum.gone + sum.modelled} buildings in the tiles have a model now or left the manifest`);
@@ -126,6 +128,7 @@ const build = (label: string, previous: Previous | null): Tileset => {
     kit,
     previous,
     doors,
+    walls,
     groundAt,
     deflateRaw: (d) => deflateSync(d, { level: 9, mem: 9 }),
     onProgress: (done, total) => {

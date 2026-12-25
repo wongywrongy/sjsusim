@@ -72,6 +72,8 @@ export const samplers = {
   lcFar: { value: shared(pixel([0, 0, 0, 0])) as Texture },
   lcGround: { value: shared(pixel([40, 38, 32, 0])) as Texture },
   lcVis: { value: shared(voxel()) as Texture },
+  /** The height map itself: solid top, crown height, ground, crown cover. Only window glass reads it. */
+  lcHigh: { value: shared(pixel([0, 0, 0, 0])) as Texture },
   lcLamp: { value: shared(pixel([0, 0, 0, 0])) as Texture },
   lcAO: { value: shared(pixel([255, 255, 255, 255])) as Texture },
 };

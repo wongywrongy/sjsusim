@@ -1748,7 +1748,10 @@ def build(out_dir=PUBLIC, derived_dir=DERIVED, quiet=False, reports_dir=None):
             lambda: photo_fixes.apply(paths, area_feats, trees, point_feats, terrain.at, messages, species=rules.TREE_KEYS))
     after_photo = {"paths": len(paths), "areas": len(area_feats), "points": len(point_feats), "trees": len(trees)}
     area_feats, more_added, more_changed, more_removed = fix_areas(area_feats, AREA_FIXES[1:], messages)
-    areas_added, areas_changed, areas_removed = areas_added + more_added, areas_changed + more_changed, areas_removed + more_removed
+    left = {f["id"] for f in area_feats}
+    areas_removed = areas_removed + [i for i in more_removed if i not in areas_removed]
+    areas_added = sorted((set(areas_added) | set(more_added)) & left)
+    areas_changed = sorted(((set(areas_changed) | set(more_changed)) & left) - set(areas_added))
     steps_modeled = mark_modeled_steps(paths, grounds)
     write_array(out_dir / "paths.json", paths)
     write_array(out_dir / "areas.json", area_feats)

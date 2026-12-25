@@ -29,6 +29,8 @@ export interface TilesetOptions {
   previous?: Previous | null;
   /** Real doors by building (doorsByBuilding of the facade kit). Without them the kit guesses. */
   doors?: ReadonlyMap<string, readonly DoorLink[]>;
+  /** Wall material by building, so that neighbours differ (wallColors of the facade kit, from the whole manifest). */
+  walls?: ReadonlyMap<string, string>;
   /** Without it, walls go down as far as they ever have to. */
   groundAt?: GroundAt | null;
   onProgress?(done: number, total: number): void;
@@ -103,6 +105,7 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
   const regions = new Map<string, RegionInfo>();
   const ground = o.groundAt ?? null;
   const doors = o.doors ?? new Map<string, DoorLink[]>();
+  const walls = o.walls ?? new Map<string, string>();
   const before = o.previous?.index.kit === o.kit && o.previous.index.format === FORMAT_VERSION ? o.previous : null;
 
   // Region -> tile -> buildings, all in id order.
@@ -115,7 +118,7 @@ export function buildTileset(entries: readonly BuildingEntry[], fronts: Readonly
     const front: XZ | null = f ? [round3(f[0]), round3(f[1])] : null;
     const tiles = plan.get(region) ?? plan.set(region, new Map()).get(region)!;
     const members = tiles.get(tile) ?? tiles.set(tile, []).get(tile)!;
-    members.push({ entry, site: siteOf(entry, front, doors, ground), info: front ? [entry.id, signature(entry), front[0], front[1]] : [entry.id, signature(entry)] });
+    members.push({ entry, site: siteOf(entry, front, doors, walls, ground), info: front ? [entry.id, signature(entry), front[0], front[1]] : [entry.id, signature(entry)] });
   }
 
   const build = (m: Member, lod: 0 | 1 | 2) => buildFacade(m.entry, facadeOptions(lod, m.site, ground)).parts;

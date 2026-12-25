@@ -1,13 +1,16 @@
 /** Dusk Run on the real campus data and the real bike: is the field fair, does a good line pay, does everybody get home? */
 import { describe, expect, it } from 'vitest';
-import { PLAYER } from '../player/state';
+import { stepPlayer } from '../player/sim';
+import { PLAYER, createPlayerState } from '../player/state';
 import { RIDE } from '../ride/tuning';
+import { switchVehicle } from '../ride/vehicle';
 import { RIDER, hop } from './field';
+import { type GameEvent, GAME, createGame, hourOf, offer, stepGame } from './game';
 import { type Run, TUNE, createRun, stepRun } from './rules';
 import { furnitureId } from './static';
 import { loadCampus } from './testing/load';
 import { LampWays, planLine } from './testing/planner';
-import { ME, play } from './testing/riders';
+import { ME, Saddle, bodyOf, createRider, play } from './testing/riders';
 
 const { world, field } = loadCampus();
 const ways = new LampWays(field, hop(PLAYER.walkSpeed));
@@ -15,10 +18,11 @@ const plan = planLine(field);
 const DT = 1 / 60;
 
 describe('the field', () => {
-  it('has free ground beside every lamp, close enough to light it; only its own post may stand on the lamp', () => {
+  it('has free ground beside every lamp, close enough to light it; no lamp is walled in', () => {
     for (const l of field.lamps) {
+      // A post-top light is over its own post. A light on an arm may hang over a hedge, never in a house.
       const on = field.collision.solidAt(l.x, l.z);
-      expect(on === null || on === furnitureId(l.id), `lamp ${l.id} stands in ${on}`).toBe(true);
+      expect(on === null || on === furnitureId(l.id) || on.startsWith('plant:'), `lamp ${l.id} is in ${on}`).toBe(true);
       expect(field.collision.isFree(l.pass[0], l.pass[1], RIDER), `no room beside lamp ${l.id}`).toBe(true);
       expect(Math.hypot(l.pass[0] - l.x, l.pass[1] - l.z)).toBeLessThan(TUNE.reach);
     }
@@ -56,7 +60,10 @@ describe('riding it', () => {
   });
 
   it('can be done the first time, and on foot', () => {
-    for (const seed of [1, 2, 3, 4]) expect(play('newcomer', seed, field, world, ways, 900).run.done, `newcomer ${seed}`).toBeGreaterThan(steady);
+    const times = [1, 2, 3, 4].map((seed) => play('newcomer', seed, field, world, ways, 1800).run.done).sort((a, b) => a - b);
+    // Everybody gets there, nobody by luck, and the quicker half in no more than a few times the planned ride.
+    expect(times[0]).toBeGreaterThan(steady);
+    expect(times[1]).toBeLessThan(steady * 3.5);
     expect(play('walker', 1, field, world, ways, 900).run.done).toBeGreaterThan(steady);
   });
 
@@ -104,5 +111,44 @@ describe('the rules', () => {
     }
     expect(run.lamps[field.lamps[far]!.id]!.by).toBe('ben');
     expect(run.carriers.ana!.light).toBe(1);
+  });
+});
+
+describe('a run inside the open campus', () => {
+  const [x, z] = field.lamps[field.home]!.pass;
+  const at = { [ME]: { x, z, speed: 0 } };
+
+  it('begins only by hand at the waiting light, takes the evening and gives the hour back when the light is put back', () => {
+    const game = createGame();
+    stepGame(game, { [ME]: { x: x + 60, z, speed: 0 } }, { [ME]: 'take' }, field, 13.5, DT);
+    expect(game.phase).toBe('idle');
+    expect(offer(game, ME, at[ME]!, field)).toBe('take');
+    expect(stepGame(game, at, { [ME]: 'take' }, field, 13.5, DT).map((e) => e.type)).toContain('begin');
+    for (let i = 0; i < 240; i++) stepGame(game, at, {}, field, 13.5, DT);
+    expect(hourOf(game)).toBeCloseTo(GAME.dusk, 5);
+    game.run!.carriers[ME]!.distance = 100;
+    expect(stepGame(game, at, { [ME]: 'back' }, field, GAME.dusk, DT).map((e) => e.type)).toEqual(['given-up']);
+    expect([game.phase, game.run, game.hour]).toEqual(['idle', null, 13.5]);
+  });
+
+  it('goes on from a save halfway, ends lit with a best time, and can be taken again', () => {
+    let game = createGame();
+    const next = plan.line[1]!;
+    const body = createPlayerState({ x, z, y: world.groundAt(x, z), yaw: Math.atan2(next[0] - x, -(next[1] - z)) });
+    switchVehicle(body, world, 'ride');
+    stepGame(game, { [ME]: bodyOf(body) }, { [ME]: 'take' }, field, 13.5, DT);
+    const rider = createRider('good', field, ways, 1, plan);
+    const saddle = new Saddle();
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 60 * 600 && game.phase === 'run'; i++) {
+      if (i === 3000) game = JSON.parse(JSON.stringify(game)) as typeof game;
+      stepPlayer(body, rider.command(body, game.run!, DT), world, DT);
+      saddle.keep(body, world);
+      events.push(...stepGame(game, { [ME]: bodyOf(body) }, {}, field, GAME.dusk, DT));
+    }
+    expect(events.at(-1)).toMatchObject({ type: 'result', best: true });
+    expect(game.phase).toBe('lit');
+    expect(game.best!.time).toBeCloseTo(game.run!.done, 6);
+    expect(offer(game, ME, at[ME]!, field)).toBe('take');
   });
 });

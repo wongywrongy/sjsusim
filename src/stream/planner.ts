@@ -36,6 +36,8 @@ export interface Item {
   readonly reach?: ((x: number, y: number, z: number) => number) | undefined;
   /** Thrown away beyond this many meters, if not by the usual rule (`keepWithin`). */
   readonly keep?: number | undefined;
+  /** Load full detail this many meters before it is shown, so it stands before the player gets there. */
+  readonly early: number;
   near: number;
   mid: number;
   /** Per level 0 and 1: GPU bytes, and meters of detail that the next coarser level lacks. */
@@ -109,11 +111,14 @@ export function levelFor(distance: number, current: Level, near: number, mid: nu
   return 2;
 }
 
-export type ItemInit = Pick<Item, 'id' | 'pool' | 'box' | 'near' | 'mid' | 'size' | 'gain' | 'reach' | 'keep'> & { state?: [LoadState, LoadState] };
+export type ItemInit = Pick<Item, 'id' | 'pool' | 'box' | 'near' | 'mid' | 'size' | 'gain' | 'reach' | 'keep'> & { state?: [LoadState, LoadState]; early?: number };
 
 export function makeItem(init: ItemInit): Item {
-  return { state: ['idle', 'idle'], ...init, failures: [0, 0], want: 2, shown: 2, allowed: 0, fading: false, distance: Infinity, ahead: Infinity, facing: 1 };
+  return { state: ['idle', 'idle'], early: 10, ...init, failures: [0, 0], want: 2, shown: 2, allowed: 0, fading: false, distance: Infinity, ahead: Infinity, facing: 1 };
 }
+
+/** From how far away a level is loaded: a little before it is shown. */
+const loadWithin = (item: Item, level: Fine): number => (level === 0 ? item.near : item.mid) + (item.keep !== undefined ? 0 : level === 0 ? item.early : 10);
 
 interface Asked extends Job {
   value: number;
@@ -220,12 +225,12 @@ export class Planner {
   private asks(item: Item, level: Fine): boolean {
     const r = level === 0 ? item.near : item.mid;
     if (r <= 0 || item.state[level] === 'absent' || item.failures[level] >= 2) return false;
-    return item.want <= level || Math.min(item.distance, item.ahead) <= r + (item.keep === undefined ? 10 : 0);
+    return item.want <= level || Math.min(item.distance, item.ahead) <= loadWithin(item, level);
   }
 
   /**
    * Hand out each pool's memory: what the player stands in front of gets full detail before anything else, then light
-   * versions get up to half of the pool, nearest first, then whatever is worth most. Looking around changes nothing
+   * versions get up to 70% of the pool, nearest first, then whatever is worth most. Looking around changes nothing
    * here, only walking does.
    */
   private allot(): void {
@@ -256,7 +261,7 @@ export class Planner {
       };
       const front = asked.find((a) => a.level === 0);
       if (front) give(front, 0);
-      for (const a of asked) if (a.level === 1) give(a, a.item === front?.item ? 0 : Math.min(left, ceiling / 2));
+      for (const a of asked) if (a.level === 1) give(a, a.item === front?.item ? 0 : Math.min(left, ceiling * 0.3));
       for (const a of asked) give(a, 0);
       for (const item of items) item.want = Math.max(item.want, item.allowed) as Level;
     }
@@ -275,10 +280,11 @@ export class Planner {
     for (const item of this.items) {
       for (const level of [0, 1] as const) {
         const r = level === 0 ? item.near : item.mid;
+        const reach = level === 0 ? r + Math.max(0, item.early - 10) : r;
         const near = Math.min(item.distance, item.ahead);
         const state = item.state[level];
         if (state === 'fetching') {
-          if (near > (item.keep ?? keepWithin(r, 1))) {
+          if (near > (item.keep ?? keepWithin(reach, 1))) {
             out.cancel.push({ item, level });
             item.state[level] = 'idle';
           } else fetching++;
@@ -286,11 +292,11 @@ export class Planner {
           arriving++;
         } else if (state === 'ready') {
           // On screen, or about to be: stays. (`want` changes well inside the keep distance, so this resolves itself.)
-          if (near > (item.keep ?? keepWithin(r, item.facing)) && !item.fading && item.shown !== level && this.best(item) !== level) {
+          if (near > (item.keep ?? keepWithin(reach, item.facing)) && !item.fading && item.shown !== level && this.best(item) !== level) {
             out.drop.push({ item, level });
             item.state[level] = 'idle';
           }
-        } else if (state === 'idle' && item.failures[level] < 2 && r > 0 && near <= r + (item.keep === undefined ? 10 : 0)) {
+        } else if (state === 'idle' && item.failures[level] < 2 && r > 0 && near <= loadWithin(item, level)) {
           if (level < item.allowed || (this.only && !this.only(item, level))) continue;
           wanted.push({ job: { item, level }, value: this.value(item, level) });
         }

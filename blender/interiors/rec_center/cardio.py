@@ -71,19 +71,22 @@ def multi(B):
     m = B.m
     B.on("ground")
     u0, v0, u1, v1 = F.MULTI
-    r = rect(*F.MULTI)
+    n0, n1 = 49.2, -18.05                                            # the corner the exterior's recess takes [X]
+    r = [(u0, v0), (n0, v0), (n0, n1), (u1, n1), (u1, v1), (u0, v1)]
     B.walk("multi.floor", r, G)
     m.flat(r, G, C.TAUPE)
     q = rect(46.8, v1 - 0.05, 48.6, C_SIDE + 0.05)
     B.walk("multi.sill", q, G)
     m.flat(q, G + 0.002, C.STONE)
     m.flat(r, CEIL, C.CEILING, up=False)
-    s = lambda u: u1 - u
-    wall(B, (u1, v0), (u0, v0), G, CEIL, C.WHITE, [Gap(s(48.7), s(44.6), G, 3.4)], base=C.BASE, t=0.2)
+    s = lambda u: n0 - u
+    wall(B, (u1, n1), (n0, n1), G, CEIL, C.WHITE, base=C.BASE)
+    wall(B, (n0, n1), (n0, v0), G, CEIL, C.WHITE, base=C.BASE)
+    wall(B, (n0, v0), (u0, v0), G, CEIL, C.WHITE, [Gap(s(48.7), s(44.6), G, 3.4)], base=C.BASE, t=0.2)
     C.window_bars(B, (48.7, v0), (44.6, v0), G, 3.4, posts=(1.03, 2.05, 3.08), rows=(1.1, 2.6))
     C.daylight(B, [(44.6, v0), (48.7, v0)], G, 3.4, 0.8)
     wall(B, (u0, v0), (u0, v1), G, CEIL, C.TURQ3, base=C.BASE)
-    wall(B, (u1, v1), (u1, v0), G, CEIL, C.WHITE, base=C.BASE)
+    wall(B, (u1, v1), (u1, n1), G, CEIL, C.WHITE, base=C.BASE)
     wall(B, (u0, v1), (u1, v1), G, CEIL, C.WHITE, [Gap(46.8 - u0, 48.6 - u0, G, 2.5)], base=C.BASE)
     for i in range(4):
         v = v1 - 2.0 - 3.0 * i

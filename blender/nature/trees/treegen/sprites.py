@@ -1,7 +1,9 @@
-"""Leaf pictures. One 1024 x 1024 sheet per kind of foliage, holding four pictures ("sprites") in a 2 x 2 grid:
+"""Leaf pictures. One 2048 x 2048 sheet per kind of foliage, holding four pictures ("sprites") in a 2 x 2 grid:
 
-    twig A    | twig B        for the near model: about 0.5 to 0.8 m of twig, every leaf readable
-    cluster A | cluster B     for the middle model: about 1.2 m of branch, the same leaves at the same real size
+    twig A    | twig B        for the close models: about 0.6 m of twig, every leaf readable
+    cluster A | cluster B     for the middle model: about 1.3 m of branch, the same leaves at the same real size
+
+Leaves have the size they have on the tree. Cards may only be scaled a little, or a crown turns into giant leaves.
 
 Palms use the four places for fronds instead. Every picture has its stem at the bottom center.
 Two maps per sheet: color + coverage, and (normal x, normal y, occlusion, light let through).
@@ -15,7 +17,7 @@ from .images import blur, bleed, read_rgba, shrink
 from .raster import Tris, draw
 
 SOURCES = Path(__file__).resolve().parents[1] / "sources" / "leaves"
-PX = 512  # one sprite
+PX = 1024  # one sprite
 SS = 2  # drawn this much larger, then averaged down
 
 
@@ -161,14 +163,14 @@ def grow_spray(tris, r, spec, pts, order, state):
     state["leaves"] += m
     if order > 0:
         side = spec["side"][order - 1]
-        ts = np.clip(np.linspace(0.10, 0.92, side) + r.normal(0, 0.35 / side, side), 0.06, 0.95)
+        ts = np.clip(np.linspace(0.06, 0.92, side) + r.normal(0, 0.35 / side, side), 0.03, 0.95)
         p, d = along(pts, ts)
         flip = 1 if r.random() < 0.5 else -1
         for i in range(side):
             s = flip * (1 if i % 2 == 0 else -1) * (-1 if r.random() < 0.18 else 1)
-            reach = L * spec.get("reach", 0.52) * (1 - 0.55 * ts[i] ** 1.4) * r.uniform(0.55, 1.2)
+            reach = L * spec.get("reach", 0.58) * (1 - 0.50 * ts[i] ** 1.6) * (0.72 + 0.28 * smooth(0, 0.25, ts[i])) * r.uniform(0.70, 1.15)
             q = bough(r, reach, 0.12, n=7)
-            a = -s * np.radians(r.uniform(28, 66))
+            a = -s * np.radians(r.uniform(30, 74) * (1 - 0.35 * ts[i]))
             z = np.radians(r.normal(0, spec.get("depth", 26)))
             q = rotate(q, [0, 0, 1.0], a)
             q = rotate(q, unit(np.cross([0, 0, 1.0], unit(q[-1]))), -z)
@@ -279,7 +281,7 @@ def tuft_spray(tris, r, L, needle, color, sides, order=1, hang=0.12, stem_color=
 
 # ---------- palms ----------
 
-def fan_frond(tris, r, radius, color, dead=False, segments=56, spread=310.0, split=0.52, droop=0.5):
+def fan_frond(tris, r, radius, color, dead=False, segments=60, spread=300.0, split=0.40, droop=0.75):
     """A Washingtonia-type leaf seen flat on: pleats that touch up to half way, then free tips that hang, and threads."""
     a = np.radians(np.linspace(-spread / 2, spread / 2, segments))
     k = np.abs(np.linspace(-1, 1, segments))
@@ -288,7 +290,7 @@ def fan_frond(tris, r, radius, color, dead=False, segments=56, spread=310.0, spl
     half = np.radians(spread / segments) / 2
     pleat = np.where(np.arange(segments) % 2 == 0, 1.0, -1.0)
     tone = tints(r, segments, 0.08, 0.05, 0.0) * np.asarray(color)
-    ts = np.array([0.0, 0.25, 0.5, 0.72, 0.88, 1.0])
+    ts = np.array([0.0, 0.2, 0.36, 0.5, 0.62, 0.73, 0.83, 0.92, 1.0])
     bend = droop * r.uniform(0.6, 1.4, segments)
     pos = np.stack([np.sin(a), np.cos(a), np.zeros(segments)], 1) * 0.02
     prev = None
@@ -300,9 +302,9 @@ def fan_frond(tris, r, radius, color, dead=False, segments=56, spread=310.0, spl
             pos = pos + d * (length * (t - ts[j - 1]))[:, None]
         tan = np.stack([d[:, 1], -d[:, 0], np.zeros(segments)], 1)
         full = np.minimum(reach, joined) * np.tan(half) * 1.06
-        w = (full * (1 - free) ** 0.75 + 0.0012)[:, None]
-        n = unit(tan * (pleat * 0.5)[:, None] + [0, 0, 1.0])
-        shade = tone * (0.82 + 0.18 * t) * (1 + 0.10 * free)[:, None]
+        w = (full * (1 - free) ** 0.62 + 0.0010)[:, None]
+        n = unit(tan * (pleat * 0.62)[:, None] + [0, 0, 1.0])
+        shade = tone * (0.80 + 0.20 * t) * (1 + 0.10 * free)[:, None] * np.where(pleat > 0, 1.07, 0.93)[:, None]
         z = pos + np.array([0, 0, 1.0]) * (0.004 * pleat)[:, None] * free[:, None]
         cur = (z - tan * w, z + tan * w, n, shade)
         if prev is not None:
@@ -325,14 +327,14 @@ def fan_frond(tris, r, radius, color, dead=False, segments=56, spread=310.0, spl
 
 def dead_fan(tris, r, radius, color):
     """An old leaf folded together and hanging: a narrow brown broom."""
-    m = 46
-    a = np.radians(np.sort(r.normal(0, 24, m)))
+    m = 84
+    a = np.radians(np.sort(r.normal(0, 21, m)))
     d = np.stack([np.sin(a), np.cos(a), r.normal(0, 0.18, m)], 1)
     length = radius * r.uniform(0.62, 1.05, m)
     fold = np.where(np.arange(m) % 2 == 0, 1.0, -1.0)
     up = np.stack([fold * 0.8, np.zeros(m), np.ones(m)], 1) + r.normal(0, 0.25, (m, 3))
     base = np.stack([np.sin(a) * 0.03, np.full(m, 0.0), r.normal(0, 0.02, m)], 1)
-    ribbon_mesh(tris, base, d, up, length, 0.030 * r.uniform(0.7, 1.3, m), np.radians(r.normal(10, 22, m)), 0.3,
+    ribbon_mesh(tris, base, d, up, length, 0.026 * r.uniform(0.6, 1.3, m), np.radians(r.normal(10, 22, m)), 0.3,
                 np.asarray(color) * tints(r, m, 0.24, 0.08, 0.0), ((0, 0.35), (0.4, 1), (0.75, 0.6), (1, 0.05)))
     stem_mesh(tris, np.array([[0, -0.02, 0.02], [0, radius * 0.2, 0.02]]), 0.014, 0.006, np.asarray(color) * 0.8)
 
@@ -409,20 +411,20 @@ def measure(alpha, window):
 BROWN = (0.085, 0.055, 0.032)
 
 LEAFY = {
-    "plane": dict(files=["leafset010_0", "leafset010_1", "leafset010_2", "leafset010_3"], target=(98, 122, 56), leaf=0.185, gap=0.050, side=[5, 7], twig=0.56,
-                  cluster=1.05, angle=62, tilt=0.5, curl=26, fold=10, stem=0.005, stem_color=(0.12, 0.095, 0.05), hang=0.22, contrast=0.6),
-    "elm": dict(files=["leafset001_0", "leafset001_1", "leafset001_2", "leafset001_3", "leafset001_4", "leafset001_5"], target=(84, 108, 52), leaf=0.074, gap=0.024,
-                side=[14, 12], twig=0.52, cluster=1.05, angle=52, curl=22, stem=0.0034, stem_color=BROWN, reach=0.5, hang=0.15),
-    "mulberry": dict(files=["leafset023_0", "leafset023_1", "leafset023_3", "leafset023_4", "leafset014_1", "leafset014_3"], target=(96, 130, 50), leaf=0.15, gap=0.040,
-                     side=[6, 8], twig=0.56, cluster=1.08, angle=58, tilt=0.42, curl=38, fold=12, stem=0.005, stem_color=(0.16, 0.13, 0.08), hang=0.35, contrast=0.6),
-    "oak": dict(files=["leafset024_0", "leafset024_1", "leafset024_2", "leafset024_3", "leafset024_4", "leafset024_5"], target=(64, 82, 43), leaf=0.048, gap=0.0165,
-                side=[14, 13], twig=0.44, cluster=0.98, angle=50, tilt=0.6, curl=-18, fold=-10, stem=0.0034, stem_color=(0.10, 0.08, 0.06), reach=0.52, spread=0.2, contrast=0.7),
-    "magnolia": dict(files=["leafset022_1", "leafset022_2", "leafset022_4", "leafset022_5"], target=(62, 86, 40), leaf=0.17, gap=0.030, side=[5, 8], twig=0.50, cluster=1.05,
-                     angle=48, tilt=0.55, curl=14, fold=16, stem=0.007, stem_color=(0.10, 0.075, 0.05), spread=0.18, old=0.07, contrast=0.6),
-    "crape": dict(files=["leafset018_0", "leafset018_1", "leafset018_2"], target=(84, 112, 50), leaf=0.064, gap=0.022, side=[12, 11], twig=0.46, cluster=0.98, angle=56,
-                  curl=24, stem=0.0030, stem_color=(0.16, 0.10, 0.06), opposite=True, contrast=0.7),
-    "pistache": dict(files=["leafset013_0", "leafset013_1", "leafset013_3", "leafset013_4"], target=(82, 114, 48), leaf=0.21, gap=0.046, side=[5, 8], twig=0.50, cluster=1.05,
-                     angle=58, tilt=0.35, stem=0.005, stem_color=BROWN, rachis_color=(0.16, 0.13, 0.05), place="pinnate", pairs=6, leaflet=0.40, hang=0.4, contrast=0.45),
+    "plane": dict(files=["leafset010_0", "leafset010_1", "leafset010_2", "leafset010_3"], target=(88, 108, 54), leaf=0.135, gap=0.030, side=[8, 9], twig=0.56,
+                  cluster=1.22, angle=62, tilt=0.55, curl=30, fold=12, stem=0.0042, stem_color=(0.12, 0.095, 0.05), hang=0.30, contrast=0.7, warm=0.08, sag=0.22),
+    "elm": dict(files=["leafset001_0", "leafset001_1", "leafset001_2", "leafset001_3", "leafset001_4", "leafset001_5"], target=(80, 100, 52), leaf=0.058, gap=0.0165,
+                side=[13, 13], twig=0.52, cluster=1.18, angle=52, curl=24, stem=0.0030, stem_color=BROWN, hang=0.30, warm=0.08, sag=0.40),
+    "mulberry": dict(files=["leafset023_0", "leafset023_1", "leafset023_3", "leafset023_4", "leafset014_1", "leafset014_3"], target=(88, 116, 50), leaf=0.115, gap=0.028,
+                     side=[8, 9], twig=0.56, cluster=1.22, angle=58, tilt=0.48, curl=40, fold=14, stem=0.0042, stem_color=(0.16, 0.13, 0.08), hang=0.45, contrast=0.7, warm=0.08, sag=0.42),
+    "oak": dict(files=["leafset024_0", "leafset024_1", "leafset024_2", "leafset024_3", "leafset024_4", "leafset024_5"], target=(62, 78, 43), leaf=0.044, gap=0.0135,
+                side=[14, 14], twig=0.48, cluster=1.12, angle=50, tilt=0.6, curl=-18, fold=-10, stem=0.0034, stem_color=(0.10, 0.08, 0.06), spread=0.2, contrast=0.75, warm=0.08, sag=0.12),
+    "magnolia": dict(files=["leafset022_1", "leafset022_2", "leafset022_4", "leafset022_5"], target=(58, 78, 40), leaf=0.145, gap=0.020, side=[8, 9], twig=0.52, cluster=1.18,
+                     angle=48, tilt=0.6, curl=14, fold=18, stem=0.006, stem_color=(0.10, 0.075, 0.05), spread=0.18, old=0.05, contrast=0.7, warm=0.07),
+    "crape": dict(files=["leafset018_0", "leafset018_1", "leafset018_2"], target=(80, 104, 50), leaf=0.056, gap=0.0165, side=[12, 12], twig=0.48, cluster=1.12, angle=56,
+                  curl=24, stem=0.0028, stem_color=(0.16, 0.10, 0.06), opposite=True, contrast=0.75, warm=0.08, sag=0.18),
+    "pistache": dict(files=["leafset013_0", "leafset013_1", "leafset013_3", "leafset013_4"], target=(78, 104, 48), leaf=0.20, gap=0.036, side=[6, 8], twig=0.52, cluster=1.18,
+                     angle=58, tilt=0.4, stem=0.0045, stem_color=BROWN, rachis_color=(0.16, 0.13, 0.05), place="pinnate", pairs=6, leaflet=0.38, hang=0.45, contrast=0.55, warm=0.08, sag=0.25),
 }
 
 
@@ -481,9 +483,9 @@ def cypress_sheet(name):
 
 
 def fan_sheet(name):
-    live = srgb_to_linear(np.array([94, 116, 62]) / 255)
-    older = srgb_to_linear(np.array([112, 118, 60]) / 255)
-    straw = srgb_to_linear(np.array([150, 124, 88]) / 255)
+    live = srgb_to_linear(np.array([84, 100, 62]) / 255)
+    older = srgb_to_linear(np.array([100, 106, 64]) / 255)
+    straw = srgb_to_linear(np.array([142, 114, 82]) / 255)
     out = []
     for i, kind in enumerate(("live", "older", "dead_open", "dead_folded")):
         r = rng("sprite", name, i)
@@ -491,11 +493,11 @@ def fan_sheet(name):
         if kind == "live":
             fan_frond(t, r, 0.62, live)
         elif kind == "older":
-            fan_frond(t, r, 0.62, older, droop=0.95, split=0.46)
+            fan_frond(t, r, 0.62, older, droop=1.25, split=0.36)
         elif kind == "dead_open":
-            fan_frond(t, r, 0.60, straw, dead=True, droop=1.7, spread=240, split=0.36)
+            fan_frond(t, r, 0.60, straw, dead=True, droop=1.9, spread=240, split=0.30)
         else:
-            dead_fan(t, r, 0.95, straw * 0.85)
+            dead_fan(t, r, 0.95, straw * 0.80)
         out.append((t, [], 0.05, 0))
     return out
 
@@ -545,7 +547,7 @@ def build_sheet(name):
 def paint_stalk(color, data, info):
     """A strip for the leaf stalks in the free margin of the last picture: green upper half, dry lower half."""
     r = rng("stalk")
-    x0, y0, w = PX, PX, 28
+    x0, y0, w = PX, PX, PX * 7 // 128
     t = np.linspace(0, 1, w)[None, :, None]
     v = np.linspace(0, 1, PX)[:, None, None]
     edge = np.abs(t - 0.5) * 2

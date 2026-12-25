@@ -257,8 +257,10 @@ def middle(B):
         C.lamp_row(B, (a, v), (b, v), TOP, k=3500)
     C.lamp_row(B, (-13.4, 8.9), (3.4, 8.9), TOP)
     C.lamp_row(B, (-13.4, 5.6), (3.0, 5.6), TOP)
+    C.lamp_row(B, (4.2, 9.0), (16.6, 9.0), TOP)               # along the lift wall [photo]
     C.lamp_row(B, (-4.6, 13.0), (3.0, 13.0), TOP)
     C.lamp_row(B, (19.8, 15.8), (28.4, 15.8), TOP)
+    C.lamp_row(B, (17.4, 16.8), (17.4, 23.2), TOP)
     for v in (5.6, 9.0, 11.8):
         C.lamp_row(B, (17.2 if v < 10 else 19.4, v), (E_W, v), TOP)
     # rooms
@@ -268,6 +270,7 @@ def middle(B):
     B.room("escalators", "corridor", rect(3.0, NE, 17.2, 10.0), -0.8, TOP, "Escalators and lifts")
     B.room("stair_hall", "corridor", rect(W_E - 3, NE, 4.2, WALL_N), -0.8, TOP, "Stair hall")
     B.room("circulation", "service", rect(17.2, NE, E_W, 17.4), -0.8, TOP, "Circulation")
+    B.room("alcove", "corridor", rect(15.3, 16.0, 19.7, 23.8), -0.8, TOP, "Corridor")
     B.room("services", "service", rect(W_E, SERVICES[1], E_W + 6, SW), -0.8, TOP, "University library services")
     B.room("periodicals", "study", intersect(RING, rect(W_E - 4.5, -41, E_W, SERVICES[1]))[0], -0.8, TOP, "Periodicals")
 
@@ -311,6 +314,7 @@ def east(B):
     for a, b in (((E_W, NE), (PASS[1], NE)), ((PASS[1], SW), (E_W, SW))):
         d, n, L = along(a, b)
         m.upright((b[0] + n[0] * 0.14, b[1] + n[1] * 0.14), (a[0] + n[0] * 0.14, a[1] + n[1] * 0.14), LOW - 0.02, TOP, WHITE)
+        m.face([(a[0], a[1], LOW), (b[0], b[1], LOW), (b[0] + n[0] * 0.14, b[1] + n[1] * 0.14, LOW), (a[0] + n[0] * 0.14, a[1] + n[1] * 0.14, LOW)][::-1], WHITE)
     for v in (-4.3, -3.1, 0.55, 1.75):
         downs(B, (E_W + 0.3, v), (42.2, v), LOW, 1.25, every=4, lm=800)
     glazing(B, (49.1, SW), (42.7, SW), F.CAMPUS_H, LOW, step=1.6, frame=C.FRAME)

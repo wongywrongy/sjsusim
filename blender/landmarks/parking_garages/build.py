@@ -69,7 +69,7 @@ def main():
             a, b = near.fr.grid_to_blender(*o["n"])
             x, z = near.fr.grid_to_game(o["u"], o["v"])
             doors.append({"name": o["name"], "kind": o["kind"], "x": round(x, 2), "z": round(z, 2), "y": round(o["z"] + near.base, 2),
-                          "bearingDeg": round(math.degrees(math.atan2(a, b)) % 360, 1), "width": o["width"]})
+                          "bearingDeg": round(math.degrees(math.atan2(a, b)) % 360, 1), "width": round(o["width"], 2)})
         kit.write_json(HERE, "dims.json", merged("dims.json", mod.NAME, {"budgets": budgets, "stalls": len(near.stalls), "openings": doors}))
         s = near.S.d
         print("[garage] %s: %d stalls, %d floors, %d walls, %d blocks" % (n, len(near.stalls), len(s["floors"]), len(s["walls"]), len(s["blocks"])))

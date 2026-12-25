@@ -72,13 +72,17 @@ def node_picture(obj, *names):
     return None
 
 
-def plain(path):
+def plain(path, where):
     """The MakeHuman shirts have an emblem and orange piping. Every pixel that is not the shirt's blue gets the cloth
     around it instead, with the weave of a plain spot."""
     pic = picture(path).copy()
     r, g, b = pic[..., 0], pic[..., 1], pic[..., 2]
     cloth = (b > r * 1.6) & (b > g * 1.15) & (b > 0.25)
     H, W = cloth.shape
+    x, y = (np.arange(W) + 0.5)[None] / W, 1 - (np.arange(H) + 0.5)[:, None] / H
+    shirt = np.zeros((H, W), bool)
+    for x0, y0, x1, y1 in where:
+        shirt |= (x > x0) & (x < x1) & (y > y0) & (y < y1)
     k = 40
 
     def blur(a):
@@ -96,11 +100,12 @@ def plain(path):
         soft = blur(pic[..., c] * good) / np.maximum(n, 1e-3)
         fine = pic[..., c] - soft
         weave = np.roll(np.where(grow, 0, fine), (H // 11, W // 17), (0, 1))
-        pic[..., c] = np.where(grow & (n > 1), soft + weave, pic[..., c])
+        pic[..., c] = np.where(grow & shirt & (n > 1), soft + weave, pic[..., c])
     _pictures[path] = pic
 
 
-EMBLEM = ("female_casualsuit01", "female_casualsuit02", "female_sportsuit01", "male_casualsuit02", "male_casualsuit04")
+_her = [(0, 0, 1, 0.41), (0.745, 0.565, 1, 0.87)]
+EMBLEM = {"female_casualsuit01": _her, "female_casualsuit02": _her, "female_sportsuit01": _her, "male_casualsuit02": [(0, 0, 1, 0.41), (0.785, 0, 1, 0.94)], "male_casualsuit04": [(0, 0, 1, 0.41)]}
 
 
 def crop(pic, u0, v0, u1, v1, w, h):
@@ -437,7 +442,7 @@ def person(name, s):
         d = os.path.dirname(path)
         ao = next((os.path.join(d, f) for f in sorted(os.listdir(d)) if f.lower().endswith("_ao.png")), None)
         if c in EMBLEM:
-            plain(node_picture(o, *diffuse))
+            plain(node_picture(o, *diffuse), EMBLEM[c])
         whole = piece(o, PLAIN, bones, color=node_picture(o, *diffuse), normal=node_picture(o, "normal"), ao=ao)
         if c.startswith(("shoes", "toigo_ankle", "toigo_mj", "toigo_ballet")):
             whole.part = SHOES

@@ -19,7 +19,7 @@ import { FLOODS } from './floodlights';
 import { type Door, type Lamp, PATH_LAMP, buildingLamps, builtUp, lampTable, placeLamps } from './lamps';
 import { LightMaps } from './maps';
 import { Ease, meterView } from './meter';
-import { prepareModels } from './models';
+import { prepareModels, setStoreys } from './models';
 import { LEVELS, type LightLevel, type LightOptions, optionsFromUrl } from './options';
 import { Picture } from './picture';
 import { SunShadow } from './shadows';
@@ -186,7 +186,8 @@ export function createLight(given: LightOptions = {}): LightSystem {
       level = { ...LEVELS[ctx.quality], ...o.level };
       scene = ctx.scene;
       renderer = ctx.renderer;
-      installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, screenAO: level.hdr });
+      setStoreys(ctx.manifest.buildings);
+      installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, mirror: level.mirror, screenAO: level.hdr });
 
       const nature = import('../nature').then((n) => n.loadLampLights(ctx)).catch(() => null);
       const [trees, areas, paths, points, doors, built, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), list<PointFeature>(app, 'data/points.json'), list<Door>(app, 'data/nav/doors.json'), structuresOf(app), nature]);

@@ -53,19 +53,20 @@ function fit(width, height, max, step) {
 }
 
 /** `kind`: "color", "data" or "normal". Returns the bytes of a WebP or KTX2 file. */
-export async function encodePicture(bytes, { format, kind, max = 2048, quality = 82, uastc = false, mipmaps = true }) {
+/** `exact`: no trading of quality for file size (UASTC without RDO). */
+export async function encodePicture(bytes, { format, kind, max = 2048, quality = 82, uastc = false, exact = false, mipmaps = true }) {
   const { width, height } = await sharp(bytes).metadata();
   const [w, h] = fit(width, height, max, format === 'ktx2' ? 4 : 1);
   let image = sharp(bytes);
   if (w !== width || h !== height) image = image.resize(w, h, { kernel: 'lanczos3', fit: 'fill' });
   if (format === 'webp') return image.webp(kind === 'color' ? { quality, effort: 6, smartSubsample: true } : { quality: 92, effort: 6, smartSubsample: true }).toBuffer();
   const { data } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const fine = uastc || kind === 'normal';
+  const fine = uastc || exact || kind === 'normal';
   const { log } = console;
   console.log = () => {}; // the encoder reports every block of every mipmap
   const out = await encodeToKTX2(new Uint8Array(data), {
     isUASTC: fine,
-    ...(fine ? { needSupercompression: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: kind === 'normal' ? 0.5 : 1 } : { qualityLevel: 200, compressionLevel: 2 }),
+    ...(fine ? { needSupercompression: true, uastcLDRQualityLevel: 2, ...(exact ? {} : { enableRDO: true, rdoQualityLevel: kind === 'normal' ? 0.5 : 1 }) } : { qualityLevel: 200, compressionLevel: 2 }),
     generateMipmap: mipmaps,
     isNormalMap: kind === 'normal',
     isPerceptual: kind === 'color',

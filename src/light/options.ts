@@ -23,6 +23,8 @@ export interface LightLevel {
   /** Lamps that can light one point. */
   lamps: 4 | 6 | 8;
   lampReach: boolean;
+  /** Steps of the mirror picture in window glass. */
+  mirror: number;
   /** Lamp posts drawn: how far, how many, how round. */
   posts: { reach: number; most: number; sides: number; shadows: boolean };
   /** Width of the sky panorama. */
@@ -33,15 +35,15 @@ export interface LightLevel {
 
 export const LEVELS: Record<QualityLevel, LightLevel> = {
   low: {
-    cell: 3, paintCell: 6, volumeCell: 4.5, layers: 8, rays: 5, tile: 512, cascades: [9, 34, 130], live: 1, refresh: 90, taps: 4, lamps: 4, lampReach: true,
+    cell: 3, paintCell: 6, volumeCell: 4.5, layers: 8, rays: 5, tile: 512, cascades: [9, 34, 130], live: 1, refresh: 90, taps: 4, lamps: 4, lampReach: true, mirror: 9,
     posts: { reach: 45, most: 18, sides: 3, shadows: false }, sky: 256, hdr: false,
   },
   medium: {
-    cell: 1.5, paintCell: 3, volumeCell: 3, layers: 12, rays: 7, tile: 1024, cascades: [8, 26, 80, 250], live: 2, refresh: 120, taps: 4, lamps: 6, lampReach: true,
+    cell: 1.5, paintCell: 3, volumeCell: 3, layers: 12, rays: 7, tile: 1024, cascades: [8, 26, 80, 250], live: 2, refresh: 120, taps: 4, lamps: 6, lampReach: true, mirror: 16,
     posts: { reach: 95, most: 60, sides: 5, shadows: true }, sky: 384, hdr: false,
   },
   high: {
-    cell: 1, paintCell: 2, volumeCell: 2, layers: 12, rays: 9, tile: 2048, cascades: [10, 34, 110, 330], live: 2, refresh: 60, taps: 9, lamps: 8, lampReach: true,
+    cell: 1, paintCell: 2, volumeCell: 2, layers: 12, rays: 9, tile: 2048, cascades: [10, 34, 110, 330], live: 2, refresh: 60, taps: 9, lamps: 8, lampReach: true, mirror: 26,
     posts: { reach: 140, most: 110, sides: 6, shadows: true }, sky: 512, hdr: true,
   },
 };

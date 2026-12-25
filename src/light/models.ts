@@ -5,13 +5,16 @@
  *   LC_BAKED   one more picture on the second set of UVs, in the glTF occlusion slot (that it is there is enough; the
  *              manifest's `model.baked` is not read), with R = occlusion, G = share of the sky that is seen, B = light from fixed lamps.
  *   LC_EVENING the material says `"extras": { "night": "windows" }` in the GLB: its emission fades in with the lamps.
- *   LC_ROOMS   some of the rooms behind the glass are lit after dark. Glass is a material with "glass" in its name, or the
+ *   LC_ROOMS   window glass: mirrors what stands around and has rooms behind it, some of them lit after dark (glass.ts;
+ *              LC_PANES: the geometry says where each window is, see panes.ts). Glass is a material with "glass" in its name, or the
  *              dark and smooth part of a material with a roughness picture (atlases, and far models that have it all in one).
  *
  * The loader calls prepareModel() on a building's GLB before its shaders are compiled; what it misses is found later.
  */
-import type { Material, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import { type Material, Matrix4, type Mesh, type MeshStandardMaterial, type Object3D, Vector2 } from 'three';
+import type { BuildingEntry } from '../../shared/types';
 import { glassCasts, watchGlass } from '../stream/shadow';
+import { addPanes } from './panes';
 
 const seen = new WeakSet<Material>();
 
@@ -27,20 +30,44 @@ watchGlass((id) => {
   for (const r of rooms.values()) if (r.building === id) r.open.value = glassCasts(id) ? 1 : 0;
 });
 
+/** Ground floor level and height of a storey, for rooms behind glass whose windows cannot be told apart. */
+const storeys = new Map<string, Vector2>();
+const NO_STOREY = new Vector2(0, 4);
+const storeyOf = (id: string): Vector2 => {
+  let v = storeys.get(id);
+  if (!v) storeys.set(id, (v = NO_STOREY.clone()));
+  return v;
+};
+/** From the manifest. Materials made earlier follow, because they hold the same vector. */
+export function setStoreys(buildings: Pick<BuildingEntry, 'id' | 'baseY' | 'height' | 'levels'>[]): void {
+  for (const b of buildings) {
+    const n = Math.max(1, b.levels ?? Math.round(b.height / 4.2));
+    storeyOf(b.id).set(b.baseY, Math.max(3, Math.min(5.2, b.height / n)));
+  }
+}
+
 /** One hand-made model of building `id` (OSM id with prefix). Returns how many materials were changed. */
 export function prepareModel(root: Object3D, id: string): number {
   let changed = 0;
   const building = /^[wr]\d/.test(id);
+  let toRoot: Matrix4 | null = null;
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     for (const worn of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[]) {
       const m = original(worn);
-      if (seen.has(m)) continue;
-      seen.add(m);
-      const a = setBaked(m);
-      const b = setEvening(m) || (building && setRooms(m, id));
-      if (a || b) changed++;
+      if (!seen.has(m)) {
+        seen.add(m);
+        const a = setBaked(m);
+        const b = setEvening(m) || (building && setRooms(m, id));
+        if (a || b) changed++;
+      }
+      if (m.defines?.LC_PANES === undefined || mesh.geometry.getAttribute('lcPaneAt')) continue;
+      if (!toRoot) {
+        root.updateWorldMatrix(true, true);
+        toRoot = root.matrixWorld.clone().invert();
+      }
+      addPanes(mesh.geometry, new Matrix4().multiplyMatrices(toRoot, mesh.matrixWorld));
     }
   });
   return changed;
@@ -85,6 +112,8 @@ export function setRooms(material: Material, building = ''): boolean {
   if (!m.isMeshStandardMaterial || m.userData.rooms === false || m.userData.night !== undefined) return false;
   if (!m.roughnessMap && (!/glass/i.test(m.name) || m.emissiveMap)) return false;
   if (!define(m, 'LC_ROOMS')) return false;
+  if (/glass/i.test(m.name)) define(m, 'LC_PANES');
+  const storey = storeyOf(building);
   // Glass that nobody can see through hides the real rooms too, so it keeps the made-up ones.
   const open = { value: m.transparent && !glassCasts(building) ? 0 : 1 };
   if (m.transparent) {
@@ -96,6 +125,7 @@ export function setRooms(material: Material, building = ''): boolean {
   m.onBeforeCompile = (shader, renderer) => {
     before.call(m, shader, renderer);
     shader.uniforms.lcOpen = open;
+    shader.uniforms.lcStorey = { value: storey };
   };
   m.customProgramCacheKey = () => `${key}|lc-rooms`;
   return true;

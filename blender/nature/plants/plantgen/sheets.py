@@ -1,9 +1,9 @@
-"""The three pictures every plant shares, each 1024 x 1024 (color + coverage, and normal x, y, occlusion, light through).
+"""The three pictures every plant shares, each 2048 x 2048 (color + coverage, and normal x, y, occlusion, light through).
 
     0 twigs     2 x 2 twigs of 0.42 m, stem at the bottom center: small dark leaves | white blossom
                                                                    large glossy leaves | ivy
                 Same frame for all four, so one mesh becomes another species by moving its texture coordinates.
-    1 parts     4 x 4 places of 256: whole plants for the distance, blades, blossoms, bird of paradise
+    1 parts     4 x 4 places of 512: whole plants for the distance, blades, blossoms, bird of paradise, fan leaf
     2 mat       a closed cover of small leaves, 1.2 m, repeating: the inside of shrubs and hedges
 """
 import numpy as np
@@ -12,7 +12,8 @@ from treegen.images import read_rgba, shrink
 from treegen.raster import Tris, draw
 from treegen.sprites import along, bough, finish, grow_spray, leaf_mesh, load_leaves, ribbon_mesh, simple_leaf, stem_mesh, tints
 
-SIZE = 1024
+SIZE = 2048
+UNIT = SIZE // 1024  # the places below are written for a sheet of 1024
 TWIG = 0.42  # meters shown by one twig picture
 MAT = 1.2
 WHITE = np.array([0.80, 0.79, 0.74])
@@ -56,9 +57,9 @@ def twigs():
         for k in range(s.get("flowers", 0)):  # in loose heads at the ends
             c = np.array([[0.0, 0.33], [-0.12, 0.24], [0.13, 0.25], [0.05, 0.16]])[k % 4] + r.normal(0, 0.024, 2)
             blossom(t, r, np.array([c[0], c[1], 0.055 + 0.01 * r.random()]), unit(np.array([0, 0.1, 1.0]) + r.normal(0, 0.35, 3)), r.uniform(0.019, 0.026), WHITE)
-        c, a, d = finish(t, s["tex"], window, 512, 512, 0.07)
+        c, a, d = finish(t, s["tex"], window, SIZE // 2, SIZE // 2, 0.07)
         y, x = divmod(i, 2)
-        put(color, data, x * 512, y * 512, c, a, d)
+        put(color, data, x * SIZE // 2, y * SIZE // 2, c, a, d)
         info.append(float((a > 0.5).mean()))
         print(f"[plants] twig {s['name']}: {info[-1]:.2f} covered", flush=True)
     return color, data
@@ -101,34 +102,40 @@ def mat():
 
 
 # ---------- single parts ----------
-# name: x, y, width, height in pixels of sheet 1
+# name: x, y, width, height on sheet 1, for a sheet of 1024
 PLACES = {
     "far_privet": (0, 0, 256, 256), "far_blossom": (256, 0, 256, 256), "far_laurel": (512, 0, 256, 256), "far_rose": (768, 0, 256, 256),
     "far_agapanthus": (0, 256, 256, 256), "far_grass": (256, 256, 256, 256), "far_paradise": (512, 256, 256, 256), "umbel": (768, 256, 256, 256),
-    "paddle": (0, 512, 256, 512), "blade": (256, 512, 128, 512), "reed": (384, 512, 128, 512), "crane": (512, 512, 256, 256),
+    "paddle": (0, 512, 256, 512), "blade": (256, 512, 128, 256), "reed": (384, 512, 128, 256), "crane": (512, 512, 256, 256),
+    "fan": (768, 512, 256, 256), "far_box": (256, 768, 256, 256), "far_ball": (512, 768, 256, 256), "far_fan": (768, 768, 256, 256),
 }
 
 
+def place(name):
+    """In pixels."""
+    return tuple(v * UNIT for v in PLACES[name])
+
+
 def cell(name):
-    x, y, w, h = PLACES[name]
+    x, y, w, h = place(name)
     return (x + 1.5) / SIZE, (y + 1.5) / SIZE, (w - 3) / SIZE, (h - 3) / SIZE
 
 
 def parts(color, data):
     r = rng("plants parts")
-    # Agapanthus head: a ball of small trumpets, painted white; the game gives it its color
+    # Agapanthus head: an open ball of small trumpets on thin stalks, painted white; the game gives it its color
     t = Tris()
-    n = 60
+    n = 38
     i = np.arange(n) + 0.5
     ph, th = np.arccos(1 - 1.75 * i / n), np.pi * (1 + 5**0.5) * i
     axis = np.stack([np.sin(ph) * np.cos(th), np.cos(ph), np.sin(ph) * np.sin(th)], 1)
     mid = np.array([0, 0.055, 0])
     for a in axis[np.argsort(axis[:, 2])]:
-        tip = mid + a * 0.058 * r.uniform(0.85, 1.1)
+        tip = mid + a * 0.064 * r.uniform(0.72, 1.12)
         stem_mesh(t, np.array([mid, (mid + tip) / 2, tip]), 0.0009, 0.0008, rgb(96, 120, 70))
-        blossom(t, r, tip, a + r.normal(0, 0.15, 3), 0.021, WHITE, 6)
+        blossom(t, r, tip, a + r.normal(0, 0.35, 3), r.uniform(0.011, 0.016), WHITE * r.uniform(0.72, 1.0), 6)
     stem_mesh(t, np.array([[0, -0.03, 0], [0, 0.01, 0], [0, 0.055, 0]]), 0.004, 0.003, rgb(84, 112, 56))
-    put(color, data, *PLACES["umbel"][:2], *finish(t, [], (-0.085, -0.03, 0.085, 0.14), 256, 256, 0.05))
+    put(color, data, *place("umbel")[:2], *finish(t, [], (-0.085, -0.03, 0.085, 0.14), *place("umbel")[2:], 0.05))
 
     # Paddle leaf of the bird of paradise: ribs run from the middle outwards, a few tears at the edge
     t = Tris()
@@ -141,7 +148,7 @@ def parts(color, data):
     d = np.stack([side, np.full(2 * m, 0.42), np.zeros(2 * m)], 1)
     ribbon_mesh(t, np.stack([np.zeros(2 * m), s * L, np.zeros(2 * m)], 1), d, np.stack([-side * 0.35, np.zeros(2 * m), np.ones(2 * m)], 1), half * 1.09, 0.0125, 0, 0.12, tone, ((0, 1), (0.9, 1), (1, 0.7)))
     stem_mesh(t, np.array([[0, -0.02, 0.004], [0, L * 0.5, 0.004], [0, L * 0.97, 0.004]]), 0.005, 0.0015, rgb(130, 146, 84))
-    put(color, data, *PLACES["paddle"][:2], *finish(t, [], (-0.13, -0.01, 0.13, 0.51), 256, 512, 0.05, 0.6))
+    put(color, data, *place("paddle")[:2], *finish(t, [], (-0.13, -0.01, 0.13, 0.51), *place("paddle")[2:], 0.05, 0.6))
 
     # Bird of paradise flower: green beak, orange sepals, a blue tongue
     t = Tris()
@@ -151,15 +158,27 @@ def parts(color, data):
     for ang, ln in ((74, 0.12), (52, 0.125), (96, 0.10), (36, 0.11), (62, 0.09)):
         ribbon_mesh(t, np.array([[0.022, 0.112, 0.008 + 0.001 * ang / 90]]), np.array([[np.cos(np.radians(ang)), np.sin(np.radians(ang)), 0.1]]), Z[None], ln, 0.030, 0.12, 0.5, rgb(236, 132, 24)[None], ((0, 0.4), (0.4, 1), (0.75, 0.7), (1, 0.03)))
     ribbon_mesh(t, np.array([[0.028, 0.112, 0.02]]), np.array([[0.8, 0.55, 0.1]]), Z[None], 0.09, 0.014, 0, 0.4, rgb(44, 52, 150)[None], ((0, 0.6), (0.7, 1), (1, 0.05)))
-    put(color, data, *PLACES["crane"][:2], *finish(t, [], (-0.05, -0.01, 0.20, 0.24), 256, 256, 0.03))
+    put(color, data, *place("crane")[:2], *finish(t, [], (-0.05, -0.01, 0.20, 0.24), *place("crane")[2:], 0.03))
+
+    # Fan leaf: stiff folded fingers around a point, grown together for the first half
+    t = Tris()
+    n = 34
+    a = np.radians(np.linspace(-118, 118, n))
+    ln = 0.485 * np.interp(np.abs(a), [0, 1.2, 2.06], [1.0, 0.97, 0.74]) * r.uniform(0.94, 1.03, n)
+    d = np.stack([np.sin(a), np.cos(a), 0 * a], 1)
+    face = np.stack([np.where(np.arange(n) % 2, 0.30, -0.30) * np.cos(a), np.where(np.arange(n) % 2, -0.30, 0.30) * np.sin(a), np.ones(n)], 1)
+    tone = rgb(88, 114, 66) * tints(r, n, 0.10, 0.06, 0)
+    ribbon_mesh(t, d * 0.004 + [0, 0, 0.004], d, face, ln, 0.0345, 0.0, 0.32, tone, ((0, 0.10), (0.46, 1), (0.72, 0.66), (1, 0.04)))
+    ribbon_mesh(t, d * (ln * 0.86)[:, None] + [0, 0, 0.006], d, face, ln * 0.14, 0.0085, 0, 0.3, rgb(150, 132, 84) * np.ones((n, 1)), ((0, 0.6), (0.4, 0.8), (1, 0.05)))
+    put(color, data, *place("fan")[:2], *finish(t, [], (-0.5, -0.22, 0.5, 0.78), *place("fan")[2:], 0.03, 0.55))
 
     # Strappy leaves: the mesh gives the outline, so these are opaque strips. blade = agapanthus, reed = grass
     for name, c, streaks in (("blade", (74, 104, 48), 0.05), ("reed", (112, 122, 66), 0.14)):
-        x, y, w, h = PLACES[name]
+        x, y, w, h = place(name)
         u = np.linspace(-1, 1, w)[None, :]
         v = np.linspace(1, 0, h)[:, None]  # 1 = tip
         grain = np.cumsum(r.normal(0, 1, w))
-        grain = np.interp(np.arange(w), np.arange(w), grain - np.linspace(grain[0], grain[-1], w))
+        grain = grain - np.linspace(grain[0], grain[-1], w)
         lum = 1 + streaks * grain / max(1e-6, grain.std()) * 0.7 - 0.22 * np.exp(-(u / 0.10) ** 2) * 1 + 0.10 * np.abs(u)
         base = rgb(*c)[None, None] * (lum * np.interp(v, [0, 0.25, 0.85, 1], [1.35, 1, 0.95, 0.9]))[..., None]
         dry = smooth(0.90, 1.0, v)[..., None] * (0.7 if name == "reed" else 0.35)
@@ -186,7 +205,7 @@ def picture(arrays, sheets, kinds, height, half, through=0.6):
     tint = np.ones((len(T), 3)) * (0.86 + 0.28 * D[T[:, 0], 3:4])
     t = Tris()
     t.add(p[keep], n[keep], uv[keep], layer[keep], tint[keep])
-    return finish(t, sheets, (-half, 0, half, height), 256, 256, 0.35, through)
+    return finish(t, sheets, (-half, 0, half, height), 256 * UNIT, 256 * UNIT, 0.35, through)
 
 
 def small(color):
@@ -197,4 +216,4 @@ def small(color):
     return s.astype(np.float32)
 
 
-__all__ = ["twigs", "mat", "parts", "picture", "small", "cell", "PLACES", "TWIG", "MAT", "SPECIES", "along", "rotate", "read_rgba", "draw"]
+__all__ = ["twigs", "mat", "parts", "picture", "small", "cell", "place", "PLACES", "TWIG", "MAT", "SPECIES", "along", "rotate", "read_rgba", "draw"]

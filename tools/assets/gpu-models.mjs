@@ -7,9 +7,9 @@
 //   --jobs 6                                    pictures at a time
 //
 // Only the pictures are replaced. Every other byte (geometry, second UV set, materials, glass, lamps, names, extras) is
-// copied as it is. Colours are ETC1S, normal maps UASTC, both with mipmaps; longest side 2048, light versions and props
-// 1024, light versions of props 512. Baked shade (occlusion on the second UV set of a GLB with asset.extras.bake) is
-// UASTC, never resized, without mipmaps. Pictures up to 128 px stay WebP: there is nothing to win.
+// copied as it is. All pictures become UASTC at full quality with mipmaps: no visible blocks, one byte per pixel. Full
+// versions keep the size the modeler chose, light versions are at most 1024 px. Baked shade (occlusion on the second UV
+// set of a GLB with asset.extras.bake) gets no mipmaps and is never resized. Pictures up to 128 px stay WebP.
 // Each picture is encoded once and kept under .tmp/perf/ktx2/ by its content, so a changed building takes seconds.
 // public/models/gpu/index.json says which source each file was made from. The game takes the converted file only if
 // the source still has that size, so a model that was just rebuilt is shown right, only heavier, until this runs again.
@@ -22,14 +22,15 @@ import { parseArgs, root } from './lib/chrome.mjs';
 import { gpuBytes, pictureSize } from './lib/glb.mjs';
 
 /** Raise it when the encoder's settings change: everything is made again. */
-const VERSION = 1;
+const VERSION = 2;
 const FROM = ['models/landmarks', 'models/interiors', 'models/people'];
 const KEEP_PX = 128;
 const pub = join(root, 'public');
 const out = join(pub, 'models/gpu');
 const cache = join(root, '.tmp/perf/ktx2');
 const sha = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('hex').slice(0, 20);
-export const capOf = (path) => (path.includes('/campus_props/') ? 1024 : 2048) / (/_lod1\.glb$/.test(path) ? 2 : 1);
+/** Full versions keep the size the modeler chose. 4096 is only a guard: that is 22 MB for one picture. */
+export const capOf = (path) => (/_lod1\.glb$/.test(path) ? 1024 : 4096);
 /** public/models/landmarks/x.glb -> public/models/gpu/landmarks/x.glb */
 export const gpuPath = (path) => path.replace(/^models\//, 'models/gpu/');
 

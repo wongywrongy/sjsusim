@@ -983,6 +983,9 @@ describe('colours and balconies', () => {
     const tinted = buildFacade(e, { lod: 0, roofColor: '#8a8d90' });
     expect(tinted.triangles).toBe(plain.triangles);
     expect([...inspect(tinted).materials]).toContain('roof_gravel#8a8d90');
+    // a measured white is held down to what a white roof photographs as; darker colours pass untouched
+    expect(roofOf(e, { roofColor: '#ffffff' })).toBe('roof_gravel#c4c4c4');
+    expect(roofOf(e, { roofColor: '#d1d2d7' })).toMatch(/^roof_gravel#c[0-9a-f]c[0-9a-f]c[0-9a-f]$/);
     // the file of measured colours: only what was measured well, and no rubbish
     const file = { a: { srgb: '#C6C8CE', confidence: 'high', share: 0.4 }, b: { srgb: '#101010', confidence: 'low' }, c: '#abc', d: { srgb: 'red', confidence: 'high' }, e: 5, f: null };
     expect([...roofColorsFrom(file)]).toEqual([['a', '#c6c8ce'], ['c', '#aabbcc']]);

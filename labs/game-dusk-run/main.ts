@@ -10,6 +10,7 @@
  *   ?bot=good&t=60         t = seconds into the run
  *   ?bot=good&until=join:3   or lamp:9, out, relight, call, finish       &after=1.5 seconds later
  *   &live=4                live seconds before the moment (default 2.5)   &look=yaw,pitch   turns the head at the end
+ *   &goal=1                looks at Tower Hall at the end
  *
  * Anything else in the query is a view like everywhere (pos, look, time).
  */
@@ -159,6 +160,20 @@ function around(): unknown {
   };
 }
 
+/** What the game itself draws right now: calls and triangles. */
+function ownCost(): { calls: number; triangles: number } {
+  const sum = { calls: 0, triangles: 0 };
+  ctx.scene.traverseVisible((o) => {
+    const m = o as Mesh & { count?: number };
+    if (!m.isMesh || !m.name.startsWith('game:')) return;
+    const g = m.geometry as Mesh['geometry'] & { instanceCount?: number };
+    const n = Math.min(g.drawRange.count, g.index?.count ?? g.getAttribute('position').count) / 3;
+    sum.calls++;
+    sum.triangles += Math.round(n * (m.count ?? (Number.isFinite(g.instanceCount) ? g.instanceCount! : 1)));
+  });
+  return sum;
+}
+
 const goto = app.goto;
 async function view(query: string): Promise<void> {
   const q = new URLSearchParams(query.replace(/^\?/, ''));
@@ -180,9 +195,10 @@ async function view(query: string): Promise<void> {
   still = true;
   const [yaw, pitch] = (q.get('look') ?? '').split(',').map(Number);
   if (q.has('look')) controller.setView((yaw! * Math.PI) / 180, ((pitch ?? 0) * Math.PI) / 180);
+  if (q.has('goal')) controller.setView(Math.atan2(dusk.field!.goal.top[0] - controller.state.x, controller.state.z - dusk.field!.goal.top[2]), ((pitch ?? 6) * Math.PI) / 180);
   Object.assign(controller.state, { vx: 0, vz: 0 });
   if (q.has('why')) console.warn(`[lab] ${JSON.stringify(around())}`);
-  window.__stats.dusk = { switchable: dusk.switchable, phase: dusk.state.phase, time: dusk.state.run?.time, light: dusk.state.run?.carriers[ME]?.light, lines: dusk.state.run?.lines, joined: dusk.state.run?.joined, lamps: dusk.field?.lamps.length };
+  window.__stats.dusk = { switchable: dusk.switchable, phase: dusk.state.phase, time: dusk.state.run?.time, light: dusk.state.run?.carriers[ME]?.light, own: ownCost(), lines: dusk.state.run?.lines, joined: dusk.state.run?.joined, lamps: dusk.field?.lamps.length };
   await seconds(0.15);
 }
 window.__view = view;

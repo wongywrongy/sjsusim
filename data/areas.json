@@ -1,0 +1,23 @@
+{
+ "about": [
+  "One entry per area of the world. npm run area -- <name> downloads and builds one; add --dry-run to see what it would do.",
+  "boundary: lon/lat, a box [west, south, east, north] or a polygon [[lon, lat], ...]. Neighbors share the same numbers where they touch.",
+  "priority: 1 is the highest. Where two areas meet, the higher one keeps its files as they are and the lower one fits itself to them.",
+  "A building, a point of the map or a tree belongs to the highest area whose boundary (trees and lamps: whose terrain) it touches.",
+  "hold: the area is planned only. The command prints the plan and builds nothing until this line is taken out."
+ ],
+ "areas": [
+  {
+   "name": "campus",
+   "priority": 1,
+   "boundary": [-121.887, 37.3315, -121.8745, 37.34],
+   "fetch": [-121.8892, 37.3304, -121.8728, 37.3413]
+  },
+  {
+   "name": "paseo_west",
+   "priority": 2,
+   "boundary": [-121.8897, 37.3324, -121.887, 37.335],
+   "hold": "test block: Paseo de San Antonio from 2nd to 1st Street. Owner: not before campus is done"
+  }
+ ]
+}

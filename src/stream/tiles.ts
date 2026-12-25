@@ -107,7 +107,7 @@ export class TileLayer {
   open(region: RegionItem, info: RegionInfo | null, diff: Reconciled): TileItem[] {
     region.diff = diff;
     const add = (init: Pick<ItemInit, 'id' | 'box' | 'size' | 'state'>, extra: Pick<TileItem, 'origin' | 'source'>): TileItem =>
-      Object.assign(makeItem({ ...init, pool: TILE_POOL, near: this.s.near, mid: midOf(this.s.mid, init.box[4] - Math.max(0, init.box[1])), gain: TILE_GAIN }), extra, { region, far: [] as TileItem['far'], levels: [null, null] as TileItem['levels'] });
+      Object.assign(makeItem({ ...init, pool: TILE_POOL, near: this.s.near, early: this.s.early[0], mid: midOf(this.s.mid, init.box[4] - Math.max(0, init.box[1])), gain: TILE_GAIN }), extra, { region, far: [] as TileItem['far'], levels: [null, null] as TileItem['levels'] });
     region.tiles = (info?.tiles ?? []).map((t) =>
       // A tile whose buildings are all left out has nothing to load, but keeps its place in the far file's numbering.
       add({ id: t.id, box: t.box, size: [t.levels[0].gpu, t.levels[1].gpu], state: t.buildings.some((b) => !diff.drop.has(b[0])) ? ['idle', 'idle'] : ['absent', 'absent'] }, { origin: tileOrigin(t.id), source: { files: t.levels } }),

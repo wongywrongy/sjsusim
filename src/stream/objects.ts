@@ -16,6 +16,7 @@ import type { Compiler } from './compile';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
 import { glassCasts, isGlassMesh } from './shadow';
+import type { StreamSettings } from './settings';
 import type { Zone, ZoneFiles } from './zones';
 
 export const MODEL_POOL = 'models';
@@ -110,7 +111,10 @@ export class ObjectLayer {
   private readonly renderer: WebGLRenderer;
   private readonly compiler: Compiler;
 
-  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler) {
+  private readonly s: Pick<StreamSettings, 'modelNear' | 'early'>;
+
+  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler, settings: Pick<StreamSettings, 'modelNear' | 'early'>) {
+    this.s = settings;
     this.fader = fader;
     this.renderer = renderer;
     this.compiler = compiler;
@@ -147,7 +151,8 @@ export class ObjectLayer {
         id: p.id,
         pool: MODEL_POOL,
         box: [p.x - r, p.y, p.z - r, p.x + r, p.y + top, p.z + r],
-        near: p.lod1Path ? p.lod1Distance : EVERYWHERE,
+        near: p.lod1Path ? p.lod1Distance * this.s.modelNear : EVERYWHERE,
+        early: this.s.early[1],
         mid: EVERYWHERE,
         size: [guess(p.path), guess(p.lod1Path)],
         gain: p.lod1Path ? [0.4, shape] : [shape, shape],

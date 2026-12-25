@@ -43,7 +43,8 @@ export function cutGround(mesh: Mesh, outline: XZ[]): (() => void) | null {
  */
 export function cutBoxes(mesh: Mesh, boxes: readonly CutBox[], grid: (x: number, z: number) => readonly [number, number]): (() => void) | null {
   const m = mesh as Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean };
-  if (!m.geometry.index || m.isInstancedMesh || m.isBatchedMesh) return null;
+  // Instanced things (trees are a plain Mesh with an instanced geometry) share one shape that lies near the origin.
+  if (!m.geometry.index || m.isInstancedMesh || m.isBatchedMesh || (m.geometry as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry) return null;
   if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
   m.updateWorldMatrix(true, false);
   S.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);

@@ -1,4 +1,4 @@
-"""The six meshes. Natural size in meters, foot at the origin, z up. The game scales each plant to its own size.
+"""The eight meshes. Natural size in meters, foot at the origin, z up. The game scales each plant to its own size.
 
 data (see trees/treegen/mesh.py): first number says what a triangle is
     0     mat: the closed inside of a shrub, texture repeats
@@ -70,17 +70,17 @@ def shrub(level, H, R, loose, arch, power, seed):
     rings = [(0.0, 0.74 * R * k, 0.74 * R * k), (0.30 * H, 0.96 * R * k, 0.96 * R * k), (0.62 * H, 0.90 * R * k, 0.90 * R * k), (0.86 * H * (0.9 if arch else 1), 0.50 * R * k, 0.50 * R * k), (0.93 * H * (0.9 if arch else 1), 0.02, 0.02)]
     if level == 0:
         core(m, rings, 9, r)
-        cards = bush_cards(r, 124, H, R, 0.74, arch, loose=loose, power=power)
+        cards = bush_cards(r, 250, H, R, 0.54, arch, loose=loose, power=power)
         add_cards(m, cards, TWIG_INFO, fold=0.34)
     else:
         core(m, [rings[0], rings[1], rings[2], rings[4]], 6, r, 0.08)
-        cards = bush_cards(r, 30, H, R, 1.28, arch, loose=loose * 0.9, power=power)
+        cards = bush_cards(r, 64, H, R, 0.92, arch, loose=loose * 0.9, power=power)
         add_cards(m, cards, TWIG_INFO, fold=0)
     return m, cards
 
 
 def hedge(level):
-    """One meter of clipped hedge, 0.8 m thick, 1 m high, along x. Pieces meet without a seam: the ends are open."""
+    """One meter of clipped hedge, 0.8 m thick, 1 m high, along x. Pieces meet without a seam; the closed ends show only where a hedge stops."""
     m, r = Mesh(), rng("plants hedge", level)
     L, W, H = 0.5, 0.40, 1.0
     prof = [(-W * 0.90, 0.02), (-W * 0.93, 0.5), (-W * 0.90, 0.86), (-W * 0.72, 0.945), (W * 0.72, 0.945), (W * 0.90, 0.86), (W * 0.93, 0.5), (W * 0.90, 0.02)]
@@ -98,7 +98,14 @@ def hedge(level):
     data = np.zeros((P.shape[0] * P.shape[1], 4))
     data[:, 3] = 0.45
     m.add(P.reshape(-1, 3), unit(N).reshape(-1, 3), UV.reshape(-1, 2), P.reshape(-1, 3), data, sheet_triangles(len(prof), len(xs)))
-    count = 96 if level == 0 else 14
+    for side in (-1, 1):  # the end faces
+        ring = np.array([(side * L, y, z) for y, z in prof])
+        k = len(ring)
+        T = np.array([(0, i, i + 1) for i in range(1, k - 1)])
+        face = np.zeros((k, 4))
+        face[:, 3] = 0.45
+        m.add(ring, np.tile([side * 1.0, 0, 0.1], (k, 1)), ring[:, 1:] / MAT + 0.5, ring, face, T if side > 0 else T[:, ::-1])
+    count = 190 if level == 0 else 34
     # evenly along the outline, seeded jitter
     u = (np.arange(count) * 0.618034 + r.random()) % 1
     t = (np.arange(count) + r.uniform(0, 1, count)) / count
@@ -107,8 +114,18 @@ def hedge(level):
     ny, nz = np.interp(t * total, s, n2[:, 0]), np.interp(t * total, s, n2[:, 1])
     out = unit(np.stack([np.zeros(count), ny, nz], 1))
     d = unit(out * (0.35 if level == 0 else 0.15) + UP * (0.7 + 0 * u[:, None]) + r.normal(0, 0.55, (count, 3)) * [1, 0.5, 0.5])
-    scale = (0.42 if level == 0 else 1.0) * r.uniform(0.85, 1.15, count)
+    scale = (0.34 if level == 0 else 0.70) * r.uniform(0.85, 1.15, count)
     p = np.stack([-L + u * 2 * L, y, z], 1) + out * 0.015
+    # a few on each end
+    ends = 14 if level == 0 else 3
+    e = np.arange(2 * ends)
+    side = np.where(e % 2, 1.0, -1.0)
+    q = np.stack([side * (L - 0.02), ((e // 2 + 0.5) * 0.618034 % 1 - 0.5) * 1.6 * W, (e // 2 + 0.5) / ends * 0.9 + 0.03], 1)
+    o = np.stack([side, 0 * side, 0.15 + 0 * side], 1)
+    count += 2 * ends
+    p, out = np.concatenate([p, q]), unit(np.concatenate([out, o]))
+    d = np.concatenate([d, unit(o * 0.1 + UP * 0.7 + r.normal(0, 0.5, (2 * ends, 3)) * [0.2, 1, 0.5])])
+    scale = np.concatenate([scale, (0.36 if level == 0 else 0.75) * r.uniform(0.85, 1.15, 2 * ends)])
     # clipped: twigs lie along the face, they do not stick out
     foot = p - d * (TWIG * 0.5 * scale)[:, None] + out * 0.02
     foot[:, 2] = np.maximum(foot[:, 2], 0.02)
@@ -125,14 +142,14 @@ def patch(level):
         core(m, [(0.0, R * 0.92, R * 0.92), (0.055, R * 0.66, R * 0.66), (0.085, 0.02, 0.02)], 10, r, 0.10)
     else:
         core(m, [(0.0, R * 0.95, R * 0.95), (0.08, 0.05, 0.05)], 7, r, 0.10)
-    n = 78 if level == 0 else 13
+    n = 150 if level == 0 else 26
     i = np.arange(n) + 0.5
     rho, a = np.sqrt(i / n) * R * 0.94, i * GOLDEN
     p = np.stack([np.cos(a) * rho, np.sin(a) * rho, 0.02 + 0.07 * (1 - (rho / R) ** 2)], 1)
     b = r.uniform(0, 2 * np.pi, n)
     out = np.stack([np.cos(b), np.sin(b), np.zeros(n)], 1) * 0.8 + np.stack([np.cos(a), np.sin(a), np.zeros(n)], 1) * (rho / R)[:, None] ** 2
     d = unit(out + UP * r.uniform(0.15, 0.75, n)[:, None])
-    s = (0.52 if level == 0 else 1.15) * r.uniform(0.8, 1.2, n)
+    s = (0.40 if level == 0 else 0.84) * r.uniform(0.8, 1.2, n)
     cards = Cards(foot=p - d * (TWIG * 0.3 * s)[:, None] * [1, 1, 0.2], dir=d, face=unit(UP + r.normal(0, 0.35, (n, 3))), scale=s, sprite=np.zeros(n, int), flex=0.10, phase=r.random(n), tint=np.clip(r.normal(0.5, 0.2, n), 0, 1))
     add_cards(m, cards, TWIG_INFO, fold=0.30 if level == 0 else 0)
     return m, cards
@@ -179,9 +196,9 @@ def cross_picture(m, name, height, half, planes, r, kind=PART, lift=0.0, flex=0.
 
 
 def tuft(level):
-    """Agapanthus and its like: a fountain of straps, 0.55 m, and three flower heads on stalks that a plant may lack."""
+    """Agapanthus and its like: a fountain of straps, 0.55 m, and four flower heads on stalks that a plant may lack."""
     m, r = Mesh(), rng("plants tuft", 0)
-    n = 36 if level == 0 else 14
+    n = 58 if level == 0 else 20
     for i in range(n):
         f = (i + 0.5) / n
         a = i * GOLDEN + r.normal(0, 0.2)
@@ -194,7 +211,7 @@ def tuft(level):
         q = np.vstack([[0, 0], np.cumsum(step[:-1], 0)])
         pts = out * (0.015 + 0.05 * f + q[:, :1]) + UP * (0.01 + q[:, 1:])
         side = np.broadcast_to(np.array([-np.sin(a), np.cos(a), 0]), pts.shape)
-        strip(m, pts, side, 0.042 if level == 0 else 0.070, "blade", PART, 0.55, (i * 0.618) % 1, float(np.clip(r.normal(0.5, 0.22), 0, 1)), BLADE)
+        strip(m, pts, side, 0.034 if level == 0 else 0.062, "blade", PART, 0.55, (i * 0.618) % 1, float(np.clip(r.normal(0.5, 0.22), 0, 1)), BLADE)
     r = rng("plants tuft heads", 0)
     for i in range(4):
         a = i * 1.9 + 0.4
@@ -203,7 +220,7 @@ def tuft(level):
         if level == 0:
             for turn in (0, np.pi / 2):
                 strip(m, pts, np.broadcast_to([np.cos(turn), np.sin(turn), 0], pts.shape), 0.010, "blade", FLOWER, 0.6, 0.2 * i, 0.5, [(0, 1), (1, 0.8)], (0.2, 0.4))
-        head(m, top, 0.085, FLOWER, 0.2 * i, 3 if level == 0 else 1)
+        head(m, top, 0.066, FLOWER, 0.2 * i, 3 if level == 0 else 1)
     return m, None
 
 
@@ -256,6 +273,89 @@ def paradise(level):
     return m, None
 
 
+def ball(level):
+    """A shrub kept round with shears, 1 m high: small twigs lie close on a tight body. The game also makes boxes of it."""
+    m, r = Mesh(), rng("plants ball", level)
+    H, R = 1.0, 0.55
+    rings = [(0.0, 0.62), (0.10, 0.80), (0.30, 0.96), (0.55, 0.97), (0.78, 0.76), (0.91, 0.45), (0.965, 0.02)]
+    if level:
+        rings = [rings[0], rings[2], rings[3], rings[4], rings[6]]
+    core(m, [(z * H, q * R * 0.95, q * R * 0.95) for z, q in rings], 11 if level == 0 else 7, r, 0.02, tint=0.45)
+    n = 230 if level == 0 else 52
+    i = np.arange(n) + 0.5
+    z = 1 - i / n * 1.80
+    a = i * GOLDEN + r.normal(0, 0.1, n)
+    rho = np.sqrt(np.maximum(0, 1 - np.abs(z) ** 2.3))
+    p = np.stack([np.cos(a) * rho * R, np.sin(a) * rho * R, (0.48 + 0.49 * z) * H], 1)
+    out = unit(np.stack([np.cos(a) * rho, np.sin(a) * rho, z * 1.0], 1))
+    d = unit(out * 0.25 + UP * 0.6 + r.normal(0, 0.55, (n, 3)))
+    s = (0.34 if level == 0 else 0.68) * r.uniform(0.85, 1.15, n)
+    foot = p - d * (TWIG * 0.5 * s)[:, None] + out * 0.012
+    foot[:, 2] = np.maximum(foot[:, 2], 0.02)
+    cards = Cards(foot=foot, dir=d, face=unit(out + r.normal(0, 0.26, (n, 3))), scale=s, sprite=np.zeros(n, int), flex=0.05, phase=r.random(n), tint=np.clip(r.normal(0.55, 0.2, n), 0, 1))
+    add_cards(m, cards, TWIG_INFO, fold=0.25 if level == 0 else 0)
+    return m, cards
+
+
+def boxy(q, much=0.85):
+    """The same as plBox() in src/nature/plants/material.ts: a round shrub pulled out into a box with soft corners."""
+    q = q.copy()
+    far = np.maximum(np.hypot(q[:, 0], q[:, 1]), 1e-4)
+    k = far / np.maximum(np.abs(q[:, 0]), np.abs(q[:, 1])).clip(1e-4)
+    up = np.clip((q[:, 2] - 0.5) / 0.47, 0, 1)
+    q[:, :2] *= (1 + (k - 1) * much)[:, None] * (1 + 0.45 * much * up**3)[:, None]
+    return q
+
+
+def fan_leaf(m, root, d, side, size, ph, tint, level, droop):
+    """Stalk and fan. d: the way the stalk goes; the fan bends down from it by `droop`."""
+    stalk = size * 0.62
+    tip = root + d * stalk
+    strip(m, np.array([root, tip]), np.broadcast_to(side, (2, 3)), 0.022 if level == 0 else 0.03, "blade", PART, 0.35, ph, 0.7, [(0, 1), (1, 0.7)], (0.15, 0.5))
+    e = unit(d - UP * droop)
+    n = unit(np.cross(side, e))
+    n = n if n[2] >= 0 else -n
+    x, y, w, h = cell("fan")
+    fold = 0.30 if level == 0 else 0.0
+    P, UV, N = [], [], []
+    for u in ((-1, 0, 1) if fold else (-1, 1)):
+        for v in (0, 1):
+            along = e * ((v - 0.22) * size * 1.0) - UP * (0.10 * size * v)
+            P.append(tip + side * (u * size * 0.5 * np.cos(fold)) + n * (abs(u) * size * 0.5 * np.sin(fold)) + along)
+            UV.append((x + (u * 0.5 + 0.5) * w, y + (1 - v) * h))
+            N.append(unit(n - side * u * np.sin(fold) + UP * 0.2))
+    tri = np.array([(0, 2, 1), (1, 2, 3), (2, 4, 3), (3, 4, 5)] if fold else [(0, 2, 1), (1, 2, 3)])
+    flex = np.tile([0.4, 0.8], len(P) // 2)
+    m.add(np.array(P), np.array(N), np.array(UV), root, np.stack([np.full(len(P), PART), flex, np.full(len(P), ph), np.full(len(P), tint)], 1), tri)
+
+
+def fanpalm(level):
+    """A clump of low fan palms (Chamaerops): three short trunks with full heads, 1.7 m."""
+    m, r = Mesh(), rng("plants fan", 0)
+    k = 0
+    for at, high, size, count in (((0.0, 0.0), 0.80, 0.62, 30), ((0.46, 0.22), 0.42, 0.54, 24), ((-0.32, 0.42), 0.26, 0.50, 20), ((-0.10, -0.46), 0.14, 0.46, 18)):
+        at = np.array([at[0], at[1], 0.0])
+        top = at + UP * high + np.array([at[0], at[1], 0]) * 0.25
+        x, y, w, h = cell("reed")
+        sides = 7 if level == 0 else 4  # the shaggy trunk
+        th = np.linspace(0, 2 * np.pi, sides + 1)
+        q = np.stack([np.cos(th), np.sin(th), 0 * th], 1)
+        P = np.concatenate([at + q * 0.10, top + q * 0.085])
+        UV = np.concatenate([np.stack([x + (th / np.pi % 1) * w, 0 * th + y + h], 1), np.stack([x + (th / np.pi % 1) * w, 0 * th + y + h * 0.3], 1)])
+        m.add(P, np.concatenate([q, q]), UV, at, np.tile([PART, 0.0, 0, 0.0], (len(P), 1)), sheet_triangles(2, sides + 1))
+        n = count if level == 0 else round(count * 0.55)
+        for i in range(n):
+            f = (i + 0.5) / n
+            a = i * GOLDEN + r.normal(0, 0.15)
+            lift = np.radians(np.interp(f, [0, 0.4, 1], [82, 42, -22]) + r.normal(0, 6))
+            out, side = np.array([np.cos(a), np.sin(a), 0]), np.array([-np.sin(a), np.cos(a), 0])
+            d = out * np.cos(lift) + UP * np.sin(lift)
+            s = size * np.interp(f, [0, 0.3, 1], [0.75, 1.0, 0.95]) * r.uniform(0.9, 1.1) * (1 if level == 0 else 1.12)
+            fan_leaf(m, top - UP * 0.10 * f, d, unit(rotate(side, d, r.normal(0, 0.25))), s, (k * 0.618) % 1, float(np.clip(0.75 - 0.6 * f + r.normal(0, 0.1), 0, 1)), level, np.interp(f, [0, 1], [0.05, 0.75]))
+            k += 1
+    return m, None
+
+
 SHAPES = {
     # name: (builder, height, radius)
     "bush": (lambda lv: shrub(lv, 1.0, 0.60, 0.42, 0.0, 2.4, "bush"), 1.0, 0.60),
@@ -264,6 +364,8 @@ SHAPES = {
     "patch": (patch, 0.22, 0.60),
     "tuft": (tuft, 0.62, 0.42),
     "paradise": (paradise, 1.2, 0.60),
+    "ball": (ball, 1.0, 0.55),
+    "fanpalm": (fanpalm, 1.7, 1.15),
 }
 
 
@@ -287,7 +389,7 @@ def build(name):
         # the ground below takes half the sky
         v[:, 3] *= np.interp(a["pos"][:, 2], [0, 0.35 * H], [0.62, 1.0])
         a["vis"] = v
-        if name in ("bush", "arch", "hedge"):
+        if name in ("bush", "arch", "hedge", "ball"):
             solid = a["data"][:, 0] < 0.25
             keep = a["nrm"][solid].copy()
             bend_normals(a, None, 0.45)

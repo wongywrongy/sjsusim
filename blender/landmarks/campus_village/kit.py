@@ -25,7 +25,7 @@ WHITE = (1.0, 1.0, 1.0)
 
 C = {k: tex.lin(v) for k, v in dict(
     pink="#cda593", cream="#e6d8be", stone="#e1ceb4", sign="#dcd8cc", trim="#efe5d0", green="#2f3f39", green_l="#5f7a6c", spandrel="#48605a", brown="#5d4338",
-    gutter="#40322d", soffit="#8a7663", red="#823a2e", white="#eceae4", black="#23262a", deck="#b9b5ac", deck_d="#8f8c86", metal="#a9adb0",
+    gutter="#40322d", soffit="#8a7663", red="#7d4c42", white="#eceae4", black="#23262a", deck="#b9b5ac", deck_d="#8f8c86", metal="#a9adb0",
     concrete="#b3aca0", cv2="#ebe7e0", cv2_u="#cfd0d1", cv2_s="#bfc2c4", cv2_d="#aeb2b7", shade="#655d61", salmon="#e2a48a", salmon_l="#efc0a6", silver="#c3c8cb", blue="#2f62a3", teal="#2c7f97", teal_l="#6f979c", bronze="#3d3734", yellow="#dca544", glass="#26333a",
     darkbrick="#6e3329", door="#a5634f", dark="#15181a", awning="#2d4a41", asphalt="#55565a").items()}
 
@@ -698,7 +698,7 @@ def pick_room(name, wall, key, i, W):
 
 # ---------------------------------------------------------------------------------------------------- lod1 atlas
 def tex_mean(mat, col):
-    m = {"brick": tex.lin("#935949"), "panel": (0.90, 0.898, 0.885), "seam": tex.lin("#863d34"), "rooms": (0.06, 0.07, 0.07), "glass": (0.05, 0.06, 0.06)}.get(mat, WHITE)
+    m = {"brick": tex.lin("#935949"), "panel": (0.90, 0.898, 0.885), "seam": tex.lin("#814f45"), "rooms": (0.06, 0.07, 0.07), "glass": (0.05, 0.06, 0.06)}.get(mat, WHITE)
     return tuple(min(1.0, a * b) for a, b in zip(m, col))
 
 

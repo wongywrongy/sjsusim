@@ -1,0 +1,178 @@
+/**
+ * Turns downloaded animation files (Mesh2Motion, CC0) into the motions of the game's skeleton.
+ *
+ *   npx tsx tools/people/clips.ts         .tmp/people/dl/anim/*.glb -> public/data/people/clips.{json,bin}
+ *
+ * A clip is kept as the way each limb frame turns (src/people/bones.ts), relative to the bone above it, so one clip fits
+ * every body. Hip movement is in leg lengths. Speeds are measured from the foot that stands on the ground.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { type Node, NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { B, BONES, COUNT, PARENT, type RestJoints, type V3, legOf, restFrames } from '../../src/people/bones';
+import { type Arr, mul, mulInv, nlerp, normalize, rotate } from '../../src/people/quat';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const from = join(root, '.tmp/people/dl/anim');
+const to = join(root, 'public/data/people');
+const FPS = 24;
+
+/** name in the game: [file, loops, moves]. `moves` clips get a stride. */
+const CLIPS: Record<string, [file: string, loop: boolean, moves?: boolean]> = {
+  idle: ['idle-subtle', true], idle_b: ['idle-a', true], listen: ['idle-listening', true], talk: ['idle-talking', true], phone_talk: ['idle-talkingphone', true], arms_folded: ['idle-foldarms', true], lamp: ['idle-torch', true],
+  walk: ['walk', true, true], walk_f: ['walk-female', true, true], walk_easy: ['walk-relaxed', true, true], walk_formal: ['walk-formal', true, true], walk_text: ['texting-walk', true, true], walk_back: ['walk-backwards', true, true],
+  jog: ['jog', true, true], run_f: ['run-female', true, true], sprint: ['sprint', true, true],
+  jump_start: ['jump-start', false], jump_air: ['jump-air', true], jump_land: ['jump-land', false],
+  sit_down: ['sitting-enter', false], sit: ['sitting-idle', true], sit_talk: ['sitting-talking', true], sit_write: ['sitting-writing', true], stand_up: ['sitting-exit', false],
+  door: ['open-door', false], reach: ['interact', false], wave: ['greeting', false], nod: ['head-nod', false], drink: ['consume', false],
+};
+
+await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+
+const source = (n: string) => n;
+const rest = await io.read(join(from, '_skeleton.glb'));
+const restNodes = new Map(rest.getRoot().listNodes().map((n) => [n.getName(), n]));
+const head = (n: string): V3 => restNodes.get(n)!.getWorldTranslation() as unknown as V3;
+const joints: RestJoints = Object.fromEntries(
+  BONES.map((n) => {
+    const s = n.slice(-2);
+    const tail = /_03_[lr]$/.test(n) ? head(`${n.slice(0, -4)}04_leaf${s}`) : head(n);
+    return [n, { head: head(source(n)), tail }];
+  }),
+);
+const F = restFrames(joints);
+const LEG = legOf(joints);
+const restWorld = new Float64Array(COUNT * 4);
+BONES.forEach((n, i) => restNodes.get(n)!.getWorldRotation().forEach((v, k) => (restWorld[i * 4 + k] = v)));
+
+interface Track {
+  t: Float32Array;
+  v: ArrayLike<number>;
+  width: number;
+  step: boolean;
+}
+function sample(tr: Track, t: number, out: number[]): void {
+  const { t: ts, v, width } = tr;
+  let i = 0;
+  while (i < ts.length - 2 && ts[i + 1]! <= t) i++;
+  const j = Math.min(i + 1, ts.length - 1);
+  const f = tr.step || j === i ? 0 : Math.max(0, Math.min(1, (t - ts[i]!) / (ts[j]! - ts[i]!)));
+  if (width === 4) nlerp(out, 0, Array.from({ length: 4 }, (_, k) => v[i * 4 + k]!), 0, Array.from({ length: 4 }, (_, k) => v[j * 4 + k]!), 0, f);
+  else for (let k = 0; k < 3; k++) out[k] = v[i * 3 + k]! * (1 - f) + v[j * 3 + k]! * f;
+}
+
+const header: Record<string, unknown> = {};
+const chunks: Buffer[] = [];
+let at = 0;
+for (const [name, [file, loop, moves]] of Object.entries(CLIPS)) {
+  const doc = await io.read(join(from, `${file}.glb`));
+  const anim = doc.getRoot().listAnimations()[0]!;
+  const tracks = new Map<Node, Record<string, Track>>();
+  let end = 0;
+  for (const c of anim.listChannels()) {
+    const s = c.getSampler()!;
+    const t = s.getInput()!.getArray() as Float32Array;
+    const o = s.getOutput()!;
+    const width = o.getElementSize();
+    const v = new Float32Array(o.getCount() * width);
+    const el: number[] = [];
+    for (let i = 0; i < o.getCount(); i++) v.set(o.getElement(i, el), i * width);
+    end = Math.max(end, t[t.length - 1]!);
+    const node = c.getTargetNode()!;
+    tracks.set(node, { ...tracks.get(node), [c.getTargetPath()!]: { t, v, width, step: s.getInterpolation() === 'STEP' } });
+  }
+  const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const frames = Math.max(2, Math.round(end * FPS)) + (loop ? 0 : 1);
+  const L = new Float32Array(frames * COUNT * 4);
+  const hips = new Float32Array(frames * 3);
+  const feet = { l: [] as V3[], r: [] as V3[] };
+  const q: number[] = [], p: number[] = [];
+  for (let f = 0; f < frames; f++) {
+    const time = (f / (loop ? frames : frames - 1)) * end;
+    const world = new Map<Node, { q: number[]; p: number[]; s: number[] }>();
+    const place = (n: Node): { q: number[]; p: number[]; s: number[] } => {
+      const known = world.get(n);
+      if (known) return known;
+      const tr = tracks.get(n);
+      const lq = [...n.getRotation()], lp = [...n.getTranslation()], ls = [...n.getScale()];
+      if (tr?.rotation) sample(tr.rotation, time, lq);
+      if (tr?.translation) sample(tr.translation, time, lp);
+      const up = n.getParentNode();
+      let w = { q: lq, p: lp, s: ls };
+      if (up) {
+        const u = place(up);
+        const wq = [0, 0, 0, 1], wp = [0, 0, 0];
+        mul(wq, 0, u.q, 0, lq, 0);
+        normalize(wq, 0);
+        rotate(wp, 0, u.q, 0, lp[0]! * u.s[0]!, lp[1]! * u.s[1]!, lp[2]! * u.s[2]!);
+        w = { q: wq, p: [wp[0]! + u.p[0]!, wp[1]! + u.p[1]!, wp[2]! + u.p[2]!], s: [u.s[0]! * ls[0]!, u.s[1]! * ls[1]!, u.s[2]! * ls[2]!] };
+      }
+      world.set(n, w);
+      return w;
+    };
+    const C = new Float64Array(COUNT * 4);
+    for (let i = 0; i < COUNT; i++) {
+      const w = place(nodes.get(BONES[i]!)!);
+      // How it has turned since rest, then the frame it had at rest.
+      const inv = [-restWorld[i * 4]!, -restWorld[i * 4 + 1]!, -restWorld[i * 4 + 2]!, restWorld[i * 4 + 3]!];
+      mul(q, 0, w.q, 0, inv, 0);
+      mul(C, i * 4, q, 0, F as Arr, i * 4);
+      if (PARENT[i]! < 0) L.set(C.subarray(i * 4, i * 4 + 4), (f * COUNT + i) * 4);
+      else mulInv(L, (f * COUNT + i) * 4, C, PARENT[i]! * 4, C, i * 4);
+      if (i === 0) for (let k = 0; k < 3; k++) hips[f * 3 + k] = (w.p[k]! - joints.pelvis!.head[k]!) / LEG;
+    }
+    for (const s of ['l', 'r'] as const) feet[s].push(world.get(nodes.get(`ball_${s}`)!)!.p as unknown as V3);
+    void p;
+  }
+  // The foot on the ground goes backward as fast as the person goes forward.
+  let stride: V3 | undefined;
+  let down: { l: number[]; r: number[] } | undefined;
+  if (moves) {
+    const v = [0, 0, 0];
+    let n = 0;
+    down = { l: [], r: [] };
+    for (const s of ['l', 'r'] as const) {
+      const low = Math.min(...feet[s].map((x) => x[1]));
+      for (let f = 0; f < frames; f++) {
+        const a = feet[s][f]!, b = feet[s][(f + 1) % frames]!;
+        const planted = a[1] < low + 0.02 && b[1] < low + 0.02;
+        down[s].push(planted ? 1 : 0);
+        if (!planted) continue;
+        for (let k = 0; k < 3; k++) v[k]! -= b[k]! - a[k]!;
+        n++;
+      }
+    }
+    stride = v.map((x) => +(((x / Math.max(1, n)) * frames) / LEG).toFixed(4)) as unknown as V3;
+  }
+  // Bones that hardly move in this clip are written once.
+  const still: number[] = [];
+  const parts: number[] = [];
+  for (let i = 0; i < COUNT; i++) {
+    let same = true;
+    for (let f = 1; f < frames && same; f++) {
+      let d = 0;
+      for (let k = 0; k < 4; k++) d += L[(f * COUNT + i) * 4 + k]! * L[i * 4 + k]!;
+      same = Math.abs(d) > 0.99999;
+    }
+    if (same) still.push(i);
+    for (let f = 0; f < (same ? 1 : frames); f++) {
+      const o = (f * COUNT + i) * 4;
+      const sign = L[o + 3]! < 0 ? -1 : 1;
+      for (let k = 0; k < 3; k++) parts.push(Math.round(L[o + k]! * sign * 32767));
+    }
+  }
+  for (const x of hips) parts.push(Math.max(-32767, Math.min(32767, Math.round(x * 16000))));
+  const b = Buffer.from(Int16Array.from(parts).buffer);
+  header[name] = { at, frames, seconds: +end.toFixed(4), loop, still, ...(stride && { stride }), ...(down && { down: { l: down.l.join(''), r: down.r.join('') } }) };
+  chunks.push(b);
+  at += b.length;
+  console.log(name.padEnd(12), file.padEnd(18), `${frames} frames`, stride ? `stride ${stride.map((x) => (x * LEG).toFixed(2)).join(' ')} m, ${((Math.hypot(stride[0], stride[2]) * LEG) / end).toFixed(2)} m/s` : '');
+}
+mkdirSync(to, { recursive: true });
+writeFileSync(join(to, 'clips.json'), JSON.stringify({ about: 'Made by tools/people/clips.ts from Mesh2Motion animations (CC0).', fps: FPS, bones: BONES, hips: 16000, clips: header }));
+writeFileSync(join(to, 'clips.bin'), Buffer.concat(chunks));
+console.log(`${Object.keys(header).length} clips, ${(at / 1e6).toFixed(2)} MB; leg ${LEG.toFixed(3)} m, B.head ${B.head}`);

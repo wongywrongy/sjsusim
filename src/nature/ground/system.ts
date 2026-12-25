@@ -55,6 +55,8 @@ export interface GroundStats {
   loadedChunks: number;
   loadedBytes: number;
   complete: boolean;
+  /** Where the player stood when the start chunks were chosen (x, z). */
+  startAt: [number, number];
   /** Whole map. */
   triangles: number;
   vertices: number;
@@ -238,6 +240,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
       loadedChunks: first.length,
       loadedBytes: first.reduce((s, c) => s + c.bytes, 0),
       complete: false,
+      startAt: [Math.round(px * 10) / 10, Math.round(pz * 10) / 10],
       triangles: index.triangles,
       vertices: index.vertices,
       buildMs: 0,
@@ -362,6 +365,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
       loadedChunks: built.mesh.chunks.length,
       loadedBytes: 0,
       complete: false,
+      startAt: [Math.round(ctx.player.position.x * 10) / 10, Math.round(ctx.player.position.z * 10) / 10],
       triangles: built.mesh.triangles,
       vertices: built.mesh.vertices,
       buildMs: Math.round(buildMs),

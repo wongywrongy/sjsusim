@@ -210,7 +210,7 @@ export const APARTMENT_WALLS = [
   'stucco_cream', 'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_tan', 'stucco_peach', 'stucco_peach',
   'stucco_sand', 'stucco_tan#b98468', 'stucco_tan#b98468', 'stucco_tan#a06650', 'stucco_gray#a89c8a', 'stucco_gray#a89c8a',
   // the cooler paints of the newer blocks
-  'stucco_sage', 'stucco_gray', 'stucco_blue', 'stucco_sage#8c9878', 'stucco_blue#8e98a0', 'stucco_gray#787a7c',
+  'stucco_sage', 'stucco_gray', 'stucco_blue', 'stucco_sage#969c88', 'stucco_blue#8e98a0', 'stucco_gray#787a7c',
 ] as const;
 
 export const COMMERCIAL_WALLS = [
@@ -230,6 +230,23 @@ export function colorDistance(a: string, b: string): number {
   const cb = materialDef(b).color;
   const d = (shift: number): number => ((ca >> shift) & 255) - ((cb >> shift) & 255);
   return Math.hypot(d(16), d(8), d(0));
+}
+
+/**
+ * A colour no brighter than `max` (linear luminance, 0..1), hue kept: '#rrggbb', or what was given when that is no colour.
+ * For colours measured from photos: a white roof with its dirt photographs around 0.55 to 0.6, and anything above reads as a blank sheet at noon.
+ */
+export function capBrightness(hex: unknown, max: number): unknown {
+  const c = parseHexColor(hex);
+  if (c === null) return hex;
+  const lin = [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (y <= max) return `#${c.toString(16).padStart(6, '0')}`;
+  const out = lin.map((v) => {
+    const k = (v * max) / y;
+    return Math.round(255 * Math.min(1, k <= 0.0031308 ? k * 12.92 : 1.055 * k ** (1 / 2.4) - 0.055));
+  }) as [number, number, number];
+  return `#${((out[0] << 16) | (out[1] << 8) | out[2]).toString(16).padStart(6, '0')}`;
 }
 
 /** Below this two walls read as the same colour from across a street. */

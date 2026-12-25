@@ -207,7 +207,7 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
         const d = Math.hypot(l.x - s.x, l.z - s.z);
         if (d > 90 || lit(run, i) || !open(run, i)) return;
         const turn = Math.abs(wrapAngle(bearing(l.x - s.x, l.z - s.z) - v));
-        const c = d * (1 + 1.1 * turn) * (0.85 + 0.3 * rnd()) * (asleep(run, i) ? 1 : 1.5);
+        const c = d * (1 + 1.1 * turn) * (0.85 + 0.3 * rnd()) * (asleep(run, i) ? 1 : 2.4);
         if (turn < 1.7 && c < best && segmentClear(col, here(s), l.pass, 0.05)) {
           best = c;
           want = i;

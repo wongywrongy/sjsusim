@@ -8,6 +8,7 @@ nothing was baked) and fit.json.
     R  what is missing once G has taken away the hidden sky: traced light / the light the game's shader would give, with
        three's multi-bounce curve undone for an average albedo. 1 on everything that stands free.
     G  sky seen / sky an open surface with this normal would see. 1 on open roofs and on open walls.
+       Times what is near: corners, reveals, eaves and wall feet are drawn darker than they measure, on purpose.
     B  the building's own lamps and lit windows.
 
 Every chart gets its own grid. The first and the last texel centers lie exactly on the chart's rim, so the filter never
@@ -23,10 +24,13 @@ from scipy.sparse.linalg import cg
 
 BLOCKED, BOUNCE = 0.21, 0.20           # src/light: walls without sun, ground, relative to sky light on open level ground
 ALBEDO = 0.35                          # for undoing computeMultiBounceOcclusion
-R_MIN = 0.25
+R_MIN = 0.12
+# Strength. 1 and 0 would be what a light meter reads, which hardly shows next to the sun; the look asks for more depth.
+SKY = 1.35                             # power on the share of the sky
+NEAR = 1.5                             # power on the share of the view that is free for the first two meters
 
 
-def layers(ch, li):
+def layers(ch, li, sky_power=SKY, near_power=NEAR):
     """R, G, B and a weight per sample."""
     ny = ch["s_nrm"][:, 1].astype(float)
     sky, bounce = li["sky"].astype(float), li["bounce"].astype(float)
@@ -35,6 +39,9 @@ def layers(ch, li):
     g = np.where(open_ > 0.04, np.minimum(sky / np.maximum(open_, 0.04), 1.3), 1.0)
     model = np.minimum(sky, open_) + BLOCKED * np.maximum(open_ - sky, 0) + BOUNCE * (1 - ny) / 2
     want = np.clip((sky + bounce) / np.maximum(model, 1e-3), 0, 1.3)
+    if "near" in li.files:
+        want *= np.clip(li["near"].astype(float) / 0.985, 0, 1) ** near_power
+    g = np.where(g < 1, np.maximum(g, 0) ** sky_power, g)
     x = np.linspace(0, 1, 2001)
     a, b, c = 2.0404 * ALBEDO - 0.3324, -4.7951 * ALBEDO + 0.6417, 2.7552 * ALBEDO + 0.6903
     r = np.where(want < 1, np.interp(want, np.maximum(x, ((x * a + b) * x + c) * x), x), want)
@@ -169,7 +176,8 @@ def main():
     size = np.maximum(ch["size"], 1e-6)
     chart = ch["chart"][ch["s_tri"]]
     n = len(size)
-    val, w, raw = layers(ch, li)
+    number = lambda name, d: float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else d
+    val, w, raw = layers(ch, li, number("--sky", SKY), number("--near", NEAR))
     # A chart that is buried as a whole is never seen; it takes whatever it measured.
     dead = np.bincount(chart, w, n) < 0.02 * np.bincount(chart, raw, n)
     w = np.where(dead[chart], raw, w) + 1e-7 * raw
@@ -230,7 +238,8 @@ def main():
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
     # Surfaces with nothing in the way have to come out untouched.
-    free = (li["sky"] / np.maximum((1 + ch["s_nrm"][:, 1]) / 2, 0.04) > 0.985) & (li["back"] < 0.02) & (ch["s_nrm"][:, 1] > -0.05)
+    clear = li["near"] > 0.98 if "near" in li.files else True
+    free = clear & (li["sky"] / np.maximum((1 + ch["s_nrm"][:, 1]) / 2, 0.04) > 0.985) & (li["back"] < 0.02) & (ch["s_nrm"][:, 1] > -0.05)
     report = {"width": width, "height": height, "charts": int(n), "blocks": len(blocks), "texels": texels, "missRGB": [round(float(q), 4) for q in miss],
               "openRG": [round(float(np.average(at[free, k], weights=raw[free])), 4) for k in (0, 1)] if free.any() else None,
               "meanRGB": [round(float(q), 3) for q in np.average(val, axis=0, weights=w)], "darkest5": [round(float(q), 3) for q in np.percentile(val[w > raw * 0.5][:, :2], 5, axis=0)]}

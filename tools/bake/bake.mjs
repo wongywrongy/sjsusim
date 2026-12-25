@@ -8,22 +8,22 @@
 //   node tools/bake/bake.mjs --check                   every landmark that has a bake: up to date, missing from the GLB, or old
 //   node tools/bake/bake.mjs --all                     the same as naming every landmark that has a bake
 //     --force      bake again even if nothing changed          --samples 512   rays per point
+//     --refit      only make the picture again from the light traced last (after changing the strength in fit.py)
 //     --cpu        bake on the processor (for trying things)   --to DIR        write the GLBs there, leave public/ alone
 //     --accept 1   percent of the surface that may have changed since the bake; it borrows its shade from next to it
 //
-// ORDER AFTER A CHANGE:  build.py  ->  this  ->  tools/assets/optimize.mjs (once the landmarks use it).
-// Running it on an optimized or an already baked file is fine.
+// ORDER AFTER A CHANGE:  build.py  ->  this  ->  tools/assets/gpu-models.mjs (part of npm run postdata).
+// Running it on an already baked file is fine.
 //
 // WHERE: results lie in blender/bake/results/<file>.bake (keep them: they are the bake), work files in .tmp/bake/.
-// The GLB gets one KTX2 picture in its glTF occlusion slot on the second UV set, without mipmaps, and
-// asset.extras.bake = { key }. R, G and B are explained in tools/bake/fit.py; src/light reads them.
+// The GLB gets one lossless WebP in its glTF occlusion slot on the second UV set and asset.extras.bake
+// = { key }, by which gpu-models.mjs knows to make it KTX2 without mipmaps or resizing. R, G and B are explained in tools/bake/fit.py; src/light reads them.
 // STEPS: dump.mjs (GLB to arrays), charts.py (flat pieces, sample points, neighbors), blender/bake/trace.py (Cycles),
 // fit.py (picture and UVs), lib/result.mjs (into the GLB). Python steps need numpy and scipy: .venv has both.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeToKTX2 } from 'ktx2-encoder';
 import sharp from 'sharp';
 import { gpuBytes, weighGlb } from '../assets/lib/glb.mjs';
 import { dump } from './dump.mjs';
@@ -38,7 +38,7 @@ const python = [join(root, '.venv/Scripts/python.exe'), join(root, '.venv/bin/py
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
 const value = (n, d) => (flag(n) ? args[args.indexOf(`--${n}`) + 1] : d);
-const taking = new Set(['samples', 'to', 'accept'].filter(flag).map((n) => args.indexOf(`--${n}`) + 1));
+const taking = new Set(['samples', 'to', 'accept', 'sky', 'near'].filter(flag).map((n) => args.indexOf(`--${n}`) + 1));
 const names = args.filter((a, i) => !a.startsWith('--') && !taking.has(i));
 const accept = Number(value('accept', 1)) / 100;
 const samples = value('samples', '512');
@@ -49,6 +49,8 @@ const run = (cmd, a) => {
   for (const line of text.split(/\r?\n/)) if (/^\[(charts|trace|fit|gpu|lock)/.test(line) && !/round \d/.test(line)) console.log(line);
   if (r.status !== 0) throw new Error(`${relative(root, a.find((x) => /\.(py|mjs)$/.test(x)) ?? cmd)} failed\n${text.slice(-2500)}`);
 };
+/** The Python steps take a gigabyte or two: only as many at once as the memory allows. */
+const heavy = (a) => run(process.execPath, ['tools/lock-run.mjs', 'heavy:3', '--', python, ...a]);
 const MB = (n) => (n / 1e6).toFixed(2);
 const levels = (name) => [name, `${name}_lod1`].filter((n) => existsSync(join(MODELS, `${n}.glb`)));
 
@@ -63,38 +65,31 @@ async function around() {
     if (!file) continue;
     const out = join(WORK, '_around', name);
     const done = join(out, 'model.json');
-    if (!existsSync(done) || statSync(done).mtimeMs < statSync(file).mtimeMs) await dump(file, out);
+    // BAKE_AROUND=keep: several bakes side by side must not write here at the same time.
+    if (!existsSync(done) || (process.env.BAKE_AROUND !== 'keep' && statSync(done).mtimeMs < statSync(file).mtimeMs)) await dump(file, out);
     at[id] = out;
   }
   return at;
 }
 
-async function picture(png) {
-  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { log } = console;
-  console.log = () => {};
-  const out = await encodeToKTX2(new Uint8Array(data), {
-    isUASTC: true, needSupercompression: true, uastcLDRQualityLevel: 3, enableRDO: true, rdoQualityLevel: 0.75, generateMipmap: false, isPerceptual: false, isSetKTX2SRGBTransferFunc: false,
-    imageDecoder: async (b) => ({ width: info.width, height: info.height, data: new Uint8Array(b) }),
-  }).finally(() => (console.log = log));
-  return Buffer.from(out);
-}
+/** Red, green and blue have to come back exactly as they went in. */
+const picture = (png) => sharp(png).webp({ lossless: true, exact: true, effort: 6 }).toBuffer();
 
 async function bake(name, list) {
   const id = idOf.get(name);
   if (!id) throw new Error(`no building in the manifest uses models/landmarks/${name}.glb`);
-  const near = await around();
   const work = (n) => join(WORK, n);
-  for (const n of list) {
+  const near = flag('refit') ? {} : await around();
+  for (const n of flag('refit') ? [] : list) {
     await dump(join(MODELS, `${n}.glb`), join(work(n), 'model'));
     writeFileSync(join(work(n), 'neighbors.json'), JSON.stringify(near));
-    run(python, ['tools/bake/charts.py', work(n), id, ...(n.endsWith('_lod1') ? ['--lod1'] : [])]);
+    heavy(['tools/bake/charts.py', work(n), id, ...(n.endsWith('_lod1') ? ['--lod1'] : [])]);
   }
   // One short job for both levels; everything else happens outside the lock.
-  run(process.execPath, ['tools/blender.mjs', ...(flag('cpu') ? [] : ['--gpu']), 'blender/bake/trace.py', '--', ...list.map((n) => relative(root, work(n)).replaceAll('\\', '/')), '--samples', samples, ...(flag('cpu') ? ['--cpu'] : [])]);
+  if (!flag('refit')) run(process.execPath, ['tools/blender.mjs', ...(flag('cpu') ? [] : ['--gpu']), 'blender/bake/trace.py', '--', ...list.map((n) => relative(root, work(n)).replaceAll('\\', '/')), '--samples', samples, ...(flag('cpu') ? ['--cpu'] : [])]);
   mkdirSync(RESULTS, { recursive: true });
   for (const n of list) {
-    run(python, ['tools/bake/fit.py', work(n), ...(n.endsWith('_lod1') ? ['--lod1'] : [])]);
+    heavy(['tools/bake/fit.py', work(n), ...(n.endsWith('_lod1') ? ['--lod1'] : []), ...['sky', 'near'].flatMap((k) => (flag(k) ? [`--${k}`, value(k)] : []))]);
     const floats = (f) => { const b = readFileSync(join(work(n), f)); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
     const fit = JSON.parse(readFileSync(join(work(n), 'fit.json'), 'utf8'));
     writeResult(join(RESULTS, `${n}.bake`), {
@@ -138,16 +133,16 @@ async function put(n, write) {
 async function main() {
   const known = existsSync(RESULTS) ? readdirSync(RESULTS).filter((f) => f.endsWith('.bake')).map((f) => f.replace(/(_lod1)?\.bake$/, '')) : [];
   const list = flag('check') || flag('all') ? [...new Set([...names, ...known])] : names;
-  if (!list.length) { console.error('usage: node tools/bake/bake.mjs <landmark ...> [--bake] [--force] [--check] [--all] [--accept 1] [--samples 512] [--cpu] [--to DIR]'); process.exit(2); }
+  if (!list.length) { console.error('usage: node tools/bake/bake.mjs <landmark ...> [--bake] [--force] [--refit] [--check] [--all] [--accept 1] [--samples 512] [--cpu] [--to DIR]'); process.exit(2); }
   let bad = 0;
   for (const name of list) {
     const files = levels(name);
     if (!files.length) { console.error(`${name}: no such model in public/models/landmarks`); bad++; continue; }
-    if (flag('bake') || flag('force')) {
+    if (flag('bake') || flag('force') || flag('refit')) {
       const old = [];
       for (const n of files) {
         const r = readResult(join(RESULTS, `${n}.bake`));
-        if (flag('force') || !r || (await compare(join(MODELS, `${n}.glb`), r)).changed > accept) old.push(n);
+        if (flag('force') || flag('refit') || !r || (await compare(join(MODELS, `${n}.glb`), r)).changed > accept) old.push(n);
       }
       if (old.length) await bake(name, old);
     }

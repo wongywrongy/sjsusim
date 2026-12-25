@@ -10,7 +10,7 @@ An outline gets in when all of this holds:
   - it is at least 15 m2 and not underground;
   - lidar (2020) has a roof inside it: 2 m or higher on at least a third of it;
   - somebody looked at it in the 2026 photo and wrote its kind in seen.json ("overture"). New ones are printed.
-Height: the 90th percentile of the lidar roof points inside. Outline: Overture, rounded to the centimeter.
+Height: the 90th percentile of the lidar roof points inside. Outline: Overture, moved by SHIFT.
 """
 import json
 import sys
@@ -28,10 +28,11 @@ import geom  # noqa: E402
 
 MIN_AREA, MIN_HEIGHT, MIN_ROOF = 15.0, 2.0, 0.33
 BUILDING = 6            # lidar class
+SHIFT = (0.6, 0.25)     # m, east and south: what puts the outlines without OpenStreetMap on the lidar roofs (13 measured)
 
 
 def local(g):
-    return shapely.transform(g, lambda a: np.array([coords.to_local(lat, lon) for lon, lat in a]))
+    return shapely.transform(g, lambda a: np.array([coords.to_local(lat, lon) for lon, lat in a]) + SHIFT)
 
 
 def ring(points, ccw):

@@ -272,6 +272,19 @@ describe('hand-made models that do not fit into memory all at once', () => {
     expect(blank).toBe(0);
   });
 
+  it('has the full version in memory well before it is shown, and keeps it well behind the player', () => {
+    const far = makeItem({ id: 'far', pool: 'models', box: [-20, 0, -40, 20, 15, -10], near: 120, mid: 1e9, early: 100, size: [40 * MB, 4 * MB], gain: [0.4, 3] });
+    const p = new Planner([far], { downloads: 6, lookAhead: 0, ceilings: { models: 125 * MB } });
+    settle(p, at(0, 225));
+    expect([far.state[0], far.shown]).toEqual(['idle', 1]);
+    settle(p, at(0, 205));
+    expect([far.state[0], far.shown]).toEqual(['ready', 1]);
+    settle(p, at(0, 105));
+    expect(far.shown).toBe(0);
+    settle(p, at(0, 230, { dirZ: 1 }));
+    expect([far.state[0], far.shown]).toEqual(['ready', 1]);
+  });
+
   it('is still when the player turns around or paces up and down', () => {
     const p = row();
     settle(p, at(270, 0));

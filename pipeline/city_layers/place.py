@@ -39,6 +39,7 @@ SETBACK = {"street_light": 0.6, "street_lamp": 0.6, "parking_meter": 0.45, "bike
 #: how far in the road or behind the curb a thing may be and still belong to that curb
 BELONGS = {"street_light": (-4.0, 4.0), "street_lamp": (-2.0, 0.6), "parking_meter": (-2.0, 2.0), "bike_rack": (-1.5, 0.9)}
 WALK_CLEAR = 1.2            # kept from the middle of a walkway
+DOOR_OUT = 6.0              # and from the first meters in front of a door
 LAMP_HEIGHT = 9.6           # median height of the lamp heads in the lidar
 ARMS = {"8 FT": 2.4, "6 FT": 1.8, "4 FT TO 6 FT": 1.5, "6 FT OR 8 FT": 2.1, "10 FT OR 12 FT": 3.4, "30 INCHES": 0.8, "OTHER": 2.4}
 CLASSES = {"Class 4": "protected", "Class 2 (Buffered)": "buffered", "Class 2 (Basic)": "lane",
@@ -137,6 +138,11 @@ class Placer:
         # the mapped lines, not nav/walk.json: nav bends its lines around the things placed here
         self.walks = shapely.MultiLineString([w["points"] for w in read("paths.json") if w["kind"] in ("footway", "path", "pedestrian", "cycleway")])
         shapely.prepare(self.walks)
+        # the way out of every door: its place does not depend on the things placed here either
+        doors = self.base / "nav" / "doors.json"
+        doors = json.loads(doors.read_text(encoding="utf-8")) if doors.exists() else []
+        out = [(d["x"], d["z"], math.radians(d["bearingDeg"])) for d in (doors["doors"] if isinstance(doors, dict) else doors)]
+        self.exits = shapely.MultiLineString([[(x, z), (x + DOOR_OUT * math.sin(b), z - DOOR_OUT * math.cos(b))] for x, z, b in out])
         self.seen = json.loads((HERE / "seen.json").read_text(encoding="utf-8")) if area == "campus" else {}
         self.points, self.lines, self.placed = [], [], []
         self.report = {}
@@ -191,6 +197,8 @@ class Placer:
             if self.placed:
                 tight += max(0.0, 0.8 - np.hypot(*(np.array(self.placed) - q).T).min()) * 3
             tight += max(0.0, WALK_CLEAR - self.walks.distance(pt))
+            if not self.exits.is_empty:
+                tight += max(0.0, WALK_CLEAR - self.exits.distance(pt)) * 2
             cost = tight + abs(step) * 0.1
             if best is None or cost < best[0] - 1e-9:
                 best = (cost, q, n)

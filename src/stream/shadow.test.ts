@@ -4,6 +4,7 @@ import type { Placement } from '../app/placements';
 import { Compiler } from './compile';
 import { Fader } from './fade';
 import { ObjectLayer, inspect } from './objects';
+import { SETTINGS } from './settings';
 import { castsShadow, glassCasts, isGlassMesh, setGlassCasts, watchGlass } from './shadow';
 import type { ZoneFiles } from './zones';
 
@@ -15,7 +16,7 @@ afterEach(() => ['w1', 'w2'].forEach((id) => setGlassCasts(id, true)));
 
 const objects = (): ObjectLayer => {
   const renderer = {} as WebGLRenderer;
-  return new ObjectLayer(new Fader(0.3), renderer, new Compiler(renderer, new Scene(), new PerspectiveCamera()));
+  return new ObjectLayer(new Fader(0.3), renderer, new Compiler(renderer, new Scene(), new PerspectiveCamera()), SETTINGS.medium);
 };
 
 describe('the shadow of glass', () => {

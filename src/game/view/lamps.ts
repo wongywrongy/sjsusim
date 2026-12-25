@@ -228,7 +228,7 @@ export class Lamps {
     const up = lcU[U.NIGHT * 4 + 1]!;
     this.field.lamps.forEach((l, i) => {
       const dark = this.level(i, now) < 0.05;
-      this.look.array[i] = dark ? (wanted(i) ? 1 : 0.5) * up : 0;
+      this.look.array[i] = dark ? (wanted(i) ? 1 : 0.3) * up : 0;
       if (dark && Math.hypot(l.x - x, l.z - z) < HOODS) {
         const [half, from, to] = HEADS[l.head] ?? HEADS.post!;
         this.hoods.setMatrixAt(this.hoods.count++, m.makeScale(half, to - from, half).setPosition(l.x, l.groundY + l.height + from, l.z));

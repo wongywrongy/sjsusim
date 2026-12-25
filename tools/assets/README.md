@@ -8,43 +8,41 @@ Never judge by frame rate on the RTX 4090. Compare these numbers instead.
 | Per frame or per session | Low: phone, 720p, 30 fps | Medium: MacBook Air, 1080p, 60 fps | High: desktop GPU, 1440p | How to read it |
 |---|---|---|---|---|
 | Draw calls, every pass | 250 | **600** | 1,400 | `window.__stats.calls` |
-| Triangles, every pass | 0.5 M | **1.8 M** | 5 M | `window.__stats.triangles` |
+| Triangles, every pass | 0.5 M | **1.8 M** | 6 M | `window.__stats.triangles` |
 | Simulation, all of `step()` | 4 ms | **3 ms** | 3 ms | `performance.now()` around `step()` |
-| Texture memory, shadow maps included | 120 MB | **400 MB** | 900 MB | `node tools/assets/check.mjs` |
-| Geometry memory | 70 MB | **180 MB** | 400 MB | sum of buffer sizes |
-| Download before the player can walk | 8 MB | **15 MB** | 20 MB | `node tools/assets/measure-load.mjs` |
-| Download after seeing the whole campus | 50 MB | **150 MB** | 220 MB | same, with `--tour` |
+| Texture memory, shadow maps included | 120 MB | **700 MB** | 3,000 MB | `node tools/assets/check.mjs` |
+| Geometry memory | 70 MB | **240 MB** | 800 MB | sum of buffer sizes |
 
 "Every pass" means shadows count: an object seen by the camera and two shadow cascades costs three times its triangles
 and three draw calls. Why each limit is what it is: the `why` lines in `budgets.json`.
 
-**People and cars.** The People track may use up to 70% of the "people + cars" share (medium: 70 draw calls, 210 k
-triangles, 28 MB of textures); the rest is held back for cars. So the campus without them has to stay under 500 draw calls, 1.5 M triangles, 360 MB of textures and 165 MB of geometry at medium (low: 215, 0.4 M, 107 MB,
-65 MB).
+Download size and loading time are not limits (owner, 25 December). Expected sizes are under `information` in
+`budgets.json`; going over them fails nothing. Use 2K textures where a surface is seen up close.
 
-### Your share at medium
+**People and cars.** The People track may use up to 70% of the "people + cars" share; the rest is held back for cars. The
+campus without them has to stay under the limit minus that share.
 
-| Track | Draw calls | Triangles | Textures | Geometry | Before walking | Total download |
-|---|---|---|---|---|---|---|
-| Generated buildings (tiles) | 150 | 500 k | facade kit: 45 MB | 75 MB | 3.5 MB + 1.5 MB facade textures | 17 MB + 6 MB |
-| Landmarks, hero props and interiors, all together | 90 | 300 k | 120 MB | 38 MB | 2.5 MB | 73 MB |
-| Nature and furniture | 120 | 430 k | 50 MB | 20 MB | 1.2 MB | 15 MB |
-| Ground | 30 | 120 k | 65 MB | 12 MB | 2.5 MB | 6 MB |
-| Light (sky, post, shadow maps) | 20 | 5 k | 50 MB | | 0.4 MB | 2 MB |
-| Ride and player | 35 | 70 k | 15 MB | 6 MB | 0.4 MB | 5 MB |
-| **People + cars** (people up to 70%) | 100 | 300 k | 40 MB | 15 MB | none: they arrive after the start | 12 MB |
-| Game | 25 | 25 k | | | | |
-| Backdrop | 10 | 30 k | 15 MB | 4 MB | | 5 MB |
-| Sound | | | | | none: it loads after the first click | 4 MB |
-| Code | | | | | 1 MB | 2 MB |
-| Terrain, manifest, other JSON | | | | | 2 MB | 3 MB |
-| Reserve (ask the lead) | 20 | 20 k | | 10 MB | | |
+### Your share at medium, and textures at high
 
+| Track | Draw calls | Triangles | Textures | Geometry | Textures at high |
+|---|---|---|---|---|---|
+| Generated buildings (tiles) | 150 | 500 k | facade kit: 45 MB | 90 MB | 200 MB |
+| Landmarks, hero props and interiors, all together | 90 | 300 k | 230 MB | 55 MB | 1,000 MB |
+| Surfaces (shared detail on every wall) | none | none | 60 MB | | 300 MB |
+| Nature and furniture | 120 | 430 k | 140 MB | 35 MB | 600 MB |
+| Ground | 30 | 120 k | 100 MB | 18 MB | 400 MB |
+| Light (sky, post, shadow maps) | 20 | 5 k | 50 MB | | 200 MB |
+| Ride and player | 35 | 70 k | 15 MB | 6 MB | 50 MB |
+| **People + cars** (people up to 70%) | 100 | 300 k | 45 MB | 18 MB | 200 MB |
+| Game | 25 | 25 k | | | |
+| Backdrop | 10 | 30 k | 15 MB | 5 MB | 50 MB |
+| Reserve (ask the lead) | 20 | 20 k | | 13 MB | |
+
+At high, triangles go to nature (1.95 M), generated buildings (1.3 M), landmarks (1 M) and ground (0.5 M).
 Low and high shares are in `budgets.json` under `limits.<name>.share`.
 
-**One interior** (only one is loaded near the player) may use 150 draw calls, 300 k triangles, 60 MB of textures and 8 MB of
-download at medium. Draws and triangles come from what the outdoor world saves while you are inside, textures and download
-from the landmarks' share.
+**One interior** (only one is loaded near the player) may use 150 draw calls, 300 k triangles and 100 MB of textures at medium.
+Draws and triangles come from what the outdoor world saves while you are inside, textures from the landmarks' share.
 
 Sound is the same at every level: 3.2 MB of files, 0.4 MB of map data, at most 55 MB decoded in main memory (49 to 52 MB
 measured) and 0.05 ms of `update()` per frame (0.02 ms measured).
@@ -61,25 +59,27 @@ laptop nobody here has measured yet.
 
 ### Limits per file
 
-| File | Triangles | Size | Draws (primitives) | Largest texture |
+| File | Triangles | Usual size (no limit) | Draws (primitives) | Largest texture |
 |---|---|---|---|---|
-| `models/landmarks/<name>.glb` | 200 k | 6 MB | 12 | 2048 px |
+| `models/landmarks/<name>.glb` | 200 k | 6 MB | 12 | 4096 px, but 2048 is plenty |
 | `models/landmarks/<name>_lod1.glb` | 15 k | 1 MB | 4 | 1024 px |
-| Trees and plants: lod0 / `_lod1` / `_lod2` | 15 k / 3 k / 300 | 1.5 / 0.4 / 0.1 MB | 2 / 2 / 1 | 2048 / 1024 / 1024 px |
+| Trees and plants: lod0 / `_lod1` / `_lod2` | 40 k / 3 k / 300 | 1.5 / 0.4 / 0.1 MB | 2 / 2 / 1 | 2048 px each |
 | Furniture: lod0 / `_lod1` | 5 k / 800 | 0.3 / 0.05 MB | 3 / 2 | 1024 / 512 px |
 | Ride: lod0 / `_lod1` | 30 k / 3 k | 1.5 / 0.2 MB | 6 / 2 | 1024 / 512 px |
-| People, all detail levels in one file | 30 k | 1.2 MB | 3 | 1024 px |
+| People, all detail levels in one file | 30 k | 1.2 MB | 4 | 2048 px, 8 MB on the GPU |
 | Interiors, per file | 100 k | 3 MB | 12 | 2048 px |
+| Interior kits (`*_kit.glb`) | 100 k | 3 MB | no limit: a room uses a few parts | 2048 px |
 | Any other model: lod0 / `_lod1` | 50 k / 5 k | 2 / 0.5 MB | 8 / 4 | 2048 / 1024 px |
-| Tiling textures | | 0.7 MB at 1k, 0.2 MB at 512 | | 1024 px (`_2k` files for high only) |
+| Tiling textures | | 1.6 MB at 2k, 0.7 MB at 1k | | 2048 px |
 
 ### What saves the most
 
 - **Draw calls:** one primitive per material. Share materials, put small colour differences in vertex colours, instance
   anything that repeats. A building made of 40 objects with 12 materials should export as 12 primitives.
-- **Texture memory:** pixels count, not file size. 2048 px costs 22 MB as WebP, JPG or PNG and 3 to 6 MB as KTX2.
+- **Texture memory:** pixels count, not file size. 2048 px costs 22 MB as WebP, JPG or PNG and 5.6 MB as KTX2.
 - **Shadows:** small things (leaves far away, window frames, bolts) should not cast. Set `castShadow = false`.
-- **Download:** ship meshopt-compressed GLBs with WebP textures. `gpu-models.mjs` turns the textures into KTX2 for the game.
+- **Download:** ship meshopt-compressed GLBs with WebP textures. `gpu-models.mjs` turns the textures into KTX2 for the
+  game, at their own size and full quality.
 
 ## Commands
 

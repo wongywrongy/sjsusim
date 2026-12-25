@@ -117,13 +117,15 @@ declare global {
 const DOORS = 'data/nav/doors.json';
 const TILES = 'data/tiles/';
 /** The player waits this long for the surroundings at most; after that they stream in while walking. */
-const PATIENCE_MS = 20_000;
+const PATIENCE_MS = 60_000;
 
 interface Arrival {
   item: Item;
   level: Fine;
   cargo: Cargo;
 }
+
+class Stalled extends Error {}
 
 const keyOf = (item: Item, level: Fine): string => `${item.pool}/${item.id}/${level}`;
 const isRegion = (item: Item): item is RegionItem => item.pool === REGION_POOL;
@@ -201,7 +203,7 @@ class StreamSystem implements GameSystem {
     this.compiler = new Compiler(renderer, scene, camera);
     this.bank = new Bank(this.source, this.fader, renderer, this.compiler);
     this.tiles = new TileLayer(this.bank, this.fader, new Passes(renderer), this.s);
-    this.objects = new ObjectLayer(this.fader, renderer, this.compiler);
+    this.objects = new ObjectLayer(this.fader, renderer, this.compiler, this.s);
     // The app's stats and the QA scripts look things up under these names.
     this.tiles.group.name = PLACEHOLDER.buildings;
     const modelsElsewhere = scene.getObjectByName('models') !== undefined;
@@ -288,8 +290,8 @@ class StreamSystem implements GameSystem {
   private firstPicture(): Promise<void> {
     const { planner, s } = this;
     const within = (it: Item): boolean => it.distance <= s.first[isRegion(it) ? 1 : 0];
-    // A model starts with its light version if it has one: the full one is often several MB, and comes while walking.
-    const light = (it: Item): boolean => it.pool === MODEL_POOL && it.state[1] !== 'absent' && it.failures[1] < 2;
+    // Further away a model starts with its light version if it has one; the full one comes while walking.
+    const light = (it: Item): boolean => it.pool === MODEL_POOL && it.distance > s.firstFull && it.state[1] !== 'absent' && it.failures[1] < 2;
     planner.only = (it, level) => within(it) && level >= it.want && !(level === 0 && light(it));
     return new Promise((resolve) => {
       const done = (): void => {
@@ -309,6 +311,7 @@ class StreamSystem implements GameSystem {
         const dead = (it: Item, l: Fine): boolean => it.state[l] === 'absent' || it.failures[l] >= 2;
         const open = planner.items.some((it) => {
           if (it.want === 2 || !within(it)) return false;
+          if (it.pool === MODEL_POOL && it.want === 0 && it.distance <= s.firstFull && !dead(it, 0)) return !landed(it, 0);
           if (it.pool === MODEL_POOL) return !landed(it, 1) && !landed(it, 0) && !(dead(it, 1) && dead(it, 0));
           return !landed(it, it.want as Fine) && !dead(it, it.want as Fine);
         });
@@ -331,9 +334,16 @@ class StreamSystem implements GameSystem {
     const query = version && `?v=${version}`;
     let bytes: ArrayBuffer;
     if (this.running) {
-      const res = await fetch(assets.url(path) + query, { signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      bytes = await res.arrayBuffer();
+      // A connection that hangs would keep one of the few download slots for good.
+      const late = AbortSignal.timeout(20_000 + assets.size(path) / 50);
+      try {
+        const res = await fetch(assets.url(path) + query, { signal: AbortSignal.any([signal, late]) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        bytes = await res.arrayBuffer();
+      } catch (e) {
+        if (late.aborted && !signal.aborted) throw new Stalled(path);
+        throw e;
+      }
     } else {
       // Through the app, so the loading bar moves.
       assets.plan([path]);
@@ -389,17 +399,19 @@ class StreamSystem implements GameSystem {
   }
 
   private doors: Promise<ReadonlyMap<string, readonly DoorLink[]>> | null = null;
+  private walls: Promise<ReadonlyMap<string, string>> | null = null;
 
-  /** Build in the browser what the tile files don't have, with its real doors and on its real ground. */
+  /** Build in the browser what the tile files don't have, with its real doors, its own wall and on its real ground. */
   private async make(list: { entry: BuildingEntry; front: XZ | null; tile: number }[], lod: 0 | 1 | 2, origin: [number, number, number]): Promise<GpuTile> {
-    const { assets, groundAt } = this.app;
+    const { assets, groundAt, manifest } = this.app;
     this.doors ??= (async () => {
       if (!assets.has(DOORS)) return new Map();
       const [file, { doorsByBuilding }] = await Promise.all([assets.json<unknown>(DOORS), import('../facade/core/doors')]);
       return doorsByBuilding(file);
     })().catch(() => new Map());
-    const doors = await this.doors;
-    return this.maker.call({ entries: list.map(({ entry, front, tile }) => ({ entry, tile, site: siteOf(entry, front, doors, groundAt) })), lod, origin });
+    this.walls ??= import('../facade/core/variety').then(({ wallColors }) => wallColors(manifest.buildings)).catch(() => new Map());
+    const [doors, walls] = await Promise.all([this.doors, this.walls]);
+    return this.maker.call({ entries: list.map(({ entry, front, tile }) => ({ entry, tile, site: siteOf(entry, front, doors, walls, groundAt) })), lod, origin });
   }
 
   /** The region's buildings at the far level, and its tiles for the planner. */
@@ -447,7 +459,7 @@ class StreamSystem implements GameSystem {
           // Cancelled by the planner, which has already put the level back to idle.
           if (this.stopped || abort.signal.aborted) return;
           item.state[level] = 'idle';
-          item.failures[level]++;
+          if (!(e instanceof Stalled)) item.failures[level]++; // a slow line is no reason to give up on a file
           if (isRegion(item)) this.closeRegion(item);
           if (item.failures[level] < 2) return; // tried once more, when its turn comes again
           this.stats.failed++;

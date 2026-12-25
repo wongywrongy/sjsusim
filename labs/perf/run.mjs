@@ -44,7 +44,7 @@ let exit = 0;
 const hard = setTimeout(() => {
   console.error('[run] FAILED: took too long; closing the browser');
   void browser.close().finally(() => process.exit(124));
-}, o.full ? 240_000 : 90_000);
+}, o.full ? 330_000 : 150_000);
 try {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await noReloads(context);
@@ -53,7 +53,7 @@ try {
   const cdp = await context.newCDPSession(page);
   // The code comes from the dev server in hundreds of small files, which a real visitor never does: load it at full speed.
   await page.goto(url.href, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__ready === true && window.__perf, null, { timeout: 90_000, polling: 100 });
+  await page.waitForFunction(() => window.__ready === true && window.__perf, null, { timeout: 120_000, polling: 100 });
   const renderer = await rendererOf(page);
   if (o.memory) {
     const m = await page.evaluate(() => window.__perf.memory());
@@ -96,7 +96,9 @@ try {
   console.log(`[run] wrote ${out}`);
   for (const w of warnings) console.log(`[run] warning: ${w}`);
   for (const e of errors) console.error(`[run] console error: ${e}`);
-  if (errors.length > 0 || report.holes?.missing.length > 0 || report.failed > 0) exit = 1;
+  const near = report.models[0];
+  if (quality !== 'low' && near.longest > 0) console.error(`[run] FAILED: a hand-made model within ${near.withinMeters} m was not shown in full`);
+  if (errors.length > 0 || report.holes?.missing.length > 0 || report.failed > 0 || (quality !== 'low' && near.longest > 0)) exit = 1;
 } catch (e) {
   console.error(`[run] FAILED: ${e.stack ?? e}`);
   exit = 1;

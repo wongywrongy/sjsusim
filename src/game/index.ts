@@ -14,12 +14,13 @@ import { Vector3 } from 'three';
 import type { GameContext, GameSystem } from '../../shared/types';
 import type { AppContext } from '../app/context';
 import { sound } from '../audio';
+import { switchVehicle } from '../ride/vehicle';
 import { LEVELS } from '../light/options';
 import { PROPS_INDEX } from '../nature/furniture/fixed';
 import { hud } from '../ui/hud';
 import { save } from '../ui/save';
 import { settings } from '../ui/settings';
-import type { FieldData } from './field';
+import { type FieldData, distToRings } from './field';
 import type { FieldAnswer, FieldRequest } from './field.worker';
 import { type GameEvent, type GameState, type Wish, clockText, createGame, hourOf, offer, readBest, stepGame } from './game';
 import type { Body } from './rules';
@@ -109,6 +110,7 @@ export function createGameSystem(): DuskRunSystem {
   let result = '';
   /** The keys were taken from the player for the flight. */
   let held = false;
+  let turned = false;
 
   let offered: string | null = null;
   let unoffer: (() => void) | null = null;
@@ -218,11 +220,33 @@ export function createGameSystem(): DuskRunSystem {
         // Nobody steers a bike they cannot see.
         app.controller!.input.enabled = false;
         held = true;
+        turned = false;
       }
       if (!flies) hud.message(result, { seconds: 9 });
       hud.limit({ time: true });
       map();
     }
+  }
+
+  /**
+   * While nobody sees them: from the wall the ride ended at back onto their own line of light, looking along it. Only
+   * whoever had the keys taken for the flight; anybody else stays where they stand.
+   */
+  function turnAround(): void {
+    if (!held || turned) return;
+    turned = true;
+    const c = app.controller!;
+    const line = state.trails.at(-1)?.points ?? [];
+    const far = (i: number) => distToRings(field!.goal.rings, line[i]![0], line[i]![1]);
+    let i = line.length - 1;
+    while (i > 0 && far(i) < 15) i--;
+    if (i < 1 || far(i) < 15) return;
+    const [x, z] = line[i]!;
+    const [bx, bz] = line[Math.max(0, i - 12)]!;
+    const rode = c.state.mode === 'ride';
+    c.teleport(x, z);
+    c.setView(Math.atan2(bx - x, z - bz), -0.02);
+    if (rode) switchVehicle(c.state, app.world, 'ride');
   }
 
   function release(): void {
@@ -318,6 +342,7 @@ export function createGameSystem(): DuskRunSystem {
       // The end. Up there the ride draws itself again; back down the campus is anybody's.
       const was = finale.running;
       const { up, drawn } = finale.update(dt, ctx.camera);
+      if (up > 0.97) turnAround();
       if (was) thread.reveal(drawn === null ? null : drawn * thread.length, smooth(up * 1.4));
       if (was && !finale.running) {
         shaftTo = 0;

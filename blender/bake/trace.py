@@ -6,6 +6,7 @@ Reads  <work>/model/, charts.npz, scene.npz.   Writes  <work>/light.npz, one num
     sky     share of a white sky (no sun) that arrives directly, 1 = an open roof
     bounce  the same light after up to four bounces: walls 0.35, ground 0.20
     back    share of the view that is the back of something: the point is buried in a wall
+    near    share of the view that is free for the first two meters: low in corners, reveals, under eaves, at wall feet
     lamps   light from the building's own lamps and lit windows, in the game's units
 
 Each sample point becomes a tiny triangle that no ray can see, with one pixel of a picture to itself; Cycles bakes that
@@ -27,6 +28,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 WALL, GROUND = 0.35, 0.20
 CARD = os.environ.get("SJSU_GPU_NAME") or "RTX 4090"     # the second machine names its own
 WINDOW = 0.11            # radiance of see-through glass after dark, lit and dark rooms together (src/light, lcRooms)
+REACH = 2.0              # meters that count as near
 TILE = 1024              # samples per bake: TILE x TILE
 
 
@@ -167,6 +169,11 @@ def bake(pos, nrm, passes, looks, samples):
     o, d, im = t.nodes.new("ShaderNodeOutputMaterial"), t.nodes.new("ShaderNodeBsdfDiffuse"), t.nodes.new("ShaderNodeTexImage")
     d.inputs["Color"].default_value = (1, 1, 1, 1)
     t.links.new(d.outputs[0], o.inputs[0])
+    ao, glow = t.nodes.new("ShaderNodeAmbientOcclusion"), t.nodes.new("ShaderNodeEmission")
+    ao.samples, ao.inside, ao.only_local = 4, False, False
+    ao.inputs["Distance"].default_value = REACH
+    t.links.new(ao.outputs["AO"], glow.inputs["Strength"])
+    glow.inputs["Color"].default_value = (1, 1, 1, 1)
     t.nodes.active = im
     for first in range(0, len(pos), TILE * TILE):
         p, n = yup(pos[first:first + TILE * TILE]), yup(nrm[first:first + TILE * TILE])
@@ -195,7 +202,8 @@ def bake(pos, nrm, passes, looks, samples):
             prepare()
             s.cycles.samples = max(8, int(samples * share))
             s.render.bake.use_pass_direct, s.render.bake.use_pass_indirect, s.render.bake.use_pass_color = direct, indirect, False
-            bpy.ops.object.bake(type="DIFFUSE")
+            t.links.new((glow if name == "near" else d).outputs[0], o.inputs[0])
+            bpy.ops.object.bake(type="EMIT" if name == "near" else "DIFFUSE")
             px4 = np.empty(TILE * rows * 4, np.float32)
             picture.pixels.foreach_get(px4)
             out[name][first:first + k] = px4.reshape(-1, 4)[:k, :3].mean(1)
@@ -221,7 +229,7 @@ def light_passes(looks):
         sky(0.0)
         for l in looks:
             l.evening()
-    return [("sky", day, True, False, 1.0), ("bounce", day, False, True, 0.75), ("back", backs, True, False, 0.2), ("lamps", evening, True, True, 1.0)]
+    return [("sky", day, True, False, 1.0), ("bounce", day, False, True, 0.75), ("near", day, False, False, 0.15), ("back", backs, True, False, 0.2), ("lamps", evening, True, True, 1.0)]
 
 
 def test(samples):
@@ -229,13 +237,18 @@ def test(samples):
     ground, wall = Look("ground", GROUND), Look("wall", WALL)
     mesh("ground", yup([[-900, 0, -900], [900, 0, -900], [900, 0, 900], [-900, 0, 900]]), [(0, 2, 1), (0, 3, 2)], [ground.m])
     mesh("slab", yup([[80, 3, -20], [120, 3, -20], [120, 3, 20], [80, 3, 20]]), [(0, 2, 1), (0, 3, 2)], [wall.m])
-    pos = np.array([[0, 5, 0], [0, 5, 0], [0, 5, 0], [100, 1, 0], [100, 2.99, 0]], float)
-    nrm = np.array([[0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, -1, 0]], float)
-    r = bake(pos, nrm, light_passes([ground, wall])[:2], [], samples)
+    pos = np.array([[0, 5, 0], [0, 5, 0], [0, 5, 0], [100, 1, 0], [100, 2.99, 0], [0, 0.01, 0], [0, 1, 0]], float)
+    nrm = np.array([[0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, -1, 0], [1, 0, 0], [1, 0, 0]], float)
+    r = bake(pos, nrm, light_passes([ground, wall])[:3], [], samples)
+    # A wall h above the ground loses the part of its view that meets the ground within REACH: known in closed form.
+    a = np.arcsin(1 / REACH)
+    near = 0.5 + (2 * a + np.sin(2 * a)) / (2 * np.pi)
+    print("[trace] near  ", np.round(r["near"], 3), "expected 1, 1, 1, 1, 1, 0.5, about", round(near, 2))
     print("[trace] sky   ", np.round(r["sky"], 3), "expected 1, 0.5, 0, about 0.02, 0")
     print("[trace] bounce", np.round(r["bounce"], 3), "expected 0, 0.1, 0.2, small, small")
     want = [(r["sky"][0], 1), (r["sky"][1], 0.5), (r["sky"][2], 0), (r["bounce"][0], 0), (r["bounce"][1], 0.1), (r["bounce"][2], 0.2)]
-    if any(abs(a - b) > 0.015 for a, b in want) or r["sky"][3] > 0.05:
+    want += [(r["near"][0], 1), (r["near"][1], 1), (r["near"][5], 0.5)]
+    if any(abs(a - b) > 0.02 for a, b in want) or r["sky"][3] > 0.05 or not 0.6 < r["near"][6] < 0.95:
         raise SystemExit("[trace] the numbers are wrong")
 
 
@@ -291,7 +304,7 @@ def run(work, gpu, samples):
 
     passes = light_passes(looks)
     if not any(l.glow for l in looks):
-        passes = passes[:3]
+        passes = passes[:4]
 
     # See-through glass is a window only after dark: a one-sided sheet that shines and stops nothing.
     for l in glass:

@@ -26,7 +26,7 @@ OV = C.arc(OVAL[0], OVAL[1], OVAL[2], OVAL[3], 270, 90, 14)         # from (-22,
 VOID = [(-3.0, 2.6), (F.SPLIT, 2.6), (F.SPLIT, 30.1)] + OV[::-1] + [(TOPSTEP, 16.1)] + SWEEP[::-1]
 
 GROUND = [(-50.07, 2.05), (-36.9, 8.45), (-36.9, -1.2), (-28.0, -1.2), (-28.0, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5)] + curve()[::-1] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1),
-          (-36.55, 22.85), (-43.9, 21.15), (-44.12, 20.05), (-50.07, 20.05)]
+          (-36.55, 22.85), (-36.55, 20.05), (-50.07, 20.05)]             # north of v 20.05 stands the exterior's solid leaning wall
 LOBBY = [(-26.6, 31.55), *[p for p in curve()[::-1] if p[0] < -26.7], D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-33.0, 21.4), (-26.6, 21.4)]
 CLIMB_AIR = [(-50.55, 1.85), (-36.6, 8.6), (-36.6, 13.3), (-50.55, 13.3)]
 
@@ -64,7 +64,7 @@ def ground(B):
     m.flat(rect(-50.44, 10.1, -50.07, 11.6), G + 0.002, C.STONE)
     # floors: stone-look boards in the lobby and along the way in, oak in the lounge, black rubber at the climbing wall, grey rubber fields
     corner = (-24.9, on_curve(-24.9))
-    hard = [corner] + [p for p in curve()[::-1] if p[0] < -25.0] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-43.9, 21.15), (-44.12, 20.05), (-44.0, 20.05), (-44.0, 19.0),
+    hard = [corner] + [p for p in curve()[::-1] if p[0] < -25.0] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-36.55, 20.05), (-44.0, 20.05), (-44.0, 19.0),
                                                                     (-28.2, 19.0), (-28.2, -0.7), (-24.9, -0.7)]
     m.flat(hard, G, C.STONE)
     for k in range(int((33 + 0.7) / 1.2)):                          # joints of the large boards
@@ -86,7 +86,7 @@ def ground(B):
     m.flat(deck(), CEIL, C.CEILING, up=False)
     o = outer(33.6)
     m.flat(o[:2] + [(-36.3, 15.8), (-50.1, 15.8), (-50.1, 13.3), (-36.6, 13.3)] + o[o.index((-36.6, 13.3)) + 1:], CEIL, C.CEILING, up=False)
-    m.flat([(-50.1, 15.8), (-36.3, 15.8), (-36.3, 23.0), (-50.1, 21.5)], CEIL, C.CEILING, up=False)
+    m.flat([(-50.1, 15.8), (-36.3, 15.8), (-36.3, 25.3), (-36.7, 25.3), (-36.7, 20.15), (-50.1, 20.15)], CEIL, C.CEILING, up=False)
     C.between(m, C.west(C.track()), C.west(C.track(F.TR["w"])), CEIL, C.CEILING, up=False)
     far = C.arc(OVAL[0], OVAL[1], OVAL[2] + 3.4, OVAL[3] + 0.6, 270, 90, 14)                 # a turquoise field on the ceiling along the oval, in flat facets [P 22, 24]
     far = [(p[0] - (1.5 if i % 4 == 2 else 0.0), p[1]) for i, p in enumerate(far)]
@@ -136,12 +136,12 @@ def walls(B):
     B.stop((-50.07, 10.1), (-50.07, 11.6), 2.6, 5.6, clear=True)
     B.window((-49.7, 10.9, 1.6), (1, 0, 0), 3.0, 2.4, 1.5)
     # north side of the climbing hall, with the square window [X]
-    a, b = (-50.07, 20.05), (-44.12, 20.05)
+    a, b = (-50.07, 20.05), (-36.55, 20.05)
     wall(B, a, b, G, CEIL, C.WHITE, [Gap(0.77, 3.72, 0.40, 3.05)], base=C.BASE, t=0.2, stop=False)
     B.stop(a, b, G - 1, CEIL)
     C.window_bars(B, (-49.30, 20.05), (-46.35, 20.05), 0.40, 3.05, posts=(1.47,), stop=False)
     B.window((-47.8, 19.6, 1.7), (0, -1, 0), 2.9, 2.6, 0.8)
-    for a, b in (((-44.12, 20.05), (-43.9, 21.15)), ((-43.9, 21.15), (-36.55, 22.85)), ((-36.55, 25.1), (-34.5, 25.1)), ((-34.5, 25.1), D0)):
+    for a, b in (((-36.55, 20.05), (-36.55, 22.85)), ((-36.55, 25.1), (-34.5, 25.1)), ((-34.5, 25.1), D0)):
         wall(B, a, b, G, CEIL, C.WHITE, base=C.BASE)
     wall(B, (-36.55, 22.85), (-36.55, 25.1), G, CEIL, C.WHITE, [Gap(0.05, 1.0, 0.35, 4.5)], base=C.BASE, t=0.3, stop=False)
     B.stop((-36.55, 22.85), (-36.55, 25.1), G - 1, CEIL)
@@ -477,8 +477,8 @@ def rooms(B):
     R("fitness.air", "atrium", VOID, CEIL + 0.3, HIGH + 0.1, "Over the fitness floor", "second")
     R("climbing.air", "atrium", CLIMB_AIR, CEIL + 0.3, 10.3, "Climbing hall", "second")
     R("lobby", "lobby", LOBBY, G - 0.2, CEIL + 0.3, "Entrance lobby")
-    R("climbing", "climbing", [(-50.4, 1.9), (-36.75, 8.5), (-36.75, 22.8), (-43.9, 21.15), (-44.12, 20.05), (-50.4, 20.05)], G - 0.2, CEIL + 0.3, "Climbing hall")
-    R("lounge", "lounge", [(-36.9, -1.2), (-28.0, -1.2), (-28.0, -0.7), (-26.6, -0.7), (-26.6, 21.4), (-33.0, 21.4), (-36.55, 22.85), (-36.75, 22.8), (-36.75, 8.5), (-36.9, 8.45)], G - 0.2, CEIL + 0.3, "Climbing lounge")
+    R("climbing", "climbing", [(-50.4, 1.9), (-36.75, 8.5), (-36.75, 20.05), (-50.4, 20.05)], G - 0.2, CEIL + 0.3, "Climbing hall")
+    R("lounge", "lounge", [(-36.9, -1.2), (-28.0, -1.2), (-28.0, -0.7), (-26.6, -0.7), (-26.6, 21.4), (-33.0, 21.4), (-36.55, 22.85), (-36.55, 20.05), (-36.75, 20.05), (-36.75, 8.5), (-36.9, 8.45)], G - 0.2, CEIL + 0.3, "Climbing lounge")
     R("fitness", "gym", [(-26.6, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5), CURVE_END, (-26.6, 31.55)], G - 0.2, CEIL + 0.3, "Fitness floor")
     B.on("second")
     R("second.west", "gym", [(F.SPLIT, -0.7), (F.SPLIT, 34.5), (-36.5, 34.5), (-36.5, 15.7), (-50.5, 15.7), (-50.5, 13.3), (-36.6, 13.3), (-36.6, -1.2), (-28.0, -1.2), (-28.0, -0.7)], CEIL + 0.3, 10.3,

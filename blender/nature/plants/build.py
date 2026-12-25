@@ -28,6 +28,7 @@ MULCH = ROOT / "public" / "textures" / "nature" / "ground" / "mulch_albedo_512.w
 FAR = {
     "privet": ("bush", 0, True, 0.78, 1.25), "blossom": ("bush", 1, True, 0.78, 1.25), "laurel": ("arch", 2, True, 0.86, 1.70), "rose": ("arch", 1, True, 0.86, 1.70),
     "agapanthus": ("tuft", 0, True, 0.62, 1.00), "grass": ("tuft", 0, False, 0.62, 0.72), "paradise": ("paradise", 0, True, 0.85, 1.50),
+    "ball": ("ball", 0, True, 0.66, 1.10), "box": ("ball", 1, True, 0.86, 1.10), "fan": ("fanpalm", 0, True, 1.45, 2.10),
 }
 
 
@@ -47,7 +48,7 @@ def main():
         save("twigs", twig, twig_data)
         mat, mat_data = sheets.mat()
         save("mat", mat, mat_data)
-        part, part_data = np.zeros((1024, 1024, 4)), np.zeros((1024, 1024, 4))
+        part, part_data = (np.zeros((sheets.SIZE, sheets.SIZE, 4)) for _ in range(2))
         sheets.parts(part, part_data)
         print("[plants] pictures done", flush=True)
     built = {n: shapes.build(n) for n in shapes.SHAPES}
@@ -56,8 +57,10 @@ def main():
         a = built[shape][0]
         if name == "grass":  # the same tuft with straw-colored reeds
             a = {**a, "uv": a["uv"] + np.where((np.abs(a["data"][:, :1] - 0.75) < 0.05), [128 / 1024, 0], 0)}
+        if name == "box":
+            a = {**a, "pos": shapes.boxy(a["pos"])}
         c, cover, d = sheets.picture(a, small, {"shift": np.array([species % 2, species // 2]) * 0.5, "flowers": flowers}, height, half)
-        sheets.put(part, part_data, *sheets.PLACES[f"far_{name}"][:2], c, cover, d)
+        sheets.put(part, part_data, *sheets.place(f"far_{name}")[:2], c, cover, d)
     save("parts", part, part_data)
     glb.write(RAW / "plants.glb", [(f"{n}:{lv}", a) for n, lods in built.items() for lv, a in zip(("near", "mid"), lods)], "plants")
     meta = {

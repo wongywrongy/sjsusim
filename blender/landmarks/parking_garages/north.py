@@ -209,7 +209,7 @@ def build(lod):
     g.openings.append({"name": "Student Services Center (door does not open)", "kind": "lobby", "u": dv[0], "v": dv[1], "n": ((dv[0] - CX) / r, dv[1] / r), "width": 1.6, "z": 0.0})
     wf = WF(at(r, 139.0), at(r, 161.0))
     m.c(NAVY)
-    kit.letters(m, "STUDENT SERVICES CENTER", wf, wf.L / 2, 3.32, 0.29, "paint", depth=0.04, back=0.26)
+    kit.letters(m, "STUDENT SERVICES CENTER", wf, wf.L / 2, 3.32, 0.29, "paint", depth=0.05, back=0.3)
     # ---- fronts: parapets behind the fins, fins, pale blocks, blue strip
     EDGES = [("S", (U0, V0), (UN, V0)), ("e", (UN, V0), (UN, VS)), ("s", (UN, VS), (U1, VS)), ("E", (U1, VS), (U1, VN)), ("n", (U1, VN), (UN, VN)),
              ("e", (UN, VN), (UN, V1)), ("N", (UN, V1), (U0, V1)), ("W", (U0, V1), (U0, CV)), ("W", (U0, -CV), (U0, V0))]
