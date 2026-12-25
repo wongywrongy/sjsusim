@@ -56,9 +56,13 @@ CANOPY_IN = [(-21.75, -50.2), (-20.75, -45.0), (-19.85, -39.5), (-19.05, -34.6),
 P_WALL = -20.40                 # white wall of the pool side
 DIAG_S = ((29.2, 10.05), (37.9, 4.88))       # diagonal end of the band: (u, y)
 DIAG_N = ((15.0, 10.05), (21.0, 4.60))       # the same on the paseo
+DIAG_E = ((-2.3, 10.80), (9.9, 3.05))        # the same on the east face: (v, y), one unsolved photo, about 0.5 m
 
 # ---- pools and lawns: the rings of public/data/areas.json in the grid frame are read by site.py
+DECK = 0.17                     # the pool deck, flat and level with the floor [L: median 0.16; the raster under it is bumpy]
 POOL_REC, POOL_LAP = "w731960065", "w731960064"
+WATER_REC, WATER_LAP = 0.145, -0.13          # flush with its gutter [P]; well under the deck edge [L, P]
+BED_REC, BED_LAP = -0.95, -2.26               # [E]; 7 ft, painted on the edge [P]
 LAWNS = ("w731960066", "w731960067")
 
 # ---- cameras of five reference photographs, solved against lidar points (see .tmp/rec_center/cam.py)

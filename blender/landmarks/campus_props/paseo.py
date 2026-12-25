@@ -137,7 +137,7 @@ def run():
     f = kit.Ground().top(PASEO_POS)
     kit.emit("paseo_fountain", build_with(f), lib, marks=marks(), max_tris=15000)
     kit.emit("paseo_paving", pad_with(f), lib, max_tris=2000, lod1_tris=400)
-    lib.add_set("cube_stone", "cast_stone", tint="#bfbdcf")
+    surfaces.add_cube(lib)
     kit.emit("paseo_seat_cube", cube, lib, max_tris=100)
     kit.save("paseo_fountain")
 

@@ -2,8 +2,9 @@
 from kit import lin, on
 
 # tints of the neutral textures planks, conc and stone (the stone texture carries its own colour, so its tint is near white)
-METAL = on("#adafb5")                   # flat horizontal panels
-METAL_N = on("#aaacb2")
+METAL = on("#a4a8b0")                   # flat horizontal panels
+METAL_N = on("#a4a7ae")
+METAL_E = on("#83858e")
 DARK = on("#6d6c72")                    # vertical boards on the pool side
 RIB = lin("#a2a7b0")                    # ribbed siding of the light box, and the shadow under each rib
 RIB_D = lin("#5d6169")
@@ -14,19 +15,19 @@ CREAM = on("#e4dfd2")                   # precast walls of the ground floor on t
 WHITEWALL = on("#e9e7e1")
 ROOF = on("#cfcfcc")
 ROOF_D = on("#b9b9b6")
-DECK = on("#b9b1a4")
+DECK = on("#bab09f")
 PAVER = on("#a39a90")
 CURB = on("#d9d5cb")
 UNIT = on("#bdbdb8")
 SOIL = on("#7a6750")
 
 # fittings: plain colours
-BRONZE = lin("#8b8178")                 # frames, canopy edge, window surrounds
+BRONZE = lin("#80786e")                 # frames, canopy edge, window surrounds
 BRONZE_D = lin("#6e665f")
-BRONZE_S = lin("#978c7e")               # soffit of the pool-side canopy
+BRONZE_S = lin("#8b8375")               # soffit of the pool-side canopy
 SLATE = lin("#4b4c53")
 SLATE_D = lin("#3b3c42")
-FROST = lin("#b9d3d1")                  # printed panes at the top and bottom of every band
+FROST = lin("#c4deda")                  # printed panes at the top and bottom of every band
 FROST_D = lin("#7c9a95")                # printed border of the big ground floor window
 LOUVRE = lin("#f4f6f4")
 MULLION = lin("#66716f")                # thin uprights
@@ -40,9 +41,13 @@ LETTER = lin("#37342f")
 STEEL = lin("#c3c6c6")
 POLE = lin("#4a4a4e")
 WHITE = lin("#eceae5")
-BLUE = lin("#1f2f9c")
+BLUE = lin("#1525b0")
 TILEBLUE = lin("#3c62a8")
 GRATE = lin("#a9a9a6")
+EDGE = lin("#c3cccd")                    # stone edge of the 50 m pool
+BASIN, BASIN_M, BASIN_D = lin("#c9ecee"), lin("#8fd6e0"), lin("#4fb4cf")      # pool plaster under water, from shallow to deep
+LANE = lin("#1d3c58")
+WATER_FAR = (0.030, 0.310, 0.430)
 SOLAR = lin("#262e3a")
 BLACK = lin("#1b1c1f")
 LAMP = lin("#fff3d8")

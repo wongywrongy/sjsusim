@@ -26,8 +26,8 @@ export const VIEW = {
   /** Spring that takes the bumps out, 1/s. */
   spring: 14,
   /** Share of the bike's lean that the head follows, and its limit in degrees. */
-  roll: 0.22,
-  maxRoll: 7.5,
+  roll: 0.17,
+  maxRoll: 6,
   /** Leaning into a turn moves the head sideways by up to this. The collision circle leaves room for it. */
   side: 0.15,
   /** Wider view at speed: this many degrees more, between these speeds in m/s, reached over about `fovTime` seconds. */

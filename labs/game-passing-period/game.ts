@@ -129,8 +129,8 @@ export class PassingPeriod implements GameSystem {
     const low = ctx.quality === 'low';
     this.dressing = buildDressing(this.campus, collision, ctx.groundAt, app.settings.anisotropy, low);
     ctx.scene.add(this.dressing.group);
-    // A phone draws the nearest eighteen, without shadows: that is what the game's share of the budget holds.
-    this.people = new People(ctx.scene, low ? 18 : size, ctx.groundAt, low ? 'plain' : 'shadows');
+    // A phone draws the nearest twelve, without shadows: that is what the game's share of the budget holds.
+    this.people = new People(ctx.scene, low ? 12 : size, ctx.groundAt, low ? 'plain' : 'shadows');
     this.ghost = new People(ctx.scene, 1, ctx.groundAt, 'ghost');
     this.fov = ctx.camera.fov;
     body.hold = true;

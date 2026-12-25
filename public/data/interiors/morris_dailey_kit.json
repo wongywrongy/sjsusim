@@ -14,8 +14,8 @@
     {"kind": "seat", "p": [0.52, 0.5], "yawDeg": 0, "seat": 0.465}
    ]
   },
-  "md_lantern": {"size": [1.15, 1.15, 2.9], "lights": [{"kind": "globe", "p": [0, 0, -2.55], "lm": 5200, "k": 2750}]},
-  "md_lantern_s": {"size": [0.713, 0.713, 1.091], "lights": [{"kind": "globe", "p": [0, 0, -0.87], "lm": 3000, "k": 2750}]},
+  "md_lantern": {"size": [1.15, 1.15, 2.9], "lights": [{"kind": "globe", "p": [0, 0, -2.55], "lm": 9000, "k": 2750}]},
+  "md_lantern_s": {"size": [0.713, 0.713, 1.091], "lights": [{"kind": "globe", "p": [0, 0, -0.87], "lm": 3600, "k": 2750}]},
   "md_leaf": {"size": [1, 0.045, 2.1], "opens": {"swing": 88}},
   "md_leaf_glass": {"size": [1, 0.05, 2.1], "opens": {"swing": 88}}
  }

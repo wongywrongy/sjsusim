@@ -23,7 +23,7 @@ Made for this project from scratch by the scripts in `blender/landmarks/campus_p
 | File | What it is |
 |---|---|
 | `public/models/landmarks/campus_props/arch.glb` | The arch. Our own model, a tribute simplified for a game, not a replica |
-| `public/models/landmarks/campus_props/arch_footing.glb` | Our own model: the foot of the arch's south leg |
+| `public/models/landmarks/campus_props/arch_plaque.glb` | Our own model: the plaque on the arch's south leg, left blank |
 | `public/models/landmarks/campus_props/arch_plaza.glb` | Our own model: the paving round the arch |
 | `public/models/landmarks/campus_props/silva_fountain.glb` | Our own model: Silva Family Fountain |
 | `public/models/landmarks/campus_props/paseo_fountain.glb` | Our own model: the fountain where the two paseos meet |

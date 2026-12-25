@@ -101,7 +101,7 @@ def street(m, reg):
                 m.bar(s, a0, a1, z - .03, z + .03, -0.16, -0.11, "satin", K.MULLION, "KLR")
         reg.pane(m, (P.W_STONE, 14.7), (P.W_STONE, 7.1), P.FLOOR, 3.03, wall="climbing block west, ground floor", source="photo")
     m.doorway(reg, s, 10.1, 11.6, P.FLOOR, 3.03, "climbing block west", "door_west", "climbing hall", "photo", leaves=2, transom=2.55, depth=0.12)
-    m.doorway(reg, s, -10.6, -9.6, 0.26, 2.40, "west exit", "door_west_exit", "exit", "photo", leaves=1, depth=0.12, solid=True, frame=K.BRONZE_D)
+    m.doorway(reg, s, -10.6, -9.6, 0.26, 2.40, "west exit", "door_shut", "exit", "photo", leaves=1, depth=0.12, solid=True, frame=K.BRONZE_D)
 
     # ---- metal wall
     w = FW(P.W_METAL)
@@ -170,12 +170,15 @@ def corner(m, reg):
 
     # ---- louvred glass on the ground floor
     rows = (0.80, 1.47, 2.13, 2.85)
-    kw = dict(rows=rows, frost=(False, False), density=(0.8, 0.9, 0.95), blade=0.08, pitch=7)
+    kw = dict(rows=rows, frost=(False, False), density=(0.86, 0.92, 0.95), blade=0.05, pitch=7, bh=0.020)
     m.band(FW(P.W_STONE), ST, -45.85, [-47.3], "Ca", **kw)
     m.band(FW(P.W_STONE), -45.0, -43.2, [], "Cb", **kw)
     m.band(FS(ST), P.W_STONE, -45.5, [-48.9, -47.4], "Cc", **kw)
-    m.band(FW(P.W_STONE), -45.85, -45.0, [], "Cd", rows=(2.40, 2.85), frost=(False, False), density=(0.9,), ends=(False, False), pitch=4)
-    m.doorway(reg, FW(P.W_STONE), -45.85, -45.0, P.FLOOR, 2.40, "south-west corner", "door_southwest", "ground floor offices", "photo", leaves=1, depth=0.02)
+    m.band(FW(P.W_STONE), -45.85, -45.0, [], "Cd", rows=(2.40, 2.85), frost=(False, False), density=(0.9,), ends=(False, False), pitch=4, blade=0.05, bh=0.020)
+    if not lod:                                                              # pale blinds behind the glass
+        for fr, a0, a1, low in ((FW(P.W_STONE), ST, -45.85, .80), (FW(P.W_STONE), -45.85, -45.0, 2.40), (FW(P.W_STONE), -45.0, -43.2, .80), (FS(ST), P.W_STONE, -45.5, .80)):
+            m.quad(fr, a0, a1, low, 2.85, "matte", shade, o=-0.12)
+    m.doorway(reg, FW(P.W_STONE), -45.85, -45.0, P.FLOOR, 2.40, "south-west corner", "door_shut", "ground floor offices", "photo", leaves=1, depth=0.02)
     reg.pane(m, (P.W_STONE, -43.2), (P.W_STONE, ST), 0.80, 2.85, wall="corner, ground floor west", source="photo")
     reg.pane(m, (P.W_STONE, ST), (-45.5, ST), 0.80, 2.85, wall="corner, ground floor south", source="photo")
 
@@ -245,5 +248,5 @@ def terrace(m, reg):
         m.tunnel(w, dark, 2.2, K.SLATE_D, "matte", skip=(1,))
         m.quad(w, -48.0, -44.1, P.FLOOR, 2.60, "matte", K.SLATE_D, o=-2.2)
         m.quad(FS(-44.1), -17.6, -15.4, P.FLOOR, 2.60, "matte", K.SLATE_D)
-    m.doorway(reg, w, -40.55, -37.6, P.FLOOR, 2.60, "deck store 1", "door_deck_store", "pool store under the terrace", "photo", leaves=1, depth=0.10, solid=True, frame=K.WHITE, kind="sliding")
-    m.doorway(reg, w, -44.1, -40.55, P.FLOOR, 2.60, "deck store 2", "door_deck_store", "pool store under the terrace", "photo", leaves=2, depth=0.10, solid=True, frame=K.WHITE)
+    m.doorway(reg, w, -40.55, -37.6, P.FLOOR, 2.60, "deck store 1", "door_shut", "pool store under the terrace", "photo", leaves=1, depth=0.10, solid=True, frame=K.WHITE, kind="sliding")
+    m.doorway(reg, w, -44.1, -40.55, P.FLOOR, 2.60, "deck store 2", "door_shut", "pool store under the terrace", "photo", leaves=2, depth=0.10, solid=True, frame=K.WHITE)

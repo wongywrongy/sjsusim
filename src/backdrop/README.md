@@ -34,7 +34,7 @@ If a file is missing it warns in the console and the game runs without surroundi
 
 ```
 .venv\Scripts\python.exe -I -X utf8 tools/backdrop/fetch.py            # raw files, 83 MB, only what is missing
-.venv\Scripts\python.exe -I -X utf8 tools/backdrop/build.py            # writes public/data/backdrop/, under a minute
+.venv\Scripts\python.exe -I -X utf8 tools/backdrop/build.py            # writes public/data/backdrop/, about a minute
 .venv\Scripts\python.exe -I -X utf8 tools/backdrop/build.py --verify   # builds again, compares every byte
 ```
 
@@ -56,7 +56,7 @@ A new `inner` box or a new manifest needs a rebuild: buildings that are in the m
 - **City** (`city.ts`, `facade.ts`): one mesh. Most buildings are boxes with a flat, gabled or hipped roof; large and tall
   ones keep their real outline. Windows, floors and doors are drawn by the material. Walls that nobody on campus can see
   are left out.
-- **Trees** (`trees.ts`): one picture each that turns to the camera.
+- **Trees** (`trees.ts`): one picture each that turns to the camera and is lit like a round crown.
 - **Ground** (`ground.ts`): a picture of the area, plus a distance map from which the shader draws curbs, sidewalks and
   asphalt sharply near the edge.
 - **Hills** (`hills.ts`): a real mesh in real places, drawn first and behind everything (`renderOrder`). Its triangles must
@@ -97,5 +97,5 @@ the map box, a view can hold about 15 % more than the share.
 
 - Building heights are known for the towers and wherever OSM has them. The rest are estimated from type and size.
 - Windows, wall colours and most roof shapes are invented, not the real ones.
-- Seen from above the map, trees are flat pictures. It is made to be seen from the ground and from roofs.
+- Trees are flat pictures. That shows from high above, where nobody stands.
 - Nothing moves out there: no cars, no people.

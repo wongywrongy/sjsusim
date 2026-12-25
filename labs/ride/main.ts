@@ -281,10 +281,27 @@ async function still(q: Shot): Promise<void> {
       sheet.style.display = 'block';
     }
     ctx.renderer.render = render;
-    Object.assign(window.__stats, { ride: { ...measure(frames), waited, waitedAfter: await settle(8000), stillBusy: appBusy(), loads: [...loads.values()] } });
+    const cost = bikeCost();
+    Object.assign(window.__stats, { ride: { cost, ...measure(frames), waited, waitedAfter: await settle(8000), stillBusy: appBusy(), loads: [...loads.values()] } });
   } finally {
     taking = false;
   }
+}
+
+/** Draw calls and triangles of the bike and its marks in this picture, shadows and all: the same frame without and with it. */
+function bikeCost(): { calls: number; triangles: number } {
+  const mine = ctx.scene.children.filter((o) => o.name.startsWith('ride:'));
+  const count = () => (advance(0), { calls: Number(window.__stats.calls), triangles: Number(window.__stats.triangles) });
+  ctx.renderer.render = (scene, camera) => {
+    const shown = mine.map((o) => o.visible);
+    for (const o of mine) o.visible = false;
+    render(scene, camera);
+    mine.forEach((o, i) => (o.visible = shown[i]!));
+  };
+  const without = count();
+  ctx.renderer.render = render;
+  const all = count();
+  return { calls: all.calls - without.calls, triangles: all.triangles - without.triangles };
 }
 
 function measure(frames: FrameRecord[]): Record<string, unknown> {

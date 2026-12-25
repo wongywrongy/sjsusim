@@ -11,7 +11,7 @@ import { distToPolyEdges, miterDirs, pointInPoly, polyArea, triangulate, type P2
 import { FACE_ALL, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_SIDES, FACE_TOP, boxL, makeFrame, quadL, quadW, triL, triW, type Frame, type PartBuf } from './mesh';
 import { WallPanel, type Rect } from './panel';
 import type { DoorLink } from '../../../shared/types';
-import { locateEntrance, locateLink, type BuildingPlan, type CheckedLink, type Opening, type Run, type Volume } from './plan';
+import { locateEntrance, locateLink, type BuildingPlan, type Opening, type Run, type Volume } from './plan';
 import { emitFlatRoof } from './roofs';
 import type { DoorSpec, WindowSpec } from './styles';
 import { emitOpening, footAo, reveals, runFrame, wallFoot, type EmitCtx } from './walls';
@@ -51,41 +51,199 @@ interface Tower {
   out: Run;
 }
 
+/**
+ * A way in that the data asks for (doors.json, or a FacadeSpec): a driveway, which is a bay open
+ * down to the ground exactly as wide as the record says, or a door for people.
+ */
+interface Way {
+  vol: Volume;
+  run: Run;
+  /** The clear opening along the run. */
+  s0: number;
+  s1: number;
+  drive: boolean;
+  link: DoorLink | null;
+}
+
+interface Layout {
+  bays: Bay[];
+  /** Doors for people on this run: in a stair tower, or in a solid stretch between the bays. */
+  doors: Way[];
+}
+
 interface Site {
+  vol: Volume;
   towers: Tower[];
   towerStart: Set<Run>;
   towerEnd: Set<Run>;
   rampRun: Run | null;
   rampFrom: number;
   rampTo: number;
+  /** With no data: the run whose middle bay the cars drive in through. */
   entranceRun: Run | null;
-  /** Where along that run the way in is; null = the middle bay. */
-  entranceS: number | null;
-  /** The record of doors.json the way in was placed for. */
-  link: DoorLink | null;
+  /** What the data asks for on this volume. */
+  ways: Way[];
+  /** The kit's own stair doors are there only when doors.json says nothing about this building. */
+  ownDoors: boolean;
+  layouts: Map<Run, Layout>;
 }
 
-type Bay = { s0: number; s1: number };
+type Bay = { s0: number; s1: number; way?: Way };
+
+/** Half the solid wall kept on each side of a door for people that stands between the bays. */
+const CORE = 0.5;
+
+const TOLD = new WeakMap<BuildingPlan, { ways: Way[]; drives: number }>();
+
+/** Every way in the data asks for, each on the wall it belongs to. `drives` counts the driveways among them. */
+function toldWays(plan: BuildingPlan): { ways: Way[]; drives: number } {
+  const known = TOLD.get(plan);
+  if (known) return known;
+  const ways: Way[] = [];
+  let drives = 0;
+  const add = (at: { vol: Volume; run: Run; s: number } | null, width: number, drive: boolean, link: DoorLink | null): void => {
+    if (!at) return;
+    const { vol, run } = at;
+    if (!vol.ground || vol.roofbox || vol.floors.length < 2 || run.hidden || run.baseT >= 0.05) return;
+    // a column stands on each side of a driveway, a strip of wall on each side of a door
+    const edge = drive ? CW : CORE;
+    const least = drive ? DRIVE_MIN : 0.85;
+    if (run.length < least + 2 * edge) return;
+    // it keeps its place: near an end of the wall it is narrowed, and moved only when it is at its narrowest
+    const wide = Math.max(least, Math.min(width, 2 * Math.min(at.s - edge, run.length - edge - at.s)));
+    const c = Math.min(run.length - edge - wide / 2, Math.max(edge + wide / 2, at.s));
+    const s0 = c - wide / 2;
+    const s1 = c + wide / 2;
+    // each keeps half a column or a strip of wall to itself
+    const pad = (d: boolean): number => (d ? CW / 2 : CORE);
+    if (ways.some((w) => w.run === run && w.s0 - pad(w.drive) < s1 + pad(drive) - 1e-6 && w.s1 + pad(w.drive) > s0 - pad(drive) + 1e-6)) return;
+    ways.push({ vol, run, s0, s1, drive, link });
+    if (drive) drives++;
+  };
+  for (const c of plan.links) {
+    const drive = c.width >= DRIVE_MIN;
+    add(locateLink(plan, c), drive ? Math.min(c.width, 9) : Math.min(1.9, Math.max(0.85, c.width)), drive, c.link);
+  }
+  if (drives === 0) {
+    // no driveway in doors.json: a FacadeSpec may list them
+    const list = plan.hints?.entrances ?? [];
+    const garage = list.filter((e) => e.kind === 'garage');
+    for (const h of garage.length > 0 ? garage : list.slice(0, 1)) add(locateEntrance(plan, h), Math.min(9, Math.max(2.6, h.width)), true, null);
+  }
+  const told = { ways, drives };
+  TOLD.set(plan, told);
+  return told;
+}
+
+/**
+ * The bays of one run and its doors for people. A driveway is a bay of its own, exactly where the
+ * data has it; the stretches between are divided evenly, and one too short for a bay stays wall.
+ */
+function layoutOf(run: Run, site: Site): Layout {
+  const known = site.layouts.get(run);
+  if (known) return known;
+  const L = run.length;
+  const start = site.towerStart.has(run);
+  const end = site.towerEnd.has(run);
+  const lo = start ? TW : CW / 2;
+  const hi = L - (end ? TW : CW / 2);
+  const bays: Bay[] = [];
+  const doors: Way[] = [];
+  const floors = site.vol.floors;
+  const walkIn = site.vol.ground && run.baseT < 0.05 && floors.length >= 2 && (floors[1] as number) > 2.6;
+  const fill = (a: number, b: number): void => {
+    const len = b - a;
+    if (len < 3.2) return;
+    const n = Math.max(1, Math.round(len / 8.4));
+    const w = len / n;
+    for (let i = 0; i < n; i++) bays.push({ s0: a + i * w, s1: a + (i + 1) * w });
+  };
+  const blocks: { b0: number; b1: number; way: Way }[] = [];
+  const mine = site.ways.filter((w) => w.run === run).sort((p, q) => p.s0 - q.s0);
+  for (const way of mine) {
+    const half = (way.s1 - way.s0) / 2;
+    let c = (way.s0 + way.s1) / 2;
+    if (way.drive) {
+      const b0 = way.s0 - CW / 2;
+      const b1 = way.s1 + CW / 2;
+      if (b0 < lo - 1e-6 || b1 > hi + 1e-6 || blocks.some((k) => k.b0 < b1 - 1e-6 && k.b1 > b0 + 1e-6)) continue;
+      blocks.push({ b0, b1, way });
+      continue;
+    }
+    if (!walkIn) continue;
+    // a door in the wall of a stair tower stays where it is
+    if ((start && c < TW) || (end && c > L - TW)) {
+      const a = start && c < TW ? 0 : L - TW;
+      if (TW < 2 * half + 1.0) continue;
+      c = Math.min(a + TW - 0.5 - half, Math.max(a + 0.5 + half, c));
+      if (!doors.some((d) => d.s0 < c + half + 0.3 && d.s1 > c - half - 0.3)) doors.push({ ...way, s0: c - half, s1: c + half });
+      continue;
+    }
+    if (hi - lo < 2 * (half + CORE)) continue;
+    c = Math.min(hi - half - CORE, Math.max(lo + half + CORE, c));
+    const b0 = c - half - CORE;
+    const b1 = c + half + CORE;
+    if (blocks.some((k) => k.b0 < b1 - 1e-6 && k.b1 > b0 + 1e-6)) continue;
+    blocks.push({ b0, b1, way: { ...way, s0: c - half, s1: c + half } });
+  }
+  blocks.sort((p, q) => p.b0 - q.b0);
+  let cursor = lo;
+  for (const k of blocks) {
+    fill(cursor, k.b0);
+    if (k.way.drive) bays.push({ s0: k.b0, s1: k.b1, way: k.way });
+    else doors.push(k.way);
+    cursor = k.b1;
+  }
+  fill(cursor, hi);
+  // the kit's own door at the foot of the stair tower that starts this run
+  const sc = TW / 2 - 0.2;
+  if (site.ownDoors && walkIn && start && sc < L / 2) doors.push({ vol: site.vol, run, s0: sc - 0.475, s1: sc + 0.475, drive: false, link: null });
+  doors.sort((p, q) => p.s0 - q.s0);
+  const out = { bays, doors };
+  site.layouts.set(run, out);
+  return out;
+}
 
 function garageBays(run: Run, site: Site): Bay[] {
-  const m0 = site.towerStart.has(run) ? TW : CW / 2;
-  const m1 = site.towerEnd.has(run) ? TW : CW / 2;
-  const usable = run.length - m0 - m1;
-  if (usable < 3.2) return [];
-  const n = Math.max(1, Math.round(usable / 8.4));
-  const w = usable / n;
-  const out: Bay[] = [];
-  for (let i = 0; i < n; i++) out.push({ s0: m0 + i * w, s1: m0 + (i + 1) * w });
-  return out;
+  return layoutOf(run, site).bays;
+}
+
+/** The longest unbroken row of plain bays on a run that a ramp can show in: [from, to) or null. */
+function rampRoom(bays: readonly Bay[]): { from: number; to: number; length: number } | null {
+  let best: { from: number; to: number; length: number } | null = null;
+  let i = 0;
+  while (i < bays.length) {
+    if ((bays[i] as Bay).way) {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < bays.length && !(bays[j] as Bay).way && Math.abs((bays[j] as Bay).s0 - (bays[j - 1] as Bay).s1) < 1e-6) j++;
+    const n = j - i;
+    const w = ((bays[j - 1] as Bay).s1 - (bays[i] as Bay).s0) / n;
+    let got: { from: number; to: number; length: number } | null = null;
+    if (n >= 4 && (n - 2) * w >= 30) got = { from: i + 1, to: j - 1, length: (n - 2) * w };
+    else if (n >= 3 && n * w >= 30) got = { from: i, to: j, length: n * w };
+    if (got && (!best || got.length > best.length + 0.01)) best = got;
+    i = j;
+  }
+  return best;
 }
 
 /** Where the towers, the ramp and the way in go. Depends on the plan only, so every lod agrees. */
 function garageSite(plan: BuildingPlan, vol: Volume): Site {
-  const site: Site = { towers: [], towerStart: new Set(), towerEnd: new Set(), rampRun: null, rampFrom: 0, rampTo: 0, entranceRun: null, entranceS: null, link: null };
+  const site: Site = {
+    vol, towers: [], towerStart: new Set(), towerEnd: new Set(), rampRun: null, rampFrom: 0, rampTo: 0, entranceRun: null,
+    ways: [], ownDoors: plan.links.length === 0, layouts: new Map(),
+  };
   if (!vol.ground || vol.floors.length < 2) return site;
+  const told = toldWays(plan);
+  site.ways = told.ways.filter((w) => w.vol === vol);
   const outer = vol.runs.filter((r) => r.ring === 0);
   const n = outer.length;
   const usable = (r: Run) => !r.hidden && r.baseT < 0.05;
+  // a stair tower does not stand where the cars drive in
+  const driveIn = (r: Run, from: number, to: number): boolean => site.ways.some((w) => w.run === r && w.drive && w.s0 - CW / 2 < to && w.s1 + CW / 2 > from);
 
   if (vol.main && n >= 3) {
     const cands: { i: number; score: number }[] = [];
@@ -94,6 +252,7 @@ function garageSite(plan: BuildingPlan, vol: Volume): Site {
       const inn = outer[(i - 1 + n) % n] as Run;
       if (!usable(out) || !usable(inn)) continue;
       if (out.turn0 < 0.5 || out.length < 16 || inn.length < 16) continue;
+      if (driveIn(out, 0, TW) || driveIn(inn, inn.length - TW, inn.length)) continue;
       cands.push({ i, score: Math.min(out.length, inn.length) });
     }
     cands.sort((a, b) => b.score - a.score || a.i - b.i);
@@ -130,46 +289,36 @@ function garageSite(plan: BuildingPlan, vol: Volume): Site {
     }
   }
 
-  // doors.json may say where the cars drive in (the widest of its doors on this volume), or else a FacadeSpec.
-  let drive: CheckedLink | null = null;
-  let linkAt: ReturnType<typeof locateLink> = null;
-  for (const c of plan.links) {
-    if (c.width < DRIVE_MIN || (drive && c.width <= drive.width + 1e-9)) continue;
-    const where = locateLink(plan, c);
-    if (!where || where.vol !== vol) continue;
-    drive = c;
-    linkAt = where;
-  }
-  const list = plan.hints?.entrances;
-  const want = list ? (list.find((e) => e.kind === 'garage') ?? list[0]) : undefined;
-  const at = linkAt ?? (want ? locateEntrance(plan, want) : null);
-  const told = at && vol.runs.includes(at.run) && usable(at.run) && garageBays(at.run, site).length > 0 ? at : null;
-  if (told && told === linkAt && drive) site.link = drive.link;
-
-  // The ramp shows on the longest side that has room for it (and is not the way in).
-  let best: Run | null = null;
-  for (const r of outer) if (usable(r) && r !== told?.run && (!best || r.length > best.length + 0.01)) best = r;
-  if (best && vol.main) {
-    const bays = garageBays(best, site);
-    const nb = bays.length;
-    const w = nb > 0 ? ((bays[0] as Bay).s1 - (bays[0] as Bay).s0) : 0;
-    if (nb >= 4 && (nb - 2) * w >= 30) {
+  // The ramp shows on the longest side that has room for it: one without a way in, or failing
+  // that the longest row of plain bays beside the ways in.
+  if (vol.main) {
+    const taken = (r: Run): boolean => site.ways.some((w) => w.run === r);
+    let best: Run | null = null;
+    for (const r of outer) if (usable(r) && !taken(r) && (!best || r.length > best.length + 0.01)) best = r;
+    let room = best ? rampRoom(garageBays(best, site)) : null;
+    if (!room && site.ways.length > 0) {
+      best = null;
+      for (const r of outer) {
+        if (!usable(r)) continue;
+        const here = rampRoom(garageBays(r, site));
+        if (here && (!room || here.length > room.length + 0.01)) {
+          room = here;
+          best = r;
+        }
+      }
+    }
+    if (best && room) {
       site.rampRun = best;
-      site.rampFrom = 1;
-      site.rampTo = nb - 1;
-    } else if (nb >= 3 && nb * w >= 30) {
-      site.rampRun = best;
-      site.rampFrom = 0;
-      site.rampTo = nb;
+      site.rampFrom = room.from;
+      site.rampTo = room.to;
     }
   }
 
-  // The way in: where the data says, else on the street side if that is not where the ramp shows.
+  // The way in. Where the data has driveways there are no others; else the cars drive in through
+  // the middle bay of the street side, if that is not where the ramp shows.
+  if (told.drives > 0) return site;
   const front = plan.frontRun;
-  if (told) {
-    site.entranceRun = told.run;
-    site.entranceS = told.s;
-  } else if (front && vol.runs.includes(front) && usable(front) && front !== site.rampRun && garageBays(front, site).length > 0) {
+  if (front && vol.runs.includes(front) && usable(front) && front !== site.rampRun && garageBays(front, site).length > 0) {
     site.entranceRun = front;
   } else {
     let e: Run | null = null;
@@ -210,51 +359,25 @@ function slotOpening(r: Rect, floor: number, col: number): Opening {
   };
 }
 
-/** The bay of this run the cars drive in through, or -1. */
+/** The bay of this run the cars drive in through when no data says where, or -1. */
 function entranceBayOf(run: Run, site: Site, bays: readonly Bay[]): number {
   if (run !== site.entranceRun || bays.length === 0) return -1;
-  let bay = Math.floor((bays.length - 1) / 2);
-  if (site.entranceS !== null) {
-    const es = site.entranceS;
-    let near = Infinity;
-    bays.forEach((b, bi) => {
-      const d = Math.abs((b.s0 + b.s1) / 2 - es);
-      if (d < near) {
-        near = d;
-        bay = bi;
-      }
-    });
-  }
-  return bay;
+  return Math.floor((bays.length - 1) / 2);
 }
 
 /**
- * The door at the foot of the stair tower that starts this run. When doors.json lists this
- * building's doors, the stair door is there only if that file has a door at the tower.
+ * A door for people: the kit's own at the foot of a stair tower, or one of doors.json where that
+ * file has it. A record 1.5 m wide or more gets two leaves.
  */
-function towerDoor(plan: BuildingPlan, vol: Volume, run: Run, site: Site, cell: number): Opening | null {
-  if (!vol.ground || run.baseT >= 0.05 || !site.towerStart.has(run)) return null;
-  if (vol.floors.length < 2 || !((vol.floors[1] as number) > 2.6)) return null;
-  const sc = TW / 2 - 0.2;
-  if (!(sc < run.length / 2)) return null;
-  let link: DoorLink | null = null;
-  if (plan.links.length > 0) {
-    for (const c of plan.links) {
-      if (c.width >= DRIVE_MIN) continue;
-      const where = locateLink(plan, c);
-      if (where && where.run === run && Math.abs(where.s - sc) < 1.5) {
-        link = c.link;
-        break;
-      }
-    }
-    if (!link) return null;
-  }
-  const o = slotOpening({ s0: sc - 0.475, s1: sc + 0.475, t0: 0, t1: 2.1 }, 0, cell);
+function personDoor(way: Way, cell: number): Opening {
+  const width = way.s1 - way.s0;
+  const leaves = width >= 1.5 ? 2 : 1;
+  const o = slotOpening({ s0: way.s0, s1: way.s1, t0: 0, t1: 2.1 }, 0, cell);
   o.kind = 'door';
-  o.door = TOWER_DOOR;
+  o.door = { ...TOWER_DOOR, w: width / leaves, leaves };
   o.win = null;
-  if (link) {
-    o.link = link;
+  if (way.link) {
+    o.link = way.link;
     o.from = 'map';
   }
   return o;
@@ -269,7 +392,7 @@ export interface GarageDoorway {
   link: DoorLink | null;
 }
 
-/** The ways into one volume of a parking garage, as emitGarage builds them: the driveway bay and the stair door. */
+/** The ways into one volume of a parking garage, as emitGarage builds them: per wall the driveways, then the doors. */
 export function garageDoorways(plan: BuildingPlan, vol: Volume): GarageDoorway[] {
   const out: GarageDoorway[] = [];
   const floors = vol.floors;
@@ -277,17 +400,35 @@ export function garageDoorways(plan: BuildingPlan, vol: Volume): GarageDoorway[]
   const site = garageSite(plan, vol);
   for (const run of vol.runs) {
     if (run.hidden || run.length < 1e-3 || !vol.ground || run.baseT >= 0.05) continue;
-    const bays = garageBays(run, site);
-    const bi = entranceBayOf(run, site, bays);
-    if (bi >= 0 && !(run === site.rampRun && bi >= site.rampFrom && bi < site.rampTo)) {
-      const bay = bays[bi] as Bay;
+    const { bays, doors } = layoutOf(run, site);
+    const own = entranceBayOf(run, site, bays);
+    bays.forEach((bay, bi) => {
+      if (!bay.way && bi !== own) return;
+      if (run === site.rampRun && bi >= site.rampFrom && bi < site.rampTo) return;
       const s0 = bay.s0 + CW / 2;
       const s1 = bay.s1 - CW / 2;
       const t0 = floors[0] as number;
-      if (t0 >= run.baseT - 1e-6 && (floors[1] as number) - BEAM - t0 >= 0.5 && s1 - s0 >= 1.2) out.push({ run, s0, s1, door: null, link: site.link });
+      if (t0 >= run.baseT - 1e-6 && (floors[1] as number) - BEAM - t0 >= 0.5 && s1 - s0 >= 1.2) out.push({ run, s0, s1, door: null, link: bay.way?.link ?? null });
+    });
+    for (const way of doors) {
+      const door = personDoor(way, 0);
+      out.push({ run, s0: door.s0, s1: door.s1, door, link: way.link });
     }
-    const door = towerDoor(plan, vol, run, site, 0);
-    if (door) out.push({ run, s0: door.s0, s1: door.s1, door, link: door.link ?? null });
+  }
+  return out;
+}
+
+/** The records of doors.json a garage could not take, and why. */
+export function garageUnplaced(plan: BuildingPlan): { door: DoorLink; why: string }[] {
+  const used = new Set<DoorLink>();
+  for (const vol of plan.volumes) {
+    if (vol.roofbox || !vol.ground) continue;
+    for (const g of garageDoorways(plan, vol)) if (g.link) used.add(g.link);
+  }
+  const out: { door: DoorLink; why: string }[] = [];
+  for (const c of plan.links) {
+    if (used.has(c.link)) continue;
+    out.push({ door: c.link, why: locateLink(plan, c) ? 'the garage wall there cannot take it: a stair tower, another way in or the end of the wall is in the way' : 'no wall within 3 m faces that way' });
   }
   return out;
 }
@@ -315,7 +456,8 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
       panel.addLevel(0);
       panel.addLevel(1.7);
     }
-    const bays = lod < 2 && nLevels > 0 ? garageBays(run, site) : [];
+    const lay = lod < 2 && nLevels > 0 ? layoutOf(run, site) : null;
+    const bays = lay ? lay.bays : [];
     const isRamp = run === site.rampRun && bays.length > 0;
     const entranceBay = entranceBayOf(run, site, bays);
     const voids: Void[] = [];
@@ -330,7 +472,7 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
         cell++;
         if (isRamp && bi >= site.rampFrom && bi < site.rampTo) continue;
         const bay = bays[bi] as Bay;
-        const open = k === 0 && grounded && bi === entranceBay;
+        const open = k === 0 && grounded && (bi === entranceBay || bay.way !== undefined);
         const r: Rect = { s0: bay.s0 + CW / 2, s1: bay.s1 - CW / 2, t0: ft0 + (open ? 0 : low), t1: ft1 - BEAM };
         if (r.t0 < run.baseT - 1e-6 || r.t1 - r.t0 < 0.5 || r.s1 - r.s0 < 1.2) continue;
         if (!panel.addOpening(r)) continue;
@@ -344,18 +486,18 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
       };
       if (r.t0 >= run.baseT && r.t1 - r.t0 > 1.5 && panel.addOpening(r)) ramp = { r, u0: cell, uw: 8.4, v0: 0, vh: storey, open: false };
     }
-    // stair tower stretches: a slot of glass per level, and the door at the bottom
-    if (lod < 2) {
-      for (const [has, sc] of [[site.towerStart.has(run), TW / 2 - 0.2], [site.towerEnd.has(run), L - TW / 2 + 0.2]] as [boolean, number][]) {
+    // doors for people, then the stair tower stretches: a slot of glass per level above a door or beside none
+    if (lay) {
+      for (const way of lay.doors) {
+        const door = personDoor(way, cell);
+        if (panel.addOpening(door)) slots.push(door);
+      }
+      for (const [has, sc, a] of [[site.towerStart.has(run), TW / 2 - 0.2, 0], [site.towerEnd.has(run), L - TW / 2 + 0.2, L - TW]] as [boolean, number, number][]) {
         if (!has) continue;
-        for (let k = 0; k < nLevels; k++) {
+        const doorHere = lay.doors.some((d) => d.s1 > a && d.s0 < a + TW);
+        for (let k = doorHere ? 1 : 0; k < nLevels; k++) {
           const ft0 = floors[k] as number;
           const ft1 = floors[k + 1] as number;
-          const door = k === 0 && sc < L / 2 ? towerDoor(plan, vol, run, site, cell) : null;
-          if (door) {
-            if (panel.addOpening(door)) slots.push(door);
-            continue;
-          }
           const o = slotOpening({ s0: sc - 0.75, s1: sc + 0.75, t0: ft0 + 1.0, t1: ft1 - 0.6 }, k, cell + k);
           if (o.t1 - o.t0 > 0.8 && panel.addOpening(o)) slots.push(o);
         }
@@ -399,10 +541,13 @@ export function emitGarage(ctx: EmitCtx, vol: Volume, index: number): void {
       }
     }
 
-    // columns standing proud of the spandrels, wrapped around outside corners
+    // columns standing proud of the spandrels on both sides of every bay, wrapped around outside corners
     if (bays.length > 0) {
-      const lines: number[] = bays.map((b) => b.s0);
-      lines.push((bays[bays.length - 1] as Bay).s1);
+      const lines: number[] = [];
+      for (const b of bays) {
+        if (lines.length === 0 || b.s0 - (lines[lines.length - 1] as number) > 1e-6) lines.push(b.s0);
+        lines.push(b.s1);
+      }
       for (let i = 0; i < lines.length; i++) {
         const c = lines[i] as number;
         let a = c - CW / 2;

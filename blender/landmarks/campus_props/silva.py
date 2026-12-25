@@ -110,7 +110,7 @@ def shots():
     surfaces.add_arch(lib)
     g = kit.Ground()
     dz = g.at(g.raw, *ARCH_POS) - g.at(g.raw, *SILVA_POS)
-    for b in (arch.plaza(g), arch.build, arch.footing):
+    for b in (arch.plaza(g), arch.build, arch.plaque):
         o = b(0).to_object(kit.FRAME, lib.materials, kit.scene.collection("preview_plaza"), tex_scale=lib.tex_scale)
         o.location = (ARCH_POS[0] - SILVA_POS[0], ARCH_POS[1] - SILVA_POS[1], dz)
     kit.shots("silva", {"eye_west": ((-5.2, 0.5, 1.65), (3.0, 0, 1.5), 32), "eye_diag": ((-2.2, -2.2, 1.7), (0, 0, 0.6), 35),

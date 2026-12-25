@@ -40,7 +40,7 @@ const bell = (x: number, width: number) => Math.exp(-0.5 * (x / width) ** 2);
 export function beam(d: number, a: number): number {
   const down = Math.atan2(LAMP.up, d) / DEG;
   const side = Math.abs(a) / DEG;
-  const candela = LAMP.hot * bell(side, 10) * bell(down - 5.2, 2.6) + LAMP.flood * bell(side, 24) * bell(Math.max(0, down - 9), 13);
+  const candela = LAMP.hot * bell(side, 10) * bell(down - 5.2, down < 5.2 ? 2.6 : 4.4) + LAMP.flood * bell(side, 24) * bell(Math.max(0, down - 9), 13);
   return (candela * LAMP.up) / Math.hypot(LAMP.up, d) ** 3;
 }
 

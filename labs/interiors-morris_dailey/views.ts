@@ -14,7 +14,7 @@ export const md = (u: number, v: number, h: number, yaw: number, pitch = 0, eye 
 });
 
 export const VIEWS: Record<string, View> = {
-  outside: md(-34, AX + 1.5, 0.21, -3, 6),
+  outside: md(-32, AX - 3.4, 0.21, 7, 7),
   portal: md(-24.5, AX, 0.4, 0, 5),
   lobby: md(-18.3, AX, 1.11, 0, 2),
   'lobby-back': md(-10.3, AX - 1.2, 1.11, 172, 4),

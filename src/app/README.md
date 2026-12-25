@@ -2,16 +2,34 @@
 
 ## Plugging in a system (the registry, in ten lines)
 
-1. `src/app/systems.ts` holds one list, `systems`. It is the only place where tracks join the game.
-2. An entry is a `GameSystem` from `shared/types.ts` (`{ id, init, step?, update?, dispose? }`), or a lazy `() => import('../light/system')` whose module has a default export or an export named `system`.
-3. At start the shell builds the `GameContext`, then runs `await init(ctx)` on each entry, in list order.
+1. `src/app/systems.ts` holds one list, `systems`. It is the only place where tracks join the game, and it is what the page at `/` runs.
+2. An entry is a `GameSystem` from `shared/types.ts` (`{ id, init, step?, update?, dispose? }`), a lazy `() => import('../audio')` whose module has a default export or an export named `system`, or a slot (below).
+3. At start the shell builds the `GameContext`, then runs `await init(ctx)` on each entry, in list order. The player can walk when all have finished.
 4. Sixty times a second of game time: the player takes one step, then `step(dt, ctx)` runs on each entry in list order (`dt` is 1/60 s). Whatever moves or decides belongs there.
 5. Every frame, after its steps (none, one or several) and in list order: `update(dt, ctx)` with the frame's `dt` in seconds. It only draws. Then the frame is rendered.
 6. Add your things to `ctx.scene`. Read `ctx.player`, `ctx.time`, `ctx.groundAt(x, z)`, `ctx.query` (floor and walls for a body of any size), `ctx.manifest`, `ctx.quality`.
 7. A system that throws in `init` is skipped; one that throws in `step` or `update` gets neither from then on. Both show as console errors and the game keeps running.
-8. To take over from a stand-in, swap its line for yours: `light-placeholder` (sun, sky, shadows, haze), `terrain-placeholder` (ground), `buildings-placeholder` (plain extrusions). Keep `models`.
+8. A slot (`createSlot`, `slots.ts`) is a track's real system behind a lazy import, with the shell's stand-in taking over when it fails or is left out. Its id is the stand-in's: `light-placeholder`, `terrain-placeholder`, `buildings-placeholder`, `models`; then `trees`, `backdrop`, `audio`.
 9. Extras live on `AppContext` (`context.ts`): `track(promise)` for a load that `window.__ready` and the screenshot tools should wait for, `world` (`collision`, `bounds`, `spawn`), `clock`, `setTime(hours)`, `assets`, `settings`, `params`.
 10. You can't edit this folder. Run your system from a lab page first (next section); when it works, ask the lead to add the line.
+
+## What runs at `/`: slots and stand-ins
+
+| Slot id (for `replace`) | Name (for `?without=`) | Real system | Left out or failed |
+|---|---|---|---|
+| `light-placeholder` | `light` | `src/light` | stand-in sun, sky, shadows, haze |
+| `terrain-placeholder` | `nature` | `src/nature`: ground, street furniture, grass | stand-in ground with a painted map |
+| `buildings-placeholder` | `stream` | `src/stream`: buildings with facades, landmark models, props | plain extrusions |
+| `models` | | nothing while streaming runs, because it draws the models | the shell's own model system |
+| `trees` | `trees` | `src/nature/trees` | nothing |
+| `backdrop` | `backdrop` | `src/backdrop` | nothing |
+| `audio` | `audio` | `src/audio` (fetches nothing before the first click) | nothing |
+
+- The code of a real system is a chunk of its own, fetched while the campus data loads, and only for the slots a page keeps.
+- A real system that fails to import or throws in `init` is cleaned up (`dispose`), reported as a console error, and its stand-in runs. `window.__stats.slots` says what each slot ended up running and why: `"light"`, `"stand-in (?without=light)"`, `"stand-in (light failed: ...)"`, `"nothing (stream draws the models)"`.
+- `?without=light,trees` leaves real systems out by name. `?flat=1`, or a `public/data` with nothing in it, leaves all of them out: the stand-ins draw the empty plane.
+- One exception to "one after the other": streaming starts while the ground is still starting (`early: true` on its slot), because neither needs the other. Everything after them waits for both. A page's own system in either place starts in turn, as before.
+- To add a track: `createSlot({ id, name, load: async () => (await import('../x')).createX(), standIn?: () => [...] })` and put it in the list.
 
 ## Starting the game from a lab page
 
@@ -37,7 +55,10 @@ const game = await startApp({
 
 - The canvas, loading screen, start button and credits are added to a page that doesn't have them.
 - `replace` and `add` take what the list takes: a system, or a lazy import. An id in `replace` that matches nothing is a console warning, and that system runs last.
-- `systems: [...]` starts from your own list instead of the default one, for a page that wants only part of the game.
+- **The default list is the real game** (table above), so a lab page gets every finished track around its own system. The ids to `replace` are the ones lab pages always used, and they land in the same place.
+- A system of yours that has the id of a default slot (`trees`, `backdrop`, `audio`, ...) takes that slot's place wherever you put it: one set of trees, not two.
+- When `buildings-placeholder` is yours, the `models` slot draws the hand-made models again. Pass `models: null` in `replace` if you draw them yourself.
+- `systems: [...]` starts from your own list instead of the default one, for a page that wants only part of the game. `standIns()` from `systems.ts` is the plain campus that starts in a second and needs no other track: `startApp({ systems: standIns(), add: [mine] })`.
 - `startApp` resolves to the game handle (the same object as `window.__game`) when every `init` has run. Ids of what is running: `game.systems`.
 - The URL parameters below work on a lab page too, and win over `view` field by field.
 - `window.__ready` and `window.__stats` are already declared for the whole repo (`Record<string, unknown>` for the stats). Assign to them; don't declare them again with another type.
@@ -91,14 +112,15 @@ q.isFree(cart);                                        // may a body this size s
 | `?look=yaw,pitch` | Degrees. Yaw is a compass bearing: 0 north (-Z), 90 east (+X). Pitch 0 is level, -90 straight down. |
 | `?time=13.5` | Local solar time in hours. Default 13.5. Change it later with `setTime(hours)` (above). |
 | `?quality=low\|medium\|high` | Default: medium, or low on a touch device. Fixed for the life of the page. |
-| `?fly=1` `?flat=1` `?debug=1` `?ui=0\|1` | Free flight; ignore `public/data`; readout plus keys F (fly), P (print the view URL), [ ] (time); hide or force the start overlay. |
+| `?without=light,trees` | Leave real systems out, by slot name: `light`, `nature`, `stream`, `trees`, `backdrop`, `audio`. The stand-in runs instead, where there is one. A name that fits nothing is a console warning. |
+| `?fly=1` `?flat=1` `?debug=1` `?ui=0\|1` | Free flight; ignore `public/data` (stand-ins on an empty plane); readout plus keys F (fly), P (print the view URL), [ ] (time); hide or force the start overlay. |
 
 Under automation (the screenshot tools) the start overlay is off, so pictures show the world.
 
 ## Script handles (stable)
 
 - `window.__ready`: `false`, then `true` once frames have been drawn with every tracked load finished.
-- `window.__stats`: last frame's `calls`, `triangles`, `geometries`, `textures`, `programs`, size and quality, plus `systems` (init time in ms, or the failure) and `world` (bounds, spawn, terrain, buildings, props, models).
+- `window.__stats`: last frame's `calls`, `triangles`, `geometries`, `textures`, `programs`, size and quality, plus `systems` (init time in ms, or the failure), `slots` (what each slot runs), `start` (`dataMs`, `walkableMs`: milliseconds from opening the page until the data was in and until the player could press start) and `world` (bounds, spawn, terrain, buildings, props, models). Calls and triangles count the whole frame: every pass of the picture and anything a system draws in `update()`.
 - `window.__game`:
   - `ctx` (the `AppContext`), `controller` (`.state` is the player; `.teleport(x, z)`, `.flyTo(x, y, z)`), `systems`
   - `teleport(x, z)`, `look(yawDeg, pitchDeg)`, `setTime(hours)`, `view()` (the query string for the current view)

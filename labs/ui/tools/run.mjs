@@ -3,7 +3,7 @@
 //
 //   node labs/ui/tools/run.mjs                    every part
 //   node labs/ui/tools/run.mjs keyboard touch     some of them
-//   URL_PATH=/ node labs/ui/tools/run.mjs         the game itself, once the shell uses these menus (default /labs/ui/)
+//   URL_PATH=/ node labs/ui/tools/run.mjs         the page at /, once the shell uses these menus (default /labs/ui/)
 //
 // keyboard  no mouse at all: start, walk, pause, every setting, map, credits, reload
 // touch     no keys at all: the same with thumbs, then a turn of the phone
@@ -11,7 +11,7 @@
 // slow      the terrain takes 9 s: honest words, a press before it is ready counts, the walk starts at once
 // nolock    the browser refuses to hide the mouse, twice
 // limits    a game hides the map, the player's place or the clock, and offers prompts
-// Uses Chrome on the shared dev server, under the GPU lock.
+// Takes the GPU lock, which brings the dev server with it.
 import { DEV_SERVER, launchChrome, takeGpu } from '../../../tools/qa/lib/gpu.mjs';
 
 const PATH = process.env.URL_PATH || '/labs/ui/';
@@ -97,6 +97,14 @@ async function open({ size = [1440, 900], query = '', init, route, ...options } 
     module: (file) => page.evaluate((f) => { window[`__${f}`] = import(performance.getEntriesByType('resource').find((e) => new URL(e.name).pathname === `/src/ui/${f}.ts`).name); }, file),
     frames: (n = 3) => page.evaluate((k) => new Promise((done) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : done()); f(); }), n),
     key: async (k, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); await g.frames(2); },
+    /** Hold W until the player is this far away. The first steps of a cold start can be slow: shaders are being built. */
+    walk: async (from, far) => {
+      const t0 = Date.now();
+      await page.keyboard.down('KeyW');
+      await page.waitForFunction(([x, z, d]) => { const s = window.__game.controller.state; return Math.hypot(s.x - x, s.z - z) > d; }, [from.x, from.z, far], { timeout: 15_000 }).catch(() => {});
+      await page.keyboard.up('KeyW');
+      return Date.now() - t0;
+    },
     hold: async (k, ms) => { await page.keyboard.down(k); await wait(ms); await page.keyboard.up(k); },
     /** Press Down until the row with this name has the focus. */
     to: async (name) => {
@@ -162,9 +170,10 @@ async function keyboard() {
   check('starts, and the key that started it does not jump', s.enabled && s.grounded && near(s.vy, 0, 0.01), s);
   check('the mouse is captured', (await g.screen()).locked);
   const from = s;
-  await g.hold('KeyW', 500);
+  const ms = await g.walk(from, 0.5);
   s = await g.state();
   check('W walks', Math.hypot(s.x - from.x, s.z - from.z) > 0.3, [from, s]);
+  console.log(`  half a metre with W: ${ms} ms`);
 
   await g.key('Escape');
   await wait(400);

@@ -34,11 +34,15 @@ const stream = createSlot({ id: 'buildings-placeholder', name: 'stream', early: 
 // Streaming draws the hand-made models too. Whenever it does not run here, the shell's own model system comes back.
 const models = createSpareSlot('models', () => (stream.real ? 'stream draws the models' : null), createModelSystem);
 
-// No stand-ins for these two: left out or failed, they are simply not there.
+// No stand-ins from here on: left out or failed, they are simply not there.
 const trees = createSlot({ id: 'trees', name: 'trees', load: async () => (await import('../nature/trees')).createTreeSystem() });
 const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', load: async () => (await import('../backdrop')).createBackdropSystem() });
 
-export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop];
+// Sound. Starting it costs nothing: it fetches its engine and its recordings only after the first click, tap or key,
+// so the campus comes first (src/audio/README.md). `sound.bell()` from the same module is for the ride's `onBell`.
+const audio = createSlot({ id: 'audio', name: 'audio', load: async () => (await import('../audio')).default });
+
+export const systems: SystemEntry[] = [light, nature, stream, models, trees, backdrop, audio];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

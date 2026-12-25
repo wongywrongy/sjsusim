@@ -273,11 +273,10 @@ def upper(B):
     bay_wall(B, (E_U, N_U), (W_U, N_U), UP, CEIL_U, [
         (0, 2.0, "white"), (2.0, 8.6, "teal", dict(yellow=(2.8, 3.5))), (8.6, 9.9, "column"), (9.9, 15.4, "white"), (15.4, 17.6, "door", dict(w=1.9, room="offices.u", name="Offices")), (17.6, None, "white")], id="nu")
     bay_wall(B, (E_U, S_U), (E_U, N_U), UP, CEIL_U, [
-        (0, 4.7, "open", dict(head=2.9)), (4.7, 9.6, "white"), (9.6, 10.9, "column"), (10.9, 15.3, "door", dict(w=1.9, at=14.2, room="suite4", name="Student involvement")), (15.3, 19.4, "teal", dict(yellow=(1.2, 1.9))),
+        (0, 0.7, "white"), (0.7, 4.7, "door", dict(w=1.9, room="upper.e", name="Conference rooms", vision=(0.14, 0.9, 1.9))), (4.7, 9.6, "white"), (9.6, 10.9, "column"), (10.9, 15.3, "door", dict(w=1.9, at=14.2, room="suite4", name="Student involvement")), (15.3, 19.4, "teal", dict(yellow=(1.2, 1.9))),
         (19.4, 20.7, "column"), (20.7, None, "white")], id="eu")
     bay_wall(B, (W_U, S_U), (E_U, S_U), UP, CEIL_U, [
-        (0, 2.6, "open", dict(head=2.9)), (2.6, 9.3, "white"), (9.3, 10.6, "column"), (10.6, None, "white")], id="su")
-    # openings that lead on: shut for now, see upper.py
+        (0, 2.6, "door", dict(room="stair.s", name="Stairs", vision=(0.14, 0.9, 1.9))), (2.6, 9.3, "white"), (9.3, 10.6, "column"), (10.6, None, "white")], id="su")
     B.prop("room_sign", 43.0, -8.8, 8.45, 0, 0)
 
 

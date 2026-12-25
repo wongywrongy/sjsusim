@@ -127,7 +127,7 @@ export interface GroundOptions {
   /** Meters per pixel of the street texture, and how far it reaches past the campus terrain. */
   cell: number;
   reach: number;
-  /** Meters between vertices along the edge. */
+  /** How closely the rim follows the campus terrain's edge, meters. */
   edge: number;
   anisotropy: number;
   lineReach: number;

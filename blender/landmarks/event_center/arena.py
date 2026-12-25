@@ -149,7 +149,17 @@ def diagonal(m):
         u = P.U_CORNER_W
         m.tint = RED
         m.pwall((u, vb), (u, P.V_RECESS), P.BASE, P.Z_HEAD, dark=0.0, dirt=0.2, zg=0.0, seed="dr")
-    m.poly([fw(va, sill, -.35), fw(ve, sill, -.35), fw(va, sof(va), -.35)], "matte", n, col=lin("#14130f"))
+        m.tint = SAND_D                                        # and up to the steps of the soffit
+        for (p, z1), (q, _) in zip(P.OVERHANG[:-1], P.OVERHANG[1:]):
+            if q > max(p, vb):
+                m.pwall((u, max(p, vb)), (u, q), P.Z_HEAD, z1, dark=0.0, seed=("ds", q))
+        m.tint = SAND
+    # the end pier goes on behind the beam, down to its foot
+    m.tint = SAND
+    foot, under = (P.Z_WALL_BOTTOM if m.mirror else bottom), zs(v1) - drop
+    m.pwall((P.U_CORNER_W, vb), (P.U_CORNER_W, v1), foot, under + .02, dark=0.0, seed=("dq", m.mirror))
+    # the dark back reaches past the opening on all sides, so nobody looks round its edge
+    m.poly([fw(va + .5, sill - .3, -.35), fw(ve - .8, sill - .3, -.35), fw(ve - .8, sof(ve - .8) + .7, -.35), fw(va + .5, sof(va + .5) + .7, -.35)], "matte", n, col=lin("#14130f"))
     m.poly([fw(va, sill, 0), fw(ve, sill, 0), fw(ve, sill, -.35), fw(va, sill, -.35)], "plaster", (0, 0, 1), col=GREY)
     if not m.lod:
         z = sill + 0.24

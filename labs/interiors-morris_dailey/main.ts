@@ -3,9 +3,11 @@
  *   ?at=<place>    start at a named place (views.ts): outside, portal, lobby, hall, balcony, stage, windows, ...
  *   ?time=21       house lights
  */
+import { DoubleSide, type Mesh, type MeshStandardMaterial } from 'three';
 import type { GameSystem } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
+import { standIns } from '../../src/app/systems';
 import { createInteriorSystem } from '../../src/interiors';
 import { createLight } from '../../src/light';
 import { cutGround } from '../interiors/ground-hole';
@@ -37,15 +39,21 @@ const first: GameSystem = {
   },
 };
 
-const game = await startApp({ replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
+const game = await startApp({ systems: standIns(), replace: { 'light-placeholder': first }, add: [interiors], view: 'pos=-28,17&look=59,2&time=13' });
 const app = game.ctx as AppContext;
 cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
 
-/** Exterior glass keeps the sun out of the room until models can mark parts that cast no shadow. ?glass=solid shows it as it is. */
-if (q.get('glass') !== 'solid')
+/**
+ * The sun must stop at the roof and pass the windows. The exterior is a single-sided shell, and three.js draws only the far
+ * sides of such a shell into the shadow map: the roof lets the sun through. ?sun=plain shows it without this.
+ */
+if (q.get('sun') !== 'plain')
   app.scene.traverse((o) => {
-    const m = o as { isMesh?: boolean; castShadow: boolean; material?: { name?: string } } & typeof o;
-    if (m.isMesh && /glass/i.test(`${m.name} ${m.material?.name ?? ''}`)) m.castShadow = false;
+    const m = o as Mesh;
+    if (!m.isMesh || !/tower_hall/.test(m.name)) return;
+    const mat = m.material as MeshStandardMaterial;
+    if (/glass/i.test(`${m.name} ${mat.name}`)) m.castShadow = false;
+    else mat.shadowSide = DoubleSide;
   });
 
 async function show(v: View, time?: number): Promise<void> {

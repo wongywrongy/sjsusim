@@ -5,7 +5,7 @@ import look as K
 import params as P
 import tex
 from entrance import glow
-from kit import AB, FE, FN, FS, mix, rect, resample, resample_n, rnd, smooth_line, tone, uv_boards
+from kit import AB, FE, FN, FS, clip, rect, resample, resample_n, rnd, smooth_line, tone, uv_boards
 from north import G, on_line
 
 V_UP = P.UPPER[-1][1]                   # -22.22, the straight part
@@ -42,7 +42,7 @@ def build(m, reg):
     canopy(m)
     lower(m, reg)
     east_wing(m, reg)
-    east_face(m)
+    east_face(m, reg)
 
 
 def upper(m, reg):
@@ -149,7 +149,7 @@ def lower(m, reg):
         if i in (1, 3):
             d0, d1 = (16.45, 18.35) if i == 1 else (41.05, 42.10)
             m.wall(back, [(a, P.FLOOR), (d0, P.FLOOR), (d0, 2.45), (d1, 2.45), (d1, P.FLOOR), (b, P.FLOOR), (b, 3.3), (a, 3.3)], "conc", tone(K.CREAM, .9))
-            m.doorway(reg, back, d0, d1, P.FLOOR + .01, 2.45, "pool wall %d" % (i // 2 + 1), "door_pool_%s" % "cd"[i // 2], "changing rooms" if i == 1 else "service rooms", "photo", leaves=2 if i == 1 else 1,
+            m.doorway(reg, back, d0, d1, P.FLOOR + .01, 2.45, "pool wall %d" % (i // 2 + 1), "door_shut", "changing rooms" if i == 1 else "service rooms", "photo", leaves=2 if i == 1 else 1,
                       depth=0.05, solid=True, frame=K.DOORFRAME_D)
         else:
             m.quad(back, a, b, P.FLOOR, 3.3, "conc", tone(K.CREAM, .88))
@@ -187,14 +187,14 @@ def east_wing(m, reg):
     if lod:
         return
     m.tunnel(s, fold, 0.3, tone(K.CREAM, .9), skip=(0,))
-    m.doorway(reg, s, 44.6, 48.7, P.FLOOR, 3.45, "folding doors", "door_fold", "multipurpose room at the pool deck", "photo", leaves=4, depth=0.18, frame=K.DOORFRAME_D, kind="folding", kick=0.12)
+    m.doorway(reg, s, 44.6, 48.7, P.FLOOR, 3.45, "folding doors", "door_shut", "multipurpose room at the pool deck", "photo", leaves=4, depth=0.18, frame=K.DOORFRAME_D, kind="folding", kick=0.12)
     for i, (a, b, z) in enumerate(alc):
         depth = 1.4 if i != 1 else 2.6
         m.tunnel(s, rect(a, b, z, 3.5), depth, tone(K.CREAM, .93), skip=())
         back = FS(-19.65 + depth)
         if i == 1:
             m.wall(back, [(a, z), (a + .2, z), (a + .2, 2.45), (b - .2, 2.45), (b - .2, z), (b, z), (b, 3.5), (a, 3.5)], "conc", tone(K.CREAM, .85))
-            m.doorway(reg, back, a + .2, b - .2, P.FLOOR, 2.45, "passage", "door_pool_e", "passage beside the folding doors", "photo", leaves=1, depth=0.05, solid=True, frame=K.DOORFRAME_D)
+            m.doorway(reg, back, a + .2, b - .2, P.FLOOR, 2.45, "passage", "door_shut", "passage beside the folding doors", "photo", leaves=1, depth=0.05, solid=True, frame=K.DOORFRAME_D)
             glow(m, [(a + .4, -18.9, 3.49), (b - .4, -18.9, 3.49), (b - .4, -18.8, 3.49), (a + .4, -18.8, 3.49)], (0, 0, -1))
         else:
             m.quad(back, a, b, z, 3.5, "conc", tone(K.CREAM, .85))
@@ -202,10 +202,41 @@ def east_wing(m, reg):
         m.block(u, u + .36, -19.55, -19.0, 0.85 if u < 54.2 else 0.72, 1.05 if u < 54.2 else 0.92, "metal", K.STEEL)
 
 
-def east_face(m):
-    """No photograph shows more of this side than its south end, so it stays plain: cream base, slate strip, closed metal."""
-    m.quad(FE(P.E_WALL - .3), -2.5, P.N_BASE, G, 3.4, "conc", K.CREAM)
-    m.wall(FE(P.E_WALL), rect(-2.3, P.N_METAL, 3.4, P.PARAPET), "planks", K.METAL_N)
-    m.quad(FE(P.E_WALL), -2.3, P.N_METAL, 3.4, 3.8, "satin", K.SLATE, o=0.02)
-    m.flat([(P.E_WALL - .3, -2.5), (P.E_WALL, -2.5), (P.E_WALL, P.N_METAL), (P.E_WALL - .3, P.N_METAL)], 3.4, "satin", K.SLATE_D, up=False)
+def east_face(m, reg):
+    """Cream base, slate strip and a field of frosted panes cut by the same diagonal as on the other sides, then closed metal.
+    One photograph shows the southern 20 m of it over the bleachers (refs/rec-center/aquatics-a1dfd4.jpg); it is scaled by the
+    bleacher wall and the pool edge, about 0.5 m. North of v 14 nothing is known: plain metal."""
+    fr, v0 = FE(P.E_WALL), -2.3
+    d = lambda z: on_line(P.DIAG_E, z)
+    foot, sl0, sl1 = P.DIAG_E[1][1], 4.25, 5.44
+    m.quad(FE(P.E_WALL - .3), -2.5, P.N_BASE, G, 4.4, "conc", K.CREAM)
+    m.wall(fr, [(d(foot), foot), (P.N_METAL, foot), (P.N_METAL, P.PARAPET), (v0, P.PARAPET), (v0, P.DIAG_E[0][1])], "planks", K.METAL_E)
+    m.poly([fr.P(v0, sl0), fr.P(d(sl0), sl0), fr.P(d(sl1), sl1), fr.P(v0, sl1)], "satin", fr.n3(), col=K.SLATE)
+    rows = [sl1 + 0.945 * i for i in range(6)]
+    top = P.DIAG_E[0][1] - .06
+    if m.lod:
+        m.poly([fr.P(v0, sl1), fr.P(d(sl1), sl1), fr.P(d(top), top), fr.P(v0, top)], "paint", fr.n3(), col=K.FROST)
+    else:
+        bars = [v0, -1.15] + [-1.15 + 1.65 * i for i in range(1, 5)] + [9.0]
+        for z0, z1 in zip(rows, rows[1:] + [top]):
+            for k, (a, b) in enumerate(zip(bars, bars[1:])):
+                q = clip([(v0, z0), (d(z0), z0), (d(z1), z1), (v0, z1)], (a, 1.0), (a, 0.0))
+                q = clip(q, (b, 0.0), (b, 1.0)) if len(q) > 2 else q
+                if len(q) > 2:
+                    m.poly([fr.P(*p) for p in q], "glass" if k == 0 else "frost", fr.n3(), col=K.DOORGLASS if k == 0 else tone(K.FROST, 1.0 + .06 * (rnd("east", k, z0) - .5)))
+        for a in bars[1:-1]:
+            zt = P.DIAG_E[0][1] + (a - v0) * (foot - P.DIAG_E[0][1]) / (P.DIAG_E[1][0] - v0)
+            if zt > sl1:
+                m.bar(fr, a - .02, a + .02, sl1, zt, 0, .05, "satin", K.MULLION, "KTB")
+        for z in rows:
+            m.bar(fr, v0, d(z), z - .02, z + .02, 0, .06, "satin", K.TRANSOM, "KLR")
+        for a, z, w in ((12.0, 6.75, 1.9), (17.5, 8.0, 1.8)):
+            m.flap(fr, a, a + w, z, .42, .34, K.FIN, K.FIN_D)
+    a, b = P.DIAG_E                                                       # edge of the metal along the diagonal
+    l = math.hypot(b[0] - a[0], b[1] - a[1])
+    w = (-(b[1] - a[1]) / l * .10, (b[0] - a[0]) / l * .10)
+    m.poly([fr.P(a[0], a[1], .05), fr.P(b[0], b[1], .05), fr.P(b[0] + w[0], b[1] + w[1], .05), fr.P(a[0] + w[0], a[1] + w[1], .05)], "satin", fr.n3(), col=K.SLATE)
+    m.flat([(P.E_WALL - .3, -2.5), (P.E_WALL, -2.5), (P.E_WALL, P.N_METAL), (P.E_WALL - .3, P.N_METAL)], foot, "satin", K.SLATE_D, up=False)
+    m.flat([(P.E_WALL - .3, -2.5), (P.E_WALL, -2.5), (P.E_WALL, d(sl0)), (P.E_WALL - .3, d(sl0))], sl0, "satin", K.SLATE_D, up=False)
     m.quad(FN(P.N_BASE), P.E_WALL - .3, P.E_WALL - .29, G, 3.1, "stone", K.STONE)
+    reg.pane(m, (P.E_WALL, v0), (P.E_WALL, d(sl1)), sl1, top, wall="east face, frosted panes", slantedEnd=[list(P.DIAG_E[0]), list(P.DIAG_E[1])], source="one photo, about 0.5 m")

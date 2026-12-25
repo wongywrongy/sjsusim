@@ -25,13 +25,23 @@ export function createCost(light: LightSystem): { system: GameSystem; measure():
     }
     return least;
   };
+  /** Until nothing has streamed in for a second: the least of a dozen frames stays the same five times running. */
+  const settled = async () => {
+    let same = 0;
+    for (let last = -1, n = 0; same < 5 && n < 60; n++) {
+      const now = (await frames(12)).triangles;
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+    if (same < 5) throw new Error('the scene never settled, so there is nothing to count');
+  };
   const minus = (a: Cost['own'], b: Cost['own']) => ({ calls: a.calls - b.calls, triangles: a.triangles - b.triangles });
   return {
     system: { id: 'light-lab-cost', init: (c) => void (ctx = c) },
     async measure() {
       const { scene } = ctx!;
       const renderer = ctx!.renderer as WebGLRenderer;
-      await frames(20);
+      await settled();
       let allTiles = { calls: 0, triangles: 0 };
       light.refreshShadows();
       for (let i = 0; i < 4; i++) {

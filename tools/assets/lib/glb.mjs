@@ -24,8 +24,8 @@ export function pictureSize(b) {
   return null;
 }
 
-/** Bytes on the GPU with mipmaps. KTX2 becomes a block format of at most one byte per pixel. */
-export const gpuBytes = ({ format, width, height }) => width * height * (format === 'ktx2' ? 1 : 4) * (4 / 3);
+/** Bytes on the GPU. KTX2 becomes a block format of at most one byte per pixel; only there can mipmaps be left out. */
+export const gpuBytes = ({ format, width, height, levels }) => width * height * (format === 'ktx2' ? 1 : 4) * (format === 'ktx2' && levels === 1 ? 1 : 4 / 3);
 
 /**
  * { bytes, triangles, draws, materials, textures: [{ name, format, width, height, bytes }], compressed, junk: [text] }

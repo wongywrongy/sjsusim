@@ -3,10 +3,11 @@
  * It knows where to go, because it tests the game and not the riddle: walking, looking, the lock, the pasts, the
  * shelf, what is remembered, the ending.
  *
- *   npx tsx labs/game-overlay/tools/play.ts first|second [out-folder]
+ *   npx tsx labs/game-overlay/tools/play.ts first|second|day [out-folder]
  *
  * `first` starts new and plays three plates. `second` finds those three already on the shelf and plays to the end.
- * It plays on the integrated AMD chip, which keeps nobody waiting for the 4090. Two halves, so no lock is held for long.
+ * `day` comes back when all six are done, and finds the plate of the day.
+ * It plays on the integrated AMD chip, which keeps nobody waiting for the 4090. Three parts, so no lock is held for long.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright-core';
@@ -16,7 +17,7 @@ import { DEG, clamp, wrapPi } from '../core/pose';
 import { loadWorld } from './soft';
 import { walker } from './way';
 
-const half = process.argv[2] === 'second' ? 'second' : 'first';
+const half = process.argv[2] === 'second' ? 'second' : process.argv[2] === 'day' ? 'day' : 'first';
 const out = process.argv[3] ?? '.tmp/game-overlay';
 const DAY = '2026-12-24';
 const SPEED = 0.0022; // radians per mouse pixel, src/player/input.ts
@@ -50,8 +51,9 @@ try {
   gpu.watchErrors(page, (e: string) => problems.push(e));
   // The shared dev server reloads the page whenever anybody saves a file. Not in the middle of a game.
   await page.routeWebSocket(/.*/, () => {});
-  if (half === 'second') {
-    await page.addInitScript(() => localStorage.setItem('sjsu-overlay-1', JSON.stringify({ found: ['tower', 'car', 'gym'], days: [], own: [] })));
+  if (half !== 'first') {
+    const found = PLATES.map((p) => p.id).slice(0, half === 'second' ? 3 : 6);
+    await page.addInitScript((f) => localStorage.setItem('sjsu-overlay-1', JSON.stringify({ found: f, days: [], own: [] })), found);
   }
   await page.goto(`${gpu.DEV_SERVER}/labs/game-overlay/?ui=1&day=${DAY}${half === 'first' ? '&reset=1' : ''}`);
   await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 60_000 });
@@ -193,7 +195,8 @@ try {
       stage = 1;
     }
     if (half === 'first' && n.found.length === 3 && n.phase === 'arrive' && n.t > 1.4) break;
-    if (half === 'second' && stage && n.days.length && n.phase === 'clear') {
+    if (half === 'second' && stage && n.phase === 'arrive' && n.t > 1.4) break;
+    if (half === 'day' && n.days.length && n.phase === 'clear') {
       await once('after_todays_plate');
       break;
     }

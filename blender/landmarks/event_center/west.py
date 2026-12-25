@@ -359,6 +359,8 @@ def court_south(m, reg):
         m.tunnel(fn, o2, dw, SAND_D)
         quad(m, [fn(*o2[0], 0), fn(*o2[1], 0), fn(*o2[1], -dw), fn(*o2[0], -dw)], (-.5, 0, 1), SAND)
     quad(m, [(up, vs, zt), (ut, vs, zt), (ut, vn, zt), (up, vn, zt)], (0, 0, 1), tone(SAND, .97))
+    for lo, hi in ((BASE, o1[0][1]), (o1[3][1], zt)):           # its end, where it stands out beside the pylon
+        quad(m, [(up, vs, lo), (up, P.PYLON_S[0], lo), (up, P.PYLON_S[0], hi), (up, vs, hi)], (-1, 0, 0), SAND)
     quad(m, [(ut, vs, 6.16), (ut, vn, 6.16), (ut, vn, zt), (ut, vs, zt)], (1, 0, 0), SAND)
     # terrace edge: slab, railings, blocks between them
     ue = P.SPORT[0]
@@ -461,7 +463,7 @@ def hand_rail(m, v, u0, u1, z0, z1, posts, wall=None):
 
 def stairs(m):
     S, T = P.S_STAIR, P.N_STAIR
-    for q, seed, rails, walls in ((S, "s", (-19.8, -22.0, -24.2), (-17.60, -26.42)), (T, "n", (9.4, 11.6, 13.8), (16.04, 7.15))):
+    for q, seed, rails, walls in ((S, "s", P.RAILS_S, (-17.60, -26.42)), (T, "n", P.RAILS_N, (16.04, 7.15))):
         c = lambda a, b, t=TERRA: t
         u1 = m.flight(q["v0"], q["v1"], q["u0"], q["z0"], q["n1"], q["r1"], q["t1"], TERRA, NOSE, below=3, seed=seed + "1")
         ring = [(u1 + (0 if m.lod else .05), q["v0"]), (q["u2"], q["v0"]), (q["u2"], q["v1"]), (u1 + (0 if m.lod else .05), q["v1"])]
@@ -482,7 +484,7 @@ def stairs(m):
     u3 = m.flight(P.SPORT[3], q["v1"], q["u0"], q["z0"], q["n1"], q["r1"], q["t1"], TERRA, NOSE, seed="n3")
     if not m.lod:
         m.flat([(u3, P.SPORT[3]), (u3 + .05, P.SPORT[3]), (u3 + .05, q["v1"]), (u3, q["v1"])], q["top"] + .003, "paving", NOSE)
-    for v in (20.4, 22.9, 25.4):
+    for v in P.RAILS_N2:
         hand_rail(m, v, q["u0"] + .3, u3, q["z0"] + q["r1"], q["top"], 3)
     hand_rail(m, q["v1"] - .10, q["u0"] + .3, u3, q["z0"] + q["r1"], q["top"], 0, wall=1)
     # beams over the foot of both stairs, a finger's breadth behind the pylons, with plain letters
@@ -535,7 +537,8 @@ def box_office(m, reg):
     quad(m, [wf.P(sa, zt1 - .10, d), wf.P(sb, zt1 - .10, d), wf.P(sb, zt1, d), wf.P(sa, zt1, d)], wf.n3(), tone(tan, .9), "paint")
     for s, g in ((sa, -1), (sb, 1)):
         for h in (1, -1):
-            quad(m, [wf.P(s, zt1 - .10, 0), wf.P(s, zt1 - .10, d), wf.P(s, zt1, d), wf.P(s, zt0, 0)], mul(wf.d3(), g * h), tone(tan, .85 if h > 0 else .5), "paint")
+            e = s + (0 if h > 0 else -.004 * g)
+            quad(m, [wf.P(e, zt1 - .10, 0), wf.P(e, zt1 - .10, d), wf.P(e, zt1, d), wf.P(e, zt0, 0)], mul(wf.d3(), g * h), tone(tan, .85 if h > 0 else .5), "paint")
     if not m.lod:
         n = 16
         for i in range(n + 1):

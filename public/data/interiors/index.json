@@ -211,7 +211,7 @@
      "bearingDeg": 58.963,
      "width": 1.2,
      "source": "guess",
-     "y": 0.16,
+     "y": 0.33,
      "level": "main",
      "room": "closed",
      "opens": false,
@@ -262,8 +262,8 @@
      "source": "photo",
      "y": -0.93,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "west.lobby",
+     "opens": true,
      "name": "West entrance"
     },
     {
@@ -276,8 +276,8 @@
      "source": "model",
      "y": -0.43,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "square",
+     "opens": true,
      "name": "Dining terrace"
     },
     {
@@ -290,8 +290,8 @@
      "source": "model",
      "y": -0.43,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "square",
+     "opens": true,
      "name": "Dining terrace"
     },
     {
@@ -304,8 +304,8 @@
      "source": "model",
      "y": -0.43,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "square",
+     "opens": true,
      "name": "Dining terrace"
     },
     {
@@ -318,8 +318,8 @@
      "source": "model",
      "y": -0.43,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "square",
+     "opens": true,
      "name": "Dining terrace"
     },
     {
@@ -332,8 +332,8 @@
      "source": "photo",
      "y": 0.36,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "link",
+     "opens": true,
      "name": "South entrance"
     },
     {
@@ -346,8 +346,8 @@
      "source": "model",
      "y": 0.36,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "link",
+     "opens": true,
      "name": "North entrance"
     },
     {
@@ -360,8 +360,8 @@
      "source": "photo",
      "y": 0.36,
      "level": "ground",
-     "room": "closed",
-     "opens": false,
+     "room": "east.lobby",
+     "opens": true,
      "name": "East entrance"
     },
     {

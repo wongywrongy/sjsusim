@@ -1000,6 +1000,11 @@ function cutEntrance(plan: BuildingPlan, job: EntranceJob, nth: number): Opening
     };
   }
   if (d.w * d.leaves + 2 * d.sidelight > Math.min(room, kind === 'single' || kind === 'double' ? bayRoom : Infinity)) d = { ...d, sidelight: 0 };
+  if (exact && d.w * d.leaves > room + 1e-9) {
+    // a door of doors.json keeps its place: narrower leaves, or one leaf, rather than no door
+    if (d.leaves === 2 && room / 2 >= 0.75) d = { ...d, w: room / 2 };
+    else if (room >= 0.7) d = { ...d, leaves: 1, w: Math.min(1.25, room) };
+  }
   if (d.w * d.leaves > room + 1e-9) return null;
   // a lobby or an arcade is glazed up to the head; other doors keep the style's transom
   let transom = kind === 'lobby' || kind === 'arcade' ? Math.max(0, Math.min(headMax, base + d.h + 1.0) - (base + d.h)) : d.transom;

@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterAll, describe, expect, it } from 'vitest';
 import budgets from './budgets.json';
 import { checkModel, checkPicture, globToRegExp, lod1Of, ruleFor } from './check.mjs';
-import { pictureSize, weighGlb } from './lib/glb.mjs';
+import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 import { fastestSecond, slowServer } from './lib/slow-server.mjs';
 import { encodePicture, optimizeGlb } from './optimize.mjs';
 
@@ -98,6 +98,35 @@ describe('the optimizer', () => {
     expect([node('door_1').getMesh(), node('door_1').getTranslation(), node('door_1').getScale()[0]]).toEqual([null, [3, 0, 1], expect.closeTo(0.1)]);
     const carriers = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
     expect(carriers.every((p) => p.getAttribute('TEXCOORD_1'))).toBe(true);
+  }, 30_000);
+
+  it('leaves a baked occlusion picture and its mark alone', async () => {
+    const file = await model();
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+    const doc = await io.read(file);
+    const ktx2 = await encodePicture(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#888' } }).png().toBuffer(), { format: 'ktx2', kind: 'data', uastc: true, mipmaps: false });
+    const bake = (name) => doc.createTexture(name).setImage(new Uint8Array(ktx2)).setMimeType('image/ktx2');
+    const steel = doc.getRoot().listMaterials().find((m) => m.getName() === 'steel');
+    steel.setOcclusionTexture(bake('bake')).getOcclusionTextureInfo().setTexCoord(1).setMinFilter(9729);
+    // The same steel without the bake: two materials that differ in one slot only.
+    const wall = doc.getRoot().listNodes().find((n) => n.getName() === 'wall').getMesh().listPrimitives()[0];
+    wall.setMaterial(steel.clone().setOcclusionTexture(null));
+    doc.getRoot().getAsset().extras = { bake: { key: 'abc', version: 1 } };
+    const { KHRTextureBasisu } = await import('@gltf-transform/extensions');
+    doc.createExtension(KHRTextureBasisu).setRequired(true);
+    const baked = join(dir, 'baked.glb');
+    writeFileSync(baked, await io.writeBinary(doc));
+
+    const out = await optimizeGlb(baked);
+    await MeshoptDecoder.ready;
+    const after = await io.registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(new Uint8Array(out));
+    expect(after.getRoot().getAsset().extras).toEqual({ bake: { key: 'abc', version: 1 } });
+    expect(after.getRoot().listMaterials().filter((m) => m.getName() === 'steel')).toHaveLength(2);
+    const lit = after.getRoot().listMaterials().find((m) => m.getOcclusionTexture());
+    expect(Buffer.from(lit.getOcclusionTexture().getImage()).equals(ktx2)).toBe(true);
+    expect([lit.getOcclusionTextureInfo().getTexCoord(), lit.getOcclusionTextureInfo().getMinFilter()]).toEqual([1, 9729]);
+    const size = pictureSize(ktx2);
+    expect([size.levels, gpuBytes(size), gpuBytes({ ...size, levels: 7 })]).toEqual([1, 4096, expect.closeTo(4096 * (4 / 3))]);
   }, 30_000);
 
   it('writes WebP on request, and can work on its own output', async () => {

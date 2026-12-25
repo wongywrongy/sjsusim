@@ -176,12 +176,15 @@ def annexes(m):
     (cu, cv, r), zp, zr = P.E_DRUM, P.Z_LOW, P.Z_LOW_ROOF
     ang = lambda v: math.asin((v - cv) / r)
     xs = cu + r * math.cos(ang(b0))
-    m.pwall((xs, b0), (w1, b0), BASE, zp, dark=.2, zg=.05, seed="al0", **k)
+    m.pwall((xs - .1, b0), (w1, b0), BASE, zp, dark=.2, zg=.05, seed="al0", **k)
     m.pwall((w1, b0), (w1, b1), BASE, zp, dark=.2, zg=.08, vj=[-19.2], seed="al1", **k)
     n = 4 if m.lod else 10
     arc = [(cu + r * math.cos(a), cv + r * math.sin(a)) for a in [ang(VR) + (ang(b0) - ang(VR)) * i / n for i in range(n + 1)]]
     m.flat([(UR, b1), (UR, VR)] + arc + [(w1, b0), (w1, b1)], zr, "plaster", MEMBRANE_D)
     top, t = tone(SAND, .97), .25
+    quad(m, [(xs - .1, b0, zr - .1), (xs - .1, b0 + t, zr - .1), (xs - .1, b0 + t, zp), (xs - .1, b0, zp)], (-1, 0, 0), SAND)         # the parapet's end over the round wall
+    for lo, hi, c in ((BASE, RZ, RED), (RZ, zp, SAND)):                                                                     # it stands out a little past the high annex
+        quad(m, [(u1, b1, lo), (w1, b1, lo), (w1, b1, hi), (u1, b1, hi)], (0, 1, 0), c)
     quad(m, [(xs - .1, b0, zp), (w1, b0, zp), (w1 - t, b0 + t, zp), (xs - .1, b0 + t, zp)], (0, 0, 1), top)
     quad(m, [(w1, b0, zp), (w1, b1, zp), (w1 - t, b1, zp), (w1 - t, b0 + t, zp)], (0, 0, 1), top)
     quad(m, [(xs - .1, b0 + t, zr), (w1 - t, b0 + t, zr), (w1 - t, b0 + t, zp), (xs - .1, b0 + t, zp)], (0, 1, 0), tone(SAND, .85))
@@ -198,10 +201,14 @@ def dock(m, reg, paving):
         for v, g in ((v0, 1), (v1, -1)):
             quad(m, [(UR - .9, v, BASE), (UR, v, BASE), (UR, v, zh), (UR - .9, v, zh)], (0, g, 0), SAND_D)
         return
-    ring = [(uk, v0), (UR + .02, v0), (UR + .02, v1), (ub, v1), (ub, vk)]
+    k = math.ceil(v1 - v0)
+    lip = [(UR + .02, v0 + (v1 - v0) * i / k) for i in range(k + 1)]
+    ring = [(uk, v0)] + lip + [(ub, v1), (ub, vk)]
     m.flat(ring, zh, "plaster", tone(SAND_D, .8), up=False)
     m.sheet(lambda a, b, o: (a, b, paving(a, b) + o), ring, (0, 0, 1), mat="paving", col=CONCRETE, seed="dk", fine=1.5, jw=.014, jd=.008, gk=.6,
             grooves=[[(ub + .1, 18.4), (UR, 18.4)], [(59.8, 11.0), (59.8, v1 - .05)]])
+    for a, b in zip(lip[:-1], lip[1:]):                                      # its edge toward the drive
+        m.poly([(*a, paving(*a) - .30), (*b, paving(*b) - .30), (*b, paving(*b)), (*a, paving(*a))], "paving", (1, 0, 0), col=tone(CONCRETE, .8))
     k = dict(bands=REDB, dark=0, dirt=.3, zg=.1)
     m.tint = SAND_D
     m.pwall((UR, v0), (uk, v0), BASE, zh, seed="dk1", **k)
@@ -217,7 +224,7 @@ def dock(m, reg, paving):
             for j in range(q):
                 z = sill + .01 + (top - sill - .02) * j / q
                 m.bar(wf, a + .02, b - .02, z, z + (top - sill - .02) / q - .012, -.16, -.12, "paint", tone(c, .97 + .06 * rnd("sh", i, j)), "LR")
-            quad(m, [wf.P(a + .02, sill, -.145), wf.P(b - .02, sill, -.145), wf.P(b - .02, top, -.145), wf.P(a + .02, top, -.145)], wf.n3(), tone(c, .5), "paint")
+            quad(m, [wf.P(a - .02, sill - .02, -.145), wf.P(b + .02, sill - .02, -.145), wf.P(b + .02, top + .02, -.145), wf.P(a - .02, top + .02, -.145)], wf.n3(), tone(c, .5), "paint")
         rec = reg.door(m, wf, a, b, sill, top, id="dock_%d" % (i + 1), group="door_service", leadsTo="loading dock, arena floor level", source="T", kind="shutter", leaves=[])
         hp = wf.P(a, sill, -.14)
         rec["leaves"].append(dict(hinge=(hp[0], hp[1], top), width=b - a, height=top - sill, thickness=.04, hingeSide="T", opens="up", object="door_service"))
@@ -229,7 +236,7 @@ def yard(m):
     (u0, z0), (u1, z1) = P.YARD_WALL
     v, t = -24.3, .25
     quad(m, [(u0, v, BASE), (u1, v, BASE), (u1, v, z1), (u0, v, z0)], (0, -1, 0), RED)
-    quad(m, [(P.ANNEX_LOW[1], v + t, BASE), (u1, v + t, BASE), (u1, v + t, z1), (P.ANNEX_LOW[1], v + t, z0 - .11)], (0, 1, 0), RED)
+    quad(m, [(u0, v + t, BASE), (u1, v + t, BASE), (u1, v + t, z1), (u0, v + t, z0)], (0, 1, 0), RED)
     quad(m, [(u1, v, BASE), (u1, v + t, BASE), (u1, v + t, z1), (u1, v, z1)], (1, 0, 0), RED)
     quad(m, [(u0, v, z0), (u1, v, z1), (u1, v + t, z1), (u0, v + t, z0)], (0, 0, 1), RED_D)
     a, b, w, h = P.FENCE

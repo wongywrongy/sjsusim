@@ -1,6 +1,6 @@
 # Dusk Run
 
-http://127.0.0.1:5170/labs/game-dusk-run/ (W push, mouse or A/D steer, S brake, R restart, M mute; touch: left half moves, right half looks). Watch a test rider: `?live=1&bot=good`, `lazy`, `newcomer` or `wander`.
+`npm run dev`, then http://localhost:5173/labs/game-dusk-run/ (W push, mouse or A/D steer, S brake, R restart, M mute; touch: left half moves, right half looks). Watch a test rider: `?live=1&bot=good`, `lazy`, `newcomer` or `wander`.
 
 ## The loop
 
@@ -10,12 +10,12 @@ Campus is a dark hole in a lit city. You ride in along Paseo de San Antonio with
 
 | Test rider | Finishes | Time | Lines | Lamps of 144 |
 |---|---|---|---|---|
-| Good line | 1 of 1 | 3:23 | 1 | 98 |
-| Lazy (nearest lamp) | 1 of 1 | 7:08 | 8 | 132 |
-| First-timer | 24 of 24 | 3:59 to 7:31, median 5:15 | 3 | 117 |
+| Good line | 1 of 1 | 3:24 | 1 | 97 |
+| Lazy (nearest lamp) | 1 of 1 | 8:33 | 6 | 144 |
+| First-timer | 24 of 24 | 3:38 to 8:03, median 5:38 | 4 | 120 |
 | Wandering | 0 of 24 | - | - | 17 |
 
-These riders know the paths and steer well. Expect real people to be slower.
+These riders know the paths and steer well. Expect real people to be slower. Measured with the landmark outlines of December 24. Lamps and routes come from the map and the walls, so run this again when either changes.
 
 ## Fun, and not
 

@@ -8,7 +8,7 @@ import { SURF } from '../ground/surfaces';
 import { isLamp } from '../lamps';
 import { rng } from '../util/hash';
 import { FURNITURE_KINDS, type FurnitureItem } from './items';
-import { BOLLARD_SPACING, HOOPS_DEFAULT, HOOPS_MAX, HOOP_SPACING, WALK_CLEARANCE, bearingOf, directionOf, emptyReport, placeFurniture, type PlaceInput } from './place';
+import { BOLLARD_SPACING, HOOPS_DEFAULT, HOOPS_MAX, HOOP_SPACING, RESCUE_RANGE, WALK_CLEARANCE, bearingOf, directionOf, emptyReport, placeFurniture, type PlaceInput } from './place';
 
 const point = (id: string, kind: string, x: number, z: number, tags: Record<string, string> = {}): PointFeature => ({ id, kind, x, y: 0, z, tags });
 const path = (id: string, kind: string, width: number, points: [number, number][], tags: Record<string, string> = {}): PathFeature => ({ id, kind, width, points, tags });
@@ -185,6 +185,101 @@ describe('placing furniture', () => {
     for (const seed of [1, 2, 3]) expect(placeFurniture({ points: shuffled(points, seed), areas: shuffled(areas, seed), paths: shuffled(paths, seed) })).toEqual(a);
     expect(a.map((i) => i.id)).toEqual(a.map((i) => i.id).sort());
     expect(new Set(a.map((i) => i.id)).size).toBe(a.length);
+  });
+});
+
+describe('placing furniture on ground it knows', () => {
+  const BLOCKED: number[] = [SURF.water, SURF.road, SURF.curb, SURF.slab, SURF.steps];
+  const lane = path('lane', 'footway', 1.6, [[-50, 100], [50, 100]]);
+
+  it('does not step a bench into a basin: it stands on the walk against that edge', () => {
+    // south of the walk along z = 0 lies water
+    const report = emptyReport();
+    const surfaceAt = (_x: number, z: number): number => (z > 1.25 ? SURF.water : z >= -1.25 ? SURF.pavers : SURF.lawn);
+    const b = one(placeFurniture({ points: [point('n1', 'bench', 5, 0.6)], areas: [], paths, surfaceAt: surfaceAt as PlaceInput['surfaceAt'] }, report), 'n1');
+    expect(b.x).toBe(5);
+    expect(b.z).toBeCloseTo(1.25 - WALK_CLEARANCE.bench!, 3);
+    expect(b.bearing).toBe(0); // its back to the water, looking across the walk
+    expect(Object.keys(report.adjusted)).toEqual(['bench: stands on the walk against its edge (water, a road, a curb or a building beyond)']);
+    // the other way round nothing is in the way, and nothing is said
+    const dry = emptyReport();
+    expect(one(placeFurniture({ points: [point('n1', 'bench', 5, -0.6)], areas: [], paths, surfaceAt: surfaceAt as PlaceInput['surfaceAt'] }, dry), 'n1').z).toBeCloseTo(-1.25 - WALK_CLEARANCE.bench!, 3);
+    expect(dry.adjusted).toEqual({});
+  });
+
+  it('crosses a walk too narrow to stand on, and stays put when neither side is free', () => {
+    const roadSouth = (_x: number, z: number): number => (z > 100.8 ? SURF.road : SURF.concrete);
+    const report = emptyReport();
+    const b = one(placeFurniture({ points: [point('n1', 'bench', 0, 100.3)], areas: [], paths: [lane], surfaceAt: roadSouth as PlaceInput['surfaceAt'] }, report), 'n1');
+    expect(b.z).toBeCloseTo(100 - 0.8 - WALK_CLEARANCE.bench!, 3);
+    expect(b.bearing).toBe(180); // looks back across the walk
+    expect(Object.keys(report.adjusted)).toEqual(['bench: put on the other side of the walk (water, a road, a curb or a building on its own side)']);
+
+    const roadBoth = (_x: number, z: number): number => (Math.abs(z - 100) > 0.8 ? SURF.road : SURF.concrete);
+    const stuck = emptyReport();
+    const c = one(placeFurniture({ points: [point('n1', 'bench', 0, 100.3)], areas: [], paths: [lane], surfaceAt: roadBoth as PlaceInput['surfaceAt'] }, stuck), 'n1');
+    expect(c).toMatchObject({ x: 0, z: 100.3 });
+    expect(stuck.moved).toBe(0);
+    expect(Object.keys(stuck.adjusted)).toEqual(['bench: left where it was mapped on the walk (no free ground beside it)']);
+  });
+
+  it('takes a bin off the carriageway to the nearest free ground', () => {
+    // the street along x = 60 is 8 m wide
+    const surfaceAt = (x: number): number => (Math.abs(x - 60) <= 4 ? SURF.road : SURF.concrete);
+    const report = emptyReport();
+    const input: PlaceInput = { points: [point('n1', 'waste_basket', 58, -70)], areas: [], paths, surfaceAt: surfaceAt as PlaceInput['surfaceAt'] };
+    const b = one(placeFurniture(input, report), 'n1');
+    expect(BLOCKED).not.toContain(surfaceAt(b.x));
+    expect(b.x).toBeLessThan(56 - 0.3); // the whole bin, not just its middle
+    expect(Math.hypot(b.x - 58, b.z + 70)).toBeLessThanOrEqual(RESCUE_RANGE + 0.002); // positions are rounded to the millimeter
+    expect(apart(b.bearing, 90)).toBeLessThan(30); // still turned to the street
+    expect(report.adjusted).toEqual({ 'waste_bin: moved off water, a road or a curb': 1 });
+    expect(report.moved).toBe(1);
+    expect(placeFurniture(input)).toEqual([b]);
+    // a lamp post in the same place stays: lamps are never moved
+    expect(one(placeFurniture({ ...input, points: [point('n2', 'street_lamp', 58, -70)] }), 'n2')).toMatchObject({ x: 58, z: -70 });
+    // and bollards block roads on purpose
+    const posts = placeFurniture({ ...input, points: [], areas: [row('w1', [[57, -60], [63, -60]])] });
+    expect(posts.map((i) => i.x)).toEqual([57, 58.5, 60, 61.5, 63]);
+  });
+
+  it('slides a row of hoops clear of a building, and leaves out the hoops it cannot clear', () => {
+    const rack = [point('n1', 'bike_rack', 0, 6, { capacity: '8' })];
+    const wallEast = (x: number): number => (x > 1 ? SURF.slab : SURF.concrete);
+    const report = emptyReport();
+    const slid = placeFurniture({ points: rack, areas: [], paths, surfaceAt: wallEast as PlaceInput['surfaceAt'] }, report);
+    expect(slid.map((h) => h.id)).toEqual(['n1:0', 'n1:1', 'n1:2', 'n1:3']);
+    expect(slid.map((h) => h.x)).toEqual([-1.8, -0.9, 0, 0.9]);
+    expect(report.adjusted).toEqual({ 'bike_rack: row slid along its line (a building, a road or a curb at one end)': 1 });
+    expect(report.moved).toBe(1);
+    expect(report.maxMove).toBeCloseTo(HOOP_SPACING / 2, 3);
+
+    // walls on both sides, closer together than the row is long: the end hoops go, the others keep their ids
+    const walls = (x: number): number => (Math.abs(x) > 1 ? SURF.slab : SURF.concrete);
+    const tight = emptyReport();
+    const kept = placeFurniture({ points: rack, areas: [], paths, surfaceAt: walls as PlaceInput['surfaceAt'] }, tight);
+    expect(kept.map((h) => h.id)).toEqual(['n1:1', 'n1:2']);
+    expect(kept.map((h) => h.x)).toEqual([-0.45, 0.45]);
+    expect(tight.skipped).toEqual({ 'bike_rack: hoop inside a building footprint, on a road or on a curb': 2 });
+  });
+
+  it('turns a bench at a fountain toward it, from the far edge of the walk around it', () => {
+    const circle = (r: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, k) => [200 + r * Math.cos((2 * Math.PI * k) / n), 200 + r * Math.sin((2 * Math.PI * k) / n)]);
+    const fountain: AreaFeature = { id: 'w9', kind: 'fountain', polygon: { outer: circle(5, 32) }, tags: { amenity: 'fountain' } };
+    const ring = path('ring', 'footway', 2.5, circle(7, 128));
+    const report = emptyReport();
+    // mapped on the ring's inner half, east and north of the fountain; and one 30 m away that has nothing to do with it
+    const items = placeFurniture({ points: [point('n1', 'bench', 206.6, 200), point('n2', 'bench', 200, 193.1), point('n3', 'bench', 230, 200)], areas: [fountain], paths: [ring] }, report);
+    for (const [id, toward] of [['n1', 270], ['n2', 180]] as const) {
+      const b = one(items, id);
+      expect(Math.hypot(b.x - 200, b.z - 200)).toBeCloseTo(7 + 1.25 - WALK_CLEARANCE.bench!, 1);
+      expect(apart(b.bearing, toward)).toBeLessThan(1);
+    }
+    expect(one(items, 'n3')).toMatchObject({ x: 230, z: 200, bearing: 270 }); // the nearest walk is the ring, to its west
+    expect(report.adjusted).toEqual({ 'bench: faces the fountain it stands at': 2 });
+    // a bin there is no bench: it steps to its own side as anywhere
+    const bin = one(placeFurniture({ points: [point('n4', 'waste_basket', 206.6, 200)], areas: [fountain], paths: [ring] }), 'n4');
+    expect(Math.hypot(bin.x - 200, bin.z - 200)).toBeCloseTo(7 - 1.25 - WALK_CLEARANCE.waste_bin!, 1);
   });
 });
 

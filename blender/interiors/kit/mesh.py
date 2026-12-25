@@ -52,12 +52,38 @@ def ccw(r):
 
 
 def triangulate(ring, holes=()):
-    """Ear clipping. Returns (points, triangles) with counter-clockwise triangles."""
-    pts = [tuple(p[:2]) for p in ccw(ring)]
+    """Returns (points, triangles) with counter-clockwise triangles. Corners on one line (a row of equal holes) can stop the ear
+    clipping: then it runs again on corners moved by hundredths of a millimetre, and the triangles are used with the real ones."""
+    ring, holes = [tuple(p[:2]) for p in ring], [[tuple(p[:2]) for p in h] for h in holes]
+    try:
+        return _clip_ears(ring, holes)
+    except ValueError:
+        pass
+    want = abs(area2(ring)) - sum(abs(area2(h)) for h in holes)
+    for seed in range(1, 9):
+        rng = np.random.default_rng(seed)
+        back = {}
+
+        def move(p):
+            q = (p[0] + float(rng.uniform(-3e-5, 3e-5)), p[1] + float(rng.uniform(-3e-5, 3e-5)))
+            back[q] = p
+            return q
+        try:
+            pts, tri = _clip_ears([move(p) for p in ring], [[move(p) for p in h] for h in holes])
+        except ValueError:
+            continue
+        got = sum(abs(area2([pts[a], pts[b], pts[c]])) for a, b, c in tri)
+        if abs(got - want) < 1e-2 * max(1.0, want ** 0.5):
+            return [back[p] for p in pts], tri
+    raise ValueError("cannot triangulate ring %s" % (ring,))
+
+
+def _clip_ears(ring, holes):
+    pts = ccw(ring)
     idx = list(range(len(pts)))
     todo = [list(reversed(ccw(h))) for h in holes]
     todo.sort(key=lambda h: -max(p[0] for p in h))
-    for h in todo:
+    for at, h in enumerate(todo):
         base = len(pts)
         pts += [tuple(p[:2]) for p in h]
         k = max(range(len(h)), key=lambda i: h[i][0])
@@ -68,21 +94,13 @@ def triangulate(ring, holes=()):
             d = (p[0] - hx[0]) ** 2 + (p[1] - hx[1]) ** 2
             if best is not None and d >= best[0]:
                 continue
-            ok = True
-            loops = [idx] + [[base + t for t in range(len(h))]]
-            for lp in loops:
-                for t in range(len(lp)):
-                    a, b = lp[t], lp[(t + 1) % len(lp)]
-                    if pts[a] in (p, hx) or pts[b] in (p, hx):
-                        continue
-                    if _cross(p, hx, pts[a], pts[b]):
-                        ok = False
-                        break
-                if not ok:
-                    break
-            if ok:
-                # among equal corners take the one whose wedge holds the hole
+            if not _wedge(pts[idx[j - 1]], p, pts[idx[(j + 1) % len(idx)]], hx):     # a corner can stand twice in the ring: once per side
+                continue
+            loops = [[pts[t] for t in idx]] + [[tuple(q[:2]) for q in g] for g in todo[at:]]
+            if not any(_cross(p, hx, lp[t - 1], lp[t]) for lp in loops for t in range(len(lp)) if p not in (lp[t - 1], lp[t]) and hx not in (lp[t - 1], lp[t])):
                 best = (d, j)
+        if best is None:
+            raise ValueError("no way to a hole")
         j = best[1]
         loop = [base + (k + t) % len(h) for t in range(len(h))]
         idx = idx[:j + 1] + loop + [loop[0]] + idx[j:]
@@ -113,6 +131,14 @@ def triangulate(ring, holes=()):
     if len(idx) == 3:
         tri.append(tuple(idx))
     return pts, tri
+
+
+def _wedge(a, p, b, q):
+    """Does q lie on the inner side of the corner a, p, b of a counter-clockwise ring?"""
+    s = lambda x, y, z: (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0])
+    if s(a, p, b) >= 0:
+        return s(a, p, q) >= 0 and s(p, b, q) >= 0
+    return s(a, p, q) >= 0 or s(p, b, q) >= 0
 
 
 def _inside(p, a, b, c):

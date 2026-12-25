@@ -95,7 +95,7 @@ def main():
     W.connect_doors(found)
     W.finish()
     walk_lines = [m.line(w) for w in sorted(m.ways) if m.ways[w][1].get("highway") in ("footway", "path", "pedestrian", "steps") and m.ways[w][1].get("area") != "yes"]
-    spots = parking.curb(R) + parking.lots(R, walk_lines)
+    spots = parking.curb(R, walk_lines) + parking.lots(R, walk_lines)
     data = roads_json(R, spots)
     write("roads.json", data)
     feet, ways_in = walk_json(W, {j["id"] for j in data["junctions"]}), doors_json(found, W)

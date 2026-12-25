@@ -6,11 +6,17 @@ import random
 from ..kit.mesh import Mesh, rect
 
 STEEL, DARK = "steel", ("satin", "#26292c")
-SHELF = ("powder", "#dcd8cc")
+SHELF, BACK = ("powder", "#d2cec2"), ("powder", "#8f8b80")
 WOOD = ("oak", "#d69a62")
 CHERRY = ("mahogany", "#d99a76")
 TOP = ("laminate", "#e4e3de")
 BOOKS = ["#6b2f2a", "#2f3f5c", "#3d5a45", "#8a7a55", "#25272b", "#a89b80", "#5b3b55", "#7a4a2a", "#39606b", "#b9b2a2", "#4b4f57", "#84352c"]
+
+
+def mix(a, b, t):
+    """From a to b: far away a shelf blurs into one tone."""
+    p, q = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (a, b))
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(p, q))
 
 
 def plain(c):
@@ -22,10 +28,10 @@ def _books(m, x, y0, y1, h, face, rng, simple=False):
     y = y0
     end = y1 - (rng.random() * 0.25 if rng.random() < 0.5 else 0.02)
     while y < end - 0.05:
-        w = min(end - y, 0.9 if simple else rng.choice((0.10, 0.14, 0.2, 0.26, 0.3)))
+        w = min(end - y, rng.choice((0.3, 0.5, 0.7)) if simple else rng.choice((0.10, 0.14, 0.2, 0.26, 0.3)))
         t = 0.235 if simple else rng.choice((0.2, 0.22, 0.24, 0.26))
         a, b = ((x, y), (x, y + w)) if face > 0 else ((x, y + w), (x, y))
-        m.upright(a, b, h, h + t, plain(rng.choice(BOOKS)))
+        m.upright(a, b, h, h + t, plain(mix(rng.choice(BOOKS), "#5a5048", 0.6 if simple else 0.0)))
         if not simple and h < 1.7:
             q = [(x, y, h + t), (x, y + w, h + t), (x - face * 0.17, y + w, h + t), (x - face * 0.17, y, h + t)]
             m.face(q if face > 0 else q[::-1], plain("#cfc8b6"))
@@ -36,7 +42,7 @@ def _range(length, height, shelves, bays, depth, seed, simple=False):
     m = Mesh()
     rng = random.Random(seed)
     L, D = length / 2, depth / 2
-    m.box(-0.01, -L, 0.08, 0.01, L, height, SHELF, skip="B" if not simple else "BT")
+    m.box(-0.01, -L, 0.08, 0.01, L, height, BACK, skip="B" if not simple else "BT")
     m.box(-D, -L, 0, D, L, 0.08, SHELF, skip="B")
     for i in range(bays + 1):
         y = -L + length * i / bays
@@ -215,7 +221,7 @@ def display():
     for t in (a, b):
         for y in (-1.02, 1.02):
             t.box(-0.31, y - 0.02, 0, 0.31, y + 0.02, 1.22, WOOD, skip="B")
-    return dict(mesh={"": a, "_lod1": b}, size=[0.64, 2.08, 1.25], solid=[[-0.32, -1.04, 0.32, 1.04, 0, 1.25]], lod=11)
+    return dict(mesh={"": a, "_lod1": b}, size=[0.64, 2.08, 1.25], solid=[[-0.32, -1.04, 0.32, 1.04, 0, 1.25]], lod=16)
 
 
 def counter():

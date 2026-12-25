@@ -62,9 +62,9 @@ def _material(name, base=None, normal=None, normal_repeat=1.0, orm=None, rough=0
     return m
 
 
-def _plain(name, color, rough, metal, alpha=None):
+def _plain(name, color, rough, metal, alpha=None, cull=False):
     m = bpy.data.materials.new(name)
-    m.use_backface_culling = alpha is None
+    m.use_backface_culling = alpha is None or cull
     b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value = (*color, 1.0)
     b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = rough, metal
@@ -82,7 +82,7 @@ def near(files):
             "conc": _material("rc_conc", files["conc"], files["grain"], tex.METERS["conc"][0] / tex.GRAIN, rough=0.86, strength=0.8),
             "fittings": _material("rc_fittings", files["fittings"], orm=files["fittings_orm"]),
             "clear": _plain("rc_glass", (0.21, 0.40, 0.45), 0.04, 0.55, 0.46),
-            "water": _material("rc_water", rough=0.05),
+            "water": _plain("rc_water", (0.012, 0.21, 0.30), 0.04, 0.0, 0.40, True),
             "inside": inside}
 
 

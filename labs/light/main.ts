@@ -3,7 +3,8 @@
  * plus the light's own parameters (src/light/README.md) and:
  *   ?plain=1   gray boxes: the app shell's stand-ins for ground and buildings instead of the other tracks
  *   ?probe=1   test balls and cards in front of the camera: white, gray, chrome, gold, lacquer, stucco, glass
- *   ?cost=1    count what the light draws, into window.__stats.light.cost
+ *   ?cost=1    adds window.__cost(), which counts what the light draws in this view
+ * window.__stats.light holds light.stats(), window.__light the system itself.
  */
 import type { SystemEntry } from '../../src/app/compose';
 import { startApp } from '../../src/app/start';
@@ -19,18 +20,7 @@ const add: SystemEntry[] = [];
 if (q.has('probe')) add.push(createProbes());
 if (cost) add.push(cost.system);
 
-const game = await startApp({ ...(q.has('plain') ? { systems: standIns() } : {}), replace: { 'light-placeholder': light }, add, view: 'pos=-43.5,40&look=42,9&time=13' });
+await startApp({ ...(q.has('plain') ? { systems: standIns() } : {}), replace: { 'light-placeholder': light }, add, view: 'pos=-43.5,40&look=42,9&time=13' });
 
-Object.assign(window, { __light: light });
-const report = async () => {
-  window.__stats.light = light.stats();
-  if (cost) window.__stats.light = { ...light.stats(), cost: await cost.measure() };
-};
-await report();
-/** For tools/qa/shots.mjs: a new view without a page load. */
-Object.assign(window, {
-  __shot: async (query: Record<string, string>) => {
-    await game.goto(new URLSearchParams(query).toString());
-    await report();
-  },
-});
+Object.assign(window, { __light: light, ...(cost ? { __cost: cost.measure } : {}) });
+Object.defineProperty(window.__stats, 'light', { get: () => light.stats(), enumerable: true, configurable: true });

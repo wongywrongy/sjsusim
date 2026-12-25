@@ -20,28 +20,28 @@ def over(layer, target):
 
 
 # read off the three photos by eye, in daylight
-WALL = ("paint", "#ddd3a8")
+WALL = ("paint", "#e6dcc0")
 PLASTER = ("paint", "#ece6d2")
 CEILING = ("gypsum", "#eee8d6")
 RELIEF = ("gypsum", "#e9e4d4")
-WOOD = over("mahogany", "#6e3a22")
+WOOD = over("mahogany", "#6b3b26")
 WOOD_D = over("mahogany", "#552a18")
-WOOD_L = over("oak", "#8a4a25")
+WOOD_L = over("oak", "#7c4527")
 FRAME = ("satin", "#4b5249")                # window frames: dark grey green
-DRAPE = ("fabric", "#6f4c38")
-PELMET = ("fabric", "#7a5b45")
-PELMET_D = ("fabric", "#54392a")
+DRAPE = ("fabric", "#6a5342")
+PELMET = ("fabric", "#75604d")
+PELMET_D = ("fabric", "#4a3a2e")
 VELVET = ("fabric", "#8e1420")
 BLACK = ("fabric", "#121214")
-CARPET = ("carpet", "#6e6457")
-CARPET_D = ("carpet", "#3c3833")
-CONCRETE = ("paint", "#9b9a92")
+CARPET = ("fabric", "#6b6256")                # the kit's carpet picture is a striped entrance mat; plain weave comes closer to the photos
+CARPET_D = ("fabric", "#37332f")
+CONCRETE = ("paint", "#85837b")
 STAGE_FLOOR = over("plank", "#3a2a20")
 BRASS = ("chrome", "#b88a3e")
 BRASS_M = ("alu", "#a57c3c")
 TILE = ("terrazzo", "#c8b99a")
 TILE_D = ("terrazzo", "#7a4a38")
-SOFFIT = ("satin", "#2b2927")               # underside of the balcony
+SOFFIT = ("paint", "#57524d")               # underside of the balcony
 GLOW = ("lamp_soft", "#19d25a")
 DOOR = over("oak", "#8a5a2e")               # the entrance leaves, as outside
 
@@ -348,10 +348,10 @@ def figure(w, s, h, tall, rng, o):
          for b in np.linspace(0.25, math.pi, 4)]
     sheet(w.m, P, RELIEF, w.dir(0, 0, -1))
     sx = s + lean * tall * math.sin(0.72 * 2.2)
-    for sg in (-1, 1):                                      # arms: raised, stretched out or hanging
-        a = rng.choice([-1.2, -0.7, -0.2, 0.5, 0.9])
+    for sg in (-1, 1):                                      # arms: mostly hanging, some stretched out or raised
+        a = rng.choice([-1.35, -1.1, -0.8, -0.3, 0.6])
         e = (sx + sg * (0.10 + 0.15 * math.cos(a)) * tall, h + (0.74 + 0.17 * math.sin(a)) * tall)
-        b = a + rng.choice([-0.9, 0.0, 0.9])
+        b = a + rng.choice([0.0, 0.5, 1.0])
         f = (e[0] + sg * 0.15 * math.cos(b) * tall, min(h + tall * 0.99, e[1] + 0.17 * math.sin(b) * tall))
         for p, q in (((sx + sg * 0.09 * tall, h + 0.75 * tall), e), (e, f)):
             limb(w, p, q, 0.028 * tall, o)
@@ -372,10 +372,11 @@ def frieze(w, s0, s1, lo, hi, seed):
     for z0, z1 in ((lo - 0.075, lo), (hi, hi + 0.075)):
         w.bar(s0, s1, z0, z1, -0.055, 0.0, WOOD_D, grain=w.dir(1, 0, 0))
     rng = np.random.default_rng(seed)
-    n = max(1, int((s1 - s0) / 0.46))
-    for i in range(n):
-        s = s0 + (s1 - s0) * (i + 0.5) / n + (rng.random() - 0.5) * 0.08
-        figure(w, s, lo + 0.03, (hi - lo) * (0.84 + 0.10 * rng.random()), rng, -0.012)
+    for gap, o, size in ((0.52, -0.004, 0.86), (0.37, -0.014, 0.93)):     # a flat row behind, a fuller one in front of it
+        n = max(1, int((s1 - s0) / gap))
+        for i in range(n):
+            s = s0 + (s1 - s0) * (i + 0.5) / n + (rng.random() - 0.5) * 0.16
+            figure(w, min(max(s, s0 + 0.2), s1 - 0.2), lo + 0.02, (hi - lo) * (size - 0.12 * rng.random()), rng, o)
 
 
 # ------------------------------------------------------------------------------------------------------------ doors

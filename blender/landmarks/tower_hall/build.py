@@ -9,6 +9,7 @@ Writes  blender/landmarks/tower_hall/tower_hall.blend      (compressed, images l
         blender/landmarks/tower_hall/textures/*.png        (procedural, numpy; no photographs)
         blender/landmarks/tower_hall/dims.json             (floor levels, wall thickness, every door and window)
         blender/landmarks/tower_hall/override.json         (for data/overrides/buildings.json: model, collision)
+        blender/landmarks/tower_hall/structure.json        (steps, landing, doorsteps, rails as data; terrain patches)
         public/models/landmarks/tower_hall.glb             full model
         public/models/landmarks/tower_hall_lod1.glb        far model
         .tmp/tower_hall/*.png                              preview stills (only with `preview` / `optix`)
@@ -257,6 +258,8 @@ FLANK_DOOR = (gs(1.60), gs(2.30))     # width, height
 DOOR_SILL = gs(0.09)                  # threshold of the doors at grade, model z (terrain outside them: -0.34..+0.20)
 SWING_DOOR_SILL = gs(0.26)            # the south wing's east door stands on higher ground (terrain +0.20..+0.26)
 STOOP = (gs(0.95), gs(0.32), gs(0.17))  # doorstep in front of each of them: depth, lower step's tread and riser
+# TERRAIN: where the 1 m ground lies on or above a doorstep, the level it should have there (model z)
+APRON_GROUND = {"door_saisle_1": 0.05, "door_stage_e": 0.03}
 HVAC = ((-14.97, -9.97, 4.21, 6.21, 1.2), (-13.80, -12.20, -4.10, -2.50, 1.0))   # roof plant boxes: u0, u1, v0, v1, height
 # ---- stage house, its lean-tos and the south-east turret
 ST_E = ul(25.73)
@@ -302,8 +305,10 @@ ALLOWED_INSIDE = ("recess_entry_main", "door_main_L", "door_main_R")
 
 # Albedo, judged in the game at 13:00 against the sunlit photographs (ratios roof : stucco : brick, not single pixels):
 # the roof is a deeper, redder terracotta than the first guess and the stucco lighter than the brick-red trim suggests.
-COLORS = {"stucco": "#a39f8f", "roof": "#bb6238", "brick": "#84402f"}
-ROOF_COLORS = ("#bb6238", "#b25a33", "#c36b40", "#a95430", "#c06c44", "#b35f3a")
+COLORS = {"stucco": "#a39f8f", "roof": "#a85a3c", "brick": "#84402f"}
+# Clay tiles differ from one to the next and are browner than fresh orange: a wide set, and more spread per tile.
+ROOF_COLORS = ("#a85a3c", "#9e5237", "#b46644", "#94492f", "#ae6243", "#a25b40", "#8a4630", "#bb7050")
+ROOF_TONE, ROOF_WEATHER = 0.085, 0.15
 BRICK_COLORS = ("#84402f", "#793829", "#8e4835", "#6d3127", "#874332")
 FLAT = {"trim": "trim", "frame": "frame", "wood": "wood", "door": "door", "dark": "dark", "deck": "deck",
         "bronze": "bronze", "glass_s": "glass_s"}            # material name -> atlas swatch
@@ -358,7 +363,7 @@ def texture_sets():
                                         relief=0.0045),
         "brick": lambda: texgen.brick(1024, seed=2, colors=BRICK_COLORS, tone=0.06),
         "roof": lambda: texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=0.0,
-                                             colors=ROOF_COLORS),
+                                             colors=ROOF_COLORS, tone=ROOF_TONE, weather=ROOF_WEATHER),
         "trim": lambda: th_tex.band_atlas(1024),
     }
     for name, gen in gens.items():
@@ -377,7 +382,7 @@ def texture_sets():
             sets0[name] = f
         if name == "roof":   # the far model's roofs are flat planes: its texture carries the barrel shape
             small = th_tex.half(texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=1.0,
-                                                  colors=ROOF_COLORS))
+                                                  colors=ROOF_COLORS, tone=ROOF_TONE, weather=ROOF_WEATHER))
         f1 = texgen.save_set(small, TEX, name + "_lod1", normal=(name == "roof"), orm=(name == "trim"))
         sets1[name] = f1
     return sets0, sets1
@@ -444,7 +449,8 @@ def write_dims(mesh):
 
 def wall_outline():
     """Ground-level outlines for collision, grid frame: the walls and the tower's battered base (not the eaves),
-    and the two cheek walls of the entrance steps. The steps and the landing between them stay walkable."""
+    and the two cheek walls of the entrance steps. The steps and the landing between them stay walkable, and the
+    outline steps in at the main doorway as far as the door leaves."""
     bw, bn = BUTT_OUT_W + BUTT_BATTER, BUTT_OUT_NS + BUTT_BATTER
     uw, ui = T_W - bw, T_W - BUTT_OUT_W + BUTT_CORNER
     vn, vs = T_N + bn, T_S - bn
@@ -454,8 +460,10 @@ def wall_outline():
             (T_E - BUTT_E_W, T_N), (T_E - BUTT_E_W, vn), (T_E, vn), (T_E, NR_N_WALL), (NR_E_WALL, NR_N_WALL),
             (NR_E_WALL, NA_WALL), (AUD_E, NA_WALL), (AUD_E, LN_WALL), (ST_E, LN_WALL), (ST_E, LS_WALL), (AUD_E, LS_WALL),
             (AUD_E, SA_WALL), (SW_E_WALL, SA_WALL), (SW_E_WALL, SW_S_WALL), (SW_W_WALL, SW_S_WALL), (SW_W_WALL, PA_S),
-            (pa, PA_S), (pa, SWB_S), (SWB_WALL_U, SWB_S), (SWB_WALL_U, TUR_S), (FAC_U, TUR_S), (FAC_U, T_S), (ui, T_S),
-            (ui, vs)]
+            (pa, PA_S), (pa, SWB_S), (SWB_WALL_U, SWB_S), (SWB_WALL_U, TUR_S), (FAC_U, TUR_S),
+            (FAC_U, GF_AXIS - PORTAL_W / 2.0), (FAC_U + PORTAL_DEPTH - 0.05, GF_AXIS - PORTAL_W / 2.0),
+            (FAC_U + PORTAL_DEPTH - 0.05, GF_AXIS + PORTAL_W / 2.0), (FAC_U, GF_AXIS + PORTAL_W / 2.0),
+            (FAC_U, T_S), (ui, T_S), (ui, vs)]
     sw = STEPS_W / 2.0
     reach = LANDING_D + (STEPS_N - 1) * STEP_RUN + 0.30
     cheeks = []
@@ -477,6 +485,51 @@ def write_override():
         json.dump(out, f, indent=1, sort_keys=True)
         f.write("\n")
     return path
+
+
+def write_structure(mesh):
+    """structure.json: what a body can stand on or bumps into outdoors, in the format of `Structure` in
+    shared/types.ts (world meters), plus `terrain` patches where the 1 m ground lies over a doorstep.
+    The blocks repeat the collision outline of override.json with heights; if the game uses blocks, they replace it."""
+    st = mesh.__dict__.get("th_structure") or {"floors": [], "walls": [], "blocks": [], "aprons": []}
+
+    def W(q):
+        return [round(c, 3) for c in FRAME.grid_to_game(q[0], q[1])]
+
+    def Y(z):
+        return round(z + BASE_Y, 3)
+
+    floors = []
+    for f in st["floors"]:
+        item = {"id": f["id"], "ring": [W(q) for q in f["ring"]]}
+        if "slope" in f:
+            a, za, b, zb = f["slope"]
+            item["slope"] = W(a) + [Y(za)] + W(b) + [Y(zb)]
+            item["riser"] = round(f["riser"], 3)
+        else:
+            item["y"] = Y(f["y"])
+        floors.append(item)
+    walls = [W(w["a"]) + W(w["b"]) + [Y(w["lo"]), Y(w["hi"])] for w in st["walls"]]
+    top = max(v[2] for v in mesh.verts)
+    rings = wall_outline()
+    blocks = [{"ring": [W(q) for q in rings[0]], "lo": Y(BOTTOM), "hi": Y(top)}]
+    for b in st["blocks"]:
+        blocks.append({"ring": [W(q) for q in b["ring"]], "lo": Y(b["lo"]), "hi": Y(b["hi"])})
+    assert len(blocks) == len(rings), "cheek walls of structure.json and override.json differ in number"
+    terrain = []
+    for a in st["aprons"]:
+        if a["id"] in APRON_GROUND:
+            terrain.append({"name": "ground in front of " + a["id"], "ring": [W(q) for q in a["ring"]],
+                            "y": Y(APRON_GROUND[a["id"]])})
+    assert len(terrain) == len(APRON_GROUND), "a door named in APRON_GROUND has no doorstep"
+    ids = [f["id"] for f in floors]
+    assert len(set(ids)) == len(ids), "two floors share an id"
+    out = {"building": "w%d" % WAY, "floors": floors, "walls": walls, "blocks": blocks, "terrain": terrain}
+    path = os.path.join(HERE, "structure.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+        f.write("\n")
+    return path, out
 
 
 def _clip(poly, axis, value, keep_above):
@@ -555,6 +608,8 @@ def dry_run():
             for o in ops:
                 kinds[o["type"]] = kinds.get(o["type"], 0) + 1
             print("[dry]       openings:", kinds)
+            st = m.__dict__.get("th_structure") or {}
+            print("[dry]       structure:", {k: len(v) for k, v in st.items()})
     print("[dry] estimates (GUESS):", ", ".join(estimates()))
 
 
@@ -580,6 +635,9 @@ def main():
     dims, n_ops = write_dims(meshes[0])
     print("[build] wrote %s (%d openings, %d parts)" % (paths.rel(dims), n_ops, len(meshes[0].parts) - 1))
     print("[build] wrote %s" % paths.rel(write_override()))
+    spath, st = write_structure(meshes[0])
+    print("[build] wrote %s (%d floors, %d rails, %d blocks, %d terrain patches)"
+          % (paths.rel(spath), len(st["floors"]), len(st["walls"]), len(st["blocks"]), len(st["terrain"])))
     blend = os.path.join(HERE, NAME + ".blend")
     print("[build] saved %s (%.2f MB)" % (paths.rel(blend), scene.save_blend(blend) / 1048576))
     budgets = {0: (200000, 6.0, 12, 45.0), 1: (15000, 1.0, 4, 12.0)}

@@ -24,7 +24,7 @@ def build(B):
         for v0, v1, surf in (BANDS if i else [(F.V0, F.V1, C.CARPET)]):
             m.flat(rect(u0, v0, u1, v1), h, surf, grain=(1, 0, 0))
             if i:                                           # the step up behind it, with a pale nosing in the aisles
-                aisle = surf[0] == "carpet"
+                aisle = surf[0] == "fabric"
                 k = F.B_RISE
                 m.upright((u0, v0), (u0, v1), h, h + k - (0.035 if aisle else 0), surf)
                 if aisle:
@@ -75,4 +75,5 @@ def under(B):
     m.flat(rect(F.B_EDGE - 0.2, F.V0, F.B_EDGE, F.V1), h - 0.16, C.PLASTER, up=False)
     for u in (-4.0, -7.6):
         for k in (-10.0, -6.0, -2.0, 2.0, 6.0, 10.0):
-            downlight(B, u, F.AX + k, h, size=0.14, lm=900, k=2900, square=False)
+            downlight(B, u, F.AX + k, h, size=0.14, square=False, light=False)
+            B.light("globe", (u, F.AX + k, h - 0.75), 1000, 2850)

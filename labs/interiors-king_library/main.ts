@@ -1,0 +1,93 @@
+/**
+ * The King Library from inside, in the real campus. Everything the game's URL understands works here, plus:
+ *   ?at=<place>          start at a named place (views.ts): city, spine, atrium, escalator, stacks6, reading8, ...
+ *   ?light=stand-in      the app shell's plain light instead of the Light track's
+ *   ?with=nature,stream,trees,backdrop   run these tracks as well; without it the shell's plain stand-ins, which load fast
+ */
+import type { GameSystem } from '../../shared/types';
+import type { SystemEntry } from '../../src/app/compose';
+import type { AppContext } from '../../src/app/context';
+import { startApp } from '../../src/app/start';
+import { standIns } from '../../src/app/systems';
+import { createInteriorSystem } from '../../src/interiors';
+import { cutGround } from '../interiors/ground-hole';
+import type { View } from '../interiors/views';
+import { VIEWS } from './views';
+
+const ID = 'w25774796';
+const q = new URLSearchParams(location.search);
+const wanted = new Set((q.get('with') ?? '').split(',').filter(Boolean));
+// An index with this building alone, so the page works whatever the other buildings are doing.
+const interiors = createInteriorSystem({ always: true, index: 'data/interiors/king_library_index.json' });
+const light: GameSystem = q.get('light') === 'stand-in' ? (await import('../../src/app/light')).createPlaceholderLight() : (await import('../../src/light')).createLight();
+let camera: View | null = null;
+
+/** Runs first: the exterior model, and the lab's camera before the light looks at it. */
+const first: GameSystem = {
+  id: 'light-placeholder',
+  async init(ctx) {
+    const e = ctx.manifest.buildings.find((b) => b.id === ID);
+    if (e && !e.model) e.model = { path: 'models/landmarks/king_library.glb', lod1Path: 'models/landmarks/king_library_lod1.glb', lod1Distance: 250 };
+    await light.init(ctx);
+  },
+  ...(light.step ? { step: (dt: number, ctx: Parameters<NonNullable<GameSystem['step']>>[1]) => light.step!(dt, ctx) } : {}),
+  update(dt, ctx) {
+    if (camera) {
+      ctx.camera.position.set(...camera.eye);
+      ctx.camera.rotation.set((camera.look[1] * Math.PI) / 180, (-camera.look[0] * Math.PI) / 180, 0, 'YXZ');
+      ctx.camera.updateMatrixWorld();
+    }
+    light.update?.(dt, ctx);
+  },
+};
+
+const replace: Record<string, SystemEntry | null> = { 'light-placeholder': first };
+const add: SystemEntry[] = [];
+if (wanted.has('nature')) replace['terrain-placeholder'] = (await import('../../src/nature')).createNatureSystem();
+if (wanted.has('trees')) add.push((await import('../../src/nature/trees')).createTreeSystem());
+if (wanted.has('backdrop')) add.push((await import('../../src/backdrop')).createBackdropSystem());
+if (wanted.has('stream')) {
+  replace['buildings-placeholder'] = (await import('../../src/stream')).createStreamSystem();
+  replace.models = null;
+}
+add.push(interiors);
+
+const game = await startApp({ systems: standIns(), replace, add, view: 'pos=-213,-52&look=100,3&time=13' });
+const app = game.ctx as AppContext;
+if (!wanted.has('nature')) cutGround(app.scene, interiors.indoors?.index.buildings ?? []);
+
+async function show(v: View, time = 13): Promise<void> {
+  const [x, y, z] = v.eye;
+  await interiors.hold(ID);
+  camera = null;
+  await game.goto(`pos=-213,-52&look=${v.look.join()}&time=${time}`); // the street outside; then straight to the place
+  Object.assign(game.controller.state, { x, y: y - 1.65, z, vx: 0, vy: 0, vz: 0, mode: 'walk', grounded: true });
+  game.controller.setView((v.look[0] * Math.PI) / 180, (v.look[1] * Math.PI) / 180);
+  camera = v.free ? v : null;
+  await new Promise<void>((done) => {
+    let n = 0;
+    const wait = () => (!game.busy() && ++n > 14 ? done() : requestAnimationFrame(wait));
+    wait();
+  });
+}
+
+const report = () => Object.assign(window.__stats, { interiors: interiors.stats(), light: (light as { stats?: () => unknown }).stats?.() });
+const shot = async (query: Record<string, string>): Promise<void> => {
+  const time = query.time ? Number(query.time) : undefined;
+  if (query.at) {
+    const v = VIEWS[query.at];
+    if (!v) throw new Error(`no view "${query.at}": ${Object.keys(VIEWS).join(', ')}`);
+    await show(v, time);
+  } else {
+    camera = null;
+    await game.goto(new URLSearchParams(query).toString());
+  }
+  report();
+};
+Object.assign(window, { __interiors: interiors, __views: Object.keys(VIEWS), __shot: shot, __view: (text: string) => shot(Object.fromEntries(new URLSearchParams(text.replace(/^[^?]*\?/, '')))) });
+
+window.__ready = false;
+const start = VIEWS[q.get('at') ?? ''];
+if (start) await show(start, q.get('time') ? Number(q.get('time')) : 13);
+report();
+window.__ready = true;

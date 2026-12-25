@@ -13,7 +13,7 @@ SLUG = "morris_dailey"
 
 def make():
     B = Interior(F.ID, F.NAME, F.ANCHOR[0], F.ANCHOR[1], F.YAW, shell.outline(), [("main", "Main floor", F.LOBBY), ("upper", "Balcony", F.UPPER)], SLUG,
-                 hide=["door_main_", "recess_entry_main"], kit=True)
+                 hide=["door_main_", "recess_entry_main", "glass_entry_main_"], kit=True)
     lobby.build(B)
     hall.build(B)
     upstairs = balcony.build(B)

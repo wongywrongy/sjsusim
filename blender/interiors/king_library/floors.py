@@ -102,8 +102,18 @@ def build(B, lv):
     # ---- light
     rows = [(-24.0, -35.4, 47.4), (-20.4, -35.4, 49.2), (-16.9, -35.4, 50.8), (-12.0, -35.4, 53.2), (-8.6, -35.4, 54.8), (5.8, -36.5, 43.4), (8.6, -36.5, 44.8), (11.7, -38.0, 46.2), (15.4, -40.0, 47.8), (19.2, -41.8, 49.6), (22.4, -43.5, 51.0)]
     for v, a, b in rows:
-        for s0, s1 in free(a, b, v, [(*F.CORES[k],) for k in "abcd"] + [(F.LIFT_U0, 10.0, F.LIFT_U1, 24), (F.STAIR[0], F.STAIR[1], F.STAIR[2], F.STAIR[3]), (4.1, 16, 15.3, 24)] + ([tuple(e[0]) + tuple(e[2])] if e else [])):
+        for s0, s1 in free(a, b, v, [(*F.CORES[k],) for k in "abcd"] + [(F.LIFT_U0, 10.0, F.LIFT_U1, 24), (F.STAIR[0], F.STAIR[1], F.STAIR[2], F.STAIR[3]), (4.1, 16, 15.3, 24), (-25.9, 18.2, -14.2, 23.6)] + ([tuple(e[0]) + tuple(e[2])] if e else [])):
             C.lamp_row(B, (s0 + 0.4, v), (s1 - 0.4, v), top, w=0.12, lm=2500, k=3700)
+    # the middle strip, west of the atrium or the court; and the bridge
+    end = (F.VOID_W if lv in "234" else F.COURT[0]) - 0.8
+    if lv != "8":
+        for v in (-3.7, 1.15):
+            C.lamp_row(B, (-35.8, v), (end, v), top, w=0.12, lm=2700, k=3500)
+    else:
+        for v in (-3.7, 1.15):
+            C.lamp_row(B, (-5.0, v), (end, v), top, w=0.12, lm=2700, k=3500)
+    if lv in "5678":
+        C.lamp_row(B, (F.COURT[1] + 2.0, SW + 0.5), (F.COURT[1] + 2.0, NE - 0.5), top, w=0.12, lm=2200, k=3500)
     # ---- contents
     fill(B, lv, plan, h, top)
     rooms(B, lv, inner, h, top)
@@ -125,20 +135,21 @@ def free(a, b, v, boxes, pad=0.0):
 def rooms(B, lv, inner, h, top):
     use = {"2": "study", "3": "study", "4": "study", "5": "study"}.get(lv, "study")
     name = {"2": "Reference", "3": "City collection", "4": "Study floor", "5": "Special collections", "6": "University stacks", "7": "University stacks, silent", "8": "University stacks"}[lv]
-    lo = h - 0.3
+    lo = h - 0.1
+    air = h + 3.49                                         # 14 cm short of the ceiling: one layer of light cells less
     if lv == "8":
         B.room("8.reading", "study", [SAIL_W[1], *SAIL[1:3], SAIL_W[0]], lo, 45.0, "Reading room")
-    B.room(lv + ".south", use, intersect(inner, rect(-60, -45, 60, SW))[0], lo, top, name)
-    B.room(lv + ".lifts", "corridor", rect(F.VOID_W, NE, 19.0, F.LIFT_WALL_V), lo, top, "Lift lobby")
-    B.room(lv + ".north", use, intersect(inner, rect(-60, NE, 60, 45))[0], lo, top, name)
+    B.room(lv + ".south", use, intersect(inner, rect(-60, -45, 60, SW))[0], lo, air, name)
+    B.room(lv + ".lifts", "corridor", rect(F.VOID_W, NE, 19.0, F.LIFT_WALL_V), lo, air, "Lift lobby")
+    B.room(lv + ".north", use, intersect(inner, rect(-60, NE, 60, 45))[0], lo, air, name)
     if lv != "8":
-        B.room(lv + ".west", "lounge" if lv in "23" else "study", intersect(inner, rect(-60, SW, F.VOID_W if lv in "234" else F.COURT[0], NE))[0], lo, top, name)
+        B.room(lv + ".west", "lounge" if lv in "23" else "study", intersect(inner, rect(-60, SW, F.VOID_W if lv in "234" else F.COURT[0], NE))[0], lo, air, name)
     else:
-        B.room(lv + ".west", "corridor", rect(SAIL[1][0], SW, F.COURT[0], NE), lo, top, name)
+        B.room(lv + ".west", "corridor", rect(SAIL[1][0], SW, F.COURT[0], NE), lo, air, name)
     if lv in "2345":
-        B.room(lv + ".end", "study", rect(F.VOID_E, SW, 42.6 if lv != "5" else F.LOWROOF, NE), lo, top, "Atrium study area")
+        B.room(lv + ".end", "study", rect(F.VOID_E, SW, 42.6 if lv != "5" else F.LOWROOF, NE), lo, air, "Atrium study area")
     if lv in "5678":
-        B.room(lv + ".bridge", "corridor", rect(F.COURT[1], SW, 36.1, NE), lo, top, "Bridge")
+        B.room(lv + ".bridge", "corridor", rect(F.COURT[1], SW, 36.1, NE), lo, air, "Bridge")
 
 
 def court(B, lv):
@@ -222,6 +233,7 @@ def study_rooms(B, u0, v0, u1, v1, n, h, top, lv):
     for i in range(n):
         u = u0 + W * (i + 0.5)
         table(B, u, (v0 + v1) / 2 + 0.3, h, 90, chairs=4, seed=i)
+        C.lamp_row(B, (u - W / 2 + 0.6, (v0 + v1) / 2), (u + W / 2 - 0.6, (v0 + v1) / 2), top, w=0.2, lm=3600, k=3700)
         rm = "%s.room%d" % (lv, i + 1)
         B.room(rm, "study", rect(u - W / 2 + 0.05, v0, u + W / 2 - 0.05, v1), h - 0.3, top, "Group study room %d" % (i + 1), seats=4)
         L_, R, z = gaps[n - 1 - i]
@@ -339,6 +351,9 @@ def fill(B, lv, plan, h, top):
                 lounge(B, *area, h, skip=skip2 + core)
 
 
+WARMLIGHT = ("lamp_soft", "#b99a68")
+
+
 def warm_panels(B, u0, u1, h, top):
     """Two framed panels of warm light in the ceiling of the rooms at the campus end of the atrium. [photo]"""
     m = B.m
@@ -350,11 +365,11 @@ def warm_panels(B, u0, u1, h, top):
         frame_bar(m, lambda s, o: (a + s, 2.38 + o), 0, b - a, z - 0.03, z + 0.06, 0, 0.09, C.DARK)
         for i in range(4):
             x0, x1 = a + (b - a) * i / 4, a + (b - a) * (i + 1) / 4
-            m.flat(rect(x0 + 0.05, -4.9, x1 - 0.05, 2.37), z, "lamp_soft", up=False)
+            m.flat(rect(x0 + 0.05, -4.9, x1 - 0.05, 2.37), z, WARMLIGHT, up=False)
             m.flat(rect(x0 + 0.05, -4.9, x1 - 0.05, 2.37), z + 0.04, WHITE)
         for i in range(2):
             for v in (-3.1, 0.6):
-                B.light("panel", (a + (b - a) * (i + 0.5) / 2, v, z - 0.1), 4200, 3000)
+                B.light("panel", (a + (b - a) * (i + 0.5) / 2, v, z - 0.1), 4200 * C.EYE, 3000)
 
 
 def corridor(B, h, top):
@@ -424,7 +439,7 @@ def reading_room(B, h):
         t = i / 6
         p = (w0[0] + (w1[0] - w0[0]) * t, w0[1] + (w1[1] - w0[1]) * t)
         m.bar((*p, top), (*p, slope_h(p[1]) - 0.4), 0.07, 0.07, ("alu", "#c4c9ca"), up=(d[0], d[1], 0), caps=False)
-    B.window((-39.6, -1.2, 38.5), (0.86, 0.5, 0), 1, 1, 40 * 0.6)
+    B.window((-41.4, -2.2, 38.5), (0.86, 0.5, 0), 1, 1, 40 * 0.6)
     # white steel under the panels
     for i in range(6):
         u = a + 1.3 + (b - a - 2.6) * i / 5

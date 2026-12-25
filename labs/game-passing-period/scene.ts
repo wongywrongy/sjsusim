@@ -236,11 +236,12 @@ export interface Dressing {
 }
 
 /** How far away (meters) a sign board, a door and a coffee stand are still drawn. The lettering always is. */
-const SEEN = { board: 230, door: 125, stand: 210 };
+const REACH = { full: { board: 230, door: 125, stand: 210 }, low: { board: 130, door: 75, stand: 130 } };
 
 export function buildDressing(campus: Campus, collision: CollisionWorld, groundAt: (x: number, z: number) => number, anisotropy: number, low: boolean): Dressing {
   const group = new Group();
   group.name = 'passing-period';
+  const SEEN = low ? REACH.low : REACH.full;
   const letters = new Lettering();
   const panels = new Panels();
   const boards: Matrix4[] = [];

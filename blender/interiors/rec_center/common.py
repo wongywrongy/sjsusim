@@ -1,0 +1,308 @@
+"""Pieces this building is made of: slabs with coloured edges, cheap rails, columns, window bands seen from inside, light lines."""
+import math
+
+from ..kit.mesh import ccw, rect, triangulate, unit
+from ..kit.parts import along, frame_bar
+from . import facts as F
+
+# read off the photographs by eye
+WHITE = ("paint", "#eef0ef")
+WARM = ("paint", "#e3e1da")
+CEILING = ("gypsum", "#f1f2f0")
+TRAY = ("gypsum", "#e4e6e4")
+STONE = ("terrazzo", "#d6d3ca")
+STONE2 = ("terrazzo", "#cac7bd")
+JOINT = ("rubber", "#8f8d86")
+RUB = ("rubber", "#55585a")
+RUB2 = ("rubber", "#6b6f71")
+RUB3 = ("rubber", "#44484b")
+BLACKRUB = ("rubber", "#26282a")
+TRACK = ("rubber", "#2f73ad")
+LINE = ("satin", "#f3f4f2")
+MAPLE = ("plank", "#efd2a4")
+WOOD = ("oak", "#e2b580")
+PLY = ("oak", "#e9cfa2")
+TAUPE = ("rubber", "#a89f90")
+TURQ = ("satin", "#35a9b5")
+TURQ2 = ("satin", "#6cc3c9")
+TURQ3 = ("satin", "#1f7f92")
+YELLOW = ("satin", "#f2b41b")
+NAVY = ("satin", "#1d2f5e")
+GOLD = ("satin", "#e6a81e")
+BLUE = ("satin", "#2f66ad")
+PAD = ("leather", "#24407c")
+STEEL = "steel"
+BAR = ("alu", "#a9aeb0")
+FRAME = ("alu", "#8b9194")
+DARK = ("powder", "#2a2d2f")
+TRUSS = ("powder", "#eceeed")
+AQUA = ("glass_frost", "#c4deda")
+MIRROR = ("chrome", "#dfe5e6")
+BASE = (("rubber", "#50555a"), 0.10, 0.012)
+DOOR = ("laminate", "#d8d2c4")
+
+
+# ------------------------------------------------------------------------------------------------ paths and polygons
+def loop(u0, v0, u1, v1, r, n=8):
+    """A rounded rectangle, counter-clockwise from the start of its south side."""
+    out = []
+    for cu, cv, a in ((u1 - r, v0 + r, -90), (u1 - r, v1 - r, 0), (u0 + r, v1 - r, 90), (u0 + r, v0 + r, 180)):
+        for i in range(n + 1):
+            q = math.radians(a + 90 * i / n)
+            out.append((cu + r * math.cos(q), cv + r * math.sin(q)))
+    return out
+
+
+def track(d=0.0, n=8):
+    """The line d metres inside the outer edge of the running track."""
+    t = F.TR
+    return loop(t["u0"] + d, t["v0"] + d, t["u1"] - d, t["v1"] - d, t["r"] - d, n)
+
+
+def west(path, at=F.SPLIT):
+    """The part of a loop west of u = at, from its north crossing round to its south crossing; east(): the rest."""
+    return _part(path, at, lambda p: p[0] < at)
+
+
+def east(path, at=F.SPLIT):
+    return _part(path, at, lambda p: p[0] > at)
+
+
+def _part(path, at, keep):
+    n = len(path)
+    out = []
+    for i in range(n):
+        p, q = path[i], path[(i + 1) % n]
+        if keep(q) and not keep(p):
+            start = i
+    i = start
+    p, q = path[i], path[(i + 1) % n]
+    cross = lambda p, q: (at, p[1] + (q[1] - p[1]) * (at - p[0]) / (q[0] - p[0]))
+    out.append(cross(p, q))
+    while True:
+        i = (i + 1) % n
+        p, q = path[i], path[(i + 1) % n]
+        out.append(p)
+        if not keep(q):
+            out.append(cross(p, q))
+            return out
+
+
+def arc(cu, cv, a, b, d0, d1, n):
+    return [(cu + a * math.cos(math.radians(d0 + (d1 - d0) * i / n)), cv + b * math.sin(math.radians(d0 + (d1 - d0) * i / n))) for i in range(n + 1)]
+
+
+def ribbon(m, path, w, h, surf, closed=False):
+    """A painted line or band of width w, middle on the path, seen from above."""
+    n = len(path)
+    k = n if closed else n - 1
+    side = []
+    for i in range(n):
+        a = path[i - 1] if (i or closed) else path[i]
+        c = path[(i + 1) % n] if (i < n - 1 or closed) else path[i]
+        d = unit((c[0] - a[0], c[1] - a[1], 0))
+        side.append((-d[1], d[0]))
+    for i in range(k):
+        j = (i + 1) % n
+        p, q, s, t = path[i], path[j], side[i], side[j]
+        m.face([(p[0] - s[0] * w / 2, p[1] - s[1] * w / 2, h), (q[0] - t[0] * w / 2, q[1] - t[1] * w / 2, h), (q[0] + t[0] * w / 2, q[1] + t[1] * w / 2, h), (p[0] + s[0] * w / 2, p[1] + s[1] * w / 2, h)], surf)
+
+
+def between(m, outer, inner, h, surf, up=True):
+    """The strip between two lines with the same number of points (outer on the right of the walking direction)."""
+    for a, b, c, d in zip(outer, outer[1:], inner[1:], inner):
+        q = [(*a, h), (*b, h), (*c, h), (*d, h)]
+        if (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0:
+            q.reverse()
+        m.face(q if up else q[::-1], surf)
+
+
+def patches(m, ring, h, surfs, size=3.2, holes=(), seed=3):
+    """A rubber floor in large triangular fields of close greys [P 30]."""
+    m.flat(ring, h, surfs[0], True, holes)
+    import random
+    rng = random.Random(seed)
+    us, vs = [p[0] for p in ring], [p[1] for p in ring]
+    u = min(us)
+    while u < max(us):
+        v = min(vs)
+        while v < max(vs):
+            c = [(u, v), (u + size, v), (u + size, v + size), (u, v + size)]
+            k = rng.randrange(6)
+            if k < 4:
+                t = [c[k], c[(k + 1) % 4], c[(k + 2) % 4]]
+                g = (sum(p[0] for p in t) / 3, sum(p[1] for p in t) / 3)
+                if all(inside(ring, p) and not any(inside(q, p) for q in holes) for p in [*t, g, mid(t[0], t[1]), mid(t[1], t[2]), mid(t[2], t[0])]):
+                    m.flat(t, h + 0.004, surfs[1 + rng.randrange(len(surfs) - 1)])
+            v += size
+        u += size
+
+
+def mid(a, b):
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
+def inside(ring, p):
+    hit = False
+    for i in range(len(ring)):
+        a, b = ring[i], ring[i - 1]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]:
+            hit = not hit
+    return hit
+
+
+def shift(path, d):
+    """A line moved d metres to its left."""
+    out = []
+    n = len(path)
+    for i, p in enumerate(path):
+        ds = []
+        if i:
+            ds.append(along(path[i - 1], p)[1])
+        if i < n - 1:
+            ds.append(along(p, path[i + 1])[1])
+        s = unit((sum(x[0] for x in ds), sum(x[1] for x in ds), 0))
+        c = max(0.4, s[0] * ds[0][0] + s[1] * ds[0][1])
+        out.append((p[0] + s[0] * d / c, p[1] + s[1] * d / c))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------- slabs
+def fascia(m, path, lo, hi, surf):
+    """The upright edge of a floor along an opening, seen from the right-hand side of the path."""
+    for a, b in zip(path, path[1:]):
+        m.upright(a, b, lo, hi, surf)
+
+
+def rail(B, path, h, top=1.08, step=2.0, stop=True, glass="glass", cap=STEEL, posts=True):
+    """Glass panels, slim posts and a flat steel top [P 30]. Light in triangles: there are 300 metres of it."""
+    m = B.m
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        d, n, L = along(a, b)
+        P = lambda s, o=0.0: (a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o)
+        m.upright(P(0), P(L), h + 0.06, h + top - 0.05, glass)
+        for o, k in ((-0.03, 1), (0.03, -1)):
+            m.upright(*((P(0, o), P(L, o))[::k]), h + top - 0.045, h + top, cap)
+        m.face([(*P(0, -0.03), h + top), (*P(L, -0.03), h + top), (*P(L, 0.03), h + top), (*P(0, 0.03), h + top)], cap)
+        if posts and L > 0.8:
+            k = max(1, round(L / step))
+            for j in range(k):
+                s = L * j / k + 0.02
+                m.box_at = None
+                q = [P(s - 0.02, -0.02), P(s + 0.02, -0.02), P(s + 0.02, 0.02), P(s - 0.02, 0.02)]
+                for x in range(4):
+                    m.upright(q[x], q[(x + 1) % 4], h, h + top - 0.05, cap)
+        if stop:
+            B.stop(a, b, h - 0.4, h + top, clear=True)
+
+
+def column(B, u, v, lo, hi, s=0.46, surf=WHITE, block=True):
+    m = B.m
+    r = rect(u - s / 2, v - s / 2, u + s / 2, v + s / 2)
+    for i in range(4):
+        m.upright(r[i], r[(i + 1) % 4], lo, hi, surf)
+    if block:
+        B.block(r, lo - 0.2, hi)
+
+
+def rods(m, points, lo, hi, r=0.022):
+    for u, v in points:
+        q = [(u + r, v), (u, v + r), (u - r, v), (u, v - r)]
+        for i in range(4):
+            m.upright(q[i], q[(i + 1) % 4], lo, hi, TRUSS)
+
+
+def places(path, step, start=0.0):
+    """Points every `step` metres along a line."""
+    out, s = [], start
+    for a, b in zip(path, path[1:]):
+        L = math.dist(a, b)
+        while s <= L:
+            out.append((a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L))
+            s += step
+        s -= L
+    return out
+
+
+# ------------------------------------------------------------------------------------------------- windows from inside
+def band(B, path, rows, frost=(True, True), step=2.06, stop=None, day=1.0, solid=None):
+    """The inside of the exterior's glass front along a line that has the room on its left: bars, transoms and the printed rows.
+    The clear panes themselves belong to the exterior model."""
+    m = B.m
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        d, n, L = along(a, b)
+        P = lambda s, o=0.0: (a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o)
+        k = max(1, round(L / step))
+        for j in range(k + (1 if i == len(path) - 2 else 0)):
+            s = L * j / k
+            q0, q1 = max(0.0, s - 0.03), min(L, s + 0.03)
+            m.upright(P(q1, 0.09), P(q0, 0.09), rows[0], rows[-1], BAR)
+            m.upright(P(q0, 0.09), P(q0, 0.0), rows[0], rows[-1], BAR)
+            m.upright(P(q1, 0.0), P(q1, 0.09), rows[0], rows[-1], BAR)
+        for z in rows:
+            m.upright(P(L, 0.07), P(0, 0.07), z - 0.025, z + 0.025, BAR)
+        for on, z0, z1 in ((frost[0], rows[0], rows[1]), (frost[1], rows[-2], rows[-1])):
+            if on:
+                m.upright(P(L, 0.03), P(0, 0.03), z0, z1, AQUA)
+        if stop:
+            B.stop(P(0, stop[2] if len(stop) > 2 else 0.0), P(L, stop[2] if len(stop) > 2 else 0.0), stop[0], stop[1], clear=True)
+    if day:
+        daylight(B, path, rows[1] if frost[0] else rows[0], rows[-2] if frost[1] else rows[-1], day)
+
+
+def daylight(B, path, z0, z1, share=0.8, size=7.0):
+    """Daylight through a front, one source for about every 7 metres. The room is on the left of the path."""
+    for a, b in zip(path, path[1:]):
+        d, n, L = along(a, b)
+        k = max(1, round(L / size))
+        for i in range(k):
+            s = L * (i + 0.5) / k
+            B.window((a[0] + d[0] * s + n[0] * 0.4, a[1] + d[1] * s + n[1] * 0.4, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
+
+
+# ------------------------------------------------------------------------------------------------------------- light
+def line_light(B, path, h, w=0.12, lm=1500, k=4000, surf="lamp", drop=0.0, close=False):
+    """A curved line of light in or under a ceiling [P 22, 24]."""
+    pts = path + path[:1] if close else path
+    m = B.m
+    for a, b in zip(pts, pts[1:]):
+        d, n, L = along(a, b)
+        q = [(a[0] + n[0] * w / 2, a[1] + n[1] * w / 2), (b[0] + n[0] * w / 2, b[1] + n[1] * w / 2), (b[0] - n[0] * w / 2, b[1] - n[1] * w / 2), (a[0] - n[0] * w / 2, a[1] - n[1] * w / 2)]
+        m.face([(*p, h - 0.006 - drop) for p in q], surf)
+        if drop:
+            m.upright(q[0], q[1], h - drop - 0.006, h - drop + 0.06, TRUSS)
+            m.upright(q[2], q[3], h - drop - 0.006, h - drop + 0.06, TRUSS)
+        B.light("strip", (a[0], a[1], h - 0.07 - drop), lm * L, k, (b[0], b[1], h - 0.07 - drop))
+
+
+def cove(B, u0, v0, u1, v1, h, depth=0.35, lm=700, k=3000, surf=TRAY):
+    """A tray in the ceiling with light hidden round its rim. The ceiling has a hole of this size; this is what is over it."""
+    m = B.m
+    r = rect(u0, v0, u1, v1)
+    for i in range(4):
+        m.upright(r[(i + 1) % 4], r[i], h, h + depth, ("lamp_soft", "#ffe6bd") if i % 2 == 0 else surf)
+    m.flat(r, h + depth, surf, up=False)
+    for a, b in ((r[0], r[1]), (r[2], r[3])):
+        s = 0.25 if a is r[0] else -0.25
+        B.light("strip", (a[0], a[1] + s, h - 0.02), lm * math.dist(a, b), k, (b[0], b[1] + s, h - 0.02))
+
+
+def bay(B, u, v, h, lm=22000, k=4500, size=(1.2, 0.5), glow="lamp"):
+    """A flat LED high-bay lamp under a high roof."""
+    m = B.m
+    a, b = size[0] / 2, size[1] / 2
+    m.box(u - a, v - b, h, u + a, v + b, h + 0.09, TRUSS, skip="B")
+    m.flat(rect(u - a + 0.04, v - b + 0.04, u + a - 0.04, v + b - 0.04), h - 0.002, glow, up=False)
+    m.flat(rect(u - a, v - b, u + a, v + b), h, TRUSS, up=False)
+    B.light("panel", (u, v, h - 0.08), lm, k)
+
+
+def truss(m, a, b, lo, hi, n=8, w=0.10, surf=TRUSS):
+    """An open truss from a to b (plan points) between two heights [P 30, 36]."""
+    at = lambda t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+    m.bar((*a, hi), (*b, hi), w, w, surf, caps=False)
+    m.bar((*a, lo), (*b, lo), w, w, surf, caps=False)
+    for i in range(n):
+        t0, t1 = i / n, (i + 1) / n
+        p, q = (lo, hi) if i % 2 else (hi, lo)
+        m.bar((*at(t0), p), (*at(t1), q), w * 0.7, w * 0.7, surf, caps=False)

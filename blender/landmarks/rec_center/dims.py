@@ -67,12 +67,17 @@ def write(folder, frame, reg):
         "clearHeights": {"groundFloorSoffitPoolSide": 4.54, "headOfTheUpperGlass": 10.05, "undersideOfTheLowRoof": 10.0, "undersideOfTheHighRoof": 12.4, "undersideOfTheLightBox": 14.6,
                          "source": "glass and soffits from photos; undersides are the lidar roof minus an estimated 0.3 to 0.7 m"},
         "roofs": {"northBar": [12.62, 13.13], "westBar": [12.65, 13.13], "parapet": P.PARAPET, "between": P.ROOF_LOW, "lightBox": [15.0, 15.93], "poolCanopy": 11.1, "entranceCanopy": [11.1, 11.55], "source": "lidar"},
-        "walls": {"outer": 0.35, "source": "estimate; the model is a shell seen from outside. Openings are real, with reveals of 0.14 to 0.24, and the inner faces are yours to add."},
+        "walls": {"outer": 0.35, "source": "estimate; the model is a shell seen from outside. Openings are real, with reveals of 0.14 to 0.24; inner faces belong to the interior."},
         "columns": {"grid": None, "note": "Not known. Mullions stand 2.06 m apart on the paseo and 1.83 m on the pool side, so a 6.1 m or 7.3 m bay would fit, but no photograph fixes it."},
         "outline": [r(p) for p in outline()],
         "outlineNote": "ground floor walls outside; the second floor stands 0.7 m further out along the paseo (v 34.55) and up to 1.9 m further out over the pool deck",
         "doors": doors, "glazing": glazing,
-        "pools": {"recreation": {"object": "water_pool", "waterY": "deck level"}, "lap": {"object": "water_pool", "waterY": "deck level in the model; the lidar water stands at -0.13, about 0.28 m under the deck"}},
+        "pools": {"deckY": P.DECK, "object": "water_pool", "recreation": {"waterY": P.WATER_REC, "bedY": P.BED_REC, "source": "water flush with its gutter (photo); depth estimated"},
+                  "lap": {"waterY": P.WATER_LAP, "bedY": P.BED_LAP, "source": "water from lidar, 7 ft deep as painted on its edge (photo)"},
+                  "note": "structure.json has the deck, the pool beds and the terraces as floors"},
+        "entranceRamp": {"from": [-37.6, 0.06], "to": [-35.43, P.FLOOR], "note": "u and height; the recess is level with the floor from there to the doors"},
+        "seeThrough": {"object": "glass_bands", "alpha": 0.46, "note": "clear panes, double-sided. The printed panes in the bottom and top row of each band are opaque, single-sided and part of rec_center, "
+                       "as are mullions and transoms (outer face only). All outer walls and roofs face out only."},
     }
     with open(os.path.join(folder, "dims.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write(_pretty(data))

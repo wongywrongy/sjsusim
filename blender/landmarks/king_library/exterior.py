@@ -219,7 +219,7 @@ def notch(c):
     for a, b in (((P.BRIDGE_U0, P.INNER_S), (aw, P.INNER_S)), ((aw, P.INNER_N), (P.BRIDGE_U0, P.INNER_N)), ((P.BRIDGE_U0, P.INNER_N), (P.BRIDGE_U0, P.INNER_S))):
         w = WF(a, b)
         curtain(c, w, 0, w.L, P.LOW_ROOF, P.ROOF, lines=[23.7, 28.1, 32.5], light=True, name="atrium court")
-        m.wbox(w, 0, w.L, -0.5, 0.0, P.ROOF, P.PARAPET, "coping", skip="LRB")
+        m.wbox(w, 0, w.L, -0.5, 0.0, P.ROOF, P.PARAPET, "coping", skip="B")
     w = WF((aw, P.INNER_S), (aw, P.INNER_N))
     quad(m, w, 0, w.L, P.LOW_ROOF, P.ROOF, 0.0, "panel")
     m.wbox(w, 0, w.L, -0.9, 0.0, P.ROOF, P.PARAPET, "coping", skip="LRB")
@@ -260,8 +260,8 @@ def roof(c):
         m.box(a0, a1, b0, b1, P.ROOF, z, "panel", skip="B", top="roof")
         if c.lod == 0:
             m.box(a0 - 0.06, a1 + 0.06, b0 - 0.06, b1 + 0.06, z - 0.18, z + 0.04, "coping", skip="B")
-    for a0, b0, a1, b1, z in P.ROOF_WALLS:
-        m.box(a0, a1, b0, b1, P.ROOF, z, "panel", skip="B", top="coping")
+    for a0, b0, a1, b1, foot, z in P.ROOF_WALLS:
+        m.box(a0, a1, b0, b1, foot, z, "panel", skip="B", top="coping")
     for path in P.SCREENS:
         for p, q in zip(path, path[1:]):
             wf = WF(p, q)

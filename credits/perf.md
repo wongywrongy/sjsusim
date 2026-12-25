@@ -2,8 +2,11 @@
 
 ## Textures, models and sounds
 
-None. The building tiles in `public/data/tiles/` are made by code written for this project from the campus data, which is
-credited under geodata.
+None.
+
+## Data that ships
+
+- `public/data/tiles/**`: generated buildings, made by `tools/assets/build-tiles.ts` from the project's building data. Outlines © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Heights from USGS lidar (public domain).
 
 ## Tools
 

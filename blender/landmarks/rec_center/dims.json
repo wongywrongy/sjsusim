@@ -1,0 +1,152 @@
+{
+  "about": "Shell of the Spartan Recreation and Aquatic Center, written by blender/landmarks/rec_center/build.py; do not edit by hand. Fits src/interiors/types.ts: plan points are [u, v] in `frame`, heights are world Y (NAVD88 - 26.33 m), out is the unit vector out of the building in the same grid, bearingDeg the compass bearing you face when you walk out (0 north, 90 east).",
+  "id": "w1078136775",
+  "name": "Spartan Recreation and Aquatic Center",
+  "frame": {
+    "x": 301.4,
+    "z": 87.75,
+    "yawDeg": 30.67,
+    "note": "+u runs to campus east (compass 59.3), +v to campus north, the paseo (329.3)"
+  },
+  "planBoxOfTheInteriorNote": {
+    "u0": -51.9,
+    "v0": -49.1,
+    "note": "box (U, V) of docs/modeling/interior-rec-center.md = this grid (u, v) minus (u0, v0)"
+  },
+  "heights": "world-y",
+  "model": {
+    "near": "models/landmarks/rec_center.glb",
+    "far": "models/landmarks/rec_center_lod1.glb",
+    "originY": 0.17,
+    "note": "GLB height 0 is world height 0.17 (baseY of the manifest). Object stub_interior holds stand-in rooms behind the glass: hide it once a real interior exists."
+  },
+  "levels": [
+    {"id": "ground", "name": "Ground floor", "h": 0.17, "source": "lidar outside: paving at the doors is 0.05 to 0.2"},
+    {"id": "second", "name": "Second floor and terraces", "h": 5.65, "source": "lidar on both terraces"}
+  ],
+  "clearHeights": {
+    "groundFloorSoffitPoolSide": 4.54,
+    "headOfTheUpperGlass": 10.05,
+    "undersideOfTheLowRoof": 10.0,
+    "undersideOfTheHighRoof": 12.4,
+    "undersideOfTheLightBox": 14.6,
+    "source": "glass and soffits from photos; undersides are the lidar roof minus an estimated 0.3 to 0.7 m"
+  },
+  "roofs": {
+    "northBar": [12.62, 13.13],
+    "westBar": [12.65, 13.13],
+    "parapet": 13.95,
+    "between": 10.28,
+    "lightBox": [15.0, 15.93],
+    "poolCanopy": 11.1,
+    "entranceCanopy": [11.1, 11.55],
+    "source": "lidar"
+  },
+  "walls": {
+    "outer": 0.35,
+    "source": "estimate; the model is a shell seen from outside. Openings are real, with reveals of 0.14 to 0.24; inner faces belong to the interior."
+  },
+  "columns": {
+    "grid": null,
+    "note": "Not known. Mullions stand 2.06 m apart on the paseo and 1.83 m on the pool side, so a 6.1 m or 7.3 m bay would fit, but no photograph fixes it."
+  },
+  "outline": [
+    [-34.6, 33.85],
+    [-34.6, 32.8],
+    [-30.1, 29.7],
+    [-34.45, 25.47],
+    [-35.43, 25.38],
+    [-37.5, 26.2],
+    [-37.5, 23.9],
+    [-36.9, 23.9],
+    [-36.9, 22.57],
+    [-43.95, 20.94],
+    [-44.44, 20.73],
+    [-44.44, 20.4],
+    [-50.42, 20.4],
+    [-50.42, -48.78],
+    [-15.4, -48.78],
+    [-15.4, -32.2],
+    [-19.4, -32.2],
+    [-19.06, -30.179],
+    [-18.614, -28.335],
+    [-18.121, -26.867],
+    [-17.403, -25.555],
+    [-16.348, -24.427],
+    [-15.123, -23.566],
+    [-13.732, -22.885],
+    [-12.319, -22.387],
+    [-10.854, -22.071],
+    [-9.337, -21.758],
+    [-7.869, -21.452],
+    [-6.347, -21.161],
+    [-4.476, -20.839],
+    [-3.04, -20.643],
+    [-1.645, -20.53],
+    [-0.197, -20.473],
+    [1.252, -20.445],
+    [2.651, -20.426],
+    [4.1, -20.4],
+    [43.1, -20.4],
+    [43.1, -19.65],
+    [61.2, -19.65],
+    [61.2, -2.5],
+    [59.55, -2.5],
+    [59.55, 33.85]
+  ],
+  "outlineNote": "ground floor walls outside; the second floor stands 0.7 m further out along the paseo (v 34.55) and up to 1.9 m further out over the pool deck",
+  "doors": [
+    {"id": "w1078136775:1", "name": "north single", "kind": "swing", "a": [-23.0, 33.85], "b": [-22.1, 33.85], "h": 0.17, "height": 2.28, "width": 0.9, "out": [0.0, 1.0], "x": 264.738, "y": 0.17, "z": 70.137, "bearingDeg": 329.3, "level": "ground", "outside": true, "leadsTo": "ground floor, beside the window strip", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [-22.103, 33.688, 0.18], "width": 0.894, "height": 2.266, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:2", "name": "north pair 1", "kind": "swing", "a": [-0.75, 33.85], "b": [1.65, 33.85], "h": 0.17, "height": 2.28, "width": 2.4, "out": [0.0, 1.0], "x": 284.521, "y": 0.17, "z": 58.405, "bearingDeg": 329.3, "level": "ground", "outside": true, "leadsTo": "ground floor, middle of the paseo side", "source": "photo", "leaves": [{"object": "door_north_b", "hinge": [-0.747, 33.688, 0.18], "width": 1.194, "height": 2.266, "thickness": 0.045, "opens": "out"}, {"object": "door_north_b", "hinge": [1.647, 33.688, 0.18], "width": 1.194, "height": 2.266, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:3", "name": "north pair 2", "kind": "swing", "a": [1.75, 33.85], "b": [4.15, 33.85], "h": 0.17, "height": 2.28, "width": 2.4, "out": [0.0, 1.0], "x": 286.671, "y": 0.17, "z": 57.13, "bearingDeg": 329.3, "level": "ground", "outside": true, "leadsTo": "ground floor, middle of the paseo side", "source": "photo", "leaves": [{"object": "door_north_c", "hinge": [1.753, 33.688, 0.18], "width": 1.194, "height": 2.266, "thickness": 0.045, "opens": "out"}, {"object": "door_north_c", "hinge": [4.147, 33.688, 0.18], "width": 1.194, "height": 2.266, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:4", "name": "main", "kind": "swing", "a": [-30.246, 29.558], "b": [-34.304, 25.612], "h": 0.17, "height": 2.36, "width": 5.66, "out": [-0.6971, 0.7169], "x": 259.569, "y": 0.17, "z": 80.487, "bearingDeg": 285.1, "level": "ground", "outside": true, "leadsTo": "lobby", "source": "photo", "leaves": [{"object": "door_main_1", "hinge": [-30.191, 29.497, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}, {"object": "door_main_2", "hinge": [-31.539, 28.186, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}, {"object": "door_main_3", "hinge": [-31.543, 28.181, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}, {"object": "door_main_4", "hinge": [-32.892, 26.87, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}, {"object": "door_main_5", "hinge": [-32.896, 26.866, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}, {"object": "door_main_6", "hinge": [-34.244, 25.555, 0.18], "width": 0.937, "height": 2.346, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:5", "name": "climbing terrace", "kind": "swing", "a": [-45.75, 15.8], "b": [-44.85, 15.8], "h": 5.65, "height": 2.48, "width": 0.9, "out": [0.0, 1.0], "x": 254.377, "y": 5.65, "z": 97.267, "bearingDeg": 329.3, "level": "second", "outside": true, "leadsTo": "climbing hall, second floor, to the terrace", "source": "photo", "leaves": [{"object": "door_terrace_n", "hinge": [-45.747, 15.777, 5.66], "width": 0.894, "height": 2.466, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:6", "name": "climbing block west", "kind": "swing", "a": [-50.42, 10.15], "b": [-50.42, 11.55], "h": 0.17, "height": 2.33, "width": 1.4, "out": [-1.0, 0.0], "x": 252.498, "y": 0.17, "z": 104.136, "bearingDeg": 239.3, "level": "ground", "outside": true, "leadsTo": "climbing hall", "source": "photo", "leaves": [{"object": "door_west", "hinge": [-50.278, 10.153, 0.18], "width": 0.694, "height": 2.316, "thickness": 0.045, "opens": "out"}, {"object": "door_west", "hinge": [-50.278, 11.547, 0.18], "width": 0.694, "height": 2.316, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:7", "name": "west exit", "kind": "swing", "a": [-50.42, -10.55], "b": [-50.42, -9.65], "h": 0.26, "height": 2.09, "width": 0.9, "out": [-1.0, 0.0], "x": 263.184, "y": 0.26, "z": 122.156, "bearingDeg": 239.3, "level": "ground", "outside": true, "leadsTo": "exit", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [-50.278, -10.547, 0.27], "width": 0.894, "height": 2.076, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:8", "name": "south-west corner", "kind": "swing", "a": [-50.42, -45.8], "b": [-50.42, -45.05], "h": 0.17, "height": 2.18, "width": 0.75, "out": [-1.0, 0.0], "x": 281.203, "y": 0.17, "z": 152.54, "bearingDeg": 239.3, "level": "ground", "outside": true, "leadsTo": "ground floor offices", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [-50.378, -45.797, 0.18], "width": 0.744, "height": 2.166, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:9", "name": "deck store 1", "kind": "sliding", "a": [-15.4, -40.5], "b": [-15.4, -37.65], "h": 0.17, "height": 2.38, "width": 2.85, "out": [1.0, 0.0], "x": 308.086, "y": 0.17, "z": 129.215, "bearingDeg": 59.3, "level": "ground", "outside": true, "leadsTo": "pool store under the terrace", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [-15.523, -40.497, 0.18], "width": 2.844, "height": 2.366, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:10", "name": "deck store 2", "kind": "swing", "a": [-15.4, -44.05], "b": [-15.4, -40.6], "h": 0.17, "height": 2.38, "width": 3.45, "out": [1.0, 0.0], "x": 309.744, "y": 0.17, "z": 132.01, "bearingDeg": 59.3, "level": "ground", "outside": true, "leadsTo": "pool store under the terrace", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [-15.523, -44.047, 0.18], "width": 1.719, "height": 2.366, "thickness": 0.045, "opens": "out"}, {"object": "door_shut", "hinge": [-15.523, -40.603, 0.18], "width": 1.719, "height": 2.366, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:11", "name": "south terrace", "kind": "swing", "a": [-17.955, -33.954], "b": [-17.789, -33.029], "h": 5.65, "height": 2.48, "width": 0.94, "out": [0.9843, -0.1767], "x": 303.111, "y": 5.65, "z": 125.673, "bearingDeg": 69.5, "level": "second", "outside": true, "leadsTo": "second floor, to the terrace over the pool deck", "source": "photo", "leaves": [{"object": "door_terrace_s", "hinge": [-17.977, -33.947, 5.66], "width": 0.934, "height": 2.466, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:12", "name": "pool pair 1", "kind": "swing", "a": [-19.044, -30.111], "b": [-18.63, -28.403], "h": 0.17, "height": 2.33, "width": 1.758, "out": [0.9719, -0.2354], "x": 300.121, "y": 0.17, "z": 122.523, "bearingDeg": 72.9, "level": "ground", "outside": true, "leadsTo": "ground floor hall to the pool deck", "source": "photo", "leaves": [{"object": "door_pool_a", "hinge": [-19.065, -30.103, 0.18], "width": 0.873, "height": 2.316, "thickness": 0.045, "opens": "out"}, {"object": "door_pool_a", "hinge": [-18.653, -28.4, 0.18], "width": 0.873, "height": 2.316, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:13", "name": "pool pair 2", "kind": "swing", "a": [-6.278, -21.149], "b": [-4.545, -20.851], "h": 0.17, "height": 2.33, "width": 1.759, "out": [0.1693, -0.9856], "x": 307.457, "y": 0.17, "z": 108.573, "bearingDeg": 139.6, "level": "ground", "outside": true, "leadsTo": "ground floor hall to the pool deck", "source": "photo", "leaves": [{"object": "door_pool_b", "hinge": [-6.279, -21.126, 0.18], "width": 0.874, "height": 2.316, "thickness": 0.045, "opens": "out"}, {"object": "door_pool_b", "hinge": [-4.551, -20.829, 0.18], "width": 0.874, "height": 2.316, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:14", "name": "pool wall 1", "kind": "swing", "a": [16.5, -18.9], "b": [18.3, -18.9], "h": 0.18, "height": 2.22, "width": 1.8, "out": [0.0, -1.0], "x": 326.007, "y": 0.18, "z": 95.131, "bearingDeg": 149.3, "level": "ground", "outside": true, "leadsTo": "changing rooms", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [16.503, -18.827, 0.19], "width": 0.894, "height": 2.206, "thickness": 0.045, "opens": "out"}, {"object": "door_shut", "hinge": [18.297, -18.827, 0.19], "width": 0.894, "height": 2.206, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:15", "name": "pool wall 2", "kind": "swing", "a": [41.1, -18.9], "b": [42.05, -18.9], "h": 0.18, "height": 2.22, "width": 0.95, "out": [0.0, -1.0], "x": 346.8, "y": 0.18, "z": 82.799, "bearingDeg": 149.3, "level": "ground", "outside": true, "leadsTo": "service rooms", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [41.103, -18.827, 0.19], "width": 0.944, "height": 2.206, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:16", "name": "folding doors", "kind": "folding", "a": [44.65, -19.65], "b": [48.65, -19.65], "h": 0.17, "height": 3.23, "width": 4.0, "out": [0.0, -1.0], "x": 351.548, "y": 0.17, "z": 80.856, "bearingDeg": 149.3, "level": "ground", "outside": true, "leadsTo": "multipurpose room at the pool deck", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [44.653, -19.447, 0.18], "width": 0.994, "height": 3.216, "thickness": 0.045, "opens": "out"}, {"object": "door_shut", "hinge": [46.647, -19.447, 0.18], "width": 0.994, "height": 3.216, "thickness": 0.045, "opens": "out"}, {"object": "door_shut", "hinge": [46.653, -19.447, 0.18], "width": 0.994, "height": 3.216, "thickness": 0.045, "opens": "out"}, {"object": "door_shut", "hinge": [48.647, -19.447, 0.18], "width": 0.994, "height": 3.216, "thickness": 0.045, "opens": "out"}]},
+    {"id": "w1078136775:17", "name": "passage", "kind": "swing", "a": [52.15, -17.05], "b": [53.05, -17.05], "h": 0.17, "height": 2.23, "width": 0.9, "out": [0.0, -1.0], "x": 355.339, "y": 0.17, "z": 75.584, "bearingDeg": 149.3, "level": "ground", "outside": true, "leadsTo": "passage beside the folding doors", "source": "photo", "leaves": [{"object": "door_shut", "hinge": [52.153, -16.977, 0.18], "width": 0.894, "height": 2.216, "thickness": 0.045, "opens": "out"}]}
+  ],
+  "glazing": [
+    {"a": [-21.85, 33.85], "b": [-1.1, 33.85], "sill": 0.52, "head": 3.0, "wall": "north base", "source": "photo"},
+    {"a": [-36.55, 34.55], "b": [15.0, 34.55], "sill": 5.6, "head": 9.18, "wall": "north band", "slantedEnd": [[15.0, 10.05], [21.0, 4.6]], "source": "photo and lidar"},
+    {"a": [-36.55, 34.55], "b": [-36.55, 22.6], "sill": 5.6, "head": 9.18, "wall": "over the entrance", "source": "photo and lidar"},
+    {"a": [-49.3, 20.4], "b": [-46.35, 20.4], "sill": 0.4, "head": 3.05, "wall": "climbing block north", "source": "photo"},
+    {"a": [-50.6, 15.8], "b": [-36.6, 15.8], "sill": 5.65, "head": 9.07, "wall": "climbing block north, upper floor", "source": "photo"},
+    {"a": [-50.6, 15.8], "b": [-50.6, 5.2], "sill": 5.55, "head": 9.07, "wall": "climbing block west, upper floor", "source": "photo"},
+    {"a": [-50.42, 14.7], "b": [-50.42, 7.1], "sill": 0.17, "head": 3.03, "wall": "climbing block west, ground floor", "source": "photo"},
+    {"a": [-50.7, -44.85], "b": [-50.7, -49.1], "sill": 5.95, "head": 8.7, "wall": "corner window west", "source": "photo"},
+    {"a": [-50.7, -49.1], "b": [-48.2, -49.1], "sill": 5.95, "head": 8.7, "wall": "corner window south", "source": "photo"},
+    {"a": [-50.42, -43.2], "b": [-50.42, -48.78], "sill": 0.8, "head": 2.85, "wall": "corner, ground floor west", "source": "photo"},
+    {"a": [-50.42, -48.78], "b": [-45.5, -48.78], "sill": 0.8, "head": 2.85, "wall": "corner, ground floor south", "source": "photo"},
+    {"a": [-42.6, -48.2], "b": [-20.3, -48.2], "sill": 5.85, "head": 9.18, "wall": "south bay", "source": "photo from the pool side, plan from lidar"},
+    {"a": [-20.3, -48.2], "b": [2.0, -22.22], "sill": 5.65, "head": 9.18, "wall": "pool side, curved band", "path": [[-20.3, -48.2], [-20.05, -46.8], [-19.8, -45.41], [-19.54, -44.01], [-19.3, -42.61], [-19.07, -41.21], [-18.86, -39.8], [-18.66, -38.4], [-18.45, -36.99], [-18.23, -35.59], [-18.0, -34.19], [-17.75, -32.79], [-17.49, -31.4], [-17.24, -30.0], [-16.88, -28.63], [-16.34, -27.31], [-15.58, -26.12], [-14.6, -25.09], [-13.4, -24.35], [-12.06, -23.9], [-10.68, -23.55], [-9.29, -23.26], [-7.89, -23.03], [-6.49, -22.82], [-5.08, -22.63], [-3.67, -22.45], [-2.26, -22.32], [-0.84, -22.25], [0.58, -22.23], [2.0, -22.22]], "source": "photo and lidar"},
+    {"a": [2.0, -22.22], "b": [29.2, -22.22], "sill": 5.6, "head": 9.18, "wall": "pool side, straight band", "slantedEnd": [[29.2, 10.05], [37.9, 4.88]], "source": "photo and lidar"},
+    {"a": [-19.4, -32.2], "b": [4.1, -20.4], "sill": 0.5, "head": 4.5, "wall": "pool side, ground floor", "path": [[-19.4, -32.2], [-19.06, -30.18], [-18.61, -28.33], [-18.12, -26.87], [-17.4, -25.56], [-16.35, -24.43], [-15.12, -23.57], [-13.73, -22.89], [-12.32, -22.39], [-10.85, -22.07], [-9.34, -21.76], [-7.87, -21.45], [-6.35, -21.16], [-4.48, -20.84], [-3.04, -20.64], [-1.65, -20.53], [-0.2, -20.47], [1.25, -20.45], [2.65, -20.43], [4.1, -20.4]], "source": "photo"},
+    {"a": [59.85, -2.3], "b": [59.85, 6.138], "sill": 5.44, "head": 10.74, "wall": "east face, frosted panes", "slantedEnd": [[-2.3, 10.8], [9.9, 3.05]], "source": "one photo, about 0.5 m"}
+  ],
+  "pools": {
+    "deckY": 0.17,
+    "object": "water_pool",
+    "recreation": {"waterY": 0.145, "bedY": -0.95, "source": "water flush with its gutter (photo); depth estimated"},
+    "lap": {"waterY": -0.13, "bedY": -2.26, "source": "water from lidar, 7 ft deep as painted on its edge (photo)"},
+    "note": "structure.json has the deck, the pool beds and the terraces as floors"
+  },
+  "entranceRamp": {
+    "from": [-37.6, 0.06],
+    "to": [-35.43, 0.17],
+    "note": "u and height; the recess is level with the floor from there to the doors"
+  },
+  "seeThrough": {
+    "object": "glass_bands",
+    "alpha": 0.46,
+    "note": "clear panes, double-sided. The printed panes in the bottom and top row of each band are opaque, single-sided and part of rec_center, as are mullions and transoms (outer face only). All outer walls and roofs face out only."
+  }
+}

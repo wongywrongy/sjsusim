@@ -2,7 +2,7 @@
 
     node tools/blender.mjs blender/landmarks/rec_center/build.py
 
-writes  blender/landmarks/rec_center/rec_center.blend, dims.json, override.json and textures/*.png
+writes  blender/landmarks/rec_center/rec_center.blend, dims.json, structure.json, override.json, textures/*.png
         public/models/landmarks/rec_center.glb        near model
         public/models/landmarks/rec_center_lod1.glb   far model
 and compares the roofs with the lidar and the walls with the mapped outline (check.py); it fails if they are off.
@@ -27,6 +27,7 @@ import dims  # noqa: E402
 import look  # noqa: E402
 import model  # noqa: E402
 import params as P  # noqa: E402
+import structure  # noqa: E402
 import surfaces  # noqa: E402
 import tex  # noqa: E402
 from kit import Kit  # noqa: E402
@@ -74,6 +75,7 @@ def main():
     far = None
     if not draft:
         dims.write(out or HERE, frame, reg)
+        structure.write(out or HERE, frame)
         if "--near" not in args:
             far = make(1, frame, surfaces.far(), look.Register())
             for o in far.objects:

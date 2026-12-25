@@ -210,12 +210,13 @@ function moveBody(world: PlayerWorld, from: Readonly<Body>, to: Body): boolean {
   return true;
 }
 
-/** Turning on the spot by `angle` from here: does the front wheel stay clear of walls all the way? */
-function canPivot(world: PlayerWorld, x: number, z: number, heading: number, angle: number): boolean {
+/** Turning on the spot by `angle` from here: does the front wheel stay clear of walls, but for the last `spare` of it? */
+function canPivot(world: PlayerWorld, x: number, z: number, heading: number, angle: number, spare = 0): boolean {
   const c = world.collision;
   if (c.distanceToWalls(x, z, L + RIDE.bodyRadius) === Infinity) return true;
   const n = Math.ceil(Math.abs(angle) / (10 * DEG));
-  for (let i = 1; i <= n; i++) {
+  const last = n - Math.round(spare / (10 * DEG));
+  for (let i = 1; i <= last; i++) {
     const h = heading + (angle * i) / n;
     const dx = Math.sin(h);
     const dz = -Math.cos(h);
@@ -226,10 +227,12 @@ function canPivot(world: PlayerWorld, x: number, z: number, heading: number, ang
 
 /** Could somebody on foot get well past the bike's own length in this direction? */
 function footGoes(world: PlayerWorld, x: number, z: number, yaw: number): boolean {
-  const dx = Math.sin(yaw) * 1.6;
-  const dz = -Math.cos(yaw) * 1.6;
-  world.collision.move(x, z, dx, dz, PLAYER.radius, M);
-  return ((M.x - x) * dx + (M.z - z) * dz) / 1.6 > 1.5;
+  const dx = Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  M.x = x;
+  M.z = z;
+  for (let i = 0; i < 12; i++) world.collision.move(M.x, M.z, dx * 0.3, dz * 0.3, PLAYER.radius, M);
+  return (M.x - x) * dx + (M.z - z) * dz > 1.5;
 }
 
 // ---------- one wheel, up and down ----------
@@ -425,7 +428,7 @@ export function stepRide(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld,
   let retreat = false;
   if (pedal > 0.3 && Math.abs(off) > 20 * DEG && Math.abs(v) < 1.4 && (old.wallTime < 0.5 || old.swing !== 0) && !canPivot(world, s.x, s.z, old.heading, off)) {
     const long = off - Math.sign(off) * 2 * Math.PI;
-    if (canPivot(world, s.x, s.z, old.heading, long)) {
+    if (canPivot(world, s.x, s.z, old.heading, long, 30 * DEG)) { // looking a little into the wall is fine: it follows it
       off = long;
       r.swing = Math.sign(long);
     } else if (canPivot(world, s.x, s.z, r.aim, 1e-6)) {
@@ -614,8 +617,18 @@ export function stepRide(s: PlayerState, cmd: PlayerCommand, world: PlayerWorld,
   r.stuckTime = cmd.moveZ > 0.3 && terrain && Math.abs(v) < 0.4 ? old.stuckTime + dt : Math.max(0, old.stuckTime - dt);
   if (r.stairsUp >= 0 && r.stairsUp < 0.45 && s.grounded && (pedal > 0 || cmd.moveZ > 0 || v > 0.5) && v <= RIDE.stepOffSpeed + 0.6) getOff(s, world, 'stairs');
   else if (r.stuckTime > RIDE.giveUp) getOff(s, world, 'blocked');
-  const held = cmd.moveZ > 0.3 && !terrain && Math.abs(v) < 0.25 && Math.abs(turned) < 0.15 * dt;
-  r.jamTime = held ? old.jamTime + dt : Math.max(0, old.jamTime - dt);
+  const held =
+    cmd.moveZ > 0.3 && !terrain && old.wallTime < 0.5 && Math.hypot(s.x - old.jamX, s.z - old.jamZ) < 0.1 &&
+    Math.abs(wrapAngle(r.heading - old.jamHeading)) < 6 * DEG && Math.abs(wrapAngle(cmd.yaw - old.jamAim)) < 10 * DEG;
+  if (held) {
+    r.jamTime = old.jamTime + dt;
+  } else {
+    r.jamTime = 0;
+    r.jamX = s.x;
+    r.jamZ = s.z;
+    r.jamHeading = r.heading;
+    r.jamAim = cmd.yaw;
+  }
   if (s.mode === 'ride' && r.jamTime > RIDE.jammed) {
     if (footGoes(world, s.x, s.z, s.yaw)) getOff(s, world, 'blocked');
     else r.jamTime = 0; // nobody gets through there: it is a wall like any other
@@ -717,6 +730,10 @@ export function getOn(s: PlayerState, world: PlayerWorld): boolean {
     lifted: 0,
     swing: 0,
     jamTime: 0,
+    jamX: s.x,
+    jamZ: s.z,
+    jamHeading: heading,
+    jamAim: heading,
     wallTime: 1,
     jumpHeld: true,
     time: 0,
@@ -888,7 +905,7 @@ export function parkNear(s: PlayerState, world: PlayerWorld, ahead = 2.4, side =
   const dz = -Math.cos(heading);
   const x = s.x + dx * ahead - dz * side;
   const z = s.z + dz * ahead + dx * side;
-  if (s.mode === 'ride' || !world.collision.isFree(x, z, RIDE.bodyRadius) || !fits(world, x, z, world.groundAt(x, z), heading, false)) return false;
+  if (s.mode === 'ride' || Math.abs(world.groundAt(x, z) - s.y) > 0.6 || !world.collision.isFree(x, z, RIDE.bodyRadius) || !fits(world, x, z, world.groundAt(x, z), heading, false)) return false;
   // Get on there and off again: a parked bike is a ride that ended, so there is only one kind of state.
   const ghost: PlayerState = { ...s, x, z, y: world.groundAt(x, z), vx: 0, vy: 0, vz: 0, grounded: true, mode: 'walk' };
   if (!getOn(ghost, world) || !ghost.ride) return false;

@@ -98,15 +98,31 @@ def rect_win(s, w, z0, z1, **kw):
     return geo.Op(s, w, z0, z1, **kw)
 
 
-def stoop(m, p, wf, s, w, sill=None):
+def note(m, kind, **item):
+    """Remember something people stand on or bump into outdoors, for structure.json: grid (u, v), model z.
+    kind: floors | walls | blocks | aprons."""
+    m.__dict__.setdefault("th_structure", {"floors": [], "walls": [], "blocks": [], "aprons": []})[kind].append(item)
+
+
+def stoop(m, p, wf, s, w, sill=None, tag=""):
     """A doorstep slab and one lower step in front of a door at grade; both run down below the ground, so they
     show as much as the falling ground leaves of them."""
-    if m.lod:
-        return
     z = (p.DOOR_SILL if sill is None else sill) - 0.012
     d, tread, riser = p.STOOP
-    m.wbox(wf, s - w / 2.0 - 0.25, s + w / 2.0 + 0.25, 0.0, d, p.BOTTOM, z, "deck", skip="KB")
-    m.wbox(wf, s - w / 2.0 - 0.25, s + w / 2.0 + 0.25, d, d + tread, p.BOTTOM, z - riser, "deck", skip="KB")
+    s0, s1 = s - w / 2.0 - 0.25, s + w / 2.0 + 0.25
+
+    def q(sx, o):
+        return wf.P(sx, 0.0, o)[:2]
+
+    note(m, "floors", id="doorstep_" + tag, ring=[q(s0, 0.0), q(s1, 0.0), q(s1, d), q(s0, d)], y=z)
+    note(m, "floors", id="doorstep_" + tag + "_lower", ring=[q(s0, d), q(s1, d), q(s1, d + tread), q(s0, d + tread)],
+         y=z - riser)
+    note(m, "aprons", id=tag, ring=[q(s0 - 0.3, 0.0), q(s1 + 0.3, 0.0), q(s1 + 0.3, d + tread + 0.3),
+                                    q(s0 - 0.3, d + tread + 0.3)], y=z)
+    if m.lod:
+        return
+    m.wbox(wf, s0, s1, 0.0, d, p.BOTTOM, z, "deck", skip="KB")
+    m.wbox(wf, s0, s1, d, d + tread, p.BOTTOM, z - riser, "deck", skip="KB")
 
 
 def frieze(m, p, wf, top, s0=0.1, s1=None, strip=None, h=0.55):
@@ -305,6 +321,24 @@ def steps(m, p, wf, c):
            "brick", wf.n3())
     zt0, zt1 = p.LANDING_Z + 0.34, p.GRADE_Z + 0.46
     oe = D + front + 0.30
+    # what a body meets here, for structure.json: the landing, the doorway through the wall, the flight as one slope
+    # along the nosings (so the lowest riser is a step up from the lawn), the cheek walls and the handrails
+    rise = (p.LANDING_Z - p.GRADE_Z) / p.STEPS_N
+    inn = p.PORTAL_DEPTH - 0.05
+    hw = p.PORTAL_W / 2.0
+
+    def q(sx, o):
+        return wf.P(sx, 0.0, o)[:2]
+
+    note(m, "floors", id="entrance_landing", ring=[q(a, 0.0), q(b, 0.0), q(b, D), q(a, D)], y=p.LANDING_Z)
+    note(m, "floors", id="entrance_doorway", ring=[q(c - hw, -inn), q(c + hw, -inn), q(c + hw, 0.0), q(c - hw, 0.0)],
+         y=p.LANDING_Z)
+    note(m, "floors", id="entrance_steps", ring=[q(a, D), q(b, D), q(b, D + front), q(a, D + front)],
+         slope=(q(c, D), p.LANDING_Z, q(c, D + front), p.GRADE_Z + rise), riser=rise)
+    for s0, s1 in ((a - 0.42, a), (b, b + 0.42)):
+        note(m, "blocks", ring=[q(s0, 0.0), q(s1, 0.0), q(s1, oe), q(s0, oe)], lo=p.BOTTOM, hi=zt0)
+    for sx in (a + 0.10, c, b - 0.10):
+        note(m, "walls", a=q(sx, D - 0.15), b=q(sx, D + front + 0.05), lo=p.GRADE_Z, hi=p.LANDING_Z + 0.90)
     for s0, s1 in ((a - 0.42, a), (b, b + 0.42)):
         m.wbox(wf, s0, s1, 0.0, D, p.BOTTOM, zt0, "brick", skip="KBF", top="trim")
         lo4 = [wf.P(s0, p.BOTTOM, D), wf.P(s0, p.BOTTOM, oe), wf.P(s1, p.BOTTOM, oe), wf.P(s1, p.BOTTOM, D)]
@@ -504,7 +538,7 @@ def south_wing(m, p):
     ef = geo.WF((p.SW_E_WALL, p.SW_S_WALL), (p.SW_E_WALL, p.SA_WALL))
     m.wall(ef, B, ZSPLIT, "stucco", [geo.Op(ef.L / 2.0, 1.2, p.SWING_DOOR_SILL, 2.3 + g, fill="door", bars=(1, 0),
                                             depth=0.2, tag="door_swing_e")], name="swing_e_g")
-    stoop(m, p, ef, ef.L / 2.0, 1.2, p.SWING_DOOR_SILL)
+    stoop(m, p, ef, ef.L / 2.0, 1.2, p.SWING_DOOR_SILL, tag="door_swing_e")
     m.wall(ef, ZSPLIT, zw_e, "stucco", [rect_win(ef.L / 2.0, 1.0, 5.5 + g, 7.4 + g)], name="swing_e_u")
     plinth(m, p, ef, gaps=[(ef.L / 2.0 - 0.6, ef.L / 2.0 + 0.6)])
     # south slope (hipped both ends) and the east hip
@@ -540,7 +574,7 @@ def north_range(m, p):
     sd = ef.L * 0.62
     m.wall(ef, B, ZSPLIT, "stucco", [geo.Op(sd, 1.5, p.DOOR_SILL, 2.4 + g, fill="door", bars=(2, 0), depth=0.2,
                                             tag="door_nrange_e")], name="nrange_e_g")
-    stoop(m, p, ef, sd, 1.5)
+    stoop(m, p, ef, sd, 1.5, tag="door_nrange_e")
     m.wall(ef, ZSPLIT, ze, "stucco", [rect_win(sd, 1.0, 5.5 + g, 7.5 + g)], name="nrange_e_u")
     plinth(m, p, ef, gaps=[(sd - 0.75, sd + 0.75)])
     r = p.NR_RUN
@@ -564,8 +598,8 @@ def flank(m, p, wf, u_of, zw, name):
     doors = [geo.Op(s, p.FLANK_DOOR[0], p.DOOR_SILL, g + p.FLANK_DOOR[1], fill="door", bars=(2, 0), depth=0.22,
                     tag="door_%s_%d" % (name, i + 1)) for i, s in enumerate(wins)]
     m.wall(wf, p.BOTTOM, zsplit, "stucco", doors, name=name + "_g")
-    for s in wins:
-        stoop(m, p, wf, s, p.FLANK_DOOR[0])
+    for i, s in enumerate(wins):
+        stoop(m, p, wf, s, p.FLANK_DOOR[0], tag="door_%s_%d" % (name, i + 1))
     ops = [geo.Op(s, p.FLANK_WIN_W, p.FLANK_WIN_Z[0], p.FLANK_WIN_Z[1], kind="arch", depth=0.26, bars=(3, 6), frame=0.06,
                   reveal="brick") for s in wins]
     m.wall(wf, zsplit, zw, "stucco", ops, name=name + "_u")
@@ -597,7 +631,7 @@ def aisles(m, p):
     ef = geo.WF((p.AUD_E, p.AUD_N), (p.AUD_E, p.NA_WALL))
     m.wall(ef, B, B, "stucco", [geo.Op(ef.L / 2.0, 1.3, p.DOOR_SILL, 2.3 + g, fill="door", bars=(1, 0), depth=0.2,
                                        tag="door_naisle_e")], top=[(0.0, ztop), (ef.L, zw)], name="naisle_e")
-    stoop(m, p, ef, ef.L / 2.0, 1.3)
+    stoop(m, p, ef, ef.L / 2.0, 1.3, tag="door_naisle_e")
     m.poly([(p.AUD_E, p.NA_WALL, zw - 0.9), (p.AUD_E, p.NA_EAVE, p.NA_EAVE_Z - p.EAVE_DROP - 0.3),
             (p.AUD_E, p.NA_EAVE, p.NA_EAVE_Z - p.EAVE_DROP), (p.AUD_E, p.NA_WALL, zw)], "wood", (1, 0, 0))
     # its west end shows above the flat roof
@@ -615,7 +649,7 @@ def aisles(m, p):
     ef = geo.WF((p.AUD_E, p.SA_WALL), (p.AUD_E, p.AUD_S))
     m.wall(ef, B, B, "stucco", [geo.Op(ef.L / 2.0, 1.3, p.DOOR_SILL, 2.3 + g, fill="door", bars=(1, 0), depth=0.2,
                                        tag="door_saisle_e")], top=[(0.0, zw), (ef.L, ztop)], name="saisle_e")
-    stoop(m, p, ef, ef.L / 2.0, 1.3)
+    stoop(m, p, ef, ef.L / 2.0, 1.3, tag="door_saisle_e")
     m.poly([(p.AUD_E, p.SA_WALL, zw - 0.9), (p.AUD_E, p.SA_EAVE, p.SA_EAVE_Z - p.EAVE_DROP - 0.3),
             (p.AUD_E, p.SA_EAVE, p.SA_EAVE_Z - p.EAVE_DROP), (p.AUD_E, p.SA_WALL, zw)], "wood", (1, 0, 0))
     m.poly([(p.SW_E_WALL, p.AUD_S, p.DECK_Z - 0.1), (p.SW_E_WALL, p.SA_EAVE, p.DECK_Z - 0.1),
@@ -656,7 +690,7 @@ def stage(m, p):
     sr = p.ST_RIDGE_V - p.LS_WALL
     top = [(0.0, zls_w), (sa - 0.001, zls_t), (sa, zs_s), (sr, p.ST_RIDGE_Z - d), (sb, zs_n), (sb + 0.001, zln_t),
            (ef.L, zln_w)]
-    stoop(m, p, ef, sr, 2.6)
+    stoop(m, p, ef, sr, 2.6, tag="door_stage_e")
     ops = [geo.Op(sr, 2.6, p.DOOR_SILL, 3.3 + g, fill="door", bars=(2, 0), depth=0.25, tag="door_stage_e"),
            rect_win(sr - 3.6, 1.0, 1.6 + g, 3.2 + g), rect_win(sr + 3.6, 1.0, 1.6 + g, 3.2 + g)]
     m.wall(ef, B, ZSPLIT, "stucco", ops, name="stage_e_g")
@@ -670,12 +704,12 @@ def stage(m, p):
     nf = geo.WF((p.ST_E, p.LN_WALL), (p.AUD_E, p.LN_WALL))
     m.wall(nf, B, zln_w, "stucco", [geo.Op(nf.L * 0.5, 1.1, p.DOOR_SILL, 2.2 + g, fill="door", bars=(1, 0), depth=0.2,
                                            tag="door_leanto_n")], name="leanto_n")
-    stoop(m, p, nf, nf.L * 0.5, 1.1)
+    stoop(m, p, nf, nf.L * 0.5, 1.1, tag="door_leanto_n")
     plinth(m, p, nf, gaps=[(nf.L * 0.5 - 0.6, nf.L * 0.5 + 0.6)])
     sf = geo.WF((p.AUD_E, p.LS_WALL), (p.ST_E, p.LS_WALL))
     m.wall(sf, B, zls_w, "stucco", [geo.Op(sf.L * 0.62, 1.1, p.DOOR_SILL, 2.2 + g, fill="door", bars=(1, 0), depth=0.2,
                                            tag="door_leanto_s")], name="leanto_s")
-    stoop(m, p, sf, sf.L * 0.62, 1.1)
+    stoop(m, p, sf, sf.L * 0.62, 1.1, tag="door_leanto_s")
     plinth(m, p, sf, gaps=[(sf.L * 0.62 - 0.6, sf.L * 0.62 + 0.6)])
     # roofs
     ue = p.ST_E + 0.30

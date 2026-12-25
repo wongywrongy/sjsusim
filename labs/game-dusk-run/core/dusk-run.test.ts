@@ -51,6 +51,8 @@ describe('tuning', () => {
   it('a good line wins clearly, a lazy one still gets home', () => {
     const good = play('good', 1, 600).run;
     const lazy = play('lazy', 1, 900).run;
+    const asleep = field.quarters.filter((q) => good.wokeAt[q]! < 0).map((q) => `${field.blocks[q]!.name} ${good.count[q]} of ${field.blocks[q]!.need}`);
+    expect(asleep, 'quarters the good line leaves asleep: add their lamps to core/line.ts').toEqual([]);
     expect(good.done).toBeGreaterThan(150);
     expect(good.done).toBeLessThan(270);
     expect(good.line).toBe(0);

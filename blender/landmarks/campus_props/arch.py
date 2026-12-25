@@ -1,4 +1,4 @@
-"""The Arch of Dignity, Equality and Justice, its plaza paving, and the second leg's footing.
+"""The Arch of Dignity, Equality and Justice, its bronze plaque and its plaza paving.
 
 The arch is a work by Judith F. Baca (2008). Shape, materials and overall colours follow the original; the murals and
 portraits are not reproduced: the niches and the inner jamb carry calm fields of mosaic colour instead.
@@ -161,7 +161,8 @@ def face(m, lod, side):
                 nm = ("west" if side < 0 else "east") + ("_l" if a0 < 0 else "_r")
                 uv = [surfaces.mural_uv(nm, (x - rng[0]) / (rng[1] - rng[0]), (z - A["niche_z"][0]) / (A["niche_z"][1] - A["niche_z"][0]))
                       for x, z in ((a0, z0), (b0, z0), (b1, z1), (a1, z1))]
-                m.poly([P(a0, z0, back), P(b0, z0, back), P(b1, z1, back), P(a1, z1, back)], "mosaic", n3, uv=uv)
+                m.poly([P(a0, z0, back), P(b0, z0, back), P(b1, z1, back), P(a1, z1, back)],
+                       "far_niche_" + nm[:4] if lod else "mosaic", n3, uv=uv)
             open_edges = [(s[0], s[1]) for s in sp if s[4].kind == "open"] + [(s[2], s[3]) for s in sp if s[4].kind == "open"]
             for (e0, e1, sgn) in ((a0, a1, 1.0), (b0, b1, -1.0)):
                 if any(abs(e0 - o[0]) < 1e-4 and abs(e1 - o[1]) < 1e-4 for o in open_edges):
@@ -193,7 +194,7 @@ def opening(m, lod):
                 q = [(-T, z0), (T, z0), (T, z1), (-T, z1)]
                 run = 4.60
                 uv = [surfaces.mural_uv("jamb", (z - 0.40) / run, (u + T) / L) for u, z in q]
-                m.poly([(u, v, z) for u, z in q], "mosaic", nrm, uv=uv)
+                m.poly([(u, v, z) for u, z in q], "far_jamb" if lod else "mosaic", nrm, uv=uv)
             else:
                 m.poly([(-T, v, z0), (T, v, z0), (T, v, z1), (-T, v, z1)], "plaster", nrm)
         # slope; above z 4.18 the green recess has eaten into its two edges
@@ -211,19 +212,12 @@ def opening(m, lod):
             hint = (0.0, -sgn, -1.0)
             if sgn > 0:
                 uv = [surfaces.mural_uv("jamb", (A["spring"] - 0.40 + l) / 4.60, (p[0] + T) / L) for p, l in zip(q, (l0, l0, l1, l1))]
-                m.poly(q, "mosaic", hint, uv=[(min(a, 0.996), max(0.644, min(0.996, b))) for a, b in uv])
+                m.poly(q, "far_jamb" if lod else "mosaic", hint, uv=[(min(a, 0.996), max(0.644, min(0.996, b))) for a, b in uv])
             else:
                 m.poly(q, "green_tile", hint, uv=[(p[0] / 2.0, l / 2.11) for p, l in zip(q, (l0, l0, l1, l1))])
     t = T_TILE if ARCH_RECESS != "plain" else half_t(A["head_z"])
     m.poly([(-t, -HEAD, A["head_z"]), (t, -HEAD, A["head_z"]), (t, HEAD, A["head_z"]), (-t, HEAD, A["head_z"])], "green_tile", (0, 0, -1),
            uv=[(-t / 2, 0), (t / 2, 0), (t / 2, 0.3), (-t / 2, 0.3)])
-    # bronze plaque on the south jamb
-    v = -JAMB
-    if lod == 0:
-        m.box(-0.42, 0.42, v, v + 0.03, 1.05, 2.15, "bronze", skip="S")
-        m.box(-0.38, 0.38, v + 0.03, v + 0.034, 1.09, 2.11, "plaque", skip="S")
-    else:
-        m.box(-0.42, 0.42, v, v + 0.03, 1.05, 2.15, "plaque", skip="S")
 
 
 def ends_and_top(m, lod):
@@ -271,8 +265,8 @@ def build(lod):
     opening(m, lod)
     ends_and_top(m, lod)
     foot(m, +1)
+    foot(m, -1)
     if lod == 1:
-        foot(m, -1)                 # the full model's south footing is a file of its own (see footing())
         return m
     z = A["head_z"]
     for u in (-0.75, -0.25, 0.25, 0.75):
@@ -282,10 +276,13 @@ def build(lod):
     return m
 
 
-def footing(lod):
-    """The south leg's plinth. It is a prop of its own only because a prop can carry one collision outline."""
-    m = kit.Mesh("arch_footing", lod)
-    foot(m, -1)
+def plaque(lod):
+    """The bronze plaque on the south jamb, left blank. It is a prop of its own because a prop carries one collision
+    outline: the arch has the outline of the north leg, the plaque that of the south leg it hangs on."""
+    m = kit.Mesh("arch_plaque", lod)
+    v = -JAMB
+    m.box(-0.42, 0.42, v, v + 0.03, 1.05, 2.15, "bronze", skip="S")
+    m.box(-0.38, 0.38, v + 0.03, v + 0.034, 1.09, 2.11, "plaque", skip="S")
     return m
 
 
@@ -404,7 +401,7 @@ def run():
     surfaces.add_arch(lib)
     surfaces.add_paving(lib)
     kit.emit("arch", build, lib, marks=lights(), max_tris=40000, max_bytes=1_500_000, lod1_tris=3000)
-    kit.emit("arch_footing", footing, lib, max_tris=100)
+    kit.emit("arch_plaque", plaque, lib, max_tris=100)
     g = kit.Ground()
     kit.emit("arch_plaza", plaza(g), lib, max_tris=4000, lod1_tris=900)
     kit.save("arch")

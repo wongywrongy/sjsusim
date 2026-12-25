@@ -1,4 +1,5 @@
-"""The outside doors, the outer shell and the terraces, taken from what the exterior model publishes (dims.json)."""
+"""The outside doors and the outer shell, taken from what the exterior model publishes (dims.json). Terraces and outside
+stairs are not ours: they come from public/data/structures.json."""
 import json
 import math
 import os
@@ -47,7 +48,6 @@ def outside(B):
         B.door("%s:%d" % (B.id, number), d["kind"] if live else "shut", a, b, h, height, out, room if live else "closed", outside=True, name=NAMES[name], leaf=leaf if live else None,
                zone=zone if live else None, level=level, source=SOURCE[d["source"]])
     shell(B)
-    terraces(B)
 
 
 def outline():
@@ -73,14 +73,3 @@ def shell(B):
             cut = [r for x, y in cut for r in ((x, min(y, s[0])), (max(x, s[1]), y)) if r[1] - r[0] > 0.02]
         for x, y in cut:
             B.stop((p[0] + e[0] * x, p[1] + e[1] * x), (p[0] + e[0] * y, p[1] + e[1] * y), -4.5, 9.3)
-    for r in X["outerWallsGroundGrid"]["rings"][1:]:
-        B.block([tuple(p) for p in r["ring"]], r["lo"], r["hi"])
-
-
-def terraces(B):
-    """Floors outside that are built, not ground: terraces and stairs. Published by the exterior model in this format."""
-    o = X["outdoorFloors"]
-    for s in o["surfaces"]:
-        B.walk("out." + s["id"].replace(" ", "-"), [tuple(p) for p in s["ring"]], s.get("h"), slope=s.get("slope"), riser=s.get("riser"))
-    for w in o["walls"]:
-        B.stop(w[0:2], w[2:4], w[4], w[5], clear=True)

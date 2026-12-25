@@ -9,8 +9,10 @@ Every dataset the data pipeline reads. Nothing here comes from Google Maps, Stre
 | USGS 3D Elevation Program lidar point cloud, project `CA_SantaClaraCounty_2020_A20`, four LAZ tiles (15759450, 15759475, 16009450, 16009475), flown 2020-04-15, downloaded 2026-12-24 (`data/lidar/`, not in git; the URLs are in `data/lidar_tiles.txt`) | Terrain heights, the ground level `y0`, building heights, roof shapes, roof levels and rooftop boxes, trees (position, height, crown), the statue's position, the rasters in `data/derived/` | U.S. Geological Survey | Public domain (U.S. Government work). Credit asked for: "U.S. Geological Survey, 3D Elevation Program" | https://www.usgs.gov/3d-elevation-program , tiles under https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SantaClaraCounty_2020_A20/CA_SantaClaraCounty_2020/LAZ/ |
 | City of San José "Street Tree" inventory, 3,360 records inside the world box, pulled 2026-12-24 from the city's ArcGIS service (`data/raw/sanjose_street_trees.geojson`) | Species of street trees (1,017 lidar trees named, 643 trees added where one lidar crown holds several street trees or a tree was planted after the flight) | City of San José | CC BY (Creative Commons Attribution, as stated on the dataset page) | https://data.sanjoseca.gov/dataset/street-tree , layer https://geo.sanjoseca.gov/server/rest/services/OPN/OPN_OpenDataService/MapServer/510 |
 
-The game must show the attribution "© OpenStreetMap contributors" (ODbL). The generated files in `public/data/`
-are a derived database of OpenStreetMap data and stay under ODbL.
+The game must show the attribution "© OpenStreetMap contributors" (ODbL). The generated files are a derived
+database of OpenStreetMap data and stay under ODbL:
+
+- `public/data/*.json`, `public/data/terrain.bin`: made by `npm run data` from the data sets above. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Heights, terrain and trees in them come from the USGS lidar (public domain); tree species from the City of San José street-tree data (CC BY).
 
 The street-tree data is CC BY, so the game's credits must name it: "Street tree data: City of San José Open Data
 (Street Tree), CC BY". Changes made to it: clipped to the world box; positions moved by 2.03 m west and 0.17 m north

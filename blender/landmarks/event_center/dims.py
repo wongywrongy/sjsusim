@@ -362,6 +362,62 @@ def data(frame, reg):
     }
 
 
+def rail_rows():
+    """The handrails that stand on the stairs, in pieces of about a meter, each from the tread to the top of the rail."""
+    out = []
+    S, T, U = P.S_STAIR, P.N_STAIR, P.N_STAIR2
+    runs = []
+    for q, vs in ((S, P.RAILS_S), (T, P.RAILS_N)):
+        u1 = q["u0"] + (q["n1"] - 1) * q["t1"]
+        for v in vs:
+            runs += [(v, q["u0"] + 1.2 * q["t1"], q["z0"] + 2 * q["r1"], u1, q["land"]),
+                     (v, q["u2"] + .28, q["land"] + q["r2"], q["u2"] + (q["n2"] - 1) * q["t2"], q["top"])]
+    runs += [(v, U["u0"] + .3, U["z0"] + U["r1"], U["u0"] + (U["n1"] - 1) * U["t1"], U["top"]) for v in P.RAILS_N2]
+    for v, a, za, b, zb in runs:
+        a, b, s = a - .25, b + .25, (zb - za) / (b - a)
+        k = math.ceil(b - a)
+        z = lambda u: min(zb, max(za, za + s * (u - a - .25)))
+        for i in range(k):
+            p, q = a + (b - a) * i / k, a + (b - a) * (i + 1) / k
+            out.append(((p, v), (q, v), z(p), z(q) + .92))
+    return out
+
+
+def structure(frame):
+    """Everything outdoors that carries or stops a body, in world meters: `Structure` in shared/types.ts, plus `terrain`."""
+    g = lambda u, v: tuple(r3(c) for c in frame.grid_to_game(u, v))
+    game = lambda rg: [list(g(*p)) for p in rg]
+    floors = []
+    for s in surfaces():
+        f = {"id": s["id"], "ring": game(s["ring"])}
+        if "slope" in s:
+            ua, va, za, ub, vb, zb = s["slope"]
+            f["slope"], f["riser"] = [*g(ua, va), za, *g(ub, vb), zb], s["riser"]
+        else:
+            f["y"] = s["h"]
+        floors.append(f)
+    return {"building": ID, "floors": floors,
+            "walls": [[*g(*a), *g(*b), r3(lo), r3(hi)] for a, b, lo, hi in rail_rows()],
+            "blocks": [{"id": n, "ring": game(rg), "lo": r3(lo), "hi": r3(hi)} for n, rg, lo, hi in blocks()],
+            "terrain": []}                                      # the ground stays below every one of these floors
+
+
+def facts(frame, d):
+    """The short version for the interior: world meters, one line per door and pane."""
+    g = lambda p: [r3(c) for c in frame.grid_to_game(*p)]
+    row = lambda x: {"x": x["x"], "z": x["z"], "y": x["h"], "bearingDeg": x["bearingDeg"], "width": x["width"], "height": x["height"], "from": g(x["a"]), "to": g(x["b"]),
+                     "object": x.get("object") or x["leaves"][0]["object"]}
+    return {
+        "about": "Short version of dims.json, same build. World meters; from/to are the ends of the opening on the wall's outer face; bearingDeg is the way you face walking out. "
+                 "Plan points on the building's own grid, leaves and hinges, bowl and seats: dims.json.",
+        "id": ID, "frame": {k: d["frame"][k] for k in ("x", "z", "yawDeg")},
+        "levels": d["levels"], "outerWall": d["walls"]["outer"],
+        "ground": "The 1 m ground runs from -0.27 to 0.20 under the building, so it can stand above a floor at 0.05: hide it inside. The court doors have sills at 0.13 to 0.20.",
+        "doors": [{"id": x["id"], "name": x["name"], "level": x["level"], **row(x)} for x in d["doors"]],
+        "glass": [{"name": x["name"], **row(x)} for x in d["glazedFronts"]],
+        "outlines": {b["id"]: [g(p) for p in b["ring"]] for b in d["outdoors"]["blocks"][:2]}}
+
+
 def override(frame, bl):
     game = lambda rg: [[r3(c) for c in frame.grid_to_game(*p)] for p in rg]
     out = {"closed": [game(ground_ring())], "open": []}
@@ -380,6 +436,9 @@ def write(path, frame, reg):
                                   "height can follow `outdoors.surfaces`; on plain terrain a visitor would walk under the steps.", "polygons": poly["open"]}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text(d) + "\n")
+    for name, what in (("structure.json", structure(frame)), ("facts.json", facts(frame, d))):
+        with open(path.replace("dims.json", name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text(what) + "\n")
     entry = {"baseY": 0.0, "height": P.Z_KINK, "roof": {"shape": "complex"},
              "model": {"path": d["model"]["near"], "lod1Path": d["model"]["far"]},
              "collision": {"type": "polygons", "polygons": poly["closed"]}}

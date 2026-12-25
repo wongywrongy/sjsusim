@@ -15,16 +15,12 @@ from terrain import DATA, Terrain
 
 FR = footprint.Frame(P.ANCHOR, P.THETA)
 _T = Terrain()
-LIFT = 0.035                        # paving over the terrain of the game
+DECK = P.DECK                       # flat; structure.json asks for the ground under it to go down (structure.py)
 
 
 def ground(u, v):
+    """Height of the unpatched ground of the game."""
     return _T.at(*FR.grid_to_game(u, v))
-
-
-def deck_z(u, v):
-    """Paving height: just over the highest terrain within 1.5 m, so nothing pokes through between two corners."""
-    return max(ground(u + du, v + dv) for du in (-1.5, -.75, 0, .75, 1.5) for dv in (-1.5, -.75, 0, .75, 1.5)) + LIFT
 
 
 def area(id_):
@@ -68,10 +64,14 @@ def build(m, reg):
     furniture(m, rec, lap)
 
 
-def deck(m, rec, lap, lawns):
+def deck_ring():
     low = [p[0] for p in lower_line()] + [(4.1, P.P_WALL)]
-    ring = [(-15.4, -48.4), (58.5, -48.4), (58.5, -40.7), (96.4, -40.7), (96.4, 19.8), (63.8, 19.8), (63.8, 32.0), (59.55, 32.0), (59.55, -2.5), (61.2, -2.5), (61.2, -19.65),
+    return [(-15.4, -48.4), (58.5, -48.4), (58.5, -40.7), (96.4, -40.7), (96.4, 19.8), (63.8, 19.8), (63.8, 32.0), (59.55, 32.0), (59.55, -2.5), (61.2, -2.5), (61.2, -19.65),
             (43.1, -19.65), (43.1, P.P_WALL)] + low[::-1] + [(-15.4, -32.2)]
+
+
+def deck(m, rec, lap, lawns):
+    ring = deck_ring()
     bed = [(-14.6, -48.3), (42.6, -48.3), (42.6, -45.6), (-14.6, -45.6)]
     cop = [ring_offset(r, -0.60) for r in (rec, lap)]
     holes = cop + lawns + [bed]
@@ -87,17 +87,10 @@ def deck(m, rec, lap, lawns):
             tones[k] = 1.0 + 0.07 * (rnd("slab", *k) - 0.5)
         return tone(K.PAVER if in_poly(a, b, paver) else K.DECK, tones[k])
 
-    z = {}
-
-    def f(a, b, o):
-        k = (round(a, 3), round(b, 3))
-        if k not in z:
-            z[k] = deck_z(a, b)
-        return (a, b, z[k] + o)
-
+    f = lambda a, b, o: (a, b, DECK + o)
     m.sheet(f, ring, (0, 0, 1), holes=holes, grooves=joints, mat="conc", col=col, jd=0.0, jw=0.024, gk=0.66, lines=[] if m.lod else [paver + paver[:1]])
     # planting strip along the wall, with a low curb
-    m.flat(bed, lambda u, v: deck_z(u, v) - 0.02, "matte" if not m.lod else "conc", K.SOIL)
+    m.flat(bed, DECK - 0.02, "matte" if not m.lod else "conc", K.SOIL)
 
 
 STEPS = (((47.62, -38.0), (45.76, -31.75)), ((47.98, -38.0), (46.18, -31.9)), ((48.33, -37.95), (46.58, -32.0)), ((48.62, -37.6), (46.98, -31.95)))
@@ -105,54 +98,83 @@ RAILS = (((47.42, -36.80), (49.23, -35.68)), ((46.27, -33.08), (48.11, -31.94)))
 
 
 def pools(m, rec, lap):
-    zr, zl = deck_level(rec) - 0.015, deck_level(lap) - 0.030
-    for name, ring, z in (("rec", rec, zr), ("lap", lap, zl)):
-        # rim: blue tile, grey grating, blue line, concrete
-        steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.36, K.GRATE), (0.36, 0.44, K.TILEBLUE), (0.44, 0.62, tone(K.DECK, tex.MEAN))]
-        if m.lod:
-            steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.62, K.GRATE)]
+    """Rims, basins and the water, one flat object `water_pool`."""
+    rim = tone(K.DECK, tex.MEAN)
+    for name, ring, z, bed in (("rec", rec, P.WATER_REC, P.BED_REC), ("lap", lap, P.WATER_LAP, P.BED_LAP)):
         n = len(ring)
+        # from the edge outward: blue tile, grey grating, blue line, concrete (photos 03, 19); the 50 m pool has a pale stone edge
+        steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.36, K.GRATE), (0.36, 0.44, K.TILEBLUE), (0.44, 0.62, rim)] if name == "rec" else [(0.0, 0.30, K.EDGE), (0.30, 0.62, rim)]
+        if m.lod:
+            steps = [(0.0, 0.10, K.TILEBLUE), (0.10, 0.62, K.GRATE)] if name == "rec" else [(0.0, 0.62, K.EDGE)]
         for a, b, c in steps:
             ra, rb = ring_offset(ring, -a) if a else ring, ring_offset(ring, -b)
             for i in range(n):
                 j = (i + 1) % n
-                q = [ra[i], ra[j], rb[j], rb[i]]
-                lift = 0.012 if a < 0.44 else 0.004
-                m.poly([(p[0], p[1], deck_z(*p) + lift) for p in q], "paint", (0, 0, 1), col=c)
-        shallow, deep = (0.045, 0.400, 0.500), (0.010, 0.215, 0.360)
+                m.poly([(*ra[i], DECK), (*ra[j], DECK), (*rb[j], DECK), (*rb[i], DECK)], "paint", (0, 0, 1), col=c)
+        with m.obj("water_pool"):
+            m.flat(ring, z, "water", K.WATER_FAR if m.lod else (1.0, 1.0, 1.0))
+        if m.lod:
+            continue
+        # ---- basin: a band of tile at the water line, pale walls, a bed that darkens with depth, dark lane lines
+        bands = ((DECK, z - .16, K.TILEBLUE), (z - .16, bed, K.BASIN)) if name == "rec" else ((DECK, 0.02, K.EDGE), (0.02, z - .02, K.SLATE_D), (z - .02, bed, K.BASIN_D))
+        for i in range(n):
+            a, b = ring[i - 1], ring[i]
+            for z1, z0, c in bands:
+                m.poly([(*a, z0), (*b, z0), (*b, z1), (*a, z1)], "paint", (a[1] - b[1], b[0] - a[0], 0), col=c)
         x0, x1 = min(p[0] for p in ring), max(p[0] for p in ring)
         y0, y1 = min(p[1] for p in ring), max(p[1] for p in ring)
+        floor = ring
         if name == "rec":
             lanes = [rect(0.6, 17.5, v - .12, v + .12) for v in (-31.2, -33.6, -36.0, -38.4)]
-            # dark edges of the four steps at the east end (photo 19)
-            for a, b in STEPS:
-                lanes.append([(a[0], a[1]), (a[0] + .10, a[1]), (b[0] + .10, b[1]), (b[0], b[1])])
+            floor = beach(m, ring, bed)
         else:
             lanes = [rect(x0 + 1.4, x1 - 1.4, v - .13, v + .13) for v in [y0 + 1.6 + 2.28 * i for i in range(21)]]
-        if m.lod:
-            m.poly([(p[0], p[1], z) for p in ring], "water", (0, 0, 1), col=shallow)
-            continue
         lines = [[tuple(p) for p in l + l[:1]] for l in lanes]
+        shallow, deep = (K.BASIN, K.BASIN_M) if name == "rec" else (K.BASIN_M, K.BASIN_D)
 
-        def col(a, b, lanes=lanes, ring=ring):
+        def col(a, b, lanes=lanes, ring=ring, shallow=shallow, deep=deep):
             if any(in_poly(a, b, l) for l in lanes):
-                return (0.012, 0.075, 0.170)
+                return K.LANE
             d = min(seg_dist(a, b, ring[i - 1], ring[i]) for i in range(len(ring)))
             return tuple(x + (y - x) * min(1.0, d / 5.0) for x, y in zip(shallow, deep))
 
         pts = [(x0 + 2.5 * i, y0 + 2.5 * j) for i in range(1, int((x1 - x0) / 2.5) + 1) for j in range(1, int((y1 - y0) / 2.5) + 1)]
-        pts = [p for p in pts if in_poly(*p, ring) and min(seg_dist(*p, ring[i - 1], ring[i]) for i in range(n)) > 0.6 and not any(in_poly(*p, l) for l in lanes)]
-        with m.obj("water_pool"):
-            m.sheet(lambda a, b, o, z=z: (a, b, z), ring, (0, 0, 1), mat="water", col=col, lines=lines, extra=pts)
+        pts = [p for p in pts if in_poly(*p, floor) and min(seg_dist(*p, floor[i - 1], floor[i]) for i in range(len(floor))) > 0.6 and not any(in_poly(*p, l) for l in lanes)]
+        m.sheet(lambda a, b, o, bed=bed: (a, b, bed), floor, (0, 0, 1), mat="paint", col=col, lines=lines, extra=pts)
     if m.lod:
         return
+    zr = P.WATER_REC
     for a, b in RAILS:                                                      # bent handrails at the steps
         q = lambda t, h: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zr + h)
         m.tube([q(0, -.02), q(0, .52), q(.06, .62), q(.62, .92), q(.95, .86), q(1, .76), q(1, 0)], 0.022, "metal", 6, K.STEEL, caps=False)
 
 
-def deck_level(ring):
-    return min(deck_z(*p) for p in ring)
+def beach(m, ring, bed):
+    """The four steps at the east end, each with a dark edge. Returns what is left of the bed."""
+    treads = [bed + (P.WATER_REC - 0.10 - bed) * k / 4 for k in (1, 2, 3, 4)]
+    left = ring
+    for k, (a, b) in enumerate(STEPS):
+        nxt = STEPS[k + 1] if k < 3 else None
+        d = (b[0] - a[0], b[1] - a[1])
+        far = lambda p, q: ((p[0] - 9 * (q[0] - p[0]), p[1] - 9 * (q[1] - p[1])), (q[0] + 9 * (q[0] - p[0]), q[1] + 9 * (q[1] - p[1])))
+        a1, b1 = far(a, b)
+        part = clip(ring, b1, a1)                                          # everything east of this edge
+        if nxt:
+            c1, d1 = far(*nxt)
+            part = clip(part, c1, d1)
+        e0, e1 = (a1[0] + .11, a1[1]), (b1[0] + .11, b1[1])
+        z = treads[k]
+        for q, c in ((clip(part, e0, e1), K.LANE), (clip(part, e1, e0), K.BASIN)):
+            if len(q) > 2:
+                m.poly([(*p, z) for p in q], "paint", (0, 0, 1), col=c)
+        edge = [p for p in part if abs((p[0] - a[0]) * d[1] - (p[1] - a[1]) * d[0]) < 1e-4 * math.hypot(*d) * 10]
+        if len(edge) > 1:
+            p, q = min(edge, key=lambda t: t[1]), max(edge, key=lambda t: t[1])
+            z0 = treads[k - 1] if k else bed
+            m.poly([(*p, z0), (*q, z0), (*q, z), (*p, z)], "paint", (-1, 0, 0), col=K.BASIN_M)
+        if k == 0:
+            left = clip(ring, a1, b1)
+    return left
 
 
 def walls(m):
@@ -200,7 +222,7 @@ def walls(m):
 def lamp_post(m, u, v, h=5.1):
     """Slim dark post with a V-shaped head."""
     from entrance import glow
-    z = ground(u, v)
+    z = DECK
     m.tube([(u, v, z), (u, v, z + 1.0)], 0.085, "satin", 8, K.POLE, caps=False)
     m.tube([(u, v, z + 1.0), (u, v, z + h - .55)], 0.06, "satin", 8, K.POLE, caps=False)
     for s in (-1, 1):
@@ -210,7 +232,7 @@ def lamp_post(m, u, v, h=5.1):
 
 
 def umbrella(m, u, v, opened, r=1.5):
-    z = ground(u, v) + LIFT
+    z = DECK
     m.block(u - .28, u + .28, v - .28, v + .28, z, z + .07, "matte", K.POLE, "B")
     m.tube([(u, v, z), (u, v, z + 2.75)], 0.022, "metal", 6, K.STEEL, caps=False)
     c = K.BLUE
@@ -233,7 +255,7 @@ def umbrella(m, u, v, opened, r=1.5):
 
 def lounger(m, u, v, deg):
     """White sling chair, head toward `deg` (0 = campus east, 90 = campus north)."""
-    z = ground(u, v) + LIFT
+    z = DECK
     c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
     Q = lambda x, y, h: (u + c * x - s * y, v + s * x + c * y, z + h)
     w = 0.31
@@ -249,7 +271,7 @@ def lounger(m, u, v, deg):
 
 
 def guard_stand(m, u, v, deg):
-    z = ground(u, v) + LIFT
+    z = DECK
     c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
     Q = lambda x, y, h: (u + c * x - s * y, v + s * x + c * y, z + h)
     for x, y in ((-.55, -.5), (.75, -.5), (.75, .5), (-.55, .5)):
@@ -290,7 +312,7 @@ def bleachers(m):
 def furniture(m, rec, lap):
     if m.lod:
         for u, v in ((-5.0, -31.0), (-5.0, -35.0), (6.0, -46.0), (12.0, -46.0), (18.0, -46.0), (24.0, -46.0), (30.0, -46.0), (38.0, -23.6), (41.5, -28.5)):
-            z = ground(u, v) + 2.2
+            z = DECK + 2.2
             m.poly([(u - 1.3, v - 1.3, z), (u + 1.3, v - 1.3, z), (u + 1.3, v + 1.3, z), (u - 1.3, v + 1.3, z)], "matte", (0, 0, 1), col=K.BLUE)
         return
     for u, v in ((39.0, -29.7), (36.8, -24.4), (44.7, -26.9), (54.4, -23.8), (38.9, -45.2), (25.1, -45.2), (11.0, -45.2), (-2.5, -45.2)):
@@ -314,7 +336,7 @@ def furniture(m, rec, lap):
     # wooden lounge chairs round a low table beside the folding doors
     for u, v, d in ((44.2, -24.6, 0), (47.0, -24.2, 180), (45.6, -23.2, -90), (45.6, -25.8, 90)):
         c, s = math.cos(math.radians(d)), math.sin(math.radians(d))
-        z = ground(u, v) + LIFT
+        z = DECK
         fr = AB((u - .36 * s - .36 * c, v + .36 * c - .36 * s), (u + .36 * s - .36 * c, v - .36 * c - .36 * s), left=True)
         m.bar(fr, 0.03, .69, z + .24, z + .40, 0.04, .70, "matte", K.UNIT, "")
         m.bar(fr, 0.03, .69, z + .40, z + .78, -.06, .08, "matte", K.UNIT, "B")

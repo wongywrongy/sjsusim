@@ -31,7 +31,7 @@ def prop(pid, name, file, pos, collision=None, y=None, rot=None, lod1=None):
 def hero():
     out = [
         prop("arch", "Arch of Dignity, Equality and Justice", "arch", ARCH_POS, arch.collision(+1)),
-        prop("arch_footing", "Arch, south leg", "arch_footing", ARCH_POS, arch.collision(-1)),
+        prop("arch_plaque", "Arch, plaque on the south leg", "arch_plaque", ARCH_POS, arch.collision(-1)),
         prop("arch_plaza", "Arch plaza paving", "arch_plaza", ARCH_POS),
         prop("silva_fountain", "Silva Family Fountain", "silva_fountain", SILVA_POS, silva.collision()),
         prop("paseo_fountain", "Paseo fountain", "paseo_fountain", PASEO_POS, paseo.collision()),

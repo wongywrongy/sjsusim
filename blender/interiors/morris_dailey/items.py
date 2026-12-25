@@ -11,8 +11,8 @@ STEEL = ("powder", "#161617")
 PLY = ("satin", "#c9a878")
 END = C.over("mahogany", "#5f2c1b")
 PAD = C.over("mahogany", "#4c2417")
-FROST = ("lamp_soft", "#fff0cf")
-AMBER = ("lamp_soft", "#ffb347")
+FROST = ("lamp_soft", "#f4cd8c")
+AMBER = ("lamp_soft", "#e08a24")
 
 
 def plate(m, at, outline, t, front, back=None, edge=None, sides=None):
@@ -121,13 +121,13 @@ def _lantern(rod, k, lm):
             rows.append([((e[0] * (r + c) + q[0] * w * s) * k, (e[1] * (r + c) + q[1] * w * s) * k, z + h * k) for s, c in ((-1, -0.012), (0, 0.012), (1, -0.012))])
         C.sheet(m, rows, AMBER, (e[0], e[1], -0.2), both=True)
     top, low = z - 0.02 * k, z - 0.22 * k
-    _octagon(m, [(0.10 * k, top), (0.50 * k, top - 0.02 * k)], ("lamp_soft", "#e9cf96"))
+    _octagon(m, [(0.10 * k, top), (0.50 * k, top - 0.02 * k)], ("lamp_soft", "#d9ab62"))
     _octagon(m, [(0.36 * k, low - 0.09 * k), (0.56 * k, low), (0.56 * k, top - 0.02 * k)], g, b)
     _octagon(m, [(0.50 * k, top - 0.02 * k), (0.56 * k, top - 0.02 * k)], b)
     _ring(m, 0.565 * k, top - 0.02 * k, b)
     _ring(m, 0.565 * k, low, b)
     _ring(m, 0.365 * k, low - 0.09 * k, b)
-    _octagon(m, [(0.05 * k, low - 0.24 * k), (0.33 * k, low - 0.19 * k), (0.33 * k, low - 0.09 * k)], ("lamp_soft", "#ffe6b4"), b)
+    _octagon(m, [(0.05 * k, low - 0.24 * k), (0.33 * k, low - 0.19 * k), (0.33 * k, low - 0.09 * k)], ("lamp_soft", "#ffdca0"), b)
     _ring(m, 0.335 * k, low - 0.19 * k, b)
     m.lathe((0, 0, low - 0.24 * k), [(0.0, -0.075 * k), (0.028 * k, -0.05 * k), (0.018 * k, -0.02 * k), (0.055 * k, 0.012 * k)], b, 8)
     return dict(mesh={"": m}, size=[1.15 * k, 1.15 * k, rod + 0.55 * k], lights=[dict(kind="globe", p=[0, 0, round(z - 0.2 * k, 2)], lm=lm, k=2750)])
@@ -196,6 +196,6 @@ def bench():
 
 ITEMS = {
     "md_seat": seat, "md_seat_end": seat_end, "md_lectern": lectern, "md_bench": bench,
-    "md_lantern": lambda: _lantern(2.35, 1.0, 5200), "md_lantern_s": lambda: _lantern(0.75, 0.62, 3000),
+    "md_lantern": lambda: _lantern(2.35, 1.0, 9000), "md_lantern_s": lambda: _lantern(0.75, 0.62, 3600),
     "md_leaf": lambda: _leaf(False), "md_leaf_glass": lambda: _leaf(True),
 }

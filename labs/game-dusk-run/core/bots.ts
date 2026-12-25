@@ -248,6 +248,22 @@ export function createBot(id: BotId, field: Field, world: PlayerWorld, seed = 1,
     }
     return best;
   };
+  /** The nearest dark lamp of a quarter that still sleeps, or -1. */
+  const nearestAsleep = (r: Run): number => {
+    let best = -1;
+    let bestD = Infinity;
+    for (const q of field.quarters) {
+      if (r.wokeAt[q]! >= 0) continue;
+      for (const i of field.blocks[q]!.lamps) {
+        const d = Math.hypot(field.lamps[i]!.x - r.x, field.lamps[i]!.z - r.z);
+        if (r.lit[i] === -1 && d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    return best;
+  };
   const door = towerDoor(field, world);
   /** The middle of the path beside each lamp. */
   const middle = id === 'lazy' ? field.lamps.map((l) => pass(l, field, world, 4.8)) : [];
@@ -290,7 +306,12 @@ export function createBot(id: BotId, field: Field, world: PlayerWorld, seed = 1,
           f.set([...wayTo(r, plan[from]![0], plan[from]![1]), ...plan.slice(from + 1)]);
         }
         if (isStuck(r, dt)) f.set(wayTo(r, door[0], door[1]));
-        if (f.left() < 3 && r.done < 0) f.set(wayTo(r, door[0], door[1]));
+        if (f.left() < 3 && r.done < 0) {
+          // The line is ridden but a quarter still sleeps: fetch its nearest dark lamp, as anyone would, then go home.
+          const i = r.called ? -1 : nearestAsleep(r);
+          if (i >= 0) f.set(wayTo(r, field.lamps[i]!.x, field.lamps[i]!.z));
+          else f.set(wayTo(r, door[0], door[1]));
+        }
         const s = f.steer(r, { look: 0.42, ease: 1 }, dt);
         cmd.yaw = s.yaw;
         cmd.moveZ = s.push;

@@ -84,7 +84,7 @@ class Roads:
         self.m, self.obs = m, obstacles
         self.notes = defaultdict(list)     # what was left out or adjusted, for the report
         self.ends_as = {}                  # node -> 'edge' (goes on outside the area) | 'mouth' (into a garage) | 'gate'
-        self.walk_lines = {}               # crossing node -> lines of the walkways that pass over it
+        self.walk_lines = {}               # crossing node -> [(line, half its width)] of the walkways that pass over it
         self.pieces()
         self.make_chains()
         self.cluster()
@@ -210,7 +210,7 @@ class Roads:
             tagged = m.ntags.get(n, {}).get("highway") == "crossing" or "crossing" in m.ntags.get(n, {})
             foot = [x for x in touching[n] if m.ways[x[0]][1]["highway"] != "cycleway"]
             if (arms >= 2 and foot) or tagged:
-                self.walk_lines[n] = [m.line(w) for w, _, _ in (foot or touching[n])]
+                self.walk_lines[n] = [(m.line(w), self.half_walk(w)) for w, _, _ in (foot or touching[n])]
         grid = geo.Grid(20.0)
         for i, (run, w, tags) in enumerate(self.runs):
             grid.add(i, geo.bounds([p for _, p in run]))
@@ -236,7 +236,7 @@ class Roads:
                             break
                     run.insert(at, (key, p))
                     pts = [q for _, q in run]
-                    self.walk_lines[key] = [line]
+                    self.walk_lines[key] = [(line, self.half_walk(w))]
 
     def make_chains(self):
         self.find_crossings()
@@ -548,14 +548,23 @@ class Roads:
         """Pushes the end of a lane back until it stands clear of every crosswalk of its junction."""
         g = self.find(c.a if at_a else c.b)
         reach = cut + 9.0
+        # a crosswalk drawn askew can pass just beyond the end of an outer lane
+        back = geo.unit(line[1], line[0])
+        longer = [(line[0][0] + back[0] * 5.0, line[0][1] + back[1] * 5.0)] + list(line)
         for n in self.groups[g]:
-            for w in self.walk_lines.get(n, ()):
+            for w, half in self.walk_lines.get(n, ()):
                 if geo.dist(self.xz[n], line[0]) > 45:
                     continue
-                for s in geo.crossings(line, w):
-                    if s <= reach and s + gap > cut:
-                        cut = s + gap
+                for s in geo.crossings(longer, w):
+                    s -= 5.0
+                    if s <= reach and s + gap + half - CROSS_HALF > cut:
+                        cut = s + gap + half - CROSS_HALF
         return cut
+
+    def half_walk(self, w):
+        """Half the width a crosswalk takes up: a promenade crosses a street at its full width."""
+        p = self.m.paths.get("w%d" % w)
+        return p["width"] / 2 if p and self.m.ways[w][1]["highway"] == "pedestrian" else CROSS_HALF
 
     # ---------- 5. turns ----------
 

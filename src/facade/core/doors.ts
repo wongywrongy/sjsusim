@@ -11,7 +11,7 @@
 import type { BuildingEntry, DoorLink, MeshPart, XYZ, XZ } from '../../../shared/types';
 import { MeshWriter } from './mesh';
 import { planBuilding, type BuildingPlan, type FacadeOptions, type Opening, type Run, type Volume } from './plan';
-import { garageDoorways } from './special';
+import { garageDoorways, garageUnplaced } from './special';
 import { emitLeaf, glassUv, leafRect, runFrame } from './walls';
 
 /** The options that decide where doors go: everything buildFacade takes except the lod. */
@@ -82,7 +82,7 @@ function plansFor(entry: BuildingEntry, opts: DoorOptions): BuildingPlan | null 
   return planBuilding(entry, { ...opts, lod: 0 });
 }
 
-function linkOf(plan: BuildingPlan, w: Doorway, n: number): DoorLink {
+function linkOf(plan: BuildingPlan, w: Doorway, own: string): DoorLink {
   const id = String(plan.entry.id ?? '');
   const ax = Number(plan.entry.anchor?.[0]) || 0;
   const az = Number(plan.entry.anchor?.[2]) || 0;
@@ -94,7 +94,7 @@ function linkOf(plan: BuildingPlan, w: Doorway, n: number): DoorLink {
   const bearing = ((Math.atan2(run.nx, -run.nz) * 180) / Math.PI + 360) % 360;
   const photo = plan.entry.facade?.confidence === 'photo';
   return {
-    id: w.link ? w.link.id : `${id}:${n}`,
+    id: w.link ? w.link.id : own,
     building: id,
     x: round(ax + run.ax + ux * mid, 3),
     z: round(az + run.az + uz * mid, 3),
@@ -105,8 +105,16 @@ function linkOf(plan: BuildingPlan, w: Doorway, n: number): DoorLink {
 }
 
 function idsOf(plan: BuildingPlan, ways: readonly Doorway[]): DoorLink[] {
+  const id = String(plan.entry.id ?? '');
+  // the kit's own doors count past the ids doors.json has taken
+  const taken = new Set(plan.links.map((c) => c.link.id));
   let n = 0;
-  return ways.map((w) => linkOf(plan, w, w.link ? 0 : n++));
+  return ways.map((w) => {
+    if (w.link) return linkOf(plan, w, w.link.id);
+    let own = `${id}:${n++}`;
+    while (taken.has(own)) own = `${id}:${n++}`;
+    return linkOf(plan, w, own);
+  });
 }
 
 /**
@@ -114,7 +122,7 @@ function idsOf(plan: BuildingPlan, ways: readonly Doorway[]): DoorLink[] {
  * the outline, in the middle of the doorway; the bearing is the way you face walking out.
  *
  * Ids: a door that came in through `opts.doors` keeps its id. The others are "<building id>:<n>",
- * n counting from 0 by volume, wall and position along the wall.
+ * n counting from 0 by volume, wall and position along the wall, and skipping ids `opts.doors` uses.
  */
 export function facadeDoorsDetailed(entry: BuildingEntry, opts: DoorOptions = {}): DoorReport {
   const plan = plansFor(entry, opts);
@@ -122,11 +130,8 @@ export function facadeDoorsDetailed(entry: BuildingEntry, opts: DoorOptions = {}
   const ways = doorways(plan);
   const doors = idsOf(plan, ways);
   const unplaced = [...plan.unplaced];
-  if (plan.spec.key === 'parking_garage' || plan.spec.key === 'canopy') {
-    const used = new Set(ways.map((w) => w.link).filter((l): l is DoorLink => l !== null));
-    const why = plan.spec.key === 'canopy' ? 'a canopy has no walls' : 'a parking garage takes a driveway per volume and its stair doors from doors.json, and this is neither';
-    for (const c of plan.links) if (!used.has(c.link)) unplaced.push({ door: c.link, why });
-  }
+  if (plan.spec.key === 'parking_garage') unplaced.push(...garageUnplaced(plan));
+  else if (plan.spec.key === 'canopy') for (const c of plan.links) unplaced.push({ door: c.link, why: 'a canopy has no walls' });
   return { doors, unplaced };
 }
 

@@ -499,7 +499,7 @@ class Kit(geo.Mesh):
 
     # ------------------------------------------------------------------------------------------ glass bands
     def band(self, fr, a0, a1, bars, seed, rows=P.ROWS, lo=None, hi=None, frost=(True, True), density=(0.9, 0.22, 0.18, 0.75), glass="glass_bands",
-             blade=0.11, frame=None, ends=(True, True), pitch=9, cell0=0):
+             blade=0.11, frame=None, ends=(True, True), pitch=9, cell0=0, bh=0.034):
         """A piece of a glass band in one plane: printed panes in the bottom and top row, clear glass between them, frame bars
         at `bars` and at every row, and thin white blades outside in runs of whole panes, dense where density is high.
         lo(z), hi(z): ends of the band at that height, for a slanted end."""
@@ -569,13 +569,14 @@ class Kit(geo.Mesh):
                     if not here and start is not None:
                         s0, s1 = max(start, lo(z)), min(a, hi(z))
                         if s1 - s0 > 0.3:
-                            self.blade(fr, s0, s1, z, o0, o1, K.LOUVRE)
+                            self.blade(fr, s0, s1, z, o0, o1, K.LOUVRE, bh)
                         start = None
 
     def blade(self, fr, a0, a1, z, o0, o1, col, h=0.034):
         self.quad(fr, a0, a1, z - h / 2, z + h / 2, "paint", col, o=o1)
         self.poly([fr.P(a0, z + h / 2, o0), fr.P(a1, z + h / 2, o0), fr.P(a1, z + h / 2, o1), fr.P(a0, z + h / 2, o1)], "paint", (0, 0, 1), col=col)
         self.poly([fr.P(a0, z - h / 2, o0), fr.P(a1, z - h / 2, o0), fr.P(a1, z - h / 2, o1), fr.P(a0, z - h / 2, o1)], "paint", (0, 0, -1), col=tone(col, 0.8))
+        self.poly([fr.P(a0, z - h / 2, o0), fr.P(a1, z - h / 2, o0), fr.P(a1, z + h / 2, o0), fr.P(a0, z + h / 2, o0)], "paint", mul(fr.n3(), -1.0), col=tone(col, 0.9))
 
     def flap(self, fr, a0, a1, z, h, kick, col, dark):
         """A piece of cladding hinged at its top edge and swung out at the bottom: light in front, dark underneath."""

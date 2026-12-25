@@ -82,7 +82,7 @@ def upper(B):
         v0, v1 = NE - (NE - SW) * i / k, NE - (NE - SW) * (i + 1) / k
         m.upright((E - 0.05, v0 - 0.02), (E - 0.05, v1 + 0.02), h6 + 0.45, F.SKY["to"] + 0.1, ("backglass", "#a9d3dc"))
     B.stop((E, NE), (E, SW), h6 - 1, F.SKY["to"] + 0.2, clear=True)
-    B.window((E - 0.3, (SW + NE) / 2, 24.8), (-1, 0, 0), 1, 1, 14 * 0.3)
+    B.window((E + C.OUT, (SW + NE) / 2, 24.8), (-1, 0, 0), 1, 1, 14 * 0.3)
     # sides: floors 6 and 7 look into the court through glass; the glass follows the roof
     for a, b, d in (((M, NE), (E, NE), 1), ((E, SW), (M, SW), -1)):
         n = along(a, b)[1]
@@ -113,7 +113,7 @@ def upper(B):
     for i in range(3):
         for j in range(2):
             u, v = M + (E - M) * (i + 0.5) / 3, SW + (NE - SW) * (j + 0.5) / 2
-            B.window((u, v, roof(u) - 0.35), (nu, 0, nh), 1, 1, s * (NE - SW) / 6 * 0.62)
+            B.window((u - nu * C.OUT, v, roof(u) - nh * C.OUT), (nu, 0, nh), 1, 1, s * (NE - SW) / 6 * 0.62)
 
 
 def opening_guards(B, lv):
@@ -156,7 +156,8 @@ def lift_wall(B):
                 for z0, z1 in zip(rows, rows[1:]):
                     if isdoor and z1 <= head + 0.01:
                         continue
-                    m.upright(P(x0 + 0.025), P(x1 - 0.025), z0 + 0.025, z1 - 0.025, C.LITGLASS)
+                    lit = (round(s0 * 3) + i + rows.index(z0) // 3) % 3 != 1
+                    m.upright(P(x0 + 0.025), P(x1 - 0.025), z0 + 0.025, z1 - 0.025, C.LITGLASS if lit else C.PALEGLASS)
         m.upright(P(0, 0.03), P(u1 - u0, 0.03), h, top, ("steel", "#8d9396"))
         for i, (s0, s1) in enumerate(doors):
             c = (s0 + s1) / 2
@@ -173,7 +174,21 @@ def lift_wall(B):
         for a, b in (((u1, v), (u1, F.LIFT_BACK - 0.45)), ((u0, F.LIFT_BACK - 0.45), (u0, v))):
             wall(B, a, b, h, top, WHITE, t=0.1, base=C.BASE)
         for i in range(3):
-            B.light("panel", (u0 + 2.5 + 5 * i, v - 0.7, h + 2.6), 1500, 4600)
+            B.light("panel", (u0 + 2.5 + 5 * i, v - 0.7, h + 2.6), 1500, 6500)
+
+
+def stair_walls(B, lv, lo, hi, top):
+    """Cream inside, white outside. The outside belongs to the floor's own zone, or it would be lit like the stair."""
+    u0, v0, u1, v1 = F.STAIR
+    t = 0.16
+    for p, q in (((u1 + 0.07, v0), (u1 + 0.07, v1 + 0.07)), ((u1 + 0.07, v1 + 0.07), (u0 - 0.07, v1 + 0.07)), ((u0 - 0.07, v1 + 0.07), (u0 - 0.07, v0))):
+        wall(B, q, p, lo, hi, C.CREAM, reveal=False)
+    B.zone("atrium" if lv == "1" else "f" + lv)
+    o = 0.07 + t
+    ring = [(u1 + 0.07, v0), (u1 + o, v0), (u1 + o, v1 + o), (u0 - o, v1 + o), (u0 - o, v0), (u0 - 0.07, v0)]
+    for i, (p, q) in enumerate(zip(ring, ring[1:])):
+        wall(B, p, q, lo, top, WHITE, reveal=False, base=C.BASE)
+    B.zone("stairs")
 
 
 def stairs(B):
@@ -186,23 +201,21 @@ def stairs(B):
         B.on(a)
         lo, hi = F.H[a], F.H[b]
         r = C.stair(B, lo, hi, "stair.%s" % a, bottom=i == 0)
-        for (p, q), o in ((((u1, v0), (u1, v1)), (0.07, 0)), (((u1, v1), (u0, v1)), (0, 0.07)), (((u0, v1), (u0, v0)), (-0.07, 0))):
-            wall(B, (q[0] + o[0], q[1] + o[1]), (p[0] + o[0], p[1] + o[1]), lo, hi, C.CREAM, t=0.16, back=WHITE, reveal=False)
+        stair_walls(B, a, lo, hi, hi - F.SLAB)
         # edge of the floor above, over the first treads
         w = F.STAIR_W
         m.upright((u1, v0 + w), (u0, v0 + w), hi - F.SLAB, hi, WHITE)
         B.room("stair.%s" % a, "stairs", rect(u0, v0 + w, u1, v1), lo - (0.3 if i == 0 else 0), hi, "Stairs")
         for z, (u, v, nu, nv) in ((r["h1"] + 2.5, (u1 - 0.05, v1 - 0.9, -1, 0)), (r["h2"] + 2.5, (u0 + 0.05, v1 - 0.9, 1, 0))):
             m.box(u - 0.04, v - 0.35, z - 0.09, u + 0.04, v + 0.35, z + 0.09, "lamp_soft")
-            B.light("globe", (u + nu * 0.35, v, z), 2600, 3300)
+            B.light("globe", (u + nu * 0.35, v, z), 3200, 3300)
         # guard of the well where the floor meets it
         well0, well1 = u0 + w + 0.06, u1 - w - 0.06
         C.guard(B, [(well1, v0 + w - 0.06), (well0, v0 + w - 0.06)], lo)
     B.on("8")
     h = F.H["8"]
     top = h + F.CEIL
-    for (p, q), o in ((((u1, v0), (u1, v1)), (0.07, 0)), (((u1, v1), (u0, v1)), (0, 0.07)), (((u0, v1), (u0, v0)), (-0.07, 0))):
-        wall(B, (q[0] + o[0], q[1] + o[1]), (p[0] + o[0], p[1] + o[1]), h, top, C.CREAM, t=0.16, back=WHITE, reveal=False)
+    stair_walls(B, "8", h, top, top)
     C.guard(B, [(u1, v0 + F.STAIR_W - 0.06), (u0 + F.STAIR_W + 0.06, v0 + F.STAIR_W - 0.06)], h)
     C.level(m, rect(u0, v0 + F.STAIR_W, u1, v1), top, WHITE, up=False)
     B.room("stair.8", "stairs", rect(u0, v0 + F.STAIR_W, u1, v1), h, top, "Stairs")

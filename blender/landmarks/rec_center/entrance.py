@@ -3,17 +3,11 @@ import look as K
 import params as P
 import tex
 from kit import AB, FN, FS, FW, rect, text_width, tone
-from north import G, soffit
+from north import G, glow, soffit
 
+RAMP = ((-37.6, 0.06), (-35.43, P.FLOOR))         # u, height
+RECESS = [(-37.6, 26.2), (-35.43, 25.38), (-34.45, 25.47), (-30.10, 29.70), (-34.6, 32.8), (-34.6, 33.95), (-37.6, 33.95)]
 LINE1, LINE2 = "SPARTAN RECREATION", "AND AQUATIC CENTER"
-
-
-def glow(m, pts, n):
-    """A lamp: it takes the light strip of the picture of the lit rooms, so it shines at night with them."""
-    if m.lod:
-        return
-    with m.obj("lamps"):
-        m.poly(pts, "inside", n, uv=[tex.inside_uv("ceiling", 0.25, 0.125)] * len(pts), col=(1.0, 1.0, 1.0))
 
 
 def sign(m, fr, n, width, y, gap):
@@ -67,8 +61,7 @@ def build(m, reg):
     m.wall(FN(P.N_BASE), [(-37.5, 3.1), (-34.6, 3.1), (-34.6, 4.62), (P.W_BOX, 4.62), (P.W_BOX, top), (-37.5, top)], "stone", st)
     m.flat([(-37.5, 23.9), (P.W_BOX, 23.9), (P.W_BOX, 33.85), (-37.5, 33.85)], top, "satin", K.SLATE)
     D0, D1 = (-34.45, 25.47), (-30.10, 29.70)
-    recess = [(-37.5, 26.2), (-35.43, 25.38), D0, D1, (-34.6, 32.8), (-34.6, 33.85), (-37.5, 33.85)]
-    m.flat(recess, 3.1, "matte", K.SLATE_D, up=False)
+    m.flat([(-37.5, 26.2), (-35.43, 25.38), D0, D1, (-34.6, 32.8), (-34.6, 33.85), (-37.5, 33.85)], 3.1, "matte", K.SLATE_D, up=False)
     slate = K.SLATE
     m.quad(FW(-34.6), 32.8, 33.85, G, 3.1, "matte", slate)
     a = AB(D1, (-34.6, 32.8), left=True)
@@ -78,8 +71,15 @@ def build(m, reg):
         m.quad(a, 0, a.L, G, 3.1, "matte", slate)
     for u, v in ((-36.6, 32.4), (-35.0, 31.0), (-33.4, 29.8), (-36.6, 29.4), (-35.2, 28.0), (-36.4, 27.2)):
         glow(m, [(u - .09, v - .09, 3.092), (u + .09, v - .09, 3.092), (u + .09, v + .09, 3.092), (u - .09, v + .09, 3.092)], (0, 0, -1))
-    # floor of the recess: meets the paving in front and the threshold
-    m.poly([(-37.6, 26.2, 0.07), (-35.43, 25.38, P.FLOOR), (*D0, P.FLOOR), (*D1, P.FLOOR), (-34.6, 32.8, P.FLOOR), (-34.6, 33.95, 0.10), (-37.6, 33.95, 0.07)], "conc", (0, 0, 1), col=K.PAVER)
+    # floor of the recess: a ramp from the paving in front up to the level of the doors (RAMP, also in structure.json)
+    (u0, y0), (u1, y1) = RAMP
+    recess = RECESS
+    slope = lambda u, v, o=0.0: (u, v, y0 + (y1 - y0) * max(0.0, min(1.0, (u - u0) / (u1 - u0))))
+    m.sheet(slope, recess, (0, 0, 1), mat="conc", col=K.PAVER, lines=[[(u1, 25.0), (u1, 34.5)]])
+    for a, b, n in ((recess[-2], recess[-1], (0, 1, 0)), (recess[-1], recess[0], (-1, 0, 0))):
+        c = (u1, a[1])
+        for p, q in (((a, c), (c, b)) if n[1] else ((a, b),)):
+            m.poly([slope(*p), slope(*q), (q[0], q[1], G), (p[0], p[1], G)], "conc", n, col=K.PAVER)
 
     # ---- the doors, on a line turned 45 degrees
     fr = AB(D1, D0)

@@ -64,9 +64,14 @@ export interface FurnitureStats {
   /** Bytes downloaded from models/nature/furniture/ so far, and the files. */
   downloadBytes: number;
   files: string[];
-  /** Mapped things left out, by kind and reason; things drawn with a stand-in model; points moved off a walk. */
+  /**
+   * Mapped things left out, by kind and reason; things drawn with a stand-in model; things placed otherwise
+   * than the plain rules say because of the ground there (a basin, a road, a building); points that do not
+   * stand exactly where they are mapped, and the furthest one moved in meters.
+   */
   skipped: Record<string, number>;
   standIns: Record<string, number>;
+  adjusted: Record<string, number>;
   moved: number;
   maxMove: number;
   /** Wide items with a foot over a curb or a step (ids, 12 at most), and wide items that lean with sloping ground. */
@@ -243,6 +248,7 @@ const emptyStats = (far: number): FurnitureStats => ({
   files: [],
   skipped: {},
   standIns: {},
+  adjusted: {},
   moved: 0,
   maxMove: 0,
   hanging: 0,
@@ -520,6 +526,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
     stats.extra = extra.length;
     stats.skipped = report.skipped;
     stats.standIns = report.standIns;
+    stats.adjusted = report.adjusted;
     stats.moved = report.moved;
     stats.maxMove = report.maxMove;
     stats.hanging = hanging.length;

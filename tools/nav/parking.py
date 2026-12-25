@@ -11,8 +11,18 @@ STALL_WIDTH, STALL_DEPTH = 2.7, 5.5       # a 90 degree stall
 AISLE_HALF = 3.2
 
 
-def curb(R):
+def curb(R, walk_lines):
     out = []
+    foot = geo.Grid(20.0)
+    for i, pts in enumerate(walk_lines):
+        for a, b in zip(pts, pts[1:]):
+            foot.add(i, geo.bounds([a, b]))
+
+    def on_walk(spot):
+        """Would the car stand on a mapped sidewalk or crosswalk? Then a turn lane or a wider curb took the parking lane."""
+        box = corners(spot, 0.3)
+        return any(geo.crossings(box + [box[0]], walk_lines[i]) for i in foot.near(geo.bounds(box)))
+
     lines = tracks.beside(R)
     near = geo.Grid(20.0)
     for i, (pts, _, _) in enumerate(lines):
@@ -45,10 +55,19 @@ def curb(R):
     def on_lane(p):
         return any(geo.nearest(lanes[i][0], p)[0] < CURB_WIDTH / 2 + lanes[i][1] / 2 - 0.45 for i in ways.near(geo.grow((*p, *p), 3.5)))
 
-    def second_road(p, i):
+    def second_road(p, i, out_d):
         """Is this the strip between the two halves of a divided street?"""
-        return any(k != i and R.chains[k].street and R.chains[k].name == R.chains[i].name and geo.nearest(R.chains[k].pts, p)[0] < R.chains[k].half() + 2.0
-                   and not {R.chains[k].a, R.chains[k].b} & {R.chains[i].a, R.chains[i].b} for k in roads.near(geo.grow((*p, *p), 9.0)))
+        for k in sorted(roads.near(geo.grow((*p, *p), 14.0))):
+            c = R.chains[k]
+            if k == i or not c.street or c.name != R.chains[i].name:
+                continue
+            far, s, q = geo.nearest(c.pts, p)
+            if not 1.0 < s < geo.length(c.pts) - 1.0:        # off its end, not beside it
+                continue
+            split = not c.section.lanes(-1, "car") and not R.chains[i].section.lanes(-1, "car")
+            if far < c.half() + 2.0 or split and far < 14.0 and (q[0] - p[0]) * out_d[0] + (q[1] - p[1]) * out_d[1] > 0:
+                return True
+        return False
 
     roads = geo.Grid(20.0)
     for i, c in enumerate(R.chains):
@@ -87,12 +106,14 @@ def curb(R):
                 p = (p[0] + out_d[0] * x, p[1] + out_d[1] * x)
                 if not R.m.inside(p) or R.obs.at(p):
                     continue
-                if any(geo.dist(p, q) < BUS_BAY for _, q in bus) or on_lane(p) or second_road(p, i):
+                if any(geo.dist(p, q) < BUS_BAY for _, q in bus) or on_lane(p) or second_road(p, i, out_d):
                     continue
                 if strip.dir < 0:
                     d = (-d[0], -d[1])
-                out.append({"id": "w%d.%s%s%d" % (c.main_way(), c.a, side, k), "p": p, "d": d, "kind": "curb", "way": c.main_way(),
-                            "half": (CURB_LENGTH / 2, CURB_WIDTH / 2), "guessed": ["kind"] if c.section.park_guessed else []})
+                spot = {"id": "w%d.%s%s%d" % (c.main_way(), c.a, side, k), "p": p, "d": d, "kind": "curb", "way": c.main_way(),
+                        "half": (CURB_LENGTH / 2, CURB_WIDTH / 2), "guessed": ["kind"] if c.section.park_guessed else []}
+                if not on_walk(spot):
+                    out.append(spot)
     return out
 
 

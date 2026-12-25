@@ -3,7 +3,8 @@ import math
 
 import look as K
 import params as P
-from kit import FE, FN, FW, lin, rect, rnd, tone, uv_metal
+import tex
+from kit import FE, FN, FW, lin, rect, rnd, tone
 
 G = -0.25                           # walls go this far below the ground
 
@@ -44,7 +45,7 @@ def build(m, reg):
         m.quad(base, -21.9, -1.0, 0.0, 0.44, "matte", K.BLACK, o=0.30)
         for a in range(-21, 0, 3):
             m.bar(base, a - 0.04, a + 0.04, 0.0, 0.44, 0.02, 0.47, "satin", K.SLATE_D, "KTB")
-    m.doorway(reg, base, -23.05, -22.05, P.FLOOR, 3.0, "north single", "door_north_a", "ground floor, beside the window strip", "photo", leaves=1, transom=2.5, depth=0.14, hinges=[1])
+    m.doorway(reg, base, -23.05, -22.05, P.FLOOR, 3.0, "north single", "door_shut", "ground floor, beside the window strip", "photo", leaves=1, transom=2.5, depth=0.14, hinges=[1])
     for i, (a0, a1) in enumerate(((-0.80, 1.70), (1.70, 4.20))):
         m.doorway(reg, base, a0, a1, P.FLOOR, 3.0, "north pair %d" % (i + 1), "door_north_%s" % "bc"[i], "ground floor, middle of the paseo side", "photo", leaves=2, transom=2.5, depth=0.14)
 
@@ -55,6 +56,10 @@ def build(m, reg):
     reg.pane(m, (P.W_BOX, P.N_GLASS), (15.0, P.N_GLASS), 5.60, 9.18, wall="north band", slantedEnd=[[15.0, 10.05], [21.0, 4.60]], source="photo and lidar")
     m.bar(glass, P.W_BOX, foot, 4.58, 4.88, -0.40, 0.03, "satin", K.SLATE, "KTB" if not lod else "KTBL")
     m.flat([(P.W_BOX, P.N_BASE), (foot, P.N_BASE), (foot, P.N_GLASS), (P.W_BOX, P.N_GLASS)], 4.58, "conc", K.CREAM, up=False)
+    n = 1 if lod else 18
+    for i in range(n):                                                       # line of light under the overhang (photo 17)
+        u0 = -34.3 + i * (foot + 34.0) / n
+        glow(m, [(u0, 34.02, 4.572), (u0 + 2.75, 34.02, 4.572), (u0 + 2.75, 34.09, 4.572), (u0, 34.09, 4.572)], (0, 0, -1))
     m.bar(glass, P.W_BOX - 0.05, 15.0, 10.05, 10.30, -0.40, 0.10, "satin", K.SLATE, "K")
     # slanted end: a bronze edge, and its return to the metal wall
     a, b = (15.0, 10.05), (foot, 4.60)
@@ -93,6 +98,14 @@ def build(m, reg):
             if rnd("fn", r, a) < 0.74 * math.exp(-((a + w / 2 - uc) / ww) ** 2):
                 m.flap(metal, a, a + w - 0.06, z, 0.42, 0.28 + 0.14 * rnd("fnk", r, a), tone(K.FIN, 0.9 + 0.2 * rnd("fnc", r, a)), K.FIN_D)
             a += w
+
+
+def glow(m, pts, n):
+    """A lamp: it takes the light strip of the picture of the lit rooms, so it shines at night with them."""
+    if m.lod:
+        return
+    with m.obj("lamps"):
+        m.poly(pts, "inside", n, uv=[tex.inside_uv("ceiling", 0.25, 0.125)] * len(pts), col=(1.0, 1.0, 1.0))
 
 
 def soffit(u):

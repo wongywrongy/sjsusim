@@ -45,7 +45,7 @@ def floor(B):
     for u0, u1 in zip(cuts, cuts[1:]):
         inside = s0 - 0.01 < u0 and u1 < s1 + 0.01
         for v0, v1, surf in (BANDS if inside else [(F.V0, F.V1, C.CARPET)]):
-            m.face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], surf, grain=(1, 0, 0) if surf[0] == "carpet" else None)
+            m.face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], surf, grain=(1, 0, 0) if surf[0] == "fabric" else None)
     # what a body walks on: one surface per slope
     pts = [(F.APRON, F.FRONT)] + F.RAKE[1:]
     for i, ((ua, ha), (ub, hb)) in enumerate(zip(pts, pts[1:])):
@@ -117,8 +117,8 @@ def side(B, north):
         C.pelmet(w, c, half, F.CROWN + 0.36, spring - 0.62, r - 0.02, spring)
         for k, sg in enumerate((-1, 1)):
             a0, a1 = sorted((c + sg * (half - 0.03), c + sg * (r - 0.08)))
-            C.drape(w, a0, a1, F.CAP + 0.05, spring - 0.1, -0.03, C.DRAPE, fold=0.115, depth=0.085, seed=int(c * 10) + k, flare=0.10)
-        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), 2.0, F.CROWN - F.SILL - 0.3, 0.55)
+            C.drape(w, a0, a1, F.CAP + 0.05, spring - 0.1, -0.03, C.DRAPE, fold=0.10, depth=0.10, seed=int(c * 10) + k, flare=0.16, rows=3)
+        B.window(w.at(c, (F.SILL + F.CROWN) / 2, -0.06), w.dir(0, 0, -1), 2.0, F.CROWN - F.SILL - 0.3, 0.85)
         # the exit below it
         f = lo(c)
         C.exit_doors(w, c, F.EXIT_W, f, F.EXIT_HEAD - 0.05)
@@ -228,4 +228,5 @@ def ceiling(B):
     mid = [(a + b) / 2 for a, b in zip([F.U1] + CROSS, CROSS + [F.U0])]
     for u in mid:
         for v in (F.AX - 10.0, F.AX - 5.0, F.AX, F.AX + 5.0, F.AX + 10.0):
-            downlight(B, u, v, h, size=0.15, lm=1500, k=3000, square=False)
+            downlight(B, u, v, h, size=0.15, square=False, light=False)
+            B.light("down", (u, v, h - 2.4), 2400, 2950)                # in the field it starts lower, or its cell would darken the ceiling

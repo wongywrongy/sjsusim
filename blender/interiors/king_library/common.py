@@ -11,18 +11,19 @@ WHITE = ("paint", "#eef0ef")
 CREAM = ("paint", "#eae4d6")
 WARM = ("paint", "#d9d5ca")
 VENEER = ("oak", "#dfa066")            # honey-coloured columns and counters
-CHERRY = ("mahogany", "#d99a76")       # red-brown bands, reading-room ceiling
+CHERRY = ("oak", "#ad6440")            # red-brown bands, reading-room ceiling
 STEEL = "steel"
 DARK = ("satin", "#1b1e20")
-CEILING = ("acoustic", "#e9eae7")
+CEILING = ("acoustic", "#c3c6c6")      # grey perforated metal between the lights
 CARPET = ("carpet", "#8d8f8e")
 RUNNER = ("carpet", "#6a6d70")
 BLUECARPET = ("carpet", "#6f7c8a")
-T_CREAM, T_GREY, T_BLUE = ("terrazzo", "#d9d6cb"), ("terrazzo", "#9a9c9e"), ("terrazzo", "#3c5ea8")
+T_CREAM, T_GREY, T_BLUE = ("terrazzo", "#d3d0c6"), ("terrazzo", "#7f8386"), ("terrazzo", "#2f4c93")
 FRAME = ("alu", "#aab0b2")
 SASH = ("satin", "#d5d8d8")
 PALEGLASS = ("backglass", "#c4dcd8")
-LITGLASS = ("backglass", "#9fd3d6")
+LITGLASS = ("lamp_soft", "#4f8ca0")     # glass with light behind it
+EYE = 0.5                               # lamps are written at half their real strength: the eye adapts to a bright building
 BASE = (("rubber", "#55585a"), 0.1, 0.01)
 CUT, CUT_V = 1.0, F.SW                  # long floors are cut here, along u and v: one mesh may span 64 m
 
@@ -128,7 +129,7 @@ def _band_axis():
     return -math.sin(a), math.cos(a)
 
 
-def terrazzo(m, ring, h, holes=(), extra=(), period=6.8, phase=1.2, line=0.2):
+def terrazzo(m, ring, h, holes=(), extra=(), period=6.8, phase=1.2, line=0.32):
     """Cream and grey bands across the building, a thin blue line in the middle of every grey one."""
     nx, ny = _band_axis()
     lo, hi = -90.0, 90.0
@@ -176,13 +177,16 @@ def sash(m, P, s0, s1, z0, z1, o, step=1.45, rows=()):
         m.face([(*P(s0, o - t * 0.8), z + w), (*P(s1, o - t * 0.8), z + w), (*P(s1, o), z + w), (*P(s0, o), z + w)], SASH)
 
 
+OUT = 1.1                               # daylight starts this far outside the glass, or what stands right behind it would burn out
+
+
 def daylight(B, a, b, z0, z1, n, share):
     """One source of daylight per about 8 m of glass. Its power is area times share; the field takes it as one point."""
     L = math.dist(a, b)
     k = max(1, round(L / 8))
     for i in range(k):
         t = (i + 0.5) / k
-        B.window((a[0] + (b[0] - a[0]) * t + n[0] * 0.3, a[1] + (b[1] - a[1]) * t + n[1] * 0.3, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
+        B.window((a[0] + (b[0] - a[0]) * t - n[0] * OUT, a[1] + (b[1] - a[1]) * t - n[1] * OUT, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
 
 
 def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(), only=None, base=BASE, shelf=True, day=True, step=1.5, flush=None):
@@ -245,7 +249,7 @@ def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(),
             g = [(y - s1, y - s0, head) for s0, s1, head in doors if s0 > x - 0.1 and s1 < y + 0.1]
             glazing(B, P(y), P(x), floor if floor is not None else lo, top, step=step, transoms=tr, frame=FRAME, w=0.06, d=0.12, gaps=g)
             if day:
-                daylight(B, P(x), P(y), lo + 0.2, top, n, 0.62)
+                daylight(B, P(x), P(y), lo + 0.2, top, n, 0.45)
         solid = [(0.0, L)]
         for x, y in spans:
             solid = [t for s0, s1 in solid for t in ((s0, min(s1, x)), (max(s0, y), s1)) if t[1] - t[0] > 0.05]
@@ -266,6 +270,7 @@ def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(),
                 if s0 > x - 0.1 and s1 < y + 0.1:
                     gaps.append(Gap(y - s1, y - s0, lo, head))
             wall(B, P(y), P(x), lo, top, surf, gaps, t=0.36, base=base, floor=floor)
+            spare = 0.0                                     # tiny windows add their light to the next one
             Q = lambda s, o=0.0: (P(y)[0] - d[0] * s - n[0] * o, P(y)[1] - d[1] * s - n[1] * o)
             for s0, s1, z0, z1 in wins:
                 tall = z1 - z0 > 1.5
@@ -275,8 +280,12 @@ def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(),
                     m.face([(*c[3], z0 + 0.69), (*c[2], z0 + 0.69), (*c[2], z0 + 1.23), (*c[3], z0 + 1.23)], SASH)
                     m.face([(*c[3], z0 + 1.23), (*c[2], z0 + 1.23), (*c[1], z0 + 1.23), (*c[0], z0 + 1.23)], SASH)
                     m.face([(*c[0], z0 + 0.69), (*c[1], z0 + 0.69), (*c[2], z0 + 0.69), (*c[3], z0 + 0.69)], SASH)
-                if day:
-                    daylight(B, Q(s1, 0), Q(s0, 0), z0, z1, n, 0.55)
+                area = (s1 - s0) * (z1 - z0)
+                if day and area + spare > 1.2:
+                    daylight(B, Q(s1, 0), Q(s0, 0), z0, z1, n, 0.55 * (area + spare) / area)
+                    spare = 0.0
+                elif day:
+                    spare += area
     return inner
 
 
@@ -330,7 +339,7 @@ def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None):
     B.block([(u + r * math.cos(t * math.pi / 5), v + r * math.sin(t * math.pi / 5)) for t in range(10)], lo - 0.2, hi)
 
 
-def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=4.9, kind="panel"):
+def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=6.2, kind="panel"):
     """A line of light set into a ceiling. The light field gets one source per `every` metres, not one per tube."""
     m = B.m
     d, n, L = along(a, b)
@@ -342,13 +351,13 @@ def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=4.
     k_ = max(1, round(L / every))
     for i in range(k_):
         s = L * (i + 0.5) / k_
-        B.light(kind, (a[0] + d[0] * s, a[1] + d[1] * s, h - 0.06), lm * L / k_ / 1.2, k)
+        B.light(kind, (a[0] + d[0] * s, a[1] + d[1] * s, h - 0.06), lm * EYE * L / k_ / 1.2, k)
 
 
 def spot_lamp(B, u, v, h, lm=1500, k=3200, light=True, r=0.09):
     B.m.face([(u + r * math.cos(-t * math.pi / 5), v + r * math.sin(-t * math.pi / 5), h - 0.004) for t in range(10)], "lamp")
     if light:
-        B.light("down", (u, v, h - 0.06), lm, k)
+        B.light("down", (u, v, h - 0.06), lm * EYE, k)
 
 
 # ------------------------------------------------------------------------------------------------------- gallery edges
@@ -384,7 +393,7 @@ def band_edge(B, a, b, h, joint=2.45, light=True):
         m.face([(*P(0.4, 0.30), z), (*P(L - 0.4, 0.30), z), (*P(L - 0.4, 0.14), z), (*P(0.4, 0.14), z)], "lamp")
         for i in range(max(1, round(L / 4.9))):
             s = L * (i + 0.5) / max(1, round(L / 4.9))
-            B.light("panel", (*P(s, 0.05), z - 0.08), 4200, 3800)
+            B.light("panel", (*P(s, 0.05), z - 0.08), 4200 * EYE, 3800)
 
 
 def glass_edge(B, a, b, h, post=1.5, step=1.2, full=None):
@@ -527,11 +536,3 @@ def stair(B, lo, hi, id, bottom=False):
 def stair_hole():
     u0, v0, u1, v1 = F.STAIR
     return rect(u0, v0 + F.STAIR_W, u1, v1)
-
-
-def stair_walls(B, lo, hi, front=True):
-    """Cream walls round the stair on three sides."""
-    u0, v0, u1, v1 = F.STAIR
-    for a, b in (((u1, v0), (u1, v1)), ((u1, v1), (u0, v1)), ((u0, v1), (u0, v0))):
-        # seen from inside the well and from the floor outside
-        wall(B, b, a, lo, hi, CREAM, t=0.16, back=WHITE, reveal=False)

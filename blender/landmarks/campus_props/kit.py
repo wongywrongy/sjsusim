@@ -2,8 +2,12 @@
 
 Palette. Small parts (bronze, granite, dark joints, roof metal ...) would each cost a draw call as a material of their
 own. They share one material instead: an image of big one-colour blocks plus a roughness/metalness image. A face picks
-its block by name: any material name listed in PALETTE works in every geo.Mesh builder. The blocks are 32 px and the
-face samples the middle, so neither WebP nor the first four mip levels mix the colours of two blocks.
+its block by name: any material name listed in PALETTE works in every geo.Mesh builder. A face samples one point in the
+middle of its block, so the smallest mip level is never used and blocks of 8 px are enough: 64 px, 0.02 MB.
+
+Far models. The game keeps the light version of every prop on the GPU, wherever the player is, and each prop loads a
+copy of its own. So the light versions carry no texture but the palette: FAR gives each textured material its mean
+colour there, and one light version is one draw call and 0.04 MB instead of 3 to 17 MB.
 """
 import json
 import math
@@ -41,9 +45,21 @@ PALETTE = {
     "blue_line": ("#4b6f93", 0.7, 0.0), "drain": ("#3a3a3a", 0.6, 0.3), "steel": ("#b9bcbd", 0.35, 0.8),
     "dark_tile": ("#5e7a78", 0.3, 0.0), "soil": ("#4a3d30", 1.0, 0.0),
 }
+# textured material: (its mean colour, roughness). Library.add_set checks the colours.
+FAR = {
+    "plaster": ("#e1dac9", 0.9), "green_tile": ("#336952", 0.34),
+    "slab_ochre": ("#bca067", 0.8), "slab_turquoise": ("#509c90", 0.8), "slab_cream": ("#cfc5ae", 0.8),
+    "cast_stone": ("#cfc2a0", 0.8), "plinth_stone": ("#b28f52", 0.8), "cube_stone": ("#9e9387", 0.8), "flagstone": ("#908780", 0.78),
+    "ring_paver": ("#b3ada4", 0.85), "ring_border": ("#978c7d", 0.85), "ring_wet": ("#635c50", 0.85), "bowl_stone": ("#bbbe9d", 0.6),
+    "precast": ("#c2b4a3", 0.86), "gate_brick": ("#794238", 0.9),
+}
+PALETTE.update({"far_" + k: (c, r, 0.0) for k, (c, r) in FAR.items()})
+PALETTE.update({"far_water": ("#3f5a57", 0.05, 0.0), "far_glass": ("#54646c", 0.12, 0.6),
+                "far_niche_west": ("#a1734f", 0.45, 0.0), "far_niche_east": ("#8f6146", 0.45, 0.0), "far_jamb": ("#6f8798", 0.45, 0.0)})
 _NAMES = sorted(PALETTE)
 _GRID = 8
-_CELL = 32
+_CELL = 8
+assert len(_NAMES) <= _GRID ** 2
 
 
 def palette_uv(name):
@@ -65,9 +81,38 @@ def _palette_images():
             texgen.write_png(os.path.join(TEX, "palette_orm.png"), orm))
 
 
+class Library(mats.Library):
+    def add_set(self, name, files, tint=None, **kw):
+        out = super().add_set(name, files, tint=tint, **kw)
+        im = bpy.data.images.load(self.sets[name]["base"], check_existing=True)
+        px = np.empty(len(im.pixels), dtype=np.float32)
+        im.pixels.foreach_get(px)
+        mean = texgen.to_linear(px.reshape(-1, 4)[:, :3].astype(float)).mean(axis=0)
+        if tint:
+            mean = mean * texgen.to_linear(np.array(texgen.rgb(tint)))
+        mean = np.where(mean <= 0.0031308, mean * 12.92, 1.055 * np.maximum(mean, 1e-9) ** (1 / 2.4) - 0.055)
+        if name in FAR and np.abs(mean - np.array(texgen.rgb(FAR[name][0]))).max() > 0.02:
+            raise RuntimeError('kit.FAR["%s"] should be "#%02x%02x%02x"' % (name, *(int(round(float(c) * 255)) for c in mean)))
+        return out
+
+
+def save_set(ts, name, base=1, normal=1):
+    """texgen.save_set with images shrunk by a whole number: texture memory is what the props are shortest of.
+    normal=0: no normal map."""
+    def shrunk(k):
+        def pool(a):
+            a = np.broadcast_to(np.asarray(a, dtype=float), ts.base.shape[:2] + np.shape(a)[2:]) if np.ndim(a) else a
+            return a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, *a.shape[2:]).mean(axis=(1, 3)) if np.ndim(a) else a
+        return texgen.TexSet(pool(ts.base), pool(ts.height), pool(ts.rough), ts.meters)
+    files = texgen.save_set(shrunk(base), TEX, name, normal=False)
+    if normal:
+        files["normal"] = texgen.write_png(os.path.join(TEX, name + "_normal.png"), shrunk(normal).normal(1.0))
+    return files
+
+
 def library():
-    """A fresh mats.Library that already holds the palette material."""
-    lib = mats.Library()
+    """A fresh Library that already holds the palette material."""
+    lib = Library()
     b, o = _palette_images()
     lib.add(bpy.data.materials.get("palette") or mats.pbr("palette", base=b, orm=o))
     return lib
@@ -77,6 +122,8 @@ class Mesh(geo.Mesh):
     """geo.Mesh whose builders accept palette colour names as material names."""
 
     def face(self, idx, mat, smooth=False, uv=None, isl=None):
+        if self.lod == 1 and mat not in PALETTE:
+            mat = "far_" + mat
         if mat in PALETTE:
             uv = [palette_uv(mat)] * len(idx)
             mat = "palette"
@@ -175,6 +222,8 @@ def emit(name, build, lib, frame=FRAME, marks=None, max_tris=15000, max_bytes=60
         os.makedirs(OUT, exist_ok=True)
         gltf.export_glb(path, objs + marksobj, image_quality=82)
         rep = gltf.inspect(path)
+        if lod == 1 and rep["primitives"] != 1:
+            raise RuntimeError("%s_lod1: %d draw calls, should be one" % (name, rep["primitives"]))
         gltf.check_bbox(rep, gltf.expected_game_bbox(objs))
         overlap = gltf.check_uv(rep)
         names = {n["name"] for n in rep["nodeTransforms"]}

@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 import kit
-from kit import TEX, texgen
+from kit import texgen
 
 rgb = texgen.rgb
 
@@ -75,17 +75,17 @@ def mural_uv(name, fx, fy):
 
 
 def add_arch(lib):
-    lib.add_set("plaster", texgen.save_set(texgen.stucco(512, meters=3.0, color="#e6dfcd", seed=31, dash=0.18, mottle=0.03,
-                                                         relief=0.002, roughness=0.9), TEX, "plaster"))
-    lib.add_set("green_tile", texgen.save_set(ribbed_tile(), TEX, "green_tile"))
-    lib.add_set("mosaic", texgen.save_set(mosaic(), TEX, "mosaic"))
+    lib.add_set("plaster", kit.save_set(texgen.stucco(512, meters=3.0, color="#e6dfcd", seed=31, dash=0.18, mottle=0.03,
+                                                         relief=0.002, roughness=0.9), "plaster", base=2))
+    lib.add_set("green_tile", kit.save_set(ribbed_tile(), "green_tile", normal=2))
+    lib.add_set("mosaic", kit.save_set(mosaic(), "mosaic", normal=0))
 
 
 def add_paving(lib):
     """One pale slab texture for the plaza, tinted per field."""
     s = texgen.tiles(512, nx=8, ny=8, tile=(0.294, 0.294), joint=0.006, colors=("#f0ede5", "#ebe8e0", "#f4f1e9", "#e8e4dc"),
                      grout="#a39c90", seed=41, bevel=0.004, relief=0.002, roughness=0.8, tone=0.05, speckle=0.35)
-    f = texgen.save_set(s, TEX, "slab")
+    f = kit.save_set(s, "slab", normal=2)
     lib.add_set("slab_ochre", f, tint="#cdb277")
     lib.add_set("slab_turquoise", "slab_ochre", tint="#58ada6")
     lib.add_set("slab_cream", "slab_ochre", tint="#e2dac8")
@@ -94,8 +94,14 @@ def add_paving(lib):
 
 def add_stone(lib):
     """Pale sand coloured cast stone of the fountains."""
-    lib.add_set("cast_stone", texgen.save_set(texgen.concrete(512, meters=2.0, color="#d0c2a0", seed=51, mottle=0.10, pits=0.7,
-                                                              relief=0.0012, roughness=0.8), TEX, "cast_stone"))
+    lib.add_set("cast_stone", kit.save_set(texgen.concrete(512, meters=2.0, color="#d0c2a0", seed=51, mottle=0.10, pits=0.7,
+                                                              relief=0.0012, roughness=0.8), "cast_stone", normal=2))
+
+
+def add_cube(lib):
+    """The seat cubes: twelve props with a texture each, so a small one without a normal map."""
+    lib.add_set("cube_stone", kit.save_set(texgen.concrete(256, meters=1.0, color="#9f9488", seed=52, mottle=0.10, pits=0.7, relief=0.0012,
+                                                           roughness=0.8), "cube_stone", normal=0))
 
 
 def add_flagstone(lib):
@@ -105,22 +111,22 @@ def add_flagstone(lib):
     n = texgen.fbm(512, 9, 5, 62) - 0.5
     s.height = s.height + 0.006 * n
     s.base = np.clip(s.base * (1 + 0.18 * n[..., None]), 0, 1)
-    lib.add_set("flagstone", texgen.save_set(s, TEX, "flagstone"))
+    lib.add_set("flagstone", kit.save_set(s, "flagstone", normal=2))
 
 
 def add_lawn_pad(lib):
     """Concrete unit paving of the Tower Lawn fountain (laid in rings by the mesh UVs)."""
     s = texgen.tiles(512, nx=6, ny=8, tile=(0.294, 0.194), joint=0.006, colors=("#b9b4ab", "#aba69e", "#c4beb3", "#b1a89e"),
                      grout="#7c776f", seed=71, offset=0.5, bevel=0.006, relief=0.003, roughness=0.85, tone=0.05, speckle=0.5)
-    lib.add_set("ring_paver", texgen.save_set(s, TEX, "ring_paver"))
+    lib.add_set("ring_paver", kit.save_set(s, "ring_paver", normal=2))
 
 
 def add_gate(lib):
-    lib.add_set("precast", texgen.save_set(texgen.concrete(512, meters=3.0, color="#c3b5a4", seed=81, mottle=0.05, pits=0.5, relief=0.0014,
-                                                           roughness=0.86), TEX, "precast", normal=False))
-    lib.add_set("gate_brick", texgen.save_set(texgen.brick(256, across=4, courses=12, colors=("#7d3a2f", "#70332a", "#884336", "#692f28",
+    lib.add_set("precast", kit.save_set(texgen.concrete(512, meters=3.0, color="#c3b5a4", seed=81, mottle=0.05, pits=0.5, relief=0.0014,
+                                                           roughness=0.86), "precast", base=2, normal=0))
+    lib.add_set("gate_brick", kit.save_set(texgen.brick(256, across=4, courses=12, colors=("#7d3a2f", "#70332a", "#884336", "#692f28",
                                                                                               "#813e33"),
-                                                           mortar="#7f6257", seed=82), TEX, "gate_brick"))
+                                                           mortar="#7f6257", seed=82), "gate_brick", normal=2))
     lib.glass("glass", color="#54646c", roughness=0.12)
 
 
@@ -137,4 +143,4 @@ def add_bowl(lib):
     c = np.ones((n, n, 1)) * np.array(rgb("#bcc4a6"))
     c = c * (1 + 0.22 * streak[..., None] + 0.10 * cloud[..., None])
     c = texgen.paint(c, "#b59a68", np.clip(1.6 * (texgen.fbm((n, n), (17, 1), 3, 93) - 0.52), 0, 0.35))
-    lib.add_set("bowl_stone", texgen.save_set(texgen.TexSet(c, 0.0006 * streak, 0.6, (1.4, 0.8)), TEX, "bowl_stone"))
+    lib.add_set("bowl_stone", kit.save_set(texgen.TexSet(c, 0.0006 * streak, 0.6, (1.4, 0.8)), "bowl_stone", normal=2))

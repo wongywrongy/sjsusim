@@ -2,10 +2,15 @@
  * Shared by the tests and the lab: small worlds with known shapes, and a probe that checks the promises after every
  * step. Not imported by the game.
  */
+import { PerspectiveCamera, Vector3 } from 'three';
 import { CollisionWorld, EPS } from '../player/collision';
+import { PlayerController } from '../player/controller';
+import type { PlayerInput } from '../player/input';
 import { type PlayerWorld, stepPlayer } from '../player/sim';
-import { PLAYER, type PlayerCommand, type PlayerState, createPlayerState, emptyCommand } from '../player/state';
+import { PLAYER, type PlayerCommand, type PlayerState, clonePlayerState, createPlayerState, emptyCommand } from '../player/state';
+import { RideCamera } from './camera';
 import { type RideWorld, getOn } from './physics';
+import { BikeMotion, type BikePose } from './pose';
 import { rideSpeed } from './state';
 import { RIDE, type SurfaceId } from './tuning';
 
@@ -109,6 +114,93 @@ export class Probe {
     if (Math.abs(base - RIDE.wheelbase) > 0.031) throw new Error(`the wheels are ${base.toFixed(3)} m apart: ${where()}`);
     this.maxSpeed = Math.max(this.maxSpeed, Math.abs(rideSpeed(s)));
     this.maxLeanDeg = Math.max(this.maxLeanDeg, Math.abs(r.lean) / DEG);
+  }
+}
+
+export interface Frame {
+  t: number;
+  dt: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Radians, right and up are positive. */
+  yaw: number;
+  pitch: number;
+  roll: number;
+  fov: number;
+}
+
+/**
+ * Everything between the simulation and the picture, without a browser: the real PlayerController turns frames of any
+ * length into steps, and the pose and the camera are worked out in between, in the order of src/ride/index.ts.
+ */
+export class Viewer {
+  readonly camera = new PerspectiveCamera(65, 16 / 9, 0.1, 1000);
+  readonly motion = new BikeMotion();
+  readonly view = new RideCamera();
+  readonly controller: PlayerController;
+  pose: BikePose | null = null;
+  t = 0;
+  private before: PlayerState;
+  private after: PlayerState;
+  private readonly look: { yaw: number; pitch: number };
+  private readonly feet = new Vector3();
+  private readonly velocity = new Vector3();
+
+  /** `intent` gets the state and may leave out the view, which then stays where the bike turned it. */
+  constructor(world: PlayerWorld, start: PlayerState, intent: (s: PlayerState, t: number) => Intent, readonly onStep?: (s: PlayerState) => void) {
+    const look = { yaw: start.yaw, pitch: start.pitch };
+    this.look = look;
+    const input = {
+      get yaw() {
+        return look.yaw;
+      },
+      get pitch() {
+        return look.pitch;
+      },
+      setView(yaw: number, pitch: number) {
+        look.yaw = yaw;
+        look.pitch = pitch;
+      },
+      poll: () => {
+        const cmd = { ...emptyCommand(look.yaw, look.pitch), ...intent(this.controller?.state ?? start, this.t) };
+        look.yaw = cmd.yaw;
+        look.pitch = cmd.pitch;
+        return cmd;
+      },
+    };
+    this.controller = new PlayerController(world, input as unknown as PlayerInput);
+    this.controller.state = start;
+    this.before = this.after = clonePlayerState(start);
+    this.controller.onStep = () => {
+      this.onStep?.(this.controller.state);
+      this.before = this.after;
+      this.after = clonePlayerState(this.controller.state);
+    };
+    this.frame(1 / 60);
+  }
+
+  frame(dt: number): Frame {
+    const c = this.controller;
+    c.update(dt);
+    c.apply(this.camera, this.feet, this.velocity, dt);
+    this.t += dt;
+    this.pose = this.motion.update(this.before, this.after, c.alpha, dt);
+    this.look.yaw += this.view.turn(this.before, this.after, c.alpha, dt);
+    const walk = this.camera.position;
+    const eye = this.view.update(dt, this.after, this.pose, walk, this.look.pitch);
+    return { t: this.t, dt, x: eye?.x ?? walk.x, y: eye?.y ?? walk.y, z: eye?.z ?? walk.z, yaw: this.look.yaw, pitch: this.look.pitch, roll: eye?.roll ?? 0, fov: eye?.fov ?? 0 };
+  }
+
+  /** Frames for some seconds. `rate`: frames per second, or a function that gives each frame's length. */
+  run(seconds: number, rate: number | (() => number)): Frame[] {
+    const out: Frame[] = [];
+    for (let t = 0; t < seconds; ) {
+      const dt = typeof rate === 'number' ? 1 / rate : rate();
+      out.push(this.frame(dt));
+      t += dt;
+    }
+    return out;
   }
 }
 

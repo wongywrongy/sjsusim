@@ -53,7 +53,7 @@ function fit(width, height, max, step) {
 }
 
 /** `kind`: "color", "data" or "normal". Returns the bytes of a WebP or KTX2 file. */
-export async function encodePicture(bytes, { format, kind, max = 2048, quality = 82, uastc = false }) {
+export async function encodePicture(bytes, { format, kind, max = 2048, quality = 82, uastc = false, mipmaps = true }) {
   const { width, height } = await sharp(bytes).metadata();
   const [w, h] = fit(width, height, max, format === 'ktx2' ? 4 : 1);
   let image = sharp(bytes);
@@ -66,7 +66,7 @@ export async function encodePicture(bytes, { format, kind, max = 2048, quality =
   const out = await encodeToKTX2(new Uint8Array(data), {
     isUASTC: fine,
     ...(fine ? { needSupercompression: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: kind === 'normal' ? 0.5 : 1 } : { qualityLevel: 200, compressionLevel: 2 }),
-    generateMipmap: true,
+    generateMipmap: mipmaps,
     isNormalMap: kind === 'normal',
     isPerceptual: kind === 'color',
     isSetKTX2SRGBTransferFunc: kind === 'color',

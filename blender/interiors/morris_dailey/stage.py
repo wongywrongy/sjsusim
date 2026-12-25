@@ -78,6 +78,8 @@ def curtain(B):
     for i, w in enumerate((south, north, back)):
         C.drape(w, 0, w.L, s, top, 0.0, C.BLACK, fold=0.30, depth=0.10, seed=40 + i, per=3)
         B.stop(w.p(0, -0.1), w.p(w.L, -0.1), F.STAGE - 0.1, top)
+    C.drape(north, 0, 0.6, s, top, -0.12, C.VELVET, fold=0.20, depth=0.08, seed=44)
+    C.drape(south, south.L - 0.6, south.L, s, top, -0.12, C.VELVET, fold=0.20, depth=0.08, seed=45)
     m.flat(rect(u0, F.WINGS[0], u1, F.WINGS[1]), top, C.BLACK, up=False)
     red = C.W(m, (u0 + 0.12, F.WINGS[1]), (u0 + 0.12, F.WINGS[0]))
     C.drape(red, 0, red.L, top - 1.35, top, 0.0, C.VELVET, fold=0.24, depth=0.10, seed=50, both=True)

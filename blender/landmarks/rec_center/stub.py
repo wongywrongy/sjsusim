@@ -49,7 +49,8 @@ def ribbon_room(m, line, depth, z0, z1, k=1.0):
 def build(m, reg):
     F1, F2, C2 = P.FLOOR - .02, P.FLOOR2 - .04, 10.03
     with m.obj("stub_interior"):
-        room(m, -36.4, 21.0, 22.7, 34.45, F2 - .8, C2, "NW")                         # running track and fitness, paseo side
+        room(m, -36.4, 14.9, 22.7, 34.45, F2 - .8, C2, "NWE")                        # running track and fitness, paseo side
+        room(m, 14.9, 20.8, 22.7, 34.05, F2 - .8, C2, "NW")                          # behind the slanted end, the metal wall stands further in
         room(m, -23.6, 6.0, 26.0, 33.6, F1, 3.4, "N", 0.8)
         # lobby behind the slanted door line
         ring = [(-34.45, 25.47), (-34.45, 22.8), (-24.0, 22.8), (-24.0, 33.5), (-30.1, 33.5), (-30.1, 29.70)]

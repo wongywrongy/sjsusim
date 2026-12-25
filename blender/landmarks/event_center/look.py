@@ -85,6 +85,9 @@ def door_pair(m, reg, group, name, wf, s0, s1, z0, z1, depth, leads, source, fra
     if not m.lod:
         for x0, x1, q0, q1 in ((s0, a0, z0, z1), (a1, s1, z0, z1), (a0, a1, top, z1)):
             m.bar(wf, x0, x1, q0, q1, -depth - 0.09, -depth + 0.03, "paint", frame, "K")
+        # stops behind the leaves, so no light shows round their edges
+        for x0, x1, q0, q1 in ((a0, a0 + .022, z0, top), (a1 - .022, a1, z0, top), (a0 + .022, a1 - .022, top - .022, top), (a0 + .022, a1 - .022, z0, z0 + .022)):
+            m.bar(wf, x0, x1, q0, q1, -depth - 0.085, -depth - 0.049, "paint", tone(frame, .9))
     w = (a1 - a0) / leaves
     rec = reg.door(m, wf, a0, a1, z0, top, id=name, group=group, leadsTo=leads, source=source, leaves=[])
     for i in range(leaves):
@@ -95,6 +98,8 @@ def door_pair(m, reg, group, name, wf, s0, s1, z0, z1, depth, leads, source, fra
         obj = group if not SPLIT_LEAVES else "%s_%s_%d" % (group, name, i + 1)
         with m.obj(obj, hp if SPLIT_LEAVES else (0.0, 0.0, 0.0)):
             m.leaf(wf, x0, x1, z0 + 0.01, top - 0.004, depth, hinge, frame, glass, panes=panes, solid=solid, kick=kick)
+            if i < leaves - 1 and not m.lod:                    # a strip behind the gap between two leaves
+                m.bar(wf, x1 - .016, x1 + .024, z0 + 0.022, top - 0.022, -depth - 0.056, -depth - 0.047, "paint", tone(frame, .9))
         if rec is not None:
             v = 2 * reg.v0 - hp[1] if m.mirror else hp[1]
             rec["leaves"].append(dict(hinge=(hp[0], v, z0 + 0.01), width=w - 0.008, height=top - z0 - 0.014, thickness=0.045,

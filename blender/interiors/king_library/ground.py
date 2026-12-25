@@ -300,7 +300,7 @@ def east(B):
     m.upright((42.7, 2.89), (42.7, SW), LOW, F.H["2"] - 0.2, WHITE)
     m.upright((57.9, SW - 0.02), (42.7, SW - 0.02), TOP - 0.02, TOP, WHITE)
     c = (45.0, -2.0)
-    B.window((c[0], c[1], hp(*c) - 0.3), (-0.5, -0.5, -0.7), 1.0, 1.0, 26 * 0.55)
+    B.window((c[0] + 0.7, c[1] + 0.7, hp(*c) + 1.2), (-0.5, -0.5, -0.7), 1.0, 1.0, 26 * 0.55)
     # the passage: low ceiling full of small lamps, pale glass on both sides
     C.level(m, rect(E_W, SW, PASS[1], NE), LOW, CEILING, up=False)
     g0, g1 = 25.5, 36.2

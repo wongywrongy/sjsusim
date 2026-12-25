@@ -95,8 +95,12 @@ export interface RideState {
   lifted: number;
   /** The rider is taking the long way round, because a wall is in the short one: -1 left, 1 right, 0 no. */
   swing: number;
-  /** Seconds pedalling while walls hold the bike still. */
+  /** Seconds pedalling while walls hold the bike still, and where that began: rear axle, heading and view. */
   jamTime: number;
+  jamX: number;
+  jamZ: number;
+  jamHeading: number;
+  jamAim: number;
   /** Seconds since a wall was last touched, up to 1. */
   wallTime: number;
   jumpHeld: boolean;

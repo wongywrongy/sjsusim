@@ -278,7 +278,7 @@ def check_roads(m, obs, R):
     return lanes, turns, junctions
 
 
-def check_parking(m, obs, R, lanes):
+def check_parking(m, obs, R, W, lanes):
     grid = geo.Grid(10.0)
     spots = R["parking"]
     for i, s in enumerate(spots):
@@ -299,6 +299,14 @@ def check_parking(m, obs, R, lanes):
             for i in ways.near(geo.grow((s["x"], s["z"], s["x"], s["z"]), 3.0)):
                 if geo.nearest(rows[i]["points"], (s["x"], s["z"]))[0] < rows[i]["width"] / 2 + 0.6:
                     bad("parked car on a lane", s["id"], rows[i]["id"])
+    foot = [e for e in W["edges"] if e["kind"] in ("sidewalk", "crossing") and "points" not in e.get("guessed", [])]
+    near = geo.Grid(20.0)
+    for i, e in enumerate(foot):
+        near.add(i, geo.bounds(e["points"]))
+    for s in spots:
+        for i in near.near((s["x"], s["z"], s["x"], s["z"])):
+            if geo.nearest(foot[i]["points"], (s["x"], s["z"]))[0] < 0.8:
+                bad("parked car on a sidewalk or crosswalk", s["id"], foot[i]["id"])
 
 
 def check_walk(m, obs, W, D, junctions):
@@ -465,7 +473,7 @@ def main():
     m = osm.Map()
     obs = geo.Obstacles(m.solid)
     lanes, turns, junctions = check_roads(m, obs, R)
-    check_parking(m, obs, R, lanes)
+    check_parking(m, obs, R, W, lanes)
     _, edges = check_walk(m, obs, W, D, junctions)
     for t in R["turns"]:
         for c in t.get("crosses", []):

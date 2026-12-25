@@ -1,11 +1,12 @@
 // What `npm run credits` must accept and what it must refuse, on small made-up repos in a temp folder.
 // Nothing here reads the real credits/ or public/, so this test does not fail because a track still owes a credit.
-import { execFile } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { buildCredits } from './build-credits.mjs';
 
 const tool = fileURLToPath(new URL('./build-credits.mjs', import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), 'sjsu-credits-'));
@@ -40,6 +41,7 @@ const cases = [
   ['uncredited texture next to credited ones', { 'public/textures/facade/tile_1.jpg': 'x' }, 1, /Facade kit: 1 files[^]*tile_1\.jpg/],
   ['uncredited data in a subfolder', { 'public/data/nav/roads.json': 'x' }, 1, /Nav: 1 files/],
   ['own model without a line', { 'public/models/landmarks/uchida_hall.glb': 'x' }, 1, /Landmark uchida_hall: 1 files[^]*landmark-uchida_hall\.md \(this file does not exist yet\)/],
+  ['an interior with an agent of its own', { 'public/models/interiors/rec_center/pool.glb': 'x', 'public/data/interiors/index.json': '{}' }, 1, /Interior rec_center: 1 files[^]*interior-rec_center\.md[^]*Interiors: 1 files[^]*credits\/interiors\.md/],
   ['a new building nobody listed', { 'public/models/landmarks/faculty_offices.glb': 'x', 'public/models/landmarks/faculty_offices_lod1.glb': 'x' }, 1, /Landmark faculty_offices: 2 files[^]*credits\/landmark-faculty_offices\.md/],
   ['own models named only by folder', { 'credits/ride.md': '# R\n\n- `public/models/ride/`: our own models.\n' }, 1, /covered only by their folder/],
   ['no license', { 'credits/facade.md': good['credits/facade.md'].replace('CC0 1.0', ' ') }, 1, /"Brick" has no license/],
@@ -52,24 +54,26 @@ const cases = [
   ['raw download nobody names', { 'data/raw/parcels.json': '{}' }, 1, /data\/raw\/parcels\.json: is a raw download/],
 ];
 
-/** Writes the good repo with some files changed, runs the tool on it. -> { code, text, page: CREDITS.md or null } */
-async function run(change, ...options) {
+/** The good repo with some files changed or added. -> its folder */
+function repo(change = {}) {
   const dir = mkdtempSync(join(temp, 'repo-'));
   for (const [f, text] of Object.entries({ ...good, ...change })) {
     mkdirSync(dirname(join(dir, f)), { recursive: true });
     writeFileSync(join(dir, f), text);
   }
-  const { code, text } = await new Promise((done) => {
-    execFile(process.execPath, [tool, '--root', dir, ...options], (error, out, err) => done({ code: error ? error.code : 0, text: out + err }));
-  });
-  const page = join(dir, 'CREDITS.md');
-  return { code, text, page: existsSync(page) ? readFileSync(page, 'utf8') : null };
+  return dir;
 }
+function check(change) {
+  const root = repo(change);
+  const lines = [];
+  const code = buildCredits({ root }, (l) => lines.push(l), (l) => lines.push(l));
+  return { code, text: lines.join('\n'), page: readFileSync(join(root, 'CREDITS.md'), 'utf8') };
+}
+const commandLine = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' });
 
-// Side by side: each case starts its own small node process.
-describe.concurrent('build-credits', () => {
-  it.for(cases)('%s', async ([, change, code, words], { expect }) => {
-    const r = await run(change);
+describe('build-credits', () => {
+  it.each(cases)('%s', (_name, change, code, words) => {
+    const r = check(change);
     expect(r.text).toMatch(words);
     expect(r.code).toBe(code);
     // The page is written either way, and says so when it is not complete.
@@ -77,19 +81,23 @@ describe.concurrent('build-credits', () => {
     expect(r.page.includes('Not complete yet')).toBe(code !== 0);
   });
 
-  it('puts the data sets on the page with their license and address', async ({ expect }) => {
-    const { page } = await run({});
+  it('puts the data sets on the page with their license and address', () => {
+    const { page } = check();
     expect(page).toMatch(/\| OpenStreetMap \| © OpenStreetMap contributors \|.*ODbL.*openstreetmap\.org\/copyright/);
     expect(page).toMatch(/\| USGS 3DEP lidar.*Public domain.*usgs\.gov/);
   });
+});
 
-  it('--check writes nothing', async ({ expect }) => {
-    const r = await run({}, '--check');
-    expect(r.code).toBe(0);
-    expect(r.page).toBeNull();
+describe('the command', () => {
+  it('fails on an uncredited file, and --check writes nothing', () => {
+    const root = repo({ 'public/audio/new.mp3': 'x' });
+    const r = commandLine('--check', '--root', root);
+    expect(r.stderr).toMatch(/public\/audio\/new\.mp3/);
+    expect(r.status).toBe(1);
+    expect(existsSync(join(root, 'CREDITS.md'))).toBe(false);
   });
 
-  it('stops with code 2 on an option it does not know', async ({ expect }) => {
-    expect((await run({}, '--chekc')).code).toBe(2);
+  it('stops with code 2 on an option it does not know', () => {
+    expect(commandLine('--chekc').status).toBe(2);
   });
 });

@@ -4,7 +4,7 @@
  *
  * Positions are the mapped ones (points.json; rows of bollards from the `bollard` lines in areas.json).
  * Two things are derived, because the map does not hold them:
- *   - which way a thing faces: toward the walk it stands beside;
+ *   - which way a thing faces: toward the walk it stands beside, and a bench at a fountain toward the fountain;
  *   - where a bench, a bin or a bike rack stands when it was mapped on the walk's own line: beside it.
  * Lamp posts are never moved and never filtered: the Light track lights every mapped lamp at its mapped
  * place (lamps.ts), and a light without a post is worse than a post in the wrong spot.
@@ -40,6 +40,10 @@ export const RESCUE_RANGE = 2.5;
 const RESCUE_STEP = 0.5;
 /** How far a row of hoops is slid along its own line to get clear of such ground. Hoops that still are not clear are left out. */
 export const SLIDE_RANGE = 2.7;
+/** A walk at least this wide (half-width, meters) can have a thing standing on it against its edge. */
+const STAND_ON_HALF_WIDTH = 1;
+/** A bench closer than this to the edge of a mapped fountain belongs to it: it faces the fountain. */
+export const FOUNTAIN_REACH = 3;
 
 /**
  * How far the middle of a thing is kept from the edge of an ordinary walk: half its depth across the walk
@@ -255,6 +259,39 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
     items.push({ id, kind, x: round(x, 3), z: round(z, 3), y: 0, bearing });
   };
 
+  // Fountains, as circles around their outlines.
+  const fountains: { x: number; z: number; r: number }[] = [];
+  for (const a of input.areas.slice().sort(byId)) {
+    if (a.line || (a.kind !== 'fountain' && a.tags?.['amenity'] !== 'fountain')) continue;
+    const ring = (a.polygon?.outer ?? []).filter((q) => Number.isFinite(q[0]) && Number.isFinite(q[1]));
+    if (ring.length < 3) continue;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const q of ring) {
+      minX = Math.min(minX, q[0]);
+      maxX = Math.max(maxX, q[0]);
+      minZ = Math.min(minZ, q[1]);
+      maxZ = Math.max(maxZ, q[1]);
+    }
+    const x = (minX + maxX) / 2;
+    const z = (minZ + maxZ) / 2;
+    fountains.push({ x, z, r: Math.max(...ring.map((q) => Math.hypot(q[0] - x, q[1] - z))) });
+  }
+  const fountainAt = (x: number, z: number): { x: number; z: number; r: number } | null => {
+    let best: (typeof fountains)[number] | null = null;
+    let bestD = FOUNTAIN_REACH;
+    for (const f of fountains) {
+      const d = Math.hypot(x - f.x, z - f.z) - f.r;
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    return best;
+  };
+
   const surfaceAt = input.surfaceAt;
   const free = (x: number, z: number): boolean => {
     if (!surfaceAt) return true;
@@ -299,6 +336,9 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
     let z = p.z;
     const box = FOOTPRINTS[kind];
     const hoops = kind === 'bike_rack' ? hoopsOf(tags) : 1;
+    // A bench at a fountain looks at it, from the far side of the walk around it.
+    const fountain = kind === 'bench' ? fountainAt(p.x, p.z) : null;
+    if (fountain) note(report.adjusted, 'bench: faces the fountain it stands at');
     // Step aside from a walk it was mapped on. Twice, for the corner where two walks meet.
     const clearance = WALK_CLEARANCE[kind];
     let across: [number, number] | null = null;
@@ -320,21 +360,34 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
           nx = -s[0];
           nz = -s[1];
         }
-        // ... unless a basin, a road or a building is there: then the other side, and if that is no better it stays on the walk.
-        const reach = w.half + clearance;
-        const side = fits(w.qx + nx * reach, w.qz + nz * reach, w.tx, w.tz, along, deep) ? 1 : fits(w.qx - nx * reach, w.qz - nz * reach, w.tx, w.tz, along, deep) ? -1 : 0;
-        if (side === 0) {
-          note(report.adjusted, `${kind}: left on the walk (no free ground on either side)`);
+        // Just beyond the edge of the walk. Where a basin, a road or a building is there: on the walk against
+        // that edge, if the walk is wide enough to pass, else beyond the other edge, else it stays where it is.
+        // At a fountain: against the far edge, or beyond it.
+        const beyond = w.half + clearance;
+        const against = w.half >= STAND_ON_HALF_WIDTH ? w.half - clearance : 0;
+        const away = fountain && (w.qx - fountain.x) * nx + (w.qz - fountain.z) * nz < 0 ? -1 : 1;
+        const tries: [number, number][] = fountain ? [[away, against], [away, beyond]] : [[1, beyond], [1, against], [-1, beyond]];
+        const found = tries.find(([side, reach]) => reach > 0 && fits(w.qx + side * nx * reach, w.qz + side * nz * reach, w.tx, w.tz, along, deep));
+        if (!found) {
+          note(report.adjusted, `${kind}: left where it was mapped on the walk (no free ground beside it)`);
           break;
         }
-        if (side < 0) note(report.adjusted, `${kind}: put on the other side of the walk (water, a road, a curb or a building on its own side)`);
+        const [side, reach] = found;
+        if (!fountain && found !== tries[0]) {
+          note(report.adjusted, side > 0 ? `${kind}: stands on the walk against its edge (water, a road, a curb or a building beyond)` : `${kind}: put on the other side of the walk (water, a road, a curb or a building on its own side)`);
+        }
         x = w.qx + side * nx * reach;
         z = w.qz + side * nz * reach;
         across = [-side * nx, -side * nz];
+        if (reach !== beyond) break; // still on this walk, and meant to be
       }
     }
 
-    let { facing, alongLine } = face(x, z, across);
+    const turn = (): { facing: number; alongLine: number } => {
+      const f = face(x, z, across);
+      return fountain ? { facing: bearingOf(fountain.x - x, fountain.z - z), alongLine: f.alongLine } : f;
+    };
+    let { facing, alongLine } = turn();
     const wide = Math.max(box.maxX, -box.minX, box.maxZ, -box.minZ);
     const [fx, fz] = directionOf(facing);
     // A bench, bin or table that would stand in the road, in a basin or on a curb: the nearest free place around it,
@@ -346,7 +399,8 @@ export function placeFurniture(input: PlaceInput, report: PlaceReport = emptyRep
           if (!fits(x + dx * r, z + dz * r, 1, 0, wide, wide)) continue;
           x += dx * r;
           z += dz * r;
-          ({ facing, alongLine } = face(x, z, null));
+          across = null;
+          ({ facing, alongLine } = turn());
           note(report.adjusted, `${kind}: moved off water, a road or a curb`);
           break search;
         }

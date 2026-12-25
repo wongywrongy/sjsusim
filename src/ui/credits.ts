@@ -54,7 +54,7 @@ const HIDE = /^(files?|paths?|sha1|size)\b/i;
 export function renderCredits(md: string): HTMLElement {
   const blocks = parseCredits(md);
   return h('section', {}, ...blocks.map((b, i) => {
-    if (b.type === 'h') return h(b.level === 1 && i === 0 ? 'h3' : 'h4', {}, ...inline(b.text.replace(/^credits: */i, '').replace(/ credits$/i, '').replace(/^./, (c) => c.toUpperCase())));
+    if (b.type === 'h') return h(b.level === 1 && i === 0 ? 'h3' : 'h4', {}, ...inline(b.text.replace(/^credits: */i, '').replace(/ credits$|:$/i, '').replace(/^./, (c) => c.toUpperCase())));
     if (b.type === 'p') return h('p', {}, ...inline(b.text));
     if (b.type === 'list') return h('ul', {}, ...b.items.map((t) => h('li', {}, ...inline(t))));
     const show = b.head.map((name, k) => ({ name, k })).filter(({ name }) => !HIDE.test(name));

@@ -113,6 +113,7 @@ S_STAIR = dict(v0=-26.42, v1=-17.60, u0=-81.50, z0=-0.10, n1=20, r1=0.155, t1=0.
 N_STAIR = dict(v0=7.15, v1=16.04, u0=-81.10, z0=-0.30, n1=18, r1=2.8 / 18, t1=0.2965, land=2.50, u2=-75.10, n2=10,
                r2=0.164, t2=0.31, top=4.14)                            # [L]
 N_STAIR2 = dict(v0=18.0, v1=28.0, u0=-47.45, z0=4.14, n1=13, r1=2.11 / 13, t1=0.312, top=6.25)            # [L]
+RAILS_S, RAILS_N, RAILS_N2 = (-19.8, -22.0, -24.2), (9.4, 11.6, 13.8), (20.4, 22.9, 25.4)      # handrails standing on the three stairs, v
 BEAM = (-81.80, -80.93, 2.64, 4.15)                                    # [L] over the foot of both stairs
 PYLON_S, PYLON_N = (-17.55, -16.40), (5.85, 7.15)                      # [L]
 PYLON_U1, Z_PYLON, Z_PYLON_CAP = -80.30, 7.30, 7.45
