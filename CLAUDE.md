@@ -41,6 +41,10 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Backdrop | `src/backdrop/`, `labs/backdrop/`, `tools/backdrop/`, `public/data/backdrop/`, `data/raw/backdrop_*`, `credits/backdrop.md` |
 | Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
+| Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
+| Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
+| Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
+| Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md` |
 | Game prototypes, one agent each | `labs/game-<name>/` |
 | QA | `tools/qa/`, `tests/` |
 | Facade kit | `src/facade/`, `labs/facade/`, `public/textures/facade/`, `credits/facade.md` |
