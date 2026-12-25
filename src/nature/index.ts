@@ -5,6 +5,7 @@
  *                    createGroundSystem() / createFurnitureSystem() / createGrassSystem()  one at a time
  *   Lamp posts       lampLights (plain list, filled in place), loadLampLights(ctx)          for the Light track
  *   Drawn ground     currentGround()?.heightAt(x, z), whenGround()                           exact height, surface class
+ *   Ground layer     setGroundLayer({ define, uniforms, pars, main } | null)                 the aerial photos tint the ground
  *   Wind             wind, windUniforms, WIND_GLSL, advanceWind                              shared by everything that sways
  *
  * Importing this file is cheap: the builders (polygon clipping, triangulation, shaders, models) are
@@ -16,7 +17,8 @@ import type { GrassSystemOptions } from './grass/system';
 import type { GroundSystemOptions } from './ground/system';
 
 export { currentGround, whenGround } from './ground/current';
-export type { GroundHit, GroundQuery } from './ground/query';
+export { setGroundLayer, type GroundLayer } from './ground/layer';
+export type { GroundHit, GroundQuery, GroundTri, HeightSource } from './ground/query';
 export { SURF, SURF_NAMES, type SurfId, type SurfName } from './ground/surfaces';
 export { LAMP_HEAD_HEIGHT, lampLights, loadLampLights, lowLampLights, type LampLight } from './lamps';
 export { advanceWind, releaseWind, wind, windUniforms, WIND_GLSL } from './wind';

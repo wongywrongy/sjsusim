@@ -5,10 +5,11 @@
  * lamps that reach it; every material works out their light itself (chunks.ts). A lamp also knows how far it can see in
  * 64 directions, so its light stops at walls. The cost per pixel is the same with 40 lamps or 4000.
  *
- * Only 35 lamps are mapped in OpenStreetMap, all of them away from Tower Hall. The rest are placed by rule along mapped
- * walks and streets and marked `source: 'guess'`; `?lamps=mapped` leaves them out.
+ * Campus lamps come from the map and the campus survey, street lights from the city's own list (points.json, kind
+ * "street_light"). Where neither has any, lamps are placed by rule along mapped walks and streets and marked
+ * `source: 'guess'`; `?lamps=mapped` leaves them out.
  */
-import type { AreaFeature, PathFeature, XZ } from '../../shared/types';
+import type { AreaFeature, BuildingEntry, PathFeature, PointFeature, Structure, XZ } from '../../shared/types';
 import type { Flood } from './floodlights';
 import type { RGB } from './atmosphere';
 import { type HeightMap, clearDistance, fillLine, sampleGrid } from './heightmap';
@@ -135,28 +136,117 @@ function along(points: XZ[], spacing: number): { x: number; z: number; dx: numbe
   return out;
 }
 
+/** Squared distance from a point to a line between two points. */
+function lineDistance2(x: number, z: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+  return (x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2;
+}
+
+/**
+ * Where nothing may be put by rule: building outlines (their courtyards are fine) and everything in structures.json
+ * (stairs, terraces, ramps, railings, solid blocks), each with a margin. Exact outlines; the height map is too coarse for a stair.
+ */
+export function builtUp(buildings: Pick<BuildingEntry, 'footprint'>[], structures: Pick<Structure, 'floors' | 'walls' | 'blocks'>[], margin = 0.5): (x: number, z: number) => boolean {
+  const shapes: { rings: XZ[][]; solid: boolean }[] = [];
+  for (const b of buildings) for (const p of b.footprint) shapes.push({ rings: [p.outer, ...(p.holes ?? [])], solid: true });
+  for (const s of structures) {
+    for (const f of [...s.floors, ...s.blocks]) shapes.push({ rings: [f.ring], solid: true });
+    for (const w of s.walls) shapes.push({ rings: [[[w[0], w[1]], [w[2], w[3]]]], solid: false });
+  }
+  const boxes = shapes.map(({ rings }) => {
+    const xs = rings[0]!.map((p) => p[0]);
+    const zs = rings[0]!.map((p) => p[1]);
+    return [Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin] as const;
+  });
+  return (x, z) =>
+    shapes.some(({ rings, solid }, n) => {
+      const b = boxes[n]!;
+      if (x < b[0] || z < b[1] || x > b[2] || z > b[3]) return false;
+      let inside = false;
+      for (const ring of rings) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [ax, az] = ring[j]!;
+          const [bx, bz] = ring[i]!;
+          if (lineDistance2(x, z, ax, az, bx, bz) < margin * margin) return true;
+          if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+        }
+      }
+      return solid && inside;
+    });
+}
+
 export interface LampSources {
   /** Mapped lamps: id and position of the light. */
   mapped: { id: string; x: number; y: number; z: number; groundY: number }[];
+  /** The city's street lights: points of kind "street_light", standing at the foot of the pole. */
+  streetLights?: PointFeature[];
   paths: PathFeature[];
   areas: AreaFeature[];
   map: HeightMap;
   groundAt(x: number, z: number): number;
   /** Add lamps by rule where none are mapped. */
   guess: boolean;
+  /** Where no post may be put by rule, see builtUp(). */
+  taken?(x: number, z: number): boolean;
 }
 
 const pathLamp = (id: string, source: Lamp['source'], x: number, y: number, z: number, groundY: number): Lamp => ({
   id, source, kind: 'path', x, y, z, groundY, foot: [x, z], color: PATH_LAMP.color, strength: PATH_LAMP.strength, radius: PATH_LAMP.radius,
 });
 
+/** No street lamp by rule this close to one of the city's: there the city's list is complete, gaps and all. */
+const CITY_REACH = 100;
+/** Lumens of an ordinary street light in the city's list; brighter and weaker ones follow, within reason. */
+const USUAL_LUMENS = 13000;
+
+/** One light of the city's list, with its own height, arm and brightness. Without a bearing the arm reaches for the nearest street. */
+function cityLight(p: PointFeature, streets: PathFeature[], groundAt: LampSources['groundAt']): Lamp {
+  const tag = (k: string, or: number) => {
+    const v = Number.parseFloat(p.tags[k] ?? '');
+    return Number.isFinite(v) ? v : or;
+  };
+  const height = Math.max(4, tag('height', STREET_LAMP.height));
+  const arm = Math.max(0.3, tag('arm', STREET_LAMP.arm));
+  let a = (tag('bearing', Number.NaN) * Math.PI) / 180;
+  if (Number.isNaN(a)) {
+    a = 0;
+    let best = Infinity;
+    for (const s of streets) {
+      for (let i = 0; i + 1 < s.points.length; i++) {
+        const [ax, az] = s.points[i]!;
+        const dx = s.points[i + 1]![0] - ax;
+        const dz = s.points[i + 1]![1] - az;
+        const t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const vx = ax + t * dx - p.x;
+        const vz = az + t * dz - p.z;
+        if (vx * vx + vz * vz < best) {
+          best = vx * vx + vz * vz;
+          a = Math.atan2(vx, -vz);
+        }
+      }
+    }
+  }
+  const g = groundAt(p.x, p.z);
+  const strength = STREET_LAMP.strength * Math.max(0.6, Math.min(1.5, tag('lumens', USUAL_LUMENS) / USUAL_LUMENS));
+  return { id: p.id, source: 'map', kind: 'street', x: p.x + Math.sin(a) * arm, y: g + height, z: p.z - Math.cos(a) * arm, groundY: g, foot: [p.x, p.z], color: STREET_LAMP.color, strength, radius: STREET_LAMP.radius };
+}
+
 export function placeLamps(o: LampSources): Lamp[] {
   const { map } = o;
   const lamps = o.mapped.map((l) => pathLamp(l.id, 'map', l.x, l.y, l.z, l.groundY));
+  const streets = o.paths.filter((p) => STREETS.has(p.kind)).sort((a, b) => b.width - a.width || (a.id < b.id ? -1 : 1));
+  const city = new Spread(CITY_REACH);
+  for (const p of o.streetLights ?? []) {
+    lamps.push(cityLight(p, streets, o.groundAt));
+    city.add(p.x, p.z);
+  }
   if (!o.guess) return lamps;
 
   const taken = new Spread(25);
-  for (const l of lamps) taken.add(l.x, l.z);
+  for (const l of lamps) taken.add(l.foot[0], l.foot[1]);
   // Where a post must not stand: carriageways, walks, buildings and right beside them.
   const busy = new Uint8Array(map.width * map.depth);
   for (const p of o.paths) {
@@ -173,7 +263,7 @@ export function placeLamps(o: LampSources): Lamp[] {
   };
   const free = (x: number, z: number, walkOk: boolean) => {
     const i = at(x, z);
-    if (i < 0 || busy[i]! > (walkOk ? 1 : 0)) return false;
+    if (i < 0 || busy[i]! > (walkOk ? 1 : 0) || o.taken?.(x, z)) return false;
     for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       if (sampleGrid(map, map.solid, x + dx * 0.9, z + dz * 0.9) - sampleGrid(map, map.ground, x + dx * 0.9, z + dz * 0.9) > 0.6) return false;
     }
@@ -201,7 +291,6 @@ export function placeLamps(o: LampSources): Lamp[] {
     });
   }
 
-  const streets = o.paths.filter((p) => STREETS.has(p.kind)).sort((a, b) => b.width - a.width || (a.id < b.id ? -1 : 1));
   for (const p of streets) {
     let side = hash(p.id) & 1 ? 1 : -1;
     along(p.points, STREET_LAMP.spacing).forEach((q, n) => {
@@ -211,7 +300,7 @@ export function placeLamps(o: LampSources): Lamp[] {
         const nz = q.dx * s;
         const x = q.x + nx * off;
         const z = q.z + nz * off;
-        if (!free(x, z, true) || taken.near(x, z, 24)) continue;
+        if (city.near(x, z, CITY_REACH) || !free(x, z, true) || taken.near(x, z, 24)) continue;
         const g = o.groundAt(x, z);
         lamps.push({
           id: `${p.id}:${n}`, source: 'guess', kind: 'street', x: x - nx * STREET_LAMP.arm, y: g + STREET_LAMP.height, z: z - nz * STREET_LAMP.arm, groundY: g, foot: [x, z],

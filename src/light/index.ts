@@ -7,15 +7,16 @@
  * It lights every built-in three.js material in the scene; other tracks add no lights of their own.
  */
 import { Color, CustomToneMapping, DirectionalLight, FogExp2, PCFShadowMap, type Object3D, type Scene, Vector2, type WebGLRenderer, type WebGLRenderTarget } from 'three';
-import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, TreeRecord } from '../../shared/types';
+import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, StructuresFile, TreeRecord } from '../../shared/types';
 import type { AppContext } from '../app/context';
+import { isStreetLight } from '../nature/lamps';
 import { luminance } from './atmosphere';
 import { installChunks } from './chunks';
 import { type Daylight, daylightFrom } from './daylight';
 import { type HeightMap, buildGroundColor, buildHeightMap, gridFor } from './heightmap';
 import { LampView, shareLampTable } from './lamp-view';
 import { FLOODS } from './floodlights';
-import { type Door, type Lamp, PATH_LAMP, buildingLamps, lampTable, placeLamps } from './lamps';
+import { type Door, type Lamp, PATH_LAMP, buildingLamps, builtUp, lampTable, placeLamps } from './lamps';
 import { LightMaps } from './maps';
 import { Ease, meterView } from './meter';
 import { prepareModels } from './models';
@@ -75,6 +76,12 @@ async function list<T>(app: AppContext, path: string): Promise<T[]> {
     console.warn(`[light] ${path} could not be read (${(e as Error).message}); going on without it.`);
     return [];
   }
+}
+
+/** Stairs, terraces and railings around the buildings. The app shell reports a broken file; without it only outlines count. */
+async function structuresOf(app: AppContext): Promise<StructuresFile['structures']> {
+  if (!app.assets?.has('data/structures.json')) return [];
+  return app.assets.json<StructuresFile>('data/structures.json').then((f) => f.structures ?? [], () => []);
 }
 
 export function createLight(given: LightOptions = {}): LightSystem {
@@ -182,7 +189,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       installChunks({ taps: level.taps, lamps: level.lamps, lampReach: level.lampReach, screenAO: level.hdr });
 
       const nature = import('../nature').then((n) => n.loadLampLights(ctx)).catch(() => null);
-      const [trees, areas, paths, doors, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), list<Door>(app, 'data/nav/doors.json'), nature]);
+      const [trees, areas, paths, points, doors, built, fromNature] = await Promise.all([list<TreeRecord>(app, 'data/trees.json'), list<AreaFeature>(app, 'data/areas.json'), list<PathFeature>(app, 'data/paths.json'), list<PointFeature>(app, 'data/points.json'), list<Door>(app, 'data/nav/doors.json'), structuresOf(app), nature]);
       lap('data');
 
       // The world is as big as its terrain. A larger one gets coarser cells instead of larger textures.
@@ -198,11 +205,12 @@ export function createLight(given: LightOptions = {}): LightSystem {
 
       const mapped = fromNature?.length
         ? fromNature
-        : (await list<PointFeature>(app, 'data/points.json')).filter((p) => p.kind === 'street_lamp').map((p) => {
+        : points.filter((p) => p.kind === 'street_lamp' && !isStreetLight(p)).map((p) => {
             const g = ctx.groundAt(p.x, p.z);
             return { id: p.id, x: p.x, y: g + PATH_LAMP.height, z: p.z, groundY: g };
           });
-      lamps.push(...placeLamps({ mapped, paths, areas, map, groundAt: ctx.groundAt, guess: o.guessLamps !== false }));
+      const streetLights = points.filter((p) => (p.kind === 'street_light' || p.kind === 'street_lamp') && isStreetLight(p));
+      lamps.push(...placeLamps({ mapped, streetLights, paths, areas, map, groundAt: ctx.groundAt, guess: o.guessLamps !== false, taken: builtUp(ctx.manifest.buildings, built) }));
       lamps.push(...buildingLamps(doors, FLOODS, ctx.groundAt));
       const lampsTable = lampTable(lamps, map);
       mostPerCell = lampsTable.most;
@@ -291,7 +299,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
         const posts = postsElsewhere ? null : ctx.scene.getObjectByName('nature:furniture');
         if (posts) {
           postsElsewhere = true;
-          view.drawnElsewhere(lamps.filter((l) => l.source === 'map').map((l) => l.id));
+          view.drawnElsewhere(lamps.filter((l) => l.source === 'map' && l.kind === 'path').map((l) => l.id));
         }
       }
     },

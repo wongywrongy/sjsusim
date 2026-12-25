@@ -8,7 +8,7 @@ from .look import *
 
 BASE = (TILE, 0.16, 0.015)
 TOP = F.HALL_TOP
-PASS_TOP = 2.70
+PASS_TOP = 2.62
 SILL = 0.17
 WEST_END = -20.5                            # west wall of the halls
 BACK = -24.5                                # south wall of the south hall

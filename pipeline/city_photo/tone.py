@@ -9,8 +9,8 @@ The gains are measured on campus and hold for the whole flight of a year, so ano
 import numpy as np
 
 CONCRETE = np.array([0.34, 0.33, 0.30])
-# Lit concrete walks on campus in linear light, middle of the upper peak of their brightness (measure() below).
-LIT = {2026: (0.3548, 0.3389, 0.2902), 2025: (0.5, 0.48, 0.42), 2024: (0.48, 0.47, 0.42), 2022: (0.7, 0.68, 0.62)}
+# Lit concrete on campus in linear light: the middle of the upper peak of the brightness of all walks and plazas.
+LIT = {2026: (0.386, 0.366, 0.275), 2025: (0.597, 0.552, 0.392), 2024: (0.497, 0.468, 0.386), 2022: (0.708, 0.694, 0.651)}
 
 
 def to_linear(v):

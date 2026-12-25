@@ -10,7 +10,7 @@ export class Flame {
   readonly at = new Vector3();
   private readonly flame: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly pool: Mesh<BufferGeometry, ShaderMaterial>;
-  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 } };
+  private readonly u = { at: { value: this.at }, power: { value: 1 }, size: { value: 1 }, least: { value: 0.012 } };
   private shown = 0;
   private set = false;
 
@@ -18,11 +18,11 @@ export class Flame {
     this.flame = new Mesh(new PlaneGeometry(2, 2), glowMaterial({
       name: 'game:flame',
       uniforms: this.u,
-      vertexHead: 'uniform vec3 at; uniform float size; varying vec2 vAt;',
+      vertexHead: 'uniform vec3 at; uniform float size; uniform float least; varying vec2 vAt;',
       vertex: /* glsl */ `
 	vec4 p = viewMatrix * vec4( at, 1.0 );
 	vAt = position.xy;
-	p.xy += position.xy * max( size, - p.z * 0.012 );
+	p.xy += position.xy * max( size, - p.z * least );
 	gl_Position = projectionMatrix * p;`,
       fragmentHead: 'uniform float power; varying vec2 vAt;',
       fragment: /* glsl */ `
@@ -78,12 +78,12 @@ export class Flame {
     }
   }
 
-  /** `power` 0..1; `quick` follows without lag. */
-  update(dt: number, x: number, y: number, z: number, power: number, quick = false): void {
+  /** `power` 0..1. `waiting`: it stands still for somebody to take it, and is seen from far off, by day too. */
+  update(dt: number, x: number, y: number, z: number, power: number, waiting = false): void {
     this.shown += (power - this.shown) * Math.min(1, dt * 9);
-    if (quick || !this.set || Math.hypot(x - this.at.x, z - this.at.z) > 30) {
+    if (waiting || !this.set || Math.hypot(x - this.at.x, z - this.at.z) > 30) {
       this.at.set(x, y, z);
-      if (quick || !this.set) this.shown = power;
+      if (waiting || !this.set) this.shown = power;
       this.set = true;
     } else this.at.lerp(new Vector3(x, y, z), Math.min(1, dt * 9));
     this.at.y += Math.sin(clock.value * 2.3) * 0.05 * dt * 9;
@@ -91,7 +91,8 @@ export class Flame {
     this.flame.visible = this.pool.visible = on;
     if (!on) return;
     this.u.power.value = this.shown;
-    this.u.size.value = 0.34 + 0.4 * Math.sqrt(this.shown);
+    this.u.size.value = waiting ? 1.05 + 0.12 * Math.sin(clock.value * 2.3) : 0.26 + 0.3 * Math.sqrt(this.shown);
+    this.u.least.value = waiting ? 0.034 : 0.012;
     const pos = this.pool.geometry.getAttribute('position') as BufferAttribute;
     const spot = this.pool.geometry.getAttribute('spot');
     const reach = 2.4 + 4.2 * Math.sqrt(this.shown);

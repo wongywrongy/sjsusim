@@ -90,7 +90,10 @@ function pathPost(sides: number): BufferGeometry {
   lathe(s, [[0.27, h + 0.2, 0], [0.16, h + 0.3, 0], [0, h + 0.36, 0]], sides + 1);
   return geometry(s);
 }
-/** Plain steel pole with an arm toward +x and a flat lamp head. The light sits over (arm, 0). */
+/**
+ * Plain steel pole with an arm toward +x and a flat lamp head. The light sits over (arm, 0). Stretched per lamp to its own
+ * height and arm; the pole itself keeps its thickness (POLE_GLSL).
+ */
 function streetPost(sides: number): BufferGeometry {
   const s: Shape = { p: [], n: [], g: [] };
   const h = STREET_LAMP.height;
@@ -99,6 +102,13 @@ function streetPost(sides: number): BufferGeometry {
   bar(s, STREET_LAMP.arm - 0.34, STREET_LAMP.arm + 0.34, h + 0.08, h + 0.08, 0.15, 0.09, 1);
   return geometry(s);
 }
+
+/** Undo the stretch along the arm for the vertices of the pole. */
+const POLE_GLSL = `
+#ifdef USE_INSTANCING
+	if ( length( position.xz ) < 0.12 ) transformed.x /= max( 0.05, length( instanceMatrix[ 0 ].xyz ) );
+#endif
+`;
 
 const GLOW_VERTEX = /* glsl */ `
 attribute vec4 lamp;  // position of the light, size
@@ -168,7 +178,7 @@ export class LampView {
     this.material = new MeshStandardMaterial({ color: new Color(0.035, 0.04, 0.038), roughness: 0.55, metalness: 0.35 });
     this.material.name = 'light:lamp-post';
     this.material.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = glow;\n${POLE_GLSL}`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vGlow;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.6, 0.55 ), step( 0.5, vGlow ) );')
@@ -180,6 +190,7 @@ export class LampView {
       s.vertexShader = s.vertexShader.replace(
         '#include <begin_vertex>',
         `vec3 transformed = position;
+        ${POLE_GLSL}
         float lcTexel = 2.0 / ( length( vec3( projectionMatrix[ 0 ][ 0 ], projectionMatrix[ 1 ][ 0 ], projectionMatrix[ 2 ][ 0 ] ) ) * ${options.tile}.0 );
         transformed += normalize( normal ) * clamp( 0.62 * lcTexel - 0.045, 0.0, 0.2 );`,
       );
@@ -244,11 +255,14 @@ export class LampView {
       .sort((a, b) => a.d - b.d)
       .slice(0, this.options.most);
     const m = new Matrix4();
+    const size = new Vector3();
     this.paths.count = this.streets.count = 0;
     for (const { l } of near) {
       const mesh = l.kind === 'path' ? this.paths : this.streets;
-      if (l.kind === 'street') m.makeRotationY(Math.atan2(-(l.z - l.foot[1]), l.x - l.foot[0]));
-      else m.identity();
+      if (l.kind === 'street') {
+        const [ax, az] = [l.x - l.foot[0], l.z - l.foot[1]];
+        m.makeRotationY(Math.atan2(-az, ax)).scale(size.set(Math.hypot(ax, az) / STREET_LAMP.arm, (l.y - l.groundY) / STREET_LAMP.height, 1));
+      } else m.identity();
       m.setPosition(l.foot[0], l.groundY, l.foot[1]);
       mesh.setMatrixAt(mesh.count++, m);
     }

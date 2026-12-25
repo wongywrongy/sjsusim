@@ -1,0 +1,9242 @@
+{
+ "r10631685": {
+  "confidence": "high",
+  "linear": [
+   0.596,
+   0.609,
+   0.646
+  ],
+  "share": 0.47,
+  "srgb": "#cbcdd2",
+  "year": 2024
+ },
+ "r10713275": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.3,
+   0.248
+  ],
+  "share": 0.58,
+  "srgb": "#a29588",
+  "year": 2026
+ },
+ "r11369677": {
+  "confidence": "high",
+  "linear": [
+   0.637,
+   0.645,
+   0.681
+  ],
+  "share": 0.49,
+  "srgb": "#d1d2d7",
+  "year": 2026
+ },
+ "r13076144": {
+  "confidence": "high",
+  "linear": [
+   0.636,
+   0.65,
+   0.71
+  ],
+  "share": 0.51,
+  "srgb": "#d1d3db",
+  "year": 2024
+ },
+ "r13088744": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.255,
+   0.235
+  ],
+  "share": 0.44,
+  "srgb": "#8c8a85",
+  "year": 2026
+ },
+ "r13088745": {
+  "confidence": "high",
+  "linear": [
+   0.637,
+   0.652,
+   0.711
+  ],
+  "share": 0.91,
+  "srgb": "#d1d3db",
+  "year": 2026
+ },
+ "r13308359": {
+  "confidence": "high",
+  "linear": [
+   0.349,
+   0.353,
+   0.343
+  ],
+  "share": 0.69,
+  "srgb": "#a0a09e",
+  "year": 2026
+ },
+ "r13416217": {
+  "confidence": "high",
+  "linear": [
+   0.349,
+   0.353,
+   0.348
+  ],
+  "share": 0.84,
+  "srgb": "#a0a09f",
+  "year": 2026
+ },
+ "r13509190": {
+  "confidence": "high",
+  "linear": [
+   0.397,
+   0.396,
+   0.383
+  ],
+  "share": 0.93,
+  "srgb": "#a9a9a6",
+  "year": 2026
+ },
+ "r14222652": {
+  "confidence": "high",
+  "linear": [
+   0.151,
+   0.157,
+   0.154
+  ],
+  "share": 0.92,
+  "srgb": "#6c6f6d",
+  "year": 2026
+ },
+ "r22496": {
+  "confidence": "high",
+  "linear": [
+   0.718,
+   0.721,
+   0.781
+  ],
+  "share": 0.46,
+  "srgb": "#dcdde5",
+  "year": 2026
+ },
+ "r22601": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.259,
+   0.235
+  ],
+  "share": 0.65,
+  "srgb": "#8e8b85",
+  "year": 2026
+ },
+ "r4252145": {
+  "confidence": "high",
+  "linear": [
+   0.433,
+   0.443,
+   0.45
+  ],
+  "share": 0.87,
+  "srgb": "#b0b2b3",
+  "year": 2026
+ },
+ "r4252146": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.229,
+   0.191
+  ],
+  "share": 0.92,
+  "srgb": "#8d8479",
+  "year": 2026
+ },
+ "r4790851": {
+  "confidence": "high",
+  "linear": [
+   0.643,
+   0.645,
+   0.703
+  ],
+  "share": 0.7,
+  "srgb": "#d2d2da",
+  "year": 2026
+ },
+ "r5327489": {
+  "confidence": "high",
+  "linear": [
+   0.382,
+   0.318,
+   0.255
+  ],
+  "share": 0.51,
+  "srgb": "#a6998a",
+  "year": 2024
+ },
+ "r5333615": {
+  "confidence": "high",
+  "linear": [
+   0.611,
+   0.606,
+   0.63
+  ],
+  "share": 0.43,
+  "srgb": "#cdccd0",
+  "year": 2026
+ },
+ "r5333616": {
+  "confidence": "high",
+  "linear": [
+   0.613,
+   0.626,
+   0.665
+  ],
+  "share": 0.6,
+  "srgb": "#cdcfd5",
+  "year": 2024
+ },
+ "r5409020": {
+  "confidence": "high",
+  "linear": [
+   0.697,
+   0.7,
+   0.741
+  ],
+  "share": 0.92,
+  "srgb": "#d9dadf",
+  "year": 2026
+ },
+ "r5409021": {
+  "confidence": "high",
+  "linear": [
+   0.739,
+   0.749,
+   0.838
+  ],
+  "share": 0.72,
+  "srgb": "#dfe0ec",
+  "year": 2026
+ },
+ "r5409024": {
+  "confidence": "high",
+  "linear": [
+   0.354,
+   0.358,
+   0.348
+  ],
+  "share": 0.71,
+  "srgb": "#a1a19f",
+  "year": 2026
+ },
+ "r5409025": {
+  "confidence": "high",
+  "linear": [
+   0.509,
+   0.509,
+   0.529
+  ],
+  "share": 0.58,
+  "srgb": "#bdbdc0",
+  "year": 2026
+ },
+ "r5409026": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.459,
+   0.468
+  ],
+  "share": 0.95,
+  "srgb": "#b2b4b6",
+  "year": 2026
+ },
+ "r7974256": {
+  "confidence": "low",
+  "linear": [
+   0.657,
+   0.672,
+   0.718
+  ],
+  "share": 0.23,
+  "srgb": "#d4d6dc",
+  "year": 2026
+ },
+ "r9308286": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.231,
+   0.258
+  ],
+  "share": 0.46,
+  "srgb": "#7b848b",
+  "year": 2024
+ },
+ "w1009045154": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.255,
+   0.232
+  ],
+  "share": 0.95,
+  "srgb": "#8b8a84",
+  "year": 2026
+ },
+ "w1019213819": {
+  "confidence": "high",
+  "linear": [
+   0.244,
+   0.191,
+   0.146
+  ],
+  "share": 0.58,
+  "srgb": "#87796b",
+  "year": 2024
+ },
+ "w1019213820": {
+  "confidence": "low",
+  "linear": [
+   0.024,
+   0.034,
+   0.056
+  ],
+  "share": 0.89,
+  "srgb": "#2b3443",
+  "year": 2026
+ },
+ "w1020998411": {
+  "confidence": "high",
+  "linear": [
+   0.108,
+   0.179,
+   0.309
+  ],
+  "share": 0.93,
+  "srgb": "#5c7597",
+  "year": 2026
+ },
+ "w1054110670": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.155,
+   0.151
+  ],
+  "share": 0.64,
+  "srgb": "#696e6c",
+  "year": 2026
+ },
+ "w1064634468": {
+  "confidence": "low",
+  "linear": [
+   0.022,
+   0.032,
+   0.046
+  ],
+  "share": 0.74,
+  "srgb": "#29323d",
+  "year": 2026
+ },
+ "w1067019624": {
+  "confidence": "high",
+  "linear": [
+   0.725,
+   0.735,
+   0.789
+  ],
+  "share": 0.85,
+  "srgb": "#dddfe6",
+  "year": 2026
+ },
+ "w1067019627": {
+  "confidence": "low",
+  "linear": [
+   0.026,
+   0.034,
+   0.048
+  ],
+  "share": 0.82,
+  "srgb": "#2d343e",
+  "year": 2026
+ },
+ "w1067019628": {
+  "confidence": "high",
+  "linear": [
+   0.429,
+   0.415,
+   0.432
+  ],
+  "share": 0.47,
+  "srgb": "#afacb0",
+  "year": 2025
+ },
+ "w1067019629": {
+  "confidence": "high",
+  "linear": [
+   0.663,
+   0.665,
+   0.703
+  ],
+  "share": 0.81,
+  "srgb": "#d5d5da",
+  "year": 2026
+ },
+ "w1067019632": {
+  "confidence": "low",
+  "linear": [
+   0.039,
+   0.037,
+   0.058
+  ],
+  "share": 0.93,
+  "srgb": "#373644",
+  "year": 2026
+ },
+ "w1067019633": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.275,
+   0.26
+  ],
+  "share": 0.87,
+  "srgb": "#8d8f8b",
+  "year": 2026
+ },
+ "w1069200162": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.459,
+   0.51
+  ],
+  "share": 0.42,
+  "srgb": "#b1b4bd",
+  "year": 2026
+ },
+ "w1072486349": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.211,
+   0.212
+  ],
+  "share": 0.54,
+  "srgb": "#7e7f7f",
+  "year": 2026
+ },
+ "w1078071070": {
+  "confidence": "high",
+  "linear": [
+   0.178,
+   0.195,
+   0.212
+  ],
+  "share": 0.75,
+  "srgb": "#757a7f",
+  "year": 2026
+ },
+ "w1078136775": {
+  "confidence": "low",
+  "linear": [
+   0.168,
+   0.179,
+   0.201
+  ],
+  "share": 0.31,
+  "srgb": "#72757c",
+  "year": 2026
+ },
+ "w1097897792": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.358,
+   0.358
+  ],
+  "share": 0.4,
+  "srgb": "#9fa1a1",
+  "year": 2026
+ },
+ "w113102736": {
+  "confidence": "low",
+  "linear": [
+   0.397,
+   0.401,
+   0.394
+  ],
+  "share": 0.3,
+  "srgb": "#a9aaa8",
+  "year": 2026
+ },
+ "w113102740": {
+  "confidence": "high",
+  "linear": [
+   0.683,
+   0.7,
+   0.749
+  ],
+  "share": 0.52,
+  "srgb": "#d8dae0",
+  "year": 2026
+ },
+ "w1233166387": {
+  "confidence": "high",
+  "linear": [
+   0.637,
+   0.652,
+   0.688
+  ],
+  "share": 0.7,
+  "srgb": "#d1d3d8",
+  "year": 2026
+ },
+ "w1303384145": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.166,
+   0.177
+  ],
+  "share": 0.89,
+  "srgb": "#6f7175",
+  "year": 2026
+ },
+ "w1526217009": {
+  "confidence": "high",
+  "linear": [
+   0.677,
+   0.686,
+   0.726
+  ],
+  "share": 0.87,
+  "srgb": "#d7d8dd",
+  "year": 2026
+ },
+ "w165325828": {
+  "confidence": "low",
+  "linear": [
+   0.012,
+   0.022,
+   0.043
+  ],
+  "share": 0.92,
+  "srgb": "#1d293b",
+  "year": 2026
+ },
+ "w165325830": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.188,
+   0.177
+  ],
+  "share": 0.83,
+  "srgb": "#7c7875",
+  "year": 2026
+ },
+ "w165325831": {
+  "confidence": "high",
+  "linear": [
+   0.402,
+   0.372,
+   0.363
+  ],
+  "share": 0.47,
+  "srgb": "#aaa4a2",
+  "year": 2026
+ },
+ "w165325833": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.117,
+   0.099
+  ],
+  "share": 0.64,
+  "srgb": "#6a6059",
+  "year": 2026
+ },
+ "w165325835": {
+  "confidence": "high",
+  "linear": [
+   0.127,
+   0.133,
+   0.136
+  ],
+  "share": 0.94,
+  "srgb": "#646667",
+  "year": 2026
+ },
+ "w165325837": {
+  "confidence": "low",
+  "linear": [
+   0.011,
+   0.022,
+   0.042
+  ],
+  "share": 0.96,
+  "srgb": "#1b293a",
+  "year": 2026
+ },
+ "w165325839": {
+  "confidence": "low",
+  "linear": [
+   0.132,
+   0.135,
+   0.139
+  ],
+  "share": 0.89,
+  "srgb": "#666768",
+  "year": 2026
+ },
+ "w25774609": {
+  "confidence": "high",
+  "linear": [
+   0.448,
+   0.443,
+   0.45
+  ],
+  "share": 0.43,
+  "srgb": "#b3b2b3",
+  "year": 2026
+ },
+ "w25774628": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.339,
+   0.318
+  ],
+  "share": 0.59,
+  "srgb": "#a89d99",
+  "year": 2026
+ },
+ "w25774647": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.459,
+   0.462
+  ],
+  "share": 0.55,
+  "srgb": "#b4b4b5",
+  "year": 2026
+ },
+ "w25774674": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.226,
+   0.184
+  ],
+  "share": 0.64,
+  "srgb": "#928377",
+  "year": 2026
+ },
+ "w25774678": {
+  "confidence": "high",
+  "linear": [
+   0.305,
+   0.308,
+   0.282
+  ],
+  "share": 0.87,
+  "srgb": "#969791",
+  "year": 2026
+ },
+ "w25774691": {
+  "confidence": "high",
+  "linear": [
+   0.63,
+   0.652,
+   0.688
+  ],
+  "share": 0.42,
+  "srgb": "#d0d3d8",
+  "year": 2026
+ },
+ "w25774697": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.344,
+   0.338
+  ],
+  "share": 0.75,
+  "srgb": "#9c9e9d",
+  "year": 2026
+ },
+ "w25774723": {
+  "confidence": "high",
+  "linear": [
+   0.514,
+   0.527,
+   0.549
+  ],
+  "share": 0.52,
+  "srgb": "#bec0c3",
+  "year": 2026
+ },
+ "w25774724": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.348,
+   0.343
+  ],
+  "share": 0.7,
+  "srgb": "#9d9f9e",
+  "year": 2026
+ },
+ "w25774728": {
+  "confidence": "high",
+  "linear": [
+   0.318,
+   0.335,
+   0.328
+  ],
+  "share": 0.47,
+  "srgb": "#999c9b",
+  "year": 2026
+ },
+ "w25774737": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.24,
+   0.205
+  ],
+  "share": 0.92,
+  "srgb": "#88867d",
+  "year": 2026
+ },
+ "w25774740": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.222,
+   0.22
+  ],
+  "share": 0.74,
+  "srgb": "#9c8281",
+  "year": 2026
+ },
+ "w25774741": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.244,
+   0.248
+  ],
+  "share": 0.66,
+  "srgb": "#a18788",
+  "year": 2026
+ },
+ "w25774742": {
+  "confidence": "low",
+  "linear": [
+   0.327,
+   0.248,
+   0.26
+  ],
+  "share": 0.36,
+  "srgb": "#9b888b",
+  "year": 2026
+ },
+ "w25774754": {
+  "confidence": "high",
+  "linear": [
+   0.318,
+   0.33,
+   0.314
+  ],
+  "share": 0.84,
+  "srgb": "#999c98",
+  "year": 2026
+ },
+ "w25774755": {
+  "confidence": "high",
+  "linear": [
+   0.562,
+   0.55,
+   0.562
+  ],
+  "share": 0.47,
+  "srgb": "#c6c4c6",
+  "year": 2026
+ },
+ "w25774762": {
+  "confidence": "high",
+  "linear": [
+   0.34,
+   0.321,
+   0.295
+  ],
+  "share": 0.88,
+  "srgb": "#9e9a94",
+  "year": 2026
+ },
+ "w25774763": {
+  "confidence": "low",
+  "linear": [
+   0.526,
+   0.515,
+   0.498
+  ],
+  "share": 0.29,
+  "srgb": "#c0bebb",
+  "year": 2026
+ },
+ "w25774765": {
+  "confidence": "high",
+  "linear": [
+   0.402,
+   0.406,
+   0.383
+  ],
+  "share": 0.87,
+  "srgb": "#aaaba6",
+  "year": 2026
+ },
+ "w25774768": {
+  "confidence": "high",
+  "linear": [
+   0.387,
+   0.33,
+   0.3
+  ],
+  "share": 0.46,
+  "srgb": "#a79c95",
+  "year": 2026
+ },
+ "w25774770": {
+  "confidence": "high",
+  "linear": [
+   0.34,
+   0.344,
+   0.338
+  ],
+  "share": 0.77,
+  "srgb": "#9e9e9d",
+  "year": 2026
+ },
+ "w25774774": {
+  "confidence": "high",
+  "linear": [
+   0.323,
+   0.326,
+   0.3
+  ],
+  "share": 0.81,
+  "srgb": "#9a9b95",
+  "year": 2026
+ },
+ "w25774784": {
+  "confidence": "high",
+  "linear": [
+   0.624,
+   0.639,
+   0.688
+  ],
+  "share": 0.43,
+  "srgb": "#cfd1d8",
+  "year": 2026
+ },
+ "w25774796": {
+  "confidence": "high",
+  "linear": [
+   0.486,
+   0.481,
+   0.462
+  ],
+  "share": 0.42,
+  "srgb": "#b9b8b5",
+  "year": 2026
+ },
+ "w25774806": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.205,
+   0.177
+  ],
+  "share": 0.89,
+  "srgb": "#7d7d75",
+  "year": 2026
+ },
+ "w25774831": {
+  "confidence": "high",
+  "linear": [
+   0.509,
+   0.515,
+   0.529
+  ],
+  "share": 0.61,
+  "srgb": "#bdbec0",
+  "year": 2026
+ },
+ "w25774833": {
+  "confidence": "high",
+  "linear": [
+   0.492,
+   0.486,
+   0.48
+  ],
+  "share": 0.5,
+  "srgb": "#bab9b8",
+  "year": 2026
+ },
+ "w25775903": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.443,
+   0.439
+  ],
+  "share": 0.75,
+  "srgb": "#b1b2b1",
+  "year": 2026
+ },
+ "w25780815": {
+  "confidence": "high",
+  "linear": [
+   0.29,
+   0.228,
+   0.188
+  ],
+  "share": 0.53,
+  "srgb": "#938378",
+  "year": 2025
+ },
+ "w25790802": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.3,
+   0.291
+  ],
+  "share": 0.73,
+  "srgb": "#929593",
+  "year": 2026
+ },
+ "w25790942": {
+  "confidence": "high",
+  "linear": [
+   0.481,
+   0.486,
+   0.504
+  ],
+  "share": 0.88,
+  "srgb": "#b8b9bc",
+  "year": 2026
+ },
+ "w25790948": {
+  "confidence": "low",
+  "linear": [
+   0.481,
+   0.481,
+   0.486
+  ],
+  "share": 0.34,
+  "srgb": "#b8b8b9",
+  "year": 2026
+ },
+ "w26174501": {
+  "confidence": "high",
+  "linear": [
+   0.382,
+   0.382,
+   0.378
+  ],
+  "share": 0.74,
+  "srgb": "#a6a6a5",
+  "year": 2026
+ },
+ "w28503809": {
+  "confidence": "high",
+  "linear": [
+   0.605,
+   0.606,
+   0.63
+  ],
+  "share": 0.43,
+  "srgb": "#ccccd0",
+  "year": 2026
+ },
+ "w316005939": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.432,
+   0.427
+  ],
+  "share": 0.71,
+  "srgb": "#aeb0af",
+  "year": 2026
+ },
+ "w316005940": {
+  "confidence": "high",
+  "linear": [
+   0.532,
+   0.538,
+   0.562
+  ],
+  "share": 0.97,
+  "srgb": "#c1c2c6",
+  "year": 2026
+ },
+ "w316005941": {
+  "confidence": "low",
+  "linear": [
+   0.526,
+   0.521,
+   0.517
+  ],
+  "share": 0.32,
+  "srgb": "#c0bfbe",
+  "year": 2026
+ },
+ "w316005942": {
+  "confidence": "high",
+  "linear": [
+   0.611,
+   0.626,
+   0.666
+  ],
+  "share": 0.75,
+  "srgb": "#cdcfd5",
+  "year": 2026
+ },
+ "w316005943": {
+  "confidence": "high",
+  "linear": [
+   0.349,
+   0.353,
+   0.343
+  ],
+  "share": 0.84,
+  "srgb": "#a0a09e",
+  "year": 2026
+ },
+ "w338597437": {
+  "confidence": "high",
+  "linear": [
+   0.637,
+   0.645,
+   0.681
+  ],
+  "share": 0.48,
+  "srgb": "#d1d2d7",
+  "year": 2026
+ },
+ "w34852388": {
+  "confidence": "high",
+  "linear": [
+   0.417,
+   0.427,
+   0.45
+  ],
+  "share": 0.55,
+  "srgb": "#adafb3",
+  "year": 2026
+ },
+ "w34852390": {
+  "confidence": "high",
+  "linear": [
+   0.125,
+   0.14,
+   0.168
+  ],
+  "share": 0.67,
+  "srgb": "#636972",
+  "year": 2025
+ },
+ "w34852437": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.406,
+   0.378
+  ],
+  "share": 0.75,
+  "srgb": "#ababa5",
+  "year": 2026
+ },
+ "w34852469": {
+  "confidence": "high",
+  "linear": [
+   0.099,
+   0.122,
+   0.173
+  ],
+  "share": 0.88,
+  "srgb": "#586274",
+  "year": 2026
+ },
+ "w353773298": {
+  "confidence": "high",
+  "linear": [
+   0.308,
+   0.326,
+   0.342
+  ],
+  "share": 0.55,
+  "srgb": "#979b9e",
+  "year": 2024
+ },
+ "w353773299": {
+  "confidence": "high",
+  "linear": [
+   0.739,
+   0.742,
+   0.813
+  ],
+  "share": 0.58,
+  "srgb": "#dfe0e9",
+  "year": 2026
+ },
+ "w353773306": {
+  "confidence": "high",
+  "linear": [
+   0.2,
+   0.215,
+   0.239
+  ],
+  "share": 0.62,
+  "srgb": "#7c8086",
+  "year": 2026
+ },
+ "w353773308": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.275,
+   0.273
+  ],
+  "share": 0.54,
+  "srgb": "#8f8f8f",
+  "year": 2026
+ },
+ "w353773311": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.236,
+   0.232
+  ],
+  "share": 0.47,
+  "srgb": "#848584",
+  "year": 2026
+ },
+ "w355058998": {
+  "confidence": "high",
+  "linear": [
+   0.58,
+   0.556,
+   0.542
+  ],
+  "share": 0.68,
+  "srgb": "#c8c5c2",
+  "year": 2026
+ },
+ "w355058999": {
+  "confidence": "high",
+  "linear": [
+   0.481,
+   0.492,
+   0.517
+  ],
+  "share": 0.79,
+  "srgb": "#b8babe",
+  "year": 2026
+ },
+ "w355059000": {
+  "confidence": "high",
+  "linear": [
+   0.657,
+   0.652,
+   0.681
+  ],
+  "share": 0.42,
+  "srgb": "#d4d3d7",
+  "year": 2026
+ },
+ "w355059005": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.382,
+   0.373
+  ],
+  "share": 0.62,
+  "srgb": "#a5a6a4",
+  "year": 2026
+ },
+ "w355059019": {
+  "confidence": "high",
+  "linear": [
+   0.624,
+   0.626,
+   0.666
+  ],
+  "share": 0.58,
+  "srgb": "#cfcfd5",
+  "year": 2026
+ },
+ "w355059020": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.296,
+   0.252
+  ],
+  "share": 0.55,
+  "srgb": "#9f9489",
+  "year": 2026
+ },
+ "w355249974": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.339,
+   0.348
+  ],
+  "share": 0.83,
+  "srgb": "#9b9d9f",
+  "year": 2026
+ },
+ "w356876848": {
+  "confidence": "low",
+  "linear": [
+   0.285,
+   0.335,
+   0.348
+  ],
+  "share": 0.28,
+  "srgb": "#919c9f",
+  "year": 2026
+ },
+ "w356876849": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.267,
+   0.244
+  ],
+  "share": 0.56,
+  "srgb": "#8e8d87",
+  "year": 2026
+ },
+ "w356876850": {
+  "confidence": "low",
+  "linear": [
+   0.277,
+   0.275,
+   0.252
+  ],
+  "share": 0.57,
+  "srgb": "#8f8f89",
+  "year": 2026
+ },
+ "w357085071": {
+  "confidence": "low",
+  "linear": [
+   0.475,
+   0.443,
+   0.427
+  ],
+  "share": 0.31,
+  "srgb": "#b7b2af",
+  "year": 2026
+ },
+ "w357091669": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.459,
+   0.468
+  ],
+  "share": 0.54,
+  "srgb": "#b4b4b6",
+  "year": 2026
+ },
+ "w359270880": {
+  "confidence": "high",
+  "linear": [
+   0.486,
+   0.486,
+   0.492
+  ],
+  "share": 0.58,
+  "srgb": "#b9b9ba",
+  "year": 2026
+ },
+ "w359270881": {
+  "confidence": "high",
+  "linear": [
+   0.132,
+   0.112,
+   0.106
+  ],
+  "share": 0.62,
+  "srgb": "#665e5c",
+  "year": 2026
+ },
+ "w359599131": {
+  "confidence": "high",
+  "linear": [
+   0.124,
+   0.13,
+   0.13
+  ],
+  "share": 0.52,
+  "srgb": "#636565",
+  "year": 2026
+ },
+ "w359599132": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.372,
+   0.368
+  ],
+  "share": 0.4,
+  "srgb": "#a4a4a3",
+  "year": 2026
+ },
+ "w359599135": {
+  "confidence": "high",
+  "linear": [
+   0.556,
+   0.544,
+   0.542
+  ],
+  "share": 0.51,
+  "srgb": "#c5c3c2",
+  "year": 2026
+ },
+ "w359599136": {
+  "confidence": "high",
+  "linear": [
+   0.568,
+   0.575,
+   0.616
+  ],
+  "share": 0.42,
+  "srgb": "#c6c8ce",
+  "year": 2026
+ },
+ "w359599137": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.348,
+   0.343
+  ],
+  "share": 0.52,
+  "srgb": "#9f9f9e",
+  "year": 2026
+ },
+ "w359599138": {
+  "confidence": "high",
+  "linear": [
+   0.52,
+   0.515,
+   0.517
+  ],
+  "share": 0.46,
+  "srgb": "#bfbebe",
+  "year": 2026
+ },
+ "w359599139": {
+  "confidence": "high",
+  "linear": [
+   0.52,
+   0.533,
+   0.595
+  ],
+  "share": 0.41,
+  "srgb": "#bfc1cb",
+  "year": 2026
+ },
+ "w360264171": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.391,
+   0.394
+  ],
+  "share": 0.67,
+  "srgb": "#a5a8a8",
+  "year": 2026
+ },
+ "w363686744": {
+  "confidence": "low",
+  "linear": [
+   0.052,
+   0.034,
+   0.042
+  ],
+  "share": 0.89,
+  "srgb": "#41343a",
+  "year": 2026
+ },
+ "w363686745": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.367,
+   0.373
+  ],
+  "share": 0.73,
+  "srgb": "#a2a3a4",
+  "year": 2026
+ },
+ "w363686746": {
+  "confidence": "high",
+  "linear": [
+   0.469,
+   0.478,
+   0.526
+  ],
+  "share": 0.41,
+  "srgb": "#b6b8c0",
+  "year": 2025
+ },
+ "w363686747": {
+  "confidence": "high",
+  "linear": [
+   0.596,
+   0.603,
+   0.627
+  ],
+  "share": 0.46,
+  "srgb": "#cbcccf",
+  "year": 2024
+ },
+ "w363686748": {
+  "confidence": "low",
+  "linear": [
+   0.21,
+   0.215,
+   0.224
+  ],
+  "share": 0.27,
+  "srgb": "#7e8082",
+  "year": 2026
+ },
+ "w363686749": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.236,
+   0.235
+  ],
+  "share": 0.42,
+  "srgb": "#858585",
+  "year": 2026
+ },
+ "w363686751": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.335,
+   0.323
+  ],
+  "share": 0.62,
+  "srgb": "#9c9c9a",
+  "year": 2026
+ },
+ "w363686753": {
+  "confidence": "high",
+  "linear": [
+   0.618,
+   0.613,
+   0.637
+  ],
+  "share": 0.75,
+  "srgb": "#cecdd1",
+  "year": 2026
+ },
+ "w363686754": {
+  "confidence": "high",
+  "linear": [
+   0.618,
+   0.613,
+   0.637
+  ],
+  "share": 0.85,
+  "srgb": "#cecdd1",
+  "year": 2026
+ },
+ "w363686757": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.367,
+   0.373
+  ],
+  "share": 0.74,
+  "srgb": "#a2a3a4",
+  "year": 2026
+ },
+ "w363686759": {
+  "confidence": "high",
+  "linear": [
+   0.58,
+   0.581,
+   0.595
+  ],
+  "share": 0.77,
+  "srgb": "#c8c9cb",
+  "year": 2026
+ },
+ "w363686760": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.406,
+   0.389
+  ],
+  "share": 0.71,
+  "srgb": "#ababa7",
+  "year": 2026
+ },
+ "w363686764": {
+  "confidence": "high",
+  "linear": [
+   0.65,
+   0.652,
+   0.688
+  ],
+  "share": 0.86,
+  "srgb": "#d3d3d8",
+  "year": 2026
+ },
+ "w363686767": {
+  "confidence": "low",
+  "linear": [
+   0.057,
+   0.067,
+   0.083
+  ],
+  "share": 0.54,
+  "srgb": "#444951",
+  "year": 2026
+ },
+ "w363686808": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.382,
+   0.368
+  ],
+  "share": 0.62,
+  "srgb": "#a5a6a3",
+  "year": 2026
+ },
+ "w363686809": {
+  "confidence": "high",
+  "linear": [
+   0.387,
+   0.391,
+   0.378
+  ],
+  "share": 0.61,
+  "srgb": "#a7a8a5",
+  "year": 2026
+ },
+ "w363686810": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.195,
+   0.173
+  ],
+  "share": 0.67,
+  "srgb": "#7f7a74",
+  "year": 2026
+ },
+ "w363686811": {
+  "confidence": "low",
+  "linear": [
+   0.024,
+   0.029,
+   0.043
+  ],
+  "share": 0.45,
+  "srgb": "#2b2f3b",
+  "year": 2026
+ },
+ "w363686813": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.255,
+   0.201
+  ],
+  "share": 0.83,
+  "srgb": "#938a7c",
+  "year": 2026
+ },
+ "w363686814": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.422,
+   0.433
+  ],
+  "share": 0.98,
+  "srgb": "#abaeb0",
+  "year": 2026
+ },
+ "w363686815": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.401,
+   0.4
+  ],
+  "share": 0.56,
+  "srgb": "#a8aaaa",
+  "year": 2026
+ },
+ "w363686816": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.448,
+   0.456
+  ],
+  "share": 0.86,
+  "srgb": "#b1b3b4",
+  "year": 2026
+ },
+ "w363686821": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.372,
+   0.368
+  ],
+  "share": 0.78,
+  "srgb": "#a2a4a3",
+  "year": 2026
+ },
+ "w363686822": {
+  "confidence": "high",
+  "linear": [
+   0.568,
+   0.575,
+   0.589
+  ],
+  "share": 0.52,
+  "srgb": "#c6c8ca",
+  "year": 2026
+ },
+ "w363686824": {
+  "confidence": "high",
+  "linear": [
+   0.402,
+   0.412,
+   0.394
+  ],
+  "share": 0.7,
+  "srgb": "#aaaca8",
+  "year": 2026
+ },
+ "w363686825": {
+  "confidence": "high",
+  "linear": [
+   0.532,
+   0.544,
+   0.582
+  ],
+  "share": 0.5,
+  "srgb": "#c1c3c9",
+  "year": 2026
+ },
+ "w363686826": {
+  "confidence": "low",
+  "linear": [
+   0.21,
+   0.233,
+   0.264
+  ],
+  "share": 0.33,
+  "srgb": "#7e858d",
+  "year": 2026
+ },
+ "w363686827": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.387,
+   0.405
+  ],
+  "share": 0.86,
+  "srgb": "#a4a7ab",
+  "year": 2026
+ },
+ "w363686828": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.353,
+   0.348
+  ],
+  "share": 0.47,
+  "srgb": "#9da09f",
+  "year": 2026
+ },
+ "w363686829": {
+  "confidence": "high",
+  "linear": [
+   0.387,
+   0.401,
+   0.4
+  ],
+  "share": 0.85,
+  "srgb": "#a7aaaa",
+  "year": 2026
+ },
+ "w363686830": {
+  "confidence": "high",
+  "linear": [
+   0.611,
+   0.613,
+   0.637
+  ],
+  "share": 0.49,
+  "srgb": "#cdcdd1",
+  "year": 2026
+ },
+ "w363686831": {
+  "confidence": "high",
+  "linear": [
+   0.412,
+   0.427,
+   0.433
+  ],
+  "share": 0.93,
+  "srgb": "#acafb0",
+  "year": 2026
+ },
+ "w363686832": {
+  "confidence": "high",
+  "linear": [
+   0.279,
+   0.203,
+   0.162
+  ],
+  "share": 0.6,
+  "srgb": "#907c70",
+  "year": 2024
+ },
+ "w363686837": {
+  "confidence": "high",
+  "linear": [
+   0.605,
+   0.606,
+   0.644
+  ],
+  "share": 0.76,
+  "srgb": "#ccccd2",
+  "year": 2026
+ },
+ "w363686838": {
+  "confidence": "high",
+  "linear": [
+   0.509,
+   0.509,
+   0.523
+  ],
+  "share": 0.92,
+  "srgb": "#bdbdbf",
+  "year": 2026
+ },
+ "w363686839": {
+  "confidence": "low",
+  "linear": [
+   0.67,
+   0.679,
+   0.711
+  ],
+  "share": 0.2,
+  "srgb": "#d6d7db",
+  "year": 2026
+ },
+ "w363686840": {
+  "confidence": "high",
+  "linear": [
+   0.486,
+   0.503,
+   0.549
+  ],
+  "share": 0.85,
+  "srgb": "#b9bcc3",
+  "year": 2026
+ },
+ "w363686841": {
+  "confidence": "high",
+  "linear": [
+   0.592,
+   0.587,
+   0.582
+  ],
+  "share": 0.69,
+  "srgb": "#cac9c9",
+  "year": 2026
+ },
+ "w363686842": {
+  "confidence": "high",
+  "linear": [
+   0.599,
+   0.6,
+   0.595
+  ],
+  "share": 0.67,
+  "srgb": "#cbcbcb",
+  "year": 2026
+ },
+ "w363686843": {
+  "confidence": "high",
+  "linear": [
+   0.47,
+   0.47,
+   0.45
+  ],
+  "share": 0.93,
+  "srgb": "#b6b6b3",
+  "year": 2026
+ },
+ "w363686846": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.453,
+   0.462
+  ],
+  "share": 0.91,
+  "srgb": "#b2b3b5",
+  "year": 2026
+ },
+ "w363686847": {
+  "confidence": "high",
+  "linear": [
+   0.568,
+   0.575,
+   0.623
+  ],
+  "share": 0.61,
+  "srgb": "#c6c8cf",
+  "year": 2026
+ },
+ "w363686848": {
+  "confidence": "high",
+  "linear": [
+   0.387,
+   0.396,
+   0.389
+  ],
+  "share": 0.59,
+  "srgb": "#a7a9a7",
+  "year": 2026
+ },
+ "w363686849": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.475,
+   0.486
+  ],
+  "share": 0.95,
+  "srgb": "#b4b7b9",
+  "year": 2026
+ },
+ "w363686850": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.382,
+   0.378
+  ],
+  "share": 0.73,
+  "srgb": "#a4a6a5",
+  "year": 2026
+ },
+ "w363686851": {
+  "confidence": "high",
+  "linear": [
+   0.147,
+   0.131,
+   0.117
+  ],
+  "share": 0.41,
+  "srgb": "#6b6560",
+  "year": 2025
+ },
+ "w363686852": {
+  "confidence": "high",
+  "linear": [
+   0.746,
+   0.756,
+   0.813
+  ],
+  "share": 0.82,
+  "srgb": "#e0e1e9",
+  "year": 2026
+ },
+ "w363686853": {
+  "confidence": "high",
+  "linear": [
+   0.69,
+   0.7,
+   0.734
+  ],
+  "share": 0.84,
+  "srgb": "#d8dade",
+  "year": 2026
+ },
+ "w363686855": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.453,
+   0.456
+  ],
+  "share": 0.95,
+  "srgb": "#b1b3b4",
+  "year": 2026
+ },
+ "w363686856": {
+  "confidence": "high",
+  "linear": [
+   0.135,
+   0.117,
+   0.109
+  ],
+  "share": 0.56,
+  "srgb": "#67605d",
+  "year": 2026
+ },
+ "w363686857": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.335,
+   0.333
+  ],
+  "share": 0.56,
+  "srgb": "#9b9c9c",
+  "year": 2026
+ },
+ "w363686858": {
+  "confidence": "high",
+  "linear": [
+   0.663,
+   0.672,
+   0.703
+  ],
+  "share": 0.74,
+  "srgb": "#d5d6da",
+  "year": 2026
+ },
+ "w363686859": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.222,
+   0.201
+  ],
+  "share": 0.47,
+  "srgb": "#83827c",
+  "year": 2026
+ },
+ "w363686860": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.427,
+   0.427
+  ],
+  "share": 0.97,
+  "srgb": "#aeafaf",
+  "year": 2026
+ },
+ "w363686861": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.304,
+   0.273
+  ],
+  "share": 0.6,
+  "srgb": "#95968f",
+  "year": 2026
+ },
+ "w363686862": {
+  "confidence": "high",
+  "linear": [
+   0.657,
+   0.659,
+   0.696
+  ],
+  "share": 0.88,
+  "srgb": "#d4d4d9",
+  "year": 2026
+ },
+ "w363686863": {
+  "confidence": "high",
+  "linear": [
+   0.178,
+   0.182,
+   0.167
+  ],
+  "share": 0.92,
+  "srgb": "#757672",
+  "year": 2026
+ },
+ "w363686864": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.201,
+   0.187
+  ],
+  "share": 0.6,
+  "srgb": "#7a7c78",
+  "year": 2026
+ },
+ "w363686865": {
+  "confidence": "high",
+  "linear": [
+   0.31,
+   0.313,
+   0.304
+  ],
+  "share": 0.71,
+  "srgb": "#979896",
+  "year": 2026
+ },
+ "w363686866": {
+  "confidence": "high",
+  "linear": [
+   0.127,
+   0.117,
+   0.112
+  ],
+  "share": 0.53,
+  "srgb": "#64605e",
+  "year": 2026
+ },
+ "w363686867": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.377,
+   0.363
+  ],
+  "share": 0.84,
+  "srgb": "#a5a5a2",
+  "year": 2026
+ },
+ "w363686868": {
+  "confidence": "high",
+  "linear": [
+   0.663,
+   0.672,
+   0.718
+  ],
+  "share": 0.48,
+  "srgb": "#d5d6dc",
+  "year": 2026
+ },
+ "w363686869": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.377,
+   0.383
+  ],
+  "share": 0.86,
+  "srgb": "#a4a5a6",
+  "year": 2026
+ },
+ "w363686870": {
+  "confidence": "high",
+  "linear": [
+   0.135,
+   0.143,
+   0.145
+  ],
+  "share": 0.7,
+  "srgb": "#676a6a",
+  "year": 2026
+ },
+ "w363852727": {
+  "confidence": "high",
+  "linear": [
+   0.387,
+   0.391,
+   0.41
+  ],
+  "share": 0.61,
+  "srgb": "#a7a8ac",
+  "year": 2026
+ },
+ "w363852728": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.211,
+   0.216
+  ],
+  "share": 0.97,
+  "srgb": "#7c7f80",
+  "year": 2026
+ },
+ "w363852729": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.255,
+   0.235
+  ],
+  "share": 0.77,
+  "srgb": "#888a85",
+  "year": 2026
+ },
+ "w371657016": {
+  "confidence": "high",
+  "linear": [
+   0.441,
+   0.454,
+   0.459
+  ],
+  "share": 0.48,
+  "srgb": "#b1b4b4",
+  "year": 2024
+ },
+ "w371657018": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.149,
+   0.157
+  ],
+  "share": 0.64,
+  "srgb": "#696c6e",
+  "year": 2026
+ },
+ "w371657021": {
+  "confidence": "high",
+  "linear": [
+   0.171,
+   0.175,
+   0.17
+  ],
+  "share": 0.62,
+  "srgb": "#737473",
+  "year": 2026
+ },
+ "w371657036": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.175,
+   0.164
+  ],
+  "share": 0.52,
+  "srgb": "#797471",
+  "year": 2026
+ },
+ "w371657048": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.396,
+   0.394
+  ],
+  "share": 0.5,
+  "srgb": "#a8a9a8",
+  "year": 2026
+ },
+ "w371657054": {
+  "confidence": "low",
+  "linear": [
+   0.027,
+   0.038,
+   0.056
+  ],
+  "share": 0.61,
+  "srgb": "#2e3743",
+  "year": 2026
+ },
+ "w371657065": {
+  "confidence": "low",
+  "linear": [
+   0.318,
+   0.304,
+   0.288
+  ],
+  "share": 0.4,
+  "srgb": "#999692",
+  "year": 2026
+ },
+ "w371657088": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.133,
+   0.112
+  ],
+  "share": 0.7,
+  "srgb": "#6e665e",
+  "year": 2026
+ },
+ "w371657107": {
+  "confidence": "high",
+  "linear": [
+   0.323,
+   0.326,
+   0.318
+  ],
+  "share": 0.52,
+  "srgb": "#9a9b99",
+  "year": 2026
+ },
+ "w371657119": {
+  "confidence": "high",
+  "linear": [
+   0.2,
+   0.205,
+   0.194
+  ],
+  "share": 0.73,
+  "srgb": "#7c7d7a",
+  "year": 2026
+ },
+ "w371657130": {
+  "confidence": "high",
+  "linear": [
+   0.486,
+   0.453,
+   0.405
+  ],
+  "share": 0.53,
+  "srgb": "#b9b3ab",
+  "year": 2026
+ },
+ "w371657132": {
+  "confidence": "high",
+  "linear": [
+   0.332,
+   0.355,
+   0.333
+  ],
+  "share": 0.6,
+  "srgb": "#9ca19c",
+  "year": 2024
+ },
+ "w371657155": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.218,
+   0.198
+  ],
+  "share": 0.86,
+  "srgb": "#83817b",
+  "year": 2026
+ },
+ "w371657170": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.182,
+   0.173
+  ],
+  "share": 0.67,
+  "srgb": "#747674",
+  "year": 2026
+ },
+ "w371657189": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.194,
+   0.176
+  ],
+  "share": 0.68,
+  "srgb": "#727a75",
+  "year": 2024
+ },
+ "w371657211": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.33,
+   0.318
+  ],
+  "share": 0.76,
+  "srgb": "#9b9c99",
+  "year": 2026
+ },
+ "w371657255": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.226,
+   0.22
+  ],
+  "share": 0.68,
+  "srgb": "#838381",
+  "year": 2026
+ },
+ "w371657279": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.175,
+   0.154
+  ],
+  "share": 0.66,
+  "srgb": "#7e746d",
+  "year": 2026
+ },
+ "w371657329": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.348,
+   0.333
+  ],
+  "share": 0.48,
+  "srgb": "#9f9f9c",
+  "year": 2026
+ },
+ "w371657336": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.198,
+   0.16
+  ],
+  "share": 0.61,
+  "srgb": "#857b6f",
+  "year": 2026
+ },
+ "w371657352": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.12,
+   0.109
+  ],
+  "share": 0.71,
+  "srgb": "#6a615d",
+  "year": 2026
+ },
+ "w371657382": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.172,
+   0.151
+  ],
+  "share": 0.76,
+  "srgb": "#7a736c",
+  "year": 2026
+ },
+ "w371657413": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.179,
+   0.18
+  ],
+  "share": 0.94,
+  "srgb": "#747576",
+  "year": 2026
+ },
+ "w371657415": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.308,
+   0.248
+  ],
+  "share": 0.7,
+  "srgb": "#a19788",
+  "year": 2026
+ },
+ "w371657423": {
+  "confidence": "low",
+  "linear": [
+   0.122,
+   0.127,
+   0.112
+  ],
+  "share": 0.7,
+  "srgb": "#62645e",
+  "year": 2026
+ },
+ "w371657430": {
+  "confidence": "high",
+  "linear": [
+   0.318,
+   0.326,
+   0.309
+  ],
+  "share": 0.81,
+  "srgb": "#999b97",
+  "year": 2026
+ },
+ "w371657448": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.198,
+   0.198
+  ],
+  "share": 0.98,
+  "srgb": "#797b7b",
+  "year": 2026
+ },
+ "w371657472": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.185,
+   0.151
+  ],
+  "share": 0.61,
+  "srgb": "#80776c",
+  "year": 2026
+ },
+ "w371657484": {
+  "confidence": "high",
+  "linear": [
+   0.412,
+   0.417,
+   0.427
+  ],
+  "share": 0.96,
+  "srgb": "#acadaf",
+  "year": 2026
+ },
+ "w371657491": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.185,
+   0.18
+  ],
+  "share": 0.87,
+  "srgb": "#787776",
+  "year": 2026
+ },
+ "w371657508": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.229,
+   0.205
+  ],
+  "share": 0.97,
+  "srgb": "#8a847d",
+  "year": 2026
+ },
+ "w371657531": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.143,
+   0.136
+  ],
+  "share": 0.93,
+  "srgb": "#696a67",
+  "year": 2026
+ },
+ "w371657536": {
+  "confidence": "high",
+  "linear": [
+   0.354,
+   0.313,
+   0.248
+  ],
+  "share": 0.53,
+  "srgb": "#a19888",
+  "year": 2026
+ },
+ "w371657545": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.412,
+   0.368
+  ],
+  "share": 0.55,
+  "srgb": "#b1aca3",
+  "year": 2026
+ },
+ "w371657550": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.218,
+   0.198
+  ],
+  "share": 0.87,
+  "srgb": "#7d817b",
+  "year": 2026
+ },
+ "w371657555": {
+  "confidence": "high",
+  "linear": [
+   0.135,
+   0.141,
+   0.145
+  ],
+  "share": 0.98,
+  "srgb": "#67696a",
+  "year": 2026
+ },
+ "w371657559": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.208,
+   0.198
+  ],
+  "share": 0.66,
+  "srgb": "#7c7e7b",
+  "year": 2026
+ },
+ "w371657572": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.169,
+   0.17
+  ],
+  "share": 0.95,
+  "srgb": "#707273",
+  "year": 2026
+ },
+ "w371657617": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.296,
+   0.286
+  ],
+  "share": 0.53,
+  "srgb": "#949492",
+  "year": 2026
+ },
+ "w372094270": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.377,
+   0.378
+  ],
+  "share": 0.54,
+  "srgb": "#a2a5a5",
+  "year": 2026
+ },
+ "w372094271": {
+  "confidence": "high",
+  "linear": [
+   0.354,
+   0.372,
+   0.373
+  ],
+  "share": 0.56,
+  "srgb": "#a1a4a4",
+  "year": 2026
+ },
+ "w372094274": {
+  "confidence": "high",
+  "linear": [
+   0.132,
+   0.138,
+   0.136
+  ],
+  "share": 0.91,
+  "srgb": "#666867",
+  "year": 2026
+ },
+ "w372094276": {
+  "confidence": "low",
+  "linear": [
+   0.035,
+   0.042,
+   0.059
+  ],
+  "share": 0.55,
+  "srgb": "#343a45",
+  "year": 2026
+ },
+ "w372094277": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.188,
+   0.18
+  ],
+  "share": 0.76,
+  "srgb": "#777876",
+  "year": 2026
+ },
+ "w372094287": {
+  "confidence": "high",
+  "linear": [
+   0.654,
+   0.674,
+   0.736
+  ],
+  "share": 1.0,
+  "srgb": "#d3d6df",
+  "year": 2024
+ },
+ "w372243484": {
+  "confidence": "high",
+  "linear": [
+   0.402,
+   0.417,
+   0.422
+  ],
+  "share": 0.9,
+  "srgb": "#aaadae",
+  "year": 2026
+ },
+ "w372243485": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.121,
+   0.101
+  ],
+  "share": 0.77,
+  "srgb": "#6a625a",
+  "year": 2024
+ },
+ "w372243487": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.464,
+   0.468
+  ],
+  "share": 0.74,
+  "srgb": "#b4b5b6",
+  "year": 2026
+ },
+ "w372243488": {
+  "confidence": "high",
+  "linear": [
+   0.58,
+   0.581,
+   0.589
+  ],
+  "share": 0.55,
+  "srgb": "#c8c9ca",
+  "year": 2026
+ },
+ "w372243489": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.382,
+   0.389
+  ],
+  "share": 0.76,
+  "srgb": "#a4a6a7",
+  "year": 2026
+ },
+ "w372243490": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.211,
+   0.205
+  ],
+  "share": 0.86,
+  "srgb": "#7d7f7d",
+  "year": 2026
+ },
+ "w372243491": {
+  "confidence": "high",
+  "linear": [
+   0.31,
+   0.271,
+   0.228
+  ],
+  "share": 0.93,
+  "srgb": "#978e83",
+  "year": 2026
+ },
+ "w372243492": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.233,
+   0.216
+  ],
+  "share": 0.47,
+  "srgb": "#a58580",
+  "year": 2026
+ },
+ "w372243493": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.226,
+   0.205
+  ],
+  "share": 0.84,
+  "srgb": "#a5837d",
+  "year": 2026
+ },
+ "w372243494": {
+  "confidence": "high",
+  "linear": [
+   0.368,
+   0.222,
+   0.194
+  ],
+  "share": 0.73,
+  "srgb": "#a3827a",
+  "year": 2026
+ },
+ "w372243495": {
+  "confidence": "high",
+  "linear": [
+   0.137,
+   0.143,
+   0.142
+  ],
+  "share": 0.96,
+  "srgb": "#686a69",
+  "year": 2026
+ },
+ "w372243496": {
+  "confidence": "high",
+  "linear": [
+   0.481,
+   0.486,
+   0.492
+  ],
+  "share": 0.76,
+  "srgb": "#b8b9ba",
+  "year": 2026
+ },
+ "w372243497": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.287,
+   0.277
+  ],
+  "share": 0.76,
+  "srgb": "#909290",
+  "year": 2026
+ },
+ "w372243498": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.3,
+   0.239
+  ],
+  "share": 0.74,
+  "srgb": "#9c9586",
+  "year": 2026
+ },
+ "w372243499": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.406,
+   0.4
+  ],
+  "share": 0.58,
+  "srgb": "#ababaa",
+  "year": 2026
+ },
+ "w372243500": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.259,
+   0.228
+  ],
+  "share": 0.77,
+  "srgb": "#8e8b83",
+  "year": 2026
+ },
+ "w372243513": {
+  "confidence": "high",
+  "linear": [
+   0.115,
+   0.117,
+   0.114
+  ],
+  "share": 0.52,
+  "srgb": "#5f605f",
+  "year": 2026
+ },
+ "w372243514": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.152,
+   0.139
+  ],
+  "share": 0.63,
+  "srgb": "#6f6d68",
+  "year": 2026
+ },
+ "w372243515": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.198,
+   0.177
+  ],
+  "share": 0.61,
+  "srgb": "#7f7b75",
+  "year": 2026
+ },
+ "w372243516": {
+  "confidence": "high",
+  "linear": [
+   0.2,
+   0.201,
+   0.194
+  ],
+  "share": 0.6,
+  "srgb": "#7c7c7a",
+  "year": 2026
+ },
+ "w372243517": {
+  "confidence": "high",
+  "linear": [
+   0.436,
+   0.45,
+   0.469
+  ],
+  "share": 0.47,
+  "srgb": "#b0b3b6",
+  "year": 2024
+ },
+ "w372243518": {
+  "confidence": "high",
+  "linear": [
+   0.308,
+   0.322,
+   0.3
+  ],
+  "share": 0.41,
+  "srgb": "#979a95",
+  "year": 2024
+ },
+ "w372243519": {
+  "confidence": "high",
+  "linear": [
+   0.132,
+   0.141,
+   0.142
+  ],
+  "share": 0.75,
+  "srgb": "#666969",
+  "year": 2026
+ },
+ "w372243521": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.453,
+   0.468
+  ],
+  "share": 0.59,
+  "srgb": "#b2b3b6",
+  "year": 2026
+ },
+ "w372243522": {
+  "confidence": "high",
+  "linear": [
+   0.782,
+   0.756,
+   0.757
+  ],
+  "share": 0.51,
+  "srgb": "#e5e1e2",
+  "year": 2026
+ },
+ "w372243523": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.339,
+   0.295
+  ],
+  "share": 0.56,
+  "srgb": "#9b9d94",
+  "year": 2026
+ },
+ "w372243524": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.255,
+   0.228
+  ],
+  "share": 0.93,
+  "srgb": "#8b8a83",
+  "year": 2026
+ },
+ "w372243525": {
+  "confidence": "high",
+  "linear": [
+   0.454,
+   0.464,
+   0.474
+  ],
+  "share": 0.65,
+  "srgb": "#b3b5b7",
+  "year": 2026
+ },
+ "w372243526": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.283,
+   0.269
+  ],
+  "share": 0.75,
+  "srgb": "#8f918e",
+  "year": 2026
+ },
+ "w372243527": {
+  "confidence": "high",
+  "linear": [
+   0.417,
+   0.427,
+   0.427
+  ],
+  "share": 0.92,
+  "srgb": "#adafaf",
+  "year": 2026
+ },
+ "w372243528": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.175,
+   0.194
+  ],
+  "share": 0.52,
+  "srgb": "#70747a",
+  "year": 2026
+ },
+ "w372243529": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.166,
+   0.177
+  ],
+  "share": 0.57,
+  "srgb": "#707175",
+  "year": 2026
+ },
+ "w372243530": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.291,
+   0.309
+  ],
+  "share": 0.82,
+  "srgb": "#8f9397",
+  "year": 2026
+ },
+ "w372243531": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.377,
+   0.373
+  ],
+  "share": 0.93,
+  "srgb": "#a2a5a4",
+  "year": 2026
+ },
+ "w372243532": {
+  "confidence": "high",
+  "linear": [
+   0.122,
+   0.122,
+   0.119
+  ],
+  "share": 0.64,
+  "srgb": "#626261",
+  "year": 2026
+ },
+ "w372243533": {
+  "confidence": "high",
+  "linear": [
+   0.417,
+   0.417,
+   0.416
+  ],
+  "share": 0.97,
+  "srgb": "#adadad",
+  "year": 2026
+ },
+ "w372243535": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.267,
+   0.239
+  ],
+  "share": 0.67,
+  "srgb": "#8b8d86",
+  "year": 2026
+ },
+ "w372243536": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.175,
+   0.151
+  ],
+  "share": 0.74,
+  "srgb": "#7d746c",
+  "year": 2026
+ },
+ "w372243537": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.401,
+   0.4
+  ],
+  "share": 0.46,
+  "srgb": "#a8aaaa",
+  "year": 2026
+ },
+ "w372243538": {
+  "confidence": "high",
+  "linear": [
+   0.65,
+   0.626,
+   0.616
+  ],
+  "share": 0.99,
+  "srgb": "#d3cfce",
+  "year": 2026
+ },
+ "w372243539": {
+  "confidence": "high",
+  "linear": [
+   0.112,
+   0.112,
+   0.104
+  ],
+  "share": 0.51,
+  "srgb": "#5e5e5b",
+  "year": 2026
+ },
+ "w372243540": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.382,
+   0.378
+  ],
+  "share": 0.92,
+  "srgb": "#a5a6a5",
+  "year": 2026
+ },
+ "w372243541": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.163,
+   0.145
+  ],
+  "share": 0.62,
+  "srgb": "#78706a",
+  "year": 2026
+ },
+ "w372243542": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.259,
+   0.252
+  ],
+  "share": 0.91,
+  "srgb": "#8b8b89",
+  "year": 2026
+ },
+ "w372243543": {
+  "confidence": "high",
+  "linear": [
+   0.119,
+   0.125,
+   0.128
+  ],
+  "share": 0.5,
+  "srgb": "#616364",
+  "year": 2026
+ },
+ "w372243544": {
+  "confidence": "high",
+  "linear": [
+   0.282,
+   0.251,
+   0.223
+  ],
+  "share": 0.57,
+  "srgb": "#918982",
+  "year": 2024
+ },
+ "w372243545": {
+  "confidence": "high",
+  "linear": [
+   0.171,
+   0.182,
+   0.184
+  ],
+  "share": 0.58,
+  "srgb": "#737677",
+  "year": 2026
+ },
+ "w372243546": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.166,
+   0.157
+  ],
+  "share": 0.62,
+  "srgb": "#6f716e",
+  "year": 2026
+ },
+ "w372243548": {
+  "confidence": "high",
+  "linear": [
+   0.427,
+   0.437,
+   0.439
+  ],
+  "share": 0.56,
+  "srgb": "#afb1b1",
+  "year": 2026
+ },
+ "w372243549": {
+  "confidence": "high",
+  "linear": [
+   0.177,
+   0.165,
+   0.149
+  ],
+  "share": 0.46,
+  "srgb": "#75716c",
+  "year": 2024
+ },
+ "w372243550": {
+  "confidence": "high",
+  "linear": [
+   0.13,
+   0.135,
+   0.142
+  ],
+  "share": 0.51,
+  "srgb": "#656769",
+  "year": 2026
+ },
+ "w372243551": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.146,
+   0.142
+  ],
+  "share": 0.61,
+  "srgb": "#6a6b69",
+  "year": 2026
+ },
+ "w372243552": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.215,
+   0.187
+  ],
+  "share": 0.59,
+  "srgb": "#808078",
+  "year": 2026
+ },
+ "w372243553": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.251,
+   0.224
+  ],
+  "share": 0.6,
+  "srgb": "#8d8982",
+  "year": 2026
+ },
+ "w372243554": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.244,
+   0.22
+  ],
+  "share": 1.0,
+  "srgb": "#888781",
+  "year": 2026
+ },
+ "w372243555": {
+  "confidence": "high",
+  "linear": [
+   0.368,
+   0.382,
+   0.389
+  ],
+  "share": 1.0,
+  "srgb": "#a3a6a7",
+  "year": 2026
+ },
+ "w372243556": {
+  "confidence": "high",
+  "linear": [
+   0.151,
+   0.16,
+   0.17
+  ],
+  "share": 0.5,
+  "srgb": "#6c6f73",
+  "year": 2026
+ },
+ "w372243557": {
+  "confidence": "high",
+  "linear": [
+   0.318,
+   0.326,
+   0.314
+  ],
+  "share": 0.76,
+  "srgb": "#999b98",
+  "year": 2026
+ },
+ "w372243558": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.179,
+   0.167
+  ],
+  "share": 0.85,
+  "srgb": "#8c7572",
+  "year": 2026
+ },
+ "w372243565": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.3,
+   0.269
+  ],
+  "share": 0.56,
+  "srgb": "#95958e",
+  "year": 2026
+ },
+ "w372243566": {
+  "confidence": "high",
+  "linear": [
+   0.137,
+   0.146,
+   0.151
+  ],
+  "share": 0.7,
+  "srgb": "#686b6c",
+  "year": 2026
+ },
+ "w372243567": {
+  "confidence": "high",
+  "linear": [
+   0.683,
+   0.686,
+   0.734
+  ],
+  "share": 0.71,
+  "srgb": "#d8d8de",
+  "year": 2026
+ },
+ "w372243569": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.255,
+   0.224
+  ],
+  "share": 0.66,
+  "srgb": "#908a82",
+  "year": 2026
+ },
+ "w372243570": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.155,
+   0.167
+  ],
+  "share": 0.9,
+  "srgb": "#6a6e72",
+  "year": 2026
+ },
+ "w372243571": {
+  "confidence": "high",
+  "linear": [
+   0.224,
+   0.211,
+   0.191
+  ],
+  "share": 0.73,
+  "srgb": "#827f79",
+  "year": 2026
+ },
+ "w372243572": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.152,
+   0.157
+  ],
+  "share": 0.97,
+  "srgb": "#6a6d6e",
+  "year": 2026
+ },
+ "w372243573": {
+  "confidence": "high",
+  "linear": [
+   0.115,
+   0.122,
+   0.128
+  ],
+  "share": 0.75,
+  "srgb": "#5f6264",
+  "year": 2026
+ },
+ "w372243574": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.372,
+   0.368
+  ],
+  "share": 0.6,
+  "srgb": "#a1a4a3",
+  "year": 2026
+ },
+ "w372243575": {
+  "confidence": "high",
+  "linear": [
+   0.154,
+   0.163,
+   0.16
+  ],
+  "share": 0.71,
+  "srgb": "#6d706f",
+  "year": 2026
+ },
+ "w372243576": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.233,
+   0.232
+  ],
+  "share": 0.68,
+  "srgb": "#818584",
+  "year": 2026
+ },
+ "w372288723": {
+  "confidence": "high",
+  "linear": [
+   0.323,
+   0.33,
+   0.338
+  ],
+  "share": 0.74,
+  "srgb": "#9a9c9d",
+  "year": 2026
+ },
+ "w372288724": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.377,
+   0.389
+  ],
+  "share": 0.67,
+  "srgb": "#a2a5a7",
+  "year": 2026
+ },
+ "w372288725": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.226,
+   0.205
+  ],
+  "share": 0.8,
+  "srgb": "#83837d",
+  "year": 2026
+ },
+ "w372288726": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.417,
+   0.427
+  ],
+  "share": 0.43,
+  "srgb": "#abadaf",
+  "year": 2026
+ },
+ "w372288727": {
+  "confidence": "low",
+  "linear": [
+   0.574,
+   0.581,
+   0.623
+  ],
+  "share": 0.32,
+  "srgb": "#c7c9cf",
+  "year": 2026
+ },
+ "w372288728": {
+  "confidence": "high",
+  "linear": [
+   0.354,
+   0.367,
+   0.368
+  ],
+  "share": 0.48,
+  "srgb": "#a1a3a3",
+  "year": 2026
+ },
+ "w372288729": {
+  "confidence": "high",
+  "linear": [
+   0.099,
+   0.105,
+   0.122
+  ],
+  "share": 0.98,
+  "srgb": "#585b62",
+  "year": 2026
+ },
+ "w372288730": {
+  "confidence": "low",
+  "linear": [
+   0.197,
+   0.191,
+   0.17
+  ],
+  "share": 0.72,
+  "srgb": "#7b7973",
+  "year": 2026
+ },
+ "w372288731": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.229,
+   0.205
+  ],
+  "share": 0.58,
+  "srgb": "#84847d",
+  "year": 2026
+ },
+ "w372288732": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.146,
+   0.133
+  ],
+  "share": 0.67,
+  "srgb": "#6e6b66",
+  "year": 2026
+ },
+ "w372288733": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.149,
+   0.142
+  ],
+  "share": 0.55,
+  "srgb": "#6a6c69",
+  "year": 2026
+ },
+ "w372288734": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.291,
+   0.239
+  ],
+  "share": 0.56,
+  "srgb": "#9c9386",
+  "year": 2026
+ },
+ "w372288735": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.222,
+   0.209
+  ],
+  "share": 0.55,
+  "srgb": "#81827e",
+  "year": 2026
+ },
+ "w372288736": {
+  "confidence": "high",
+  "linear": [
+   0.438,
+   0.453,
+   0.474
+  ],
+  "share": 0.67,
+  "srgb": "#b1b3b7",
+  "year": 2026
+ },
+ "w372288737": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.19,
+   0.185
+  ],
+  "share": 0.4,
+  "srgb": "#787977",
+  "year": 2025
+ },
+ "w372288738": {
+  "confidence": "high",
+  "linear": [
+   0.221,
+   0.221,
+   0.198
+  ],
+  "share": 0.87,
+  "srgb": "#81827b",
+  "year": 2024
+ },
+ "w372288739": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.24,
+   0.232
+  ],
+  "share": 0.97,
+  "srgb": "#848684",
+  "year": 2026
+ },
+ "w372288740": {
+  "confidence": "low",
+  "linear": [
+   0.021,
+   0.032,
+   0.048
+  ],
+  "share": 0.78,
+  "srgb": "#28323e",
+  "year": 2026
+ },
+ "w372288741": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.24,
+   0.22
+  ],
+  "share": 0.91,
+  "srgb": "#878681",
+  "year": 2026
+ },
+ "w372288742": {
+  "confidence": "high",
+  "linear": [
+   0.194,
+   0.194,
+   0.179
+  ],
+  "share": 0.63,
+  "srgb": "#7a7a75",
+  "year": 2024
+ },
+ "w372288743": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.287,
+   0.295
+  ],
+  "share": 0.85,
+  "srgb": "#8f9294",
+  "year": 2026
+ },
+ "w372288744": {
+  "confidence": "high",
+  "linear": [
+   0.122,
+   0.122,
+   0.114
+  ],
+  "share": 0.61,
+  "srgb": "#62625f",
+  "year": 2026
+ },
+ "w372288745": {
+  "confidence": "high",
+  "linear": [
+   0.343,
+   0.353,
+   0.338
+  ],
+  "share": 0.48,
+  "srgb": "#9ea09d",
+  "year": 2026
+ },
+ "w372288746": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.157,
+   0.119
+  ],
+  "share": 0.87,
+  "srgb": "#776f61",
+  "year": 2026
+ },
+ "w372288747": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.251,
+   0.239
+  ],
+  "share": 0.57,
+  "srgb": "#888986",
+  "year": 2026
+ },
+ "w372288748": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.118,
+   0.1
+  ],
+  "share": 0.51,
+  "srgb": "#696159",
+  "year": 2025
+ },
+ "w372288749": {
+  "confidence": "high",
+  "linear": [
+   0.251,
+   0.248,
+   0.224
+  ],
+  "share": 0.71,
+  "srgb": "#898882",
+  "year": 2026
+ },
+ "w372288750": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.259,
+   0.235
+  ],
+  "share": 0.51,
+  "srgb": "#8c8b85",
+  "year": 2026
+ },
+ "w372288751": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.291,
+   0.26
+  ],
+  "share": 0.89,
+  "srgb": "#94938b",
+  "year": 2026
+ },
+ "w372288752": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.163,
+   0.167
+  ],
+  "share": 0.86,
+  "srgb": "#6e7072",
+  "year": 2026
+ },
+ "w372288753": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.259,
+   0.224
+  ],
+  "share": 0.63,
+  "srgb": "#938b82",
+  "year": 2026
+ },
+ "w372288754": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.166,
+   0.157
+  ],
+  "share": 0.64,
+  "srgb": "#6f716e",
+  "year": 2026
+ },
+ "w372288755": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.198,
+   0.18
+  ],
+  "share": 0.89,
+  "srgb": "#817b76",
+  "year": 2026
+ },
+ "w372288756": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.195,
+   0.201
+  ],
+  "share": 0.89,
+  "srgb": "#777a7c",
+  "year": 2026
+ },
+ "w372288757": {
+  "confidence": "high",
+  "linear": [
+   0.137,
+   0.146,
+   0.145
+  ],
+  "share": 0.52,
+  "srgb": "#686b6a",
+  "year": 2026
+ },
+ "w372288758": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.275,
+   0.26
+  ],
+  "share": 0.55,
+  "srgb": "#8c8f8b",
+  "year": 2026
+ },
+ "w372288759": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.211,
+   0.187
+  ],
+  "share": 0.86,
+  "srgb": "#857f78",
+  "year": 2026
+ },
+ "w372288760": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.382,
+   0.378
+  ],
+  "share": 0.76,
+  "srgb": "#a4a6a5",
+  "year": 2026
+ },
+ "w372288761": {
+  "confidence": "low",
+  "linear": [
+   0.02,
+   0.03,
+   0.049
+  ],
+  "share": 0.63,
+  "srgb": "#27303f",
+  "year": 2026
+ },
+ "w372288762": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.291,
+   0.277
+  ],
+  "share": 0.85,
+  "srgb": "#909390",
+  "year": 2026
+ },
+ "w372288763": {
+  "confidence": "high",
+  "linear": [
+   0.126,
+   0.135,
+   0.136
+  ],
+  "share": 0.76,
+  "srgb": "#646767",
+  "year": 2024
+ },
+ "w372288764": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.255,
+   0.235
+  ],
+  "share": 0.5,
+  "srgb": "#898a85",
+  "year": 2026
+ },
+ "w372288765": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.377,
+   0.353
+  ],
+  "share": 0.63,
+  "srgb": "#aba5a0",
+  "year": 2026
+ },
+ "w372288766": {
+  "confidence": "low",
+  "linear": [
+   0.026,
+   0.037,
+   0.059
+  ],
+  "share": 0.48,
+  "srgb": "#2d3645",
+  "year": 2026
+ },
+ "w372288767": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.163,
+   0.148
+  ],
+  "share": 0.59,
+  "srgb": "#6f706b",
+  "year": 2026
+ },
+ "w372288768": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.201,
+   0.201
+  ],
+  "share": 0.6,
+  "srgb": "#7a7c7c",
+  "year": 2026
+ },
+ "w372288769": {
+  "confidence": "high",
+  "linear": [
+   0.124,
+   0.133,
+   0.142
+  ],
+  "share": 0.49,
+  "srgb": "#636669",
+  "year": 2026
+ },
+ "w372288770": {
+  "confidence": "high",
+  "linear": [
+   0.099,
+   0.108,
+   0.108
+  ],
+  "share": 0.57,
+  "srgb": "#595d5c",
+  "year": 2025
+ },
+ "w372288771": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.362,
+   0.343
+  ],
+  "share": 0.49,
+  "srgb": "#a1a29e",
+  "year": 2026
+ },
+ "w372288772": {
+  "confidence": "high",
+  "linear": [
+   0.206,
+   0.209,
+   0.213
+  ],
+  "share": 0.49,
+  "srgb": "#7d7e7f",
+  "year": 2024
+ },
+ "w372288773": {
+  "confidence": "high",
+  "linear": [
+   0.107,
+   0.112,
+   0.11
+  ],
+  "share": 0.44,
+  "srgb": "#5c5e5d",
+  "year": 2025
+ },
+ "w372288774": {
+  "confidence": "low",
+  "linear": [
+   0.19,
+   0.169,
+   0.139
+  ],
+  "share": 0.38,
+  "srgb": "#797268",
+  "year": 2026
+ },
+ "w372288775": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.191,
+   0.167
+  ],
+  "share": 0.57,
+  "srgb": "#807972",
+  "year": 2026
+ },
+ "w372288776": {
+  "confidence": "low",
+  "linear": [
+   0.397,
+   0.396,
+   0.394
+  ],
+  "share": 0.39,
+  "srgb": "#a9a9a8",
+  "year": 2026
+ },
+ "w372288778": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.271,
+   0.244
+  ],
+  "share": 0.89,
+  "srgb": "#8f8e87",
+  "year": 2026
+ },
+ "w372288779": {
+  "confidence": "high",
+  "linear": [
+   0.181,
+   0.157,
+   0.128
+  ],
+  "share": 0.53,
+  "srgb": "#766f64",
+  "year": 2026
+ },
+ "w372288780": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.313,
+   0.282
+  ],
+  "share": 0.55,
+  "srgb": "#9d9891",
+  "year": 2026
+ },
+ "w372288781": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.283,
+   0.239
+  ],
+  "share": 0.68,
+  "srgb": "#949186",
+  "year": 2026
+ },
+ "w372288782": {
+  "confidence": "low",
+  "linear": [
+   0.06,
+   0.058,
+   0.059
+  ],
+  "share": 0.62,
+  "srgb": "#454445",
+  "year": 2026
+ },
+ "w372288783": {
+  "confidence": "high",
+  "linear": [
+   0.221,
+   0.185,
+   0.097
+  ],
+  "share": 0.53,
+  "srgb": "#817758",
+  "year": 2024
+ },
+ "w372288784": {
+  "confidence": "high",
+  "linear": [
+   0.268,
+   0.203,
+   0.154
+  ],
+  "share": 0.67,
+  "srgb": "#8d7c6d",
+  "year": 2024
+ },
+ "w372288785": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.121,
+   0.112
+  ],
+  "share": 0.45,
+  "srgb": "#6a625e",
+  "year": 2024
+ },
+ "w372288786": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.211,
+   0.184
+  ],
+  "share": 0.75,
+  "srgb": "#867f77",
+  "year": 2026
+ },
+ "w372288787": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.24,
+   0.224
+  ],
+  "share": 0.61,
+  "srgb": "#888682",
+  "year": 2026
+ },
+ "w372288788": {
+  "confidence": "high",
+  "linear": [
+   0.285,
+   0.283,
+   0.264
+  ],
+  "share": 0.59,
+  "srgb": "#91918d",
+  "year": 2026
+ },
+ "w372288789": {
+  "confidence": "high",
+  "linear": [
+   0.247,
+   0.182,
+   0.154
+  ],
+  "share": 0.56,
+  "srgb": "#88766d",
+  "year": 2024
+ },
+ "w372288790": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.459,
+   0.468
+  ],
+  "share": 0.59,
+  "srgb": "#b4b4b6",
+  "year": 2026
+ },
+ "w372288791": {
+  "confidence": "high",
+  "linear": [
+   0.117,
+   0.112,
+   0.097
+  ],
+  "share": 0.8,
+  "srgb": "#605e58",
+  "year": 2026
+ },
+ "w372288792": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.263,
+   0.224
+  ],
+  "share": 0.48,
+  "srgb": "#938c82",
+  "year": 2026
+ },
+ "w372288793": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.291,
+   0.264
+  ],
+  "share": 0.83,
+  "srgb": "#93938d",
+  "year": 2026
+ },
+ "w372288794": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.14,
+   0.131
+  ],
+  "share": 0.87,
+  "srgb": "#696965",
+  "year": 2025
+ },
+ "w372288795": {
+  "confidence": "high",
+  "linear": [
+   0.166,
+   0.108,
+   0.101
+  ],
+  "share": 0.63,
+  "srgb": "#715c5a",
+  "year": 2024
+ },
+ "w372288796": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.198,
+   0.187
+  ],
+  "share": 0.79,
+  "srgb": "#797b78",
+  "year": 2026
+ },
+ "w372288797": {
+  "confidence": "high",
+  "linear": [
+   0.526,
+   0.527,
+   0.536
+  ],
+  "share": 0.81,
+  "srgb": "#c0c0c1",
+  "year": 2026
+ },
+ "w372288801": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.191,
+   0.201
+  ],
+  "share": 0.83,
+  "srgb": "#77797c",
+  "year": 2026
+ },
+ "w372288802": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.208,
+   0.205
+  ],
+  "share": 0.55,
+  "srgb": "#807e7d",
+  "year": 2026
+ },
+ "w372288803": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.453,
+   0.45
+  ],
+  "share": 0.54,
+  "srgb": "#b2b3b3",
+  "year": 2026
+ },
+ "w372288804": {
+  "confidence": "high",
+  "linear": [
+   0.136,
+   0.145,
+   0.149
+  ],
+  "share": 0.42,
+  "srgb": "#676a6c",
+  "year": 2024
+ },
+ "w372288823": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.188,
+   0.17
+  ],
+  "share": 0.55,
+  "srgb": "#807873",
+  "year": 2026
+ },
+ "w372288824": {
+  "confidence": "high",
+  "linear": [
+   0.397,
+   0.372,
+   0.343
+  ],
+  "share": 0.56,
+  "srgb": "#a9a49e",
+  "year": 2026
+ },
+ "w372288825": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.248,
+   0.235
+  ],
+  "share": 0.65,
+  "srgb": "#868885",
+  "year": 2026
+ },
+ "w372288826": {
+  "confidence": "high",
+  "linear": [
+   0.677,
+   0.679,
+   0.726
+  ],
+  "share": 0.56,
+  "srgb": "#d7d7dd",
+  "year": 2026
+ },
+ "w372288827": {
+  "confidence": "high",
+  "linear": [
+   0.536,
+   0.547,
+   0.568
+  ],
+  "share": 0.44,
+  "srgb": "#c1c3c6",
+  "year": 2024
+ },
+ "w372288828": {
+  "confidence": "high",
+  "linear": [
+   0.541,
+   0.552,
+   0.585
+  ],
+  "share": 0.44,
+  "srgb": "#c2c4c9",
+  "year": 2024
+ },
+ "w372288829": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.208,
+   0.194
+  ],
+  "share": 0.84,
+  "srgb": "#857e7a",
+  "year": 2026
+ },
+ "w372288830": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.255,
+   0.239
+  ],
+  "share": 0.5,
+  "srgb": "#8b8a86",
+  "year": 2026
+ },
+ "w372288831": {
+  "confidence": "high",
+  "linear": [
+   0.119,
+   0.125,
+   0.125
+  ],
+  "share": 0.51,
+  "srgb": "#616363",
+  "year": 2026
+ },
+ "w372288832": {
+  "confidence": "high",
+  "linear": [
+   0.215,
+   0.228,
+   0.204
+  ],
+  "share": 0.79,
+  "srgb": "#80837d",
+  "year": 2024
+ },
+ "w372288834": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.16,
+   0.083
+  ],
+  "share": 0.62,
+  "srgb": "#706f51",
+  "year": 2026
+ },
+ "w372288835": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.19,
+   0.16
+  ],
+  "share": 0.84,
+  "srgb": "#7a796f",
+  "year": 2026
+ },
+ "w372288836": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.255,
+   0.248
+  ],
+  "share": 0.65,
+  "srgb": "#898a88",
+  "year": 2026
+ },
+ "w372288901": {
+  "confidence": "high",
+  "linear": [
+   0.126,
+   0.15,
+   0.168
+  ],
+  "share": 0.52,
+  "srgb": "#646c72",
+  "year": 2024
+ },
+ "w372288902": {
+  "confidence": "high",
+  "linear": [
+   0.154,
+   0.175,
+   0.201
+  ],
+  "share": 0.47,
+  "srgb": "#6d747c",
+  "year": 2026
+ },
+ "w372288906": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.201,
+   0.18
+  ],
+  "share": 0.86,
+  "srgb": "#7e7c76",
+  "year": 2026
+ },
+ "w373067243": {
+  "confidence": "high",
+  "linear": [
+   0.562,
+   0.556,
+   0.555
+  ],
+  "share": 0.45,
+  "srgb": "#c6c5c4",
+  "year": 2026
+ },
+ "w373067245": {
+  "confidence": "high",
+  "linear": [
+   0.117,
+   0.125,
+   0.133
+  ],
+  "share": 0.57,
+  "srgb": "#606366",
+  "year": 2026
+ },
+ "w373067246": {
+  "confidence": "high",
+  "linear": [
+   0.486,
+   0.492,
+   0.492
+  ],
+  "share": 0.91,
+  "srgb": "#b9baba",
+  "year": 2026
+ },
+ "w373067247": {
+  "confidence": "high",
+  "linear": [
+   0.135,
+   0.127,
+   0.13
+  ],
+  "share": 0.48,
+  "srgb": "#676465",
+  "year": 2026
+ },
+ "w373067248": {
+  "confidence": "high",
+  "linear": [
+   0.348,
+   0.255,
+   0.194
+  ],
+  "share": 0.79,
+  "srgb": "#9f8a7a",
+  "year": 2024
+ },
+ "w373067249": {
+  "confidence": "high",
+  "linear": [
+   0.448,
+   0.464,
+   0.474
+  ],
+  "share": 0.92,
+  "srgb": "#b3b5b7",
+  "year": 2026
+ },
+ "w373067250": {
+  "confidence": "high",
+  "linear": [
+   0.454,
+   0.464,
+   0.462
+  ],
+  "share": 0.52,
+  "srgb": "#b3b5b5",
+  "year": 2026
+ },
+ "w373067251": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.313,
+   0.3
+  ],
+  "share": 0.85,
+  "srgb": "#949895",
+  "year": 2026
+ },
+ "w373067252": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.155,
+   0.157
+  ],
+  "share": 0.54,
+  "srgb": "#6a6e6e",
+  "year": 2026
+ },
+ "w373067253": {
+  "confidence": "high",
+  "linear": [
+   0.492,
+   0.509,
+   0.523
+  ],
+  "share": 0.42,
+  "srgb": "#babdbf",
+  "year": 2026
+ },
+ "w373067254": {
+  "confidence": "low",
+  "linear": [
+   0.327,
+   0.321,
+   0.295
+  ],
+  "share": 0.69,
+  "srgb": "#9b9a94",
+  "year": 2026
+ },
+ "w373067255": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.271,
+   0.232
+  ],
+  "share": 0.54,
+  "srgb": "#8d8e84",
+  "year": 2026
+ },
+ "w373067256": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.201,
+   0.212
+  ],
+  "share": 0.59,
+  "srgb": "#7a7c7f",
+  "year": 2026
+ },
+ "w373067258": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.201,
+   0.205
+  ],
+  "share": 0.93,
+  "srgb": "#7b7c7d",
+  "year": 2026
+ },
+ "w373067260": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.448,
+   0.462
+  ],
+  "share": 0.77,
+  "srgb": "#b2b3b5",
+  "year": 2026
+ },
+ "w373067263": {
+  "confidence": "high",
+  "linear": [
+   0.137,
+   0.13,
+   0.125
+  ],
+  "share": 0.77,
+  "srgb": "#686563",
+  "year": 2026
+ },
+ "w373067264": {
+  "confidence": "high",
+  "linear": [
+   0.344,
+   0.355,
+   0.342
+  ],
+  "share": 0.43,
+  "srgb": "#9ea19e",
+  "year": 2024
+ },
+ "w373067265": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.271,
+   0.26
+  ],
+  "share": 0.81,
+  "srgb": "#8e8e8b",
+  "year": 2026
+ },
+ "w373067267": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.244,
+   0.216
+  ],
+  "share": 0.89,
+  "srgb": "#8b8780",
+  "year": 2026
+ },
+ "w373067268": {
+  "confidence": "high",
+  "linear": [
+   0.275,
+   0.262,
+   0.244
+  ],
+  "share": 0.43,
+  "srgb": "#8f8c87",
+  "year": 2024
+ },
+ "w373067269": {
+  "confidence": "high",
+  "linear": [
+   0.697,
+   0.713,
+   0.765
+  ],
+  "share": 0.64,
+  "srgb": "#d9dce3",
+  "year": 2026
+ },
+ "w373067271": {
+  "confidence": "high",
+  "linear": [
+   0.579,
+   0.597,
+   0.639
+  ],
+  "share": 0.73,
+  "srgb": "#c8cbd1",
+  "year": 2024
+ },
+ "w373067272": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.163,
+   0.165
+  ],
+  "share": 0.88,
+  "srgb": "#6a7071",
+  "year": 2024
+ },
+ "w373067274": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.188,
+   0.167
+  ],
+  "share": 0.64,
+  "srgb": "#817872",
+  "year": 2026
+ },
+ "w373067276": {
+  "confidence": "low",
+  "linear": [
+   0.492,
+   0.486,
+   0.504
+  ],
+  "share": 0.35,
+  "srgb": "#bab9bc",
+  "year": 2026
+ },
+ "w373067278": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.244,
+   0.22
+  ],
+  "share": 0.7,
+  "srgb": "#898781",
+  "year": 2026
+ },
+ "w373067282": {
+  "confidence": "high",
+  "linear": [
+   0.224,
+   0.222,
+   0.22
+  ],
+  "share": 0.58,
+  "srgb": "#828281",
+  "year": 2026
+ },
+ "w373067283": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.248,
+   0.252
+  ],
+  "share": 0.6,
+  "srgb": "#888889",
+  "year": 2026
+ },
+ "w373067285": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.443,
+   0.498
+  ],
+  "share": 1.0,
+  "srgb": "#b2b2bb",
+  "year": 2026
+ },
+ "w373067287": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.317,
+   0.26
+  ],
+  "share": 0.99,
+  "srgb": "#a2998b",
+  "year": 2026
+ },
+ "w373067291": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.208,
+   0.191
+  ],
+  "share": 0.64,
+  "srgb": "#847e79",
+  "year": 2026
+ },
+ "w373067292": {
+  "confidence": "high",
+  "linear": [
+   0.2,
+   0.205,
+   0.212
+  ],
+  "share": 0.91,
+  "srgb": "#7c7d7f",
+  "year": 2026
+ },
+ "w373067294": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.185,
+   0.17
+  ],
+  "share": 0.73,
+  "srgb": "#817773",
+  "year": 2026
+ },
+ "w373067296": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.287,
+   0.232
+  ],
+  "share": 0.52,
+  "srgb": "#9d9284",
+  "year": 2026
+ },
+ "w373067297": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.191,
+   0.164
+  ],
+  "share": 0.56,
+  "srgb": "#847971",
+  "year": 2026
+ },
+ "w373067299": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.195,
+   0.173
+  ],
+  "share": 0.95,
+  "srgb": "#867a74",
+  "year": 2026
+ },
+ "w373067301": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.205,
+   0.191
+  ],
+  "share": 0.94,
+  "srgb": "#877d79",
+  "year": 2026
+ },
+ "w373067302": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.172,
+   0.191
+  ],
+  "share": 0.42,
+  "srgb": "#727379",
+  "year": 2026
+ },
+ "w373067304": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.296,
+   0.273
+  ],
+  "share": 0.54,
+  "srgb": "#94948f",
+  "year": 2026
+ },
+ "w373067306": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.201,
+   0.187
+  ],
+  "share": 0.82,
+  "srgb": "#867c78",
+  "year": 2026
+ },
+ "w373067307": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.296,
+   0.248
+  ],
+  "share": 0.46,
+  "srgb": "#9f9488",
+  "year": 2026
+ },
+ "w373067309": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.3,
+   0.239
+  ],
+  "share": 0.62,
+  "srgb": "#a19586",
+  "year": 2026
+ },
+ "w373067311": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.308,
+   0.304
+  ],
+  "share": 0.5,
+  "srgb": "#959796",
+  "year": 2026
+ },
+ "w373067314": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.304,
+   0.295
+  ],
+  "share": 0.56,
+  "srgb": "#949694",
+  "year": 2026
+ },
+ "w373067316": {
+  "confidence": "high",
+  "linear": [
+   0.305,
+   0.308,
+   0.3
+  ],
+  "share": 0.58,
+  "srgb": "#969795",
+  "year": 2026
+ },
+ "w373067318": {
+  "confidence": "high",
+  "linear": [
+   0.194,
+   0.221,
+   0.217
+  ],
+  "share": 0.59,
+  "srgb": "#7a8280",
+  "year": 2024
+ },
+ "w373067320": {
+  "confidence": "high",
+  "linear": [
+   0.111,
+   0.135,
+   0.143
+  ],
+  "share": 0.42,
+  "srgb": "#5e676a",
+  "year": 2024
+ },
+ "w373067322": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.304,
+   0.295
+  ],
+  "share": 0.79,
+  "srgb": "#939694",
+  "year": 2026
+ },
+ "w373067324": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.275,
+   0.26
+  ],
+  "share": 0.51,
+  "srgb": "#8f8f8b",
+  "year": 2026
+ },
+ "w373067326": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.195,
+   0.201
+  ],
+  "share": 0.93,
+  "srgb": "#7a7a7c",
+  "year": 2026
+ },
+ "w373067328": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.255,
+   0.26
+  ],
+  "share": 0.5,
+  "srgb": "#8a8a8b",
+  "year": 2026
+ },
+ "w373067330": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.244,
+   0.22
+  ],
+  "share": 0.91,
+  "srgb": "#928781",
+  "year": 2026
+ },
+ "w373067332": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.259,
+   0.228
+  ],
+  "share": 0.94,
+  "srgb": "#958b83",
+  "year": 2026
+ },
+ "w373067334": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.263,
+   0.224
+  ],
+  "share": 0.52,
+  "srgb": "#958c82",
+  "year": 2026
+ },
+ "w373067336": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.33,
+   0.323
+  ],
+  "share": 0.54,
+  "srgb": "#9b9c9a",
+  "year": 2026
+ },
+ "w373067338": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.251,
+   0.228
+  ],
+  "share": 0.48,
+  "srgb": "#948983",
+  "year": 2026
+ },
+ "w373067340": {
+  "confidence": "high",
+  "linear": [
+   0.314,
+   0.326,
+   0.309
+  ],
+  "share": 0.55,
+  "srgb": "#989b97",
+  "year": 2026
+ },
+ "w373067342": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.115,
+   0.109
+  ],
+  "share": 0.58,
+  "srgb": "#6a5f5d",
+  "year": 2026
+ },
+ "w373067344": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.175,
+   0.177
+  ],
+  "share": 0.63,
+  "srgb": "#727475",
+  "year": 2026
+ },
+ "w373067347": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.263,
+   0.22
+  ],
+  "share": 0.49,
+  "srgb": "#938c81",
+  "year": 2026
+ },
+ "w373067359": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.412,
+   0.422
+  ],
+  "share": 0.49,
+  "srgb": "#abacae",
+  "year": 2026
+ },
+ "w373067361": {
+  "confidence": "high",
+  "linear": [
+   0.464,
+   0.47,
+   0.486
+  ],
+  "share": 0.98,
+  "srgb": "#b5b6b9",
+  "year": 2026
+ },
+ "w373067363": {
+  "confidence": "high",
+  "linear": [
+   0.34,
+   0.335,
+   0.318
+  ],
+  "share": 0.96,
+  "srgb": "#9e9c99",
+  "year": 2026
+ },
+ "w373067365": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.341,
+   0.336
+  ],
+  "share": 0.54,
+  "srgb": "#a29e9d",
+  "year": 2025
+ },
+ "w373067367": {
+  "confidence": "high",
+  "linear": [
+   0.704,
+   0.713,
+   0.773
+  ],
+  "share": 0.86,
+  "srgb": "#dadce4",
+  "year": 2026
+ },
+ "w373067369": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.279,
+   0.282
+  ],
+  "share": 0.93,
+  "srgb": "#8f9091",
+  "year": 2026
+ },
+ "w373067371": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.313,
+   0.269
+  ],
+  "share": 0.72,
+  "srgb": "#a1988e",
+  "year": 2026
+ },
+ "w373067373": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.422,
+   0.427
+  ],
+  "share": 0.9,
+  "srgb": "#aeaeaf",
+  "year": 2026
+ },
+ "w373067376": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.304,
+   0.3
+  ],
+  "share": 0.48,
+  "srgb": "#959695",
+  "year": 2026
+ },
+ "w373067378": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.267,
+   0.264
+  ],
+  "share": 0.8,
+  "srgb": "#8c8d8d",
+  "year": 2026
+ },
+ "w373067380": {
+  "confidence": "high",
+  "linear": [
+   0.417,
+   0.417,
+   0.422
+  ],
+  "share": 0.91,
+  "srgb": "#adadae",
+  "year": 2026
+ },
+ "w373067382": {
+  "confidence": "high",
+  "linear": [
+   0.148,
+   0.157,
+   0.173
+  ],
+  "share": 0.49,
+  "srgb": "#6b6f74",
+  "year": 2026
+ },
+ "w373067383": {
+  "confidence": "high",
+  "linear": [
+   0.47,
+   0.486,
+   0.492
+  ],
+  "share": 0.59,
+  "srgb": "#b6b9ba",
+  "year": 2026
+ },
+ "w373067385": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.326,
+   0.333
+  ],
+  "share": 0.46,
+  "srgb": "#9b9b9c",
+  "year": 2026
+ },
+ "w373067387": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.339,
+   0.318
+  ],
+  "share": 0.96,
+  "srgb": "#9c9d99",
+  "year": 2026
+ },
+ "w373067389": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.304,
+   0.304
+  ],
+  "share": 0.91,
+  "srgb": "#939696",
+  "year": 2026
+ },
+ "w373067398": {
+  "confidence": "high",
+  "linear": [
+   0.65,
+   0.652,
+   0.688
+  ],
+  "share": 1.0,
+  "srgb": "#d3d3d8",
+  "year": 2026
+ },
+ "w373067400": {
+  "confidence": "high",
+  "linear": [
+   0.67,
+   0.665,
+   0.666
+  ],
+  "share": 0.93,
+  "srgb": "#d6d5d5",
+  "year": 2026
+ },
+ "w373067402": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.255,
+   0.248
+  ],
+  "share": 0.58,
+  "srgb": "#898a88",
+  "year": 2026
+ },
+ "w373067404": {
+  "confidence": "high",
+  "linear": [
+   0.147,
+   0.138,
+   0.144
+  ],
+  "share": 0.44,
+  "srgb": "#6b686a",
+  "year": 2025
+ },
+ "w373067406": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.317,
+   0.26
+  ],
+  "share": 0.59,
+  "srgb": "#a2998b",
+  "year": 2026
+ },
+ "w373067408": {
+  "confidence": "high",
+  "linear": [
+   0.31,
+   0.222,
+   0.187
+  ],
+  "share": 0.49,
+  "srgb": "#978278",
+  "year": 2026
+ },
+ "w373067410": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.222,
+   0.184
+  ],
+  "share": 0.54,
+  "srgb": "#928277",
+  "year": 2026
+ },
+ "w373067412": {
+  "confidence": "high",
+  "linear": [
+   0.67,
+   0.686,
+   0.741
+  ],
+  "share": 0.92,
+  "srgb": "#d6d8df",
+  "year": 2026
+ },
+ "w373067414": {
+  "confidence": "high",
+  "linear": [
+   0.611,
+   0.626,
+   0.666
+  ],
+  "share": 0.75,
+  "srgb": "#cdcfd5",
+  "year": 2026
+ },
+ "w373067417": {
+  "confidence": "high",
+  "linear": [
+   0.305,
+   0.308,
+   0.3
+  ],
+  "share": 0.79,
+  "srgb": "#969795",
+  "year": 2026
+ },
+ "w373067419": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.141,
+   0.128
+  ],
+  "share": 0.43,
+  "srgb": "#6f6964",
+  "year": 2026
+ },
+ "w373067421": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.191,
+   0.16
+  ],
+  "share": 0.64,
+  "srgb": "#83796f",
+  "year": 2026
+ },
+ "w373067423": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.182,
+   0.164
+  ],
+  "share": 0.91,
+  "srgb": "#7e7671",
+  "year": 2026
+ },
+ "w373067425": {
+  "confidence": "high",
+  "linear": [
+   0.34,
+   0.348,
+   0.338
+  ],
+  "share": 0.58,
+  "srgb": "#9e9f9d",
+  "year": 2026
+ },
+ "w373067427": {
+  "confidence": "high",
+  "linear": [
+   0.323,
+   0.287,
+   0.228
+  ],
+  "share": 0.8,
+  "srgb": "#9a9283",
+  "year": 2026
+ },
+ "w373067429": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.226,
+   0.194
+  ],
+  "share": 0.74,
+  "srgb": "#7f837a",
+  "year": 2026
+ },
+ "w373067430": {
+  "confidence": "high",
+  "linear": [
+   0.625,
+   0.638,
+   0.684
+  ],
+  "share": 0.71,
+  "srgb": "#cfd1d8",
+  "year": 2024
+ },
+ "w373067434": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.233,
+   0.224
+  ],
+  "share": 0.94,
+  "srgb": "#878582",
+  "year": 2026
+ },
+ "w373067436": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.149,
+   0.114
+  ],
+  "share": 0.5,
+  "srgb": "#706c5f",
+  "year": 2026
+ },
+ "w373067450": {
+  "confidence": "low",
+  "linear": [
+   0.019,
+   0.031,
+   0.051
+  ],
+  "share": 0.56,
+  "srgb": "#253140",
+  "year": 2026
+ },
+ "w373067452": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.226,
+   0.205
+  ],
+  "share": 0.95,
+  "srgb": "#87837d",
+  "year": 2026
+ },
+ "w373067454": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.244,
+   0.198
+  ],
+  "share": 0.79,
+  "srgb": "#94877b",
+  "year": 2026
+ },
+ "w373067456": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.259,
+   0.252
+  ],
+  "share": 0.92,
+  "srgb": "#888b89",
+  "year": 2026
+ },
+ "w373067458": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.215,
+   0.194
+  ],
+  "share": 0.52,
+  "srgb": "#80807a",
+  "year": 2026
+ },
+ "w373067460": {
+  "confidence": "high",
+  "linear": [
+   0.181,
+   0.175,
+   0.17
+  ],
+  "share": 0.55,
+  "srgb": "#767473",
+  "year": 2026
+ },
+ "w373067618": {
+  "confidence": "high",
+  "linear": [
+   0.67,
+   0.686,
+   0.718
+  ],
+  "share": 0.73,
+  "srgb": "#d6d8dc",
+  "year": 2026
+ },
+ "w39020060": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.358,
+   0.333
+  ],
+  "share": 0.6,
+  "srgb": "#a5a19c",
+  "year": 2026
+ },
+ "w39020082": {
+  "confidence": "high",
+  "linear": [
+   0.63,
+   0.626,
+   0.609
+  ],
+  "share": 0.84,
+  "srgb": "#d0cfcd",
+  "year": 2026
+ },
+ "w39020086": {
+  "confidence": "low",
+  "linear": [
+   0.643,
+   0.645,
+   0.673
+  ],
+  "share": 0.33,
+  "srgb": "#d2d2d6",
+  "year": 2026
+ },
+ "w39020116": {
+  "confidence": "high",
+  "linear": [
+   0.363,
+   0.372,
+   0.378
+  ],
+  "share": 0.68,
+  "srgb": "#a2a4a5",
+  "year": 2026
+ },
+ "w39020120": {
+  "confidence": "high",
+  "linear": [
+   0.562,
+   0.563,
+   0.602
+  ],
+  "share": 0.48,
+  "srgb": "#c6c6cc",
+  "year": 2026
+ },
+ "w39020128": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.24,
+   0.235
+  ],
+  "share": 0.45,
+  "srgb": "#948685",
+  "year": 2026
+ },
+ "w39020130": {
+  "confidence": "high",
+  "linear": [
+   0.711,
+   0.728,
+   0.781
+  ],
+  "share": 0.61,
+  "srgb": "#dbdee5",
+  "year": 2026
+ },
+ "w39020131": {
+  "confidence": "high",
+  "linear": [
+   0.481,
+   0.475,
+   0.474
+  ],
+  "share": 0.56,
+  "srgb": "#b8b7b7",
+  "year": 2026
+ },
+ "w411542659": {
+  "confidence": "high",
+  "linear": [
+   0.454,
+   0.453,
+   0.444
+  ],
+  "share": 0.4,
+  "srgb": "#b3b3b2",
+  "year": 2026
+ },
+ "w411542756": {
+  "confidence": "high",
+  "linear": [
+   0.404,
+   0.403,
+   0.377
+  ],
+  "share": 0.89,
+  "srgb": "#aaaaa5",
+  "year": 2024
+ },
+ "w411543435": {
+  "confidence": "high",
+  "linear": [
+   0.443,
+   0.437,
+   0.4
+  ],
+  "share": 0.44,
+  "srgb": "#b2b1aa",
+  "year": 2026
+ },
+ "w411544401": {
+  "confidence": "high",
+  "linear": [
+   0.368,
+   0.377,
+   0.378
+  ],
+  "share": 0.63,
+  "srgb": "#a3a5a5",
+  "year": 2026
+ },
+ "w411545037": {
+  "confidence": "high",
+  "linear": [
+   0.602,
+   0.62,
+   0.658
+  ],
+  "share": 0.48,
+  "srgb": "#ccced4",
+  "year": 2024
+ },
+ "w411545207": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.198,
+   0.191
+  ],
+  "share": 0.88,
+  "srgb": "#7e7b79",
+  "year": 2026
+ },
+ "w411545870": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.215,
+   0.228
+  ],
+  "share": 0.73,
+  "srgb": "#7d8083",
+  "year": 2026
+ },
+ "w411545958": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.195,
+   0.17
+  ],
+  "share": 0.65,
+  "srgb": "#837a73",
+  "year": 2026
+ },
+ "w435423234": {
+  "confidence": "high",
+  "linear": [
+   0.704,
+   0.713,
+   0.789
+  ],
+  "share": 0.46,
+  "srgb": "#dadce6",
+  "year": 2026
+ },
+ "w44317053": {
+  "confidence": "high",
+  "linear": [
+   0.382,
+   0.377,
+   0.358
+  ],
+  "share": 0.47,
+  "srgb": "#a6a5a1",
+  "year": 2026
+ },
+ "w45727207": {
+  "confidence": "high",
+  "linear": [
+   0.402,
+   0.391,
+   0.373
+  ],
+  "share": 0.82,
+  "srgb": "#aaa8a4",
+  "year": 2026
+ },
+ "w467837309": {
+  "confidence": "high",
+  "linear": [
+   0.503,
+   0.503,
+   0.51
+  ],
+  "share": 0.65,
+  "srgb": "#bcbcbd",
+  "year": 2026
+ },
+ "w495570425": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.215,
+   0.224
+  ],
+  "share": 0.5,
+  "srgb": "#9b8082",
+  "year": 2026
+ },
+ "w496389304": {
+  "confidence": "low",
+  "linear": [
+   0.359,
+   0.353,
+   0.333
+  ],
+  "share": 0.28,
+  "srgb": "#a1a09c",
+  "year": 2026
+ },
+ "w497573932": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.259,
+   0.256
+  ],
+  "share": 0.53,
+  "srgb": "#8a8b8a",
+  "year": 2026
+ },
+ "w501289462": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.233,
+   0.209
+  ],
+  "share": 0.49,
+  "srgb": "#9b857e",
+  "year": 2026
+ },
+ "w594034896": {
+  "confidence": "high",
+  "linear": [
+   0.585,
+   0.586,
+   0.615
+  ],
+  "share": 0.4,
+  "srgb": "#c9c9ce",
+  "year": 2024
+ },
+ "w595458263": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.146,
+   0.151
+  ],
+  "share": 0.51,
+  "srgb": "#696b6c",
+  "year": 2026
+ },
+ "w595748478": {
+  "confidence": "high",
+  "linear": [
+   0.115,
+   0.117,
+   0.125
+  ],
+  "share": 0.54,
+  "srgb": "#5f6063",
+  "year": 2026
+ },
+ "w595748479": {
+  "confidence": "high",
+  "linear": [
+   0.301,
+   0.291,
+   0.26
+  ],
+  "share": 0.86,
+  "srgb": "#95938b",
+  "year": 2026
+ },
+ "w595748480": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.251,
+   0.22
+  ],
+  "share": 0.85,
+  "srgb": "#8b8981",
+  "year": 2026
+ },
+ "w595748481": {
+  "confidence": "high",
+  "linear": [
+   0.151,
+   0.146,
+   0.128
+  ],
+  "share": 0.6,
+  "srgb": "#6c6b64",
+  "year": 2026
+ },
+ "w595748482": {
+  "confidence": "high",
+  "linear": [
+   0.348,
+   0.359,
+   0.337
+  ],
+  "share": 0.75,
+  "srgb": "#9fa19d",
+  "year": 2024
+ },
+ "w595748483": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.198,
+   0.199
+  ],
+  "share": 0.48,
+  "srgb": "#797b7b",
+  "year": 2026
+ },
+ "w595748484": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.175,
+   0.187
+  ],
+  "share": 0.5,
+  "srgb": "#727478",
+  "year": 2026
+ },
+ "w595748485": {
+  "confidence": "low",
+  "linear": [
+   0.207,
+   0.179,
+   0.151
+  ],
+  "share": 0.8,
+  "srgb": "#7d756c",
+  "year": 2026
+ },
+ "w595748486": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.205,
+   0.194
+  ],
+  "share": 0.96,
+  "srgb": "#787d7a",
+  "year": 2026
+ },
+ "w595748487": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.175,
+   0.173
+  ],
+  "share": 0.94,
+  "srgb": "#727474",
+  "year": 2024
+ },
+ "w595748491": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.263,
+   0.252
+  ],
+  "share": 0.69,
+  "srgb": "#898c89",
+  "year": 2026
+ },
+ "w595748492": {
+  "confidence": "high",
+  "linear": [
+   0.131,
+   0.14,
+   0.143
+  ],
+  "share": 0.44,
+  "srgb": "#65686a",
+  "year": 2024
+ },
+ "w616791347": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.283,
+   0.251
+  ],
+  "share": 0.9,
+  "srgb": "#8c9189",
+  "year": 2024
+ },
+ "w616791352": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.406,
+   0.389
+  ],
+  "share": 0.65,
+  "srgb": "#ababa7",
+  "year": 2026
+ },
+ "w616791425": {
+  "confidence": "high",
+  "linear": [
+   0.314,
+   0.313,
+   0.3
+  ],
+  "share": 0.72,
+  "srgb": "#989895",
+  "year": 2026
+ },
+ "w616806888": {
+  "confidence": "high",
+  "linear": [
+   0.368,
+   0.326,
+   0.269
+  ],
+  "share": 0.7,
+  "srgb": "#a39b8e",
+  "year": 2026
+ },
+ "w616806889": {
+  "confidence": "high",
+  "linear": [
+   0.349,
+   0.321,
+   0.291
+  ],
+  "share": 0.64,
+  "srgb": "#a09a93",
+  "year": 2026
+ },
+ "w616806890": {
+  "confidence": "high",
+  "linear": [
+   0.318,
+   0.279,
+   0.264
+  ],
+  "share": 0.57,
+  "srgb": "#99908d",
+  "year": 2026
+ },
+ "w616806891": {
+  "confidence": "high",
+  "linear": [
+   0.532,
+   0.538,
+   0.555
+  ],
+  "share": 0.56,
+  "srgb": "#c1c2c4",
+  "year": 2026
+ },
+ "w616806892": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.233,
+   0.224
+  ],
+  "share": 0.83,
+  "srgb": "#838582",
+  "year": 2026
+ },
+ "w616806895": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.155,
+   0.151
+  ],
+  "share": 0.44,
+  "srgb": "#726e6c",
+  "year": 2026
+ },
+ "w649334874": {
+  "confidence": "low",
+  "linear": [
+   0.34,
+   0.3,
+   0.269
+  ],
+  "share": 0.34,
+  "srgb": "#9e958e",
+  "year": 2026
+ },
+ "w686208511": {
+  "confidence": "high",
+  "linear": [
+   0.154,
+   0.163,
+   0.157
+  ],
+  "share": 0.96,
+  "srgb": "#6d706e",
+  "year": 2026
+ },
+ "w686208512": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.279,
+   0.256
+  ],
+  "share": 0.73,
+  "srgb": "#8f908a",
+  "year": 2026
+ },
+ "w686208513": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.255,
+   0.224
+  ],
+  "share": 0.5,
+  "srgb": "#898a82",
+  "year": 2026
+ },
+ "w686208514": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.185,
+   0.167
+  ],
+  "share": 0.82,
+  "srgb": "#7c7772",
+  "year": 2026
+ },
+ "w686208515": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.244,
+   0.216
+  ],
+  "share": 0.75,
+  "srgb": "#868780",
+  "year": 2026
+ },
+ "w686208516": {
+  "confidence": "high",
+  "linear": [
+   0.24,
+   0.228,
+   0.21
+  ],
+  "share": 0.55,
+  "srgb": "#87837e",
+  "year": 2024
+ },
+ "w686208517": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.377,
+   0.378
+  ],
+  "share": 0.46,
+  "srgb": "#a4a5a5",
+  "year": 2026
+ },
+ "w686208518": {
+  "confidence": "high",
+  "linear": [
+   0.113,
+   0.119,
+   0.119
+  ],
+  "share": 0.58,
+  "srgb": "#5e6161",
+  "year": 2024
+ },
+ "w686208519": {
+  "confidence": "high",
+  "linear": [
+   0.103,
+   0.106,
+   0.102
+  ],
+  "share": 0.45,
+  "srgb": "#5a5c5a",
+  "year": 2025
+ },
+ "w686208520": {
+  "confidence": "high",
+  "linear": [
+   0.427,
+   0.437,
+   0.462
+  ],
+  "share": 0.97,
+  "srgb": "#afb1b5",
+  "year": 2026
+ },
+ "w686208521": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.191,
+   0.157
+  ],
+  "share": 0.87,
+  "srgb": "#83796e",
+  "year": 2026
+ },
+ "w686208522": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.179,
+   0.16
+  ],
+  "share": 0.96,
+  "srgb": "#7b756f",
+  "year": 2026
+ },
+ "w686208523": {
+  "confidence": "high",
+  "linear": [
+   0.605,
+   0.606,
+   0.63
+  ],
+  "share": 0.43,
+  "srgb": "#ccccd0",
+  "year": 2026
+ },
+ "w686208524": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.267,
+   0.235
+  ],
+  "share": 0.84,
+  "srgb": "#8f8d85",
+  "year": 2026
+ },
+ "w686208525": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.163,
+   0.17
+  ],
+  "share": 0.88,
+  "srgb": "#6e7073",
+  "year": 2026
+ },
+ "w686208526": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.233,
+   0.22
+  ],
+  "share": 0.9,
+  "srgb": "#838581",
+  "year": 2026
+ },
+ "w686208527": {
+  "confidence": "low",
+  "linear": [
+   0.024,
+   0.034,
+   0.048
+  ],
+  "share": 0.85,
+  "srgb": "#2b343e",
+  "year": 2026
+ },
+ "w686208528": {
+  "confidence": "high",
+  "linear": [
+   0.275,
+   0.238,
+   0.201
+  ],
+  "share": 0.69,
+  "srgb": "#8f867c",
+  "year": 2024
+ },
+ "w686208529": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.233,
+   0.22
+  ],
+  "share": 0.9,
+  "srgb": "#838581",
+  "year": 2026
+ },
+ "w686208530": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.198,
+   0.191
+  ],
+  "share": 0.6,
+  "srgb": "#7a7b79",
+  "year": 2026
+ },
+ "w686208531": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.248,
+   0.239
+  ],
+  "share": 0.82,
+  "srgb": "#848886",
+  "year": 2026
+ },
+ "w686208532": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.222,
+   0.216
+  ],
+  "share": 0.77,
+  "srgb": "#7f8280",
+  "year": 2026
+ },
+ "w686208533": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.377,
+   0.378
+  ],
+  "share": 0.58,
+  "srgb": "#a4a5a5",
+  "year": 2026
+ },
+ "w686208534": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.437,
+   0.474
+  ],
+  "share": 0.45,
+  "srgb": "#aeb1b7",
+  "year": 2026
+ },
+ "w686208535": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.179,
+   0.154
+  ],
+  "share": 0.95,
+  "srgb": "#81756d",
+  "year": 2026
+ },
+ "w686208536": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.24,
+   0.212
+  ],
+  "share": 0.91,
+  "srgb": "#88867f",
+  "year": 2026
+ },
+ "w686208538": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.401,
+   0.405
+  ],
+  "share": 0.47,
+  "srgb": "#abaaab",
+  "year": 2026
+ },
+ "w686208539": {
+  "confidence": "high",
+  "linear": [
+   0.109,
+   0.119,
+   0.119
+  ],
+  "share": 0.69,
+  "srgb": "#5d6161",
+  "year": 2024
+ },
+ "w686208540": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.382,
+   0.348
+  ],
+  "share": 0.54,
+  "srgb": "#aba69f",
+  "year": 2026
+ },
+ "w686208541": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.12,
+   0.114
+  ],
+  "share": 0.88,
+  "srgb": "#6a615f",
+  "year": 2026
+ },
+ "w686208542": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.138,
+   0.128
+  ],
+  "share": 0.65,
+  "srgb": "#6a6864",
+  "year": 2026
+ },
+ "w686208543": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.179,
+   0.191
+  ],
+  "share": 0.84,
+  "srgb": "#747579",
+  "year": 2026
+ },
+ "w686208649": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.155,
+   0.106
+  ],
+  "share": 0.68,
+  "srgb": "#746e5c",
+  "year": 2026
+ },
+ "w691360346": {
+  "confidence": "high",
+  "linear": [
+   0.112,
+   0.117,
+   0.122
+  ],
+  "share": 0.48,
+  "srgb": "#5e6062",
+  "year": 2026
+ },
+ "w691360347": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.287,
+   0.264
+  ],
+  "share": 0.56,
+  "srgb": "#90928d",
+  "year": 2026
+ },
+ "w691360350": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.3,
+   0.235
+  ],
+  "share": 0.89,
+  "srgb": "#9d9585",
+  "year": 2026
+ },
+ "w691360351": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.229,
+   0.228
+  ],
+  "share": 0.88,
+  "srgb": "#818483",
+  "year": 2026
+ },
+ "w691360352": {
+  "confidence": "low",
+  "linear": [
+   0.015,
+   0.025,
+   0.043
+  ],
+  "share": 0.61,
+  "srgb": "#202b3b",
+  "year": 2026
+ },
+ "w691360356": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.205,
+   0.194
+  ],
+  "share": 0.9,
+  "srgb": "#857d7a",
+  "year": 2026
+ },
+ "w691360357": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.287,
+   0.269
+  ],
+  "share": 0.51,
+  "srgb": "#8f928e",
+  "year": 2026
+ },
+ "w691360443": {
+  "confidence": "high",
+  "linear": [
+   0.153,
+   0.123,
+   0.097
+  ],
+  "share": 0.49,
+  "srgb": "#6d6258",
+  "year": 2024
+ },
+ "w691360444": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.24,
+   0.22
+  ],
+  "share": 0.95,
+  "srgb": "#858681",
+  "year": 2026
+ },
+ "w691360445": {
+  "confidence": "low",
+  "linear": [
+   0.017,
+   0.029,
+   0.046
+  ],
+  "share": 0.95,
+  "srgb": "#232f3d",
+  "year": 2026
+ },
+ "w691360446": {
+  "confidence": "high",
+  "linear": [
+   0.619,
+   0.632,
+   0.677
+  ],
+  "share": 0.42,
+  "srgb": "#ced0d7",
+  "year": 2024
+ },
+ "w691360447": {
+  "confidence": "high",
+  "linear": [
+   0.261,
+   0.236,
+   0.22
+  ],
+  "share": 0.55,
+  "srgb": "#8c8581",
+  "year": 2026
+ },
+ "w691360449": {
+  "confidence": "high",
+  "linear": [
+   0.103,
+   0.112,
+   0.117
+  ],
+  "share": 0.54,
+  "srgb": "#5a5e60",
+  "year": 2026
+ },
+ "w691360450": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.211,
+   0.194
+  ],
+  "share": 0.86,
+  "srgb": "#7f7f7a",
+  "year": 2026
+ },
+ "w691360451": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.251,
+   0.216
+  ],
+  "share": 0.53,
+  "srgb": "#8b8980",
+  "year": 2026
+ },
+ "w691360461": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.175,
+   0.167
+  ],
+  "share": 0.67,
+  "srgb": "#747472",
+  "year": 2026
+ },
+ "w691360463": {
+  "confidence": "high",
+  "linear": [
+   0.459,
+   0.47,
+   0.517
+  ],
+  "share": 0.61,
+  "srgb": "#b4b6be",
+  "year": 2026
+ },
+ "w691360464": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.16,
+   0.151
+  ],
+  "share": 0.54,
+  "srgb": "#6f6f6c",
+  "year": 2026
+ },
+ "w691360465": {
+  "confidence": "high",
+  "linear": [
+   0.213,
+   0.188,
+   0.17
+  ],
+  "share": 0.56,
+  "srgb": "#7f7873",
+  "year": 2026
+ },
+ "w691360466": {
+  "confidence": "high",
+  "linear": [
+   0.268,
+   0.28,
+   0.255
+  ],
+  "share": 0.47,
+  "srgb": "#8d908a",
+  "year": 2024
+ },
+ "w691360467": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.127,
+   0.117
+  ],
+  "share": 0.62,
+  "srgb": "#696460",
+  "year": 2026
+ },
+ "w691360468": {
+  "confidence": "high",
+  "linear": [
+   0.108,
+   0.11,
+   0.112
+  ],
+  "share": 0.65,
+  "srgb": "#5c5d5e",
+  "year": 2026
+ },
+ "w691360469": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.377,
+   0.383
+  ],
+  "share": 0.74,
+  "srgb": "#a5a5a6",
+  "year": 2026
+ },
+ "w691360470": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.275,
+   0.256
+  ],
+  "share": 0.62,
+  "srgb": "#8f8f8a",
+  "year": 2026
+ },
+ "w691360471": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.251,
+   0.235
+  ],
+  "share": 0.89,
+  "srgb": "#8b8985",
+  "year": 2026
+ },
+ "w691360472": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.218,
+   0.198
+  ],
+  "share": 0.61,
+  "srgb": "#83817b",
+  "year": 2026
+ },
+ "w691360473": {
+  "confidence": "high",
+  "linear": [
+   0.378,
+   0.387,
+   0.389
+  ],
+  "share": 0.59,
+  "srgb": "#a5a7a7",
+  "year": 2026
+ },
+ "w691360474": {
+  "confidence": "low",
+  "linear": [
+   0.078,
+   0.086,
+   0.104
+  ],
+  "share": 0.4,
+  "srgb": "#4f535b",
+  "year": 2026
+ },
+ "w691360475": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.222,
+   0.194
+  ],
+  "share": 0.53,
+  "srgb": "#86827a",
+  "year": 2026
+ },
+ "w691360476": {
+  "confidence": "high",
+  "linear": [
+   0.159,
+   0.118,
+   0.084
+  ],
+  "share": 0.47,
+  "srgb": "#6f6152",
+  "year": 2025
+ },
+ "w691360477": {
+  "confidence": "high",
+  "linear": [
+   0.127,
+   0.135,
+   0.139
+  ],
+  "share": 0.87,
+  "srgb": "#646768",
+  "year": 2026
+ },
+ "w691360478": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.188,
+   0.173
+  ],
+  "share": 0.76,
+  "srgb": "#7b7874",
+  "year": 2026
+ },
+ "w691360479": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.175,
+   0.154
+  ],
+  "share": 0.94,
+  "srgb": "#80746d",
+  "year": 2026
+ },
+ "w691360480": {
+  "confidence": "high",
+  "linear": [
+   0.133,
+   0.142,
+   0.143
+  ],
+  "share": 0.99,
+  "srgb": "#66696a",
+  "year": 2024
+ },
+ "w691360481": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.163,
+   0.151
+  ],
+  "share": 0.61,
+  "srgb": "#72706c",
+  "year": 2026
+ },
+ "w691360482": {
+  "confidence": "high",
+  "linear": [
+   0.354,
+   0.353,
+   0.338
+  ],
+  "share": 0.75,
+  "srgb": "#a1a09d",
+  "year": 2026
+ },
+ "w691360483": {
+  "confidence": "low",
+  "linear": [
+   0.187,
+   0.152,
+   0.145
+  ],
+  "share": 0.28,
+  "srgb": "#786d6a",
+  "year": 2026
+ },
+ "w691360484": {
+  "confidence": "high",
+  "linear": [
+   0.753,
+   0.771,
+   0.924
+  ],
+  "share": 0.7,
+  "srgb": "#e1e3f6",
+  "year": 2026
+ },
+ "w691360485": {
+  "confidence": "low",
+  "linear": [
+   0.013,
+   0.026,
+   0.046
+  ],
+  "share": 0.64,
+  "srgb": "#1e2c3d",
+  "year": 2026
+ },
+ "w691360486": {
+  "confidence": "high",
+  "linear": [
+   0.47,
+   0.481,
+   0.492
+  ],
+  "share": 0.77,
+  "srgb": "#b6b8ba",
+  "year": 2026
+ },
+ "w691360487": {
+  "confidence": "high",
+  "linear": [
+   0.345,
+   0.358,
+   0.353
+  ],
+  "share": 0.9,
+  "srgb": "#9fa1a0",
+  "year": 2026
+ },
+ "w691360488": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.406,
+   0.416
+  ],
+  "share": 0.94,
+  "srgb": "#a8abad",
+  "year": 2026
+ },
+ "w691360489": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.24,
+   0.191
+  ],
+  "share": 0.51,
+  "srgb": "#8f8679",
+  "year": 2026
+ },
+ "w691360490": {
+  "confidence": "high",
+  "linear": [
+   0.161,
+   0.131,
+   0.104
+  ],
+  "share": 0.55,
+  "srgb": "#70655b",
+  "year": 2025
+ },
+ "w691360492": {
+  "confidence": "low",
+  "linear": [
+   0.19,
+   0.175,
+   0.16
+  ],
+  "share": 0.8,
+  "srgb": "#79746f",
+  "year": 2026
+ },
+ "w691360493": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.185,
+   0.17
+  ],
+  "share": 0.94,
+  "srgb": "#797773",
+  "year": 2026
+ },
+ "w691360494": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.201,
+   0.191
+  ],
+  "share": 0.87,
+  "srgb": "#7b7c79",
+  "year": 2026
+ },
+ "w691360495": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.222,
+   0.205
+  ],
+  "share": 0.62,
+  "srgb": "#84827d",
+  "year": 2026
+ },
+ "w691360496": {
+  "confidence": "high",
+  "linear": [
+   0.14,
+   0.119,
+   0.108
+  ],
+  "share": 0.49,
+  "srgb": "#69615c",
+  "year": 2024
+ },
+ "w691360497": {
+  "confidence": "high",
+  "linear": [
+   0.331,
+   0.283,
+   0.216
+  ],
+  "share": 0.64,
+  "srgb": "#9c9180",
+  "year": 2026
+ },
+ "w691360498": {
+  "confidence": "high",
+  "linear": [
+   0.165,
+   0.149,
+   0.125
+  ],
+  "share": 0.56,
+  "srgb": "#716c63",
+  "year": 2026
+ },
+ "w691360499": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.198,
+   0.173
+  ],
+  "share": 0.93,
+  "srgb": "#837b74",
+  "year": 2026
+ },
+ "w691360502": {
+  "confidence": "high",
+  "linear": [
+   0.305,
+   0.308,
+   0.291
+  ],
+  "share": 0.54,
+  "srgb": "#969793",
+  "year": 2026
+ },
+ "w691360503": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.198,
+   0.191
+  ],
+  "share": 0.59,
+  "srgb": "#787b79",
+  "year": 2026
+ },
+ "w691360504": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.236,
+   0.212
+  ],
+  "share": 0.59,
+  "srgb": "#8d857f",
+  "year": 2026
+ },
+ "w691360505": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.208,
+   0.18
+  ],
+  "share": 0.6,
+  "srgb": "#867e76",
+  "year": 2026
+ },
+ "w691360506": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.201,
+   0.209
+  ],
+  "share": 0.42,
+  "srgb": "#787c7e",
+  "year": 2026
+ },
+ "w691360507": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.263,
+   0.228
+  ],
+  "share": 0.51,
+  "srgb": "#908c83",
+  "year": 2026
+ },
+ "w691360508": {
+  "confidence": "high",
+  "linear": [
+   0.112,
+   0.12,
+   0.117
+  ],
+  "share": 0.49,
+  "srgb": "#5e6160",
+  "year": 2026
+ },
+ "w691360509": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.185,
+   0.145
+  ],
+  "share": 0.69,
+  "srgb": "#7c776a",
+  "year": 2026
+ },
+ "w691360510": {
+  "confidence": "low",
+  "linear": [
+   0.037,
+   0.055,
+   0.071
+  ],
+  "share": 0.55,
+  "srgb": "#36424b",
+  "year": 2026
+ },
+ "w691360511": {
+  "confidence": "low",
+  "linear": [
+   0.019,
+   0.032,
+   0.043
+  ],
+  "share": 0.98,
+  "srgb": "#25323b",
+  "year": 2026
+ },
+ "w691360512": {
+  "confidence": "high",
+  "linear": [
+   0.13,
+   0.125,
+   0.104
+  ],
+  "share": 0.53,
+  "srgb": "#65635b",
+  "year": 2026
+ },
+ "w691360513": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.146,
+   0.151
+  ],
+  "share": 0.54,
+  "srgb": "#6a6b6c",
+  "year": 2026
+ },
+ "w691360514": {
+  "confidence": "high",
+  "linear": [
+   0.285,
+   0.291,
+   0.264
+  ],
+  "share": 0.51,
+  "srgb": "#91938d",
+  "year": 2026
+ },
+ "w691360515": {
+  "confidence": "high",
+  "linear": [
+   0.314,
+   0.296,
+   0.254
+  ],
+  "share": 0.66,
+  "srgb": "#98948a",
+  "year": 2026
+ },
+ "w691360516": {
+  "confidence": "high",
+  "linear": [
+   0.155,
+   0.163,
+   0.168
+  ],
+  "share": 0.88,
+  "srgb": "#6e7072",
+  "year": 2024
+ },
+ "w691360517": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.248,
+   0.224
+  ],
+  "share": 0.79,
+  "srgb": "#888882",
+  "year": 2026
+ },
+ "w691360518": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.175,
+   0.17
+  ],
+  "share": 0.74,
+  "srgb": "#727473",
+  "year": 2026
+ },
+ "w691360527": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.146,
+   0.145
+  ],
+  "share": 0.6,
+  "srgb": "#706b6a",
+  "year": 2026
+ },
+ "w692101109": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.198,
+   0.184
+  ],
+  "share": 0.75,
+  "srgb": "#7b7b77",
+  "year": 2026
+ },
+ "w692101110": {
+  "confidence": "high",
+  "linear": [
+   0.122,
+   0.127,
+   0.13
+  ],
+  "share": 0.43,
+  "srgb": "#626465",
+  "year": 2026
+ },
+ "w692101111": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.3,
+   0.295
+  ],
+  "share": 0.84,
+  "srgb": "#939594",
+  "year": 2026
+ },
+ "w692101112": {
+  "confidence": "low",
+  "linear": [
+   0.051,
+   0.051,
+   0.058
+  ],
+  "share": 0.56,
+  "srgb": "#404044",
+  "year": 2026
+ },
+ "w692101113": {
+  "confidence": "low",
+  "linear": [
+   0.015,
+   0.019,
+   0.022
+  ],
+  "share": 0.96,
+  "srgb": "#202629",
+  "year": 2024
+ },
+ "w692101114": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.24,
+   0.22
+  ],
+  "share": 0.75,
+  "srgb": "#878681",
+  "year": 2026
+ },
+ "w692101118": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.229,
+   0.216
+  ],
+  "share": 0.69,
+  "srgb": "#848480",
+  "year": 2026
+ },
+ "w692101120": {
+  "confidence": "high",
+  "linear": [
+   0.137,
+   0.143,
+   0.145
+  ],
+  "share": 0.67,
+  "srgb": "#686a6a",
+  "year": 2026
+ },
+ "w692101121": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.201,
+   0.184
+  ],
+  "share": 0.81,
+  "srgb": "#7d7c77",
+  "year": 2026
+ },
+ "w692101122": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.175,
+   0.18
+  ],
+  "share": 0.48,
+  "srgb": "#727476",
+  "year": 2026
+ },
+ "w692101124": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.166,
+   0.157
+  ],
+  "share": 0.75,
+  "srgb": "#72716e",
+  "year": 2026
+ },
+ "w692101125": {
+  "confidence": "high",
+  "linear": [
+   0.178,
+   0.182,
+   0.187
+  ],
+  "share": 0.53,
+  "srgb": "#757678",
+  "year": 2026
+ },
+ "w692101167": {
+  "confidence": "low",
+  "linear": [
+   0.047,
+   0.057,
+   0.085
+  ],
+  "share": 0.45,
+  "srgb": "#3d4352",
+  "year": 2026
+ },
+ "w692101168": {
+  "confidence": "high",
+  "linear": [
+   0.427,
+   0.437,
+   0.444
+  ],
+  "share": 0.54,
+  "srgb": "#afb1b2",
+  "year": 2026
+ },
+ "w692101169": {
+  "confidence": "high",
+  "linear": [
+   0.178,
+   0.157,
+   0.13
+  ],
+  "share": 0.63,
+  "srgb": "#756f65",
+  "year": 2026
+ },
+ "w692101170": {
+  "confidence": "high",
+  "linear": [
+   0.087,
+   0.106,
+   0.146
+  ],
+  "share": 0.95,
+  "srgb": "#535c6b",
+  "year": 2025
+ },
+ "w692101171": {
+  "confidence": "high",
+  "linear": [
+   0.15,
+   0.155,
+   0.154
+  ],
+  "share": 0.84,
+  "srgb": "#6c6e6d",
+  "year": 2024
+ },
+ "w692101172": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.198,
+   0.209
+  ],
+  "share": 0.7,
+  "srgb": "#797b7e",
+  "year": 2026
+ },
+ "w692101173": {
+  "confidence": "high",
+  "linear": [
+   0.273,
+   0.275,
+   0.282
+  ],
+  "share": 0.82,
+  "srgb": "#8f8f91",
+  "year": 2026
+ },
+ "w692101182": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.291,
+   0.3
+  ],
+  "share": 0.56,
+  "srgb": "#929395",
+  "year": 2026
+ },
+ "w692101183": {
+  "confidence": "high",
+  "linear": [
+   0.11,
+   0.12,
+   0.125
+  ],
+  "share": 0.67,
+  "srgb": "#5d6163",
+  "year": 2026
+ },
+ "w692101185": {
+  "confidence": "high",
+  "linear": [
+   0.332,
+   0.306,
+   0.258
+  ],
+  "share": 0.48,
+  "srgb": "#9c968b",
+  "year": 2024
+ },
+ "w692101186": {
+  "confidence": "high",
+  "linear": [
+   0.218,
+   0.218,
+   0.201
+  ],
+  "share": 0.96,
+  "srgb": "#81817c",
+  "year": 2024
+ },
+ "w692348926": {
+  "confidence": "high",
+  "linear": [
+   0.34,
+   0.304,
+   0.235
+  ],
+  "share": 0.72,
+  "srgb": "#9e9685",
+  "year": 2026
+ },
+ "w692348927": {
+  "confidence": "high",
+  "linear": [
+   0.277,
+   0.255,
+   0.224
+  ],
+  "share": 0.77,
+  "srgb": "#8f8a82",
+  "year": 2026
+ },
+ "w692348928": {
+  "confidence": "high",
+  "linear": [
+   0.407,
+   0.412,
+   0.41
+  ],
+  "share": 0.81,
+  "srgb": "#abacac",
+  "year": 2026
+ },
+ "w692348930": {
+  "confidence": "low",
+  "linear": [
+   0.193,
+   0.175,
+   0.16
+  ],
+  "share": 0.71,
+  "srgb": "#7a746f",
+  "year": 2026
+ },
+ "w692348931": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.163,
+   0.17
+  ],
+  "share": 0.95,
+  "srgb": "#6e7073",
+  "year": 2026
+ },
+ "w692348932": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.259,
+   0.228
+  ],
+  "share": 0.74,
+  "srgb": "#928b83",
+  "year": 2026
+ },
+ "w692348933": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.236,
+   0.216
+  ],
+  "share": 0.63,
+  "srgb": "#878580",
+  "year": 2026
+ },
+ "w692348934": {
+  "confidence": "low",
+  "linear": [
+   0.059,
+   0.06,
+   0.061
+  ],
+  "share": 0.76,
+  "srgb": "#454546",
+  "year": 2026
+ },
+ "w692348935": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.205,
+   0.184
+  ],
+  "share": 0.62,
+  "srgb": "#7c7d77",
+  "year": 2026
+ },
+ "w692348936": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.279,
+   0.264
+  ],
+  "share": 0.83,
+  "srgb": "#8e908d",
+  "year": 2026
+ },
+ "w692348937": {
+  "confidence": "high",
+  "linear": [
+   0.285,
+   0.283,
+   0.264
+  ],
+  "share": 0.72,
+  "srgb": "#91918d",
+  "year": 2026
+ },
+ "w692348938": {
+  "confidence": "high",
+  "linear": [
+   0.224,
+   0.229,
+   0.228
+  ],
+  "share": 0.78,
+  "srgb": "#828483",
+  "year": 2026
+ },
+ "w692348939": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.344,
+   0.343
+  ],
+  "share": 0.41,
+  "srgb": "#9d9e9e",
+  "year": 2026
+ },
+ "w692348940": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.211,
+   0.205
+  ],
+  "share": 0.62,
+  "srgb": "#7e7f7d",
+  "year": 2026
+ },
+ "w692348941": {
+  "confidence": "high",
+  "linear": [
+   0.124,
+   0.133,
+   0.139
+  ],
+  "share": 0.69,
+  "srgb": "#636668",
+  "year": 2026
+ },
+ "w692348942": {
+  "confidence": "high",
+  "linear": [
+   0.174,
+   0.185,
+   0.201
+  ],
+  "share": 0.52,
+  "srgb": "#74777c",
+  "year": 2026
+ },
+ "w692348943": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.218,
+   0.216
+  ],
+  "share": 0.92,
+  "srgb": "#7e8180",
+  "year": 2026
+ },
+ "w692348944": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.432,
+   0.439
+  ],
+  "share": 0.54,
+  "srgb": "#aeb0b1",
+  "year": 2026
+ },
+ "w692348945": {
+  "confidence": "high",
+  "linear": [
+   0.244,
+   0.237,
+   0.223
+  ],
+  "share": 0.51,
+  "srgb": "#878682",
+  "year": 2025
+ },
+ "w692348946": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.222,
+   0.212
+  ],
+  "share": 0.86,
+  "srgb": "#81827f",
+  "year": 2026
+ },
+ "w692348947": {
+  "confidence": "low",
+  "linear": [
+   0.028,
+   0.036,
+   0.054
+  ],
+  "share": 0.59,
+  "srgb": "#2f3542",
+  "year": 2026
+ },
+ "w692348948": {
+  "confidence": "high",
+  "linear": [
+   0.217,
+   0.219,
+   0.22
+  ],
+  "share": 0.45,
+  "srgb": "#808181",
+  "year": 2025
+ },
+ "w692348949": {
+  "confidence": "high",
+  "linear": [
+   0.146,
+   0.12,
+   0.068
+  ],
+  "share": 0.88,
+  "srgb": "#6b614a",
+  "year": 2025
+ },
+ "w692348950": {
+  "confidence": "low",
+  "linear": [
+   0.017,
+   0.023,
+   0.033
+  ],
+  "share": 1.0,
+  "srgb": "#242a33",
+  "year": 2024
+ },
+ "w692348951": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.236,
+   0.205
+  ],
+  "share": 0.83,
+  "srgb": "#86857d",
+  "year": 2026
+ },
+ "w692348952": {
+  "confidence": "high",
+  "linear": [
+   0.127,
+   0.115,
+   0.104
+  ],
+  "share": 0.46,
+  "srgb": "#645f5b",
+  "year": 2026
+ },
+ "w692348954": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.263,
+   0.26
+  ],
+  "share": 0.87,
+  "srgb": "#8a8c8b",
+  "year": 2026
+ },
+ "w692348955": {
+  "confidence": "high",
+  "linear": [
+   0.171,
+   0.182,
+   0.191
+  ],
+  "share": 0.82,
+  "srgb": "#737679",
+  "year": 2026
+ },
+ "w692348956": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.259,
+   0.212
+  ],
+  "share": 0.64,
+  "srgb": "#948b7f",
+  "year": 2026
+ },
+ "w692348957": {
+  "confidence": "high",
+  "linear": [
+   0.119,
+   0.127,
+   0.136
+  ],
+  "share": 1.0,
+  "srgb": "#616467",
+  "year": 2026
+ },
+ "w692348958": {
+  "confidence": "high",
+  "linear": [
+   0.145,
+   0.152,
+   0.157
+  ],
+  "share": 0.95,
+  "srgb": "#6a6d6e",
+  "year": 2026
+ },
+ "w692348959": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.188,
+   0.184
+  ],
+  "share": 0.77,
+  "srgb": "#7d7877",
+  "year": 2026
+ },
+ "w692348960": {
+  "confidence": "high",
+  "linear": [
+   0.197,
+   0.179,
+   0.16
+  ],
+  "share": 0.88,
+  "srgb": "#7b756f",
+  "year": 2026
+ },
+ "w692348961": {
+  "confidence": "high",
+  "linear": [
+   0.16,
+   0.169,
+   0.194
+  ],
+  "share": 0.5,
+  "srgb": "#6f727a",
+  "year": 2026
+ },
+ "w692348962": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.251,
+   0.228
+  ],
+  "share": 0.52,
+  "srgb": "#8a8983",
+  "year": 2026
+ },
+ "w692348963": {
+  "confidence": "high",
+  "linear": [
+   0.112,
+   0.127,
+   0.13
+  ],
+  "share": 0.41,
+  "srgb": "#5e6465",
+  "year": 2026
+ },
+ "w692348964": {
+  "confidence": "high",
+  "linear": [
+   0.249,
+   0.248,
+   0.224
+  ],
+  "share": 0.82,
+  "srgb": "#898882",
+  "year": 2026
+ },
+ "w692348965": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.283,
+   0.277
+  ],
+  "share": 0.94,
+  "srgb": "#8e9190",
+  "year": 2026
+ },
+ "w692348966": {
+  "confidence": "high",
+  "linear": [
+   0.119,
+   0.122,
+   0.122
+  ],
+  "share": 0.5,
+  "srgb": "#616262",
+  "year": 2026
+ },
+ "w692348967": {
+  "confidence": "high",
+  "linear": [
+   0.108,
+   0.115,
+   0.122
+  ],
+  "share": 0.65,
+  "srgb": "#5c5f62",
+  "year": 2026
+ },
+ "w692348968": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.244,
+   0.232
+  ],
+  "share": 0.91,
+  "srgb": "#858784",
+  "year": 2026
+ },
+ "w692348969": {
+  "confidence": "high",
+  "linear": [
+   0.227,
+   0.222,
+   0.194
+  ],
+  "share": 0.7,
+  "srgb": "#83827a",
+  "year": 2026
+ },
+ "w692348970": {
+  "confidence": "high",
+  "linear": [
+   0.2,
+   0.185,
+   0.167
+  ],
+  "share": 0.94,
+  "srgb": "#7c7772",
+  "year": 2026
+ },
+ "w692348971": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.244,
+   0.244
+  ],
+  "share": 0.64,
+  "srgb": "#868787",
+  "year": 2026
+ },
+ "w692348972": {
+  "confidence": "high",
+  "linear": [
+   0.151,
+   0.157,
+   0.17
+  ],
+  "share": 0.91,
+  "srgb": "#6c6f73",
+  "year": 2026
+ },
+ "w692348973": {
+  "confidence": "high",
+  "linear": [
+   0.253,
+   0.267,
+   0.26
+  ],
+  "share": 0.83,
+  "srgb": "#8a8d8b",
+  "year": 2026
+ },
+ "w692348974": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.267,
+   0.224
+  ],
+  "share": 0.63,
+  "srgb": "#948d82",
+  "year": 2026
+ },
+ "w692348975": {
+  "confidence": "high",
+  "linear": [
+   0.648,
+   0.662,
+   0.71
+  ],
+  "share": 0.42,
+  "srgb": "#d3d5db",
+  "year": 2024
+ },
+ "w692348976": {
+  "confidence": "high",
+  "linear": [
+   0.289,
+   0.251,
+   0.205
+  ],
+  "share": 0.47,
+  "srgb": "#92897d",
+  "year": 2026
+ },
+ "w692348977": {
+  "confidence": "high",
+  "linear": [
+   0.242,
+   0.251,
+   0.248
+  ],
+  "share": 0.63,
+  "srgb": "#878988",
+  "year": 2026
+ },
+ "w692900332": {
+  "confidence": "high",
+  "linear": [
+   0.103,
+   0.102,
+   0.095
+  ],
+  "share": 0.7,
+  "srgb": "#5a5a57",
+  "year": 2025
+ },
+ "w692900333": {
+  "confidence": "high",
+  "linear": [
+   0.454,
+   0.459,
+   0.474
+  ],
+  "share": 0.48,
+  "srgb": "#b3b4b7",
+  "year": 2026
+ },
+ "w692900334": {
+  "confidence": "high",
+  "linear": [
+   0.433,
+   0.443,
+   0.468
+  ],
+  "share": 0.86,
+  "srgb": "#b0b2b6",
+  "year": 2026
+ },
+ "w692900335": {
+  "confidence": "high",
+  "linear": [
+   0.314,
+   0.313,
+   0.311
+  ],
+  "share": 0.82,
+  "srgb": "#989897",
+  "year": 2026
+ },
+ "w692900336": {
+  "confidence": "low",
+  "linear": [
+   0.016,
+   0.025,
+   0.032
+  ],
+  "share": 0.94,
+  "srgb": "#222b32",
+  "year": 2026
+ },
+ "w692900337": {
+  "confidence": "low",
+  "linear": [
+   0.285,
+   0.281,
+   0.212
+  ],
+  "share": 0.67,
+  "srgb": "#91917f",
+  "year": 2026
+ },
+ "w692900338": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.188,
+   0.17
+  ],
+  "share": 0.81,
+  "srgb": "#817873",
+  "year": 2026
+ },
+ "w692900339": {
+  "confidence": "high",
+  "linear": [
+   0.265,
+   0.251,
+   0.224
+  ],
+  "share": 0.71,
+  "srgb": "#8d8982",
+  "year": 2026
+ },
+ "w692900341": {
+  "confidence": "high",
+  "linear": [
+   0.247,
+   0.218,
+   0.179
+  ],
+  "share": 0.6,
+  "srgb": "#888175",
+  "year": 2024
+ },
+ "w692900342": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.185,
+   0.173
+  ],
+  "share": 0.97,
+  "srgb": "#797774",
+  "year": 2026
+ },
+ "w692900343": {
+  "confidence": "low",
+  "linear": [
+   0.03,
+   0.038,
+   0.065
+  ],
+  "share": 0.71,
+  "srgb": "#313748",
+  "year": 2026
+ },
+ "w692900345": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.201,
+   0.187
+  ],
+  "share": 0.72,
+  "srgb": "#857c78",
+  "year": 2026
+ },
+ "w692900346": {
+  "confidence": "high",
+  "linear": [
+   0.224,
+   0.198,
+   0.177
+  ],
+  "share": 0.88,
+  "srgb": "#827b75",
+  "year": 2026
+ },
+ "w692900347": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.215,
+   0.201
+  ],
+  "share": 0.85,
+  "srgb": "#86807c",
+  "year": 2026
+ },
+ "w692900348": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.267,
+   0.244
+  ],
+  "share": 0.86,
+  "srgb": "#8e8d87",
+  "year": 2026
+ },
+ "w692900349": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.226,
+   0.205
+  ],
+  "share": 0.91,
+  "srgb": "#8b837d",
+  "year": 2026
+ },
+ "w692900355": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.175,
+   0.16
+  ],
+  "share": 0.9,
+  "srgb": "#77746f",
+  "year": 2026
+ },
+ "w692900356": {
+  "confidence": "high",
+  "linear": [
+   0.359,
+   0.367,
+   0.373
+  ],
+  "share": 0.82,
+  "srgb": "#a1a3a4",
+  "year": 2026
+ },
+ "w692900357": {
+  "confidence": "high",
+  "linear": [
+   0.187,
+   0.185,
+   0.17
+  ],
+  "share": 0.93,
+  "srgb": "#787773",
+  "year": 2026
+ },
+ "w692900358": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.179,
+   0.16
+  ],
+  "share": 0.96,
+  "srgb": "#7c756f",
+  "year": 2026
+ },
+ "w692900359": {
+  "confidence": "high",
+  "linear": [
+   0.122,
+   0.117,
+   0.106
+  ],
+  "share": 0.55,
+  "srgb": "#62605c",
+  "year": 2026
+ },
+ "w692900360": {
+  "confidence": "high",
+  "linear": [
+   0.238,
+   0.219,
+   0.195
+  ],
+  "share": 0.49,
+  "srgb": "#86817a",
+  "year": 2025
+ },
+ "w692900361": {
+  "confidence": "high",
+  "linear": [
+   0.193,
+   0.201,
+   0.205
+  ],
+  "share": 0.87,
+  "srgb": "#7a7c7d",
+  "year": 2026
+ },
+ "w692900362": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.146,
+   0.148
+  ],
+  "share": 0.93,
+  "srgb": "#6a6b6b",
+  "year": 2026
+ },
+ "w692900363": {
+  "confidence": "low",
+  "linear": [
+   0.363,
+   0.387,
+   0.45
+  ],
+  "share": 0.36,
+  "srgb": "#a2a7b3",
+  "year": 2026
+ },
+ "w692900364": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.255,
+   0.244
+  ],
+  "share": 0.62,
+  "srgb": "#888a87",
+  "year": 2026
+ },
+ "w692900365": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.244,
+   0.235
+  ],
+  "share": 0.82,
+  "srgb": "#858785",
+  "year": 2026
+ },
+ "w692900366": {
+  "confidence": "high",
+  "linear": [
+   0.231,
+   0.24,
+   0.228
+  ],
+  "share": 0.89,
+  "srgb": "#848683",
+  "year": 2026
+ },
+ "w693451665": {
+  "confidence": "low",
+  "linear": [
+   0.015,
+   0.022,
+   0.029
+  ],
+  "share": 0.95,
+  "srgb": "#21282f",
+  "year": 2024
+ },
+ "w693451666": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.263,
+   0.201
+  ],
+  "share": 0.56,
+  "srgb": "#948c7c",
+  "year": 2026
+ },
+ "w755757734": {
+  "confidence": "high",
+  "linear": [
+   0.297,
+   0.296,
+   0.277
+  ],
+  "share": 0.78,
+  "srgb": "#949490",
+  "year": 2026
+ },
+ "w758181696": {
+  "confidence": "high",
+  "linear": [
+   0.65,
+   0.665,
+   0.711
+  ],
+  "share": 0.48,
+  "srgb": "#d3d5db",
+  "year": 2026
+ },
+ "w758181697": {
+  "confidence": "high",
+  "linear": [
+   0.178,
+   0.179,
+   0.194
+  ],
+  "share": 0.73,
+  "srgb": "#75757a",
+  "year": 2026
+ },
+ "w758181698": {
+  "confidence": "high",
+  "linear": [
+   0.101,
+   0.123,
+   0.133
+  ],
+  "share": 0.49,
+  "srgb": "#596266",
+  "year": 2024
+ },
+ "w758181701": {
+  "confidence": "low",
+  "linear": [
+   0.047,
+   0.052,
+   0.063
+  ],
+  "share": 0.55,
+  "srgb": "#3d4147",
+  "year": 2026
+ },
+ "w758181702": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.218,
+   0.191
+  ],
+  "share": 0.83,
+  "srgb": "#888179",
+  "year": 2026
+ },
+ "w758181703": {
+  "confidence": "low",
+  "linear": [
+   0.024,
+   0.031,
+   0.048
+  ],
+  "share": 1.0,
+  "srgb": "#2b313e",
+  "year": 2026
+ },
+ "w758181704": {
+  "confidence": "low",
+  "linear": [
+   0.015,
+   0.023,
+   0.042
+  ],
+  "share": 1.0,
+  "srgb": "#202a3a",
+  "year": 2026
+ },
+ "w766804838": {
+  "confidence": "high",
+  "linear": [
+   0.136,
+   0.15,
+   0.157
+  ],
+  "share": 0.93,
+  "srgb": "#676c6e",
+  "year": 2024
+ },
+ "w766804839": {
+  "confidence": "low",
+  "linear": [
+   0.044,
+   0.049,
+   0.058
+  ],
+  "share": 0.62,
+  "srgb": "#3b3f44",
+  "year": 2026
+ },
+ "w776799504": {
+  "confidence": "high",
+  "linear": [
+   0.207,
+   0.195,
+   0.17
+  ],
+  "share": 0.97,
+  "srgb": "#7d7a73",
+  "year": 2026
+ },
+ "w776799505": {
+  "confidence": "high",
+  "linear": [
+   0.492,
+   0.486,
+   0.486
+  ],
+  "share": 0.41,
+  "srgb": "#bab9b9",
+  "year": 2026
+ },
+ "w781468580": {
+  "confidence": "low",
+  "linear": [
+   0.084,
+   0.08,
+   0.056
+  ],
+  "share": 0.39,
+  "srgb": "#525043",
+  "year": 2026
+ },
+ "w781468581": {
+  "confidence": "high",
+  "linear": [
+   0.212,
+   0.168,
+   0.146
+  ],
+  "share": 0.74,
+  "srgb": "#7f726b",
+  "year": 2024
+ },
+ "w781468582": {
+  "confidence": "high",
+  "linear": [
+   0.099,
+   0.117,
+   0.151
+  ],
+  "share": 0.98,
+  "srgb": "#58606c",
+  "year": 2026
+ },
+ "w781468583": {
+  "confidence": "high",
+  "linear": [
+   0.422,
+   0.432,
+   0.433
+  ],
+  "share": 1.0,
+  "srgb": "#aeb0b0",
+  "year": 2026
+ },
+ "w781468586": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.211,
+   0.212
+  ],
+  "share": 0.8,
+  "srgb": "#7c7f7f",
+  "year": 2026
+ },
+ "w781468587": {
+  "confidence": "high",
+  "linear": [
+   0.492,
+   0.486,
+   0.492
+  ],
+  "share": 0.82,
+  "srgb": "#bab9ba",
+  "year": 2026
+ },
+ "w781468588": {
+  "confidence": "high",
+  "linear": [
+   0.282,
+   0.221,
+   0.179
+  ],
+  "share": 0.7,
+  "srgb": "#918275",
+  "year": 2024
+ },
+ "w781468589": {
+  "confidence": "high",
+  "linear": [
+   0.119,
+   0.125,
+   0.133
+  ],
+  "share": 0.51,
+  "srgb": "#616366",
+  "year": 2024
+ },
+ "w781468590": {
+  "confidence": "high",
+  "linear": [
+   0.203,
+   0.169,
+   0.157
+  ],
+  "share": 0.92,
+  "srgb": "#7c726e",
+  "year": 2026
+ },
+ "w781468591": {
+  "confidence": "high",
+  "linear": [
+   0.168,
+   0.149,
+   0.139
+  ],
+  "share": 1.0,
+  "srgb": "#726c68",
+  "year": 2026
+ },
+ "w781468592": {
+  "confidence": "high",
+  "linear": [
+   0.235,
+   0.198,
+   0.18
+  ],
+  "share": 0.84,
+  "srgb": "#857b76",
+  "year": 2026
+ },
+ "w781663231": {
+  "confidence": "low",
+  "linear": [
+   0.19,
+   0.201,
+   0.241
+  ],
+  "share": 0.31,
+  "srgb": "#797c87",
+  "year": 2026
+ },
+ "w781663238": {
+  "confidence": "high",
+  "linear": [
+   0.171,
+   0.176,
+   0.171
+  ],
+  "share": 0.92,
+  "srgb": "#737573",
+  "year": 2024
+ },
+ "w781663239": {
+  "confidence": "high",
+  "linear": [
+   0.293,
+   0.244,
+   0.191
+  ],
+  "share": 0.98,
+  "srgb": "#938779",
+  "year": 2026
+ },
+ "w781663240": {
+  "confidence": "high",
+  "linear": [
+   0.162,
+   0.127,
+   0.117
+  ],
+  "share": 0.91,
+  "srgb": "#706460",
+  "year": 2026
+ },
+ "w791962166": {
+  "confidence": "high",
+  "linear": [
+   0.336,
+   0.348,
+   0.358
+  ],
+  "share": 0.77,
+  "srgb": "#9d9fa1",
+  "year": 2026
+ },
+ "w791962171": {
+  "confidence": "high",
+  "linear": [
+   0.142,
+   0.138,
+   0.073
+  ],
+  "share": 0.49,
+  "srgb": "#69684c",
+  "year": 2025
+ },
+ "w791964718": {
+  "confidence": "high",
+  "linear": [
+   0.212,
+   0.119,
+   0.083
+  ],
+  "share": 0.66,
+  "srgb": "#7f6151",
+  "year": 2024
+ },
+ "w791964719": {
+  "confidence": "low",
+  "linear": [
+   0.039,
+   0.051,
+   0.067
+  ],
+  "share": 0.54,
+  "srgb": "#374049",
+  "year": 2026
+ },
+ "w791964720": {
+  "confidence": "high",
+  "linear": [
+   0.215,
+   0.176,
+   0.146
+  ],
+  "share": 0.63,
+  "srgb": "#80756b",
+  "year": 2024
+ },
+ "w791964721": {
+  "confidence": "low",
+  "linear": [
+   0.013,
+   0.026,
+   0.045
+  ],
+  "share": 1.0,
+  "srgb": "#1f2c3c",
+  "year": 2026
+ },
+ "w791964722": {
+  "confidence": "high",
+  "linear": [
+   0.281,
+   0.267,
+   0.151
+  ],
+  "share": 0.54,
+  "srgb": "#908d6c",
+  "year": 2026
+ },
+ "w791964723": {
+  "confidence": "low",
+  "linear": [
+   0.018,
+   0.027,
+   0.045
+  ],
+  "share": 0.9,
+  "srgb": "#242d3c",
+  "year": 2026
+ },
+ "w791964724": {
+  "confidence": "high",
+  "linear": [
+   0.343,
+   0.36,
+   0.348
+  ],
+  "share": 0.5,
+  "srgb": "#9ea29f",
+  "year": 2026
+ },
+ "w791964725": {
+  "confidence": "high",
+  "linear": [
+   0.643,
+   0.652,
+   0.696
+  ],
+  "share": 0.74,
+  "srgb": "#d2d3d9",
+  "year": 2026
+ },
+ "w791964726": {
+  "confidence": "low",
+  "linear": [
+   0.019,
+   0.026,
+   0.045
+  ],
+  "share": 0.78,
+  "srgb": "#262c3c",
+  "year": 2026
+ },
+ "w791964727": {
+  "confidence": "high",
+  "linear": [
+   0.143,
+   0.13,
+   0.106
+  ],
+  "share": 0.98,
+  "srgb": "#6a655c",
+  "year": 2026
+ },
+ "w791964728": {
+  "confidence": "high",
+  "linear": [
+   0.184,
+   0.166,
+   0.154
+  ],
+  "share": 0.82,
+  "srgb": "#77716d",
+  "year": 2026
+ },
+ "w791964729": {
+  "confidence": "high",
+  "linear": [
+   0.246,
+   0.244,
+   0.224
+  ],
+  "share": 0.92,
+  "srgb": "#888782",
+  "year": 2026
+ },
+ "w791965696": {
+  "confidence": "low",
+  "linear": [
+   0.041,
+   0.051,
+   0.065
+  ],
+  "share": 0.71,
+  "srgb": "#394048",
+  "year": 2026
+ },
+ "w791965698": {
+  "confidence": "high",
+  "linear": [
+   0.269,
+   0.283,
+   0.264
+  ],
+  "share": 0.74,
+  "srgb": "#8e918d",
+  "year": 2026
+ },
+ "w791965702": {
+  "confidence": "high",
+  "linear": [
+   0.215,
+   0.174,
+   0.151
+  ],
+  "share": 0.79,
+  "srgb": "#80746c",
+  "year": 2024
+ },
+ "w798410835": {
+  "confidence": "high",
+  "linear": [
+   0.257,
+   0.263,
+   0.252
+  ],
+  "share": 0.71,
+  "srgb": "#8b8c89",
+  "year": 2026
+ },
+ "w798410836": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.218,
+   0.209
+  ],
+  "share": 0.77,
+  "srgb": "#7e817e",
+  "year": 2026
+ },
+ "w798410837": {
+  "confidence": "high",
+  "linear": [
+   0.373,
+   0.387,
+   0.389
+  ],
+  "share": 0.92,
+  "srgb": "#a4a7a7",
+  "year": 2026
+ },
+ "w798410838": {
+  "confidence": "low",
+  "linear": [
+   0.028,
+   0.032,
+   0.039
+  ],
+  "share": 0.93,
+  "srgb": "#2f3237",
+  "year": 2024
+ },
+ "w798410839": {
+  "confidence": "low",
+  "linear": [
+   0.021,
+   0.029,
+   0.043
+  ],
+  "share": 0.84,
+  "srgb": "#282f3b",
+  "year": 2026
+ },
+ "w798410840": {
+  "confidence": "high",
+  "linear": [
+   0.133,
+   0.145,
+   0.159
+  ],
+  "share": 0.49,
+  "srgb": "#666a6f",
+  "year": 2024
+ },
+ "w798410842": {
+  "confidence": "high",
+  "linear": [
+   0.19,
+   0.185,
+   0.167
+  ],
+  "share": 0.96,
+  "srgb": "#797772",
+  "year": 2026
+ },
+ "w798410843": {
+  "confidence": "low",
+  "linear": [
+   0.023,
+   0.027,
+   0.037
+  ],
+  "share": 0.89,
+  "srgb": "#292e36",
+  "year": 2024
+ },
+ "w798410846": {
+  "confidence": "high",
+  "linear": [
+   0.21,
+   0.166,
+   0.13
+  ],
+  "share": 0.93,
+  "srgb": "#7e7165",
+  "year": 2026
+ },
+ "w798410847": {
+  "confidence": "high",
+  "linear": [
+   0.106,
+   0.111,
+   0.108
+  ],
+  "share": 0.6,
+  "srgb": "#5c5e5c",
+  "year": 2025
+ },
+ "w798410849": {
+  "confidence": "high",
+  "linear": [
+   0.13,
+   0.138,
+   0.112
+  ],
+  "share": 0.75,
+  "srgb": "#65685e",
+  "year": 2026
+ },
+ "w798410850": {
+  "confidence": "high",
+  "linear": [
+   0.349,
+   0.353,
+   0.328
+  ],
+  "share": 0.53,
+  "srgb": "#a0a09b",
+  "year": 2026
+ },
+ "w798410851": {
+  "confidence": "high",
+  "linear": [
+   0.127,
+   0.13,
+   0.109
+  ],
+  "share": 0.86,
+  "srgb": "#64655d",
+  "year": 2026
+ },
+ "w798410852": {
+  "confidence": "high",
+  "linear": [
+   0.112,
+   0.112,
+   0.102
+  ],
+  "share": 0.61,
+  "srgb": "#5e5e5a",
+  "year": 2026
+ },
+ "w809879042": {
+  "confidence": "low",
+  "linear": [
+   0.382,
+   0.377,
+   0.343
+  ],
+  "share": 0.47,
+  "srgb": "#a6a59e",
+  "year": 2026
+ },
+ "w809879043": {
+  "confidence": "high",
+  "linear": [
+   0.392,
+   0.396,
+   0.405
+  ],
+  "share": 0.78,
+  "srgb": "#a8a9ab",
+  "year": 2026
+ },
+ "w809879044": {
+  "confidence": "high",
+  "linear": [
+   0.171,
+   0.182,
+   0.184
+  ],
+  "share": 0.88,
+  "srgb": "#737677",
+  "year": 2026
+ },
+ "w809879045": {
+  "confidence": "low",
+  "linear": [
+   0.074,
+   0.09,
+   0.114
+  ],
+  "share": 0.43,
+  "srgb": "#4d555f",
+  "year": 2026
+ },
+ "w809879046": {
+  "confidence": "low",
+  "linear": [
+   0.041,
+   0.048,
+   0.061
+  ],
+  "share": 0.79,
+  "srgb": "#393e46",
+  "year": 2026
+ },
+ "w809879047": {
+  "confidence": "high",
+  "linear": [
+   0.427,
+   0.432,
+   0.427
+  ],
+  "share": 0.65,
+  "srgb": "#afb0af",
+  "year": 2026
+ },
+ "w809879048": {
+  "confidence": "high",
+  "linear": [
+   0.159,
+   0.127,
+   0.106
+  ],
+  "share": 0.7,
+  "srgb": "#6f645c",
+  "year": 2025
+ },
+ "w809879049": {
+  "confidence": "low",
+  "linear": [
+   0.071,
+   0.082,
+   0.09
+  ],
+  "share": 0.96,
+  "srgb": "#4b5155",
+  "year": 2026
+ },
+ "w809879051": {
+  "confidence": "high",
+  "linear": [
+   0.305,
+   0.317,
+   0.3
+  ],
+  "share": 0.72,
+  "srgb": "#969995",
+  "year": 2026
+ },
+ "w810014956": {
+  "confidence": "high",
+  "linear": [
+   0.308,
+   0.251,
+   0.171
+  ],
+  "share": 0.55,
+  "srgb": "#978973",
+  "year": 2024
+ },
+ "w810014958": {
+  "confidence": "high",
+  "linear": [
+   0.15,
+   0.163,
+   0.173
+  ],
+  "share": 0.67,
+  "srgb": "#6c7074",
+  "year": 2024
+ },
+ "w813491897": {
+  "confidence": "high",
+  "linear": [
+   0.574,
+   0.603,
+   0.658
+  ],
+  "share": 0.46,
+  "srgb": "#c7ccd4",
+  "year": 2024
+ },
+ "w813491898": {
+  "confidence": "high",
+  "linear": [
+   0.154,
+   0.16,
+   0.177
+  ],
+  "share": 0.43,
+  "srgb": "#6d6f75",
+  "year": 2026
+ },
+ "w813491900": {
+  "confidence": "high",
+  "linear": [
+   0.22,
+   0.236,
+   0.256
+  ],
+  "share": 0.62,
+  "srgb": "#81858a",
+  "year": 2026
+ },
+ "w936575130": {
+  "confidence": "low",
+  "linear": [
+   0.732,
+   0.749,
+   0.83
+  ],
+  "share": 0.61,
+  "srgb": "#dee0eb",
+  "year": 2026
+ },
+ "w963329825": {
+  "confidence": "high",
+  "linear": [
+   0.67,
+   0.679,
+   0.734
+  ],
+  "share": 0.73,
+  "srgb": "#d6d7de",
+  "year": 2026
+ },
+ "w963329826": {
+  "confidence": "high",
+  "linear": [
+   0.657,
+   0.665,
+   0.711
+  ],
+  "share": 0.96,
+  "srgb": "#d4d5db",
+  "year": 2026
+ },
+ "w973009935": {
+  "confidence": "high",
+  "linear": [
+   0.327,
+   0.344,
+   0.353
+  ],
+  "share": 0.46,
+  "srgb": "#9b9ea0",
+  "year": 2026
+ },
+ "w973009936": {
+  "confidence": "high",
+  "linear": [
+   0.154,
+   0.157,
+   0.157
+  ],
+  "share": 0.75,
+  "srgb": "#6d6f6e",
+  "year": 2026
+ },
+ "w973009938": {
+  "confidence": "low",
+  "linear": [
+   0.032,
+   0.036,
+   0.043
+  ],
+  "share": 0.75,
+  "srgb": "#32353b",
+  "year": 2026
+ },
+ "w973009939": {
+  "confidence": "high",
+  "linear": [
+   0.126,
+   0.128,
+   0.101
+  ],
+  "share": 0.5,
+  "srgb": "#64645a",
+  "year": 2024
+ },
+ "w973338176": {
+  "confidence": "high",
+  "linear": [
+   0.115,
+   0.137,
+   0.154
+  ],
+  "share": 0.73,
+  "srgb": "#5f686d",
+  "year": 2024
+ },
+ "w973338192": {
+  "confidence": "high",
+  "linear": [
+   0.185,
+   0.197,
+   0.191
+  ],
+  "share": 0.44,
+  "srgb": "#777b79",
+  "year": 2024
+ },
+ "w991592492": {
+  "confidence": "high",
+  "linear": [
+   0.157,
+   0.166,
+   0.177
+  ],
+  "share": 0.76,
+  "srgb": "#6e7175",
+  "year": 2026
+ },
+ "w991592508": {
+  "confidence": "high",
+  "linear": [
+   0.532,
+   0.533,
+   0.542
+  ],
+  "share": 0.68,
+  "srgb": "#c1c1c2",
+  "year": 2026
+ }
+}

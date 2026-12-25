@@ -66,8 +66,8 @@ export class Assets {
   }
 
   /**
-   * A JSON file. Systems that ask for the same file within two minutes share one request (the shell and two tracks all
-   * read trees.json at the start); each gets its own parsed copy, so nobody sees another's changes.
+   * A JSON file. Callers that ask here for the same file within two minutes share one request; each gets its own parsed
+   * copy, so nobody sees another's changes. (A track that fetches by itself is helped only by the browser's cache.)
    */
   async json<T>(path: string): Promise<T> {
     const text = await this.text(path);

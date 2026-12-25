@@ -8,7 +8,7 @@ import type { AreaFeature, BuildingEntry, Manifest, TerrainMeta, TreeRecord, XZ 
 import { Heightfield } from '../app/heightfield';
 import { buildWorld, checkManifest } from '../app/world';
 import { CollisionWorld, newMoveResult } from './collision';
-import { PASSAGE, type PlantData, type Round, type TrunkVariant, Walkways, addClumps, addPlants, addRounds, plantId, trunkRounds } from './plants';
+import { PASSAGE, type PlantData, type Round, type TrunkVariant, Walkways, addClumps, addPlants, addRounds, plantId, standPlants, trunkRounds } from './plants';
 import { createWorldQuery, playerMover } from './query';
 import { placeOnGround, stepPlayer } from './sim';
 import { PLAYER, createPlayerState, emptyCommand } from './state';
@@ -44,9 +44,9 @@ describe('a trunk in open ground', () => {
     expect(z).toBeCloseTo(0, 3);
     expect(10 - x).toBeGreaterThan(0.3 + PLAYER.radius - 0.03);
     expect(10 - x).toBeLessThan(0.3 + PLAYER.radius + 0.03);
-    // A little off-centre: around it and on to the far side.
-    const [fx] = push(c, [5, 0.1], [15, 0.1], 0, 600);
-    expect(fx).toBeGreaterThan(14.9);
+    // On a slanted line through the trunk: around it and on to the far side.
+    const [fx, fz] = push(c, [5, -1], [15, 1], 0, 600);
+    expect(Math.hypot(fx - 15, fz - 1)).toBeLessThan(0.1);
   });
 
   it('is as thick from every side', () => {
@@ -68,6 +68,13 @@ describe('a trunk in open ground', () => {
     expect(c.solidAt(0, 0, walker(5.5))).not.toBeNull(); // a head still in the crown
     expect(c.solidAt(0, 0, walker(6.2))).toBeNull(); // on a terrace above the tree
     expect(c.solidAt(0, 0)).not.toBeNull(); // whoever does not say how high they are is kept out
+    // A tree under a canopy stands; one inside a block at its own height does not.
+    const d = new CollisionWorld();
+    d.addRing('canopy', box(-5, -5, 5, 5), { lo: 3, hi: 3.4 });
+    d.addRing('planter', box(10, -5, 20, 5), { lo: 0, hi: 0.9 });
+    const report = addRounds(d, [round(0, 0), round(15, 0)]);
+    expect(report.trunks).toBe(1);
+    expect(report.skipped.map((s) => `${s.id} ${s.why}`)).toEqual(['tree:150:0 inside']);
   });
 
   it('gives the same world whatever the order of the file', () => {
@@ -78,6 +85,22 @@ describe('a trunk in open ground', () => {
     const rb = addRounds(b, [...rounds].reverse());
     expect(rb).toEqual(ra);
     for (const p of rounds) expect(b.solidAt(p.x, p.z, walker())).toBe(a.solidAt(p.x, p.z, walker()));
+  });
+
+  it('can be stood again in another world exactly as they went in, with no rules', () => {
+    const game = new CollisionWorld();
+    game.addRing('hall', box(0, 0, 20, 10));
+    game.addRing('shed', box(0, 13, 20, 20));
+    const report = addRounds(game, [round(10, 11.5, 0.6), round(30, 5, 0.2), round(10, 5)]); // thinned, kept, inside
+    expect(report.standing.rounds.map((t) => [t.id, t.radius])).toEqual([['tree:100:115', 0.3], ['tree:300:50', 0.2]]);
+    // A planner's world with a lamp post right beside the thinned trunk: the rules would now leave that trunk out.
+    const planner = new CollisionWorld();
+    planner.addRing('hall', box(0, 0, 20, 10));
+    planner.addRing('shed', box(0, 13, 20, 20));
+    planner.addRing('lamp', box(9.9, 10.1, 10.1, 10.3));
+    standPlants(planner, report.standing);
+    for (const [x, z] of [[10, 11.5], [30, 5], [10.3, 11.5], [30.25, 5]] as XZ[]) expect(planner.solidAt(x, z, walker()) !== null).toBe(game.solidAt(x, z, walker()) !== null);
+    expect(planner.solidAt(10, 11.5, walker())).toBe('tree:100:115');
   });
 
   it('ignores rounds that are not numbers', () => {
@@ -105,8 +128,8 @@ describe('the rules that keep ways open', () => {
     const c = hall();
     const report = addRounds(c, [round(10, 11, 0.3)]); // 1 m from the wall, too close to pass between
     expect(report).toMatchObject({ trunks: 1, thinned: 0, skipped: [] });
-    const [x] = push(c, [5, 11], [15, 11], 0, 800); // along the wall: around the trunk on the open side
-    expect(x).toBeGreaterThan(14.9);
+    const [x, z] = push(c, [5, 10.6], [15, 12.4], 0, 800); // a line that brushes the trunk: past it on the open side
+    expect(Math.hypot(x - 15, z - 12.4)).toBeLessThan(0.1);
   });
 
   it('leaves out a trunk in a gap between two buildings that it would close', () => {
@@ -224,7 +247,7 @@ describe('trunks from the tree files', () => {
     expect(trunkRounds([], variants)).toEqual([]);
     expect(trunkRounds([tree(0, 0)], [])).toEqual([]);
     const c = new CollisionWorld();
-    expect(addPlants(c, {}, () => 0)).toEqual({ trunks: 0, thinned: 0, clumps: 0, skipped: [] });
+    expect(addPlants(c, {}, () => 0)).toEqual({ trunks: 0, thinned: 0, clumps: 0, skipped: [], standing: { rounds: [], clumps: [] } });
     expect(addPlants(c, { trees: [tree(0, 0)], variants: null, solid: null }, () => 0).trunks).toBe(0);
     expect(c.wallCount).toBe(0);
   });
@@ -246,7 +269,7 @@ describe('trunks from the tree files', () => {
     const broken = buildWorld(manifest, flat, [], null, { trees: [null, 7, 'tree'] as unknown as TreeRecord[], variants, solid: [{ id: 'x', ring: null, height: 1 }] as unknown as PlantData['solid'] });
     expect(broken.plants.trunks).toBe(0);
     expect(broken.collision.solidAt(10, 5)).toBe('hall');
-    expect(buildWorld(manifest, flat).plants).toEqual({ trunks: 0, thinned: 0, clumps: 0, skipped: [] });
+    expect(buildWorld(manifest, flat).plants).toMatchObject({ trunks: 0, thinned: 0, clumps: 0, skipped: [] });
   });
 });
 

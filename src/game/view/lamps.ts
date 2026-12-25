@@ -20,6 +20,10 @@ import { glowMaterial } from './glow';
 const RISE = 0.9;
 const flare = (t: number): number => (t <= 0 ? 0 : t >= RISE ? 1 : t < 0.12 ? (t / 0.12) * 2.1 : 1 + 1.1 * (1 - (t - 0.12) / (RISE - 0.12)) ** 2);
 
+/** Not a lamp of the field: the city's, which burn anyway; and the floodlights on the goal, dark until the light is home. */
+const CITY = -1;
+const GOAL = -2;
+
 /** The light's lamps, as far as the game needs them. */
 class Switch {
   private readonly texture: DataTexture;
@@ -28,7 +32,7 @@ class Switch {
   private readonly slot: Int32Array;
   private readonly strength: Float32Array;
   private readonly tints: Float32Array;
-  /** The lamp of the field each one goes with, -1: the city's. */
+  /** The lamp of the field each one goes with, or CITY or GOAL. */
   readonly of: Int32Array;
 
   private constructor(glow: Mesh<BufferGeometry>, texture: DataTexture, field: FieldData) {
@@ -40,13 +44,18 @@ class Switch {
     const n = at.count;
     this.slot = Int32Array.from({ length: n }, (_, i) => (lcU[U.LAMPS2 * 4 + 1]! * texture.image.width + i * 2) * 4 + 3);
     this.strength = Float32Array.from(this.slot, (s) => data[s]!);
-    this.of = new Int32Array(n).fill(-1);
+    this.of = new Int32Array(n).fill(CITY);
     for (let i = 0; i < n; i++) {
       const [x, z] = [at.getX(i), at.getZ(i)];
       if (Math.abs(data[this.slot[i]! - 3]! - x) > 0.01) throw new Error('the lamp table is laid out differently');
-      // Lamps on walks only: the tall ones over streets are the city's and keep burning.
+      // Lamps on walks and over doors: the tall ones over streets are the city's and keep burning.
       if (at.getW(i) > 1.7 || !pointInRing(field.outline, x, z)) continue;
-      // One that nobody can get to goes with the nearest that plays.
+      // A floodlight has no glow of its own.
+      if (at.getW(i) === 0) {
+        this.of[i] = GOAL;
+        continue;
+      }
+      // One that nobody can get to, and one over a door, goes with the nearest that plays.
       let near = Infinity;
       field.lamps.forEach((l, k) => {
         const d = Math.hypot(l.x - x, l.z - z);
@@ -67,10 +76,11 @@ class Switch {
     }
   }
 
+  /** `level`: of a lamp of the field, or of GOAL. */
   set(level: (field: number) => number): void {
     const data = this.texture.image.data as Float32Array;
     for (let i = 0; i < this.of.length; i++) {
-      if (this.of[i]! < 0) continue;
+      if (this.of[i] === CITY) continue;
       const v = level(this.of[i]!);
       data[this.slot[i]!] = this.strength[i]! * v;
       for (let k = 0; k < 3; k++) this.tint.array[i * 3 + k] = this.tints[i * 3 + k]! * v;
@@ -114,6 +124,7 @@ export class Lamps {
   /** Clock at which each lamp goes out and comes up. */
   private readonly off: Float64Array;
   private readonly on: Float64Array;
+  private goalOn = Infinity;
   private playing = false;
   private busyUntil = -1;
   private eye = { x: Number.NaN, z: 0 };
@@ -143,9 +154,10 @@ export class Lamps {
 	float d = max( 0.5, - p.z );
 	float beat = 0.84 + 0.16 * sin( dClock * 2.6 - ( at.x + at.z ) * 0.045 );
 	vAt = position.xy;
-	vPower = look * beat * seen( at ) * mix( 0.45, 1.0, smoothstep( 6.0, 40.0, d ) );
-	p.xy += position.xy * max( 0.5, d * 0.011 );
-	p.z += min( 0.4, d * 0.3 );
+	vPower = look * beat * seen( at ) * mix( 0.7, 1.25, smoothstep( 6.0, 40.0, d ) );
+	// In front of its hood, on the same line of sight.
+	p.xyz *= 1.0 - min( 0.45, d * 0.3 ) / d;
+	p.xy += position.xy * max( 0.62, d * 0.0145 );
 	gl_Position = look > 0.0 ? projectionMatrix * p : vec4( 2.0, 2.0, 2.0, 1.0 );`,
       fragmentHead: 'varying vec2 vAt; varying float vPower;',
       fragment: /* glsl */ `
@@ -167,6 +179,7 @@ export class Lamps {
       this.off[i] = quick ? -1 : now + Math.hypot(l.x - x, l.z - z) / 170;
       this.on[i] = Infinity;
     });
+    this.goalOn = Infinity;
     this.playing = true;
     this.touch(now, quick ? 0 : 6);
   }
@@ -179,6 +192,7 @@ export class Lamps {
 
   /** Every lamp still dark comes up, in a wave from `x, z`. Returns seconds until the last one burns. */
   wave(x: number, z: number, from: number, speed: number, now: number): number {
+    this.goalOn = from - 0.4;
     let last = 0;
     this.field.lamps.forEach((l, i) => {
       const at = from + Math.hypot(l.x - x, l.z - z) / speed;
@@ -208,7 +222,7 @@ export class Lamps {
     const up = lcU[U.NIGHT * 4 + 1]!;
     this.field.lamps.forEach((l, i) => {
       const dark = this.level(i, now) < 0.05;
-      this.look.array[i] = dark ? (wanted(i) ? 1 : 0.42) * up : 0;
+      this.look.array[i] = dark ? (wanted(i) ? 1 : 0.5) * up : 0;
       if (dark && Math.hypot(l.x - x, l.z - z) < HOODS) this.hoods.setMatrixAt(this.hoods.count++, m.makeTranslation(l.x, l.groundY, l.z));
     });
     this.look.needsUpdate = true;
@@ -223,6 +237,7 @@ export class Lamps {
   }
 
   private level(i: number, now: number): number {
+    if (i === GOAL) return now >= this.goalOn ? flare(now - this.goalOn) : 0;
     return now >= this.on[i]! ? flare(now - this.on[i]!) : now < this.off[i]! ? 1 : 0;
   }
   private touch(now: number, seconds: number): void {

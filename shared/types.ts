@@ -147,6 +147,8 @@ export interface PathFeature {
   /** Meters, estimated from kind, lanes and tags. */
   width: number;
   points: XZ[];
+  /** False on stairs that a building's own model already has: people walk it, but nobody draws treads for it. */
+  drawn?: false;
   tags: Record<string, string>;
 }
 

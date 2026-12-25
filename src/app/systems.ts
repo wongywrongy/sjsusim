@@ -45,6 +45,8 @@ const models = createSpareSlot('models', () => (stream.real ? 'stream draws the 
 // No stand-ins from here on: left out or failed, they are simply not there. `background`: the player can walk before
 // these have started. Ground, walls and the buildings close by are enough to begin; the rest joins when it is up.
 const trees = createSlot({ id: 'trees', name: 'trees', background: true, load: async () => (await import('../nature/trees')).createTreeSystem() });
+// Hedges, shrubs and beds. What of them stops a body is data the world loads itself (src/player/plants.ts).
+const plants = createSlot({ id: 'plants', name: 'plants', background: true, load: async () => (await import('../nature/plants')).createPlantSystem() });
 const backdrop = createSlot({ id: 'backdrop', name: 'backdrop', background: true, load: async () => (await import('../backdrop')).createBackdropSystem() });
 
 // Sound. Starting it costs nothing: it fetches its engine and its recordings only after the first click, tap or key,
@@ -54,7 +56,7 @@ const audio = createSlot({ id: 'audio', name: 'audio', background: true, load: a
 // Insides of buildings: floors, walls and doors as data near each door, and what you see behind them.
 const interiors = createSlot({ id: 'interiors', name: 'interiors', background: true, load: async () => (await import('../interiors')).createInteriorSystem() });
 
-export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, backdrop, audio, interiors];
+export const systems: SystemEntry[] = [ride, light, nature, stream, models, trees, plants, backdrop, audio, interiors];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page

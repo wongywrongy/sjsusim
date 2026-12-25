@@ -2,10 +2,15 @@
  * What grows and stops a body: tree trunks, hedges, big shrubs. Pure TypeScript (no three.js, no DOM), built from the
  * data files alone, so the game, Node tests and route planners get exactly the same obstacles, with or without models.
  *
- *   addPlants(collision, data, groundAt)   everything below in one call: use this
+ *   addPlants(collision, data, groundAt)   everything below in one call: use this (buildWorld in src/app/world.ts does)
+ *   standPlants(collision, standing)       the same plants again in another collision world, with no rules: for a
+ *                                          planner that builds its own, stricter world and must agree with the game
  *   trunkRounds(trees, variants, ...)      a round per mapped tree, as thick as the tree that is drawn there
  *   addRounds(collision, rounds, ...)      rounds into the collision world, under the two rules below
  *   addClumps(collision, clumps, ...)      outlines (hedges, shrubs) into the collision world
+ *
+ * A round goes in as a ring of eight sides, as wide as the trunk on average: every query the walls answer, it answers.
+ * The price: a body heading exactly square at one of the flat sides stops as at a post; at any slant it slides around.
  *
  * A plant stands from just under the ground to its top (a height range), so a body on a terrace above a small tree
  * is not stopped by it. Ids come from the position, not from the order in the file.
@@ -99,9 +104,16 @@ export interface PlantReport {
   /** Outlines standing in the collision world. */
   clumps: number;
   skipped: Skipped[];
+  /** What stands, exactly as it went in (a thinned trunk with its thinner radius). See standPlants(). */
+  standing: Standing;
 }
 
-const emptyReport = (): PlantReport => ({ trunks: 0, thinned: 0, clumps: 0, skipped: [] });
+export interface Standing {
+  rounds: Round[];
+  clumps: Clump[];
+}
+
+export const emptyReport = (): PlantReport => ({ trunks: 0, thinned: 0, clumps: 0, skipped: [], standing: { rounds: [], clumps: [] } });
 
 /** A stable name for what stands at a spot: decimeters, so a rebuilt file with another order names it the same. */
 export const plantId = (kind: string, x: number, z: number): string => `${kind}:${Math.round(x * 10)}:${Math.round(z * 10)}`;
@@ -126,7 +138,7 @@ export function trunkRounds(
     if (!(v.dbh > 0)) continue;
     // A clump palm is several stems around one spot: nobody walks between them.
     const least = v.kind === 'clump_palm' ? 0.3 : THIN;
-    const radius = Math.min(THICK, Math.max(least, (v.dbh * t.fit.girth) / 2));
+    const radius = Math.min(THICK, Math.max(least, (v.dbh * t.fit.girth) / 2)); // girth: how much thicker the wood is drawn
     const g = options.groundAt?.(t.x, t.z);
     out.push({ id: plantId('tree', t.x, t.z), x: t.x, z: t.z, radius, y: g !== undefined && Number.isFinite(g) ? g : t.y, height: t.height });
   }
@@ -286,7 +298,9 @@ export function addRounds(collision: CollisionWorld, rounds: readonly Round[], o
   for (const t of sorted) {
     if (![t.x, t.z, t.y, t.radius, t.height].every(Number.isFinite) || !(t.radius > 0) || !(t.height > 0)) continue;
     const skip = (why: Skipped['why']) => void report.skipped.push({ id: t.id, x: t.x, z: t.z, why });
-    if (collision.solidAt(t.x, t.z) !== null) {
+    body.y = t.y;
+    // In a building or a solid block at its own height. A canopy overhead does not count: the tree stands under it.
+    if (collision.solidAt(t.x, t.z, body) !== null) {
       skip('inside');
       continue;
     }
@@ -295,7 +309,6 @@ export function addRounds(collision: CollisionWorld, rounds: readonly Round[], o
       skip('walkway');
       continue;
     }
-    body.y = t.y;
     // Nothing within a walkway's width: the common case, and the cheap one.
     if (collision.distanceToWalls(t.x, t.z, radius + PASSAGE + 0.01, body) !== Infinity && cutsAWay(collision, t.x, t.z, radius, body)) {
       radius = Math.max(THIN, radius / 2);
@@ -305,10 +318,30 @@ export function addRounds(collision: CollisionWorld, rounds: readonly Round[], o
       }
       report.thinned++;
     }
-    collision.addRing(t.id, polygonAround(t.x, t.z, radius), { lo: t.y - ROOT, hi: t.y + t.height });
+    const stands = radius === t.radius ? t : { ...t, radius };
+    standRound(collision, stands);
+    report.standing.rounds.push(stands);
     report.trunks++;
   }
   return report;
+}
+
+function standRound(collision: CollisionWorld, t: Round): void {
+  collision.addRing(t.id, polygonAround(t.x, t.z, t.radius), { lo: t.y - ROOT, hi: t.y + t.height });
+}
+
+function standClump(collision: CollisionWorld, c: Clump): void {
+  collision.addRing(c.id, c.ring, { lo: c.y - ROOT, hi: c.y + c.height });
+}
+
+/**
+ * The plants that stand in the game, into another collision world, with no rules applied again. For whoever builds a
+ * world of their own (a route planner with more in it): rules measured against a different world would decide
+ * differently, and a route would run through a trunk that stands in the game.
+ */
+export function standPlants(collision: CollisionWorld, standing: Standing): void {
+  for (const c of standing.clumps) standClump(collision, c);
+  for (const t of standing.rounds) standRound(collision, t);
 }
 
 /** Stand outlines (hedges, shrubs) in the collision world. One across a mapped way, or inside a building, is left out. */
@@ -318,7 +351,7 @@ export function addClumps(collision: CollisionWorld, clumps: readonly Clump[], o
     if (!Number.isFinite(c.y) || !(c.height > 0)) continue;
     const x = c.ring.reduce((n, p) => n + p[0], 0) / c.ring.length;
     const z = c.ring.reduce((n, p) => n + p[1], 0) / c.ring.length;
-    if (collision.solidAt(x, z) !== null) {
+    if (collision.solidAt(x, z, { y: c.y, height: PLAYER.height, stepUp: PLAYER.stepUp }) !== null) {
       report.skipped.push({ id: c.id, x, z, why: 'inside' });
       continue;
     }
@@ -326,7 +359,8 @@ export function addClumps(collision: CollisionWorld, clumps: readonly Clump[], o
       report.skipped.push({ id: c.id, x, z, why: 'walkway' });
       continue;
     }
-    collision.addRing(c.id, c.ring, { lo: c.y - ROOT, hi: c.y + c.height });
+    standClump(collision, c);
+    report.standing.clumps.push(c);
     report.clumps++;
   }
   return report;
@@ -339,7 +373,7 @@ export function addClumps(collision: CollisionWorld, clumps: readonly Clump[], o
 export function addPlants(collision: CollisionWorld, data: PlantData, groundAt: (x: number, z: number) => number): PlantReport {
   const report = emptyReport();
   const walkways = data.ways?.length ? new Walkways(data.ways) : null;
-  if (data.trees?.length && data.variants?.length) addRounds(collision, trunkRounds(data.trees, data.variants, { areas: data.areas, groundAt }), { walkways }, report);
+  // Hedges and shrubs first: they stand where they are mapped, and each trunk is then measured against them too.
   if (data.solid?.length) {
     const clumps: Clump[] = [];
     for (const s of data.solid) {
@@ -353,5 +387,6 @@ export function addPlants(collision: CollisionWorld, data: PlantData, groundAt: 
     }
     addClumps(collision, clumps, { walkways }, report);
   }
+  if (data.trees?.length && data.variants?.length) addRounds(collision, trunkRounds(data.trees, data.variants, { areas: data.areas, groundAt }), { walkways }, report);
   return report;
 }

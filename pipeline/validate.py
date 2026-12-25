@@ -557,7 +557,7 @@ def validate():
                     rep.err(w, "width must be in (0, 60] m, got %r" % (f["width"],))
                 ok_points = check_xz_list(rep, w + ".points", f["points"], 2)
                 check_tags(rep, w, f["tags"])
-                if f["kind"] == "steps" and ok_points is not False:
+                if f["kind"] == "steps" and ok_points:
                     # the same measure as build.py: steps on a landmark's own stairs are marked, no others
                     share, name = structures.on_landmark(f["points"], grounds)
                     if (share > structures.STEPS_SHARE) != (f.get("drawn") is False):

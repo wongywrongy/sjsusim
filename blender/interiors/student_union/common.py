@@ -137,7 +137,7 @@ def bay_wall(B, a, b, h, top, bays, id="w", band=2.62, light=True, left=False):
         wall(B, P(s0), P(s1), h, top if plain else zb, o.get("paint", WHITE), gaps=gaps, base=BASE, floor=h)
         if not plain and zb < top:
             m.upright(P(s0, -0.10), P(s1, -0.10), zb, top, NAVY)
-            m.face([(*P(s0, 0), zb), (*P(s1, 0), zb), (*P(s1, -0.10), zb), (*P(s0, -0.10), zb)][::-1], NAVY)
+            m.face([(*P(s0, 0), zb), (*P(s1, 0), zb), (*P(s1, -0.10), zb), (*P(s0, -0.10), zb)], NAVY)
             m.upright(P(s0, 0), P(s0, -0.10), zb, top, NAVY)
             m.upright(P(s1, -0.10), P(s1, 0), zb, top, NAVY)
             B.stop(P(s0), P(s1), zb, top)

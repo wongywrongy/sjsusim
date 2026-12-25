@@ -13,6 +13,7 @@
  *
  * Anything else in the query is a view like everywhere (pos, look, time).
  */
+import type { DataTexture, Mesh } from 'three';
 import type { GameSystem } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';
@@ -22,8 +23,9 @@ import { type Field, buildField, hop } from '../../src/game/field';
 import { type GameState, createGame, stepGame } from '../../src/game/game';
 import type { CampusFiles } from '../../src/game/static';
 import { LampWays, type Plan, planLine } from '../../src/game/testing/planner';
-import { ME, type Rider, type RiderId, bodyOf, createRider } from '../../src/game/testing/riders';
+import { ME, type Rider, type RiderId, Saddle, bodyOf, createRider } from '../../src/game/testing/riders';
 import { LEVELS } from '../../src/light/options';
+import { U, lcU, samplers } from '../../src/light/uniforms';
 import { type PlayerWorld, stepPlayer } from '../../src/player/sim';
 import { FIXED_DT, PLAYER, type PlayerState, createPlayerState, wrapAngle } from '../../src/player/state';
 import { setSurfaces } from '../../src/ride/physics';
@@ -33,10 +35,16 @@ import { switchVehicle } from '../../src/ride/vehicle';
 const dusk = createGameSystem();
 /** Pictures: the show stands still. */
 let still = false;
+/** Keeps a live test rider on the bike. */
+let saddle: Saddle | null = null;
 const held: GameSystem = {
   id: 'game',
   init: (ctx) => dusk.init(ctx),
-  step: (dt, ctx) => void (still || dusk.step!(dt, ctx)),
+  step(dt, ctx) {
+    if (still) return;
+    if (dusk.state.phase === 'run') saddle?.keep(controller.state, (ctx as AppContext).world);
+    dusk.step!(dt, ctx);
+  },
   update: (dt, ctx) => dusk.update!(still ? 0 : dt, ctx),
 };
 
@@ -82,8 +90,10 @@ async function rehearse(id: RiderId, seed: number, stop: (g: GameState) => boole
     const state = createGame();
     stepGame(state, { [ME]: bodyOf(body) }, { [ME]: 'take' }, field, 13.5, FIXED_DT);
     const rider = createRider(id, field, ways, seed, id === 'good' ? plan : undefined);
+    const seat = id === 'walker' ? null : new Saddle();
     for (let i = 0; i < 60 * 900 && state.phase === 'run' && !until(state); i++) {
       stepPlayer(body, rider.command(body, state.run!, FIXED_DT), world, FIXED_DT);
+      seat?.keep(body, world);
       stepGame(state, { [ME]: bodyOf(body) }, {}, field, 19.4, FIXED_DT);
     }
     return { rider, state, body };
@@ -95,6 +105,7 @@ async function rehearse(id: RiderId, seed: number, stop: (g: GameState) => boole
 /** The rider's hands on the real controls. */
 function drive(rider: Rider | null): void {
   let last = controller.state.yaw;
+  saddle = rider && rider.id !== 'walker' ? new Saddle() : null;
   controller.input.poll = rider
     ? (dt) => {
         if (dusk.state.phase !== 'run' || !dusk.state.run) return poll(dt);
@@ -131,6 +142,22 @@ const MOMENTS: Record<string, (g: GameState, n: number) => boolean> = {
   finish: (g) => g.run!.done >= 0,
 };
 
+/** The strongest lamps near the player as the shaders have them, for a glow nobody can explain. */
+function around(): unknown {
+  const t = samplers.lcLamp.value as DataTexture;
+  const at = ctx.scene.getObjectByName('light:lamp-glow') as Mesh | undefined;
+  const n = at?.geometry.getAttribute('lamp')?.count ?? 0;
+  const from = lcU[U.LAMPS2 * 4 + 1]! * t.image.width * 4;
+  const { x, y, z } = controller.state;
+  const d = t.image.data as Float32Array;
+  return {
+    me: [x, y, z, controller.state.yaw],
+    lamps: Array.from({ length: n }, (_, i) => Array.from(d.subarray(from + i * 8, from + i * 8 + 8), (v) => Math.round(v * 10) / 10))
+      .filter((l) => Math.hypot(l[0]! - x, l[2]! - z) < 22)
+      .slice(0, 14),
+  };
+}
+
 const goto = app.goto;
 async function view(query: string): Promise<void> {
   const q = new URLSearchParams(query.replace(/^\?/, ''));
@@ -153,6 +180,7 @@ async function view(query: string): Promise<void> {
   const [yaw, pitch] = (q.get('look') ?? '').split(',').map(Number);
   if (q.has('look')) controller.setView((yaw! * Math.PI) / 180, ((pitch ?? 0) * Math.PI) / 180);
   Object.assign(controller.state, { vx: 0, vz: 0 });
+  if (q.has('why')) console.warn(`[lab] ${JSON.stringify(around())}`);
   window.__stats.dusk = { switchable: dusk.switchable, phase: dusk.state.phase, time: dusk.state.run?.time, light: dusk.state.run?.carriers[ME]?.light, lines: dusk.state.run?.lines, joined: dusk.state.run?.joined, lamps: dusk.field?.lamps.length };
   await seconds(0.15);
 }

@@ -24,6 +24,7 @@ import { DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, 
 import type { GameContext, QualityLevel } from '../../../shared/types';
 import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
 import { hash2i, unit } from '../util/hash';
+import { groundLayer } from './layer';
 import { LAWN_SOIL_COLOR, LOOKS, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
 
 /** Parts of the look that can be switched off one by one (lab: ?gm=<sum>), and that low quality drops. */
@@ -66,6 +67,9 @@ export interface GroundMaterial {
   loaded: Promise<boolean>;
   dispose(): void;
 }
+
+/** The line of FRAG_SURFACE where the ground's colour is final; a layer's code (layer.ts) goes right before it. */
+const HAND_OVER = 'diffuseColor.rgb = gAlbedo;';
 
 const VERT_PARS = /* glsl */ `
 attribute vec4 aSurf;
@@ -364,12 +368,17 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
 
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.name = 'nature:ground';
+  material.customProgramCacheKey = () => (groundLayer.layer ? `${groundLayer.layer.define}:${groundLayer.version}` : '');
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    const layer = groundLayer.layer;
+    if (layer) Object.assign(shader.uniforms, layer.uniforms);
+    const pars = layer ? `${FRAG_PARS}\n#ifdef ${layer.define}\n${layer.pars}\n#endif\n` : FRAG_PARS;
+    const surface = layer ? FRAG_SURFACE.replace(HAND_OVER, `#ifdef ${layer.define}\n${layer.main}\n#endif\n${HAND_OVER}`) : FRAG_SURFACE;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-      .replace('#include <map_fragment>', FRAG_SURFACE)
+      .replace('#include <common>', `#include <common>\n${pars}`)
+      .replace('#include <map_fragment>', surface)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
@@ -379,20 +388,23 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
   let features = 0;
   let textureBytes = Math.round((NOISE_SIZE * NOISE_SIZE * 4 * 4) / 3);
   const baseDefines = { ...material.defines };
-  const apply = (mask: number): void => {
+  const apply = (mask: number, force = false): void => {
     let m = mask & allowed;
     if (!texturesOn) m &= ~(FEATURE.textures | FEATURE.normals | FEATURE.stochastic);
     if (!(m & FEATURE.textures)) m &= ~(FEATURE.normals | FEATURE.stochastic);
-    if (m === features && material.version > 0) return;
+    if (m === features && material.version > 0 && !force) return;
     features = m;
     const defines: Record<string, unknown> = { ...baseDefines };
     for (const key of Object.keys(FEATURE) as (keyof typeof FEATURE)[]) if (m & FEATURE[key]) defines[DEFINE[key]] = '';
+    if (groundLayer.layer) defines[groundLayer.layer.define] = '';
     material.defines = defines;
     material.needsUpdate = true;
   };
   let wantedNow = wanted;
   let disposed = false;
   apply(wanted);
+  const recompile = (): void => apply(wantedNow, true);
+  groundLayer.materials.add(recompile);
 
   const loaded = (async (): Promise<boolean> => {
     try {
@@ -452,6 +464,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     loaded,
     dispose() {
       disposed = true;
+      groundLayer.materials.delete(recompile);
       uniforms.uGAlbedo.value.dispose();
       uniforms.uGNrm.value.dispose();
       noise.dispose();

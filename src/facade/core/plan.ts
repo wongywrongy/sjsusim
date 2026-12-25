@@ -8,11 +8,11 @@ import {
   areaUp, cleanRing, convexHull, cornerTurn, dist, distPointSeg, edgeNormal, minAreaRect, oppositeOverlap, orient, pointInPoly, polyArea,
   rectAlong, ringCentroid, type P2, type Poly, type Rect as BRect,
 } from './geom';
-import { materialDef, tintKey } from './palette';
+import { knownMaterial, materialDef, tintKey } from './palette';
 import type { ProfilePoint, Rect } from './panel';
 import { hashString, mix32, Rng } from './rng';
-import { applyFacadeHints, readFacadeHints, sideFor, windowFromHints, type EntranceHint, type EntranceKind, type FacadeHints, type SideHint } from './spec';
-import { resolveStyle, type Dims, type DoorSpec, type StyleSpec, type WindowSpec } from './styles';
+import { applyFacadeHints, hintsNameWall, readFacadeHints, sideFor, swapWall, tintRoof, windowFromHints, type EntranceHint, type EntranceKind, type FacadeHints, type SideHint } from './spec';
+import { freeWall, resolveStyle, wallChoices, type Dims, type DoorSpec, type StyleSpec, type WindowSpec } from './styles';
 
 export interface FacadeOptions {
   lod: 0 | 1 | 2;
@@ -40,6 +40,19 @@ export interface FacadeOptions {
    * wall goes down FOOT_DEPTH below the base, which is deeper than any drop in the data (3.8 m).
    */
   groundAt?: (x: number, z: number) => number;
+  /**
+   * Wall material for a building whose manifest wall is only the default of its kind (`freeWall()`),
+   * as `wallColors()` chose it so that no two neighbours look alike. Without it such a building picks
+   * one from its own seed, which varies a street but cannot know the neighbours. Ignored for a building
+   * whose wall the manifest or a spec names, and when it is no key of the material library.
+   */
+  wall?: string;
+  /**
+   * The roof's colour as measured from above ('#rrggbb'), for example from the city's aerial photos.
+   * It wins over the style and over a spec's roof colour, except a spec colour taken from a photo
+   * (`facade.confidence === 'photo'`). The same value is read from a top-level `roofColor` of the entry.
+   */
+  roofColor?: string;
 }
 
 /** How far the walls go below the base when nobody says where the ground is. */
@@ -171,6 +184,8 @@ export interface BuildingPlan {
   frontVolume: Volume | null;
   /** What `entry.facade` says about this building, checked; null without a spec. */
   hints: FacadeHints | null;
+  /** Neither the manifest nor a spec names this building's wall: the kit chose `spec.wall`. */
+  wallFree: boolean;
   /** Thin tall things lidar saw standing on a roof: light poles, antennas. Positions relative to the anchor. */
   masts: Mast[];
   /** Heights come from lidar, so roof boxes are the measured ones and none are invented. */
@@ -514,7 +529,14 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
   };
   const hints = readFacadeHints(entry);
   const spec = resolveStyle(entry, dims, rng, hints ? hints.style : null);
+  // A wall nobody named: the one chosen among the neighbours, or this building's own pick.
+  const wallFree = freeWall(entry, spec.key) && !(hints && hintsNameWall(hints));
+  if (wallFree) swapWall(spec, knownMaterial(opts.wall) ? opts.wall : (wallChoices(spec.key, rng.fork('wall'))[0] as string));
   if (hints) applyFacadeHints(spec, hints);
+  // A measured roof colour: over the style and over a described one, under one read off a photo.
+  const roofSeen = opts.roofColor ?? (entry as { roofColor?: unknown }).roofColor;
+  const specRoofFromPhoto = !!hints?.roofColor && (entry.facade as { confidence?: unknown } | undefined)?.confidence === 'photo';
+  if (roofSeen !== undefined && !specRoofFromPhoto) tintRoof(spec, roofSeen);
 
   // ---- roof shape ----
   const ridge = Number(entry.roof?.ridgeHeight);
@@ -831,7 +853,7 @@ export function planBuilding(entryIn: BuildingEntry, opts: FacadeOptions): Build
 
   const plan: BuildingPlan = {
     entry: entryIn, spec, dims, seed, rng, volumes, frontX: fx, frontZ: fz, frontRun: null, frontVolume: null,
-    hints, masts, measured: entry.heightSource === 'lidar',
+    hints, wallFree, masts, measured: entry.heightSource === 'lidar',
     links: checkLinks(String(entry.id ?? ''), opts.doors, ax, az), unplaced: [],
   };
 

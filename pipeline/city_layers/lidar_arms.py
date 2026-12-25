@@ -1,7 +1,7 @@
 """Lamp arms, lamp heads and signal arms as the lidar saw them: small isolated groups of returns high above the ground.
 
 A thin pole gives the survey plane almost no returns, but the arm and the lamp on top of it do. The end of the arm that is
-further from the road is the pole. Used by register.py and check.py; needs .venv and data/cache/lidar/.
+further from the road is the pole. Used by place.py; needs .venv and data/cache/lidar/.
 """
 import json
 import sys

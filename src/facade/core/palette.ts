@@ -199,6 +199,46 @@ export const HOUSE_STUCCO_COLORS = [
   'stucco_sage', 'stucco_gray', 'stucco_yellow', 'stucco_blue',
 ] as const;
 
+/**
+ * Walls for the blocks whose manifest wall is only the default of their kind: every apartment block arrives
+ * as tan stucco and every shop as cream, which gave whole streets in one ochre. This is a general palette of
+ * what stands around downtown San José (warm stucco, sage and grey paint, some brick on shops), not any one
+ * building's real colour. A key listed twice is picked twice as often.
+ */
+export const APARTMENT_WALLS = [
+  'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_peach', 'stucco_sage', 'stucco_gray', 'stucco_gray',
+  'stucco_blue', 'stucco_tan#b98468', 'stucco_tan#a06650', 'stucco_gray#a89c8a', 'stucco_sage#8c9878', 'stucco_blue#8e98a0', 'stucco_gray#787a7c',
+] as const;
+
+export const COMMERCIAL_WALLS = [
+  'stucco_cream', 'stucco_cream', 'stucco_white', 'stucco_white', 'stucco_tan', 'stucco_gray', 'stucco_gray', 'stucco_sage', 'stucco_peach',
+  'brick_red', 'brick_red', 'brick_brown', 'brick_buff', 'stucco_gray#a89c8a', 'stucco_blue#8e98a0', 'stucco_tan#b98468',
+] as const;
+
+export const TOWER_WALLS = [
+  'stucco_white', 'stucco_white', 'stucco_gray', 'stucco_gray', 'concrete_light', 'concrete_light', 'stucco_cream', 'stucco_blue',
+  'stucco_gray#a89c8a', 'stucco_blue#8e98a0', 'stucco_tan#b98468', 'metal_panel_white',
+] as const;
+
+/** How far apart two materials' colours are, 0..441 (straight distance in sRGB). */
+export function colorDistance(a: string, b: string): number {
+  const ca = materialDef(a).color;
+  const cb = materialDef(b).color;
+  const d = (shift: number): number => ((ca >> shift) & 255) - ((cb >> shift) & 255);
+  return Math.hypot(d(16), d(8), d(0));
+}
+
+/** Below this two walls read as the same colour from across a street. */
+export const SAME_COLOR = 26;
+
+/** A key the library can draw: a known base key, with a colour after '#' that parses if there is one. */
+export function knownMaterial(key: unknown): key is string {
+  if (typeof key !== 'string') return false;
+  const i = key.indexOf('#');
+  const base = i >= 0 ? key.slice(0, i) : key;
+  return Object.prototype.hasOwnProperty.call(MATERIALS, base) && (i < 0 || parseHexColor(key.slice(i)) !== null);
+}
+
 export const SHINGLE_COLORS = ['roof_shingle', 'roof_shingle', 'roof_shingle_brown', 'roof_shingle_gray', 'roof_shingle_green'] as const;
 
 export const DOOR_COLORS = ['door_wood', 'door_wood', 'door_red', 'door_green', 'door_blue', 'door_black', 'door_white'] as const;

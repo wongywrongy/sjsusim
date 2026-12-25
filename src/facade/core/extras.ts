@@ -6,10 +6,9 @@ import { distToPolyEdges, pointInPoly, polyArea, triangulate, type P2 } from './
 import {
   FACE_ALL, FACE_BACK, FACE_BOTTOM, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_SIDES, FACE_TOP, boxL, makeFrame, quadL, triL, triW, type Frame, type PartBuf,
 } from './mesh';
-import { mixKey } from './palette';
 import type { Opening, Run, Volume } from './plan';
 import { Rng } from './rng';
-import { matOn, runFrame, runWall, topAt, type EmitCtx } from './walls';
+import { matOn, runFrame, topAt, type EmitCtx } from './walls';
 
 const NO_BACK = FACE_ALL & ~FACE_BACK;
 
@@ -65,17 +64,41 @@ function cylinderL(part: PartBuf, f: Frame, s: number, d: number, t0: number, t1
 
 // ---------- balconies ----------
 
+/**
+ * How an open railing is drawn. What a balcony costs decides, not only the detail level: a tower
+ * with four hundred balconies cannot afford pickets, and drawn as closed panels (which is what this
+ * used to fall back on) the balconies turn into rows of crates. So every form stays see-through.
+ */
+type RailForm = 'pickets' | 'rails' | 'light' | 'bare';
+/** Triangles of one balcony in each form, slab included (a 2.4 m balcony; pickets grow with its width). */
+const RAIL_COST: Record<RailForm, number> = { pickets: 230, rails: 86, light: 50, bare: 32 };
+
+function railForm(ctx: EmitCtx): RailForm {
+  let n = 0;
+  for (const v of ctx.plan.volumes) for (const run of v.runs) if (!run.hidden) for (const o of run.openings) if (o.balcony) n++;
+  const budget = ctx.plan.spec.budget;
+  if (ctx.detail >= 3 && n * RAIL_COST.pickets <= budget * 0.25) return 'pickets';
+  if (ctx.detail >= 2 && n * RAIL_COST.rails <= budget * 0.4) return 'rails';
+  if (ctx.detail >= 0 && n * RAIL_COST.light <= budget * 0.4) return 'light';
+  return 'bare';
+}
+
+const SLAB = 0.14;
+const RAIL_H = 1.05;
+
 export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
   const b = ctx.plan.spec.balcony;
   if (!b || ctx.lod === 2) return;
   const { w } = ctx;
   const simple = ctx.lod === 1 || ctx.detail <= 1;
   const minimal = ctx.detail <= -1;
-  // An open railing drawn as a panel stands for pickets with the wall showing between them, so it
-  // takes a colour between the two; in the rail colour it would read as a black box.
+  const form = b.solid ? null : railForm(ctx);
+  const h = RAIL_H;
+  // a bar as a strip: a box so thin that only the two faces one looks at are drawn
+  const ACROSS = FACE_FRONT | FACE_BACK;
+  const ALONG = FACE_LEFT | FACE_RIGHT;
   for (const run of vol.runs) {
     if (run.hidden) continue;
-    const panelMat = b.solid ? matOn(ctx.plan.spec, run, b.mat) : mixKey(b.railMat, runWall(ctx.plan.spec, run), b.railMat, 0.4);
     const f = runFrame(vol, run);
     for (const o of run.openings) {
       if (!o.balcony) continue;
@@ -83,30 +106,59 @@ export function emitBalconies(ctx: EmitCtx, vol: Volume): void {
       const s1 = Math.min(run.length - 0.08, o.s1 + 0.3);
       const D = b.depth;
       const top = o.t0 - 0.01;
-      const h = 1.05;
-      if (minimal) {
-        // what reads from the street: the slab from below and in front, and the front and ends of the guard
-        boxL(w.part(b.slabMat), f, s0, s1, top - 0.16, top, 0, D, FACE_FRONT | FACE_BOTTOM | FACE_LEFT | FACE_RIGHT, 0.55, 0.85);
-        const p = w.part(panelMat);
-        boxL(p, f, s0, s1, top, top + h, 0, D, FACE_FRONT | FACE_LEFT | FACE_RIGHT, 0.8, 0.97);
+
+      if (b.solid) {
+        // a parapet of the wall's material, asked for by a spec
+        const p = w.part(matOn(ctx.plan.spec, run, b.mat));
+        if (minimal) {
+          boxL(w.part(b.slabMat), f, s0, s1, top - SLAB, top, 0, D, FACE_FRONT | FACE_BOTTOM | FACE_LEFT | FACE_RIGHT, 0.55, 0.85);
+          boxL(p, f, s0, s1, top, top + h, 0, D, FACE_FRONT | FACE_LEFT | FACE_RIGHT, 0.8, 0.97);
+          continue;
+        }
+        boxL(w.part(b.slabMat), f, s0, s1, top - SLAB, top, 0, D, NO_BACK, 0.55, 0.85);
+        boxL(p, f, s0, s1, top, top + h, D - 0.1, D, simple ? FACE_FRONT | FACE_BACK | FACE_TOP : FACE_ALL & ~FACE_BOTTOM, 0.8, 0.97);
+        boxL(p, f, s0, s0 + 0.1, top, top + h, 0, D - 0.1, FACE_LEFT | FACE_RIGHT | FACE_TOP, 0.75, 0.95);
+        boxL(p, f, s1 - 0.1, s1, top, top + h, 0, D - 0.1, FACE_LEFT | FACE_RIGHT | FACE_TOP, 0.75, 0.95);
         continue;
       }
-      boxL(w.part(b.slabMat), f, s0, s1, top - 0.16, top, 0, D, NO_BACK, 0.55, 0.85);
-      if (b.solid || simple) {
-        const p = w.part(panelMat);
-        const th = b.solid ? 0.1 : 0.04;
-        boxL(p, f, s0, s1, top, top + h, D - th, D, simple ? FACE_FRONT | FACE_BACK | FACE_TOP : FACE_ALL & ~FACE_BOTTOM, 0.8, 0.97);
-        boxL(p, f, s0, s0 + th, top, top + h, 0, D - th, FACE_LEFT | FACE_RIGHT | FACE_TOP, 0.75, 0.95);
-        boxL(p, f, s1 - th, s1, top, top + h, 0, D - th, FACE_LEFT | FACE_RIGHT | FACE_TOP, 0.75, 0.95);
-        continue;
-      }
+
+      // ---- a thin slab and an open railing ----
+      boxL(w.part(b.slabMat), f, s0, s1, top - SLAB, top, 0, D, NO_BACK, 0.55, 0.85);
       const p = w.part(b.railMat);
+      // one bar around the three open sides, seen from both sides or from outside only
+      const bar = (t0: number, t1: number, th: number, both: boolean): void => {
+        boxL(p, f, s0, s1, t0, t1, D - th, D, both ? ACROSS : FACE_FRONT, 0.85, 0.9);
+        boxL(p, f, s0, s0 + th, t0, t1, 0, D - th, both ? ALONG : FACE_LEFT, 0.85, 0.9);
+        boxL(p, f, s1 - th, s1, t0, t1, 0, D - th, both ? ALONG : FACE_RIGHT, 0.85, 0.9);
+      };
+      if (ctx.lod === 1) {
+        // from far away: the slab and the handrail, a little heavier than it is so that it does not flicker away
+        bar(top + h - 0.09, top + h, 0.05, true);
+        continue;
+      }
+      if (form === 'bare') {
+        bar(top + h - 0.06, top + h, 0.04, true);
+        bar(top + 0.08, top + 0.12, 0.04, false);
+        for (const s of [s0, s1 - 0.04]) boxL(p, f, s, s + 0.04, top, top + h - 0.06, D - 0.04, D, FACE_FRONT, 0.85, 0.9);
+        continue;
+      }
+      if (form === 'light') {
+        bar(top + h - 0.06, top + h, 0.04, true);
+        bar(top + 0.08, top + 0.12, 0.04, true);
+        for (let k = 1; k <= 2; k++) {
+          const t = top + 0.12 + ((h - 0.18) * k) / 3;
+          boxL(p, f, s0, s1, t, t + 0.03, D - 0.03, D - 0.01, ACROSS, 0.85, 0.9);
+        }
+        boxL(p, f, s0, s0 + 0.04, top, top + h - 0.06, D - 0.04, D, FACE_FRONT | FACE_LEFT, 0.85, 0.9);
+        boxL(p, f, s1 - 0.04, s1, top, top + h - 0.06, D - 0.04, D, FACE_FRONT | FACE_RIGHT, 0.85, 0.9);
+        continue;
+      }
       for (const [t0, t1] of [[top + h - 0.05, top + h], [top + 0.07, top + 0.11]] as [number, number][]) {
         boxL(p, f, s0, s1, t0, t1, D - 0.05, D, FACE_FRONT | FACE_BACK | FACE_TOP | FACE_BOTTOM, 0.85, 0.9);
         boxL(p, f, s0, s0 + 0.05, t0, t1, 0, D - 0.05, FACE_LEFT | FACE_RIGHT | FACE_TOP | FACE_BOTTOM, 0.85, 0.9);
         boxL(p, f, s1 - 0.05, s1, t0, t1, 0, D - 0.05, FACE_LEFT | FACE_RIGHT | FACE_TOP | FACE_BOTTOM, 0.85, 0.9);
       }
-      if (ctx.detail >= 3) {
+      if (form === 'pickets') {
         const nFront = Math.max(2, Math.round((s1 - s0) / 0.13));
         for (let i = 0; i <= nFront; i++) {
           const s = s0 + ((s1 - s0 - 0.02) * i) / nFront;

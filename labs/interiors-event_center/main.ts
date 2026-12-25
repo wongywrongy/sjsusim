@@ -98,6 +98,26 @@ const shot = async (query: Record<string, string>): Promise<void> => {
 };
 Object.assign(window, { __interiors: interiors, __views: Object.keys(VIEWS), __shot: shot, __view: (text: string) => shot(Object.fromEntries(new URLSearchParams(text.replace(/^[^?]*\?/, '')))) });
 
+/** What the arena alone costs in this view: the frame with it, less the frame without it. */
+async function own(): Promise<Record<string, number>> {
+  const frames = (n: number) => new Promise<void>((done) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : done()); f(); });
+  const read = () => ({ calls: Number(window.__stats.calls), triangles: Number(window.__stats.triangles) });
+  await frames(6);
+  const whole = read();
+  const mine: Mesh[] = [];
+  app.scene.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && [m.material].flat().some((x) => (x as Material).name.startsWith('interior ')) && m.layers.mask) mine.push(m);
+  });
+  const masks = mine.map((m) => m.layers.mask);
+  for (const m of mine) m.layers.disableAll();
+  await frames(6);
+  const rest = read();
+  mine.forEach((m, i) => (m.layers.mask = masks[i]!));
+  return { calls: whole.calls - rest.calls, triangles: whole.triangles - rest.triangles };
+}
+Object.assign(window, { __own: own });
+
 window.__ready = false;
 const start = VIEWS[q.get('at') ?? ''];
 if (start) await show(start, q.get('time') ? Number(q.get('time')) : 13);

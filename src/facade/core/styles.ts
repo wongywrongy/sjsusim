@@ -8,7 +8,7 @@
  * overrides what differs, and add it to PRESETS (and to ALIASES if other names should map to it).
  */
 import type { BuildingEntry, RoofShape } from '../../../shared/types';
-import { AWNING_COLORS, DOOR_COLORS, HOUSE_STUCCO_COLORS, SHINGLE_COLORS, SIDING_COLORS } from './palette';
+import { APARTMENT_WALLS, AWNING_COLORS, COMMERCIAL_WALLS, DOOR_COLORS, HOUSE_STUCCO_COLORS, SHINGLE_COLORS, SIDING_COLORS, TOWER_WALLS } from './palette';
 import type { Rng } from './rng';
 
 export type StyleKey =
@@ -427,7 +427,10 @@ const PRESETS: Record<StyleKey, Preset> = {
     const white = rng.chance(0.5);
     s.win = win({ width: rng.range(1.4, 1.8), sill: 0.95, height: 1.25, reveal: 0.09, cols: 2, rows: 1, frame: white ? 'frame_white' : 'frame_alu', sillMat: s.wall, glass: 'glass_home' });
     if (rng.chance(0.5)) s.belt = { h: 0.16, out: 0.03, mat: s.wall, at: 'all' };
-    s.balcony = { every: 2, depth: rng.range(1.15, 1.45), solid: rng.chance(0.6), mat: s.wall, railMat: 'railing', slabMat: 'concrete', doorW: 1.8, doorH: 2.05 };
+    const balconyDepth = rng.range(1.15, 1.45);
+    rng.chance(0.6); // this draw once made six in ten parapets solid; it stays so that nothing after it shifts
+    // Open railings unless a spec asks for solid ones: as solid boxes, block after block of them read as crates on the wall.
+    s.balcony = { every: 2, depth: balconyDepth, solid: false, mat: s.wall, railMat: 'railing', slabMat: 'concrete', doorW: 1.8, doorH: 2.05 };
     s.parapetH = 0.5; s.copingMat = white ? 'trim_white' : 'concrete_light';
     s.pitchDeg = 20; s.eave = 0.6; s.rake = 0.4; s.soffitMat = 'trim_white';
     s.door = door({ w: 0.95, h: 2.1, leaves: 1, glazed: true, transom: 0.3, sidelight: 0.5, mat: 'frame_alu', frame: 'frame_alu', glass: 'glass_home', recess: 0.25, canopy: 'slab' });
@@ -594,6 +597,32 @@ function sizeGuard(key: StyleKey, d: Dims): StyleKey {
   if (key === 'shed' && d.area > 220) key = 'commercial';
   if ((key === 'apartment' || key === 'commercial') && d.height >= 45) key = 'highrise';
   return key;
+}
+
+/**
+ * The manifest's wall says nothing about this building: it is the key every building of its kind gets
+ * (tan stucco on an apartment block, cream on a shop). Such a wall is the kit's to choose.
+ */
+export function freeWall(e: BuildingEntry, key: StyleKey): boolean {
+  const w = e.material.wall;
+  return (key === 'apartment' || key === 'commercial' || key === 'highrise') && (w === 'stucco_tan' || w === 'stucco_cream');
+}
+
+/**
+ * The walls a free building may have, each once, in this building's own order: the first is what it gets
+ * by itself, the rest are what `wallColors()` falls back on when a neighbour already has that colour.
+ * Pass `plan.rng.fork('wall')`: a fork, so the choice shifts no other draw.
+ */
+export function wallChoices(key: StyleKey, rng: Rng): string[] {
+  const list: readonly string[] = key === 'highrise' ? TOWER_WALLS : key === 'commercial' ? COMMERCIAL_WALLS : APARTMENT_WALLS;
+  const pool = list.slice();
+  const out: string[] = [];
+  while (pool.length > 0) {
+    const pick = pool[rng.int(0, pool.length - 1)] as string;
+    out.push(pick);
+    for (let i = pool.length - 1; i >= 0; i--) if (pool[i] === pick) pool.splice(i, 1);
+  }
+  return out;
 }
 
 /**

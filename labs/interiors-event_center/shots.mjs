@@ -19,7 +19,7 @@ try {
   const context = await browser.newContext({ viewport: { width, height } });
   await noReloads(context);
   const page = await context.newPage();
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { if (m.type() === 'error') errors++; console.log(`[${m.type()}]`, m.text().slice(0, 300)); } });
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { if (m.type() === 'error') errors++; console.log(`[${m.type()}]`, m.text().slice(0, 300), m.location().url); } });
   page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   page.on('pageerror', (e) => { errors++; console.log('[page error]', e.message); });
   const t = Date.now();
@@ -34,7 +34,8 @@ try {
     const b = n.interiors?.[0] ?? {};
     if (i === 0) console.log(JSON.stringify(b));
     console.log(`${name}: calls ${n.calls ?? n.drawCalls}, triangles ${n.triangles}, interior ${b.triangles} in ${b.zones?.length} zones, ${b.furniture} pieces, room ${b.room}, ${((Date.now() - s) / 1000).toFixed(1)} s`);
-    await page.screenshot({ path: join(out, `${at}_${hour}.png`) });
+    console.log(`  the arena alone: ${JSON.stringify(await page.evaluate(() => window.__own()))}`);
+    await page.screenshot({ path: join(out, `${o.tag ?? ''}${at}_${hour}.png`) });
   }
 } finally {
   clearTimeout(kill);

@@ -3354,21 +3354,27 @@
    "id": "link",
    "path": "models/interiors/student_union/link.glb",
    "sees": ["link", "corridor", "north", "square", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"],
-   "first": true
+   "first": true,
+   "bytes": 396636
   },
-  {"id": "atrium", "path": "models/interiors/student_union/atrium.glb", "sees": ["atrium", "corridor", "north", "link", "upper", "bowling", "coffee"]},
-  {"id": "corridor", "path": "models/interiors/student_union/corridor.glb", "sees": ["corridor", "link", "atrium", "east", "north"]},
-  {"id": "north", "path": "models/interiors/student_union/north.glb", "sees": ["north", "link", "atrium", "corridor"]},
-  {"id": "east", "path": "models/interiors/student_union/east.glb", "sees": ["east", "corridor", "atrium"], "first": true},
-  {"id": "upper", "path": "models/interiors/student_union/upper.glb", "sees": ["upper", "link", "atrium"]},
-  {"id": "square", "path": "models/interiors/student_union/square.glb", "sees": ["square", "link", "west"], "first": true},
-  {"id": "west", "path": "models/interiors/student_union/west.glb", "sees": ["west", "square", "foyer_w", "foyer"], "first": true},
-  {"id": "bowling", "path": "models/interiors/student_union/bowling.glb", "sees": ["bowling", "atrium", "coffee"]},
-  {"id": "coffee", "path": "models/interiors/student_union/coffee.glb", "sees": ["coffee", "atrium", "bowling"]},
-  {"id": "foyer", "path": "models/interiors/student_union/foyer.glb", "sees": ["foyer", "link", "ballroom", "foyer_w"]},
-  {"id": "foyer_w", "path": "models/interiors/student_union/foyer_w.glb", "sees": ["foyer_w", "link", "ballroom", "foyer"]},
-  {"id": "ballroom", "path": "models/interiors/student_union/ballroom.glb", "sees": ["ballroom", "foyer", "foyer_w", "link"]},
-  {"id": "meeting3", "path": "models/interiors/student_union/meeting3.glb", "sees": ["meeting3", "link", "upper"]}
+  {
+   "id": "atrium",
+   "path": "models/interiors/student_union/atrium.glb",
+   "sees": ["atrium", "corridor", "north", "link", "upper", "bowling", "coffee"],
+   "bytes": 1179888
+  },
+  {"id": "corridor", "path": "models/interiors/student_union/corridor.glb", "sees": ["corridor", "link", "atrium", "east", "north"], "bytes": 52708},
+  {"id": "north", "path": "models/interiors/student_union/north.glb", "sees": ["north", "link", "atrium", "corridor"], "bytes": 49860},
+  {"id": "east", "path": "models/interiors/student_union/east.glb", "sees": ["east", "corridor", "atrium"], "first": true, "bytes": 70484},
+  {"id": "upper", "path": "models/interiors/student_union/upper.glb", "sees": ["upper", "link", "atrium"], "bytes": 47616},
+  {"id": "square", "path": "models/interiors/student_union/square.glb", "sees": ["square", "link", "west"], "first": true, "bytes": 130208},
+  {"id": "west", "path": "models/interiors/student_union/west.glb", "sees": ["west", "square", "foyer_w", "foyer"], "first": true, "bytes": 37084},
+  {"id": "bowling", "path": "models/interiors/student_union/bowling.glb", "sees": ["bowling", "atrium", "coffee"], "bytes": 183972},
+  {"id": "coffee", "path": "models/interiors/student_union/coffee.glb", "sees": ["coffee", "atrium", "bowling"], "bytes": 36292},
+  {"id": "foyer", "path": "models/interiors/student_union/foyer.glb", "sees": ["foyer", "link", "ballroom", "foyer_w"], "bytes": 30044},
+  {"id": "foyer_w", "path": "models/interiors/student_union/foyer_w.glb", "sees": ["foyer_w", "link", "ballroom", "foyer"], "bytes": 29076},
+  {"id": "ballroom", "path": "models/interiors/student_union/ballroom.glb", "sees": ["ballroom", "foyer", "foyer_w", "link"], "bytes": 202240},
+  {"id": "meeting3", "path": "models/interiors/student_union/meeting3.glb", "sees": ["meeting3", "link", "upper"], "bytes": 12996}
  ],
  "lights": [
   {"kind": "down", "p": [-17.2, -9.983, 3.64], "lm": 1700, "k": 3400},

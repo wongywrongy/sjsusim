@@ -5,7 +5,7 @@
 import type { BuildingEntry, HeroProp, Manifest, StructuresFile, TerrainMeta } from '../../shared/types';
 import { CollisionWorld, collisionFromBuildings } from '../player/collision';
 import type { PlayerWorld } from '../player/sim';
-import { type PlantData, type PlantReport, addPlants } from '../player/plants';
+import { type PlantData, type PlantReport, addPlants, emptyReport } from '../player/plants';
 import { FloorStack } from '../player/storeys';
 import { type StructureCount, addStructures, replaced } from '../player/structures';
 import { Heightfield } from './heightfield';
@@ -160,7 +160,7 @@ function plantsInto(collision: CollisionWorld, plants: PlantData | null, groundA
     return addPlants(collision, plants ?? {}, groundAt);
   } catch (e) {
     console.warn(`[app] trees and hedges could not be made solid (${(e as Error).message}).`);
-    return { trunks: 0, thinned: 0, clumps: 0, skipped: [] };
+    return emptyReport();
   }
 }
 

@@ -373,6 +373,48 @@ def main():
         c.ok(any("hold no terrain node" in m and "sliver" in m for m in stats["messages"]), "a patch that holds no terrain node is reported")
         c.ok(man == base, "terrain patches do not move any baseY: the manifest is the same")
 
+        # ---- mapped steps on a landmark's own stairs are marked drawn: false, and only those ----
+        box = lambda x0, z0, x1, z1: [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]      # noqa: E731
+        base_paths = json.loads((base_case / "public" / "paths.json").read_text(encoding="utf-8"))
+        c.ok(not any("drawn" in f for f in base_paths) and not base_stats["stepsNotDrawn"], "without landmark floors no path is marked drawn: false")
+        stairs = {"building": "w25774831", "floors": [
+            {"id": "whole stair", "ring": box(-167, 37, -156, 43), "y": 0.5},              # all of w467837310
+            {"id": "top landing", "ring": box(357.4, -177.3, 359.4, -175.3), "y": 0.5},    # the first meters of w558375380
+            {"id": "two fifths", "ring": box(480, -63, 486, -60.3), "y": 0.5}],            # 40 % of w731949687
+            "terrain": [{"name": "walk below the landing", "ring": box(359, -176, 364, -166), "y": 0.2},   # most of w558375380
+                        {"name": "ground only", "ring": box(363, -134, 376, -126), "y": 0.2}]}             # all of w558375385, no floor near
+        stats, man, points, props_out, rep, case = run_case("steps_on_landmark", landmarks={"aa_stairs": stairs})
+        pfile = case / "public" / "paths.json"
+        got = json.loads(pfile.read_text(encoding="utf-8"))
+        flagged = {f["id"]: f["drawn"] for f in got if "drawn" in f}
+        c.ok(flagged == {"w467837310": False, "w558375380": False},
+             "steps on a landmark's floor, or on its floor and then its terrain patch, get drawn: false; a patch alone or 40 %% of the length do not (%s)" % sorted(flagged))
+        shares = {q["id"]: (q["landmark"], q["share"]) for q in stats["stepsNotDrawn"]}
+        c.ok(shares.get("w467837310") == ("aa_stairs", 1.0) and shares.get("w558375380", ("", 0))[0] == "aa_stairs" and 0.6 < shares["w558375380"][1] < 0.95,
+             "... and the stats name the landmark and the share (%s)" % shares)
+        c.ok(not rep.errors and [dict(f, drawn=None) for f in got] == [dict(f, drawn=None) for f in base_paths],
+             "... the validator agrees and nothing else in paths.json changes (%s)" % rep.errors[:2])
+        grounds = build.structures.load_all(case / "landmarks")[3]
+        near_miss = build.structures.on_landmark([[481.54, -61.84], [484.93, -55.55]], grounds)
+        c.ok(0.3 < near_miss[0] < 0.5 and build.structures.on_landmark([[375.21, -133.35], [364.03, -126.92]], grounds) == (0.0, None),
+             "the measure: %d %% for the path that is two fifths on a floor, nothing for a terrain patch alone" % round(near_miss[0] * 100))
+        both = [{"id": "walk", "kind": "footway", "points": [[-166, 42], [-157, 38]]}, {"id": "stair", "kind": "steps", "points": [[-166, 42], [-157, 38]]}]
+        c.ok([q["id"] for q in build.mark_modeled_steps(both, grounds)] == ["stair"] and "drawn" not in both[0] and both[1]["drawn"] is False,
+             "only paths of kind steps are marked, a footway on the same floor is not")
+        for f in got:
+            if f["id"] == "w467837310":
+                del f["drawn"]
+            elif f["id"] == "w558375385":
+                f["drawn"] = False
+            elif f["id"] == "w731949687":
+                f["drawn"] = True
+        pfile.write_text(json.dumps(got), encoding="utf-8")
+        rep, _ = validate.validate()
+        c.ok(sum("drawn: false is expected" in e and "w467837310" in e for e in rep.errors) == 1
+             and sum("no landmark models these steps" in e and "w558375385" in e for e in rep.errors) == 1
+             and sum("may only be false" in e and "w731949687" in e for e in rep.errors) == 1,
+             "validator refuses a missing mark, a mark without modeled stairs and drawn: true (%s)" % rep.errors[:4])
+
         # ---- the statue's prop has another id (the lead's is "statue"): the point stays and names it ----
         stats, man, points, props_out, rep, case = run_case("props_statue_other_id", props=[
             {"id": "statue", "name": "Olympic Black Power Statue", "path": "models/landmarks/statue.glb", "x": 61.71, "z": -27.45},

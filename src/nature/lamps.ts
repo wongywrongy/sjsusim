@@ -60,13 +60,14 @@ const POINTS_JSON = 'data/points.json';
 /**
  * A street light of the city: a tall mast with the lamp on an arm over the carriageway. Not one of the
  * post-top lamps along campus walks, so it gets no 4 m globe post and no entry in `lampLights`. City data
- * marks one with kind "street_light", with `lamp_mount` naming an arm or a bent or high mast, or with a
- * `height` of 6 m or more.
+ * marks one with kind "street_light", with an `arm` length, with `lamp_mount` naming an arm or a bent or
+ * high mast, or with a `height` of 6 m or more.
  */
 export const isStreetLight = (p: PointFeature): boolean => {
   if (p.kind === 'street_light') return true;
   const t = p.tags ?? {};
   if (/bent_mast|high_mast|cantilever|arm|cobra|bracket/.test(t['lamp_mount'] ?? '')) return true;
+  if (Number.parseFloat(t['arm'] ?? '') > 0) return true;
   const height = Number.parseFloat(t['height'] ?? '');
   return Number.isFinite(height) && height >= 6;
 };

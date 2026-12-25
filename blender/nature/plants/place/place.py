@@ -217,21 +217,27 @@ class Garden:
         return done
 
 
-def noise(x, z, size, seed):
-    return float(value_noise(np.array([[x / size, z / size, 0.0]]), seed, 2)[0])
+_FIELDS = {}
 
 
-def spread(x, z, size, seed):
-    """0..1, the same over a stretch of about `size` meters: value noise, evened out."""
-    return float(np.clip(0.5 + noise(x, z, size, seed) * 1.1, 0, 0.999)) if NOISE_SIGNED else float(np.clip((noise(x, z, size, seed) - 0.5) * 2.2 + 0.5, 0, 0.999))
+def spread(x, z, size, seed, other=0):
+    """0..1, much the same over a stretch of about `size` meters, every value equally common."""
+    if (size, seed) not in _FIELDS:
+        gx, gz = np.meshgrid(np.arange(X0, X1 + 1, 1.0), np.arange(Z0, Z1 + 1, 1.0))
+        f = value_noise(np.stack([gx.ravel() / size, gz.ravel() / size, np.zeros(gx.size)], 1), seed, 2)
+        rank = np.empty(f.size)
+        rank[np.argsort(f, kind="stable")] = np.arange(f.size) / f.size
+        _FIELDS[size, seed] = rank.reshape(gx.shape)
+    f = _FIELDS[size, seed]
+    # each building looks at another part of the same field
+    u, v = (x - X0 + 37.3 * other) % (X1 - X0 - 1), (z - Z0 + 91.7 * other) % (Z1 - Z0 - 1)
+    i, j = int(v), int(u)
+    a, b = v - i, u - j
+    return float((f[i, j] * (1 - b) + f[i, j + 1] * b) * (1 - a) + (f[i + 1, j] * (1 - b) + f[i + 1, j + 1] * b) * a)
 
 
-_n = value_noise(np.random.default_rng(1).uniform(-50, 50, (4000, 3)), 3, 2)
-NOISE_SIGNED = _n.min() < -0.05
-
-
-def pick(kinds, x, z, seed, size=9.0):
-    return kinds[min(len(kinds) - 1, int(spread(x, z, size, seed) * len(kinds)))]
+def pick(kinds, x, z, seed, size=9.0, other=0):
+    return kinds[min(len(kinds) - 1, int(spread(x, z, size, seed, other) * len(kinds)))]
 
 
 def known_hedges(g):
@@ -275,7 +281,7 @@ def wall_rows(g):
                         continue
                     i, j = s.at(*q)
                     seen = s.seen[max(0, i - 3):i + 4, max(0, j - 3):j + 4].mean() > 0.2
-                    on = seen or spread(*q, 7.0, 21 + index) < much * (1.0 if s.bed[i, j] else 0.72)
+                    on = seen or spread(*q, 7.0, 21, index) < much * (1.0 if s.bed[i, j] else 0.72)
                     if not on:
                         t += 0.8
                         continue
@@ -283,14 +289,14 @@ def wall_rows(g):
                     # plants in front of windows stay low; where the lidar saw higher ones there is no window
                     if not seen:
                         h = min(h, limit)
-                    if spread(*q, 16.0, 41 + index) < clipped and b["id"] != TOWER:
+                    if spread(*q, 16.0, 41, index) < clipped and b["id"] != TOWER:
                         end = min(length - 0.3, t + r.uniform(5, 11))
                         if end - t > 1.6:
                             g.hedge([p + n * 0.80, a + d * end + n * 0.80], float(np.clip(h, 0.6, 1.15)), 0.8)
                         front(g, a, d, n, t, end, low, r, 1.65)
                         t = end + r.uniform(0.3, 1.0)
                         continue
-                    kind = pick(tall, *q, 51 + index, 6.0)
+                    kind = pick(tall, *q, 51, 6.0, index)
                     if kind in ("grass", "agapanthus"):
                         h = min(h, 0.8)
                     k = SHAPE[kind][0]
@@ -452,7 +458,8 @@ def solids(g):
             parts.append((LineString([(x - v[0], z - v[1]), (x + v[0], z + v[1])]).buffer(y / 2 - 0.08, cap_style="flat"), h))
         elif kind in ("privet", "blossom", "laurel", "rose", "paradise") and h >= 0.8:
             parts.append((Point(x, z).buffer(w / 2 * 0.68, quad_segs=2), h))
-    merged = unary_union([p for p, _ in parts])
+    walks = [ln.buffer(min(w, 8) / 2 + 0.2, cap_style="flat") for ln, w in g.s.walks]
+    merged = unary_union([p for p, _ in parts]).difference(unary_union(walks + g.s.doors))
     tree = STRtree([p for p, _ in parts])
     out = []
     for p in getattr(merged, "geoms", [merged]):
@@ -487,7 +494,7 @@ def check(g, solid):
     for o in solid:
         p = Polygon(o["ring"]).buffer(0)
         hit = max([walks[k].intersection(p).area for k in tree.query(p)] + [g.s.doors[k].intersection(p).area for k in doors.query(p)] + [0])
-        if hit > 0.05:
+        if hit > 0.02:
             bad.append((o["id"], o["ring"][0], round(hit, 2)))
     if bad:
         raise SystemExit(f"[plants] {len(bad)} plants stand on a walkway or before a door: {bad[:8]}")

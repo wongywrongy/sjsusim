@@ -39,3 +39,21 @@ ambient occlusion are vertex colours computed by the script. Nothing to credit.
 Grass blades, wind, mowing stripes, paving joints, lane paint, water ripples and the tiling noise are shader and
 builder code written for this project (`src/nature/`). No SJSU logos, seals or mascot art; nothing from Google Maps,
 Street View or 3D Tiles; nothing textured from `refs/`.
+
+## Files without a third-party source
+
+- `public/models/nature/furniture/bench_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/bench_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/picnic_table_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/picnic_table_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/lamp_post_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/lamp_post_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/bike_rack_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/bike_rack_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/waste_bin_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/waste_bin_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/bollard_lod0.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/bollard_lod1.glb`: our own model, built by `blender/nature/furniture/build_furniture.py`.
+- `public/models/nature/furniture/furniture.json`: our own work, the list of the models above.
+- `public/textures/nature/ground/ground.json`: our own work, a list of the textures above.
+- `public/models/nature/ground/c0_0.bin`, `public/models/nature/ground/c0_1.bin`, `public/models/nature/ground/c0_2.bin`, `public/models/nature/ground/c0_3.bin`, `public/models/nature/ground/c0_4.bin`, `public/models/nature/ground/c1_0.bin`, `public/models/nature/ground/c1_1.bin`, `public/models/nature/ground/c1_2.bin`, `public/models/nature/ground/c1_3.bin`, `public/models/nature/ground/c1_4.bin`, `public/models/nature/ground/c2_0.bin`, `public/models/nature/ground/c2_1.bin`, `public/models/nature/ground/c2_2.bin`, `public/models/nature/ground/c2_3.bin`, `public/models/nature/ground/c2_4.bin`, `public/models/nature/ground/c3_0.bin`, `public/models/nature/ground/c3_1.bin`, `public/models/nature/ground/c3_2.bin`, `public/models/nature/ground/c3_3.bin`, `public/models/nature/ground/c3_4.bin`, `public/models/nature/ground/c4_0.bin`, `public/models/nature/ground/c4_1.bin`, `public/models/nature/ground/c4_2.bin`, `public/models/nature/ground/c4_3.bin`, `public/models/nature/ground/c4_4.bin`, `public/models/nature/ground/ground.json`: our own work, the ground mesh built from the files in `public/data/` by `labs/nature/tools/build-ground.ts`.

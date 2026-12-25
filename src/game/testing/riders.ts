@@ -321,6 +321,24 @@ export function createRider(id: RiderId, field: Field, ways: LampWays, seed = 1,
   };
 }
 
+/** Back into the saddle after a fall; and out of it for a moment when wedged somewhere the bike cannot turn, as the R key does. */
+export class Saddle {
+  private afoot = 0;
+  private wedged = 0;
+  /** Call once per step. */
+  keep(s: PlayerState, world: PlayerWorld): void {
+    if (isRiding(s)) {
+      this.afoot = 0;
+      this.wedged = Math.hypot(s.vx, s.vz) < 0.3 ? this.wedged + 1 : 0;
+      if (this.wedged > 300) switchVehicle(s, world, 'ride');
+      return;
+    }
+    this.wedged = 0;
+    this.afoot++;
+    if (this.afoot > 90 && this.afoot % 30 === 0) switchVehicle(s, world, 'ride');
+  }
+}
+
 export interface Outcome {
   run: Run;
   state: PlayerState;
@@ -344,7 +362,7 @@ export function play(id: RiderId, seed: number, field: Field, world: PlayerWorld
   const rider = createRider(id, field, ways, seed, id === 'good' ? plan : undefined);
   const out: Outcome = { run, state: s, events: [], joins: [], outs: [], bumps: [], offs: 0, track: [] };
   let heard = s.ride?.events.at(-1)?.n ?? 0;
-  let foot = 0;
+  const saddle = new Saddle();
   for (let i = 0; i < limit * 60 && run.done < 0; i++) {
     stepPlayer(s, rider.command(s, run, FIXED_DT), world, FIXED_DT);
     for (const e of s.ride?.events ?? []) {
@@ -353,8 +371,7 @@ export function play(id: RiderId, seed: number, field: Field, world: PlayerWorld
       if (e.kind === 'crash') out.bumps.push({ t: run.time, x: s.x, z: s.z, strength: e.strength });
       if (e.kind === 'dismount') out.offs++;
     }
-    foot = wheels && !isRiding(s) ? foot + 1 : 0;
-    if (foot > 90 && foot % 30 === 0) switchVehicle(s, world, 'ride');
+    if (wheels) saddle.keep(s, world);
     for (const e of stepRun(run, { [ME]: bodyOf(s) }, field, FIXED_DT)) {
       out.events.push(e);
       if (e.type === 'join') out.joins.push(run.time);

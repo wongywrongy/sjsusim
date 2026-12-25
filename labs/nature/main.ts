@@ -12,9 +12,10 @@
  *   ?context=0         hide the plain building boxes (use this when quoting numbers)
  *   ?gm=127            ground material feature bits: 1 textures, 2 normals, 4 anti-tiling, 8 joints,
  *                      16 lawn detail, 32 water, 64 slow colour drift
- *   ?grass=0  ?furniture=0  ?marks=0   switch a system off (in a __shot call: hide it)
+ *   ?grass=0  ?furniture=0             switch a system off (in a __shot call: hide it)
  *   ?showcase=1        one of each furniture model in a row on the lawn next to a 1.75 m figure, for scale checks
  *   ?light=1           the Light track's sun, sky and lamps instead of the shell's stand-in
+ *   ?baked=0           build the ground in the page instead of loading the one built ahead of time
  *   ?bumpy=1           replace the terrain with rolling test hills, to see draping and real steps
  *   ?wind=3            freeze the wind clock at this many seconds (automation freezes it at 3 by itself)
  *   ?trees=1           also run the tree track's system if src/nature/trees/system.ts exists
@@ -44,7 +45,6 @@ import { createGrassSystem } from '../../src/nature/grass/system';
 import { ALL_FEATURES } from '../../src/nature/ground/material';
 import { type GroundSystem, createGroundSystem } from '../../src/nature/ground/system';
 import { lampLights, loadLampLights } from '../../src/nature/lamps';
-import { createMarkingsSystem } from '../../src/nature/markings/system';
 import { wind } from '../../src/nature/wind';
 import { PlayerController } from '../../src/player/controller';
 import { PlayerInput } from '../../src/player/input';
@@ -218,9 +218,8 @@ async function boot(): Promise<void> {
     }
   }
 
-  const ground: GroundSystem = createGroundSystem({ clip, features: num(search, 'gm', ALL_FEATURES), ownGroundAt: true });
+  const ground: GroundSystem = createGroundSystem({ clip, features: num(search, 'gm', ALL_FEATURES), ownGroundAt: true, baked: !on(search, 'bumpy', false) && on(search, 'baked', true) });
   const buildings = createPlaceholderBuildings();
-  const markings = createMarkingsSystem({ clip });
   const furniture = createFurnitureSystem({ clip, extra: showcase });
   const grass = createGrassSystem();
   const entries: { sys: GameSystem; ctx: AppContext; enabled: boolean }[] = [
@@ -228,7 +227,6 @@ async function boot(): Promise<void> {
     { sys: ground, ctx, enabled: true },
     // Plain boxes for scale and shadows only; the manifest is cut to the lab circle for them.
     { sys: buildings, ctx: { ...ctx, manifest: { ...world.manifest, buildings: world.manifest.buildings.filter((b) => inClip(b.anchor[0], b.anchor[2])) } }, enabled: on(search, 'context', true) },
-    { sys: markings, ctx, enabled: on(search, 'marks', true) },
     { sys: furniture, ctx, enabled: on(search, 'furniture', true) },
     { sys: grass, ctx, enabled: on(search, 'grass', true) },
   ];
@@ -314,7 +312,6 @@ async function boot(): Promise<void> {
   const natureStats = (): Record<string, unknown> => ({
     radius: clip ? clip.radius : 'whole map',
     ground: ground.stats(),
-    markings: scene.getObjectByName('nature:markings')?.userData ?? null,
     furniture: scene.getObjectByName('nature:furniture')?.userData ?? null,
     grass: scene.getObjectByName('nature:grass')?.userData ?? null,
     lamps: lampLights.length,
@@ -349,7 +346,6 @@ async function boot(): Promise<void> {
       if (p.time !== null) setTime(p.time);
       ground.material()?.setFeatures(num(q, 'gm', ALL_FEATURES));
       setShown(buildings, 'placeholder:buildings', on(q, 'context', true));
-      setShown(markings, 'nature:markings', on(q, 'marks', true));
       setShown(furniture, 'nature:furniture', on(q, 'furniture', true));
       setShown(grass, 'nature:grass', on(q, 'grass', true));
       freezeWind(q);
