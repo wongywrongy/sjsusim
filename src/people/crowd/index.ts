@@ -66,6 +66,7 @@ export class CampusPeople {
     this.view = new CrowdView(crowd, motions, models, plan.looks, plan.shown[level], ctx.query, ctx.groundAt, { skip: level === 'high' ? 0 : level === 'medium' ? 1 : 2, anisotropy });
     this.crowd = crowd;
     ctx.scene.add(this.view.group);
+    if (window.__stats) window.__stats.people = this.view.drawn;
   }
 
   private who(): Someone[] {

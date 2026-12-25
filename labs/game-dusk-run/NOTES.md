@@ -10,8 +10,8 @@ Nothing holds the player. On foot or by bike, a run starts only by hand, can be 
 
 ## How it is worked out
 
-- **Lamps, quarters, distances and the good line come from the map at every start** (`field.ts`, 0.9 s in a worker). They are the lamps Light draws, tested against everything solid: buildings, structures, props, furniture, the city's masts and meters, trees and hedges. A lamp plays if someone on foot can carry the light to it.
-- **Signals, signs and parked cars arrive after the game has started.** The tests make them solid too: no lamp's passing spot is blocked, every lamp can be reached by bike with the light, and every quarter has more than twice the lamps it needs within reach on foot.
+- **Lamps, quarters, distances and the good line come from the map at every start** (`field.ts`, about 1.2 s in a worker). They are the lamps Light draws, tested against everything solid: buildings, structures, props, furniture, the city's masts and meters, trees and hedges. A lamp plays if someone on foot can carry the light to it.
+- **Signals, signs and parked cars arrive after the game has started.** The tests make them solid too: no lamp's passing spot is blocked, and the light can be carried to every lamp on foot.
 - **State is plain data** (`game.ts`, `rules.ts`), changed only in `step()`, for any number of carriers.
 - `places.ts` is the only campus-specific file: quarters by building id, start and goal.
 

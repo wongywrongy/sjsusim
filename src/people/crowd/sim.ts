@@ -348,11 +348,12 @@ export class Crowd {
       const facing = q.doing === 'walk' && q.speed > 0.2 ? sin * Math.sin(q.heading) + cos * Math.cos(q.heading) : -1;
       meet(q.x, q.z, 0.62, facing, p.id < q.id || q.doing === 'stand');
     }
-    // Two who block each other for long: the one with the smaller number goes.
+    // Two who block each other for long: one of them goes. A player who stays in the way is walked around in the end.
     if (allow === 0) {
       p.wait += 5 / 60;
-      if (p.wait > 1.5 + p.luck * 2 && !players.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.2)) allow = 0.5;
-    } else p.wait = 0;
+      const player = players.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.2);
+      if (p.wait > (player ? 2.5 : 1.5) + p.luck * 2) allow = player ? 0.35 : 0.5;
+    } else p.wait = Math.max(0, p.wait - 5 / 60);
     p.allow = allow;
     p.dodge += (dodge - p.dodge) * 0.35;
   }

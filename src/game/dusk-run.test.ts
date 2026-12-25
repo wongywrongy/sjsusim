@@ -30,11 +30,9 @@ describe('the field', () => {
     }
   });
 
-  it('strands nobody: by bike the light gets from the home lamp to every other, on foot to far more than each quarter needs', () => {
-    const ride = new LampWays(field, hop(RIDE.cruise.to)).from(field.home).dist;
-    expect(field.lamps.filter((_, i) => ride[i] === Infinity).map((l) => l.id)).toEqual([]);
-    const walk = ways.from(field.home).dist;
-    for (const q of field.quarters) expect(q.lamps.filter((i) => walk[i] !== Infinity).length, q.name).toBeGreaterThan(q.need * 2);
+  it('strands nobody: the light gets from the home lamp to every other in hops a walker can make', () => {
+    const { dist } = ways.from(field.home);
+    expect(field.lamps.filter((_, i) => dist[i] === Infinity).map((l) => l.id)).toEqual([]);
   });
 
   it('has its quarters, each with lamps to spare', () => {

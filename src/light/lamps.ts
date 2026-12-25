@@ -73,7 +73,7 @@ export function buildingLamps(doors: Door[], floods: Flood[], groundAt: (x: numb
     const v = [f.toward[0] - f.at[0], f.toward[1] - f.at[1], f.toward[2] - f.at[2]] as const;
     const l = Math.hypot(...v);
     out.push({
-      id: f.id, source: 'guess', kind: 'flood', x: f.at[0], y: g + f.at[1], z: f.at[2], groundY: g, foot: [f.at[0], f.at[2]], color: FLOOD_COLOR, strength: f.strength, radius: f.radius,
+      id: f.id, source: 'guess', kind: 'flood', x: f.at[0], y: g + f.at[1], z: f.at[2], groundY: g, foot: [f.at[0], f.at[2]], color: f.color ?? FLOOD_COLOR, strength: f.strength, radius: f.radius,
       aim: [v[0] / l, v[1] / l, v[2] / l, f.edge],
     });
   }

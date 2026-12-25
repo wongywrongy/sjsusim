@@ -345,6 +345,9 @@ def under(p, over, gap):
         n.z *= 0.2
         n.normalize()
         at = Vector(p.v[i])
+        # The inner side of a waistband faces the body, but outward is still where the shirt is.
+        if n.x * at.x + n.y * at.y < 0:
+            n = -n
         down = tree.ray_cast(at + n * 0.0005, -n, 0.05)
         up = tree.ray_cast(at - n * 0.0005, n, 0.05)
         if down[0] is not None and (up[0] is None or down[3] < up[3]):
@@ -359,6 +362,19 @@ def tuck(pieces, tucked):
     if tops and bottoms:
         for p in tops if tucked else bottoms:
             under(p, bottoms if tucked else tops, 0.007)
+        if not tucked:
+            # The waistband under a shirt would show through its folds. What is well above the hem goes.
+            v = np.concatenate([q.v for q in tops])
+            tree = BVHTree.FromPolygons(v.tolist(), np.concatenate([q.tri + o for q, o in zip(tops, np.cumsum([0] + [len(q.v) for q in tops]))]).tolist())
+            for p in bottoms:
+                hidden = np.zeros(len(p.v), bool)
+                for i in np.flatnonzero(p.v[:, 2] > v[:, 2].min() + 0.03):
+                    n = Vector((p.v[i][0], p.v[i][1], 0)).normalized()
+                    hidden[i] = tree.ray_cast(Vector(p.v[i]) - n * 0.0005, n, 0.3)[0] is not None
+                gone = hidden[p.tri].all(axis=1)
+                print(f"  {p.name}: {gone.sum()} triangles under the shirt left out", flush=True)
+                kept = p.keep(np.flatnonzero(~gone))
+                pieces = [kept if q is p else q for q in pieces]
     cloth = [p for p in pieces if p.part in (TOP, BOTTOM)]
     if not cloth:
         return pieces
@@ -654,7 +670,7 @@ def person(name, s):
     for c in [*s["clothes"], *([s["beard"]] if s.get("beard") else [])]:
         c, _, half = c.partition(":")
         only[c] = half
-        o = HumanService.add_mhclo_asset(asset("clothes", c), body, asset_type="Clothes", subdiv_levels=1 if c in ("cortu_cargo_pants",) else 0, material_type="GAMEENGINE")
+        o = HumanService.add_mhclo_asset(asset("clothes", c), body, asset_type="Clothes", subdiv_levels=0, material_type="GAMEENGINE")
         worn.append((c, o, asset("clothes", c)))
     hair = [HumanService.add_mhclo_asset(asset("hair", h), body, asset_type="Hair", subdiv_levels=0, material_type="GAMEENGINE") for h in ([s["hair"]] if s.get("hair") else [])]
     eyes = HumanService.add_mhclo_asset(asset("eyes", "low-poly"), body, asset_type="Eyes", subdiv_levels=0, material_type="GAMEENGINE")
@@ -701,7 +717,7 @@ def person(name, s):
             continue
         # A "suit" is several garments in one mesh: what hangs above the hips is a top, the rest a bottom.
         if c.startswith(KEEP_COLOUR) or c in s.get("as_is", ()):
-            whole.part = PLAIN if c.startswith(("jujube", "spam", "frank", "toigo_round", "kwnet", "cult")) else BOTTOM if c.endswith(("skirt", "ruffle")) else PLAIN
+            whole.part = PLAIN if c.startswith(("jujube", "spam", "toigo_round", "cult")) else BOTTOM if c.endswith(("skirt", "ruffle")) else PLAIN
             pieces.append(whole)
             continue
         comp = components(whole.tri, len(whole.v))

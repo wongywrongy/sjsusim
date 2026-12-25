@@ -1,5 +1,5 @@
 """Who is on campus: one entry per body. Everybody is invented. Colours of tops, bottoms, shoes and hair are tints that
-are chosen per person at run time (public/data/people/looks.json), so one body serves many people; `show` is only what
+are chosen per person at run time (public/data/people/crowd.json), so one body serves many people; `show` is only what
 the preview pictures use.
 
 gender 0 woman, 1 man. tall is in meters. age 0.5 is about 25 years, 0.7 about 50, 0.85 about 70. The rest is 0 to 1, 0.5 = average.
@@ -43,7 +43,7 @@ LOOKS = {
     "omar": dict(
         gender=1.0, age=0.52, muscle=0.5, weight=0.5, tall=1.80, proportions=0.55, race=mix(caucasian=3, african=1, asian=1),
         skin="toigo_light_skin_male_bronze", hair=None, brows="eyebrow001", eyes="brown",
-        clothes=["namuhekam_male_polo_shirt", "cortu_cargo_pants", "shoes04"], extras=["beard", "turban", "backpack"], show={TOP: 0x8FA0AE, BOTTOM: 0x6F6450, UNDER: 0x24476B, HAIR: 0x1A1411},
+        clothes=["namuhekam_male_polo_shirt", "toigo_wool_pants", "shoes04"], extras=["beard", "turban", "backpack"], show={TOP: 0x8FA0AE, BOTTOM: 0x6F6450, UNDER: 0x24476B, HAIR: 0x1A1411},
     ),
     "leila": dict(
         gender=0.0, age=0.47, muscle=0.45, weight=0.47, tall=1.66, proportions=0.6, race=mix(caucasian=3, african=1),
@@ -53,7 +53,7 @@ LOOKS = {
     "diego": dict(
         gender=1.0, age=0.49, muscle=0.6, weight=0.68, tall=1.71, proportions=0.45, race=mix(caucasian=2, asian=1),
         skin="toigo_light_skin_male_bronze", hair="short02", brows="eyebrow001", eyes="brown",
-        clothes=["male_casualsuit06:top", "cortu_cargo_pants", "shoes05"], cut=0.47, extras=["cap", "backpack"], show={TOP: 0xE2DED4, BOTTOM: 0x8B7B5E, UNDER: 0x2C3440, HAIR: 0x1A1411},
+        clothes=["male_casualsuit06:top", JEANS_M, "shoes05"], cut=0.47, extras=["cap", "backpack"], show={TOP: 0xE2DED4, BOTTOM: 0x8B7B5E, UNDER: 0x2C3440, HAIR: 0x1A1411},
     ),
     "grace": dict(
         gender=0.0, age=0.76, muscle=0.42, weight=0.55, tall=1.62, proportions=0.45, race=CAU,
@@ -83,6 +83,6 @@ LOOKS = {
     "sam": dict(
         gender=1.0, age=0.68, muscle=0.5, weight=0.72, tall=1.75, proportions=0.4, race=CAU,
         skin="middleage_caucasian_male", hair="short02", brows="eyebrow001", eyes="blue",
-        clothes=["namuhekam_male_polo_shirt", "cortu_cargo_pants", "shoes01"], show={TOP: 0x41566B, BOTTOM: 0x7C705A, HAIR: 0x7A7068},
+        clothes=["namuhekam_male_polo_shirt", "toigo_wool_pants", "shoes01"], show={TOP: 0x41566B, BOTTOM: 0x7C705A, HAIR: 0x7A7068},
     ),
 }

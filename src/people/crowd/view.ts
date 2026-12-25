@@ -53,7 +53,8 @@ const hex = (list: string[], t: number) => parseInt(list[Math.min(list.length - 
 
 export class CrowdView {
   readonly group = new Group();
-  readonly drawn = { people: 0, triangles: 0, shadows: 0 };
+  /** For the budget: triangles are of one pass, textures and shapes in MB. */
+  readonly drawn = { people: 0, triangles: 0, shadows: 0, textureMB: 0, shapeMB: 0 };
   private readonly uniforms: PersonUniforms = personUniforms();
   private readonly materials: PersonMaterials;
   private readonly batch: BatchedMesh;
@@ -145,6 +146,9 @@ export class CrowdView {
       if (this.casters) this.casters.setVisibleAt(this.casters.addInstance(b.shadows[1]!), false);
     }
     this.group.name = 'people:crowd';
+    const bytes = (t: Texture) => (t.mipmaps?.length ? t.mipmaps : [t.image]).reduce((n: number, m) => n + ((m as { data?: ArrayBufferView }).data?.byteLength ?? 0), 0);
+    this.drawn.textureMB = [...this.pictures, this.book.texture, this.people].reduce((n, t) => n + bytes(t), 0) / 1e6;
+    this.drawn.shapeMB = [this.batch, this.casters].reduce((n, m) => n + (m ? Object.values(m.geometry.attributes).reduce((k, a) => k + a.array.byteLength, 0) + (m.geometry.index?.array.byteLength ?? 0) : 0), 0) / 1e6;
   }
 
   private moment(t: Track, round: number, at: number, k: number): number {
@@ -199,8 +203,8 @@ export class CrowdView {
       }
 
       const at = i * 16;
-      const go = (this.go[i] = this.go[i]! + (Math.min(1, p.speed / 0.7) - this.go[i]!) * ease(0.16));
-      const still = body.stand[p.doing === 'stand' ? Math.floor(pick(i, 8) * 4.99) : i % 2]!;
+      const go = (this.go[i] = this.go[i]! + ((p.speed > 0.2 ? 1 : 0) - this.go[i]!) * ease(0.14));
+      const still = body.stand[p.doing === 'stand' ? Math.floor(pick(i, 8) * 4.99) : 0]!;
       const breath = (this.time + i * 3.7) / still.seconds;
       if (go > 0.985) {
         const t = this.moment(body.walk, p.walked / body.walk.stride, at, 0);

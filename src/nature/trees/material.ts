@@ -468,7 +468,8 @@ void main() {
 		// they come in groups, where the crown is thin
 		vec2 g = vAt * 0.55;
 		float thin = 0.5 + 0.25 * ( sin( g.x * 2.1 + 1.7 * sin( g.y * 1.3 ) ) + sin( g.y * 2.7 + 1.3 * sin( g.x * 1.9 + 2.0 ) ) );
-		if ( flecks( vAt, 0.26, 0.25 + 0.55 * thin ) > 0.0 || flecks( vAt + 13.7, 0.62, 0.10 + 0.42 * thin ) > 0.0 ) discard;
+		vec2 q = vAt + 0.045 * sin( vAt.yx * vec2( 11.0, 13.0 ) ) + 0.022 * sin( vAt.yx * vec2( 31.0, 27.0 ) );  // no perfect circles
+		if ( flecks( q, 0.26, 0.25 + 0.55 * thin ) > 0.0 || flecks( q + 13.7, 0.62, 0.10 + 0.42 * thin ) > 0.0 ) discard;
 	}
 	gl_FragColor = vec4( 1.0 );
 }`,

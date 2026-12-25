@@ -49,10 +49,11 @@ STAIR = (-12.4, 10.0, -5.6, 16.8)
 STAIR_W = 1.8
 
 # Closed blocks behind shut doors: plant, toilets, staff stairs. Under roof boxes and small windows. [guess]
+# Those at an outer wall end inside its thickness: a few centimetres more and they show outside, black, in front of the facade.
 CORES = {
-    "a": (24.9, -26.17, 33.0, -17.2),
-    "b": (-24.6, -26.17, -18.6, -20.8),
-    "c": (19.6, 17.4, 28.6, 23.92),
+    "a": (24.9, -25.95, 33.0, -17.2),
+    "b": (-24.6, -25.95, -18.6, -20.8),
+    "c": (19.6, 17.4, 28.6, 23.65),
     "d": (-31.0, 17.8, -26.4, 23.9),
 }
 

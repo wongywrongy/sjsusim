@@ -31,7 +31,7 @@ export interface PeopleSystem extends GameSystem {
 }
 
 /** The player of this screen, until there is a way to choose. */
-const ME = { look: 'alex', tints: { top: 0x3f5a6b, bottom: 0xffffff, shoes: 0xffffff, hair: 0x4a3323, plain: 0x33363c, under: 0xd8d5cc, skin: 1 } satisfies Tints };
+const ME = { look: 'alex', tints: { top: 0x3f5a6b, bottom: 0x3b4f6b, shoes: 0xffffff, hair: 0x4a3323, plain: 0x33363c, under: 0xd8d5cc, skin: 1 } satisfies Tints };
 
 export function createPeopleSystem(options: PeopleOptions = {}): PeopleSystem {
   let ctx: AppContext;

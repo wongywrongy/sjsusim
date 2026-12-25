@@ -76,7 +76,8 @@ export interface GroundOptions {
   coping: number;
   overrides: Record<string, PathOverride>;
   /** Round paved places the map does not have. Flush with what lies around them. */
-  discs: { x: number; z: number; radius: number; surface: 'pavers' | 'concrete' | 'plates' }[];
+  /** Round paving the map lacks. With `band` only a ring of that width is paved, up to `radius`. */
+  discs: { x: number; z: number; radius: number; band?: number; surface: 'pavers' | 'concrete' | 'plates' }[];
   /**
    * Driveways the map lacks: asphalt at carriageway level from a garage opening (x, z) along `bearing`
    * (degrees, 0 = north) for `length` meters, through bed, sidewalk and curb. `replaces` names mapped
@@ -94,8 +95,9 @@ export const DEFAULT_GROUND_OPTIONS: GroundOptions = {
   // city's 2026 aerial photo shows it grey-beige like the concrete beside it. Surface corrections belong in the
   // data (data/overrides/ground.json), not here.
   overrides: {},
-  // The ring of red brick set flush in the lawn around the podium of the Victory Salute statue (props.json).
-  discs: [{ x: 61.8, z: -28.2, radius: 4.1, surface: 'pavers' }],
+  // The thin ring of red brick set flush in the lawn around the podium of the Victory Salute statue (props.json);
+  // lawn inside it, as in the photos.
+  discs: [{ x: 61.8, z: -28.2, radius: 4.1, band: 0.2, surface: 'pavers' }],
   // Where the garage models open for cars (blender/landmarks/parking_garages/dims.json, "openings" of kind
   // "garage") and the map has a bed, a sidewalk or a curb in front. Belongs in the data once it carries them.
   driveways: [
@@ -348,7 +350,14 @@ export function classify(input: GroundInput, opts: GroundOptions = DEFAULT_GROUN
     add(SURF.road, paths);
     for (const q of paths) streets.push(q);
   }
-  for (const d of opts.discs) add(SURF[d.surface], [ngon(d.x, d.z, d.radius, 48, 0)]);
+  for (const d of opts.discs) {
+    if (!d.band) add(SURF[d.surface], [ngon(d.x, d.z, d.radius, 48, 0)]);
+    else {
+      const r = d.radius - d.band / 2;
+      const line = Array.from({ length: 49 }, (_, i): XZ => [d.x + r * Math.cos((i / 48) * 2 * Math.PI), d.z + r * Math.sin((i / 48) * 2 * Math.PI)]);
+      add(SURF[d.surface], buffer(line, d.band / 2, EndType.Butt));
+    }
+  }
   const replaced = new Set<string>();
   for (const d of opts.driveways) {
     const b = (d.bearing * Math.PI) / 180;

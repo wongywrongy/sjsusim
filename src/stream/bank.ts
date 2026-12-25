@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, Group, type Material, Mesh, type MeshStandardMaterial, type Texture, type Vector3, type WebGLRenderer } from 'three';
 import type { Family } from '../facade/core/palette';
 import type { Compiler } from './compile';
+import { type Detail, NO_DETAIL } from './detail';
 import type { Fader } from './fade';
 
 /** What tiles need from the facade kit; `FacadeMaterials` in facade/materials.ts fits. */
@@ -23,7 +24,10 @@ export class Bank {
   /** Families whose fade programs are compiled: without them a change of level is a cut, not a stall. */
   readonly canFade = new Set<Family>();
 
-  constructor(source: FamilyMaterials, fader: Fader, renderer: WebGLRenderer, compiler: Compiler) {
+  private readonly detail: Detail;
+
+  constructor(source: FamilyMaterials, fader: Fader, renderer: WebGLRenderer, compiler: Compiler, detail = NO_DETAIL) {
+    this.detail = detail;
     this.source = source;
     this.fader = fader;
     this.renderer = renderer;
@@ -43,7 +47,9 @@ export class Bank {
       else fresh.push(f);
     }
     if (fresh.length > 0) {
-      const job = this.compile(fresh.map((f) => this.source.get(f)));
+      const made = fresh.map((f) => this.source.get(f));
+      for (const m of made) if (m.name.startsWith('facade:')) this.detail.material(m);
+      const job = this.compile(made);
       for (const f of fresh) this.solid.set(f, job);
       waits.push(job);
     }

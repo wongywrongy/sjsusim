@@ -16,6 +16,7 @@ import { type AppContext, PLACEHOLDER } from '../app/context';
 import { placementsFrom } from '../app/placements';
 import { FacadeMaterials } from '../facade/materials';
 import { Bank, type FamilyMaterials } from './bank';
+import { createDetail } from './detail';
 import type { Cargo } from './cargo';
 import { Compiler } from './compile';
 import { CONVERTED_INDEX, Converted } from './converted';
@@ -201,10 +202,11 @@ class StreamSystem implements GameSystem {
       new FacadeMaterials({ quality: ctx.quality, textures: app.assets.list('textures/facade/').length > 0, basePath: app.assets.url('textures/facade/'), anisotropy: app.settings.anisotropy });
     this.syncTime(ctx);
     this.compiler = new Compiler(renderer, scene, camera);
-    this.bank = new Bank(this.source, this.fader, renderer, this.compiler);
+    const detail = createDetail(ctx.quality, !app.params?.without.includes('surfaces'));
+    this.bank = new Bank(this.source, this.fader, renderer, this.compiler, detail);
     const passes = new Passes(renderer);
     this.tiles = new TileLayer(this.bank, this.fader, passes, this.s);
-    this.objects = new ObjectLayer(this.fader, renderer, this.compiler, this.s, passes);
+    this.objects = new ObjectLayer(this.fader, renderer, this.compiler, this.s, passes, detail);
     // The app's stats and the QA scripts look things up under these names.
     this.tiles.group.name = PLACEHOLDER.buildings;
     const modelsElsewhere = scene.getObjectByName('models') !== undefined;

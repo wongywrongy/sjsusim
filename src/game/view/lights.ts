@@ -40,7 +40,10 @@ export class Flame {
 	vec3 skirt = mix( vec3( 1.0, 0.62, 0.24 ), vec3( 1.0, 0.22, 0.12 ), low );
 	glow = ( heart * exp( - f * 60.0 ) + skirt * ( exp( - f * 14.0 ) * 0.5 + pow( 1.0 - r, 2.5 ) * 0.2 ) ) * shake * smoothstep( 0.0, 0.06, power );
 	// Waiting: a calm, round glow, faint by day and full from dusk on.
-	if ( waits > 0.5 ) glow = ( vec3( 1.0, 0.86, 0.58 ) * exp( - r * r * 26.0 ) + vec3( 1.0, 0.66, 0.30 ) * pow( 1.0 - r, 2.6 ) * 0.42 ) * mix( 0.62, 1.0, smoothstep( 0.0, 0.5, lcU[ LC_U_NIGHT ].y ) );`,
+	if ( waits > 0.5 ) {
+		float dusk = smoothstep( 0.0, 0.5, lcU[ LC_U_NIGHT ].y );
+		glow = ( mix( vec3( 1.0, 0.86, 0.58 ), vec3( 1.0, 0.95, 0.84 ), dusk ) * exp( - r * r * 26.0 ) + vec3( 1.0, 0.66, 0.30 ) * pow( 1.0 - r, 2.6 ) * 0.42 ) * mix( 0.62, 0.84, dusk );
+	}`,
     }));
     this.flame.name = 'game:flame';
     this.flame.renderOrder = 53;

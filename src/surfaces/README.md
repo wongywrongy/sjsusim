@@ -39,8 +39,10 @@ multiplied by something that averages 1.
 
 ## Weak or guessed
 
-- Streaks hang from the top of every connected piece of wall, also where a roof overhang would keep the wall dry.
-  Under window sills they only appear on generated buildings (from the kit's shade byte).
+- Streaks hang from the top of every connected piece of wall, unless something in the same model stands out 0.6 m or
+  more over that top (seen working on Sweeney Hall's wall under its overhang). A roof that belongs to another model, or a
+  model with inside-out faces, is not noticed. Under window sills they only appear on generated buildings (from the
+  kit's shade byte).
 - Joints are a regular grid in world space; they do not know where the model's windows and doors are.
 - The foot of the wall needs Light's ground height; without Light there is no dirt band. On raised terraces the band
   is missing.
@@ -48,5 +50,5 @@ multiplied by something that averages 1.
 - Brick and roof tile get grit only: models bring their own picture of the courses, and relief that shifts with the
   view is not built.
 - Stone shares the precast grain. The class of most materials comes from its name, not from looking at the building.
-- A material is found after its first compile, so it compiles twice, and the streak data costs about 0.5 s of main
-  thread in total as models stream in.
+- A material is found after its first compile, so it compiles twice, and the streak data costs 0.6 to 1.5 s of main
+  thread in total as models stream in (measured in the game: 574 ms with 373 meshes, 1543 ms with 703).

@@ -346,7 +346,7 @@ def furnish(B, r, h, top, w2, way, sofa, glass):
     pinboard(B, r, "N", (u0 + way[0]) / 2, h, ["poster2", "map", "poster4"], min(2.0, way[0] - u0 - 0.3)) if way[0] - u0 > 1.2 else None
     if u1 - way[1] > 1.9:
         B.prop("screen_70", (u1 + way[1]) / 2, v1 - 0.03, h + 1.25, -90)
-    B.prop("poster_stand", max(u0 + 0.5, -w2 - 0.9), v1 - 0.9, h, -70)
+    B.prop("poster_stand", max(u0 + 0.5, way[0] - 0.45), v1 - 0.6, h, -70)   # beside the way to the hallway, not in it
     B.prop("bin_grey", min(u1 - 0.4, way[1] + 0.4), v1 - 0.32, h, -90)
     B.prop("exit_sign", 0, (0.1 if glass else v0 + 0.05), h + 2.3 if glass else h + 2.35, 90)
     panels(B, (u0 + 0.3, v0 + 0.3, u1 - 0.3, v1 - 0.2), top, 3.0, 2.6, lm=3200, k=3600)

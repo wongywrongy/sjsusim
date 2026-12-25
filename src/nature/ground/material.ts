@@ -287,7 +287,8 @@ if ( gPave ) {
 #endif
 
 #ifdef G_MACRO
-	gAlbedo *= mix( 0.87, 1.13, gNa.g * 0.6 + gNb.g * 0.4 );
+	// paving drifts only slowly and a little: blotches a meter or two wide read as wet patches
+	gAlbedo *= gPave ? mix( 0.955, 1.045, gNa.g ) : mix( 0.87, 1.13, gNa.g * 0.6 + gNb.g * 0.4 );
 #endif
 
 #ifdef G_JOINTS
@@ -295,15 +296,19 @@ if ( gPave ) {
 	// the pixel's size along the slab's two axes, and meters to the nearest joint each way
 	vec2 fwv = abs( vec2( dot( gWx, pvE1 ), dot( gWx, pvE2 ) ) ) + abs( vec2( dot( gWy, pvE1 ), dot( gWy, pvE2 ) ) ) + 1e-6;
 	vec2 d = min( pvFq, 1.0 - pvFq ) * pvSp;
-	float W = pvZone > 0.5 ? 0.016 : 0.008; // a sawn joint in a walk is 8 mm with its dirt, an open one on the paseo 16 mm
-	float jointDark = pvZone > 0.5 ? 0.78 : 0.4;
-	vec2 cov = clamp( ( W * 0.5 - d ) / fwv + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), W / fwv );
+	// A joint with its dirt: thin, crisp and medium grey, the same on the paseo and on a walk. Thinner than a
+	// pixel it is drawn one pixel wide and fainter, but never under half strength, so joints can be followed into
+	// the distance as in any photo of paving; they go only where a slab gets smaller than a few pixels.
+	const float W = 0.010;
+	const float jointDark = 0.55;
+	vec2 thin = max( min( vec2( 1.0 ), W / fwv ), vec2( 0.5 ) ) * clamp( pvSp / ( fwv * 5.0 ) - 0.2, 0.0, 1.0 );
+	vec2 cov = clamp( ( W * 0.5 - d ) / fwv + 0.5, 0.0, 1.0 ) * thin;
 	float joint = max( max( cov.x, cov.y ) * ( 1.0 - pvInlay ), pvInlayRim );
 	float seen = clamp( min( pvSp.x, pvSp.y ) / ( pvPx * 3.0 ), 0.0, 1.0 );   // slabs smaller than 3 pixels: no tint
 	// every slab its own tone, poured and worn on its own; one in six is newer and paler
 	float h = gHash( pvCell );
 	float h2 = gHash( pvCell + 17.3 );
-	gAlbedo *= 1.0 + ( ( h - 0.5 ) * ( pvZone > 0.5 ? 0.26 : 0.16 ) + step( 0.84, h2 ) * 0.07 ) * seen;
+	gAlbedo *= 1.0 + ( ( h - 0.5 ) * 0.11 + step( 0.84, h2 ) * 0.045 ) * seen;   // a small step from slab to slab
 	gAlbedo.r *= 1.0 + ( h2 - 0.5 ) * 0.04 * seen;
 	gAlbedo.b *= 1.0 - ( h2 - 0.5 ) * 0.04 * seen;
 	// the paseo: a warm field, a paler and greyer band round it, dark blue-grey tiles let in
@@ -315,20 +320,27 @@ if ( gPave ) {
 		float wander = ( gNa.r - 0.5 ) * 5.0;
 		float track = 1.0 - smoothstep( 1.2, 4.6, abs( abs( pvAt.x + wander ) - 2.6 ) );
 		float core = 1.0 - smoothstep( 0.3, 1.6, abs( abs( pvAt.x + wander ) - 2.6 ) );
-		float held = 0.55 + 0.45 * gHash( pvCell + 29.1 );
-		gAlbedo *= 1.0 - ( 0.13 * track + 0.09 * core * ( 0.4 + 0.6 * gNb.b ) ) * held * ( 1.0 - pvInlay );
+		float held = 0.85 + 0.15 * gHash( pvCell + 29.1 );
+		gAlbedo *= 1.0 - ( 0.1 * track + 0.05 * core ) * held * ( 1.0 - pvInlay );
 		gRough = mix( gRough, gRough * 0.9, core * held * 0.6 );
 	}
 	gAlbedo *= mix( vec3( 1.0 ), vec3( 0.58, 0.63, 0.72 ), pvInlay );
 	gRough = mix( gRough, gRough * 0.85, pvInlay );
 	#ifdef G_MACRO
 		// grey stains half a meter and a few meters across; the noise's own mipmaps fade them with distance
-		gAlbedo *= 1.0 - 0.2 * smoothstep( 0.55, 0.85, gNb.r * 0.6 + gNa.a * 0.4 );
-		gAlbedo *= 1.0 - 0.16 * smoothstep( 0.68, 0.9, gNb.b * 0.5 + gNb.a * 0.5 );
+		gAlbedo *= 1.0 - 0.05 * smoothstep( 0.55, 0.85, gNb.r * 0.6 + gNa.a * 0.4 );
+		gAlbedo *= 1.0 - 0.04 * smoothstep( 0.68, 0.9, gNb.b * 0.5 + gNb.a * 0.5 );
 	#endif
 	// dirt gathers along the joints: a hand's width of darker concrete beside each
 	float grime = ( 1.0 - smoothstep( 0.0, 0.12, min( d.x, d.y ) ) ) * ( 0.35 + 0.65 * gNb.g );
-	gAlbedo *= 1.0 - ( pvZone > 0.5 ? 0.16 : 0.07 ) * grime * seen * ( 1.0 - pvInlay );
+	gAlbedo *= 1.0 - 0.04 * grime * seen * ( 1.0 - pvInlay );
+	// old chewing gum: dark spots two to five centimeters across, one to every other square meter or so
+	vec2 gumAt = vGPos.xz * 2.0;
+	vec2 gumCell = floor( gumAt );
+	vec2 gumOff = gumAt - gumCell - 0.5 - ( vec2( gHash( gumCell + 1.1 ), gHash( gumCell + 8.3 ) ) - 0.5 ) * 0.8;
+	float gumR = 0.012 + 0.014 * gHash( gumCell + 4.2 );                      // its radius, meters
+	float gum = step( gHash( gumCell + 13.7 ), 0.14 ) * clamp( ( gumR - length( gumOff ) * 0.5 ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * gumR / pvPx );
+	gAlbedo *= 1.0 - 0.45 * gum * ( 1.0 - pvInlay );
 	gAlbedo *= 1.0 - jointDark * joint;
 	gRough = mix( gRough, 0.97, joint );
 	#ifdef G_NORMALS
@@ -408,9 +420,9 @@ if ( ( gId == ${SURF.asphalt} || gId == ${SURF.road} || gId == ${SURF.parking} )
 	gAlbedo *= mix( 1.0, mix( 0.7, 0.88, gHash( pi + 3.3 ) ), patchIn );
 	gRough = mix( gRough, gRough * 0.93, patchIn );
 	// sealed cracks: wandering lines of tar, here and there
-	float cv = gNa.r * 0.65 + gNb.a * 0.35 - 0.5;
+	float cv = gNa.r - 0.5;                                  // the slow noise alone: long lines, no small rings
 	float cm = abs( cv ) * pvPx / max( fwidth( cv ), 1e-6 );  // meters to the line
-	tar = max( tar, clamp( ( 0.022 - cm ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 0.044 / pvPx ) * smoothstep( 0.5, 0.66, gNa.g ) );
+	tar = max( tar, clamp( ( 0.022 - cm ) / pvPx + 0.5, 0.0, 1.0 ) * min( 1.0, 0.044 / pvPx ) * smoothstep( 0.6, 0.72, gNa.g ) );
 	gAlbedo *= 1.0 - 0.5 * tar;
 	gRough = mix( gRough, 0.62, tar * 0.7 );
 	if ( gId == ${SURF.parking} ) {

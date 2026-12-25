@@ -13,6 +13,7 @@ import type { Placement } from '../app/placements';
 import { prepareModel } from '../light/models';
 import type { Cargo } from './cargo';
 import type { Compiler } from './compile';
+import { type Detail, NO_DETAIL } from './detail';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
 import { Passes, shadowWidth } from './mesh';
@@ -124,8 +125,10 @@ export class ObjectLayer {
 
   private readonly s: Pick<StreamSettings, 'modelNear' | 'early' | 'shadowWidth'>;
   private readonly passes: Passes;
+  private readonly detail: Detail;
 
-  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler, settings: Pick<StreamSettings, 'modelNear' | 'early' | 'shadowWidth'>, passes = new Passes(renderer)) {
+  constructor(fader: Fader, renderer: WebGLRenderer, compiler: Compiler, settings: Pick<StreamSettings, 'modelNear' | 'early' | 'shadowWidth'>, passes = new Passes(renderer), detail = NO_DETAIL) {
+    this.detail = detail;
     this.s = settings;
     this.passes = passes;
     this.fader = fader;
@@ -236,9 +239,10 @@ export class ObjectLayer {
 
   /** Weigh what has been loaded and compile its programs. Nothing is on the GPU or on screen yet. */
   async prepare(item: ObjectItem, level: Fine, root: Object3D): Promise<Loaded> {
+    root.updateMatrixWorld(true);
+    if (!item.zone) this.detail.model(root); // first: it adds to what is weighed and uploaded
     const made = inspect(root);
     if (made.triangles === 0 && !item.zone) throw new Error('the file has no triangles');
-    root.updateMatrixWorld(true);
     // What it will be drawn with, then the fade versions. A second lane would use the same programs.
     const lane = this.fader.lanes[0]!;
     try {

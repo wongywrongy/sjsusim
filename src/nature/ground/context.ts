@@ -101,4 +101,4 @@ export function sampleContext(plane: Uint8Array, meta: ContextPlane, g: ContextG
 export const sharedContext: { texture: object | null; box: number[]; scale: number[]; version: number } = { texture: null, box: [0, 0, 1, 1], scale: [1, 0, 1, 0], version: 0 };
 
 /** Sky share from the map, as GLSL: half at the foot of a wall, all of it four meters out, less under a crown. */
-export const CONTEXT_SKY_GLSL = (toWall: string, crown: string): string => `( mix( 0.52, 1.0, sqrt( clamp( ${toWall} * 0.25, 0.0, 1.0 ) ) ) * ( 1.0 - 0.28 * ${crown} ) )`;
+export const CONTEXT_SKY_GLSL = (toWall: string, crown: string): string => `( mix( 0.52, 1.0, sqrt( clamp( ${toWall} * 0.25, 0.0, 1.0 ) ) ) * ( 1.0 - 0.18 * ${crown} ) )`;

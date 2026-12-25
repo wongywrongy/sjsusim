@@ -91,10 +91,10 @@ def build(B, lv):
         m.upright((-36.34, min(vs)), (-36.34, max(vs)), h, h + 0.335, WHITE)
         B.walk("5.step", step, h + 0.335, feel="carpet")
     # ---- fixed blocks and columns
-    C.core(B, F.CORES["a"], h, top, doors=(("N", 1.2, 1.0, "Staff"),), skip="S", name="a" + lv)
+    C.core(B, F.CORES["a"], h, top, doors=(("N", 1.2, 1.0, "Staff"),), name="a" + lv)
     C.core(B, F.CORES["b"], h, top, doors=(("N", 2.4, 1.0, "Staff"),), skip="S", name="b" + lv)
     C.core(B, F.CORES["c"], h, top, doors=(("S", 2.0, 1.0, "Restroom"), ("S", 5.2, 1.0, "Restroom")), skip="N", name="c" + lv)
-    C.core(B, F.CORES["d"], h, top, doors=(("S", 1.8, 1.0, "Staff"),), skip="" if lv in "234" else "N", name="d" + lv)
+    C.core(B, F.CORES["d"] if lv in "234" else (*F.CORES["d"][:3], 23.65), h, top, doors=(("S", 1.8, 1.0, "Staff"),), skip="" if lv in "234" else "N", name="d" + lv)
     for u in F.COLS + [44.7]:
         for v in (F.ROW_SW, F.ROW_NE, F.ROW_SW2, F.ROW_NE2):
             if u in (-4.3, 5.5, 15.3) and v in (F.ROW_SW, F.ROW_NE) and lv in "2345":

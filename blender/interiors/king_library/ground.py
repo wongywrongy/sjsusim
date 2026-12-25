@@ -179,7 +179,7 @@ def west(B):
     glazing(B, (d_[0], WALL_N), (-42.6, WALL_N), H1 - 0.05, TOP, step=1.45, transoms=(H1 + 2.4,), frame=C.FRAME)
     glazing(B, (W_E, WALL_N), (d_[2], WALL_N), H1 - 0.05, TOP, step=1.45, transoms=(H1 + 2.4,), frame=C.FRAME, gaps=[(5.2, 7.4, H1 + 2.4)])
     C.core(B, d_, H1, TOP, C.WARM, doors=(("S", 0.8, 1.0, "Restroom"), ("S", 2.6, 1.0, "Restroom")), name="d1")
-    C.core(B, F.CORES["b"], H1, TOP, doors=(("E", 2.0, 1.0, "Staff"),), name="b1")
+    C.core(B, F.CORES["b"], H1, TOP, doors=(("E", 2.0, 1.0, "Staff"),), skip="S", name="b1")
     for u in F.COLS[:3]:
         for v in (F.ROW_SW, F.ROW_NE):
             C.wood_column(B, u, v, G(u) - 0.02, TOP, face=(0, 1 if v < 0 else -1))
@@ -230,7 +230,7 @@ def middle(B):
     # closed rooms behind the services counter, the wall behind the circulation counter, the back wall in the north
     C.core(B, SERVICES, H1, TOP, C.WARM, doors=(("N", 1.2, 1.0, "Staff"), ("W", 1.4, 1.0, "Staff")), name="s1")
     C.core(B, CIRC, H1, TOP, C.VENEER, name="w1", base=None)
-    C.core(B, F.CORES["c"], H1, TOP, doors=(("S", 2.0, 1.0, "Restroom"), ("S", 5.2, 1.0, "Restroom")), name="c1")
+    C.core(B, F.CORES["c"], H1, TOP, doors=(("S", 2.0, 1.0, "Restroom"), ("S", 5.2, 1.0, "Restroom")), skip="N", name="c1")  # its back would stand in front of the block wall outside
     wall(B, (W_E, 32), (W_E, WALL_N + 0.15), H1, TOP, WHITE, t=0.15, base=C.BASE)      # the children's room ends here
     wall(B, (W_E, WALL_N), (4.2, WALL_N), H1, TOP, WHITE, [Gap(15.6, 16.6, H1, H1 + 2.14)], t=0.15, back=C.WARM, base=C.BASE)
     from ..kit.parts import door_shut

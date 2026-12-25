@@ -41,7 +41,7 @@ The body itself and its shapes are MakeHuman core assets, CC0: https://static.ma
 | long01 | hair | maya | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | low-poly | eyes | all | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | male_casualsuit02 | clothes | alex, wei | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
-| male_casualsuit04 | clothes | jordan | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
+| male_casualsuit04 | clothes | jordan, diego | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | male_casualsuit05 | clothes | robert | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | male_casualsuit06 | clothes | diego | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | middleage_african_male | skins | robert | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
@@ -61,7 +61,6 @@ The body itself and its shapes are MakeHuman core assets, CC0: https://static.ma
 | young_asian_female | skins | maya | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | young_asian_male | skins | wei | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | young_caucasian_male | skins | alex | MakeHuman team | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
-| cortu_cargo_pants | clothes | omar, diego, sam | Cortu | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/pants01.html |
 | elvs_crude_t-shirt_male | clothes | nia | Elvaerwyn | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shirts01.html |
 | namuhekam_male_polo_shirt | clothes | omar, sam | namuhekam | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shirts01.html |
 | toigo_ballet_flats | clothes | priya, leila | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
@@ -73,10 +72,11 @@ The body itself and its shapes are MakeHuman core assets, CC0: https://static.ma
 | toigo_light_skin_male_bronze | skin | omar, diego | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/skins02.html |
 | toigo_long_full_skirt | clothes | priya | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/skirts01.html |
 | toigo_mj_cloth_shoes | clothes | grace | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
-| toigo_wool_pants | clothes | leila, robert, wei | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/pants01.html |
+| toigo_wool_pants | clothes | omar, leila, robert, wei, sam | MargaretToigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/pants01.html |
 
-Checked on 2026-12-25 on the pack pages above: each piece is listed there as CC0. One note: inside `cortu_cargo_pants` the shape file says
-"license AGPL3, author Unknown". That is the default stamp of the old MakeClothes exporter. The author's own file next to it says
-"Cortu Johnstone - CC0", like the pack page.
+Checked on 2026-12-25 on the pack pages above and inside each piece's own files: both say CC0. Pieces whose files name another license
+(one pair of trousers, two pairs of glasses, one skin: "AGPL3") are not used, although their pack pages say CC0.
+
+The MakeHuman pictures of `shoes05` and `shoes06` show marks of real makes. Only the shapes are used; the picture on them is painted by `blender/people/build.py`.
 
 The add-on MPFB (GPL) was used as a tool in Blender. None of its code is in the game.

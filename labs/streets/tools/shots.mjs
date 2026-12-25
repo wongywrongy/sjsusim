@@ -36,6 +36,10 @@ const SETS = {
     garage_outside: 'pos=196,-360&look=20,6&time=15.5',
     night: 'pos=-211.5,-0.1&look=300,-8&time=21',
   },
+  high: {
+    near_4th: 'pos=-211.5,-0.1&look=287,-14&time=15.5',
+    garage_aisle: 'pos=194.5,4.85,-483.5&look=31,-4&time=15.5',
+  },
   ends: {
     south_7th: 'pos=395,345&look=150,-2&time=15.5',
     west_san_fernando: 'pos=-262,-48&look=239,-2&time=15.5',

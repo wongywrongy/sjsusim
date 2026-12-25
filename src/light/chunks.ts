@@ -572,6 +572,9 @@ export function installChunks(o: ChunkOptions): void {
 
 	#ifdef LC_LIT
 		irradiance += lcAmbient( geometryNormal * mat3( viewMatrix ) );
+		#ifdef lcLampLight
+			lcFill = vec3( 0.0 ); // rooms (src/interiors/runtime/material.ts) switch our lamps off by this name and bring their own light
+		#endif
 	#endif`);
 
   // Reflections: the sky panorama with the local skyline, in place of three's environment map.
