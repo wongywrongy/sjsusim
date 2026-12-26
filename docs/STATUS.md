@@ -19,6 +19,14 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
   Clark Hall and 70% of the Event Center. The Student Union was known by the arch in front of it, not by the building.
 - Keyboard, mouse, gamepad and touch input; map, menu, credits.
 
+## Since version 1.0 (in progress)
+
+| Step | Before | Now | Still weak |
+|---|---|---|---|
+| Tree textures | 181 MB on the graphics card | 66 MB | crowns up close |
+| First load at `medium` | 55 MB before walking | 17 MB; a second visit downloads nothing if the host sends cache headers | freezes of up to 1.3 s while the rest loads |
+| Food court, only with `?corner=1` | grey room, four generic counters | baked lamp and day light, ten invented places to eat, 13.7 MB of files, about 56 MB of textures; whole frame 123 to 234 draws, 0.53 to 0.78 M triangles | from outside by day the glass still reads dark; nobody queues yet |
+
 ## Never tested on the real thing
 
 - **MacBook Air, any phone, Safari.** The 60 and 30 fps targets are unproven. Only the cost per frame is known (below).
