@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gpuPath } from './gpu-models.mjs';
+import { finalGlb, gpuPath, sharpPath } from './gpu-models.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -93,7 +93,11 @@ function main() {
         const w = weighGlb(file);
         const made = converted[path];
         const gpu = join(publicDir, gpuPath(path));
-        if (made?.source === w.bytes && existsSync(gpu)) Object.assign(w, { bytes: made.bytes, textures: weighGlb(gpu).textures });
+        if (made?.source === w.bytes && existsSync(gpu)) {
+          const sharp = join(publicDir, sharpPath(path));
+          const { textures } = weighGlb('', finalGlb(readFileSync(gpu), existsSync(sharp) ? readFileSync(sharp) : null));
+          Object.assign(w, { bytes: made.bytes + (made.sharp ?? 0), textures });
+        }
         const { textures, ...numbers } = w;
         return { path, ...numbers, pictures: textures.length, ...checkModel(path, w, ruleFor(files.models, path), (p) => existsSync(join(publicDir, p))) };
       }

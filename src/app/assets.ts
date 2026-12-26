@@ -6,6 +6,8 @@
  * fallback, never a 404 in the console.
  */
 
+import { readVersions } from './versions';
+
 const BASE = import.meta.env.BASE_URL;
 
 /** How long the text of a JSON file is kept for others who ask for the same file. */
@@ -14,24 +16,34 @@ const SHARE_MS = 120_000;
 export class Assets {
   private readonly texts = new Map<string, Promise<string>>();
   private readonly index: Record<string, number>;
+  private readonly versions: Map<string, string> | null;
   /** False if the index itself could not be read (then nothing is assumed to exist). */
   readonly indexed: boolean;
   private loaded = 0;
   private planned = 0;
   onProgress: ((fraction: number, label: string) => void) | null = null;
+  /** Resolves when the player can walk. Downloads that only refine the picture wait for it. Unset: nobody will say so. */
+  walking?: Promise<void>;
 
-  private constructor(index: Record<string, number> | null) {
+  private constructor(index: Record<string, number> | null, versions: Map<string, string> | null = null) {
     this.index = index ?? {};
+    this.versions = versions;
     this.indexed = index !== null;
   }
 
   static async load(): Promise<Assets> {
     try {
-      const res = await fetch(`${BASE}asset-index.json`, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json: unknown = await res.json();
+      const get = async (name: string): Promise<string> => {
+        const res = await fetch(`${BASE}${name}`, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      };
+      // Without the hashes everything still works; the browser only asks more often whether a file has changed.
+      const hashes = get('asset-hashes.json').then((t): unknown => JSON.parse(t)).catch(() => null);
+      const text = await get('asset-index.json');
+      const json: unknown = JSON.parse(text);
       if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('not an object');
-      return new Assets(json as Record<string, number>);
+      return new Assets(json as Record<string, number>, readVersions(text, Object.keys(json), await hashes));
     } catch (e) {
       console.warn(`[app] asset-index.json is not available (${(e as Error).message}); running without campus data.`);
       return new Assets(null);
@@ -40,6 +52,13 @@ export class Assets {
 
   static empty(): Assets {
     return new Assets({});
+  }
+
+  /** Make `walking` wait. Call what this returns when the player can walk. */
+  hold(): () => void {
+    let walk!: () => void;
+    this.walking = new Promise((resolve) => (walk = resolve));
+    return walk;
   }
 
   /** Path relative to public/, e.g. "data/manifest.json". */
@@ -51,8 +70,16 @@ export class Assets {
     return this.index[clean(path)] ?? 0;
   }
 
+  /** With the file's content hash, so a changed file is never taken from the browser's cache. */
   url(path: string): string {
-    return BASE + clean(path);
+    const p = clean(path);
+    const v = this.versions?.get(p);
+    return v ? `${BASE}${p}?v=${v}` : BASE + p;
+  }
+
+  /** The same for a URL that somebody put together: `${BASE_URL}textures/x.jpg`. Leaves every other URL alone. */
+  stamp(url: string): string {
+    return url.startsWith(BASE) ? this.url(url.slice(BASE.length)) : url;
   }
 
   /** Every indexed path under a folder, e.g. list("models/"). */

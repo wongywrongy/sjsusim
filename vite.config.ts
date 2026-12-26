@@ -8,17 +8,21 @@
 //   PUBLIC_DIR=some/folder with any of the above: use another folder as public/ (a test world)
 //   Each port has its own dependency cache (node_modules/.vite-<port>), so two servers never fight over one.
 //
-// Two things the app relies on that this file provides, in dev and in the build:
+// Three things the app relies on that this file provides, in dev and in the build:
 //   /asset-index.json   { "data/manifest.json": 123456, ... }  every file under public/ with its size in bytes.
 //                       The app reads it to learn what exists, so a missing data file or GLB never causes a 404.
+//   /asset-hashes.json  a short hash of every one of those files. The app puts it into the URL (?v=...), so a host may
+//                       let browsers keep files for good (tools/assets/README.md, "Returning players"). Empty in dev.
 //   <!--app-shell-->    in an HTML page is replaced by src/ui/shell.html (canvas, loading screen, credits), so the
 //                       loading screen is in the page before any script arrives. Pages without it get it from script.
 // Draco and Basis (KTX2) decoders need nothing here: three's loaders carry their own file URLs and Vite follows them.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { textHash } from './src/app/versions.ts';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const publicDir = resolve(root, process.env.PUBLIC_DIR || 'public');
@@ -72,14 +76,19 @@ function assetIndex(): Plugin {
     name: 'sjsu:asset-index',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if ((req.url ?? '').split('?')[0] !== '/asset-index.json') return next();
+        const path = (req.url ?? '').split('?')[0];
+        if (path !== '/asset-index.json' && path !== '/asset-hashes.json') return next();
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'no-store');
-        res.end(JSON.stringify(listPublic()));
+        res.end(path === '/asset-index.json' ? JSON.stringify(listPublic()) : '{}');
       });
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'asset-index.json', source: JSON.stringify(listPublic()) });
+      const index = listPublic();
+      const text = JSON.stringify(index);
+      const hashes = Object.keys(index).map((p) => createHash('sha256').update(readFileSync(join(publicDir, p))).digest('hex').slice(0, 8));
+      this.emitFile({ type: 'asset', fileName: 'asset-index.json', source: text });
+      this.emitFile({ type: 'asset', fileName: 'asset-hashes.json', source: JSON.stringify({ for: textHash(text), hashes: hashes.join('') }) });
     },
   };
 }

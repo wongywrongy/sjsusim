@@ -10,7 +10,7 @@ import budgets from './budgets.json';
 import { checkModel, checkPicture, globToRegExp, lod1Of, ruleFor } from './check.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 import { fastestSecond, slowServer } from './lib/slow-server.mjs';
-import { openGlb, picturesOf, withPictures } from './gpu-models.mjs';
+import { openGlb, picturesOf, withPictures, withoutTop } from './gpu-models.mjs';
 import { encodePicture, optimizeGlb } from './optimize.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sjsu-assets-'));
@@ -165,6 +165,17 @@ describe('converting the pictures of a finished model', () => {
     const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(new Uint8Array(file));
     expect(doc.getRoot().listTextures().map((t) => [t.getMimeType(), ...t.getSize()])).toEqual([['image/ktx2', 128, 128], ['image/ktx2', 128, 128]]);
     expect(weighGlb('', file).triangles).toBe(24 * 24 * 2 * 2);
+  }, 30_000);
+
+  it('leaves out the largest size of a picture and keeps the others byte for byte', async () => {
+    const [p] = picturesOf(openGlb(await optimizeGlb(await model(), { format: 'webp' })), 128);
+    const whole = await encodePicture(p.bytes, { format: 'ktx2', kind: 'color', max: 128, exact: true });
+    const less = withoutTop(whole);
+    const sizes = (b) => Array.from({ length: b.readUInt32LE(40) }, (_, i) => [0, 8].map((k) => Number(b.readBigUInt64LE(80 + i * 24 + k)))).map(([at, n]) => b.subarray(at, at + n).toString('base64'));
+    expect(pictureSize(less)).toEqual({ ...pictureSize(whole), width: 64, height: 64, levels: pictureSize(whole).levels - 1 });
+    expect(sizes(less)).toEqual(sizes(whole).slice(1));
+    const about = (b, at) => b.subarray(b.readUInt32LE(at), b.readUInt32LE(at) + b.readUInt32LE(at + 4)).toString('base64');
+    expect([about(less, 48), about(less, 56)]).toEqual([about(whole, 48), about(whole, 56)]);
   }, 30_000);
 
   it('knows baked shade, which may not be resized', async () => {

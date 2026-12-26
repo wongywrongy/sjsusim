@@ -37,8 +37,18 @@ export const argvOf = () => (process.env.PERF_ARGV ? JSON.parse(process.env.PERF
 /** Chrome on one adapter. Checked on an empty page before anything heavy is loaded; throws if it is another one. */
 export async function openChrome(gpu, args = []) {
   const { chromium } = await import('playwright-core');
-  const which = ['--force_high_performance_gpu'];
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', ...which, ...args] });
+  return checked(gpu, await chromium.launch({ channel: 'chrome', headless: true, args: [...ON_THE_CARD, ...args] }));
+}
+
+/** The same with a profile folder, so the browser's cache on disk outlives it. Returns the profile's one context. */
+export async function openProfile(gpu, dir, options = {}) {
+  const { chromium } = await import('playwright-core');
+  return checked(gpu, await chromium.launchPersistentContext(dir, { channel: 'chrome', headless: true, args: ON_THE_CARD, ...options }));
+}
+
+const ON_THE_CARD = ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', '--force_high_performance_gpu'];
+
+async function checked(gpu, browser) {
   const page = await browser.newPage();
   const renderer = await rendererOf(page);
   await page.close();

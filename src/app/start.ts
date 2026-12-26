@@ -12,7 +12,7 @@
  * `window.__ready` turns true after frames have been drawn with every tracked load settled.
  * `window.__stats` holds the last frame's renderer counts. `window.__game` is the handle this returns.
  */
-import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
+import { DefaultLoadingManager, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
 import type { AreaFeature, GameSystem, HeroProp, Manifest, QualityLevel, TerrainMeta, TreeRecord } from '../../shared/types';
 import { PlayerController } from '../player/controller';
 import { PlayerInput } from '../player/input';
@@ -254,6 +254,8 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   // ---------- data ----------
   ui.progress(0.02, 'Finding the campus\u2026');
   const assets = params.flat ? Assets.empty() : await Assets.load();
+  const walking = assets.hold();
+  DefaultLoadingManager.setURLModifier((url) => assets.stamp(url)); // for loaders that get a folder and a file name
   assets.onProgress = (f) => ui.progress(0.05 + 0.75 * f, 'Loading the campus\u2026');
   const world = await loadWorld(assets, params);
   const dataMs = Math.round(performance.now());
@@ -392,6 +394,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   ui.loaded();
   // Milliseconds since the page was opened. From here on the player can press start and walk.
   const walkableMs = Math.round(performance.now());
+  walking();
   input.enabled = !ui.needsStart;
   ui.onStart = (touch) => {
     input.enabled = true;
@@ -523,6 +526,9 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   requestAnimationFrame(tick);
 
   // The rest starts while the player can already walk. window.__ready and startApp() still wait for all of it.
-  await ctx.track(startSystems(rest, ctx, startOptions).then((r) => noteStart(r.ms)));
+  // Trees first: a campus without them is what one would notice. They need none of the others, only the ground.
+  const isTrees = (sys: GameSystem): boolean => isSlot(sys) && sys.name === 'trees';
+  const go = (list: GameSystem[]): Promise<void> => startSystems(list, ctx, startOptions).then((r) => noteStart(r.ms));
+  await ctx.track(go(rest.filter(isTrees)).then(() => go(rest.filter((sys) => !isTrees(sys)))));
   return game;
 }

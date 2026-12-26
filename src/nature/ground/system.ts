@@ -257,6 +257,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
     if (cx && ctx.quality !== 'low' && hasFile(ctx, GROUND_DIR + cx.file)) {
       const context = async (): Promise<void> => {
         try {
+          await (ctx as { assets?: { walking?: Promise<void> } }).assets?.walking; // 5 MB nobody has to wait for
           const pixels = await inflate(new Uint8Array(await fetchBuffer(ctx, GROUND_DIR + cx.file)), cx.raw);
           if (gone || !mat) return;
           if (pixels.length !== cx.width * cx.height * 4) throw new Error(`${pixels.length} bytes for ${cx.width} x ${cx.height} pixels`);

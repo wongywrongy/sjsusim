@@ -6,6 +6,7 @@ import {
 import type { AppContext } from '../app/context';
 import { type ClipFile, Motions } from './motion';
 import { type JointFile, Rig } from './rig';
+import { CONVERTED_INDEX, Converted } from '../stream/converted';
 
 export interface PersonModel {
   id: string;
@@ -57,9 +58,22 @@ function plain(src: BufferGeometry, unit: number): BufferGeometry {
   return g;
 }
 
+/**
+ * The file to fetch for a body. Only `high` shows the largest size of its pictures, two thirds of the download, so the
+ * other levels take the copy without it. `left` = how many of the largest sizes that copy lacks.
+ */
+async function fileOf(ctx: AppContext, path: string): Promise<{ file: string; left: number }> {
+  const { assets } = ctx;
+  if (ctx.settings.level !== 'high' && assets.has(CONVERTED_INDEX)) {
+    const less = new Converted(await assets.json<unknown>(CONVERTED_INDEX).catch(() => null), assets).less(path);
+    if (less) return { file: less, left: 1 };
+  }
+  return { file: path, left: 0 };
+}
+
 export async function loadPerson(ctx: AppContext, id: string): Promise<PersonModel> {
-  const path = `models/people/${id}.glb`;
-  const [bytes, { parseGLB }] = await Promise.all([ctx.assets.buffer(path), import('../app/gltf')]);
+  const { file, left } = await fileOf(ctx, `models/people/${id}.glb`);
+  const [bytes, { parseGLB }] = await Promise.all([ctx.assets.buffer(file), import('../app/gltf')]);
   const scene = await parseGLB(bytes, ctx.renderer, '');
   const data = scene.userData as { unit: number; joints: JointFile[] };
   const lods: BufferGeometry[] = [];
@@ -72,16 +86,17 @@ export async function loadPerson(ctx: AppContext, id: string): Promise<PersonMod
     m.geometry.dispose();
     material = m.material as MeshStandardMaterial;
   });
+  for (const t of [material!.map!, material!.normalMap!]) t.userData.left = left;
   const at = (n: string) => data.joints.findIndex((j) => j.name === n);
   return { id, lods, rig: new Rig(data.joints), color: material!.map!, relief: material!.normalMap!, bones: { head: at('head'), neck: at('neck_01') } };
 }
 
-/** The same picture of several bodies as the layers of one texture. `skip` leaves out the largest sizes. */
+/** The same picture of several bodies as the layers of one texture. `skip` leaves out the largest sizes of the original. */
 export function stack(pictures: Texture[], skip: number, anisotropy: number): Texture {
   const first = pictures[0]! as CompressedTexture;
   const levels = (t: Texture) => (t as CompressedTexture).mipmaps as unknown as { data: Uint8Array; width: number; height: number }[];
   const count = levels(first).length;
-  const from = Math.min(skip, count - 1);
+  const from = Math.min(Math.max(0, skip - ((first.userData.left as number | undefined) ?? 0)), count - 1);
   const mips = levels(first).slice(from).map((m, k) => {
     const data = new Uint8Array(m.data.byteLength * pictures.length);
     pictures.forEach((t, i) => {

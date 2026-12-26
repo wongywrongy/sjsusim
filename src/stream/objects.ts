@@ -56,6 +56,8 @@ export interface Loaded {
   ready: boolean;
   /** A light version that casts for the full one in wide shadow views. */
   standsIn: boolean;
+  /** Its file of sharp pictures: still to be fetched, on its way, or null when they are in (or there are none). */
+  sharp: { path: string; bytes: number; state: 'idle' | 'busy'; failures: number } | null;
 }
 
 type Load = (files: ZoneFiles) => Promise<Object3D>;
@@ -114,7 +116,8 @@ export function inspect(root: Object3D): Loaded {
     for (const m of [mesh.material].flat()) for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture && !isShared(v as Texture)) textures.add(v as Texture);
   });
   const list = [...textures];
-  return { root, parts, textures: list, geometryBytes: bytes, textureBytes: list.reduce((s, t) => s + textureBytes(t), 0), triangles: Math.round(triangles), ready: false, standsIn: false };
+  for (const t of list) t.userData.bytes = textureBytes(t); // its mipmaps leave main memory after the upload
+  return { root, parts, textures: list, geometryBytes: bytes, textureBytes: list.reduce((s, t) => s + textureBytes(t), 0), triangles: Math.round(triangles), ready: false, standsIn: false, sharp: null };
 }
 
 export class ObjectLayer {

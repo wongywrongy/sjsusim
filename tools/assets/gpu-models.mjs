@@ -5,9 +5,17 @@
 //   node tools/assets/gpu-models.mjs            public/models/{landmarks,interiors,people}/** -> public/models/gpu/**
 //   node tools/assets/gpu-models.mjs --check    change nothing; exit 1 if something is out of date
 //   --jobs 6                                    pictures at a time
+//   --out DIR                                   write there instead of public/models/gpu (to try something)
+//
+// A model comes in two files. models/gpu/<path>.glb is complete, but its pictures are small: at most FIRST_PX pixels, and
+// packed so tightly that faint blocks show from close by. That is what the player sees first. models/gpu/sharp/<path>.bin
+// holds the same pictures at full quality. The game fetches it once the model stands, nearest first, and puts them in.
+//
+// People bring KTX2 pictures of their own, 2048 px, of which only `high` shows the largest size. Their copy without it is
+// models/gpu/less/people/<id>.bin (a GLB): the same bytes otherwise, less than half of them (src/people/assets.ts).
 //
 // Only the pictures are replaced. Every other byte (geometry, second UV set, materials, glass, lamps, names, extras) is
-// copied as it is. All pictures become UASTC at full quality with mipmaps: no visible blocks, one byte per pixel. Full
+// copied as it is. All sharp pictures become UASTC at full quality with mipmaps: no visible blocks, one byte per pixel. Full
 // versions keep the size the modeler chose, light versions are at most 1024 px. Baked shade (occlusion on the second UV
 // set of a GLB with asset.extras.bake) gets no mipmaps and is never resized. Pictures up to 128 px stay WebP.
 // Each picture is encoded once and kept under .tmp/perf/ktx2/ by its content, so a changed building takes seconds.
@@ -15,24 +23,102 @@
 // the source still has that size, so a model that was just rebuilt is shown right, only heavier, until this runs again.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, root } from './lib/chrome.mjs';
 import { gpuBytes, pictureSize } from './lib/glb.mjs';
 
-/** Raise it when the encoder's settings change: everything is made again. */
-const VERSION = 2;
+/** Raise it when the files change shape: all are written again. */
+const VERSION = 3;
+/** Raise it when the encoder's settings change: every picture is made again. */
+const PICTURES = 2;
+/** Longer side of the pictures a model starts with: [full version, light version]. */
+const FIRST_PX = [512, 256];
+/** A sharp picture up to this many bytes goes straight into the first file. */
+const TINY = 24_000;
 const FROM = ['models/landmarks', 'models/interiors', 'models/people'];
 const KEEP_PX = 128;
 const pub = join(root, 'public');
-const out = join(pub, 'models/gpu');
 const cache = join(root, '.tmp/perf/ktx2');
 const sha = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('hex').slice(0, 20);
 /** Full versions keep the size the modeler chose. 4096 is only a guard: that is 22 MB for one picture. */
 export const capOf = (path) => (/_lod1\.glb$/.test(path) ? 1024 : 4096);
 /** public/models/landmarks/x.glb -> public/models/gpu/landmarks/x.glb */
 export const gpuPath = (path) => path.replace(/^models\//, 'models/gpu/');
+
+/** public/models/landmarks/x.glb -> public/models/gpu/sharp/landmarks/x.bin */
+export const sharpPath = (path) => path.replace(/^models\//, 'models/gpu/sharp/').replace(/\.glb$/, '.bin');
+
+/** public/models/people/x.glb -> public/models/gpu/less/people/x.bin */
+export const lessPath = (path) => path.replace(/^models\//, 'models/gpu/less/').replace(/\.glb$/, '.bin');
+
+/** A KTX2 file without its largest size. Only for UASTC: ETC1S files keep facts about every size in one place. */
+export function withoutTop(b) {
+  const levels = b.readUInt32LE(40);
+  if (levels < 2 || b.readUInt32LE(44) === 1) throw new Error('this KTX2 file cannot lose its largest size');
+  const level = (i) => [0, 8, 16].map((k) => Number(b.readBigUInt64LE(80 + i * 24 + k)));
+  const kept = Array.from({ length: levels - 1 }, (_, i) => level(i + 1));
+  // Between the level index and the pixels: descriptor and key/value data, moved up by one entry.
+  const meta = b.subarray(80 + levels * 24, Math.min(...kept.map(([at]) => at), level(0)[0]));
+  const head = Buffer.from(b.subarray(0, 80 + kept.length * 24));
+  head.writeUInt32LE(Math.max(1, b.readUInt32LE(20) >> 1), 20);
+  if (b.readUInt32LE(24) > 0) head.writeUInt32LE(Math.max(1, b.readUInt32LE(24) >> 1), 24);
+  head.writeUInt32LE(kept.length, 40);
+  for (const at of [48, 56]) if (b.readUInt32LE(at) > 0) head.writeUInt32LE(b.readUInt32LE(at) - 24, at);
+  const chunks = [head, meta];
+  let at = head.length + meta.length;
+  for (let i = kept.length - 1; i >= 0; i--) {
+    const [from, length, plain] = kept[i];
+    const pad = (16 - (at % 16)) % 16;
+    chunks.push(Buffer.alloc(pad), b.subarray(from, from + length));
+    at += pad;
+    [at, length, plain].forEach((v, k) => head.writeBigUInt64LE(BigInt(v), 80 + i * 24 + k * 8));
+    at += length;
+  }
+  return Buffer.concat(chunks);
+}
+
+/** A person's GLB with every KTX2 picture one size smaller, or null if there is nothing to leave out. */
+export function lessGlb(raw) {
+  const glb = openGlb(raw);
+  const pictures = new Map();
+  (glb.json.images ?? []).forEach((image, i) => {
+    const v = glb.json.bufferViews[image.bufferView];
+    const b = glb.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength);
+    const size = pictureSize(b);
+    if (size?.format === 'ktx2' && size.levels > 1 && b.readUInt32LE(44) !== 1) pictures.set(i, withoutTop(b));
+  });
+  // All or none: the game counts sizes per body, not per picture.
+  return pictures.size > 0 && pictures.size === glb.json.images.length ? withPictures(glb, pictures) : null;
+}
+
+// ---------- the sharp pictures of one model ----------
+// uint32 count, then per picture uint32 image, offset, length; then the KTX2 files. Read by src/stream/sharp.ts.
+
+export function packSharp(pictures) {
+  const list = [...pictures];
+  const head = new Uint32Array(1 + list.length * 3);
+  head[0] = list.length;
+  let at = head.byteLength;
+  const chunks = [];
+  list.forEach(([image, b], i) => {
+    const pad = (4 - (b.length % 4)) % 4;
+    head.set([image, at, b.length], 1 + i * 3);
+    chunks.push(b, Buffer.alloc(pad));
+    at += b.length + pad;
+  });
+  return Buffer.concat([Buffer.from(head.buffer), ...chunks]);
+}
+
+export function openSharp(b) {
+  return new Map(Array.from({ length: b.readUInt32LE(0) }, (_, i) => [0, 1, 2].map((k) => b.readUInt32LE(4 + i * 12 + k * 4))).map(([image, at, n]) => [image, b.subarray(at, at + n)]));
+}
+
+/** The converted model as it is in the end: the first file with its sharp pictures put in. */
+export function finalGlb(first, sharp) {
+  return sharp ? withPictures(openGlb(first), openSharp(sharp)) : first;
+}
 
 // ---------- GLB as JSON and bytes ----------
 
@@ -187,7 +273,7 @@ async function encodeAll(jobs, n, tell) {
           const { out: made, error } = await new Promise((resolve, reject) => {
             worker.once('message', resolve);
             worker.once('error', reject);
-            worker.postMessage({ bytes: new Uint8Array(job.bytes), kind: job.kind, max: job.max });
+            worker.postMessage({ bytes: new Uint8Array(job.bytes), kind: job.kind, max: job.max, small: job.small });
           });
           worker.removeAllListeners('error');
           if (error) throw new Error(`${job.from}: ${error}`);
@@ -204,6 +290,8 @@ async function encodeAll(jobs, n, tell) {
 async function main() {
   const o = parseArgs(process.argv.slice(2), ['check']);
   const t0 = performance.now();
+  const out = o.out ? resolve(o.out) : join(pub, 'models/gpu');
+  const at = (path) => join(out, path.replace(/^models\/gpu\//, ''));
   const indexFile = join(out, 'index.json');
   const old = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')).files : {};
   const paths = FROM.flatMap(glbs).sort();
@@ -213,11 +301,19 @@ async function main() {
   for (const path of paths) {
     const raw = readFileSync(join(pub, path));
     const max = capOf(path);
-    const hash = sha(raw, `${VERSION}/${max}`);
+    const px = FIRST_PX[/_lod1\.glb$/.test(path) ? 1 : 0];
+    const hash = sha(raw, `${VERSION}/${PICTURES}/${max}/${px}`);
     const had = old[path];
-    if (had?.hash === hash && existsSync(join(pub, gpuPath(path)))) {
+    if (had?.hash === hash && existsSync(at(had.less ? lessPath(path) : gpuPath(path))) && (!had.sharp || existsSync(at(sharpPath(path))))) {
       files[path] = had;
       continue;
+    }
+    if (path.startsWith('models/people/')) {
+      const less = lessGlb(raw);
+      if (less) {
+        stale.push({ path, raw, hash, less });
+        continue;
+      }
     }
     const glb = openGlb(raw);
     const pictures = picturesOf(glb, max);
@@ -226,8 +322,10 @@ async function main() {
       continue; // nothing to win: the game loads the file as it is
     }
     for (const p of pictures) {
-      p.key = sha(p.bytes, `${VERSION}/${p.kind}/${p.max}`);
-      if (!existsSync(join(cache, `${p.key}.ktx2`))) jobs.set(p.key, { ...p, from: path });
+      p.key = sha(p.bytes, `${PICTURES}/${p.kind}/${p.max}`);
+      const small = { ...p, max: p.kind === 'baked' ? p.max : px, small: true }; // baked shade may not be resized
+      p.first = small.key = sha(p.bytes, `${PICTURES}/small/${small.kind}/${small.max}`);
+      for (const j of [p, small]) if (!existsSync(join(cache, `${j.key}.ktx2`))) jobs.set(j.key, { ...j, from: path });
     }
     stale.push({ path, raw, hash, glb, pictures });
   }
@@ -243,26 +341,52 @@ async function main() {
     last = performance.now();
     console.log(`[gpu-models] ${done}/${all} pictures   ${((last - t0) / 1000).toFixed(0)} s`);
   });
-  for (const { path, gone, raw, hash, glb, pictures } of stale) {
-    const target = join(pub, gpuPath(path));
+  for (const { path, gone, raw, hash, glb, pictures, less } of stale) {
+    const [target, beside, smaller] = [gpuPath, sharpPath, lessPath].map((f) => at(f(path)));
     if (gone) {
-      rmSync(target, { force: true });
+      for (const f of [target, beside, smaller]) rmSync(f, { force: true });
       continue;
     }
-    const made = withPictures(glb, new Map(pictures.map((p) => [p.image, readFileSync(join(cache, `${p.key}.ktx2`))])));
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, made);
+    if (less) {
+      mkdirSync(dirname(smaller), { recursive: true });
+      writeFileSync(smaller, less);
+      const [was] = weigh(openGlb(raw));
+      const [textures, geometry] = weigh(openGlb(less));
+      files[path] = { source: raw.length, hash, less: less.length, textures, geometry, before: was };
+      continue;
+    }
+    const get = (key) => readFileSync(join(cache, `${key}.ktx2`));
+    const first = new Map();
+    const sharp = new Map();
+    for (const p of pictures) {
+      const [fine, small] = [get(p.key), get(p.first)];
+      const enough = fine.length <= TINY || fine.length <= small.length * 1.3;
+      first.set(p.image, enough ? fine : small);
+      if (!enough) sharp.set(p.image, fine);
+    }
+    const made = withPictures(glb, first);
+    const rest = sharp.size > 0 ? packSharp(sharp) : null;
+    for (const [f, b] of [[target, made], [beside, rest]]) {
+      if (!b) {
+        rmSync(f, { force: true });
+        continue;
+      }
+      mkdirSync(dirname(f), { recursive: true });
+      writeFileSync(f, b);
+    }
     const [was] = weigh(glb);
-    const [textures, geometry] = weigh(openGlb(made));
-    files[path] = { source: raw.length, hash, bytes: made.length, textures, geometry, before: was };
+    const [textures, geometry] = weigh(openGlb(finalGlb(made, rest)));
+    files[path] = { source: raw.length, hash, bytes: made.length, sharp: rest?.length ?? 0, textures, geometry, before: was };
   }
   mkdirSync(out, { recursive: true });
   // One line per file, in order: same input, same bytes, and easy to read in a diff.
   const lines = Object.keys(files).sort().map((p) => `${JSON.stringify(p)}:${JSON.stringify(files[p])}`);
   writeFileSync(indexFile, `{"files":{\n${lines.join(',\n')}\n}}\n`);
 
-  const sum = (key, light) => Object.entries(files).reduce((n, [p, v]) => n + (/_lod1\.glb$/.test(p) === light ? v[key] : 0), 0) / 1e6;
-  for (const light of [false, true]) console.log(`[gpu-models] ${light ? 'light' : 'full '} versions: textures ${sum('before', light).toFixed(0)} -> ${sum('textures', light).toFixed(0)} MB on the graphics card, download ${sum('source', light).toFixed(1)} -> ${sum('bytes', light).toFixed(1)} MB`);
+  const sum = (key, light) => Object.entries(files).reduce((n, [p, v]) => n + (!v.less && /_lod1\.glb$/.test(p) === light ? v[key] : 0), 0) / 1e6;
+  for (const light of [false, true]) console.log(`[gpu-models] ${light ? 'light' : 'full '} versions: textures ${sum('before', light).toFixed(0)} -> ${sum('textures', light).toFixed(0)} MB on the graphics card, download ${sum('source', light).toFixed(1)} -> ${sum('bytes', light).toFixed(1)} MB first, ${sum('sharp', light).toFixed(1)} MB of sharp pictures after it`);
+  const people = Object.values(files).filter((v) => v.less);
+  if (people.length) console.log(`[gpu-models] people below high: download ${(people.reduce((n, v) => n + v.source, 0) / 1e6).toFixed(1)} -> ${(people.reduce((n, v) => n + v.less, 0) / 1e6).toFixed(1)} MB`);
   console.log(`[gpu-models] ${Object.keys(files).length} files, ${stale.length} made or removed, ${jobs.size} pictures encoded, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
 

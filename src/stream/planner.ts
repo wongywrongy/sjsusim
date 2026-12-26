@@ -137,6 +137,8 @@ export class Planner {
    * yet and the player waits for exactly this. Null = normal running.
    */
   only: ((item: Item, level: Fine) => boolean) | null = null;
+  /** Of the parallel downloads, at most this many for full detail. Fewer while something else has to come first. */
+  full = Infinity;
   private readonly o: PlannerOptions;
 
   constructor(items: Item[], options: PlannerOptions) {
@@ -277,6 +279,7 @@ export class Planner {
     const wanted: { job: Job; value: number }[] = [];
     let fetching = 0;
     let arriving = 0;
+    let full = 0;
     for (const item of this.items) {
       for (const level of [0, 1] as const) {
         const r = level === 0 ? item.near : item.mid;
@@ -287,7 +290,10 @@ export class Planner {
           if (near > (item.keep ?? keepWithin(reach, 1))) {
             out.cancel.push({ item, level });
             item.state[level] = 'idle';
-          } else fetching++;
+          } else {
+            fetching++;
+            if (level === 0) full++;
+          }
         } else if (state === 'arriving') {
           arriving++;
         } else if (state === 'ready') {
@@ -323,6 +329,7 @@ export class Planner {
     for (const { job, value } of wanted) {
       if (fetching >= downloads || (!this.only && fetching + arriving >= downloads * 2)) break;
       const { item, level } = job;
+      if (level === 0 && !this.only && full >= this.full) continue;
       const ceiling = ceilings[item.pool] ?? Infinity;
       let have = (used[item.pool] ??= this.used(item.pool));
       // An item that has to step down needs its light version first; that frees more than it takes.
@@ -345,6 +352,7 @@ export class Planner {
       used[item.pool] = have + item.size[level];
       item.state[level] = 'fetching';
       fetching++;
+      if (level === 0) full++;
       out.fetch.push(job);
     }
     return out;

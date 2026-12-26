@@ -1,5 +1,6 @@
 // A static server that sends like a real host behind a slow line. Throttling here, not in Chrome, so workers and every
 // other kind of request are slowed too, and all of them share the one line.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
@@ -11,6 +12,9 @@ const TYPES = {
 };
 /** What static hosts compress by themselves. */
 const TEXT = new Set(['.html', '.js', '.css', '.json', '.svg', '.wasm']);
+
+/** The rules a host should have (README, "Returning players"): what carries a hash in its URL stays for good, the rest is asked for again. */
+const FOREVER = /^(assets|data|models|textures)\//;
 
 /** Until the socket takes more, or is gone. */
 const room = (res) =>
@@ -24,8 +28,8 @@ const room = (res) =>
 
 /**
  * One line of `mbps` megabits a second for everything together, each answer starting `latency` ms after its request.
- * `line.mbps` may be changed at any time; 0 is unlimited. `log` gets { path, status, raw, sent, start, end } in ms since
- * the epoch; `pieces` gets every [time, bytes] put on the line.
+ * `line.mbps` may be changed at any time; 0 is unlimited. `log` gets { path, status, raw, sent, start, end, plain } in ms since
+ * the epoch (plain: a file that may be kept for good, but its URL carries no hash); `pieces` gets every [time, bytes] put on the line.
  */
 export async function slowServer(dir, line) {
   const log = [];
@@ -45,7 +49,8 @@ export async function slowServer(dir, line) {
     const start = Date.now();
     const path = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
     const file = normalize(join(dir, path));
-    const entry = { path, status: 200, raw: 0, sent: 0, start, end: 0 };
+    const forever = FOREVER.test(path);
+    const entry = { path, status: 200, raw: 0, sent: 0, start, end: 0, plain: forever && !path.startsWith('assets/') && !/\?v=\w/.test(req.url) };
     log.push(entry);
     try {
       if (line.mbps > 0) await wait(line.latency);
@@ -58,12 +63,18 @@ export async function slowServer(dir, line) {
       let body = cache.get(file);
       if (!body) {
         const raw = readFileSync(file);
-        body = { raw: raw.length, zip: TEXT.has(ext), data: TEXT.has(ext) ? gzipSync(raw, { level: 6 }) : raw };
+        body = { raw: raw.length, tag: `"${createHash('sha1').update(raw).digest('hex').slice(0, 16)}"`, zip: TEXT.has(ext), data: TEXT.has(ext) ? gzipSync(raw, { level: 6 }) : raw };
         if (body.zip) cache.set(file, body);
       }
       entry.raw = body.raw;
       const { data } = body;
-      res.writeHead(200, { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'max-age=600', ...(body.zip ? { 'Content-Encoding': 'gzip' } : {}) });
+      const keep = { ETag: body.tag, 'Cache-Control': forever ? 'public, max-age=31536000, immutable' : 'no-cache' };
+      if (req.headers['if-none-match'] === body.tag) {
+        entry.status = 304;
+        res.writeHead(304, keep).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Content-Length': data.length, ...keep, ...(body.zip ? { 'Content-Encoding': 'gzip' } : {}) });
       for (let at = 0; at < data.length && !res.destroyed; at += 16_384) {
         const piece = data.subarray(at, at + 16_384);
         await wait(book(piece.length + 40)); // 40: headers of the packets that carry it, roughly

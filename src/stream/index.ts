@@ -25,11 +25,12 @@ import { Fader } from './fade';
 import { FORMAT_VERSION, type GpuTile, decodeTile, openFile } from './format';
 import type { GenerateRequest } from './generate';
 import { Passes } from './mesh';
-import { MODEL_POOL, type ObjectItem, ObjectLayer } from './objects';
+import { type Loaded, MODEL_POOL, type ObjectItem, ObjectLayer } from './objects';
 import { FAMILY_ORDER } from './pack';
 import { type Fine, type Item, Planner, type View } from './planner';
 import { reconcile } from './reconcile';
 import { SETTINGS, type StreamSettings } from './settings';
+import { openSharp, sharpCargo } from './sharp';
 import { type FileInfo, type RegionInfo, type TileIndex, checkIndex, checkRegion, regionIdOf, regionOrigin } from './tile-index';
 import { watchGlass } from './shadow';
 import { siteOf } from './site';
@@ -124,7 +125,12 @@ interface Arrival {
   item: Item;
   level: Fine;
   cargo: Cargo;
+  /** These are the pictures of a level that stands already. */
+  sharp?: Loaded;
 }
+
+/** Files of sharp pictures at a time. */
+const SHARP_AT_ONCE = 3;
 
 class Stalled extends Error {}
 
@@ -175,6 +181,8 @@ class StreamSystem implements GameSystem {
   private plannedZ = Infinity;
   /** Rounds of the planner in a row with nothing to do. One is not enough: a model that steps down makes room for the next round. */
   private quiet = 0;
+  /** Models near the player whose pictures are still the small ones. */
+  private blurry = 0;
   private hours = Number.NaN;
   private release: (() => void) | null = null;
   private statsAt = 0;
@@ -292,10 +300,14 @@ class StreamSystem implements GameSystem {
   /** Load what the player sees at the start. Resolves when it is all in main memory, or after PATIENCE_MS. */
   private firstPicture(): Promise<void> {
     const { planner, s } = this;
-    const within = (it: Item): boolean => it.distance <= s.first[isRegion(it) ? 1 : 0];
-    // Further away a model starts with its light version if it has one; the full one comes while walking.
-    const light = (it: Item): boolean => it.pool === MODEL_POOL && it.distance > s.firstFull && it.state[1] !== 'absent' && it.failures[1] < 2;
-    planner.only = (it, level) => within(it) && level >= it.want && !(level === 0 && light(it));
+    // Hand-made buildings in view as far as the regions go: until its file is there, one of those is a plain block.
+    const within = (it: Item): boolean => it.distance <= s.first[isRegion(it) || (it.pool === MODEL_POOL && it.facing >= 0.75 && (it as ObjectItem).block) ? 1 : 0];
+    // Further away, or behind the player, a model starts with its light version if it has one; the full one comes while walking.
+    const near = (it: Item): boolean => it.distance <= (it.facing < 0.75 ? s.firstFull / 4 : s.firstFull);
+    const light = (it: Item): boolean => it.pool === MODEL_POOL && !near(it) && it.state[1] !== 'absent' && it.failures[1] < 2;
+    // And one that starts in full doesn't need its light version yet.
+    const spare = (it: Item, level: Fine): boolean => level === 1 && it.pool === MODEL_POOL && it.want === 0 && near(it) && it.state[0] !== 'absent' && it.failures[0] < 2;
+    planner.only = (it, level) => within(it) && level >= it.want && !(level === 0 && light(it)) && !spare(it, level);
     return new Promise((resolve) => {
       const done = (): void => {
         clearTimeout(timer);
@@ -314,7 +326,7 @@ class StreamSystem implements GameSystem {
         const dead = (it: Item, l: Fine): boolean => it.state[l] === 'absent' || it.failures[l] >= 2;
         const open = planner.items.some((it) => {
           if (it.want === 2 || !within(it)) return false;
-          if (it.pool === MODEL_POOL && it.want === 0 && it.distance <= s.firstFull && !dead(it, 0)) return !landed(it, 0);
+          if (it.pool === MODEL_POOL && it.want === 0 && near(it) && !dead(it, 0)) return !landed(it, 0);
           if (it.pool === MODEL_POOL) return !landed(it, 1) && !landed(it, 0) && !(dead(it, 1) && dead(it, 0));
           return !landed(it, it.want as Fine) && !dead(it, it.want as Fine);
         });
@@ -332,7 +344,7 @@ class StreamSystem implements GameSystem {
     this.stats.files++;
   }
 
-  private async download(path: string, signal: AbortSignal, version = ''): Promise<ArrayBuffer> {
+  private async download(path: string, signal: AbortSignal, version = '', priority: RequestPriority = 'auto'): Promise<ArrayBuffer> {
     const { assets } = this.app;
     const query = version && `?v=${version}`;
     let bytes: ArrayBuffer;
@@ -340,7 +352,7 @@ class StreamSystem implements GameSystem {
       // A connection that hangs would keep one of the few download slots for good.
       const late = AbortSignal.timeout(20_000 + assets.size(path) / 50);
       try {
-        const res = await fetch(assets.url(path) + query, { signal: AbortSignal.any([signal, late]) });
+        const res = await fetch(assets.url(path + query), { signal: AbortSignal.any([signal, late]), priority });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         bytes = await res.arrayBuffer();
       } catch (e) {
@@ -398,7 +410,77 @@ class StreamSystem implements GameSystem {
     const root = await object.load[level]!(this.files(signal));
     signal.throwIfAborted();
     item.state[level] = 'arriving';
-    return this.objects.cargo(object, level, await this.objects.prepare(object, level, root));
+    const made = await this.objects.prepare(object, level, root);
+    const path = object.paths[level] && this.converted.sharp(object.paths[level]);
+    if (path) {
+      made.sharp = { path, bytes: this.app.assets.size(path), state: 'idle', failures: 0 };
+      item.size[level] = this.converted.gpuBytes(object.paths[level]!); // the room it needs in the end
+    }
+    return this.objects.cargo(object, level, made);
+  }
+
+  // ---------- sharp pictures ----------
+
+  /** Models that stand with small pictures and are close enough to show better ones, most valuable first. */
+  private blurred(): { item: ObjectItem; level: Fine; made: Loaded }[] {
+    const out: { item: ObjectItem; level: Fine; made: Loaded }[] = [];
+    for (const item of this.objects.items) {
+      item.levels.forEach((made, level) => {
+        if (!made?.sharp || !made.ready || (level === 1 && (item.distance > this.s.sharpLight || (item.shown === 0 && item.distance < item.near / 2)))) return;
+        out.push({ item, level: level as Fine, made });
+      });
+    }
+    const far = ({ item, level }: { item: ObjectItem; level: Fine }): number => (item.distance / item.facing) * (item.shown === level ? 1 : 3);
+    return out.sort((a, b) => far(a) - far(b));
+  }
+
+  /** Fetch them, a few at a time. */
+  private sharpen(): void {
+    const list = this.blurred();
+    this.blurry = list.length;
+    // First of all no building may stand there as a plain block.
+    const plain = this.objects.items.some((it) => it.block && it.shown === 2 && it.want < 2 && [0, 1].some((l) => it.state[l] === 'fetching' || (it.state[l] === 'idle' && it.failures[l]! < 2 && it.allowed <= l)));
+    if (plain) {
+      this.planner.full = 2;
+      return;
+    }
+    let busy = list.reduce((n, { made }) => n + (made.sharp!.state === 'busy' ? 1 : 0), 0);
+    for (const b of list) {
+      if (busy >= SHARP_AT_ONCE) break;
+      if (b.made.sharp!.state === 'busy') continue;
+      busy++;
+      this.startSharp(b.item, b.level, b.made);
+    }
+    // What stands in full next to the player gets sharp before models further away get their full version.
+    const close = list.filter(({ item, level }) => level === 0 && item.shown === 0).length;
+    this.planner.full = close > 0 ? 2 : Infinity;
+  }
+
+  private startSharp(item: ObjectItem, level: Fine, made: Loaded): void {
+    const job = made.sharp!;
+    job.state = 'busy';
+    const key = `${keyOf(item, level)}/sharp`;
+    const abort = new AbortController();
+    this.aborts.set(key, abort);
+    const load = async (): Promise<void> => {
+      const [file, { parsePicture }] = await Promise.all([this.download(job.path, abort.signal, '', 'low'), import('../app/gltf')]);
+      const pictures = await Promise.all(
+        [...openSharp(file)].map(async ([image, bytes]) => ({ old: made.textures.filter((t) => t.userData.image === image), fresh: await parsePicture(bytes, this.app.renderer) })),
+      );
+      if (this.stopped || abort.signal.aborted) return;
+      this.arrivals.push({ item, level, cargo: sharpCargo(made, pictures.filter((p) => p.old.length > 0), this.app.renderer), sharp: made });
+    };
+    load()
+      .catch((e: unknown) => {
+        if (this.stopped || abort.signal.aborted) return;
+        job.state = 'idle';
+        if (e instanceof Stalled || ++job.failures < 2) return;
+        made.sharp = null;
+        console.warn(`[stream] ${item.label}: "${job.path}" would not load (${e instanceof Error ? e.message : String(e)}). Its pictures stay small.`);
+      })
+      .finally(() => {
+        if (this.aborts.get(key) === abort) this.aborts.delete(key);
+      });
   }
 
   private doors: Promise<ReadonlyMap<string, readonly DoorLink[]>> | null = null;
@@ -492,8 +574,10 @@ class StreamSystem implements GameSystem {
 
   private abort(item: Item, level: Fine): void {
     const key = keyOf(item, level);
-    this.aborts.get(key)?.abort();
-    this.aborts.delete(key);
+    for (const k of [key, `${key}/sharp`]) {
+      this.aborts.get(k)?.abort();
+      this.aborts.delete(k);
+    }
   }
 
   /** Stop and forget everything about these items that is still on its way. */
@@ -517,7 +601,11 @@ class StreamSystem implements GameSystem {
   private drop(item: Item, level: Fine): void {
     if (isRegion(item)) this.closeRegion(item);
     else if (isTile(item)) this.tiles.drop(item, level);
-    else this.objects.drop(item as ObjectItem, level);
+    else {
+      this.abort(item, level); // its sharp pictures may still be on their way
+      for (let i = this.arrivals.length - 1; i >= 0; i--) if (this.arrivals[i]!.sharp && this.arrivals[i]!.item === item && this.arrivals[i]!.level === level) this.arrivals.splice(i, 1);
+      this.objects.drop(item as ObjectItem, level);
+    }
     this.stats.dropped++;
   }
 
@@ -575,12 +663,13 @@ class StreamSystem implements GameSystem {
       this.plannedAt = t0;
       this.plannedX = this.view.x;
       this.plannedZ = this.view.z;
+      this.sharpen();
       this.plan();
     }
     const changing = this.switchLevels(false);
 
     // Screenshots and window.__ready wait while anything is on its way.
-    if (changing > 0 || this.aborts.size > 0 || this.arrivals.length > 0) this.quiet = 0;
+    if (changing > 0 || this.blurry > 0 || this.aborts.size > 0 || this.arrivals.length > 0) this.quiet = 0;
     const busy = this.quiet < 2;
     if (busy && !this.release) void this.app.track(new Promise<void>((resolve) => (this.release = resolve)));
     if (!busy && this.release) {
@@ -603,9 +692,13 @@ class StreamSystem implements GameSystem {
   private land(): void {
     const { arrivals } = this;
     for (let i = arrivals.length - 1; i >= 0; i--) {
-      const { item, level, cargo } = arrivals[i]!;
+      const { item, level, cargo, sharp } = arrivals[i]!;
       if (!cargo.done()) continue;
       arrivals.splice(i, 1);
+      if (sharp) {
+        sharp.sharp = null;
+        continue;
+      }
       item.state[level] = 'ready';
       if (isTile(item)) this.tiles.arrived(item);
       if (isRegion(item)) for (const t of item.tiles) this.tiles.arrived(t);

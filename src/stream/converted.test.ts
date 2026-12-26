@@ -16,4 +16,13 @@ describe('converted models', () => {
     for (const c of [rebuilt, lost, new Converted(null, assets({ 'models/landmarks/a.glb': 100 }))]) expect(c.pick('models/landmarks/a.glb')).toBe('models/landmarks/a.glb');
     expect(rebuilt.gpuBytes('models/landmarks/a.glb')).toBe(2525);
   });
+
+  it('name their file of sharp pictures, and are not used without it', () => {
+    const files = { files: { 'models/landmarks/a.glb': { source: 100, textures: 900, geometry: 90, sharp: 70 } } };
+    const there = { 'models/landmarks/a.glb': 100, 'models/gpu/landmarks/a.glb': 80 };
+    const whole = new Converted(files, assets({ ...there, 'models/gpu/sharp/landmarks/a.bin': 70 }));
+    expect([whole.pick('models/landmarks/a.glb'), whole.sharp('models/landmarks/a.glb')]).toEqual(['models/gpu/landmarks/a.glb', 'models/gpu/sharp/landmarks/a.bin']);
+    const lost = new Converted(files, assets(there));
+    expect([lost.pick('models/landmarks/a.glb'), lost.sharp('models/landmarks/a.glb')]).toEqual(['models/landmarks/a.glb', null]);
+  });
 });
