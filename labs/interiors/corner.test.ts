@@ -17,7 +17,7 @@ const json = (path: string): unknown => JSON.parse(readFileSync(file(path), 'utf
 const BASE = 'data/interiors/student_union.json';
 const FINAL = 'data/interiors/student_union_corner.json';
 
-async function open(data: string) {
+async function open(data: string, change = (d: InteriorData) => d) {
   const { manifest } = checkManifest(json('data/manifest.json'));
   const bin = readFileSync(file('data/terrain.bin'));
   const terrain = Heightfield.fromFiles(json('data/terrain.json') as never, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
@@ -25,7 +25,7 @@ async function open(data: string) {
   const index = checkIndex(json('data/interiors/index.json'));
   for (const b of index.buildings) if (b.id === CORNER.building) b.data = data;
   const collision = withStoreys(world.collision);
-  const indoors = new Indoors(index, checkKit(json(index.kit)), collision, world.groundAt, async (path) => json(path));
+  const indoors = new Indoors(index, checkKit(json(index.kit)), collision, world.groundAt, async (path) => (path === data ? change(json(path) as InteriorData) : json(path)));
   world.floors.add(indoors);
   const space = await indoors.enter(CORNER.building, 'test');
   return { space, query: createWorldQuery({ groundAt: world.groundAt, collision, bounds: world.bounds, floors: world.floors as unknown as Indoors }) };
@@ -66,9 +66,27 @@ describe('Union Square at final quality', () => {
     expect(a.drops.length).toBeLessThanOrEqual(was.drops.length);
     expect(a.bare.length).toBeLessThanOrEqual(was.bare.length);
     expect(a.entered).toEqual(was.entered);
-    // 1.2 m wide: to every counter, line and pick-up point.
+    // 1.2 m wide: to every counter.
     const wide = audit(space, query, { ...BODY, radius: 0.6 });
-    const near = new Set((space.data.spots ?? []).filter((s) => s.kind === 'order' && /^(square|stall|link)/.test(s.room ?? '')).map((s) => s.id));
+    const near = new Set((space.data.spots ?? []).filter((s) => s.kind === 'order' && /^(square|market|stall|link)/.test(s.room ?? '')).map((s) => `${space.id}:${s.id}`));
+    expect(near.size).toBe(12);
     expect(wide.lostSpots.filter((id) => near.has(id))).toEqual([]);
+  }, 120_000);
+
+  it('is ready for the noon rush: every place in line, pick-up, seat, tray return and bin can be walked to', async () => {
+    type Service = { id: string; kind: string; p: [number, number, number]; yawDeg: number; room: string };
+    // `p` of a service is where the person stands, facing it, as with every other spot.
+    const asSpot = (s: Service) => ({ id: `at.${s.id}`, kind: 'stand' as const, p: s.p, yawDeg: s.yawDeg, room: s.room });
+    const { space, query } = await open(FINAL, (d) => {
+      const services = (d as unknown as { services: Service[] }).services.filter((s) => s.kind !== 'outlet');
+      return { ...d, spots: [...d.spots!, ...services.map(asSpot)] };
+    });
+    const here = space.data.spots!.filter((s) => /^(square|market|stall|link)/.test(s.room ?? ''));
+    const count = (kind: string, id = '') => here.filter((s) => s.kind === kind && s.id.startsWith(id)).length;
+    expect([count('queue') > 180, count('seat') > 350, count('stand', 'at.sq.trays') === 4]).toEqual([true, true, true]);
+    const ids = new Set(here.map((s) => `${space.id}:${s.id}`));
+    expect(audit(space, query).lostSpots.filter((id) => ids.has(id))).toEqual([]);
+    const { stalls } = space.data as unknown as { stalls: { id: string; line: number }[] };
+    for (const s of stalls) expect(s.line, s.id).toBeGreaterThanOrEqual(10);
   }, 120_000);
 });

@@ -6627,6 +6627,7 @@
   {"id": "bento.7", "kind": "queue", "p": [-35.9, 14.767, -0.45], "yawDeg": 90, "room": "square", "of": "bento", "n": 7},
   {"id": "bento.8", "kind": "queue", "p": [-35.9, 14.017, -0.45], "yawDeg": 90, "room": "square", "of": "bento", "n": 8},
   {"id": "bento.9", "kind": "queue", "p": [-35.9, 13.267, -0.45], "yawDeg": 90, "room": "square", "of": "bento", "n": 9},
+  {"id": "bento.10", "kind": "queue", "p": [-35.9, 12.517, -0.45], "yawDeg": 90, "room": "square", "of": "bento", "n": 10},
   {"id": "subs", "kind": "order", "p": [-33.45, 12.25, -0.45], "yawDeg": 0, "room": "square"},
   {"id": "subs.1", "kind": "queue", "p": [-33.45, 13, -0.45], "yawDeg": 270, "room": "square", "of": "subs", "n": 1},
   {"id": "subs.2", "kind": "queue", "p": [-33.45, 13.75, -0.45], "yawDeg": 270, "room": "square", "of": "subs", "n": 2},
@@ -6664,6 +6665,7 @@
   {"id": "poke.7", "kind": "queue", "p": [-27.85, 2.3, -0.45], "yawDeg": 90, "room": "square", "of": "poke", "n": 7},
   {"id": "poke.8", "kind": "queue", "p": [-27.85, 1.55, -0.45], "yawDeg": 90, "room": "square", "of": "poke", "n": 8},
   {"id": "poke.9", "kind": "queue", "p": [-27.85, 0.8, -0.45], "yawDeg": 90, "room": "square", "of": "poke", "n": 9},
+  {"id": "poke.10", "kind": "queue", "p": [-27.85, 0.05, -0.45], "yawDeg": 90, "room": "square", "of": "poke", "n": 10},
   {"id": "taco.pickup.1", "kind": "stand", "p": [-60.65, 19.63, -0.45], "yawDeg": 90, "room": "square", "of": "taco"},
   {"id": "taco.pickup.2", "kind": "stand", "p": [-59.95, 19.63, -0.45], "yawDeg": 90, "room": "square", "of": "taco"},
   {"id": "wok.pickup.1", "kind": "stand", "p": [-58.95, 19.63, -0.45], "yawDeg": 90, "room": "square", "of": "wok"},
@@ -10080,7 +10082,7 @@
    "yawDeg": 270,
    "width": 5.2,
    "order": "bento",
-   "line": 9,
+   "line": 10,
    "pickup": ["bento.pickup.1", "bento.pickup.2"],
    "staff": ["bento.staff.1", "bento.staff.2", "bento.staff.3"]
   },
@@ -10116,7 +10118,7 @@
    "yawDeg": 270,
    "width": 3.8,
    "order": "poke",
-   "line": 9,
+   "line": 10,
    "pickup": ["poke.pickup.1"],
    "staff": ["poke.staff.1", "poke.staff.2"]
   },

@@ -316,13 +316,13 @@ def lines(H, S):
     H.belts(x + 0.6, 13.9, 17.5, 1)
     H.belts(x + 1.8, 13.3, 16.9, 1)
     x = u["bento"]
-    H.line("bento", (x, f, 90), [(x, 18.6), (x - 0.75, 17.8), (x - 0.75, 12.8)], 10)
+    H.line("bento", (x, f, 90), [(x, 18.6), (x - 0.75, 17.8), (x - 0.75, 12.45)], 10)
     v = P("subs", S["subs"].order, 0)[1]
     H.line("subs", (-33.45, v, 0), [(-33.45, 17.4), (-34.6, 17.4), (-34.6, 12.9)], 14)
     v = P("boba", S["boba"].order, 0)[1]
     H.line("boba", (-68.85, v, 180), [(-67.35, v), (-67.35, -2.2)], 11)
     x = u["poke"]
-    H.line("poke", (x, 7.55, 90), [(x, 0.2)], 10)
+    H.line("poke", (x, 7.55, 90), [(x, 0.0)], 10)
     for s, L in S.items():
         if s == "coffee":
             continue
