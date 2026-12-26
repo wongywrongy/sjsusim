@@ -36,8 +36,8 @@ doesn't depend on it starts.
   The lead has the full text and hands it out when it is time. Nobody starts it early.
 
 **Part D, cars, people and garages.** Order: car outlines, one coupe, one student, the lights in one garage. **Each of them waits for the owner's approval.**
-- **D1 Cars:** 15 types, each known by its black outline alone. **First all 15 outlines on one sheet, then stop for approval; then the rear drive coupe,
-  finished, then stop again.** Proportions from published dimensions of the class, two or more influences per car, never one real model, no real badges, names, grilles
+- **D1 Cars:** 15 types, each known by its black outline alone. **The 15 outlines are approved (Dec 26). Now the rear drive coupe,
+  finished, then stop for approval.** Proportions from published dimensions of the class, two or more influences per car, never one real model, no real badges, names, grilles
   or light signatures. About 30k triangles up close and 3 lighter levels, shared materials and textures, 5 invented makes, mods as swappable parts.
 - **D2 People and player:** one student first: skin, eyes, hair cards, hands, simulated cloth baked to folds and weave. Then at least 40 people from separate bodies,
   faces, hair and outfits, dealt at random. Motion data only from sources free to publish (the current CC0 ones, no Mixamo).

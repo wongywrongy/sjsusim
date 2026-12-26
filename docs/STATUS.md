@@ -107,8 +107,8 @@ took 71 to 81 s in version 1.0 and hasn't been measured since.
 ## Waiting for the owner
 
 1. The benchmark on a MacBook Air (steps in the README), once the new plane tree is on by default. No more optimizing before that result.
-2. Approval of the 15 car outlines (`labs/cars/outlines/sheet.png`) before any car is modeled.
+2. Later: approval of the rear drive coupe, of the first student and of the lights in South Garage, each as soon as it is ready.
 
-Approved on Dec 26: the London plane tree, the Student Union corner, the mixed red-brown roof tiles.
+Approved on Dec 26: the London plane tree, the Student Union corner, the mixed red-brown roof tiles, the 15 car outlines.
 
 Order of all work: "What we are building now" in `CLAUDE.md`. Photos that would replace the most guesses: [`CAPTURE_LIST.md`](CAPTURE_LIST.md).
