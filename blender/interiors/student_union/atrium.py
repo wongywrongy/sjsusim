@@ -4,7 +4,7 @@ import math
 
 from ..kit.mesh import rect
 from ..kit.parts import Gap, bands, downlight, flight, frame_bar, glazing, leaf, pipe_run, plate, railing, slot_light, wall
-from . import facts as F
+from . import facts as F, lounge as west_side
 from .common import *
 
 LO, G, UP = F.LOWER, F.GROUND, F.UPPER
@@ -126,24 +126,25 @@ def heads(h):
 
 
 def lift(B):
-    """The lift shaft in the south-west corner of the void: concrete, its north face clad in level boards of wood."""
+    """The lift shaft in the south-west corner of the void: concrete, its north face clad in panels of red wood."""
     m = B.m
     u0, u1, v0, v1 = F.LIFT
     top = 8.95
     for a, b in (((u1, v0), (u1, v1)), ((u0, v1), (u0, v0))):
         m.upright(a, b, LO, top, CONCRETE)
         B.stop(a, b, LO - 0.3, top)
-    m.upright((u1, v1), (33.27, v1), LO, 8.4, CONCRETE)
-    m.upright((30.83, v1), (u0, v1), LO, 8.4, CONCRETE)
+    w0, w1, up = u0 + 0.43, 33.27, 8.3                      # the 2024 video shows big red panels and only a narrow strip of concrete
+    m.upright((u1, v1), (w1, v1), LO, 8.4, CONCRETE)
+    m.upright((w0, v1), (u0, v1), LO, 8.4, CONCRETE)
     B.stop((u1, v1), (u0, v1), LO - 0.3, top)
-    k = 0
-    z = LO
-    while z < 8.3:
-        z2 = min(8.3, z + 0.142)
-        m.upright((33.27, v1 + 0.03), (30.83, v1 + 0.03), z + 0.004, z2 - 0.004, ("oak", "#a98a63" if k % 3 else "#96784f"), grain=(1, 0, 0), shift=(k * 0.37 % 1.2, k * 0.61 % 1.2))
-        z = z2
-        k += 1
-    m.upright((33.27, v1 + 0.02), (30.83, v1 + 0.02), LO, 8.3, ("satin", "#2b241d"))
+    rows, cols = 16, 3
+    for j in range(rows):
+        for i in range(cols):
+            a, b = w1 + (w0 - w1) * i / cols, w1 + (w0 - w1) * (i + 1) / cols
+            z0, z1 = LO + (up - LO) * j / rows, LO + (up - LO) * (j + 1) / rows
+            k = i * 5 + j * 3
+            m.upright((a - 0.006, v1 + 0.03), (b + 0.006, v1 + 0.03), z0 + 0.007, z1 - 0.007, ("mahogany", ("#ffd2a0", "#f0bf8c", "#ffdcb0")[k % 3]), grain=(1, 0, 0), shift=(k * 0.37 % 1.2, k * 0.61 % 1.2))
+    m.upright((w1, v1 + 0.02), (w0, v1 + 0.02), LO, up, ("satin", "#1d1310"))
     # doors on every level, facing the corridor
     for lv, h, ceil in (("lower", LO, CEIL_L), ("ground", G, CEIL_G), ("upper", UP, CEIL_U)):
         c = (30.75, 32.20)
@@ -349,14 +350,14 @@ def lower(B):
     ducts(B, CEIL_L, lower=True)
     m.box(36.70, S_L, F.FOOT, E_L, -19.92, CEIL_L, WHITE, skip="SET")                  # under the wall of the open court
     bay_wall(B, (W_L, N_L), (W_L, S_L), h, CEIL_L, [
-        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "white"), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
-        (18.1, None, "white")], id="wl", left=True)
+        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "white"), (13.9, 16.8, "teal", dict(yellow=(1.42, 2.02))), (16.8, 18.1, "column")], id="wl", left=True)
+    west_side.build(B, W_L, S_L, h, CEIL_L)                    # benches, paintings and the recess with the doors to the bowling
     bay_wall(B, (E_L, N_L), (W_L, N_L), h, CEIL_L, [
         (0, 2.6, "white"), (2.6, 5.3, "door", dict(room="wc.l1", name="Restroom")), (5.3, 7.9, "teal", dict(yellow=(0.9, 1.5))), (7.9, 9.2, "column"), (9.2, 12.3, "door", dict(room="wc.l2", name="Restroom")), (12.3, None, "white")], id="nl", left=True)
     bay_wall(B, (E_L, S_L), (E_L, N_L), h, CEIL_L, [
         (0, 4.0, "white"), (4.0, 8.4, "teal"), (8.4, 9.6, "teal", dict(yellow=(0.2, 1.0))), (9.6, 10.9, "column"), (10.9, 13.3, "store", dict(step=1.2, head=2.75, depth=0)), (13.3, 16.2, "open", dict(head=2.75, back=False)), (16.2, 17.4, "store", dict(step=1.2, head=2.75, depth=0)), (17.4, 18.8, "white"), (18.8, 20.1, "column"), (20.1, None, "white")], id="el", left=True)
     bay_wall(B, (W_L, S_L), (E_L, S_L), h, CEIL_L, [
-        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="snack", frm="ring.l", name="Bowling and billiards", live=True)), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl", left=True)
+        (west_side.REC[1] - W_L, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl", left=True)
 
 
 def stones(m, u0, v0, u1, v1, h):

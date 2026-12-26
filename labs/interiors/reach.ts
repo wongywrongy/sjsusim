@@ -15,7 +15,7 @@ const say = (what: string, list: string[]) => {
   console.log(list.length ? `FAIL ${what}: ${list.length}  ${list.slice(0, 24).join('  ')}` : `ok   ${what}`);
 };
 /** Between a round table and the stair in the atrium lounge, as in the photo: people squeeze in, a body in this check doesn't. */
-const TIGHT = 'chair_mesh.11.0';
+const TIGHT = 'chair_mesh.18.0';
 /** Rooms above the lower level that were rebuilt after the tour video. */
 const UP = ['bookstore', 'bookstore.stair', 'market'];
 const lower = (y: number) => y < -3;
