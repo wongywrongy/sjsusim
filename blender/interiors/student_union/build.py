@@ -8,7 +8,7 @@ import interiors.student_union as pkg  # noqa: E402
 from interiors.kit.interior import Interior  # noqa: E402
 from interiors.kit import furniture  # noqa: E402
 from interiors.kit.mesh import rect  # noqa: E402
-from interiors.student_union import atrium, ballroom, corridors, doors, facts as F, furniture as own, link, lower, square  # noqa: E402
+from interiors.student_union import atrium, ballroom, bookstore, corridors, doors, facts as F, furniture as own, link, lower, square  # noqa: E402
 
 
 def make():
@@ -18,6 +18,7 @@ def make():
     link.build(B)
     atrium.build(B)
     corridors.build(B)
+    bookstore.build(B)
     square.build(B)
     lower.build(B)
     ballroom.build(B)

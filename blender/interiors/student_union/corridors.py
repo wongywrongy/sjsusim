@@ -5,7 +5,7 @@ import math
 from ..kit.mesh import rect
 from ..kit.mesh import area2
 from ..kit.parts import Gap, door_shut, wall
-from . import facts as F
+from . import bookstore, facts as F
 from .atrium import CEIL_G, CEIL_U, E_G, N_G, W_G, W_U
 from .common import *
 from .link import FACE, UFACE
@@ -47,7 +47,7 @@ def build(B):
 
 
 def main(B):
-    B.zone("corridor", sees=["link", "atrium", "east", "north"])
+    B.zone("corridor", sees=["link", "atrium", "east", "north", "store"])
     B.on("ground")
     m = B.m
     strips(B, MAIN, G, CROSS, FACE)
@@ -168,7 +168,7 @@ def lobby_glass(n=8, inset=0.25):
 
 def east(B):
     """Past the bookstore's windows to the lobby behind the long bent glass."""
-    B.zone("east", sees=["corridor", "atrium"], first=True)
+    B.zone("east", sees=["corridor", "atrium", "store"], first=True)
     B.on("ground")
     m = B.m
     arc = lobby_glass()
@@ -182,37 +182,9 @@ def east(B):
     m.upright((66.4, V0), (66.4, S4), 3.9, CEIL_G, NAVY)
     lobby_ring = [(66.4, ES + 0.6), (94.9, ES + 0.6), (94.9, ES - 0.5), (99.4, ES - 0.5)] + [p for p in reversed(lob)] + [(66.4, V0)]
     ceiling(B, lobby_ring, 3.9)
-    # bookstore
+    # the bookstore's front
     cut = 63.40
-    bay_wall(B, (E_G, V0), (cut, V0), G, CEIL_G, [
-        (0, 6.4, "store", dict(step=1.6, head=3.4, depth=0)), (6.4, 8.8, "store", dict(step=1.2, head=3.4, depth=0)), (8.8, 10.0, "column"), (10.0, 14.9, "store", dict(step=1.23, head=3.4, depth=0)),
-        (14.9, None, "store", dict(step=1.7, head=3.4, depth=0))], id="en")
-    m.picture("bookstore", (51.6, V0 - 0.02), (56.4, V0 - 0.02), G + 3.46, G + 3.98)
-    for u in (51.95, 53.15):                                 # its doors are shut
-        m.cyl((u + 0.12, V0 - 0.02, G + 0.8), (u + 0.12, V0 - 0.02, G + 1.4), 0.014, "steel", 8)
-    m.picture("closed", (52.2, V0 - 0.02), (52.8, V0 - 0.02), G + 1.45, G + 1.75)
-    room = rect(E_G + 0.1, V0 + 0.15, cut, V0 + 9.0)
-    m.flat(room, G + 0.002, ("carpet", "#6a6f78"))
-    m.flat(room, 3.76, ("acoustic", "#d8d6ce"), up=False)
-    for a, b in (((E_G + 0.1, V0 + 0.15), (E_G + 0.1, V0 + 9.0)), ((E_G + 0.1, V0 + 9.0), (cut, V0 + 9.0)), ((cut, V0 + 9.0), (cut, V0 + 0.15))):
-        m.upright(a, b, G, 3.76, ("paint", "#e8e4d8"))
-        B.stop(a, b, G - 0.2, 3.76)
-    m.upright((55.2, V0 + 0.16), (53.8, V0 + 0.16), G, 3.76, ("paint", "#e8e4d8"))
-    m.upright((46.0, V0 + 8.98), (62.8, V0 + 8.98), G + 2.5, 3.5, ("satin", "#1d3557"))
-    for i in range(6):
-        for j in range(3):
-            u, v = 47.6 + 2.75 * i, V0 + 2.6 + 2.0 * j
-            if j == 0 and i in (2, 3):
-                B.prop("table_sq", u, v, G, 0)
-            else:
-                B.prop("shelf_goods", u, v, G, 90)
-    for i in range(12):
-        B.prop("shelf_low", 46.9 + 1.0 * i + (3.0 if i > 5 else 0), V0 + 8.75, G, 270)
-    for u in (48.5, 51.5, 54.5, 57.5, 60.5):
-        for v in (V0 + 2.6, V0 + 5.6):
-            B.light("panel", (u, v, 3.7), 3000, 4000)
-            m.flat(rect(u - 0.6, v - 0.15, u + 0.6, v + 0.15), 3.75, "lamp_soft", up=False)
-    B.room("bookstore", "shop", room, G, 3.76, "Bookstore", level="ground")
+    bookstore.front(B)
     # corner with the stair and the lift
     wall(B, (cut, V0), (65.0, V0), G, CEIL_G, CONCRETE)
     wall(B, (65.0, V0), (69.6, V0), G, CEIL_G, WHITE, gaps=[Gap(1.8, 3.7, G, G + 2.14)], base=BASE)

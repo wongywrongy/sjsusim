@@ -309,3 +309,6 @@ def ceiling_fan():
 
 ITEMS = dict(pin_set=pin_set, ball_return=ball_return, ball_rack=ball_rack, pool_table=pool_table, pool_lamp=pool_lamp, cue_rack=cue_rack, bar_stool=bar_stool, lane_seat=lane_seat,
              lane_table=lane_table, bin_steel=bin_steel, table_bar=table_bar, table_small=table_small, drink_cooler=drink_cooler, pin_big=pin_big, ceiling_fan=ceiling_fan)
+
+from .shop import ITEMS as _shop  # noqa: E402  the bookstore's
+ITEMS.update(_shop)

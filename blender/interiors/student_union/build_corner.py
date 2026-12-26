@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 from interiors.kit import mesh, surfaces  # noqa: E402
 from interiors.kit.interior import PUBLIC, TMP, Interior, dump, pack  # noqa: E402
 from interiors.kit.furniture import ITEMS as SHARED  # noqa: E402
-from interiors.student_union import atrium, ballroom, corridors, doors, facts as F, furniture as own, lower, square  # noqa: E402
+from interiors.student_union import atrium, ballroom, bookstore, corridors, doors, facts as F, furniture as own, lower, square  # noqa: E402
 from interiors.student_union.build import old_front  # noqa: E402
 from interiors.student_union.corner import items, junction, light, surf  # noqa: E402
 from interiors.student_union.corner import square as corner  # noqa: E402
@@ -28,6 +28,7 @@ def make():
     junction.build(B)
     atrium.build(B)
     corridors.build(B)
+    bookstore.build(B)
     corner.square(B)
     square.west(B)
     lower.build(B)
