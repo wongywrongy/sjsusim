@@ -41,7 +41,7 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 | Food court | grey room, four generic counters | baked lamp and day light, ten invented places to eat, 13.7 MB of files, about 56 MB of textures; whole frame 123 to 234 draws, 0.53 to 0.78 M triangles | from outside by day the glass still reads dark; nobody queues yet |
 | Food court glass | dark by day | the lit room shows from outside; more mirror at flat angles; frame time within the noise of a shared PC | at 45 to 55 m the room stands empty for a moment: people stop at 40 to 45 m, the room at 55 m; room and people together cost about 20 draws and 285 to 305 thousand triangles |
 | Benchmark, `?bench=1` and `?bench=10` | none | fixed 60 second route in five walks, full and half resolution, says what the limit is; ten laps held memory at 551 to 556 MB. Two pairs of runs on this PC: average fps within 0.2 %, CPU within 3.9 % | the 5 % goal is missed in places: worst 1 % once 7.3 % apart, GPU time once 9.7 %, cause unknown; the same four spots hitch for 40 to 80 ms; never run on a Mac or in Safari |
-| New London plane, approved Dec 26; still only with `?trees=new` until its green is matched | ball-shaped crowns, one flat green, dull bark; a tree changing detail could flash for one frame | five open crowns, patchy bark, no flash in 28 walks past the far change; leaf layers per pixel 13.6 to 11.8 and 16.9 to 15.6 in two streets; tree textures 67 to 79 MB; download at the start of a street up to 27.6 MB | the aim was half the leaf layers and 25 MB, both missed; far version softer and harsher in light and dark; new planes brighter than the old trees next to them |
+| New London plane, the default since Dec 26 (`?trees=old` shows the first build) | ball-shaped crowns, one flat green, dull bark; a tree changing detail could flash for one frame | five open crowns, patchy bark, no flash in 28 walks past the far change; leaf layers per pixel 13.6 to 11.8 and 16.9 to 15.6 in two streets; tree textures 67 to 70 MB; tree download 23 to 27 MB | the aim was half the leaf layers and 25 MB, both missed; far version softer and harsher in light and dark; new planes brighter than the old trees next to them |
 | Noon rush at the food court | an empty room | zones, schedule and moves are data: 68 people at 10:00, 348 at 11:55, 235 at 12:15, 122 at 14:00; no twins in one line or at one table; at 11:55 +5 to 8 draws, +114 to 126 thousand triangles, 9 MB of textures | people cost 1.24 ms of CPU a step at a quarter of this PC's speed, the aim was 1; far bodies rough; straps poke through shirts; backpacks jump to the chair as people sit |
 
 ## Never tested on the real thing
@@ -106,7 +106,7 @@ took 71 to 81 s in version 1.0 and hasn't been measured since.
 
 ## Waiting for the owner
 
-1. The benchmark on a MacBook Air (steps in the README), once the new plane tree is on by default. No more optimizing before that result.
+1. The benchmark on a MacBook Air (steps in the README). The new plane tree is in, so it can run now. No more optimizing before that result.
 2. Later: approval of the rear drive coupe, of the first student and of the lights in South Garage, each as soon as it is ready.
 
 Approved on Dec 26: the London plane tree, the Student Union corner, the mixed red-brown roof tiles, the 15 car outlines.
