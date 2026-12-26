@@ -32,6 +32,7 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 | Campus ground: flat areas merged, lidar noise gone | 229 thousand triangles | 166 thousand; usual frame 4 to 6 % less; walking height within 2 cm of what is drawn, except one curb edge (6.6 cm) | paving still very clean |
 | Union terrace ground, only with `?corner=1` | bushes and mulch on the steps | clear steps, planted planters, exact curbs | worn paths, cracks, leaves and puddles are still missing; on the south steps feet stand up to 11 cm too high |
 | Adaptive resolution | always the full picture | a slow machine draws down to 70 % of the pixels | only tried on this PC |
+| Texture limit | fixed 700 MB at `medium` | rises to 1,200 MB in steps of 125 after 20 s of steady frames, back to 700 for the session if frames run long; "Texture detail" setting; "Max" (2,000 MB) only by hand | nothing sharper is loaded yet, so it changes no picture so far |
 | Student Union outside, only with `?corner=1` | plain walls and steps | baked walls, steps, rails, clear glass at night; +3 to 4 draws, +10 to 40 thousand triangles, 19.6 MB on the graphics card, 7.7 MB of files | board concrete repeats about every 4 m |
 | Food court, only with `?corner=1` | grey room, four generic counters | baked lamp and day light, ten invented places to eat, 13.7 MB of files, about 56 MB of textures; whole frame 123 to 234 draws, 0.53 to 0.78 M triangles | from outside by day the glass still reads dark; nobody queues yet |
 
