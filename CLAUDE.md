@@ -6,7 +6,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 ## What we are building now (owner, Dec 25, the last word; replaces every earlier order)
 
 If `docs/LEAN.md`, `docs/LIFE.md` or `docs/STATUS.md` disagree with this, this wins. Finish what is half done, don't redo finished work.
-At most 8 agents at a time, the lead starts them. A1, A2, A3 and B1 run side by side. When a job waits for the owner, the next one that
+At most 10 agents at a time, two of them for part D; the lead starts them. A1, A2, A3, B1, D1 and D2 run side by side. When a job waits for the owner, the next one that
 doesn't depend on it starts.
 
 **Part A, speed and looks**
@@ -33,6 +33,14 @@ doesn't depend on it starts.
 - **C1** test block `paseo_west`, built with the one area command; areas load and unload while walking; positions per area. **C2** building viewer at
   `/labs/viewer/`, local only. **C3** open street photos (Mapillary, token in `.env`, never printed). **C4** report, `docs/ADD_AN_AREA.md`, stop.
   The lead has the full text and hands it out when it is time. Nobody starts it early.
+
+**Part D, cars, people and garages.** Order: one car, one student, the lights in one garage. **Each of the three waits for the owner's approval.**
+- **D1 Cars:** one 90s style sports coupe first. Shape before detail, checked with zebra stripes. About 30k triangles up close and 3 lighter levels, one set of
+  textures and materials for all cars. Invented makes and bodies, never a copy of a real model. Mods are swappable parts.
+- **D2 People and player:** one student first: skin, eyes, hair cards, hands, simulated cloth baked to folds and weave. Then at least 40 people from separate bodies,
+  faces, hair and outfits, dealt at random. Motion data only from sources free to publish (the current CC0 ones, no Mixamo).
+- **D3 Garage life** (after B1; lights first) and **D4 Car culture**. The lead has the full text.
+- People and cars together at medium: 100 draw calls, 300k triangles, 60 MB of textures. Full quality only for the nearest 12 people.
 
 **Rules**
 - **No BatchedMesh in new code**, no physics engine, React, other engine or WebGPU move. (Parked cars, street furniture, the crowd and interiors
@@ -121,6 +129,8 @@ More rules that still hold:
 | Backdrop | `src/backdrop/`, `labs/backdrop/`, `tools/backdrop/`, `public/data/backdrop/`, `data/raw/backdrop_*`, `credits/backdrop.md` |
 | Streaming and performance | `src/stream/`, `labs/perf/`, `tools/assets/`, `public/data/tiles/`, `credits/perf.md` |
 | People (player body, first-person arms and animation, third-person view, campus people) | `src/people/`, `labs/people/`, `blender/people/`, `public/models/people/`, `public/data/people/`, `tools/people/`, `credits/people.md` |
+| Cars, new (part D1) | `blender/cars/`, `public/models/cars/`, `public/textures/cars/`, `src/cars/`, `labs/cars/`, `credits/cars.md` |
+| People, new look (part D2) | `blender/people/next/`, `public/models/people/next/`, `public/textures/people/next/`, `src/people/look/`, `labs/people-next/`, `credits/people-next.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
 | Surfaces (shared detail on every wall: grain, relief, stains, dirt at the foot; run by the facade agent) | `src/surfaces/`, `labs/surfaces/`, `public/textures/surfaces/`, `credits/surfaces.md` |
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
