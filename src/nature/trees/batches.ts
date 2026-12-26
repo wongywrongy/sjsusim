@@ -67,7 +67,7 @@ export function variantTexels(manifest: TreeManifest): DataTexture {
     ];
     if (v.view) {
       const [[w = 1, low = 0, high = 1] = [], [w2 = 1, low2 = 0, high2 = 1] = []] = v.view.windows;
-      row.push([w, low, high, v.view.layer], [w2, low2, high2, v.view.half / w], [v.view.mid, 0, 0, 0], [0, 0, 0, 0]);
+      row.push([w, low, high, v.view.layer], [w2, low2, high2, v.view.half / w], [v.view.mid, ...(v.look?.tone ?? [1, 1, 1])], [...(v.look?.gain ?? [1, 1]), v.look?.green ?? 0.1, 0]);
     }
     d.set(row.flat(), i * wide * 4);
   });

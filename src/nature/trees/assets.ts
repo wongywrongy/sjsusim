@@ -30,13 +30,15 @@ export interface TreeVariant extends VariantSize {
   triangles: [number, number, number];
   /** For each of the three heights a picture was taken from: half width, lowest and highest point in meters. */
   far: [number, number, number][];
-  /** Trees of the new kind (blender/nature/trees/plane) only: */
+  /** Trees of the new kind (SPECIES in blender/nature/trees/pack_new.mjs) only: */
   /** Layer of the leaves of the middle model, which shows whole boughs; the near one shows twigs. */
   leaf2?: number;
   /** How fast the limit between leaf and gap falls per halved picture, twigs and boughs: keeps crowns full far away. */
   limits?: [number, number];
-  /** Its row on the extra page of shadow pictures. */
-  shadeRow?: number;
+  /** Its shadow pictures: page (counted over all channels) and row, eight to a page. */
+  shadeAt?: [page: number, row: number];
+  /** Color of its leaves next to their pictures; brightness of the near model and of the distant pictures against the middle model; mean green of the latter. */
+  look?: { tone: [number, number, number]; gain: [near: number, far: number]; green: number };
   /** Distant pictures from all sides: layer, half width in meters, window (half width, low, high) level and raised. */
   view?: { layer: number; half: number; windows: [number[], number[]]; mid: number };
   /** Where its pictures are: page, x, y in pixels of a 1024 page. See `pictureCorners` for where that is in the files. */
@@ -46,8 +48,8 @@ export interface TreeVariant extends VariantSize {
 export interface TreeManifest {
   leaf: { sheets: string[] };
   bark: { sheets: string[] };
-  /** width: pixels of one level picture. */
-  far: { pages: number; levelPages: number; width: number; extra?: string[] };
+  /** width: pixels of one level picture. folder: where the pages are. shades: files with shadow pictures, if not only of these pages. */
+  far: { pages: number; levelPages: number; width: number; folder?: string; shades?: number };
   /** Pictures of trees of the new kind, one file per model: `level` sides at eye level, `raised` from 45 degrees up. */
   views?: { files: string[]; level: number; raised: number };
   variants: TreeVariant[];
@@ -56,14 +58,10 @@ export interface TreeManifest {
 /** Files with pictures of distant trees: four level pages to a file at half their size, then the raised pages. */
 export const pictureFiles = ({ pages, levelPages }: TreeManifest['far']): number => Math.ceil(levelPages / 4) + pages - levelPages;
 /** Files with their coverage, for the shadows: four of the above in the channels of each. */
-export const shadeFiles = (far: TreeManifest['far']): number => Math.ceil(pictureFiles(far) / 4);
-/** File number and corner (0..1) of a tree's pictures, the way pack.mjs lays them out. */
-export function pictureCorners(v: Pick<TreeVariant, 'at' | 'shadeRow'>, { far }: Pick<TreeManifest, 'far'>): { level: [number, number, number]; raised: [number, number, number] } {
-  if (v.shadeRow !== undefined) {
-    // shadows only: a page after all others, one row per tree
-    const page = shadeFiles(far) * 4;
-    return { level: [page, 0, v.shadeRow / 8], raised: [page, 0.5, v.shadeRow / 8] };
-  }
+export const shadeFiles = (far: TreeManifest['far']): number => far.shades ?? Math.ceil(pictureFiles(far) / 4);
+/** File number and corner (0..1) of a tree's pictures, the way pack_new.mjs lays them out. */
+export function pictureCorners(v: Pick<TreeVariant, 'at' | 'shadeAt'>, { far }: Pick<TreeManifest, 'far'>): { level: [number, number, number]; raised: [number, number, number] } {
+  if (v.shadeAt) return { level: [v.shadeAt[0], 0, v.shadeAt[1] / 8], raised: [v.shadeAt[0], 0.5, v.shadeAt[1] / 8] }; // shadows only
   const [p, x, y] = v.at.level;
   const [q, s, t] = v.at.raised;
   return {
@@ -76,6 +74,18 @@ export function pictureCorners(v: Pick<TreeVariant, 'at' | 'shadeRow'>, { far }:
 export function sheetFile(what: 'leaf' | 'bark' | 'shade' | 'far', name: string, end = ''): string {
   const cut = name.lastIndexOf('/') + 1;
   return `${name.slice(0, cut)}${what}_${name.slice(cut)}${end}`;
+}
+
+/** Reads a file, and asks again if the network hiccups: one lost picture must not cost the campus its trees. */
+export async function readFile(assets: Pick<Assets, 'buffer'>, path: string, pauses: readonly number[] = [400, 1500, 4000]): Promise<ArrayBuffer> {
+  for (const pause of pauses) {
+    try {
+      return await assets.buffer(path);
+    } catch {
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+  return assets.buffer(path);
 }
 
 /** Runs a few loads at a time, the most urgent first. */
@@ -119,7 +129,7 @@ export class PictureLoader {
     this.loader = new KTX2Loader().detectSupport(renderer);
   }
   async load(path: string): Promise<CompressedTexture> {
-    const file = await this.assets.buffer(path);
+    const file = await readFile(this.assets, path);
     this.bytes += file.byteLength;
     return new Promise((resolve, reject) => this.loader.parse(file, (t) => resolve(t as CompressedTexture), (e) => reject(e instanceof Error ? e : new Error(`${path}: ${String(e)}`))));
   }
@@ -171,7 +181,7 @@ export class PictureStack {
 
 /** The one mesh in a tree GLB. */
 export async function loadModel(assets: Assets, renderer: WebGLRenderer, path: string): Promise<{ geometry: BufferGeometry; bytes: number; download: number }> {
-  const file = await assets.buffer(path);
+  const file = await readFile(assets, path);
   const { parseGLB } = await import('../../app/gltf');
   const root = await parseGLB(file, renderer, assets.url(MODELS));
   let geometry: BufferGeometry | null = null;

@@ -49,8 +49,8 @@ export const PLANS: Record<QualityLevel, QualityPlan> = {
 export interface TreeOptions {
   /** Stand these trees instead of the mapped ones. For lab pages. */
   place?: (variants: readonly TreeVariant[], ctx: GameContext) => PlacedTree[];
-  /** Trees of the new kind (London plane) in place of the old ones. Default: ?trees=new in the address. */
-  fresh?: boolean;
+  /** The trees of the first build. Default: ?trees=old in the address. */
+  old?: boolean;
   /** Change the limits of a quality level. For lab pages and tests. */
   plan?: Partial<QualityPlan>;
 }
@@ -126,8 +126,9 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       console.warn(`[trees] public/${MODELS}trees.json is missing: no trees. Build them with: node tools/blender.mjs blender/nature/trees/build.py`);
       return;
     }
-    const fresh = (options.fresh ?? new URLSearchParams(globalThis.location?.search ?? '').get('trees') === 'new') && assets.has(`${MODELS}new/trees.json`);
-    const manifest = await assets.json<TreeManifest>(`${MODELS}${fresh ? 'new/' : ''}trees.json`);
+    // ?trees=old: everything as first built, to compare. (Trunks stop a body where the new trees stand, in both.)
+    const old = (options.old ?? new URLSearchParams(globalThis.location?.search ?? '').get('trees') === 'old') && assets.has(`${MODELS}old.json`);
+    const manifest = await assets.json<TreeManifest>(`${MODELS}${old ? 'old' : 'trees'}.json`);
     const { trees, ...found } = options.place ? { trees: options.place(manifest.variants, app), kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 } : await mapped(app, manifest.variants);
     if (gone || trees.length === 0) return;
     Object.assign(stats, found, { trees: trees.length });
@@ -241,7 +242,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       data: new PictureStack(layers, { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
       far: new PictureStack(pictureFiles(manifest.far), { color: true, repeat: false, anisotropy: 1, name: 'far' }),
       farVis: new PictureStack(pictureFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
-      shade: new PictureStack(shadeFiles(manifest.far) + (manifest.far.extra?.length ?? 0), { color: false, repeat: false, anisotropy: 1, name: 'shade' }),
+      shade: new PictureStack(shadeFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'shade' }),
       ...(manifest.views && {
         views: new PictureStack(manifest.views.files.length, { color: true, repeat: false, anisotropy: 1, name: 'views' }),
         viewsData: new PictureStack(manifest.views.files.length, { color: false, repeat: false, anisotropy: 1, name: 'views light' }),
@@ -285,12 +286,15 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
 
     // 1. Pictures of distant trees: with those, every tree is there at once.
     const first: Promise<void>[] = [];
-    for (let p = 0; p < pictureFiles(manifest.far); p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
-    for (let p = 0; p < shadeFiles(manifest.far); p++) first.push(picture(0.6, `shade_${p}${plan.files[4]}`, stacks.shade, p));
-    manifest.far.extra?.forEach((f, i) => first.push(picture(0.6, `${f}${plan.files[4]}`, stacks.shade, shadeFiles(manifest.far) + i)));
+    const pages = manifest.far.folder ?? '';
+    for (let p = 0; p < pictureFiles(manifest.far); p++) first.push(picture(0, `${pages}far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `${pages}far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
+    for (let p = 0; p < shadeFiles(manifest.far); p++) first.push(picture(0.6, `${pages}shade_${p}${plan.files[4]}`, stacks.shade, p));
     manifest.views?.files.forEach((f, i) => first.push(picture(0, `${f}${plan.files[2]}`, stacks.views!, i), picture(0.5, `${f}_data${plan.files[3]}`, stacks.viewsData!, i)));
     let farReady = false;
-    const step1 = Promise.all(first).then(() => {
+    // A picture that is lost for good leaves its own trees blank, not all of them.
+    const each = (list: Promise<void>[], what: string) => Promise.all(list.map((p) => p.catch(failed(what))));
+    const step1 = each(first, 'a picture of distant trees').then(() => {
+      if (Object.entries(stacks).some(([k, s]) => k !== 'color' && k !== 'data' && !s.texture)) return;
       uniforms.uFar.value = stacks.far.texture;
       uniforms.uFarVis.value = stacks.farVis.texture;
       uniforms.uShade.value = stacks.shade.texture;
@@ -309,7 +313,8 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       surfaces.push(picture(1, file(plan.files[0]), stacks.color, layer), picture(1.5, file(`_data${plan.files[1]}`), stacks.data, layer));
     }
     let leavesReady = false;
-    const step2 = Promise.all(surfaces).then(() => {
+    const step2 = each(surfaces, 'leaves or bark').then(() => {
+      if (!stacks.color.texture || !stacks.data.texture) return;
       uniforms.uColor.value = stacks.color.texture;
       uniforms.uData.value = stacks.data.texture;
       leavesReady = true;
@@ -319,7 +324,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     for (const t of trees) closest.set(t.variant, Math.min(closest.get(t.variant) ?? Infinity, Math.hypot(t.x - eye.x, t.z - eye.z)));
     const step3 = plan.mid > 0 ? used.map((v) => model(MID, v, 2 + Math.min(0.9, closest.get(v)! / 1000))) : [];
     void app.track(
-      Promise.all([step1.catch(failed('pictures of distant trees')), step2.catch(failed('leaves and bark')), ...step3]).then(() => {
+      Promise.all([step1, step2, ...step3]).then(() => {
         closeLoader();
         stats.textureMB = (Object.values(stacks).reduce((n, s) => n + s.bytes, 0) + uniforms.uTrees.value!.image.data!.byteLength + uniforms.uVariants.value!.image.data!.byteLength) / MB;
       }),

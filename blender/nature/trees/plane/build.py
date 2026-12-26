@@ -4,7 +4,7 @@
     ... -- --only plane_0,plane_4     these shapes (pictures of the others are kept)
     ... -- --no-sheets                keep the twig, bough and bark sheets of the last run
 
-Raw results go to .tmp/trees/plane/. Then: node blender/nature/trees/plane/pack.mjs   (game files, trees_new.json)
+Raw results go to .tmp/trees/plane/. Then: node blender/nature/trees/pack_new.mjs   (game files and trees.json)
 """
 import json
 import sys

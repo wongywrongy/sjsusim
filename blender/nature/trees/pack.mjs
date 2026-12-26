@@ -4,7 +4,8 @@
  *   node blender/nature/trees/pack.mjs .tmp/trees/build
  *   node blender/nature/trees/pack.mjs .tmp/trees/build --textures      only the pictures; models and trees.json stay as they are
  *
- * public/models/nature/trees/   <tree>.glb (close, up to 39,000 triangles), <tree>_near.glb (up to 15,000), <tree>_lod1.glb (up to 3,000), trees.json
+ * This is the first build. pack_new.mjs, which runs after it, puts the trees of the new kind in and writes trees.json, the list the game reads.
+ * public/models/nature/trees/   <tree>.glb (close, up to 39,000 triangles), <tree>_near.glb (up to 15,000), <tree>_lod1.glb (up to 3,000), old.json (read with ?trees=old)
  * public/textures/nature/trees/ leaf, bark and distant-tree pictures as KTX2, which stay compressed on the graphics card
  *
  * Same input, same bytes. Encoded textures are remembered in .tmp/trees/pack-cache/ by content, so a second run is quick.
@@ -209,7 +210,7 @@ async function model(v, keep, file) {
   keptModels.add(file);
   return write(join(models, file), bytes);
 }
-const keptModels = new Set(['trees.json']);
+const keptModels = new Set(['trees.json', 'old.json']);
 
 const variants = [];
 for (const kind of KINDS) {
@@ -305,7 +306,7 @@ const list = {
     height: v.height, radius: v.radius, base: Math.max(0.6, v.base), dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, far: v.far, at: v.at,
   })),
 };
-if (!onlyTextures) write(join(models, 'trees.json'), Buffer.from(`${JSON.stringify(list)}\n`));
+if (!onlyTextures) write(join(models, 'old.json'), Buffer.from(`${JSON.stringify(list)}\n`));
 
 // files of an earlier build that nothing uses any more
 for (const [dir, keep] of [...(onlyTextures ? [] : [[models, keptModels]]), [textures, kept]]) for (const f of readdirSync(dir)) if (!keep.has(f) && statSync(join(dir, f)).isFile()) rmSync(join(dir, f));

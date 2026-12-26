@@ -111,6 +111,8 @@ flat varying vec4 vTrLook;     // shade, warmth, roughness, 1 = palm
 #ifdef TR_VIEWS
 varying vec2 vTrAt;           // place in the picture, -1..1 and 0..1
 flat varying vec4 vTrSides;    // the two nearest sides (cells), share of the second, layer
+flat varying vec3 vTrTone;     // color of the leaves next to their pictures
+flat varying vec2 vTrGain;     // brightness against the middle model, 1 / mean green
 flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = raised
 #endif
 varying vec4 vTrUV;
@@ -122,6 +124,7 @@ varying vec4 vTrUV;            // uv, layer, tint
 flat varying float vTrLeaf;
 #ifdef TR_NEW
 flat varying float vTrLimit;   // how fast the edge between leaf and gap moves with the size of the picture, -1 = old kind
+flat varying vec3 vTrTone;
 #endif
 #endif
 `;
@@ -162,6 +165,9 @@ const VERTEX_MAIN = /* glsl */ `
 		float s = floor( turn ), f = turn - s, step_ = 6.2831853 / steps;
 		vTrSides = vec4( s, mod( s + 1.0, steps ), smoothstep( 0.12, 0.88, f ), trModel( trD.w, 8 ).w );
 		if ( raised ) vTrSides.xy += float( TR_LEVEL );
+		vTrTone = trModel( trD.w, 10 ).yzw;
+		vec4 trG = trModel( trD.w, 11 );
+		vTrGain = vec2( trG.y, 1.0 / trG.z );
 		vTrShift = vec4( sin( f * step_ ), sin( ( f - 1.0 ) * step_ ), trModel( trD.w, 9 ).w, raised ? 1.0 : 0.0 );
 		float flatD = max( length( d.xz ), 1e-4 );
 		vTrRight = vec3( d.z, 0.0, - d.x ) / flatD;
@@ -223,7 +229,8 @@ const VERTEX_MAIN = /* glsl */ `
 	#ifdef TR_NEW
 		vec4 trN = trModel( trD.w, 7 );
 		vTrLimit = _data.x > 0.9 ? trN.z : trN.w;
-		if ( vTrLimit >= 0.0 && _data.x > 0.5 ) vTrLeaf = _data.x > 0.9 ? 1.18 : 1.0;  // measured: the two models are equally bright
+		if ( vTrLimit >= 0.0 && _data.x > 0.5 ) vTrLeaf = _data.x > 0.9 ? trModel( trD.w, 11 ).x : 1.0;  // measured: the two models are equally bright
+		vTrTone = vTrLimit >= 0.0 ? trModel( trD.w, 10 ).yzw : vec3( 1.0 );
 		if ( _data.x < 0.9 ) trS.x = trN.y;               // the middle model shows whole boughs, from another sheet
 	#endif
 	vTrUV = _data.x > 0.5 ? vec4( uv, trS.x, _data.w ) : vec4( uv.x * 32.0, - uv.y * 32.0, _data.x > 0.15 ? trModel( trD.w, 7 ).x : trS.y, _data.w );
@@ -353,7 +360,7 @@ const FRAGMENT_COLOR = /* glsl */ `
 		trFacing = normalize( mix( m0, m1, w ) + vec3( 0.0, 1e-3, 0.0 ) );
 		float open = mix( d0.w, d1.w, w );
 		trVis = vec4( trFacing * open * TR_SIDED, open );
-		trShade = TR_GAIN_FAR;                                   // measured against the middle model where the two change over
+		trShade = vTrGain.x;                                   // measured against the middle model where the two change over
 	}
 #elif defined( TR_FAR )
 	vec4 trC0 = texture( uFar, vec3( vTrUV.xy, vTrPage.x ) );
@@ -443,11 +450,14 @@ const FRAGMENT_COLOR = /* glsl */ `
 #endif
 	trGreen = saturate( ( diffuseColor.g - diffuseColor.r ) * 4.0 / max( diffuseColor.g, 1e-3 ) );
 	#ifdef TR_VIEWS
-		trShade = mix( 0.95, trShade * mix( 1.0, diffuseColor.g / 0.096, 0.35 ), trGreen );  // bark was right already; leaves get back the contrast small pictures lose
-		trFleck = mix( 0.5, clamp( 0.95 - 0.45 * diffuseColor.g / 0.096, 0.1, 0.9 ), trGreen );  // the sun reaches what sticks out
+		trShade = mix( 0.95, trShade * mix( 1.0, diffuseColor.g * vTrGain.y, 0.35 ), trGreen );  // bark was right already; leaves get back the contrast small pictures lose
+		trFleck = mix( 0.5, clamp( 0.95 - 0.45 * diffuseColor.g * vTrGain.y, 0.1, 0.9 ), trGreen );  // the sun reaches what sticks out
 	#endif
 	// The leaf photographs are greener than a San José summer: a little less color, a little darker.
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, 0.84 ) * vec3( 0.95, 0.88, 0.95 ), trLeaf );
+	#if defined( TR_NEW ) || defined( TR_VIEWS )
+		diffuseColor.rgb *= mix( vec3( 1.0 ), vTrTone, trLeaf * trGreen );  // yellow leaves and wood keep their color
+	#endif
 	diffuseColor.rgb *= 1.0 + 0.13 * vTrLook.x;
 	diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.0 + 0.16 * vTrLook.y, 1.0 + 0.03 * vTrLook.y, 1.0 - 0.16 * vTrLook.y ), trLeaf );
 	diffuseColor.rgb *= trShade;
@@ -540,7 +550,7 @@ function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, views?:
   if (views && !far) m.defines = { ...m.defines, TR_NEW: '', TR_FINE: (1 / (views.anisotropy * views.anisotropy)).toFixed(5) };
   if (views && sides) {
     m.name = 'trees:views';
-    m.defines = { ...m.defines, TR_VIEWS: '', TR_LEVEL: views.level, TR_RAISED: views.raised, TR_SIDED: '0.62', TR_GAIN_FAR: '1.55' };
+    m.defines = { ...m.defines, TR_VIEWS: '', TR_LEVEL: views.level, TR_RAISED: views.raised, TR_SIDED: '0.62' };
   }
   m.onBeforeCompile = (shader) => patch(shader, uniforms);
   m.customProgramCacheKey = () => `trees-${far ? 'far' : 'near'}${views ? '-new' : ''}${sides ? '-views' : ''}`;
