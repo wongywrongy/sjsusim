@@ -218,6 +218,8 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
 
 /** `params` is the URL on top of the `view` option; `home` is that option alone, which goto() falls back to as well. */
 async function boot(options: StartOptions, params: ViewParams, home: ViewParams | null, ui: UI): Promise<Game> {
+  // ?bench=1 (src/bench): nobody else ever loads it. It holds resolution and textures still, so it comes first.
+  const bench = params.bench ? await (await import('../bench')).prepare(params.bench) : null;
   // The URL, else what the player chose last time, else what suits the device.
   const level: QualityLevel = ui.startQuality(params.quality);
   // A copy: the player can change the quality in the menu while the game runs.
@@ -226,7 +228,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   // `max` comes from the same place as the level: a URL that names a level also decides this.
   const chosen = params.quality ? params.preset : level === 'medium' ? playerSettings.get('preset') : null;
-  const asked = detailFrom(location.search) ?? (navigator.webdriver === true ? 'standard' : null);
+  const asked = bench ? 'standard' : (detailFrom(location.search) ?? (navigator.webdriver === true ? 'standard' : null));
   const textures = new TextureTier(level, asked ?? playerSettings.get('textures'), chosen);
   window.addEventListener('pagehide', () => textures.goodbye());
 
@@ -244,7 +246,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(65, 1, 0.1, settings.viewDistance);
-  const wantedScale = scaleMode(location.search, navigator.webdriver === true);
+  const wantedScale = bench ? 1 : scaleMode(location.search, navigator.webdriver === true);
   const renderScale: RenderScale = { value: wantedScale === 'auto' ? 1 : wantedScale, handled: false };
   /** What the canvas itself is scaled by: nothing if the light draws at `value` and enlarges the result. */
   const canvasScale = (): number => (renderScale.handled ? 1 : renderScale.value);
@@ -526,6 +528,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   const adapting = wantedScale === 'auto' ? startState() : null;
   const tick = (now: number) => {
     requestAnimationFrame(tick);
+    bench?.begin(now);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     const loading = pending.size > 0 || settled < 3;
     textures.frame(now - last, loading, renderScale.value);
@@ -566,7 +569,9 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
           `F fly   P copy view URL   [ ] time`,
       );
     }
+    bench?.end();
   };
+  bench?.attach(game);
   requestAnimationFrame(tick);
 
   // The rest starts while the player can already walk. window.__ready and startApp() still wait for all of it.

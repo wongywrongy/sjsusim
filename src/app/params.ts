@@ -14,6 +14,8 @@
  *   ?debug=1            show position, heading and render counts; F toggles flight, P prints a view URL
  *   ?without=light,trees   leave parts of the game out: light, nature, stream, trees, people, game (the slot names in
  *                       systems.ts). A part with a stand-in runs that instead; the others are simply not there.
+ *   ?bench=1            the benchmark (src/bench): a fixed route, then a result. ?bench=10 goes round ten times. It sets
+ *                       the time of day, hides the menus and takes medium unless `quality` says otherwise
  */
 import type { QualityLevel } from '../../shared/types';
 import type { Preset } from './textures';
@@ -34,6 +36,8 @@ export interface ViewParams {
   debug: boolean;
   /** Names from `?without=`, lower case. Which names exist is up to the system list, not to this file. */
   without: string[];
+  /** Rounds of the benchmark's route, 0 = the normal game. */
+  bench: number;
   /** Human-readable complaints about values that were ignored. */
   problems: string[];
 }
@@ -53,7 +57,7 @@ const flag = (q: URLSearchParams, name: string, fallback: boolean): boolean => {
 
 export function parseParams(search: string): ViewParams {
   const q = new URLSearchParams(search);
-  const out: ViewParams = { pos: null, look: null, time: null, quality: null, preset: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), without: [], problems: [] };
+  const out: ViewParams = { pos: null, look: null, time: null, quality: null, preset: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), without: [], bench: 0, problems: [] };
   out.without = [...new Set((q.getAll('without').join(',')).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
 
   const pos = q.get('pos');
@@ -83,6 +87,13 @@ export function parseParams(search: string): ViewParams {
     if (quality === 'low' || quality === 'medium' || quality === 'high') out.quality = quality;
     else if (quality === 'max') [out.quality, out.preset] = ['medium', 'max'];
     else out.problems.push(`quality="${quality}" ignored: expected low, medium, high or max`);
+  }
+
+  const bench = q.get('bench');
+  if (bench !== null && bench !== '0') {
+    const n = Number(bench || 1);
+    if (Number.isInteger(n) && n > 0 && n <= 60) Object.assign(out, { bench: n, ui: 'off', time: 15.5, quality: out.quality ?? 'medium' });
+    else out.problems.push(`bench="${bench}" ignored: expected a number of rounds from 1 to 60`);
   }
   return out;
 }

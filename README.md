@@ -3,21 +3,30 @@
 A walkable San José State University main campus in the browser. **Unofficial student project. Not affiliated with San José State University.**
 
 Version 1.0: the main campus, the blocks around it, 17 buildings you can enter, day and night, and one game (Dusk Run).
-What is good, weak, guessed or untested is in [`docs/STATUS.md`](docs/STATUS.md).
+What is good, weak, guessed or untested is in [`docs/STATUS.md`](docs/STATUS.md). How it all works, in plain words: [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md).
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+On a Mac, paste this into the Terminal app.
 
 ```
+curl -L https://github.com/wongywrongy/sjsusim/archive/refs/heads/main.tar.gz | tar xz
+cd sjsusim-main
 npm ci
-npm run world
-npm run dev
+npm run build
+npm run preview
 ```
 
-Open http://localhost:5173. `npm run world` is only needed the first time and after the map or a model changes.
+Then open http://127.0.0.1:4173/ in Chrome. For the benchmark, open http://127.0.0.1:4173/?bench=1.
 
-For a finished build: `npm run build`, then `npm run preview`. The build is about 570 MB.
+- You need [Node.js](https://nodejs.org) 22.12 or newer. Git is not needed.
+- The download is about 610 MB, and the folder grows to about 1.7 GB.
+- `npm run build` took 2 to 3 minutes on a fast PC. A laptop takes longer.
+- Don't skip `npm run build`: without it `npm run preview` has nothing to show.
+- Leave the Terminal window open while you play. Ctrl+C stops the game.
+
+To change the code, use `npm run world` and then `npm run dev`, and open http://localhost:5173.
+Run `npm run world` again after the map or a model changes.
 
 **The game:** a light burns on Tower Lawn, about 25 steps ahead of where you start. Take it with E, and light the campus lamps before dark.
 
