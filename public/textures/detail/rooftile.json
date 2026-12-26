@@ -7,17 +7,17 @@
   "step": 0.012
  },
  "mean": [
-  0.5087,
-  0.3243,
-  0.2656
+  0.5043,
+  0.3161,
+  0.2578
  ],
- "meanRough": 0.8567,
+ "meanRough": 0.8613,
  "meters": [
   4.8,
   5.28
  ],
  "name": "rooftile",
- "relief": 0.6814,
+ "relief": 0.6818,
  "tint": false,
  "channels": {
   "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",

@@ -241,8 +241,8 @@ def rooftile():
     s = Source(20 * P, bevel=0.002, ao=0.16, high=16 * E)
     r = np.random.default_rng(61)
     #        dull red, deeper red, brown red, brown, warm (what all of it was before), pale, dark
-    tones = ["#905342", "#874b3c", "#804f40", "#785244", "#9b5f4a", "#a27a67", "#66483e"]
-    kinds = scatter(20, 16, [0, .2, .18, .11, .13, .06, .04], r)
+    tones = ["#905342", "#874b3c", "#804f40", "#785244", "#9b5f4a", "#996654", "#66483e"]
+    kinds = scatter(20, 16, [0, .2, .18, .11, .13, .03, .04], r)
     s.plate(-0.05, "#2a2320", 0.95)
     # Across one tile, from the middle of its pan's left edge to the right foot of its roll (x from the crest, height).
     roll = [(-0.070 * math.cos(g), HIGH * math.sin(g) ** 0.85) for g in np.linspace(0.12, math.pi, 17)]

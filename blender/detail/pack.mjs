@@ -1,8 +1,8 @@
-// The baked layers (.tmp/detail/layers) -> public/textures/detail/<sheet>_{a,b}[_2k].ktx2 and <sheet>.json.
+// The baked layers (.tmp/detail/layers) -> public/textures/detail/<sheet>_{a,b}.ktx2 and <sheet>.json.
 //
-//   node blender/detail/pack.mjs [name ...]
+//   node blender/detail/pack.mjs [name ...] [--2k]
 //
-// The plain name is 1024 px (medium), _2k is 2048 px (high). What is in each channel: blender/detail/sheets.py.
+// 1024 px; --2k also writes <sheet>_{a,b}_2k.ktx2 with 2048 px, which nothing in the game loads (no visible gain from 2 m). What is in each channel: blender/detail/sheets.py.
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const from = resolve(root, '.tmp/detail/layers');
 const to = resolve(root, 'public/textures/detail');
 mkdirSync(to, { recursive: true });
-const want = process.argv.slice(2);
+const big = process.argv.includes('--2k');
+const want = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const names = readdirSync(from).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((n) => !want.length || want.includes(n)).sort();
 
 /** Halves a normal map the right way: the average of the directions, not of the numbers. */
@@ -36,7 +37,7 @@ let total = 0;
 for (const name of names) {
   const meta = JSON.parse(readFileSync(resolve(from, name + '.json'), 'utf8'));
   const bytes = {};
-  for (const [side, normal] of [['a', false], ['b', true]]) for (const [tail, size] of [['', 1024], ['_2k', 2048]]) {
+  for (const [side, normal] of [['a', false], ['b', true]]) for (const [tail, size] of [['', 1024], ...(big ? [['_2k', 2048]] : [])]) {
     const src = resolve(from, `${name}_${side}.png`);
     if (tail && (await sharp(src).metadata()).width < size) continue;
     const img = await raw(src, size, normal);
