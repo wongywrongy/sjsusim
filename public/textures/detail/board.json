@@ -1,0 +1,19 @@
+{
+ "mean": [
+  0.6581,
+  0.6426,
+  0.6077
+ ],
+ "meanRough": 0.8643,
+ "meters": [
+  4,
+  4
+ ],
+ "name": "board",
+ "relief": 0.2194,
+ "tint": true,
+ "channels": {
+  "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",
+  "b": "normal x y (V up), roughness, ambient shade"
+ }
+}

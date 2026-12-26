@@ -1,0 +1,19 @@
+{
+ "mean": [
+  0.851,
+  0.8353,
+  0.7961
+ ],
+ "meanRough": 0.9,
+ "meters": [
+  3,
+  3
+ ],
+ "name": "stucco",
+ "relief": 0.2528,
+ "tint": true,
+ "channels": {
+  "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",
+  "b": "normal x y (V up), roughness, ambient shade"
+ }
+}

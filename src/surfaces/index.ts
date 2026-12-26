@@ -11,7 +11,9 @@
  */
 import { LinearFilter, LinearMipmapLinearFilter, type Material, type Mesh, NoColorSpace, type Object3D, RepeatWrapping, type Texture } from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { cornerOn } from '../../shared/corner';
 import type { GameContext, GameSystem } from '../../shared/types';
+import type { Exterior } from '../corner/exterior';
 import { installSurfaceChunks } from './chunks';
 import { gridAngle } from './classes';
 import { counts, enrol, enrolModel, shared } from './enrol';
@@ -53,6 +55,7 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
   let texture: Texture | null = null;
   let frame = 0;
   let level = 'low';
+  let corner: Exterior | null = null;
 
   const scan = (scene: Object3D, all: boolean): void => {
     for (const top of scene.children) {
@@ -80,6 +83,7 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
       const angle = gridAngle(ctx.manifest.buildings.flatMap((b) => (b.footprint ?? []).map((part) => part.outer)));
       shared.sfG.value.set(Math.cos(angle), Math.sin(angle), options.strength ?? 1, ctx.quality === 'high' ? 90 : 60);
       installSurfaceChunks();
+      if (cornerOn) void import('../corner/exterior').then((m) => void (on && (corner = m.startExterior(ctx))));
 
       const app = ctx as Tracking;
       const file = PACK.files[ctx.quality];
@@ -111,6 +115,7 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
     },
     update(_dt, ctx) {
       if (!on) return;
+      if (corner && frame % 5 === 0) corner.tick();
       scan(ctx.scene, frame++ % 10 === 0);
       const w = window as unknown as { __stats?: Record<string, unknown> };
       if (w.__stats) w.__stats.surfaces = this.stats();
@@ -120,6 +125,8 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
       texture?.dispose();
       texture = null;
       on = false;
+      corner?.dispose();
+      corner = null;
     },
   };
 }

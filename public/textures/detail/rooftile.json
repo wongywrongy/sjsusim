@@ -1,0 +1,26 @@
+{
+ "grid": {
+  "course": 0.33,
+  "crest": 0.5,
+  "high": 0.055,
+  "roll": 0.24,
+  "step": 0.012
+ },
+ "mean": [
+  0.5087,
+  0.3243,
+  0.2656
+ ],
+ "meanRough": 0.8567,
+ "meters": [
+  4.8,
+  5.28
+ ],
+ "name": "rooftile",
+ "relief": 0.6814,
+ "tint": false,
+ "channels": {
+  "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",
+  "b": "normal x y (V up), roughness, ambient shade"
+ }
+}

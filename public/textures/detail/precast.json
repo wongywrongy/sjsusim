@@ -1,0 +1,19 @@
+{
+ "mean": [
+  0.725,
+  0.7094,
+  0.6702
+ ],
+ "meanRough": 0.8279,
+ "meters": [
+  4.8,
+  4.8
+ ],
+ "name": "precast",
+ "relief": 0.1326,
+ "tint": true,
+ "channels": {
+  "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",
+  "b": "normal x y (V up), roughness, ambient shade"
+ }
+}

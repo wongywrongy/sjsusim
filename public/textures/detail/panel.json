@@ -1,0 +1,23 @@
+{
+ "mean": [
+  0.8356,
+  0.8389,
+  0.8406
+ ],
+ "meanRough": 0.4287,
+ "meters": [
+  6,
+  4.5
+ ],
+ "name": "panel",
+ "panels": [
+  4,
+  4
+ ],
+ "relief": 0.0469,
+ "tint": true,
+ "channels": {
+  "a": "colour (sRGB) + wear (0.5 none, up worn edge, down dirt)",
+  "b": "normal x y (V up), roughness, ambient shade"
+ }
+}
