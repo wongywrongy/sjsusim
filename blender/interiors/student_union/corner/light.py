@@ -19,7 +19,7 @@ from ...kit.interior import PUBLIC, ROOT
 WORK = os.path.join(ROOT, ".tmp", "foodcourt", "bake")
 SIDE = {"square": 2048, "link": 2048}
 PAD = 2                                                     # texels round every chart
-SKY_OUT = 0.75                                              # daylight on the outside of the doors, per unit of sky
+SKY_OUT = 0.25                                              # daylight on the outside of the doors, per unit of sky; goes with SEEN_BY_DAY_CLEAR in src/interiors/runtime/visual.ts
 HIDDEN = 11                                                 # metres: pieces that vanish nearer than this throw no shade
 CELL, CELL_H = 1.0, 0.95                                    # as in src/interiors/light/field.ts
 # directions of a probe with their weights: exact for everything a cell can hold

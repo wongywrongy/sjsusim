@@ -382,8 +382,9 @@ export class InteriorVisual {
       setHour(this.uniforms, app.time.sunDir.y, app.time.night, DUSK);
       // From outside by day the eye is set for the sun: a room behind glass is a little darker than the shaded wall beside it.
       const sun = low * (1 - app.time.night) * out * out * (3 - 2 * out);
-      this.uniforms.iLampC.value.multiplyScalar(1 - (1 - SEEN_BY_DAY) * sun);
-      this.uniforms.iDayC.value.multiplyScalar(1 - (1 - SEEN_BY_DAY) * sun);
+      const dim = 1 - (1 - (this.own ? SEEN_BY_DAY_CLEAR : SEEN_BY_DAY)) * sun;
+      this.uniforms.iLampC.value.multiplyScalar(dim);
+      this.uniforms.iDayC.value.multiplyScalar(dim);
       this.uniforms.iGlow.value.x *= 1 - 0.5 * sun; // lamps still show that they are on
     }
     // which zones can be seen from where the camera is
@@ -491,6 +492,8 @@ const WHITE = new Color(1, 1, 1);
 const SEEN_FROM = 110;
 /** Brightness of the rooms for somebody who stands outdoors in full daylight, against what it is indoors. */
 const SEEN_BY_DAY = 0.28;
+/** The same behind clear shop glass (Student Union with ?corner=1), where the lit room is meant to be seen at noon. */
+const SEEN_BY_DAY_CLEAR = 0.85;
 
 /** In a worker, or here when there is none. */
 function computeLight(space: Space): Promise<LightField & { ms: number }> {

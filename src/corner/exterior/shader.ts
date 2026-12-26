@@ -179,9 +179,24 @@ const GLASS: [string, string][] = [
 			cdOut = - cdOut;
 		#endif
 		float cdPart = cdHere();
-		cdInside = cdPart * step( dot( cdOut, vViewPosition ), 0.0 );
+		float cdBehind = step( dot( cdOut, vViewPosition ), 0.0 );
+		cdInside = cdPart * cdBehind;
+		// Clear shop glass: by day a little less gets through than at night, and the mirror picture lies over the lit room.
+		float cdDay = ( 1.0 - cdBehind ) * ( 1.0 - lcU[ LC_U_NIGHT ].x );
+		// Two sheets of glass mirror more than one, and most of all along the front.
+		float cdFlat = 1.0 - saturate( dot( cdOut, normalize( vViewPosition ) ) );
+		lcMirrorShare = mix( lcMirrorShare, mix( lcMirrorShare, 0.12 + 0.4 * cdFlat * cdFlat * cdFlat, cdDay ), cdPart );
 		lcMirrorShare = mix( lcMirrorShare, 0.03, cdInside );
-		diffuseColor.a = mix( diffuseColor.a, min( diffuseColor.a, 0.12 ), max( cdInside, cdPart * lcU[ LC_U_NIGHT ].x ) );`],
+		diffuseColor.a = mix( diffuseColor.a, min( diffuseColor.a, 0.12 + 0.06 * cdDay ), cdPart );`],
+  ['if ( lcShare > 0.0 && abs( lcN.y ) < 0.6 ) lcMirror = mix( lcMirror, lcPaneMirror( lcP, lcN, lcV, lcSeed, lcSunFull, lcShade ) * lcOcc, lcShare );', `{
+			// By day the mirrored tree tops stand out like cut paper: most of their contrast goes into a soft rise from dark to sky.
+			float cdSoft = ( cdHere() - cdInside ) * ( 1.0 - lcU[ LC_U_NIGHT ].x ) * lcShare;
+			vec3 cdTo = reflect( lcV, lcN );
+			if ( cdSoft > 0.0 && cdTo.y > 0.0 ) {
+				vec3 cdSky = lcSkyAt( cdTo, 1.0 ) * lcOcc;
+				lcMirror = mix( lcMirror, cdSky * mix( 0.35, 1.0, smoothstep( 0.0, 0.45, cdTo.y ) ), 0.6 * cdSoft * smoothstep( 0.0, 0.08, cdTo.y ) );
+			}
+		}`],
   ['float a = mix( diffuseColor.a, 1.0, lcPane * mix( lcF, 1.0, lcOpen ) );', `a = mix( a, min( a, 0.2 ), cdInside * ( 1.0 - lcOpen ) );
 		reflectedLight.directSpecular *= 1.0 - 0.8 * cdInside;
 		reflectedLight.indirectSpecular *= 1.0 - 0.8 * cdInside;`],
