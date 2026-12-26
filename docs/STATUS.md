@@ -26,6 +26,8 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 | Tree textures | 181 MB on the graphics card | 66 MB | crowns up close |
 | First load at `medium` | 55 MB before walking | 17 MB; a second visit downloads nothing if the host sends cache headers | freezes of up to 1.3 s while the rest loads |
 | Shadows of still things kept between frames | heaviest frame 1.79 M triangles, 489 draws | 1.14 M, 335 draws; about 19 MB more on the graphics card | no time saved at San Carlos and 7th Street yet; a jump still costs one frame of up to 1.79 M |
+| Unseen things no longer drawn: player body, paint, far cars and people in shadows (street furniture follows) | usual frame 759 to 1,056 thousand triangles at the 5 heaviest views | 691 to 1,003 thousand, furniture included; 5 to 9 % | no time saved that can be measured here |
+| Six tile roofs flat with a normal map | 286 thousand triangles together | 183 thousand; usual frame 0 to 7 % less | a little flatter from a few meters above |
 | Adaptive resolution | always the full picture | a slow machine draws down to 70 % of the pixels | only tried on this PC |
 | Student Union outside, only with `?corner=1` | plain walls and steps | baked walls, steps, rails, clear glass at night; +3 to 4 draws, +10 to 40 thousand triangles, 19.6 MB on the graphics card, 7.7 MB of files | board concrete repeats about every 4 m |
 | Food court, only with `?corner=1` | grey room, four generic counters | baked lamp and day light, ten invented places to eat, 13.7 MB of files, about 56 MB of textures; whole frame 123 to 234 draws, 0.53 to 0.78 M triangles | from outside by day the glass still reads dark; nobody queues yet |
