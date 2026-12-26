@@ -8,7 +8,9 @@ import type { LightField } from '../light/field';
 import type { Space } from '../space';
 import type { DoorData, ZoneData } from '../types';
 import { type KitLooks, useKit } from './kit';
-import { type InteriorLook, type InteriorUniforms, applyField, interiorMaterial, interiorUniforms, setHour } from './material';
+import { type Baked, loadBaked, putProbes } from './baked';
+import { HIDE, type InteriorLook, type InteriorUniforms, applyField, interiorMaterial, interiorUniforms, setHour } from './material';
+import { DoorPanes } from './panes';
 import { shell } from './shell';
 import { touchMap } from './touch';
 
@@ -40,11 +42,20 @@ interface Piece {
   near: number;
   at: Vector3;
   lod: boolean;
+  /** Metres from which it is gone, 0: never. */
+  hide: number;
+  /** Its zone is on screen; it is close enough. */
+  on: boolean;
+  close: boolean;
+  /** The glass of an outer door, which DoorPanes draws when it can. */
+  pane?: boolean;
 }
 
 interface Leaf {
   door: DoorData;
   piece: Piece;
+  /** Its place in DoorPanes, or -1. */
+  pane: number;
   /** Where it stands when shut, and how it moves. */
   p: Vector3;
   yaw: number;
@@ -69,6 +80,7 @@ export class InteriorVisual {
   private readonly shade = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   private solid: BatchedMesh | null = null;
   private glass: BatchedMesh | null = null;
+  private panes: DoorPanes | null = null;
   private cursor = 0;
   private hours = Number.NaN;
   /** 1 while the camera stands outdoors, 0 indoors; takes a second to change. -1: not known yet. */
@@ -77,6 +89,9 @@ export class InteriorVisual {
   /** Zone the camera was in when the visible ones were last picked, '' outdoors, null: pick again. */
   private seen: string | null = null;
   private gone = false;
+  private baked: Baked | null = null;
+  /** The building has a kit with pictures of its own: small things fade out, and nothing is drawn while no opening faces the camera. */
+  private readonly own: boolean;
 
   private constructor(
     private readonly app: AppContext,
@@ -84,6 +99,8 @@ export class InteriorVisual {
     private readonly kit: KitLooks,
     private readonly look: InteriorLook,
   ) {
+    this.own = kit.kit.pictures !== undefined;
+    if (this.own) this.look = { ...look, own: true };
     const table = kit.kit.surfaces;
     if (!table) throw new Error('kit.json has no surfaces: run blender/interiors/kit/furniture.py');
     this.uniforms = interiorUniforms(table, kit.pictures);
@@ -111,13 +128,27 @@ export class InteriorVisual {
     if (!space.kit) throw new Error('interiors/kit.json is missing');
     const looks = await useKit(app, space.kit);
     const v = new InteriorVisual(app, space, looks, look);
-    const light = computeLight(space).then((f) => {
+    const ahead = space.data.light;
+    const baked = ahead ? loadBaked(app, ahead).then((b) => {
+      if (v.gone) b.dispose();
+      else {
+        v.baked = b;
+        v.stats.textureMB += b.bytes / 1e6;
+      }
+      return b;
+    }) : null;
+    const light = Promise.all([computeLight(space), baked]).then(([f, b]) => {
       if (v.gone) return;
+      if (ahead && b?.probes) {
+        const bad = putProbes(f, ahead, b.probes);
+        if (bad.length) console.warn(`[interiors] ${space.id}: baked light does not fit ${bad.join(', ')}: bake again`);
+      }
       applyField(v.uniforms, f, v.names);
       v.stats.lightMs = f.ms;
       v.stats.textureMB += (f.lamps.byteLength + f.day.byteLength) / 1e6;
     });
     v.furnish();
+    if (baked) await baked;
     const first = v.zones.filter((z) => z.data.first);
     const rest = v.zones.filter((z) => !z.data.first);
     await Promise.all([light, ...first.map((z) => v.loadZone(z))]);
@@ -133,7 +164,8 @@ export class InteriorVisual {
     const root = await parseGLB(bytes, this.app.renderer, '');
     if (this.gone) return;
     const index = this.names.indexOf(z.data.id);
-    const materials = { solid: interiorMaterial(this.uniforms, index, false, this.look), glass: interiorMaterial(this.uniforms, index, true, this.look) };
+    const maps = this.baked?.maps.get(z.data.id);
+    const materials = { solid: interiorMaterial(this.uniforms, index, false, this.look, { maps }), glass: interiorMaterial(this.uniforms, index, true, this.look) };
     root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -141,7 +173,8 @@ export class InteriorVisual {
       const g = mesh.geometry;
       g.setAttribute('iTint', g.getAttribute('color'));
       g.setAttribute('iUv', g.getAttribute('uv'));
-      // The second UV set waits in the file for a light map; nothing reads it yet.
+      // The second UV set is for a light map. Most zones have none yet.
+      if (maps && part === 'solid') g.setAttribute('iUv1', g.getAttribute('uv1'));
       for (const a of ['color', 'uv', 'uv1']) g.deleteAttribute(a);
       mesh.material = materials[part];
       mesh.receiveShadow = true;
@@ -205,7 +238,7 @@ export class InteriorVisual {
     if (!count) return;
     for (const part of ['solid', 'glass'] as const) {
       if (!size[part][0]) continue;
-      const b = new BatchedMesh(count, size[part][0], size[part][1], interiorMaterial(this.uniforms, 0, part === 'glass', this.look));
+      const b = new BatchedMesh(count, size[part][0], size[part][1], interiorMaterial(this.uniforms, 0, part === 'glass', this.look, { fade: true }));
       b.name = `interior furniture ${part}`;
       b.frustumCulled = false;
       b.receiveShadow = true;
@@ -233,7 +266,14 @@ export class InteriorVisual {
         this.add(item, u, v, h, yaw, zone, tints?.[tint ?? 0]);
       }
     }
+    if (this.own) this.panes = new DoorPanes(`model:${this.space.id}`);
     for (const d of data.doors) if (d.leaf) this.hang(d);
+    if (this.panes) {
+      const at = this.leaves.filter((l) => l.pane >= 0).map((l) => this.leafAt(l, 0).clone());
+      this.panes.build((i) => at[i]!);
+      this.group.add(this.panes.mesh);
+      this.panes.mesh.updateMatrixWorld(true);
+    }
     this.stats.furniture = this.pieces.length;
   }
 
@@ -247,8 +287,9 @@ export class InteriorVisual {
     const g = this.lods.get(item);
     if (!g) return null;
     const c = new Color(tint ?? '#ffffff');
-    const colour = new Vector4(c.r, c.g, c.b, zone);
-    const piece: Piece = { item, zone, solid: -1, glass: -1, near: 0, at: new Vector3(u, h, -v), lod: g.far < Infinity };
+    const hide = this.own ? (this.kit.kit.items[item]?.hide ?? 0) : 0;
+    const colour = new Vector4(c.r, c.g, c.b, zone + HIDE * hide);
+    const piece: Piece = { item, zone, solid: -1, glass: -1, near: 0, at: new Vector3(u, h, -v), lod: g.far < Infinity || hide > 0, hide, on: true, close: true };
     for (const part of ['solid', 'glass'] as const) {
       if (g[part][0] < 0) continue;
       const id = this[part]!.addInstance(g[part][0]);
@@ -286,13 +327,28 @@ export class InteriorVisual {
       const piece = this.add(d.leaf!, from[0], from[1], d.h, (yaw * 180) / Math.PI, zone);
       if (!piece) return;
       const cross = (to[0] - from[0]) * d.out[1] - (to[1] - from[1]) * d.out[0];
-      this.leaves.push({ door: d, piece, p: piece.at.clone(), yaw, slide: how.slide ? (L / k) * 0.94 : 0, swing: how.swing ? ((how.swing * Math.PI) / 180) * Math.sign(cross) : 0 });
-      const w = L / k;
-      S.set(w, d.height / 2.1, 1);
-      M.compose(piece.at, Q.setFromAxisAngle(UP, yaw), S);
+      const leaf: Leaf = { door: d, piece, pane: -1, p: piece.at.clone(), yaw, slide: how.slide ? (L / k) * 0.94 : 0, swing: how.swing ? ((how.swing * Math.PI) / 180) * Math.sign(cross) : 0 };
+      this.leaves.push(leaf);
+      this.leafAt(leaf, 0);
       if (piece.solid >= 0) this.solid!.setMatrixAt(piece.solid, M);
       if (piece.glass >= 0) this.glass!.setMatrixAt(piece.glass, M);
+      const pane = this.kit.items.get(d.leaf!)?.glass;
+      if (this.panes && pane && d.outside) {
+        pane.computeBoundingBox();
+        piece.pane = true;
+        leaf.pane = this.panes.add(pane.boundingBox!.clone(), M, new Vector3(d.out[0], 0, -d.out[1]));
+      }
     }
+  }
+
+  /** Where a leaf is, 0 shut to 1 open. */
+  private leafAt(l: Leaf, t: number): Matrix4 {
+    const L = Math.hypot(l.door.b[0] - l.door.a[0], l.door.b[1] - l.door.a[1]);
+    const k = L > 1.3 ? 2 : 1;
+    const at = l.p.clone();
+    at.x -= Math.cos(l.yaw) * l.slide * t;
+    at.z += Math.sin(l.yaw) * l.slide * t;
+    return M.compose(at, Q.setFromAxisAngle(UP, l.yaw + l.swing * t), S.set(L / k, l.door.height / 2.1, 1));
   }
 
   /** Move the leaves of a door: 0 shut, 1 open. */
@@ -300,14 +356,10 @@ export class InteriorVisual {
     const t = open * open * (3 - 2 * open);
     for (const l of this.leaves) {
       if (l.door.id !== id) continue; // half of a wide opening keeps the id of the whole
-      const L = Math.hypot(l.door.b[0] - l.door.a[0], l.door.b[1] - l.door.a[1]);
-      const k = L > 1.3 ? 2 : 1;
-      const at = l.p.clone();
-      at.x -= Math.cos(l.yaw) * l.slide * t;
-      at.z += Math.sin(l.yaw) * l.slide * t;
-      M.compose(at, Q.setFromAxisAngle(UP, l.yaw + l.swing * t), S.set(L / k, l.door.height / 2.1, 1));
+      this.leafAt(l, t);
       if (l.piece.solid >= 0) this.solid!.setMatrixAt(l.piece.solid, M);
       if (l.piece.glass >= 0) this.glass!.setMatrixAt(l.piece.glass, M);
+      if (l.pane >= 0) this.panes!.set(l.pane, M);
     }
   }
 
@@ -338,6 +390,11 @@ export class InteriorVisual {
     const zone = room ? space.data.zones.find((z) => z.id === room.zone) : null;
     const key = zone ? zone.id : '';
     if (key !== this.seen) this.show(zone ?? null, key);
+    if (this.own) this.group.visible = goal === 0 || this.facing(c);
+    if (this.panes) {
+      const was = this.panes.mesh.visible;
+      if (this.panes.look(app.scene) !== was) for (const l of this.leaves) this.showPiece(l.piece);
+    }
     this.pickDetail(c);
   }
 
@@ -353,10 +410,31 @@ export class InteriorVisual {
       if (on) this.stats.shown.push(z.data.id);
     }
     for (const p of this.pieces) {
-      const on = this.zones[p.zone]!.root !== null && list.has(this.names[p.zone]!); // no floor yet, no furniture
-      if (p.solid >= 0) this.solid!.setVisibleAt(p.solid, on);
-      if (p.glass >= 0) this.glass!.setVisibleAt(p.glass, on);
+      p.on = this.zones[p.zone]!.root !== null && list.has(this.names[p.zone]!); // no floor yet, no furniture
+      this.showPiece(p);
     }
+  }
+
+  private showPiece(p: Piece): void {
+    if (p.solid >= 0) this.solid!.setVisibleAt(p.solid, p.on && p.close);
+    if (p.glass >= 0) this.glass!.setVisibleAt(p.glass, p.on && p.close && !(p.pane && this.panes?.mesh.visible));
+  }
+
+  /** Can anything inside be seen from this place outdoors? Only through a door or a window that faces it and is not too far off. */
+  private facing(c: Vector3): boolean {
+    A.copy(c).applyMatrix4(this.uniforms.iGrid.value);
+    const [u, v, h] = [A.x, -A.z, A.y];
+    const { doors, windows } = this.space.data;
+    for (const d of doors) {
+      if (!d.outside || d.kind === 'shut') continue;
+      const [x, y] = [u - (d.a[0] + d.b[0]) / 2, v - (d.a[1] + d.b[1]) / 2];
+      if (x * d.out[0] + y * d.out[1] > -0.5 && Math.hypot(x, y) < SEEN_FROM) return true;
+    }
+    for (const w of windows) {
+      const [x, y, z] = [u - w.p[0], v - w.p[1], h - w.p[2]];
+      if (x * w.n[0] + y * w.n[1] + z * w.n[2] < 0.5 && Math.hypot(x, y, z) < SEEN_FROM) return true;
+    }
+    return false;
   }
 
   /** Far furniture gets its simple mesh. A tenth of the pieces per frame. */
@@ -369,6 +447,13 @@ export class InteriorVisual {
       if (!p.lod) continue;
       const g = this.lods.get(p.item)!;
       const d = A.distanceTo(p.at);
+      if (p.hide) {
+        const close = d < p.hide + 1.5; // the shader has faded it out by then
+        if (close !== p.close) {
+          p.close = close;
+          this.showPiece(p);
+        }
+      }
       const want = p.near ? (d > g.far * 0.92 ? 1 : 0) : d > g.far ? 1 : 0;
       if (want === p.near) continue;
       p.near = want;
@@ -380,6 +465,7 @@ export class InteriorVisual {
   dispose(): void {
     if (this.gone) return;
     this.gone = true;
+    this.panes?.dispose();
     this.group.removeFromParent();
     this.group.traverse((o) => {
       const mesh = o as Mesh;
@@ -390,6 +476,7 @@ export class InteriorVisual {
     });
     const u = this.uniforms;
     for (const t of [u.iSurf, u.iLampT, u.iDayT, u.iTouch]) t.value.dispose();
+    this.baked?.dispose();
     this.kit.release();
   }
 }
@@ -400,6 +487,8 @@ const S = new Vector3(1, 1, 1);
 const ONE = new Vector3(1, 1, 1);
 const A = new Vector3();
 const WHITE = new Color(1, 1, 1);
+/** Metres from which nobody outdoors makes out what is behind the glass. */
+const SEEN_FROM = 110;
 /** Brightness of the rooms for somebody who stands outdoors in full daylight, against what it is indoors. */
 const SEEN_BY_DAY = 0.28;
 

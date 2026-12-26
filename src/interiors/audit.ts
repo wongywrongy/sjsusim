@@ -70,6 +70,8 @@ export function audit(space: Space, q: WorldQuery, body: Omit<Mover, 'x' | 'y' |
       }
     } else if (list.length > 1 && !space.data.doors.some((d) => d.outside && Math.hypot((d.a[0] + d.b[0]) / 2 - u, (d.a[1] + d.b[1]) / 2 - v) < 3)) continue; // the street is not ours
     for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      // Been there, on the same floor to a few centimetres: the step back can neither fall nor lead anywhere new.
+      if (seen.get(`${i + di},${k + dk}`)?.some((o) => Math.abs(o - y) < 0.05)) continue;
       const [tx, tz] = f.point(u + di * STEP, v + dk * STEP);
       const to = q.move(at(u, v, y), tx - wx, tz - wz);
       if (Math.hypot(to.x - tx, to.z - tz) > 0.01) continue;

@@ -10,6 +10,7 @@
  */
 import type { Mesh, Object3D } from 'three';
 import type { GameContext, GameSystem } from '../../shared/types';
+import { CORNER, cornerOn } from '../../shared/corner';
 import type { AppContext } from '../app/context';
 import { setGlassCasts } from '../stream/shadow';
 import { checkIndex, checkKit } from './data';
@@ -55,6 +56,8 @@ export interface InteriorSystem extends GameSystem {
 }
 
 const ME = 'player view';
+/** The same building with Union Square and the south entrance at final quality (blender/interiors/student_union/build_corner.py). */
+const CORNER_DATA = 'data/interiors/student_union_corner.json';
 
 const OPEN_AT = 3.2;
 const OPEN_TIME = 0.65;
@@ -95,6 +98,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
       const path = options.index ?? 'data/interiors/index.json';
       if (!app.assets.has(path)) return;
       const index = checkIndex(await app.assets.json(path));
+      if (cornerOn && app.assets.has(CORNER_DATA)) for (const b of index.buildings) if (b.id === CORNER.building) b.data = CORNER_DATA;
       const kit = app.assets.has(index.kit) ? checkKit(await app.assets.json(index.kit)) : null;
       // Only until src/interiors/player/floors.patch is applied; afterwards this just sets world.floors.
       const floors: FloorSource = {

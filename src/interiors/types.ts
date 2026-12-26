@@ -77,7 +77,11 @@ export interface InteriorData {
   props: Record<string, PropRow[]>;
   /** Places for people that no piece of furniture brings along: queues, waiting places, a stage. */
   spots: SpotData[];
+  stalls?: StallData[];
+  tables?: TableData[];
+  services?: ServiceData[];
   lifts?: LiftData[];
+  light?: BakedLight;
   /**
    * One more furniture kit, for this building only: "data/interiors/<name>_kit.json", a KitData file with its own GLB.
    * Its items join the shared ones while the building is loaded. An id the shared kit already has is an error.
@@ -186,8 +190,50 @@ export interface SpotData {
   room: string;
   /** Seats: height of the seat above the floor. */
   seat?: number;
+  /** Seats: the middle of the seat, when it is written down. `p` is where somebody stands up from it. */
+  at?: UV;
   of?: string;
   n?: number;
+}
+
+/** A place that sells something. Its line is the `queue` spots with `of` = `order`; `line` people fit in it. */
+export interface StallData {
+  id: string;
+  name: string;
+  /** The room behind the counter. */
+  room: string;
+  /** Middle of the counter's front on the floor, and the way the counter faces. */
+  p: UVH;
+  yawDeg: number;
+  width: number;
+  /** Ids of spots: where one orders, where one waits for the food, where the staff stand. */
+  order: string;
+  line: number;
+  pickup: string[];
+  staff: string[];
+}
+
+/** A table: `seat` spots with `of` = its id belong to it. */
+export interface TableData {
+  id: string;
+  kind: 'rect' | 'sq' | 'round' | 'comm' | 'booth';
+  p: UVH;
+  yawDeg: number;
+  /** Height of the top above the floor. */
+  top: number;
+  room: string;
+}
+
+/** Something to use that is neither a seat nor a counter: `p` is where one stands, looking along `yawDeg`. */
+export interface ServiceData {
+  id: string;
+  /** trays, landfill, recycling, compost, microwave, condiments, sanitizer, outlet. */
+  kind: string;
+  p: UVH;
+  yawDeg: number;
+  room: string;
+  /** The outlet everybody wants. */
+  good?: boolean;
 }
 
 /** One GLB, loaded and drawn as a unit. */
@@ -200,6 +246,15 @@ export interface ZoneData {
   /** Load first: the zones right behind the doors. */
   first?: boolean;
   bytes?: number;
+}
+
+/** Light baked ahead of time: runtime/baked.ts. Paths relative to public/. */
+export interface BakedLight {
+  /** Half floats for the cells of these zones in the light field: lamps, then day; 4 numbers a cell, u fastest, then v, then h. */
+  probes: string;
+  cells: { zone: string; n: [number, number, number] }[];
+  /** Maps on the second UV set of a zone's solid mesh. Vertices at (0, 0) have none. Stored: sqrt(light / scale). */
+  zones: Record<string, { lamps: string; day: string; scale: [lamps: number, day: number] }>;
 }
 
 export interface LightData {
@@ -243,6 +298,11 @@ export interface KitData {
   surfaces?: SurfaceTable;
   /** Set by addKit() when a building brings its own kit, never written in a file: the GLB of the added items. */
   extra?: string;
+  /**
+   * An own kit with a longer surface table: the folder of its pictures, one KTX2 file per layer. `surfaces` must then start with
+   * the shared table; what comes after it is the building's own.
+   */
+  pictures?: string;
 }
 
 /** Written by blender/interiors/kit/surfaces.py. */
@@ -268,6 +328,8 @@ export interface KitItem {
   tints?: string[];
   /** Seen from this many metres on, the simpler mesh "<item>_lod1" is drawn. Without it there is only one mesh. */
   lod?: number;
+  /** Small things: from this many metres on they are not drawn at all. They fade out over the last fifth of the way. */
+  hide?: number;
   /** Door leaves: how they move. Slide: metres along y. Swing: degrees round the hinge at the origin. */
   opens?: { slide?: number; swing?: number };
 }

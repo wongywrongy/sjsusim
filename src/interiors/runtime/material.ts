@@ -21,7 +21,21 @@ export interface InteriorLook {
   detail: boolean;
   /** The floor mirrors the room. */
   mirror: boolean;
+  /** The building's kit has pictures of its own: decals, small things that fade out, baked light. */
+  own?: boolean;
 }
+
+/** Baked light of one zone, on the second UV set: maps.ts. */
+export interface ZoneMaps {
+  /** Lamps, sRGB-free square root of colour over `scale`. */
+  lamps: Texture;
+  /** r: daylight, the same way; g: how open the place is, 0 to 1. */
+  day: Texture;
+  scale: [lamps: number, day: number];
+}
+
+/** With `own`, a piece's colour carries its zone and the distance from which it is gone: zone + HIDE * metres. */
+export const HIDE = 32;
 
 /** Shared by every material of one building. Change the values, never the objects. */
 export function interiorUniforms(surfaces: SurfaceTable, pictures: Texture) {
@@ -131,6 +145,10 @@ varying vec2 vIuv;
 flat varying vec4 vIs0;
 flat varying vec4 vIs1;
 flat varying float vIzone;
+#ifdef I_MAP
+attribute vec2 iUv1;
+varying vec2 vIuv1;
+#endif
 `;
 
 const VERTEX = /* glsl */ `
@@ -148,6 +166,21 @@ const VERTEX = /* glsl */ `
 		vec4 c = getBatchingColor( getIndirectIndex( gl_DrawID ) );
 		if ( paint ) vItint *= c.rgb;
 		vIzone = c.a;
+		#ifdef I_FADE
+			// Small things shrink to nothing over the last fifth of the distance they are drawn at: no pop, no dots.
+			float hide = floor( c.a / 32.0 );
+			vIzone = c.a - 32.0 * hide;
+			#ifdef USE_BATCHING
+				if ( hide > 0.0 ) {
+					vec4 o = modelViewMatrix * batchingMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+					transformed *= smoothstep( 0.0, 1.0, ( hide - length( o.xyz ) ) / ( 0.2 * hide ) );
+					p = vec4( transformed, 1.0 );
+				}
+			#endif
+		#endif
+	#endif
+	#ifdef I_MAP
+		vIuv1 = iUv1;
 	#endif
 	#ifdef USE_BATCHING
 		p = batchingMatrix * p;
@@ -157,7 +190,19 @@ const VERTEX = /* glsl */ `
 }
 `;
 
+/** A decal lies a hair above what it marks: pulled towards the eye instead of lifted, so it neither flickers nor floats. */
+const DECAL = /* glsl */ `
+#include <project_vertex>
+if ( vIs1.z < 0.0 ) gl_Position = projectionMatrix * vec4( mvPosition.xyz * 0.9975, 1.0 );
+`;
+
 const FRAGMENT_PARS = /* glsl */ `
+#ifdef I_MAP
+varying vec2 vIuv1;
+uniform sampler2D iMapA;
+uniform sampler2D iMapB;
+uniform vec2 iMapS;
+#endif
 uniform mediump sampler2DArray iTex;
 uniform highp sampler3D iLampT;
 uniform highp sampler3D iDayT;
@@ -266,6 +311,16 @@ iN = vec3( iW.x, - iW.z, iW.y );
 iRead( iP, iNg );
 float iOpen = iCorner( iP, iNg );
 irradiance = ( iLampC * iOn( iLampS, iN ) + iDayC * iOn( iDayS, iN ) ) * iOpen;
+#ifdef I_MAP
+if ( vIuv1.x > 0.0005 ) { // baked: the relief still turns the light a little
+	vec3 la = texture( iMapA, vIuv1 ).rgb;
+	vec2 lb = texture( iMapB, vIuv1 ).rg;
+	float ra = clamp( iOn( iLampS, iN ) / max( iOn( iLampS, iNg ), 1e-4 ), 0.4, 1.8 );
+	float rb = clamp( iOn( iDayS, iN ) / max( iOn( iDayS, iNg ), 1e-4 ), 0.4, 1.8 );
+	irradiance = iLampC * la * la * ( iMapS.x * ra ) + iDayC * ( lb.r * lb.r * iMapS.y * rb );
+	iOpen = lb.g;
+}
+#endif
 #ifdef LC_LIT
 irradiance *= lcOcc;
 #endif
@@ -302,11 +357,18 @@ const GLASS_OUT = /* glsl */ `
 float iFacing = 1.0 - saturate( abs( dot( geometryNormal, geometryViewDir ) ) );
 float iEdge = iFacing * iFacing * iFacing * iFacing * iFacing;
 float iA = mix( vIs1.z, 1.0, 0.55 * iEdge );
+#ifdef I_OWN
+if ( vIs1.z < 0.0 ) {
+	iA = iPic.a;
+	iEdge = 0.0;
+	totalSpecular *= iA * step( roughnessFactor, 0.3 );
+}
+#endif
 gl_FragColor = vec4( ( totalDiffuse + totalEmissiveRadiance ) * iA + totalSpecular * ( 1.0 + 6.0 * iEdge ), iA );
 `;
 
 /** One material per zone, all with the same program. `zone`: index into the volumes; the furniture reads its own. */
-export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: boolean, look: InteriorLook): MeshStandardMaterial {
+export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: boolean, look: InteriorLook, more: { fade?: boolean; maps?: ZoneMaps | undefined } = {}): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.name = `interior ${glass ? 'glass' : 'solid'} ${zone}`;
   m.fog = false;
@@ -324,9 +386,13 @@ export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: 
   if (look.detail) defines.I_DETAIL = '';
   if (look.mirror && !glass) defines.I_MIRROR = '';
   if (glass) defines.I_GLASS = '';
+  if (look.own) defines.I_OWN = '';
+  if (look.own && more.fade) defines.I_FADE = '';
+  if (more.maps) defines.I_MAP = '';
   m.defines = { ...m.defines, ...defines };
   m.customProgramCacheKey = () => `interior:${glass ? 'g' : 's'}:${Object.keys(defines).join()}`;
-  const own = { iZone: { value: zone } };
+  const own: Record<string, { value: unknown }> = { iZone: { value: zone } };
+  if (more.maps) Object.assign(own, { iMapA: { value: more.maps.lamps }, iMapB: { value: more.maps.day }, iMapS: { value: new Vector2(...more.maps.scale) } });
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, shared, own);
     const put = (kind: 'vertexShader' | 'fragmentShader', chunk: string, code: string) => {
@@ -337,6 +403,7 @@ export function interiorMaterial(shared: InteriorUniforms, zone: number, glass: 
     put('vertexShader', 'common', `#include <common>\n${VERTEX_PARS}`);
     put('vertexShader', 'color_vertex', '');
     put('vertexShader', 'begin_vertex', VERTEX);
+    if (look.own && glass) put('vertexShader', 'project_vertex', DECAL);
     put('fragmentShader', 'common', `#include <common>\n${FRAGMENT_PARS}`);
     put('fragmentShader', 'color_fragment', ALBEDO);
     put('fragmentShader', 'roughnessmap_fragment', 'float roughnessFactor = vIs0.z;');

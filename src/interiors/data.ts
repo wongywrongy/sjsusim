@@ -45,6 +45,11 @@ export function checkKit(json: unknown, file = 'interiors/kit.json'): KitData {
 export function addKit(shared: KitData | null, own: KitData, file = 'extra kit'): KitData {
   const twice = Object.keys(own.items).filter((id) => shared?.items[id]);
   if (twice.length) throw new Error(`${file}: the shared kit already has ${twice.join(', ')}. Give ${twice.length > 1 ? 'them' : 'it'} another id`);
+  if (own.pictures) {
+    const [a, b] = [shared?.surfaces, own.surfaces];
+    if (!b || (a && (JSON.stringify(b.layers.slice(0, a.layers.length)) !== JSON.stringify(a.layers) || JSON.stringify(b.rows.slice(0, a.rows.length)) !== JSON.stringify(a.rows)))) throw new Error(`${file}: its surface table must start with the shared one. Build it again`);
+    return { ...(shared ?? own), items: { ...shared?.items, ...own.items }, extra: own.model, surfaces: b, pictures: own.pictures };
+  }
   if (own.surfaces && shared?.surfaces && JSON.stringify(own.surfaces) !== JSON.stringify(shared.surfaces)) throw new Error(`${file}: made with another surface table. Build it again, or leave "surfaces" out`);
   return { ...(shared ?? own), items: { ...shared?.items, ...own.items }, extra: own.model };
 }

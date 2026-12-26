@@ -6,7 +6,6 @@ import {
   type BufferAttribute, BufferGeometry, CompressedArrayTexture, type CompressedPixelFormat, DataArrayTexture, Float32BufferAttribute, Int16BufferAttribute, Int8BufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, type Mesh, type Object3D, RGBAFormat, RepeatWrapping, SRGBColorSpace, Texture, Uint8BufferAttribute, UnsignedByteType, Vector3,
 } from 'three';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { AppContext } from '../../app/context';
 import type { KitData } from '../types';
 import { plainPictures } from './material';
@@ -29,52 +28,64 @@ export interface KitLooks {
   release(): void;
 }
 
-interface SharedLooks {
-  items: ItemLooks;
-  pictures: Texture;
-  textureBytes: number;
+interface Pictures {
+  texture: Texture;
+  bytes: number;
 }
 
 /** Pictures: public/textures are not ours, so they live beside the models: models/interiors/kit/<layer>.ktx2 (or .webp while they change a lot). */
-export const pictureOf = (kit: KitData, layer: string, ext: string) => kit.model.replace(/\.glb$/, `/${layer}.${ext}`);
+export const pictureOf = (kit: KitData, layer: string, ext: string) => (kit.pictures ? `${kit.pictures}/${layer}.${ext}` : kit.model.replace(/\.glb$/, `/${layer}.${ext}`));
 
-let shared: { looks: Promise<SharedLooks>; users: number } | null = null;
+/** One thing several buildings use: made for the first, freed after the last. */
+class Pool<T> {
+  private now: { value: Promise<T>; users: number } | null = null;
+  constructor(private readonly free: (v: T) => void) {}
+  take(make: () => Promise<T>): Promise<T> {
+    this.now ??= { value: make(), users: 0 };
+    this.now.users++;
+    return this.now.value;
+  }
+  release(): void {
+    if (!this.now || --this.now.users > 0) return;
+    const old = this.now;
+    this.now = null;
+    void old.value.then(this.free, () => undefined);
+  }
+}
+
+const sharedItems = new Pool<ItemLooks>((items) => drop(items));
+/** For the buildings without pictures of their own. */
+const sharedPictures = new Pool<Pictures>((p) => p.texture.dispose());
 
 /** `kit`: the building's, with its own items already added to the shared ones (data.ts, addKit). */
 export async function useKit(app: AppContext, kit: KitData): Promise<KitLooks> {
-  shared ??= { looks: load(app, kit), users: 0 };
-  shared.users++;
-  let own: ItemLooks | null = null;
+  const lone = kit.pictures !== undefined;
+  const items = sharedItems.take(() => loadItems(app, kit.model));
+  const pictures = lone ? loadPictures(app, kit) : sharedPictures.take(() => loadPictures(app, kit));
+  const release = () => {
+    sharedItems.release();
+    if (!lone) sharedPictures.release();
+  };
   try {
-    const [all, extra] = await Promise.all([shared.looks, kit.extra ? loadItems(app, kit.extra) : null]);
-    own = extra;
+    const [all, pics, own] = await Promise.all([items, pictures, kit.extra ? loadItems(app, kit.extra) : null]);
     let used = true;
     return {
       kit,
-      items: extra ? new Map([...all.items, ...extra]) : all.items,
-      pictures: all.pictures,
-      textureBytes: all.textureBytes,
+      items: own ? new Map([...all, ...own]) : all,
+      pictures: pics.texture,
+      textureBytes: pics.bytes,
       release() {
         if (!used) return;
         used = false;
         if (own) drop(own);
-        releaseShared();
+        if (lone) pics.texture.dispose();
+        release();
       },
     };
   } catch (e) {
-    releaseShared();
+    release();
     throw e;
   }
-}
-
-function releaseShared(): void {
-  if (!shared || --shared.users > 0) return;
-  const old = shared;
-  shared = null;
-  void old.looks.then((k) => {
-    k.pictures.dispose();
-    drop(k.items);
-  }, () => undefined);
 }
 
 function drop(items: ItemLooks): void {
@@ -82,11 +93,6 @@ function drop(items: ItemLooks): void {
     i.solid?.dispose();
     i.glass?.dispose();
   }
-}
-
-async function load(app: AppContext, kit: KitData): Promise<SharedLooks> {
-  const [items, pictures] = await Promise.all([loadItems(app, kit.model), loadPictures(app, kit)]);
-  return { items, pictures: pictures.texture, textureBytes: pictures.bytes };
 }
 
 async function loadItems(app: AppContext, model: string): Promise<ItemLooks> {
@@ -222,34 +228,26 @@ interface Level {
 
 /** One file per layer, joined into one array texture in the format the graphics card reads directly. */
 async function ktx2Pictures(app: AppContext, paths: string[], small: boolean): Promise<{ texture: Texture; bytes: number }> {
-  const loader = new KTX2Loader().detectSupport(app.renderer);
-  try {
-    const parts = await Promise.all(paths.map(async (p) => parse(loader, await app.assets.buffer(p))));
-    const first = parts[0]!;
-    const drop = small ? 1 : 0;
-    const count = (first.mipmaps as unknown as Level[]).length;
-    const mips: Level[] = [];
-    let bytes = 0;
-    for (let l = drop; l < count; l++) {
-      const levels = parts.map((p) => (p.mipmaps as unknown as Level[])[l]!);
-      const size = levels[0]!.data.length;
-      if (levels.some((x) => x.data.length !== size)) throw new Error('interior pictures differ in size or format');
-      const data = new Uint8Array(size * levels.length);
-      levels.forEach((x, i) => data.set(x.data, i * size));
-      bytes += data.length;
-      mips.push({ data, width: levels[0]!.width, height: levels[0]!.height });
-    }
-    const t = new CompressedArrayTexture(mips as never, mips[0]!.width, mips[0]!.height, parts.length, first.format as CompressedPixelFormat, UnsignedByteType);
-    t.colorSpace = SRGBColorSpace;
-    finish(t, app);
-    t.generateMipmaps = false;
-    for (const p of parts) p.dispose();
-    return { texture: t, bytes };
-  } finally {
-    loader.dispose();
+  const { parsePicture } = await import('../../app/gltf');
+  const parts = await Promise.all(paths.map(async (p) => parsePicture(await app.assets.buffer(p), app.renderer)));
+  const first = parts[0]!;
+  const drop = small ? 1 : 0;
+  const count = (first.mipmaps as unknown as Level[]).length;
+  const mips: Level[] = [];
+  let bytes = 0;
+  for (let l = drop; l < count; l++) {
+    const levels = parts.map((p) => (p.mipmaps as unknown as Level[])[l]!);
+    const size = levels[0]!.data.length;
+    if (levels.some((x) => x.data.length !== size)) throw new Error('interior pictures differ in size or format');
+    const data = new Uint8Array(size * levels.length);
+    levels.forEach((x, i) => data.set(x.data, i * size));
+    bytes += data.length;
+    mips.push({ data, width: levels[0]!.width, height: levels[0]!.height });
   }
-}
-
-function parse(loader: KTX2Loader, buffer: ArrayBuffer): Promise<Texture> {
-  return new Promise((resolve, reject) => (loader as unknown as { parse(b: ArrayBuffer, ok: (t: Texture) => void, bad: (e: unknown) => void): void }).parse(buffer, resolve, reject));
+  const t = new CompressedArrayTexture(mips as never, mips[0]!.width, mips[0]!.height, parts.length, first.format as CompressedPixelFormat, UnsignedByteType);
+  t.colorSpace = SRGBColorSpace;
+  finish(t, app);
+  t.generateMipmaps = false;
+  for (const p of parts) p.dispose();
+  return { texture: t, bytes };
 }
