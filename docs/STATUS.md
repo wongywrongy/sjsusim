@@ -47,17 +47,20 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 
 ## Cost per frame at `medium`, against our own limits
 
-| | Usual | Heaviest | Limit |
-|---|---:|---:|---:|
-| Draw calls | 200 to 357 | 545 | 600 |
-| Triangles | up to 1.74 M | 2.10 M | 1.8 M |
-| Textures, MB | 353 to 599 | 600 | 700 |
+Measured on Dec 25 with `measure-sum.mjs` at 17 fixed viewpoints, 1920 x 1080, commit `294aa0f`, all passes counted.
 
-Over the triangle limit in four places, in the frames that redraw the wide shadow: at the statue (2.10 M), 4th and San Fernando
-(2.00 M), inside King Library (2.02 M), 7th Street (1.89 M). If a laptop stutters, look there first.
+| | Version 1.0, usual | Now, usual | Version 1.0, heaviest | Now, heaviest | Limit |
+|---|---:|---:|---:|---:|---:|
+| Draw calls | 200 to 357 | 129 to 292 | 545 | 334 | 600 |
+| Triangles | up to 1.74 M | 0.51 to 0.99 M | 2.10 M | 1.14 M | 1.8 M |
+| Textures, MB | 353 to 599 | 345 to 564 | 600 | 564 | 700 at the start, 1,200 later |
+| Geometry, MB | not listed | 56 to 120 | not listed | 137 (on the way) | 350 |
 
-Loading, on the build PC without a network in between: ready after 23 to 25 s in Chrome and Edge, 71 to 81 s in Firefox. The first load
-is 262 MB.
+Heaviest view: 4th and San Fernando. "Heaviest" is standing still; one frame after a jump across the map still costs up to 1.79 M. These are
+counts, not speed. **How fast it runs on a laptop is unknown** until the benchmark (`?bench=1`) has run on a MacBook.
+
+Loading: 15.4 MB before you can walk (55 MB before the evening of Dec 25). On the busy build PC the game was ready after 14 s in Chrome. Firefox
+took 71 to 81 s in version 1.0 and hasn't been measured since.
 
 ## Looks weak
 
@@ -95,8 +98,10 @@ is 262 MB.
 - Not started: tier 2 interiors, and models for the Student Health Center, Washburn Hall, Associated Students House, Faculty Offices
   and University Technology Services (they are generated).
 
-## Next three
+## Waiting for the owner
 
-1. Play it on a MacBook Air, in Safari and on a phone, at `medium`. Everything else depends on that result.
-2. Take the first ten photos in [`CAPTURE_LIST.md`](CAPTURE_LIST.md); they replace the most guesses.
-3. Build the test block on the Paseo de San Antonio (`data/areas.json`, on hold), to prove the city can grow.
+1. The benchmark on a MacBook Air, as soon as it is ready. No more optimizing before that result.
+2. Approval of the London plane tree before any other species.
+3. Approval of the Student Union corner before that quality goes anywhere else.
+
+Order of all work: "What we are building now" in `CLAUDE.md`. Photos that would replace the most guesses: [`CAPTURE_LIST.md`](CAPTURE_LIST.md).
