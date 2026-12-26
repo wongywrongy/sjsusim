@@ -32,6 +32,8 @@ export interface Act {
   /** walk: the field it follows, `back`: away from the field's place. */
   field?: Field;
   back?: boolean;
+  /** walk with a field: corners between the end of the open floor and the place itself, the one next to the open floor first. */
+  via?: UV[];
   /** walk: comes from, or goes to, a door elsewhere on campus. */
   from?: Outside;
   to?: Outside;
@@ -59,6 +61,9 @@ export interface Stage {
   /** People are worked out only when somebody is near this point. Without it: always, one by one by distance. */
   center: [number, number] | null;
   indoors: boolean;
+  /** The building, indoors: several plays may share one. Metres from the center within which people are worked out, if not the usual. */
+  building?: string;
+  near?: number;
   /** x, z pairs of a walk inside the place. */
   way(act: Act, lean: number): number[];
   /** Floor under a standing place, and under somebody who walks there. */
@@ -73,6 +78,8 @@ export interface Play {
   visits: Visit[];
   left: Left[];
   stage: Stage;
+  /** Whom everybody who stays in a zone turns to just now, x and z. Asked a few times a second. */
+  notice?(t: number, players: readonly { x: number; y?: number; z: number }[]): { zone: string; x: number; z: number } | null;
 }
 export interface Outside {
   /** Index into Days.places, -1: nowhere in particular. */
@@ -80,6 +87,8 @@ export interface Outside {
   /** A door of the building, or a point outdoors, x and z. */
   door: string;
   spot?: [number, number];
+  /** Only so many metres of the way, next to this end of it. */
+  most?: number;
 }
 export interface Visit extends Dressed {
   id: number;
@@ -866,7 +875,14 @@ export function stageOf(space: Space, map: RoomMap, lobby: string): Stage {
   const light = (room: { zone?: string } | null | undefined) => data.zones.findIndex((o) => o.id === room?.zone) + 1;
   return {
     frame, indoors: true, center: frame.point(map.u0 + map.nu * 0.125, map.v0 + map.nv * 0.125), lobby: light(data.rooms.find((r) => r.id === lobby)),
-    way: (a, lean) => (a.back ? map.way(a.field!, a.u, a.v, true, lean) : map.way(a.field!, a.u0, a.v0, false, lean)),
+    building: data.id,
+    way(a, lean) {
+      const [u, v] = a.via?.[0] ?? (a.back ? [a.u, a.v] : [a.u0, a.v0]);
+      const open = map.way(a.field!, u, v, a.back === true, lean);
+      if (!a.via) return open;
+      const rest = a.via.slice(1).flatMap(([p, q]) => [frame.point(p, q)]);
+      return a.back ? [...open, ...rest.flat(), ...frame.point(a.u, a.v)] : [...frame.point(a.u0, a.v0), ...rest.reverse().flat(), ...open];
+    },
     level(u, v) {
       const cell = map.cell(u, v);
       const h = cell < 0 ? 0 : map.floor[cell]!;

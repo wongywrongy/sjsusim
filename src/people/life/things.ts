@@ -41,6 +41,11 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
   cup: () => [part(new CylinderGeometry(0.043, 0.032, 0.13, 9), 0xffffff, 0, 0.065, 0), part(new CylinderGeometry(0.045, 0.045, 0.012, 9), 0x2c2826, 0, 0.134, 0), part(new CylinderGeometry(0.0435, 0.039, 0.045, 9), 0x8a6b49, 0, 0.07, 0)],
   bag: () => [part(box(0.17, 0.21, 0.1), 0xffffff, 0, 0.125, 0), part(box(0.171, 0.02, 0.101), 0xcfc6b8, 0, 0.222, 0), part(box(0.05, 0.05, 0.006), 0xa8977c, 0, 0.255, 0.035), part(box(0.05, 0.05, 0.006), 0xa8977c, 0, 0.255, -0.035)],
   laptop: () => [part(box(0.31, 0.014, 0.215), 0xffffff, 0, 0.007, 0), part(box(0.27, 0.002, 0.1), 0x23262a, 0, 0.0155, 0.025), part(box(0.31, 0.205, 0.008), 0xffffff, 0, 0.108, 0.142, 0.32), part(box(0.29, 0.18, 0.002), 0x6f8fb0, 0, 0.11, 0.1365, 0.32)],
+  // Rows of shoes, a price under each.
+  laptop_shop: () => [
+    part(box(0.31, 0.014, 0.215), 0xffffff, 0, 0.007, 0), part(box(0.27, 0.002, 0.1), 0x23262a, 0, 0.0155, 0.025), part(box(0.31, 0.205, 0.008), 0xffffff, 0, 0.108, 0.142, 0.32), part(box(0.29, 0.18, 0.002), 0xf6f6f4, 0, 0.11, 0.1365, 0.32), part(box(0.29, 0.022, 0.003), 0xe0662f, 0, 0.185, 0.1595, 0.32),
+    ...[0, 1, 2, 3, 4, 5].map((i) => part(box(0.075, 0.05, 0.003), [0xc23b52, 0x3b6fc2, 0x2f8a5b, 0xd8a13a, 0x5a4a8a, 0x2b2e33][i]!, ((i % 3) - 1) * 0.092, 0.142 - Math.floor(i / 3) * 0.068, 0.1455 - Math.floor(i / 3) * 0.0225, 0.32)),
+  ],
   laptop_shut: () => [part(box(0.018, 0.215, 0.31), 0xffffff, 0, 0, 0)],
   phone: () => [part(box(0.15, 0.009, 0.072), 0x17191c, 0, 0, 0), part(box(0.14, 0.002, 0.064), 0x9fb6cc, 0, 0.0055, 0)],
   // Set down on its bottom, straps to the back (-z).
@@ -104,6 +109,7 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
 };
 const COLORS: Record<string, number[]> = {
   tray: [0xf1ede2, 0xd8c4a0, 0xe9e9e4, 0xc9d4cc, 0xe0b49c], cup: [0xf4f1ea, 0xf4f1ea, 0xd98f78, 0xa9c0b8], bag: [0x94744f, 0x94744f, 0xc9c0b0],
+  laptop_shop: [0xc9cbcc, 0x5b6064],
   laptop: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5], laptop_shut: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5],
 };
 
@@ -142,7 +148,7 @@ const FETCH = /* glsl */ `
 int at = ( int( piece + 0.5 ) * ${PIECE * 3} + int( position.x + 0.5 ) ) * 2;
 vec4 shapeAt = texelFetch( shapes, ivec2( at % ${WIDE}, at / ${WIDE} ), 0 );
 vec3 shapeNormal = texelFetch( shapes, ivec2( ( at + 1 ) % ${WIDE}, ( at + 1 ) / ${WIDE} ), 0 ).xyz;
-int hex = int( shapeAt.w + 0.5 );
+int hex = int( shapeAt.w );
 vec3 shapeColor = vec3( float( hex >> 16 ), float( ( hex >> 8 ) & 255 ), float( hex & 255 ) ) / 255.0;
 shapeColor = mix( pow( shapeColor * 0.9478672986 + 0.0521327014, vec3( 2.4 ) ), shapeColor * 0.0773993808, vec3( lessThanEqual( shapeColor, vec3( 0.04045 ) ) ) );
 `;

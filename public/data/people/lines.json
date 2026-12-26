@@ -367,6 +367,40 @@
         {"id": "freshman-8", "say": ["i printed the map. it's of a different campus"]},
         {"id": "freshman-9", "say": ["i signed up for 14 clubs. do they all just meet at once"]}
       ]
+    },
+    "professor": {
+      "name": "Professor",
+      "where": ["class"],
+      "does": "Talks to a room of laptops. Knows what is on them.",
+      "lines": [
+        {"id": "professor-1", "say": ["this won't be on the exam. it will be on the other exam"]},
+        {"id": "professor-2", "say": ["i was going to post the slides. then i remembered why i don't"]},
+        {"id": "professor-3", "say": ["the average was a 52", "i'm told that's a curve"]},
+        {"id": "professor-4", "say": ["if you're shopping, at least tell me if it's a good deal"]},
+        {"id": "professor-5", "say": ["the textbook is optional. i wrote it. it's 180 dollars"]},
+        {"id": "professor-6", "say": ["let's use the last hour for a quick five minute thing"]},
+        {"id": "professor-7", "say": ["any questions?", "great, nobody understood it"]},
+        {"id": "professor-8", "say": ["somebody take this down. i can't read my own board"]},
+        {"id": "professor-9", "say": ["your group project is due monday. meet your group by sunday"]},
+        {"id": "professor-10", "say": ["i can see you. all of you. that's how rooms work"]}
+      ]
+    },
+    "classmate": {
+      "name": "In class",
+      "where": ["class"],
+      "does": "Is present. That is the most that can be said.",
+      "lines": [
+        {"id": "classmate-1", "say": ["what page are we on. what book"]},
+        {"id": "classmate-2", "say": ["i wrote down the date. so far that's my notes"]},
+        {"id": "classmate-3", "say": ["is this the 10:30 or have i been in the wrong class since august"]},
+        {"id": "classmate-4", "say": ["he said 'as you remember'. i don't"]},
+        {"id": "classmate-5", "say": ["don't look at him", "he picks whoever looks at him"]},
+        {"id": "classmate-6", "say": ["i'm not asleep, i'm listening with my eyes shut"]},
+        {"id": "classmate-7", "say": ["my laptop's at four percent and so am i"]},
+        {"id": "classmate-8", "say": ["she's on the slide that says summary. pack slowly"]},
+        {"id": "classmate-9", "say": ["i've had this in my cart for the whole lecture"]},
+        {"id": "classmate-10", "say": ["if i nod he'll think i get it"]}
+      ]
     }
   },
   "exchanges": [
@@ -583,6 +617,88 @@
       "say": [
         {"who": "a", "text": "you said you'd collect it"},
         {"who": "b", "text": "i said a lot of things in september"}
+      ]
+    },
+    {
+      "id": "classmate+professor-1",
+      "a": "classmate",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "is attendance part of the grade"},
+        {"who": "b", "text": "you've asked me that from home before"}
+      ]
+    },
+    {
+      "id": "classmate+professor-2",
+      "a": "classmate",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "could you go back one slide"},
+        {"who": "b", "text": "we've been on this slide since tuesday"}
+      ]
+    },
+    {
+      "id": "classmate+professor-3",
+      "a": "classmate",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "will there be extra credit"},
+        {"who": "b", "text": "there's regular credit. nobody's tried it"}
+      ]
+    },
+    {
+      "id": "classmate+professor-4",
+      "a": "classmate",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "is this the right room for statistics"},
+        {"who": "b", "text": "probably"}
+      ]
+    },
+    {
+      "id": "cs+professor-1",
+      "a": "cs",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "actually there's a faster way to do that"},
+        {"who": "b", "text": "actually there's a door"}
+      ]
+    },
+    {
+      "id": "freshman+professor-1",
+      "a": "freshman",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "can i go to the bathroom"},
+        {"who": "b", "text": "you're an adult. that's the worst part"}
+      ]
+    },
+    {
+      "id": "reminder+professor-1",
+      "a": "reminder",
+      "b": "professor",
+      "say": [
+        {"who": "a", "text": "you didn't collect the homework"},
+        {"who": "b", "text": "thirty people liked you a minute ago"}
+      ]
+    },
+    {
+      "id": "classmate+classmate-1",
+      "a": "classmate",
+      "b": "classmate",
+      "say": [
+        {"who": "a", "text": "what did he say"},
+        {"who": "b", "text": "something about the final"},
+        {"who": "a", "text": "which final"}
+      ]
+    },
+    {
+      "id": "classmate+classmate-2",
+      "a": "classmate",
+      "b": "classmate",
+      "say": [
+        {"who": "a", "text": "are you getting this"},
+        {"who": "b", "text": "i'm getting shoes"}
       ]
     }
   ]

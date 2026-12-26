@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "about": "Classes in session (docs/LIFE.md section 3). Read by src/people/life/lesson.ts, the words are explained there. Who comes when is in schedule.json. Rooms are found by their tablet chairs and lectern in the building's own file. parts: people with a role of their own in a class; everybody else is one of others. Moves and things are names from moves.json, types from lines.json. Subjects and slides are invented; a slide is a title and its lines.",
+  "buildings": [
+    {"building": "r22601", "data": "data/interiors/engineering.json", "door": "r22601:4"},
+    {"building": "r7974256", "data": "data/interiors/spartan_complex.json", "door": "r7974256:4"},
+    {"building": "w25774609", "data": "data/interiors/art_building.json", "door": "w25774609:1"},
+    {"building": "w25774647", "data": "data/interiors/dwight_bentel_hall.json", "door": "w25774647:1"},
+    {"building": "w25774674", "data": "data/interiors/central_classroom.json", "door": "w25774674:4"},
+    {"building": "w25774678", "data": "data/interiors/macquarrie_hall.json", "door": "w25774678:1"},
+    {"building": "w25774728", "data": "data/interiors/music_building.json", "door": "w25774728:1"},
+    {"building": "w25774768", "data": "data/interiors/washington_square_hall.json", "door": "w25774768:1"},
+    {"building": "w25774770", "data": "data/interiors/dudley_moorhead_hall.json", "door": "w25774770:6"},
+    {"building": "w25774784", "data": "data/interiors/hugh_gillis_hall.json", "door": "w25774784:1"},
+    {"building": "w25774833", "data": "data/interiors/business_tower.json", "door": "w25774833:6"},
+    {"building": "w411542659", "data": "data/interiors/clark_hall.json", "door": "w411542659:1"}
+  ],
+  "walk": ["lobby", "door", "hall", "west", "east"],
+  "size": [18, 29],
+  "apart": 1.05,
+  "pace": 1.32,
+  "free": { "chance": 0.3, "people": [2, 3], "minutes": [18, 36], "moves": { "eat_phone": 3, "sit_phone": 2, "desk_sit": 1 }, "thing": "desk_lunch", "type": "classmate" },
+  "before": { "sit_phone": 5, "desk_sit": 3, "sit_talk": 2 },
+  "after": { "desk_sit": 1 },
+  "parts": {
+    "sleeper": { "count": 1, "chance": 0.85, "likes": { "nursing": 8, "ta": 4 }, "moves": { "desk_doze": 1 }, "say": "asleep" },
+    "shopper": { "count": 1, "moves": { "desk_shop": 4, "desk_type": 1 }, "thing": "desk_shop" },
+    "phone": { "count": 2, "chance": 0.7, "moves": { "sit_phone": 1 } }
+  },
+  "others": [
+    { "weight": 5, "moves": { "desk_write": 5, "desk_sit": 3 }, "thing": "desk_notes" },
+    { "weight": 4, "moves": { "desk_type": 5, "desk_sit": 1 }, "thing": "desk_laptop" },
+    { "weight": 1, "moves": { "desk_sit": 1 } }
+  ],
+  "hand": { "times": [2, 4], "seconds": [9, 18], "moves": { "desk_hand": 1 }, "say": "question" },
+  "teacher": { "type": "professor", "early": [4, 7], "wait": { "lectern": 3, "phone": 1, "wait": 1 }, "talk": { "explain": 4, "lectern": 4 }, "board": { "board": 1 }, "seconds": [60, 150], "write": [14, 30], "say": "teach" },
+  "type": "classmate",
+  "subjects": [
+    { "name": "Intro to Introductions", "slides": [["Week 9", "Hello", "Hello again", "Who is that in the back"], ["Types of handshake", "Firm", "Damp", "The one that turns into a hug"], ["Homework", "Meet somebody", "Cite them"]] },
+    { "name": "Applied Procrastination", "slides": [["Agenda", "This slide", "Lunch", "The rest, later"], ["Case study: the night before", "9 pm: open laptop", "10 pm: clean kitchen", "4 am: panic, productively"], ["Due today", "I'll get to it"]] },
+    { "name": "Parking Theory II", "slides": [["A garage has 7 floors", "6 are full", "The 7th is a rumor", "Find x. Then find your car"], ["Theorem", "Every spot is free", "until you see it"], ["Quiz", "You are late. Why?", "Show your permit"]] },
+    { "name": "Statistics, Probably", "slides": [["Averages", "Half the class is below it", "Sit wherever you like"], ["Sample size", "n = my roommate", "Significant to him"], ["Correlation", "I wore this shirt", "and you all failed"]] },
+    { "name": "Group Project Studies", "slides": [["Roles", "One does it", "One presents it", "Two are 'on their way'"], ["Timeline", "Week 1: group chat", "Weeks 2-9: silence", "Week 10: 'hey guys'"], ["Grading", "Same grade for all", "I know. I know"]] },
+    { "name": "Modern Email", "slides": [["Greetings", "Hi", "Hi Professor", "Hey (see me after class)"], ["Per my last email", "What it says", "What it means", "What HR says"], ["Signatures", "Best", "Warmest", "Sent from the garage"]] }
+  ]
+}

@@ -43,6 +43,8 @@ export interface Move {
   away?: boolean;
 }
 export interface Thing {
+  /** Looks like this one of things.ts, if not like its own name. */
+  shape?: string;
   walk?: string;
   stand?: string;
   /** Where it is while carried: a point of the body, or the right hand. */

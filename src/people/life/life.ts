@@ -91,6 +91,18 @@ export interface Trails {
   floorAt(x: number, z: number, y: number): number;
 }
 
+/** The last so many metres of a way. */
+function cut(list: number[] | null, most = Infinity): number[] | null {
+  if (!list || most === Infinity) return list;
+  let left = most;
+  for (let i = list.length - 4; i >= 0; i -= 2) {
+    const [x, z, a, b] = [list[i]!, list[i + 1]!, list[i + 2]!, list[i + 3]!];
+    const d = Math.hypot(a - x, b - z);
+    if (d >= left) return [a + ((x - a) * left) / d, b + ((z - b) * left) / d, ...list.slice(i + 2)];
+    left -= d;
+  }
+  return list;
+}
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const soft = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** People are worked out only while a player is this near. */
@@ -106,6 +118,10 @@ export class Life {
   private hours = Number.NaN;
   private tick = 0;
   private next = 0;
+  /** Somebody is near enough to see it. */
+  awake = false;
+  /** Was in the picture: for whoever draws it (view.ts). */
+  shown = false;
   private readonly live: Actor[] = [];
   private readonly free: number[] = [];
   private readonly p = new Float64Array(4);
@@ -175,17 +191,19 @@ export class Life {
     }
     this.now += dt;
     if (this.now >= 86400) this.seat(this.now - 86400);
-    const t = this.now;
     const { visits } = this.scene;
+    const { center, near = NEAR } = this.scene.stage;
+    const was = this.awake;
+    this.awake = !center || players.some((p) => Math.hypot(p.x - center[0], p.z - center[1]) < near + (was ? 6 : 0));
+    // Nobody to see it: nothing to do. When somebody comes, everybody is where they have to be by then.
+    if (!this.awake) return;
+    if (!was) this.seat(this.now);
+    const t = this.now;
     while (this.next < visits.length && visits[this.next]!.acts[0]!.t0 <= t) this.come(visits[this.next++]!, t);
-    const { center } = this.scene.stage;
-    const near = !center || players.some((p) => Math.hypot(p.x - center[0], p.z - center[1]) < NEAR);
-    if (!near) {
-      // Nobody to see it: only the list is kept.
-      if (this.tick % 60 === 0) for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.end <= t) this.gone(i);
-      return;
+    if (this.tick % 15 === 1 || !was) {
+      this.rank(players);
+      this.turn(t, players);
     }
-    if (this.tick % 15 === 1) this.rank(players);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const a = this.live[i]!;
       if (t < a.rest) {
@@ -207,6 +225,19 @@ export class Life {
       if (a.level === 0) this.mind(a, players, dt);
     }
   }
+  /** Heads go round to whoever comes in late. */
+  private turn(t: number, players: readonly Someone[]): void {
+    const to = this.scene.notice?.(t, players) ?? null;
+    if (!to && !this.turned) return;
+    for (const a of this.live) {
+      const act = a.visit.acts[a.act];
+      if (!act || act.how !== 'stay') continue;
+      if (to?.zone === a.visit.zone) a.gaze = [to.x, to.z];
+      else if (a.visit.zone === this.turned) a.gaze = act.look ? this.scene.stage.frame.point(act.look[0], act.look[1]) : null;
+    }
+    this.turned = to?.zone ?? null;
+  }
+  private turned: string | null = null;
   private gone(i: number): void {
     this.drop(this.live[i]!);
     this.live[i] = this.live[this.live.length - 1]!;
@@ -281,7 +312,7 @@ export class Life {
       const [px, pz, sx, sz] = act.how === 'down' ? [a.x0, a.z0, a.x1, a.z1] : [a.x1, a.z1, a.x0, a.z0];
       const go = soft(k / 0.7);
       const h = act.how === 'down' ? a.h1 : a.h0;
-      const bulge = act.seat === 'bench' ? 0 : Math.sin(Math.PI * Math.min(1, go)) * 0.28 * (a.who % 2 ? 1 : -1);
+      const bulge = act.seat === 'bench' || act.seat === 'desk' ? 0 : Math.sin(Math.PI * Math.min(1, go)) * 0.28 * (a.who % 2 ? 1 : -1);
       a.x = px + (sx - px) * go + Math.cos(h) * bulge;
       a.z = pz + (sz - pz) * go + Math.sin(h) * bulge;
       a.y = a.y0 + (a.y1 - a.y0) * (act.how === 'down' ? soft((k - 0.35) / 0.65) : 1 - soft((k - 0.35) / 0.65));
@@ -399,7 +430,7 @@ export class Life {
     const list = this.scene.stage.way(act, lean);
     a.out = 0;
     const o = act.from ?? act.to;
-    const path = o && this.trails ? this.trails.path(o, lean) : null;
+    const path = o && this.trails && o.most !== 0 ? cut(this.trails.path(o, lean), o.most) : null;
     if (o && path) {
       if (act.from) {
         a.out = wayOf(path).length;

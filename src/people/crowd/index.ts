@@ -10,7 +10,9 @@ import type { Motions } from '../motion';
 import type { PersonModel } from '../assets';
 import { Cast, type CharacterFile, spotsOf } from '../life/cast';
 import { Days, type ScheduleFile } from '../life/day';
+import { type ClassFile, Ledger, Lessons } from '../life/lesson';
 import { Life } from '../life/life';
+import { Slides } from '../life/slides';
 import type { MoveFile } from '../life/moves';
 import { Scene } from '../life/scene';
 import { Speech } from '../life/speech';
@@ -38,6 +40,8 @@ interface CrowdFile extends CrowdPlan {
 }
 /** Most of them drawn at once. More may be about: 475 belong to the food court shortly before twelve. */
 const GUESTS = 420;
+/** People in one building with classes, those on their way in and out too. */
+const CLASS = 150;
 const rest = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export class CampusPeople {
@@ -50,7 +54,9 @@ export class CampusPeople {
   speech: Speech | null = null;
   lifeView: LifeView | null = null;
   private words: Words | null = null;
-  private lives: Life[] = [];
+  private readonly lives: Life[] = [];
+  private slides: Slides | null = null;
+  private lessons: { play: Lessons; now: number; life: Life }[] = [];
   /** Milliseconds of the last frames, smoothed: for the budget. */
   readonly ms = { step: 0, update: 0, life: 0, lifeView: 0 };
   private gone = false;
@@ -119,6 +125,7 @@ export class CampusPeople {
   /** Work out the day of a place with zones, then let its people in. */
   private async settle(zones: ZoneFile, moves: MoveFile, characters: CharacterFile, days: Days, trails: CampusTrails, motions: Motions, models: PersonModel[], shown: RoomShown, breathe: () => Promise<void>): Promise<void> {
     const { ctx } = this;
+    const classes = await ctx.assets.json<ClassFile>('data/people/classes.json');
     const [id, place] = Object.entries(zones.places)[0]!;
     const data = checkInterior(await ctx.assets.json(place.data));
     const shared = checkKit(await ctx.assets.json('data/interiors/kit.json'));
@@ -135,24 +142,51 @@ export class CampusPeople {
     if (this.gone) return;
     const life = new Life(scene, moves, trails, days.file.seed, 700, 0, shown.people + 8);
     const cast = new Life(outside, moves, trails, days.file.seed, 80, 700, shown.people + 8);
-    const view = new LifeView([life, cast], this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query);
+    this.lives.push(life, cast);
+    const first = 780;
+    const view = new LifeView(this.lives, this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query, first + classes.buildings.length * CLASS);
     await view.learn(motions, models, breathe);
     if (this.gone) return view.dispose();
     this.life = life;
     this.cast = cast;
-    this.lives = [life, cast];
     this.speech = new Speech(talk, days.file.seed);
     this.words = new Words(this.speech);
     this.lifeView = view;
     ctx.scene.add(view.things.group);
     if (window.__stats) (window.__stats as unknown as Record<string, unknown>).life = { drawn: view.drawn, ms: this.ms };
+    this.slides = new Slides(classes);
+    ctx.scene.add(this.slides.mesh);
+    // Classes, one building after the other. Whoever is in the Union or in a scene outdoors is not in class then, and keeps their clothes.
+    const ledger = new Ledger(), clothes = new Map<number, number>();
+    for (const v of [...scene.visits, ...outside.visits]) clothes.set(v.who, v.dress);
+    ledger.add([...scene.visits, ...outside.visits]);
+    for (const [i, b] of classes.buildings.entries()) {
+      const play = new Lessons(new Space(checkInterior(await ctx.assets.json(b.data)), shared, ctx.groundAt), classes, b, days, trails, ledger, days.people + 10000 + i * 100);
+      await rest();
+      await play.play(breathe);
+      if (this.gone) return;
+      for (const v of play.visits) v.dress = clothes.get(v.who) ?? v.dress;
+      const l = new Life(play, moves, trails, days.file.seed, CLASS, first + i * CLASS, shown.people + 8);
+      this.lives.push(l);
+      this.lessons.push({ play, now: 0, life: l });
+      await rest();
+    }
   }
 
   /** The light of the rooms people of a place are in, while one can see into them. */
-  private readonly roomsOf = (life: Life): RoomLightSource | null => {
-    const rooms = life.scene instanceof Scene ? this.interiors()?.visuals.get(life.scene.space.id) : undefined;
-    return rooms?.group.visible ? rooms.uniforms : null;
+  private readonly roomsOf = (life: Life): { light: RoomLightSource; zones: ReadonlySet<number> } | null => {
+    const { building } = life.scene.stage;
+    const rooms = building ? this.interiors()?.visuals.get(building) : undefined;
+    if (!building || !rooms?.group.visible) return null;
+    const key = rooms.stats.shown.join();
+    let open = this.open.get(building);
+    if (open?.key !== key || open.light !== rooms.uniforms) {
+      const { zones } = (life.scene as Scene | Lessons).space.data;
+      this.open.set(building, (open = { key, light: rooms.uniforms, zones: new Set(zones.flatMap((z, i) => (rooms.stats.shown.includes(z.id) ? [i + 1] : []))) }));
+    }
+    return open;
   };
+  private readonly open = new Map<string, { key: string; light: RoomLightSource; zones: ReadonlySet<number> }>();
 
   private who(): Someone[] {
     const me = this.ctx.controller?.state;
@@ -184,6 +218,8 @@ export class CampusPeople {
     this.view.update(dt, this.ctx.clock.alpha, this.ctx.camera.position, this.players);
     const b = performance.now();
     this.lifeView?.update(dt, this.ctx.clock.alpha, this.ctx.camera, this.players, this.roomsOf);
+    for (const l of this.lessons) l.now = l.life.now;
+    this.slides?.update(this.lessons, this.lifeView?.building ?? null, this.ctx.camera.position);
     this.words?.update(this.ctx.camera, this.ctx.clock.alpha, hud.paused);
     this.ms.update += (b - a - this.ms.update) * 0.05;
     this.ms.lifeView += (performance.now() - b - this.ms.lifeView) * 0.05;
@@ -194,7 +230,10 @@ export class CampusPeople {
     this.lifeView?.dispose();
     this.lifeView = null;
     this.life = this.cast = null;
-    this.lives = [];
+    this.lives.length = 0;
+    this.lessons = [];
+    this.slides?.dispose();
+    this.slides = null;
     this.words?.dispose();
     this.words = null;
     this.speech = null;

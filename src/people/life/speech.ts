@@ -27,6 +27,9 @@ export interface Meter {
 const NEAR = 5.5;
 export const HEARD = 9;
 const PAIR = 4.2;
+/** Whoever talks to a whole room is heard all over it. */
+const ROOM = 8.5;
+const LOUD = ['teach', 'question'];
 /** Seconds somebody is quiet after a line, and an engineer after they were met. */
 const REST = 24;
 const MEET = 600;
@@ -80,20 +83,23 @@ export class Speech {
     }
     if (!player) return;
     // Walls: whoever is in a building is heard inside it, and those outdoors outdoors.
-    const room = lives.find((l) => l.scene.stage.indoors && l.scene.stage.zoneAt(player.x, player.y + 0.9, player.z) > 0) ?? null;
+    const room = lives.find((l) => l.awake && l.scene.stage.indoors && l.scene.stage.zoneAt(player.x, player.y + 0.9, player.z) > 0) ?? null;
     const { near } = this;
     near.length = 0;
     for (const l of lives) {
-      if (l.scene.stage.indoors && l !== room) continue;
+      if (!l.awake || (l.scene.stage.indoors && l.scene.stage.building !== room?.scene.stage.building)) continue;
       for (const a of l.people) {
-        if (a.level !== 0 || a.seen < 0.9 || a.inside !== (room !== null) || !this.file.types[a.visit.type]) continue;
+        const loud = a.say !== null && LOUD.includes(a.say);
+        if ((a.level !== 0 && !loud) || a.seen < 0.9 || a.inside !== (room !== null) || !this.file.types[a.visit.type]) continue;
         const d = Math.hypot(a.x - player.x, a.z - player.z);
-        if (d < NEAR && Math.abs(a.y - player.y) < 1.6) near.push({ a, d });
+        if (d < (loud ? ROOM : NEAR) && Math.abs(a.y - player.y) < 1.6) near.push({ a, d });
       }
     }
     if (!near.length) return;
     near.sort((p, q) => p.d - q.d || p.a.who - q.a.who);
     // Some moments do not wait.
+    const asks = near.find((n) => n.a.say === 'question' && (this.quiet.get(n.a.who) ?? 0) <= t);
+    if (asks && this.together(asks.a, 'teach')) return;
     const up = near.find((n) => n.a.say === 'hand_up' && (this.quiet.get(n.a.who) ?? 0) <= t);
     if (up) {
       if (!this.together(up.a)) this.alone(up.a);
@@ -112,11 +118,14 @@ export class Speech {
   }
 
   /** `a` and somebody beside them. */
-  private together(a: Actor): boolean {
+  private together(a: Actor, only?: string): boolean {
     const mine: { b: Actor; id: string }[] = [];
     const list = [];
     for (const { a: b } of this.near) {
-      if (b === a || (this.quiet.get(b.who) ?? 0) > this.now || Math.hypot(a.x - b.x, a.z - b.z) > PAIR) continue;
+      const loud = a.visit.zone === b.visit.zone && ((a.say === 'question' && b.say === 'teach') || (a.say === 'teach' && b.say === 'question'));
+      if (b === a || (only && b.say !== only) || (!loud && ((this.quiet.get(b.who) ?? 0) > this.now || Math.hypot(a.x - b.x, a.z - b.z) > PAIR))) continue;
+      // In class only who put a hand up talks to whoever teaches.
+      if (!loud && (a.say === 'teach' || b.say === 'teach')) continue;
       for (const e of between(this.file, a.visit.type, b.visit.type)) {
         mine.push({ b, id: e.id });
         list.push(e);

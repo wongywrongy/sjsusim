@@ -44,8 +44,8 @@ export class LifeView {
   private readonly zone: Float32Array;
   private readonly skin: Float32Array;
   private frame = 0;
-  /** Floor under what was left somewhere. */
-  private readonly under = new WeakMap<object, number>();
+  /** Floor under what was left somewhere, and the light there. */
+  private readonly under = new WeakMap<object, { y: number; zone: number }>();
   private time = 0;
   /** Who is near enough, nearest first; looked up a few times a second. */
   private readonly list: Actor[] = [];
@@ -55,12 +55,15 @@ export class LifeView {
   private readonly far: Float32Array;
   private readonly seen: Uint8Array;
   private readonly base: number;
-  /** Whose room light is on. */
+  /** Whose room light is on: one building, maybe several plays in it. The numbers of its rooms' lights that can be seen. */
   private lit: Life | null = null;
+  private open: ReadonlySet<number> | null = null;
+  /** By the actor's slot: which of `lives`. */
+  private readonly home: Uint8Array;
   private readonly eye = new Vector3(1e9, 0, 0);
 
   constructor(
-    /** All of them share the places, one after the other. */
+    /** All of them share the places, one after the other. More may come later. */
     private readonly lives: readonly Life[],
     private readonly crowd: CrowdView,
     private readonly file: MoveFile,
@@ -70,10 +73,13 @@ export class LifeView {
     private readonly places: number,
     /** Floors outdoors. */
     readonly query: WorldQuery,
+    /** Slots there are, for everybody who may still come. */
+    slots = 0,
   ) {
     this.base = people;
     this.names = Object.keys(file.moves);
-    const all = lives.reduce((k, l) => Math.max(k, l.first + l.most), 0), n = places;
+    const all = lives.reduce((k, l) => Math.max(k, l.first + l.most), slots), n = places;
+    this.home = new Uint8Array(all);
     this.place = new Int32Array(all).fill(-1);
     for (let i = n - 1; i >= 0; i--) this.spare.push(i);
     this.turn = new Int32Array(n).fill(-1);
@@ -101,6 +107,11 @@ export class LifeView {
     }
   }
 
+  /** The building whose rooms are in the picture. */
+  get building(): string | null {
+    return this.lit?.scene.stage.building ?? null;
+  }
+
   private track(look: number, move: string): Track {
     return this.tracks[look]![Math.max(0, this.names.indexOf(move))]!;
   }
@@ -120,21 +131,21 @@ export class LifeView {
   }
 
   /** `roomsOf`: the light of the rooms, or null while they cannot be seen. */
-  update(dt: number, alpha: number, camera: PerspectiveCamera, players: readonly { x: number; y: number; z: number }[], roomsOf: (life: Life) => RoomLightSource | null): void {
+  update(dt: number, alpha: number, camera: PerspectiveCamera, players: readonly { x: number; y: number; z: number }[], roomsOf: (life: Life) => { light: RoomLightSource; zones: ReadonlySet<number> } | null): void {
     const { lives, crowd, shown, list, drawn, things } = this;
     const { data, batch, casters } = crowd;
     this.time += dt;
     this.frame++;
     // There is one light for rooms: that of the nearest building one can see into.
-    this.lit = null;
+    this.lit = this.open = null;
     let near = Infinity;
     for (const l of lives) {
       const { center, indoors } = l.scene.stage;
       const rooms = indoors ? roomsOf(l) : null;
       const d = center ? Math.hypot(center[0] - camera.position.x, center[1] - camera.position.z) : Infinity;
       if (!rooms || d >= near) continue;
-      follow(crowd.rooms, rooms);
-      [near, this.lit] = [d, l];
+      follow(crowd.rooms, rooms.light);
+      [near, this.lit, this.open] = [d, l, rooms.zones];
     }
     P.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     F.setFromProjectionMatrix(P);
@@ -142,11 +153,17 @@ export class LifeView {
     if (this.frame % 6 === 1 || Math.abs(eye.x - this.eye.x) + Math.abs(eye.z - this.eye.z) > 1) {
       this.eye.copy(eye);
       list.length = 0;
-      for (const l of lives) for (const a of l.actors) {
-        const d = (this.far[a.slot] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
-        if (a.here && d < shown.people + 1) list.push(a);
-        else this.release(a.slot);
-      }
+      lives.forEach((l, n) => {
+        if (!l.awake && !l.shown) return;
+        l.shown = l.awake;
+        const { indoors, building } = l.scene.stage, lit = !indoors || building === this.lit?.scene.stage.building;
+        for (const a of l.actors) {
+          const d = (this.far[a.slot] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
+          this.home[a.slot] = n;
+          if (l.awake && a.here && a.act >= 0 && d < shown.people + 1 && (lit || !a.inside) && !(a.inside && Math.abs(a.y - eye.y) > 9)) list.push(a);
+          else this.release(a.slot);
+        }
+      });
       list.sort((p, q) => this.far[p.slot]! - this.far[q.slot]!);
       while (list.length > this.places) this.release(list.pop()!.slot);
       for (const a of list) if (this.place[a.slot]! < 0) this.place[a.slot] = this.spare.pop()!;
@@ -157,7 +174,7 @@ export class LifeView {
     for (const a of list) {
       const k = a.slot, s = this.place[k]!, d = (this.far[k] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
       S.center.set(a.x, a.y + 0.9, a.z);
-      const there = a.here && (!a.inside || this.lit !== null) && d < shown.people && a.seen > 0;
+      const there = a.here && (!a.inside || (this.lit !== null && this.open !== null && (this.turn[s] !== a.turn || this.zone[s]! <= 0 || this.open.has(this.zone[s]!)))) && d < shown.people && a.seen > 0;
       this.seen[k] = !there ? 2 : F.intersectsSphere(S) ? 1 : 0;
       if (this.seen[k] === 1) spare -= this.turn[s] === a.turn ? trianglesOf(crowd.look[this.base + s]!, 3) : 600;
     }
@@ -247,7 +264,7 @@ export class LifeView {
       this.carry(a, look, at);
       if (off) this.setDown(a, data[at + 12]!);
     }
-    for (const l of lives) if (!l.scene.stage.indoors || l === this.lit) this.leftovers(l, eye);
+    for (const l of lives) if (l.awake && (!l.scene.stage.indoors || l.scene.stage.building === this.lit?.scene.stage.building)) this.leftovers(l, eye);
     things.end();
     drawn.triangles += things.drawn.triangles;
     drawn.calls = things.drawn.calls;
@@ -331,7 +348,7 @@ export class LifeView {
       const down = a.thing === 'bag' ? -0.29 : a.thing === 'laptop' ? -0.1 : -0.075;
       V.set(0.085, 0.035, 0.0).applyMatrix4(H);
       T.copy(M).setPosition(V.x, V.y + down, V.z);
-      things.add(a.thing === 'laptop' ? 'laptop_shut' : a.thing!, T, zone, a.who);
+      things.add(a.thing === 'laptop' ? 'laptop_shut' : (thing.shape ?? a.thing!), T, zone, a.who);
       return;
     }
     const [cx, cy, cz] = thing.carry === 'hand' ? [tx, ty, tz] : thing.carry;
@@ -339,7 +356,7 @@ export class LifeView {
     const high = (thing.carry === 'hand' ? 1 : (this.crowd.bodies[look]!.model.rig.leg / 0.9)) * cy;
     const p = a.put;
     T.makeTranslation(cx + (tx - cx) * p, high + (ty - high) * p, cz + (tz - cz) * p);
-    things.add(a.thing!, W.multiplyMatrices(M, T), zone, a.who);
+    things.add(thing.shape ?? a.thing!, W.multiplyMatrices(M, T), zone, a.who);
   }
 
   /** On the chest, sitting or not. */
@@ -377,11 +394,14 @@ export class LifeView {
       if (Math.hypot(x - eye.x, z - eye.z) > (this.file.things[l.thing]!.far ?? this.shown.things)) continue;
       const h = Math.PI - (frame.bearing(l.yaw) * Math.PI) / 180;
       const [tx, ty, tz] = this.file.things[l.thing]!.table;
-      let y = this.under.get(l);
-      if (y === undefined) this.under.set(l, (y = scene.stage.level(l.u, l.v)));
-      M.makeRotationY(h).setPosition(x, y + l.lift, z);
+      let at = this.under.get(l);
+      if (!at) {
+        const y = scene.stage.level(l.u, l.v);
+        this.under.set(l, (at = { y, zone: scene.stage.zoneAt(x, y + 0.9, z) || lobby }));
+      }
+      M.makeRotationY(h).setPosition(x, at.y + l.lift, z);
       T.makeTranslation(tx, ty, tz);
-      this.things.add(l.thing, W.multiplyMatrices(M, T), lobby, l.from | 0);
+      this.things.add(this.file.things[l.thing]!.shape ?? l.thing, W.multiplyMatrices(M, T), at.zone, l.from | 0);
     }
   }
 
