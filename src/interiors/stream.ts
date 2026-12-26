@@ -11,7 +11,7 @@ import type { XZ } from '../../shared/types';
 import { inRing } from './floors';
 
 export const NEAR = 40;
-export const FAR = 70;
+export const FAR = 55;
 
 export type Phase = 'far' | 'loading' | 'ready';
 export type StreamEvent = 'load' | 'unload' | null;

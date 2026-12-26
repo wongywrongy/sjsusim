@@ -198,8 +198,8 @@ describe('loading by distance', () => {
     expect(st.phase).toBe('ready');
     expect(st.update(150, 30)).toBeNull(); // deep inside, 150 m from the door
     expect(st.phase).toBe('ready');
-    expect(st.update(-60, 0)).toBeNull(); // between near and far: stays
-    expect(st.update(-71, 0)).toBe('unload');
+    expect(st.update(-50, 0)).toBeNull(); // between near and far: stays
+    expect(st.update(-56, 0)).toBe('unload');
     expect(st.update(150, 30)).toBe('load'); // a spawn inside
     st.failed();
     expect(st.phase).toBe('far');
