@@ -31,3 +31,11 @@ Thumbs.db
 *_high.glb
 *_high.exr
 /blender/**/high/
+
+# Keys and tokens: never in the repo
+.env
+.env.*
+!.env.example
+
+# Blender sources stay on this PC from Dec 25 on (older ones are still tracked). Scripts and the exported models are committed
+*.blend
