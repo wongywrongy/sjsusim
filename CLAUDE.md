@@ -14,9 +14,10 @@ doesn't depend on it starts.
   triangles, texture memory, preset, copy button. `?bench=10` loops for 10 minutes. Also at half resolution, saying if the CPU or GPU is the
   limit. Goal on a MacBook Air at medium: 60 fps average, worst 1% above 45, still true after 10 minutes. Done when two runs on this PC agree
   within 5%. **Then no more optimizing until the owner's Mac result.**
-- **A2 Trees.** Finish the London plane: baked branch cards in the middle, pictures from many angles with normals and depth far away, no
+- **A2 Trees. Plane approved Dec 26; other species may follow, same method.** The London plane: baked branch cards in the middle, pictures from many angles with normals and depth far away, no
   visible lines or popping, right at 3, 15, 40 and 100 m, matching colors. The owner approves it before other species.
-- **A3 Student Union corner** (`?corner=1`, through `shared/corner.ts`): worn paths, cracks, leaves, puddles, foot height on the south steps,
+- **A3 Student Union corner: approved Dec 26, on for everybody** (`?corner=0` for the old one, `shared/corner.ts`). Its quality now goes
+  across campus (B6): ground, walls and roofs, trees. It was: worn paths, cracks, leaves, puddles, foot height on the south steps,
   repeating concrete, dark glass by day. The owner approves it before this quality goes anywhere else. Fixed cameras:
   `.tmp/lead/corner/views.json`, pictures from before in `before/` beside it.
 - **A4 After the Mac result.** GPU limited: less leaf overlap, simpler materials, then 3 building detail levels by size on screen. CPU limited:
@@ -132,6 +133,7 @@ More rules that still hold:
 | People (player body, first-person arms and animation, third-person view, campus people) | `src/people/`, `labs/people/`, `blender/people/`, `public/models/people/`, `public/data/people/`, `tools/people/`, `credits/people.md` |
 | Cars, new (part D1) | `blender/cars/`, `public/models/cars/`, `public/textures/cars/`, `src/cars/`, `labs/cars/`, `credits/cars.md` |
 | People, new look (part D2) | `blender/people/next/`, `public/models/people/next/`, `public/textures/people/next/`, `src/people/look/`, `labs/people-next/`, `credits/people-next.md` |
+| Garages (part D3: lights, signs, later the life in them) | `src/garage/`, `blender/landmarks/parking_garages/`, `public/models/landmarks/garage_*`, `public/textures/garage/`, `public/data/garage/`, `labs/garage/`, `credits/garage.md` |
 | Ride | `src/ride/`, `labs/ride/`, `blender/ride/`, `public/models/ride/`, `credits/ride.md` |
 | Surfaces (shared detail on every wall: grain, relief, stains, dirt at the foot; run by the facade agent) | `src/surfaces/`, `labs/surfaces/`, `public/textures/surfaces/`, `credits/surfaces.md` |
 | Trees | `src/nature/trees/`, `blender/nature/trees/`, `public/models/nature/trees/`, `public/textures/nature/trees/`, `labs/trees/`, `credits/nature-trees.md` |
