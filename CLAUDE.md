@@ -5,7 +5,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
 ## What we are building now (owner, Dec 25, after version 1.0)
 
-Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 5 agents at a time, the lead starts them.
+Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 7 agents at a time, the lead starts them.
 
 1. **Performance first**, with before and after numbers. Load time and download size count again (they didn't on Dec 24 and 25).
    The baseline of version 1.0 is in `.tmp/perf/baseline/`. Measure with `tools/assets/measure-load.mjs` and `measure-sum.mjs`.
@@ -28,6 +28,16 @@ Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.m
 - **No multiplayer.** New state is plain data with stable ids.
 - After any change: `npm run typecheck`, `npm test`, `npm run build`. After a landmark model changes: `node tools/bake/bake.mjs --all`,
   then `node tools/assets/gpu-models.mjs`. State and weak spots: `docs/STATUS.md`.
+
+**Style rules (owner, Dec 25, "Valve style"):**
+- Geometry only where it changes an outline or you walk on it. Everything else is a baked normal map, a decal or a texture.
+- What is visible from each area is worked out ahead of time; buildings and interiors hidden behind walls are skipped.
+- Small props fade out early. The far city stays a cheap backdrop.
+- Shadows use simplified models. Things that never move are not redrawn into shadows every frame.
+- If you can't see it at walking distance, cut it or make it cheaper. What is saved goes to trees and the Student Union corner.
+- **Ground:** no lidar noise. Real slopes, steps, curbs, ramps and berms stay. Flat areas are few big triangles, small bumps are
+  texture. Collision matches what is drawn.
+- **Trees:** one species first (London plane), then stop for the owner's approval before the others.
 
 ## How we work
 
