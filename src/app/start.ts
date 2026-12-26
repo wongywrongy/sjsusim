@@ -37,6 +37,7 @@ import { systems as defaultSystems } from './systems';
 import { Compiler } from '../stream/compile';
 import { settings as playerSettings } from '../ui/settings';
 import { UI } from '../ui/ui';
+import { cornerOn } from '../../shared/corner';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
 
 export interface StartOptions extends Composition {
@@ -109,7 +110,7 @@ export function startApp(options: StartOptions = {}): Promise<Game> {
 }
 
 /** Trees, the table of tree models (for the thickness of each trunk), the campus outline, mapped ways, hedges and shrubs. */
-const PLANT_FILES = { trees: 'data/trees.json', table: 'models/nature/trees/trees.json', areas: 'data/areas.json', walk: 'data/nav/walk.json', paths: 'data/paths.json', solid: 'data/plants_solid.json' } as const;
+const PLANT_FILES = { trees: 'data/trees.json', table: 'models/nature/trees/trees.json', areas: 'data/areas.json', walk: 'data/nav/walk.json', paths: 'data/paths.json', solid: cornerOn ? 'data/nature/wear/plants_solid.json' : 'data/plants_solid.json' } as const;
 
 async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
   const files = { manifest: 'data/manifest.json', terrainMeta: 'data/terrain.json', terrainBin: assets.has('data/terrain16.bin') ? 'data/terrain16.bin' : 'data/terrain.bin', props: 'data/props.json', structures: 'data/structures.json' };

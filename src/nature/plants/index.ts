@@ -22,13 +22,15 @@ import { Batch } from '../trees/batches';
 import { readPlanes, sunFinder } from '../trees/frame';
 import { InstanceList } from '../trees/lod';
 import { advanceWind, releaseWind } from '../wind';
+import { cornerOn } from '../../../shared/corner';
 import { BarkSheet } from './bark';
 import { decodePlants, plantTexels, type PlantFile, type PlantTable, SHAPES } from './data';
 import { type LevelPlan, plantLists, PlantPicker } from './levels';
 import { createPlantMaterials, type PlantManifest, plantUniforms, setFrame } from './material';
 import { createWalls } from './walls';
 
-const DATA = 'data/plants.json';
+/** The corner that gets final quality first has its own list (pipeline/wear/plants.py). */
+const DATA = cornerOn ? 'data/nature/wear/plants.json' : 'data/plants.json';
 const MODELS = 'models/nature/plants/';
 const TEXTURES = 'textures/nature/plants/';
 const SHEETS = ['twigs', 'parts', 'mat'] as const;
