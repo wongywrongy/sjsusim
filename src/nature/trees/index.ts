@@ -16,7 +16,7 @@ import type { AppContext } from '../../app/context';
 import { currentGround, whenGround } from '../ground/current';
 import { advanceWind, releaseWind } from '../wind';
 import { Walks, Walls } from './around';
-import { LoadQueue, loadModel, MODELS, PictureLoader, PictureStack, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
+import { LoadQueue, loadModel, MODELS, pictureFiles, PictureLoader, PictureStack, shadeFiles, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
 import { Batch, cardShape, treeTexels, variantTexels } from './batches';
 import { readPlanes, sunFinder } from './frame';
 import { FAR, InstanceList, type LevelSettings, LevelPicker, MID, NEAR } from './lod';
@@ -27,8 +27,8 @@ export { KINDS, type Kind, type PlacedTree, type VariantSize } from './placement
 export type { TreeVariant } from './assets';
 
 interface QualityPlan extends LevelSettings {
-  /** Endings of the picture files to load: color of leaves and bark, their light data, distant trees, their light data. */
-  files: [color: '' | '_1024' | '_256', data: '' | '_512' | '_256', far: '' | '_1024' | '_512', farData: '' | '_512' | '_256'];
+  /** Endings of the picture files to load: color of leaves and bark, their light data, distant trees, their light data, shadows. */
+  files: [color: '' | '_1024' | '_256', data: '' | '_512' | '_256', far: '' | '_1024', farData: '' | '_512', shade: '' | '_1024'];
   /** Which of the three models are the near and the middle one: 0 close, 1 near, 2 middle. */
   models: [near: 0 | 1, mid: 1 | 2];
   /** Near models kept in memory. */
@@ -40,9 +40,9 @@ interface QualityPlan extends LevelSettings {
  * near the eye, and the near models of medium in the middle distance.
  */
 export const PLANS: Record<QualityLevel, QualityPlan> = {
-  low: { triangles: 62_000, near: 0, mid: 5, midRange: [16, 70], reach: 1500, files: ['_256', '_256', '_512', '_256'], models: [1, 2], keep: 0 },
-  medium: { triangles: 280_000, near: 34, mid: 11, midRange: [45, 200], reach: 3000, files: ['_1024', '_512', '_1024', '_512'], models: [1, 2], keep: 14 },
-  high: { triangles: 2_200_000, near: 48, mid: 11, midRange: [70, 220], reach: 4000, files: ['', '', '', ''], models: [0, 1], keep: 40 },
+  low: { triangles: 62_000, near: 0, mid: 5, midRange: [16, 70], reach: 1500, files: ['_256', '_256', '_1024', '_512', '_1024'], models: [1, 2], keep: 0 },
+  medium: { triangles: 280_000, near: 34, mid: 11, midRange: [45, 200], reach: 3000, files: ['_1024', '_512', '_1024', '_512', ''], models: [1, 2], keep: 14 },
+  high: { triangles: 2_200_000, near: 48, mid: 11, midRange: [70, 220], reach: 4000, files: ['', '', '', '', ''], models: [0, 1], keep: 40 },
 };
 
 export interface TreeOptions {
@@ -105,7 +105,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
   const root = new Group();
   root.name = 'trees';
   const uniforms: TreeUniforms = {
-    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uShadeFrom: { value: 0 }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
+    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
   };
   let forced: number | null = null;
   let gone = false;
@@ -226,11 +226,10 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     const stacks = {
       color: new PictureStack(layers, { color: true, repeat: true, anisotropy: aniso, name: 'color' }),
       data: new PictureStack(layers, { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
-      far: new PictureStack(manifest.far.pages, { color: true, repeat: false, anisotropy: 1, name: 'far' }),
-      farVis: new PictureStack(manifest.far.pages, { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
-      shade: new PictureStack(manifest.far.pages - manifest.far.levelPages, { color: true, repeat: false, anisotropy: 1, name: 'shade' }),
+      far: new PictureStack(pictureFiles(manifest.far), { color: true, repeat: false, anisotropy: 1, name: 'far' }),
+      farVis: new PictureStack(pictureFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
+      shade: new PictureStack(shadeFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'shade' }),
     };
-    uniforms.uShadeFrom.value = manifest.far.levelPages;
     cleanup.push(() => {
       for (const s of Object.values(stacks)) s.dispose();
     });
@@ -269,8 +268,8 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
 
     // 1. Pictures of distant trees: with those, every tree is there at once.
     const first: Promise<void>[] = [];
-    for (let p = 0; p < manifest.far.pages; p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
-    for (let p = manifest.far.levelPages; p < manifest.far.pages; p++) first.push(picture(0.6, `far_${p}${plan.files[2] === '_512' ? '_1024' : ''}`, stacks.shade, p - manifest.far.levelPages));
+    for (let p = 0; p < pictureFiles(manifest.far); p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
+    for (let p = 0; p < shadeFiles(manifest.far); p++) first.push(picture(0.6, `shade_${p}${plan.files[4]}`, stacks.shade, p));
     let farReady = false;
     const step1 = Promise.all(first).then(() => {
       uniforms.uFar.value = stacks.far.texture;

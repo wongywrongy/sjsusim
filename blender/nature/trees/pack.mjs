@@ -2,6 +2,7 @@
  * Last step of the tree build (build.py calls it): raw models and pictures in, small game files out.
  *
  *   node blender/nature/trees/pack.mjs .tmp/trees/build
+ *   node blender/nature/trees/pack.mjs .tmp/trees/build --textures      only the pictures; models and trees.json stay as they are
  *
  * public/models/nature/trees/   <tree>.glb (close, up to 39,000 triangles), <tree>_near.glb (up to 15,000), <tree>_lod1.glb (up to 3,000), trees.json
  * public/textures/nature/trees/ leaf, bark and distant-tree pictures as KTX2, which stay compressed on the graphics card
@@ -42,7 +43,9 @@ if (!isMainThread) {
   await new Promise(() => {}); // a worker only encodes
 }
 
-const raw = resolve(process.argv[2] ?? '.tmp/trees/build');
+const args = process.argv.slice(2);
+const onlyTextures = args.includes('--textures');
+const raw = resolve(args.find((a) => !a.startsWith('--')) ?? '.tmp/trees/build');
 const models = resolve('public/models/nature/trees');
 const textures = resolve('public/textures/nature/trees');
 const cache = resolve('.tmp/trees/pack-cache');
@@ -60,8 +63,9 @@ const mb = (n) => (n / 1e6).toFixed(2).padStart(6);
 
 // ---------- pictures ----------
 
-/** UASTC: sharp leaf edges, and four independent channels for normals and light. */
-const COLOR = { isUASTC: true, uastcLDRQualityLevel: 1, needSupercompression: true, isPerceptual: true, isSetKTX2SRGBTransferFunc: true };
+// Colors as ETC1S: a third of the download, and leaves and bark look the same at arm's length. Normals and light have
+// four independent channels, which only UASTC keeps apart. On the graphics card both take one byte per pixel.
+const COLOR = { isUASTC: false, qualityLevel: 255, compressionLevel: 2, isPerceptual: true, isSetKTX2SRGBTransferFunc: true };
 const DATA = { isUASTC: true, uastcLDRQualityLevel: 1, needSupercompression: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
 
 async function pixels(file) {
@@ -142,7 +146,7 @@ function texture(name, im, options, part) {
     size[part] += write(join(textures, `${name}.ktx2`), readFileSync(hit));
   })());
 }
-const size = { leaf: 0, bark: 0, far: 0, light: 0, medium: 0, small: 0 };
+const size = { leaf: 0, bark: 0, far: 0, light: 0, shade: 0, medium: 0, small: 0 };
 
 // ---------- models ----------
 
@@ -213,10 +217,10 @@ for (const kind of KINDS) {
 }
 if (variants.length === 0) throw new Error(`no trees in ${raw}: run build.py first`);
 const sum = [0, 0, 0];
-for (const v of variants) {
+if (!onlyTextures) for (const v of variants) {
   for (const [i, [level, end]] of [['hi', ''], ['near', '_near'], ['mid', '_lod1']].entries()) sum[i] += await model(v, level, `${v.name}${end}.glb`);
 }
-console.log(`[pack] ${variants.length} trees        close ${mb(sum[0])} MB, near ${mb(sum[1])} MB, middle ${mb(sum[2])} MB`);
+if (!onlyTextures) console.log(`[pack] ${variants.length} trees        close ${mb(sum[0])} MB, near ${mb(sum[1])} MB, middle ${mb(sum[2])} MB`);
 
 // ---------- leaves and bark ----------
 
@@ -234,18 +238,30 @@ for (const s of LEAVES) {
   family(`leaf_${s}_data`, await pixels(join(raw, `leaf_${s}_data.png`)), false, false, DATA, [['', 'light'], ['_512', 'medium'], ['_256', 'small']]);
 }
 for (const b of BARKS) {
-  family(`bark_${b}`, await pixels(join(raw, `bark_${b}.png`)), true, false, COLOR, [['', 'bark'], ['_1024', 'medium'], skip, ['_256', 'small']]);
+  // Nothing reads the alpha of bark. It is flat, which costs no bytes, but not full: a picture without alpha would get
+  // another format on some devices, and all layers of one array need the same.
+  const im = await pixels(join(raw, `bark_${b}.png`));
+  for (let i = 3; i < im.data.length; i += 4) im.data[i] = 254;
+  family(`bark_${b}`, im, true, false, COLOR, [['', 'bark'], ['_1024', 'medium'], skip, ['_256', 'small']]);
   family(`bark_${b}_data`, await pixels(join(raw, `bark_${b}_data.png`)), false, false, DATA, [skip, ['', 'light'], ['_512', 'medium'], ['_256', 'small']]);
 }
 
 // ---------- distant trees: several to a page ----------
-// Level pictures are 1024 x 256 units (4 to a page), raised ones 512 x 128 (16 to a page). Light data has half the pixels.
+// `at` in trees.json counts pages of 1024 units: level pictures are 1024 x 256 (4 to a page), raised ones 512 x 128 (16
+// to a page). The files hold four level pages each, at half the size, then the raised ones as they are: a tree seen level
+// turns into a picture when it is 80 to 200 pixels tall, and has 128 or 256 there. pictureCorners() in
+// src/nature/trees/assets.ts knows this order. Light data has half the pixels.
 
 const levelPages = Math.ceil(variants.length / 4);
-const pages = levelPages + Math.ceil(variants.length / 16);
+const raisedPages = Math.ceil(variants.length / 16);
+const pages = levelPages + raisedPages;
+const levelFiles = Math.ceil(levelPages / 4);
+const files = levelFiles + raisedPages;
 const sheet = (px) => ({ data: new Uint8Array(px * px * 4), width: px, height: px });
-const color = Array.from({ length: pages }, () => sheet(PAGE));
-const vis = Array.from({ length: pages }, () => sheet(PAGE / 2));
+const color = Array.from({ length: files }, () => sheet(PAGE));
+const vis = Array.from({ length: files }, () => sheet(PAGE / 2));
+/** What throws the shadows: only the coverage of those pages, one page per channel. */
+const shade = Array.from({ length: Math.ceil(files / 4) }, () => sheet(PAGE));
 function paste(to, from, x, y) {
   for (let r = 0; r < from.height; r++) to.data.set(from.data.subarray(r * from.width * 4, (r + 1) * from.width * 4), ((y + r) * to.width + x) * 4);
 }
@@ -255,20 +271,27 @@ for (const [i, v] of variants.entries()) {
     raised: [levelPages + (i >> 4), (i & 1) * 512, ((i >> 1) & 7) * 128],
   };
   v.at = { level: at.level, raised: at.raised };
-  for (const part of ['level', 'raised']) {
-    const [p, x, y] = at[part];
-    paste(color[p], await pixels(join(raw, `far_${v.name}_${part}.png`)), x * PAGE / UNIT, y * PAGE / UNIT);
-    paste(vis[p], await pixels(join(raw, `far_${v.name}_${part}_vis.png`)), x * PAGE / UNIT / 2, y * PAGE / UNIT / 2);
+  const k = PAGE / UNIT;
+  {
+    const [p, , y] = at.level;
+    const [x0, y0] = [(p & 1) * 512, ((p >> 1) & 1) * 512];
+    paste(color[p >> 2], half(await pixels(join(raw, `far_${v.name}_level.png`)), true, true), x0 * k, (y0 + y / 2) * k);
+    paste(vis[p >> 2], half(await pixels(join(raw, `far_${v.name}_level_vis.png`)), false, false), x0 * k / 2, (y0 + y / 2) * k / 2);
   }
+  const [p, x, y] = at.raised;
+  paste(color[levelFiles + p - levelPages], await pixels(join(raw, `far_${v.name}_raised.png`)), x * k, y * k);
+  paste(vis[levelFiles + p - levelPages], await pixels(join(raw, `far_${v.name}_raised_vis.png`)), x * k / 2, y * k / 2);
 }
-for (let p = 0; p < pages; p++) {
-  family(`far_${p}`, color[p], true, true, COLOR, [['', 'far'], ['_1024', 'medium'], ['_512', 'small']]);
-  family(`far_${p}_vis`, vis[p], false, false, DATA, [['', 'light'], ['_512', 'medium'], ['_256', 'small']]);
+for (let p = 0; p < files; p++) {
+  for (let i = 0; i < PAGE * PAGE; i++) shade[p >> 2].data[i * 4 + (p & 3)] = color[p].data[i * 4 + 3];
+  family(`far_${p}`, color[p], true, true, COLOR, [['', 'far'], ['_1024', 'medium']]);
+  family(`far_${p}_vis`, vis[p], false, false, DATA, [['', 'light'], ['_512', 'medium']]);
 }
+shade.forEach((im, p) => family(`shade_${p}`, im, false, false, DATA, [['', 'shade'], ['_1024', 'small']]));
 await Promise.all(waiting);
 for (const w of crew) w.terminate();
-console.log(`[pack] ${pages} pages of distant trees`);
-console.log(`[pack] 2048 px: leaves ${mb(size.leaf)} MB, bark ${mb(size.bark)} MB, distant trees ${mb(size.far)} MB, light data ${mb(size.light)} MB; medium ${mb(size.medium)} MB, small ${mb(size.small)} MB`);
+console.log(`[pack] ${pages} pages of distant trees in ${files} files`);
+console.log(`[pack] 2048 px: leaves ${mb(size.leaf)} MB, bark ${mb(size.bark)} MB, distant trees ${mb(size.far)} MB, light data ${mb(size.light)} MB, shadows ${mb(size.shade)} MB; medium ${mb(size.medium)} MB, small ${mb(size.small)} MB`);
 
 // ---------- list ----------
 
@@ -282,8 +305,8 @@ const list = {
     height: v.height, radius: v.radius, base: Math.max(0.6, v.base), dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, far: v.far, at: v.at,
   })),
 };
-write(join(models, 'trees.json'), Buffer.from(`${JSON.stringify(list)}\n`));
+if (!onlyTextures) write(join(models, 'trees.json'), Buffer.from(`${JSON.stringify(list)}\n`));
 
 // files of an earlier build that nothing uses any more
-for (const [dir, keep] of [[models, keptModels], [textures, kept]]) for (const f of readdirSync(dir)) if (!keep.has(f) && statSync(join(dir, f)).isFile()) rmSync(join(dir, f));
+for (const [dir, keep] of [...(onlyTextures ? [] : [[models, keptModels]]), [textures, kept]]) for (const f of readdirSync(dir)) if (!keep.has(f) && statSync(join(dir, f)).isFile()) rmSync(join(dir, f));
 console.log(`[pack] ${total.files} files, ${mb(total.bytes)} MB`);

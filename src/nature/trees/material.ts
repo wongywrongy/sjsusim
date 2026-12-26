@@ -23,10 +23,8 @@ export interface TreeUniforms {
   uData: { value: CompressedArrayTexture | null };
   uFar: { value: CompressedArrayTexture | null };
   uFarVis: { value: CompressedArrayTexture | null };
-  /** The pictures from above once more, always at full size: they cast the shadows. */
+  /** The coverage of those pictures once more, larger, one page per channel: this casts the shadows. */
   uShade: { value: CompressedArrayTexture | null };
-  /** Number of the first of those pages. */
-  uShadeFrom: { value: number };
   /** Direction to the light that casts shadows. */
   uSun: { value: Vector3 };
 }
@@ -91,7 +89,7 @@ TrCard trCard( vec3 d, vec2 c, vec4 A, vec4 B, vec4 C, vec4 D, bool upright ) {
 	int s0 = int( mod( s, 8.0 ) ), s1 = int( mod( s + 1.0, 8.0 ) );
 	o.flip = vec2( s0 > 3 ? - 1.0 : 1.0, s1 > 3 ? - 1.0 : 1.0 );
 	vec4 P = trModel( D.w, rise == 0 ? 4 : 5 );       // page, corner of this model's pictures, width of one
-	vec2 cell = rise == 0 ? vec2( P.w, 0.25 ) : vec2( 0.0625, 0.125 );
+	vec2 cell = rise == 0 ? vec2( P.w, 0.125 ) : vec2( 0.0625, 0.125 );
 	vec2 corner = P.yz + vec2( rise == 2 ? 0.25 : 0.0, 0.0 );
 	float v = ( W.z - y ) / ( W.z - W.y );
 	o.uv0 = corner + vec2( float( s0 & 3 ) + 0.5 + 0.5 * c.x * o.flip.x, v ) * cell;
@@ -438,9 +436,7 @@ void main() {
 	gl_Position = projectionMatrix * viewMatrix * vec4( k.at, 1.0 );
 }`,
     fragmentShader: /* glsl */ `
-uniform mediump sampler2DArray uFar;
 uniform mediump sampler2DArray uShade;
-uniform float uShadeFrom;
 varying vec4 vUV2;
 varying vec2 vAt;
 flat varying vec3 vPage;
@@ -460,7 +456,8 @@ float flecks( vec2 p, float cell, float share ) {
 void main() {
 	// The gaps are those of the real crown, seen from the sun. One side only: a mix of two would blur them.
 	vec2 uv = vPage.y < 0.5 ? vUV2.xy : vUV2.zw;
-	float a = vPage.x < uShadeFrom - 0.5 ? texture( uFar, vec3( uv, vPage.x ), - 1.0 ).a : texture( uShade, vec3( uv, vPage.x - uShadeFrom ), - 1.0 ).a;
+	int page = int( vPage.x + 0.5 );
+	float a = texture( uShade, vec3( uv, float( page >> 2 ) ), - 1.0 )[ page & 3 ];
 	if ( a < 0.6 ) discard;
 	// The gaps too small for the picture. Only where the shadow map is fine enough to hold them.
 	float texel = max( length( dFdx( vAt ) ), length( dFdy( vAt ) ) );

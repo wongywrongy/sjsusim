@@ -30,7 +30,7 @@ export interface TreeVariant extends VariantSize {
   triangles: [number, number, number];
   /** For each of the three heights a picture was taken from: half width, lowest and highest point in meters. */
   far: [number, number, number][];
-  /** Where its pictures are: page, x, y in pixels of a 1024 page. */
+  /** Where its pictures are: page, x, y in pixels of a 1024 page. See `pictureCorners` for where that is in the files. */
   at: { level: [number, number, number]; raised: [number, number, number] };
 }
 
@@ -40,6 +40,20 @@ export interface TreeManifest {
   /** width: pixels of one level picture. */
   far: { pages: number; levelPages: number; width: number };
   variants: TreeVariant[];
+}
+
+/** Files with pictures of distant trees: four level pages to a file at half their size, then the raised pages. */
+export const pictureFiles = ({ pages, levelPages }: TreeManifest['far']): number => Math.ceil(levelPages / 4) + pages - levelPages;
+/** Files with their coverage, for the shadows: four of the above in the channels of each. */
+export const shadeFiles = (far: TreeManifest['far']): number => Math.ceil(pictureFiles(far) / 4);
+/** File number and corner (0..1) of a tree's pictures, the way pack.mjs lays them out. */
+export function pictureCorners(v: Pick<TreeVariant, 'at'>, { far }: Pick<TreeManifest, 'far'>): { level: [number, number, number]; raised: [number, number, number] } {
+  const [p, x, y] = v.at.level;
+  const [q, s, t] = v.at.raised;
+  return {
+    level: [p >> 2, (p & 1) / 2 + x / 2048, ((p >> 1) & 1) / 2 + y / 2048],
+    raised: [Math.ceil(far.levelPages / 4) + q - far.levelPages, s / 1024, t / 1024],
+  };
 }
 
 /** Runs a few loads at a time, the most urgent first. */

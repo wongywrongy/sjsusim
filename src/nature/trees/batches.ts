@@ -6,7 +6,7 @@
 import {
   BufferAttribute, type BufferGeometry, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, type Material, Mesh, NearestFilter, RGBAFormat,
 } from 'three';
-import type { TreeManifest } from './assets';
+import { pictureCorners, type TreeManifest } from './assets';
 import type { InstanceList } from './lod';
 import type { Kind, PlacedTree } from './placement';
 
@@ -54,11 +54,12 @@ export function variantTexels(manifest: TreeManifest): DataTexture {
   const d = new Float32Array(8 * manifest.variants.length * 4);
   const leaves = manifest.leaf.sheets.length;
   manifest.variants.forEach((v, i) => {
+    const { level, raised } = pictureCorners(v, manifest);
     const row = [
       [v.height, v.radius, v.base, 0],
       ...v.far.map((f) => [...f, 0]),
-      [v.at.level[0], v.at.level[1] / 1024, v.at.level[2] / 1024, manifest.far.width / 1024],
-      [v.at.raised[0], v.at.raised[1] / 1024, v.at.raised[2] / 1024, 0],
+      [...level, manifest.far.width / 2048],
+      [...raised, 0],
       [v.leaf, leaves + v.bark, ROUGHNESS[v.kind], PALMS.has(v.kind) ? 1 : 0],
       [leaves + v.bark2, 0, 0, 0],
     ];
