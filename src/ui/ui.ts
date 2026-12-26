@@ -22,7 +22,7 @@ import css from './ui.css?inline';
 
 /** What the UI needs from the running game, handed over once by `connect`. */
 export interface App {
-  ctx: Pick<AppContext, 'camera' | 'time' | 'setTime' | 'player' | 'manifest' | 'assets' | 'params' | 'quality'>;
+  ctx: Pick<AppContext, 'camera' | 'time' | 'setTime' | 'player' | 'manifest' | 'assets' | 'params' | 'quality' | 'preset'>;
   input: { lookSpeed: number; invertY: boolean };
   setQuality(level: QualityLevel): void;
   /** The day whose sun and moon to show: today while the campus follows the clock, else the one it started with. */
@@ -103,7 +103,7 @@ export class UI {
     this.layer = h('div', { class: 'hud', hidden: true }, this.say, this.asks, this.tip, this.ghosts, this.stick, this.interactive && pause, this.hudText, osmLine(S.osm, 'osm plate'));
     if (opts.ui === 'off') this.layer.dataset.only = 'osm';
     this.open.after(this.layer);
-    this.menu = new Menu({ devices: this.devices, now: () => this.now(), resume: () => this.resume(), source: () => this.source(), ready: () => ({ buildings: this.app?.ctx.manifest.buildings ?? [], areas: [], paths: [], points: [] }), quality: () => { const level = this.app?.ctx.quality ?? this.firstLevel; return { level, later: level !== this.firstLevel }; }, setTime: (hours) => this.setTime(hours), reload: () => this.reload() });
+    this.menu = new Menu({ devices: this.devices, now: () => this.now(), resume: () => this.resume(), source: () => this.source(), ready: () => ({ buildings: this.app?.ctx.manifest.buildings ?? [], areas: [], paths: [], points: [] }), quality: () => { const { quality, preset } = this.app?.ctx ?? { quality: this.firstLevel }; return { level: preset ?? quality, later: quality !== this.firstLevel }; }, setTime: (hours) => this.setTime(hours), reload: () => this.reload() });
 
     this.words(S.title, S.lead);
     void document.fonts.ready.then(() => this.fitTitle());

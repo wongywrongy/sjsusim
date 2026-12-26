@@ -8,11 +8,15 @@
  * Only values the player changed are stored, so a better default reaches everyone else.
  */
 import type { QualityLevel } from '../../shared/types';
+import type { Preset, TextureDetail } from '../app/textures';
 import { type Save, save } from './save';
 
 export interface Settings {
   /** null = whatever suits the device. */
   quality: QualityLevel | null;
+  /** `max` goes with medium: sharper textures and more detail further out. Only ever the player's choice. */
+  preset: Preset | null;
+  textures: TextureDetail;
   /** Keep the campus at the present time in San José. */
   followClock: boolean;
   /** Clock hours, 0 to 24. null = the campus' own default. */
@@ -35,7 +39,7 @@ export const SOUND_GROUPS = ['ambience', 'places', 'steps', 'ride', 'ui'] as con
 export const RANGE = { hours: [0, 24], fov: [50, 90], lookSpeed: [0.25, 3] } as const;
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const defaults = (): Settings => ({ quality: null, followClock: false, hours: null, fov: 65, lookSpeed: 1, invertY: false, cameraSway: !calm(), thirdPerson: false, volumes: {} });
+export const defaults = (): Settings => ({ quality: null, preset: null, textures: 'auto', followClock: false, hours: null, fov: 65, lookSpeed: 1, invertY: false, cameraSway: !calm(), thirdPerson: false, volumes: {} });
 
 const within = (v: unknown, [lo, hi]: readonly [number, number]): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
 
@@ -43,6 +47,8 @@ const within = (v: unknown, [lo, hi]: readonly [number, number]): number | null 
 export function clean(r: Record<string, unknown>): Partial<Settings> {
   const out: Partial<Settings> = {};
   if (r.quality === 'low' || r.quality === 'medium' || r.quality === 'high') out.quality = r.quality;
+  if (r.preset === 'max' && r.quality === 'medium') out.preset = 'max';
+  if (r.textures === 'standard' || r.textures === 'sharp') out.textures = r.textures;
   for (const k of ['followClock', 'invertY', 'cameraSway', 'thirdPerson'] as const) if (typeof r[k] === 'boolean') out[k] = r[k];
   for (const k of ['hours', 'fov', 'lookSpeed'] as const) {
     const v = within(r[k], RANGE[k]);

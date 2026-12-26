@@ -7,6 +7,7 @@ import type { Assets } from './assets';
 import type { PlayerController } from '../player/controller';
 import type { ViewParams } from './params';
 import type { RenderScale } from './resolution';
+import type { Preset, TextureTier } from './textures';
 import type { World } from './world';
 
 export interface QualitySettings {
@@ -65,6 +66,10 @@ export interface AppContext extends GameContext {
   /** Share of the pixel cap that the scene is drawn with right now (resolution.ts). Optional for lab pages with a context of their own. */
   renderScale?: RenderScale;
   params: ViewParams;
+  /** What a track's textures may take on the graphics card right now (textures.ts). Optional for lab pages. */
+  textures?: TextureTier;
+  /** `max`: `quality` is medium, with textures up to 2 GB and up to 3 M triangles, at medium's draw calls. Changes with the menu. */
+  preset?: Preset | null;
   /** Wrap a load that should finish before screenshots: `window.__ready` waits for every tracked promise. */
   track<T>(load: Promise<T>): Promise<T>;
 }

@@ -233,14 +233,36 @@ export class Menu {
 
     const later = h('p', { class: 'hint', role: 'status' });
     const again = h('button', { class: 'row set', type: 'button', onclick: () => host.reload() }, S.qualityNow);
-    const level = h('div', { class: 'row set', role: 'radiogroup', 'aria-label': S.quality }, h('span', {}, S.quality), h('div', { class: 'line' }, ...(['low', 'medium', 'high'] as const).map((q) => h('label', {}, h('input', { type: 'radio', name: 'quality', value: q, onchange: () => { settings.set('quality', q); this.refresh(); } }), S[q]))));
+    const choice = <T extends 'low' | 'medium' | 'high' | 'max' | 'auto' | 'standard' | 'sharp'>(name: 'quality' | 'textures', of: readonly T[], pick: (v: T) => void) => {
+      const small = h('small', {});
+      const el = h('div', { class: 'row set', role: 'radiogroup', 'aria-label': S[name] }, h('span', {}, S[name], small), h('div', { class: 'line' }, ...of.map((v) => h('label', {}, h('input', { type: 'radio', name, value: v, onchange: () => { pick(v); this.refresh(); } }), S[v]))));
+      const show = (now: string, hint: string) => {
+        for (const i of el.querySelectorAll('input')) i.checked = i.value === now;
+        small.textContent = hint;
+      };
+      return { el, show };
+    };
+    const level = choice('quality', ['low', 'medium', 'high', 'max'], (q) => {
+      settings.set('quality', q === 'max' ? 'medium' : q);
+      settings.set('preset', q === 'max' ? 'max' : null);
+    });
     const quality: Control = {
-      el: level,
+      el: level.el,
       refresh: () => {
         const now = host.quality();
-        for (const i of level.querySelectorAll('input')) i.checked = i.value === now.level;
+        level.show(now.level, now.level === 'max' ? S.maxHint : '');
         later.textContent = now.later ? S.qualityLater : '';
         again.hidden = !now.later;
+      },
+    };
+
+    const detail = choice('textures', ['auto', 'standard', 'sharp'], (v) => settings.set('textures', v));
+    const textures: Control = {
+      el: detail.el,
+      refresh: () => {
+        const now = settings.get('textures');
+        detail.show(now, S[`${now}Hint`]);
+        detail.el.hidden = !['medium', 'max'].includes(host.quality().level); // low and high have one fixed amount
       },
     };
 
@@ -249,7 +271,7 @@ export class Menu {
     const loud = (group: string) => slider(S[`volume_${group}` as 'volume_master'], [0, 1], 0.05, () => settings.get('volumes')[group] ?? 1, (v) => settings.setVolume(group, v), percent);
     const groups: [string, Control[]][] = [
       ['', [time, follow]],
-      [S.groupPicture, [quality, own('fov', 1, (v) => `${v}°`), flip('thirdPerson', S.thirdPerson), flip('cameraSway', S.sway, () => S.swayHint)]],
+      [S.groupPicture, [quality, textures, own('fov', 1, (v) => `${v}°`), flip('thirdPerson', S.thirdPerson), flip('cameraSway', S.sway, () => S.swayHint)]],
       [S.groupLook, [own('lookSpeed', 0.05, percent), flip('invertY', S.invertY)]],
       [S.groupSound, ['master', ...SOUND_GROUPS].map(loud)],
     ];

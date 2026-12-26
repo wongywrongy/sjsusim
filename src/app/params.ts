@@ -6,7 +6,7 @@
  *                       flies and stays exactly at (x, y, z); otherwise the player stands on the ground at (x, z).
  *   ?look=yaw,pitch     degrees. Yaw is a compass bearing: 0 north (-Z), 90 east (+X). Pitch: 0 level, -90 straight down.
  *   ?time=13.5          local solar time in hours, 0..24
- *   ?quality=low|medium|high
+ *   ?quality=low|medium|high|max   max is medium with sharper textures and more detail further out, for strong laptops
  *   ?fly=1              start in free flight even at ground level
  *   ?flat=1             ignore public/data and run on the flat plane (tests the no-data path)
  *   ?ui=0               hide the start overlay and the debug readout (credits stay). This is also what automation
@@ -16,6 +16,7 @@
  *                       systems.ts). A part with a stand-in runs that instead; the others are simply not there.
  */
 import type { QualityLevel } from '../../shared/types';
+import type { Preset } from './textures';
 
 export interface ViewParams {
   /** Camera position if given. y is null for the two-number form. */
@@ -24,6 +25,8 @@ export interface ViewParams {
   look: { yaw: number; pitch: number } | null;
   time: number | null;
   quality: QualityLevel | null;
+  /** `?quality=max`: quality is then medium. */
+  preset: Preset | null;
   fly: boolean;
   flat: boolean;
   /** `auto` = on for people, off under automation. */
@@ -50,7 +53,7 @@ const flag = (q: URLSearchParams, name: string, fallback: boolean): boolean => {
 
 export function parseParams(search: string): ViewParams {
   const q = new URLSearchParams(search);
-  const out: ViewParams = { pos: null, look: null, time: null, quality: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), without: [], problems: [] };
+  const out: ViewParams = { pos: null, look: null, time: null, quality: null, preset: null, fly: flag(q, 'fly', false), flat: flag(q, 'flat', false), ui: q.has('ui') ? (flag(q, 'ui', true) ? 'on' : 'off') : 'auto', debug: flag(q, 'debug', false), without: [], problems: [] };
   out.without = [...new Set((q.getAll('without').join(',')).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
 
   const pos = q.get('pos');
@@ -78,7 +81,8 @@ export function parseParams(search: string): ViewParams {
   const quality = q.get('quality');
   if (quality !== null) {
     if (quality === 'low' || quality === 'medium' || quality === 'high') out.quality = quality;
-    else out.problems.push(`quality="${quality}" ignored: expected low, medium or high`);
+    else if (quality === 'max') [out.quality, out.preset] = ['medium', 'max'];
+    else out.problems.push(`quality="${quality}" ignored: expected low, medium, high or max`);
   }
   return out;
 }
@@ -96,7 +100,7 @@ export function mergeView(view: ViewParams, under: ViewParams | null): ViewParam
   }
   out.look ??= under.look;
   out.time ??= under.time;
-  out.quality ??= under.quality;
+  if (!out.quality) [out.quality, out.preset] = [under.quality, under.preset];
   return out;
 }
 
@@ -106,7 +110,7 @@ const round = (v: number, digits: number) => {
 };
 
 /** The query string that reproduces a view. Angles in radians in, degrees out. */
-export function formatView(eye: { x: number; y: number; z: number }, yaw: number, pitch: number, hours: number, quality?: QualityLevel): string {
+export function formatView(eye: { x: number; y: number; z: number }, yaw: number, pitch: number, hours: number, quality?: QualityLevel | Preset): string {
   let yawDeg = ((yaw * 180) / Math.PI) % 360;
   if (yawDeg < 0) yawDeg += 360;
   const parts = [

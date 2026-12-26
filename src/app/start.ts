@@ -19,7 +19,7 @@ import { PlayerInput } from '../player/input';
 import type { PlantData, PlantSolid, TrunkVariant, Way } from '../player/plants';
 import { createWorldQuery } from '../player/query';
 import { checkStructures } from '../player/structures';
-import { modelTextures } from './textures';
+import { TextureTier, detailFrom, modelTextures } from './textures';
 import { FIXED_DT, PLAYER } from '../player/state';
 import { Assets } from './assets';
 import { type Composition, composeSystems } from './compose';
@@ -223,6 +223,12 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   const settings = { ...QUALITY[level] };
   modelTextures.anisotropy = level === 'low' ? 4 : 8;
 
+  // `max` comes from the same place as the level: a URL that names a level also decides this.
+  const chosen = params.quality ? params.preset : level === 'medium' ? playerSettings.get('preset') : null;
+  const asked = detailFrom(location.search) ?? (navigator.webdriver === true ? 'standard' : null);
+  const textures = new TextureTier(level, asked ?? playerSettings.get('textures'), chosen);
+  window.addEventListener('pagehide', () => textures.goodbye());
+
   let renderer: WebGLRenderer;
   try {
     renderer = createRenderer(ui.canvas, settings);
@@ -231,6 +237,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   }
   ui.canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
+    textures.lost();
     ui.fatal('The graphics context was lost. Reload the page to continue.');
   });
 
@@ -315,6 +322,8 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     assets,
     settings,
     renderScale,
+    textures,
+    preset: chosen,
     params,
     track<T>(load: Promise<T>): Promise<T> {
       pending.add(load);
@@ -392,6 +401,16 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
       for (const sys of inside()) (sys as { setDate?(day: typeof d): void }).setDate?.(d);
     },
   });
+  // Both at once: a preset and the texture detail take effect without a reload. The first call only reports what is known.
+  let told = false;
+  const choose = (): void => {
+    if (!told) return;
+    ctx.preset = ctx.quality === 'medium' ? playerSettings.get('preset') : null;
+    textures.choose(playerSettings.get('textures'), ctx.preset);
+  };
+  playerSettings.on('preset', choose);
+  playerSettings.on('textures', choose);
+  told = true;
   // "Camera sway" belongs to whoever sways the camera: today that is the ride (src/ride/index.ts, setSway).
   playerSettings.on('cameraSway', (on) => {
     for (const sys of inside()) (sys as { setSway?(amount: number): void }).setSway?.(on ? 1 : 0);
@@ -466,7 +485,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     teleport: (x, z) => void controller.teleport(x, z),
     look: (yawDeg, pitchDeg = 0) => controller.setView(yawDeg * DEG, pitchDeg * DEG),
     setTime,
-    view: () => formatView(controller.eye(), controller.state.yaw, controller.state.pitch, time.hours, level),
+    view: () => formatView(controller.eye(), controller.state.yaw, controller.state.pitch, time.hours, ctx.preset ?? level),
     goto: (query) => {
       const v = parseParams(`?${query.replace(/^\?/, '')}`);
       for (const p of v.problems) console.warn(`[app] goto: ${p}`);
@@ -507,7 +526,10 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
-    if (adapting) renderScale.value = decide(adapting, now - last, pending.size > 0 || settled < 3);
+    const loading = pending.size > 0 || settled < 3;
+    textures.frame(now - last, loading, renderScale.value);
+    // While there are extra textures on the card, those give way first.
+    if (adapting) renderScale.value = decide(adapting, now - last, loading || textures.givesWay);
     if (canvasScale() !== fitted) resize();
     last = now;
 
