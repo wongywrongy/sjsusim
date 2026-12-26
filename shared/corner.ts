@@ -1,8 +1,6 @@
 /**
- * The one corner that gets final quality first: the Student Union's south entrance, dining terrace and food court, and the
- * ground outside. Everything made for it asks here, so it shows nowhere else until the owner approves the look.
- *
- * Off by default while the performance work is being measured; `?corner=1` turns it on, `?corner=0` off.
+ * The first corner at final quality: the Student Union's south entrance, dining terrace and food court, and the ground
+ * outside. Approved by the owner on 2026-12-26 and on for everybody; `?corner=0` shows the place as it was before.
  */
 export const CORNER = {
   building: 'w25774831',
@@ -12,7 +10,7 @@ export const CORNER = {
   blend: 6,
 } as const;
 
-const ON_BY_DEFAULT = false;
+const ON_BY_DEFAULT = true;
 
 export const cornerOn: boolean = (() => {
   const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('corner');
