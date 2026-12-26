@@ -11,6 +11,7 @@
  * Importing this file is cheap: the builders (polygon clipping, triangulation, shaders, models) are
  * loaded only when a system starts.
  */
+import { cornerOn } from '../../shared/corner';
 import type { GameSystem } from '../../shared/types';
 import type { FurnitureSystemOptions } from './furniture/system';
 import type { GrassSystemOptions } from './grass/system';
@@ -68,6 +69,8 @@ export interface NatureOptions {
  */
 export function createNatureSystem(options: NatureOptions = {}): GameSystem {
   const parts: GameSystem[] = [createGroundSystem(options.ground)];
+  // before the ground, which then builds its program with the corner's wear in it (shared/corner.ts)
+  if (cornerOn) parts.unshift(lazy('nature-wear', async () => (await import('./wear/system')).createWearSystem()));
   if (options.furniture !== false) parts.push(createFurnitureSystem(options.furniture));
   if (options.grass !== false) parts.push(createGrassSystem(options.grass));
   const running: GameSystem[] = [];

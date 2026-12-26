@@ -1,6 +1,6 @@
 """The decal sheet for the whole campus, drawn from numbers (leaves: ambientCG LeafSet015/022/024/028/030, CC0).
 
-    .venv/Scripts/python.exe -I pipeline/wear/decals.py <folder with the unzipped LeafSet folders>     then pipeline/wear/pack.mjs
+    .venv/Scripts/python.exe -I pipeline/wear/decals.py <folder with the unzipped LeafSet folders>     then node pipeline/city_photo/pack.mjs
 
 decal_color.png  colour, coverage in alpha       decal_nrm.png  normal x, normal y, roughness, metal
 2048 px, cells of 128 px. The list CELLS is copied into src/nature/wear/atlas.json: name -> x, y, w, h in cells and the real width in metres.

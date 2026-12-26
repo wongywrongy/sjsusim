@@ -30,7 +30,7 @@ import type { GameContext, QualityLevel } from '../../../shared/types';
 import { anisotropyOf, fetchBlob, fetchJson, hasFile } from '../data';
 import { hash2i, unit } from '../util/hash';
 import { CONTEXT_SKY_GLSL, sharedContext, type ContextIndex } from './context';
-import { groundLayer } from './layer';
+import { groundLayer, groundWear, type GroundLayer } from './layer';
 import { LAWN_SOIL_COLOR, LOOKS, PASEO_7TH, SURF, SURF_COUNT, TEX_NAMES, type SurfId } from './surfaces';
 
 /** Parts of the look that can be switched off one by one (lab: ?gm=<sum>), and that low quality drops. */
@@ -486,6 +486,19 @@ if ( gSky > 0.0 ) {
 #endif
 `;
 
+/** The ground's fragment code with layers (layer.ts) laid over it, the first one undermost. Without any it is the code above, unchanged. */
+export function withLayers(layers: GroundLayer[]): { pars: string; surface: string; late: string } {
+  let pars = FRAG_PARS;
+  let surface = FRAG_SURFACE;
+  let late = '';
+  for (const l of layers) {
+    pars = `${pars}\n#ifdef ${l.define}\n${l.pars}\n#endif\n`;
+    surface = surface.replace(HAND_OVER, () => `#ifdef ${l.define}\n${l.main}\n#endif\n${HAND_OVER}`);
+    if (l.late) late += `\n#ifdef ${l.define}\n${l.late}\n#endif\n`;
+  }
+  return { pars, surface, late };
+}
+
 /** Four channels of tiling value noise, two octaves each. */
 function makeNoise(): DataTexture {
   const size = NOISE_SIZE;
@@ -618,13 +631,12 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
 
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.name = 'nature:ground';
-  material.customProgramCacheKey = () => (groundLayer.layer ? `${groundLayer.layer.define}:${groundLayer.version}` : '');
+  material.customProgramCacheKey = () => (groundLayer.layer ? `${groundLayer.layer.define}:${groundLayer.version}` : '') + (groundWear.layer ? `+${groundWear.layer.define}` : '');
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    const layer = groundLayer.layer;
-    if (layer) Object.assign(shader.uniforms, layer.uniforms);
-    const pars = layer ? `${FRAG_PARS}\n#ifdef ${layer.define}\n${layer.pars}\n#endif\n` : FRAG_PARS;
-    const surface = layer ? FRAG_SURFACE.replace(HAND_OVER, `#ifdef ${layer.define}\n${layer.main}\n#endif\n${HAND_OVER}`) : FRAG_SURFACE;
+    const layers = [groundLayer.layer, groundWear.layer].filter((l) => l !== null);
+    for (const l of layers) Object.assign(shader.uniforms, l.uniforms);
+    const { pars, surface, late } = withLayers(layers);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${pars}`)
@@ -633,7 +645,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`)
       // the context map's sky share: light from the sky and the surroundings only, never the sun
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gAo;\nreflectedLight.indirectSpecular *= gAo;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gAo;\nreflectedLight.indirectSpecular *= gAo;' + late);
   };
 
   let texturesOn = false;
@@ -650,6 +662,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     const defines: Record<string, unknown> = { ...baseDefines };
     for (const key of Object.keys(FEATURE) as (keyof typeof FEATURE)[]) if (m & FEATURE[key]) defines[DEFINE[key]] = '';
     if (groundLayer.layer) defines[groundLayer.layer.define] = '';
+    if (groundWear.layer) defines[groundWear.layer.define] = '';
     material.defines = defines;
     material.needsUpdate = true;
   };

@@ -1,12 +1,13 @@
 """Where the corner's ground is littered, dirty, worn, wet, overgrown and chipped: two mask pictures over the box.
 
     npx tsx labs/nature/tools/wear-heights.ts
-    .venv/Scripts/python.exe -m pipeline.wear.masks       then pipeline/wear/pack.mjs
+    .venv/Scripts/python.exe -m pipeline.wear.masks       then node pipeline/city_photo/pack.mjs
 
 Everything follows from data: the finished ground (heights, surface classes), the building model's walls (structures.json),
 trees, plants, doors. Row 0 is the smallest z.
 
-  mask_a (2048 px)  r litter  g dirt  b puddle depth (0..25 mm)  a grass creeping over paving
+  mask_a (2048 px)  r litter  g dirt  b puddle depth (0..25 mm)
+                    a over 0.5: grass creeping over paving; under 0.45: how much a place is walked on
   mask_b (1024 px)  r metres to a drop edge, + on the upper side (-0.4..0.4)  g terrace (exposed aggregate)  b damp  a cracked and settled
 """
 import json
@@ -27,8 +28,20 @@ W, D = 1880, 1780
 OUT = "data/cache/wear"
 PX = 90.0 / 2048
 FILM = 0.009                               # deepest a puddle gets, metres
-HARD = (2, 3, 4, 5, 8, 14)
+HARD = (2, 3, 4, 5, 8, 9, 14)                 # 9: under a mapped outline, here the paving below the canopy
 SOFT = (0, 1, 12, 13, 17)
+# Where four slabs have settled toward their crossing and keep a little water: x, z (moved to the nearest crossing of joints), half
+# length and half width in metres along the street grid, depth in mm.
+# PLACED: this is far below what the lidar can tell (it shows shallow hollows within 2 m of the first two). Each has its own mirror picture (labs/wear/mirror.ts), so there are no others.
+SETTLED = ((205.1, -83.3, 1.5, 0.85, 9), (221.9, -93.4, 1.35, 0.9, 9), (210.9, -95.3, 1.1, 0.65, 8), (195.4, -102.7, 1.2, 0.8, 9))
+JOINT = 1.5
+# Where people come from and go to: the doors, the top of the south steps, and the openings of the corner toward the campus.
+GOALS = tuple((x + site.S * 1.2, z + site.C * 1.2) for x, z in site.SILLS) + ((206.4, -72.2), (232.02, -88.2), (240.6, -107.0))
+OPENINGS = ((167.5, -82.0), (193.0, -72.5), (213.0, -72.5), (252.5, -92.0), (252.5, -101.0))
+
+
+TABLES = ((-55.7, -18.7), (-52.5, -17.0), (-49.7, -19.3), (-46.2, -18.9), (-42.5, -20.7), (-39.0, -20.4), (-55.8, -22.1), (-52.6, -20.4), (-49.4, -22.3),
+          (-46.0, -21.6), (-42.3, -23.6), (-39.1, -23.4), (-55.0, -25.0), (-52.5, -23.5), (-49.7, -25.0), (-46.0, -24.7), (-42.4, -26.4), (-52.6, -26.8))   # u, v: params.py UMBRELLAS
 
 
 def noise(size, seed, octaves=3, gain=0.5):
@@ -84,6 +97,8 @@ def solids(h, gx, gz):
         for b in s.get("blocks", []):
             if near(b["ring"]):
                 r = raster(b["ring"], gx, gz)
+                if b["lo"] > 2:                                 # a canopy overhead stands on nothing
+                    continue
                 up |= r & (b["hi"] > h + 0.1)
                 if b["hi"] > 5:
                     house |= r
@@ -175,6 +190,36 @@ def shortcuts(s, up, plants, gx, gz):
     return out
 
 
+def walked(up, soft, h, gx, gz):
+    """How much each place is walked on, 0..1: the shortest ways between every opening and every goal, kept off walls and beds."""
+    k = 8                                                       # 0.4 m cells
+    x, z, y = gx[k // 2::k, k // 2::k], gz[k // 2::k, k // 2::k], h[k // 2::k, k // 2::k]
+    shut = nd.binary_dilation(up, iterations=5)[k // 2::k, k // 2::k]
+    slow = 1 + 2.5 * np.exp(-nd.distance_transform_edt(~shut) * 0.4 / 0.7) + 7.0 * soft[k // 2::k, k // 2::k]
+    n, m = x.shape
+    idx = np.arange(n * m).reshape(n, m)
+    a, b, w = [], [], []
+    for dj, di in ((0, 1), (1, 0), (1, 1), (1, -1), (1, 2), (2, 1), (2, -1), (1, -2)):
+        p, q = idx[: n - dj, max(0, -di): m - max(0, di)].ravel(), idx[dj:, max(0, di): m + min(0, di)].ravel()
+        ok = ~shut.ravel()[p] & ~shut.ravel()[q] & (np.abs(y.ravel()[p] - y.ravel()[q]) < 0.4)
+        a.append(p[ok]); b.append(q[ok]); w.append((np.hypot(dj, di) * 0.4 * (slow.ravel()[p] + slow.ravel()[q]) / 2)[ok])
+    g = csr_matrix((np.concatenate(w), (np.concatenate(a), np.concatenate(b))), (n * m, n * m))
+    cell = lambda p: int(np.where(shut, 1e9, np.hypot(x - p[0], z - p[1])).argmin())
+    ends = [cell(p) for p in OPENINGS + GOALS]
+    _, back = dijkstra(g, directed=False, indices=ends, return_predecessors=True)
+    use = np.zeros(n * m)
+    for i in range(len(ends)):
+        for j in range(i):
+            at = ends[j]
+            while at >= 0 and at != ends[i]:
+                use[at] += 1
+                at = back[i, at]
+    use = nd.gaussian_filter(use.reshape(n, m), 1.5)               # people spread over a meter or so
+    use = np.clip(use / np.percentile(use[use > 0.05], 90), 0, 1) ** 0.6
+    out = nd.zoom(use, k, order=1)
+    return np.pad(out, ((0, max(0, D - out.shape[0])), (0, max(0, W - out.shape[1]))), mode="edge")[:D, :W]
+
+
 def plants_at():
     p = json.load(open("public/data/plants.json", encoding="utf-8"))["plants"]
     out = [np.c_[np.cumsum(v["x"]) / 100, np.cumsum(v["z"]) / 100] for v in p.values()]
@@ -217,14 +262,16 @@ def build():
         path = np.maximum(path, 1 - smooth(0.12, 0.62, off + (n2 - 0.5) * 0.25))
     pathOut = path * hard                                        # soil carried onto the paving where the path comes out
 
-    # Bark stays within a hand or two of its bed (0.2 m), and off flights of steps altogether.
+    # Bark lies within half a step of its bed, and off flights of steps altogether.
     litter = np.zeros((D, W))
     tread = dist(s == 14) < 0.2
-    spill = (1 - smooth(0.0, 0.1 + 0.1 * n3, toBed)) * smooth(0.25, 0.65, n1) * hard
+    spill = (1 - smooth(0.0, 0.12 + 0.36 * n3 * n1 * 2, toBed)) * (0.45 + 0.55 * smooth(0.25, 0.6, n1)) * hard
     litter = np.maximum(litter, spill * 0.95)
     litter = np.maximum(litter, corner * hard * (0.45 + 0.55 * n1))
     litter = np.maximum(litter, foot * hard * smooth(0.35, 0.75, n1) * 0.8)
-    litter = np.maximum(litter, (1 - smooth(0.0, 0.16, toWall)) * smooth(0.45, 0.75, n1) * hard * 0.7)
+    # drifts along the foot of walls and steps, in stretches a few meters long
+    drift = smooth(0.45, 0.62, n3 * 0.7 + n1 * 0.3)
+    litter = np.maximum(litter, (1 - smooth(0.02, 0.12 + 0.3 * drift * n1, np.minimum(toWall, np.where(upper, 9, toDrop)))) * drift * hard * 0.85)
     litter = np.maximum(litter, crown * hard * smooth(0.5, 0.85, n1 * 0.6 + n2 * 0.4) * 0.5)
     litter = np.maximum(litter, crown * lawn * smooth(0.4, 0.8, n1) * 0.5)
     litter = np.maximum(litter, (1 - smooth(0.25, 0.9, trunk)) * lawn * 0.9)
@@ -258,12 +305,26 @@ def build():
             if hard[a, b] and not floor[a, b] and not house[a, b] and all(np.hypot(x - q[0], z - q[1]) > 5 for q in drains):
                 drains.append([round(x, 2), round(z, 2), round(float(top), 3)])
         dep[m] = np.maximum(0, dep[m] - max(0, top - FILM))
-    water = full(nd.gaussian_filter(dep, 0.8))
-    water = np.where(hard & (toWall > 0.03) & ~floor, water, 0)
-    # a slab is not a mirror: 2 mm of unevenness decides the outline of a film of water
-    water = np.maximum(0, water - 0.0015 + (n1 - 0.5) * 0.004 + (n2 - 0.5) * 0.0025) * (water > 0.0012)
-    # what the sprinklers threw over the edge: damp paving beside lawns and some beds, running downhill
+    dried = smooth(0.0, 0.003, full(nd.gaussian_filter(dep, 0.8))) * hard * ~floor         # hollows that were wet once: a mark
     gzh, gxh = np.gradient(nd.gaussian_filter(h, 6), STEP)
+    water, pools = np.zeros((D, W)), []
+    c, s_ = np.cos(np.radians(30.71)), np.sin(np.radians(30.71))
+    for x, z, a, b, mm in SETTLED:
+        p, q = round((x * c - z * s_) / JOINT) * JOINT, round((x * s_ + z * c) / JOINT) * JOINT
+        x, z = p * c + q * s_, -p * s_ + q * c
+        e, g = (gx - x) * c - (gz - z) * s_, (gx - x) * s_ + (gz - z) * c
+        # slabs tilt toward the joints, so the outline is drawn out along them; the fall of the square pushes it downhill
+        j, i = int((z - Z0) / STEP), int((x - X0) / STEP)
+        fx, fz = gxh[j - 20:j + 20, i - 20:i + 20].mean(), gzh[j - 20:j + 20, i - 20:i + 20].mean()
+        l = max(np.hypot(fx, fz), 1e-4)
+        down = -((gx - x) * fx + (gz - z) * fz) / l
+        r = (np.abs(e) / a) ** 1.8 + (np.abs(g) / b) ** 1.8
+        pool = mm / 1000 * (1 - r + 0.35 * np.clip(down / a, -1, 1) * (r < 3) + (n1 - 0.5) * 1.1 + (n2 - 0.5) * 0.3)
+        run = np.maximum(np.exp(-(g / 0.05) ** 2) * (1 - smooth(0.9, 1.5, np.abs(e) / a)), np.exp(-(e / 0.05) ** 2) * (1 - smooth(0.9, 1.6, np.abs(g) / b)))
+        water = np.maximum(water, np.where(r < 3, pool + 0.0014 * run, 0))
+        pools.append([round(float(x), 3), round(float(z), 3)])
+    water = np.where(hard & (toWall > 0.03) & ~floor, np.maximum(0, water), 0)
+    # what the sprinklers threw over the edge: damp paving beside lawns and some beds, running downhill
     wetSrc = (1 - smooth(0.05, 0.9 * n3 + 0.25, np.minimum(toLawn, toBed + 0.25))) * hard * smooth(0.42, 0.62, noise(6.0, 9, 2))
     damp = wetSrc.copy()
     sl = np.hypot(gxh, gzh) + 1e-4
@@ -272,10 +333,18 @@ def build():
     for step in range(28):                                       # carried down the slope, 5 cm a time
         cur = nd.map_coordinates(cur, [jj + gzh / sl, ii + gxh / sl], order=1, mode="nearest") * 0.965
         damp = np.maximum(damp, cur * hard)
-    damp = np.maximum(damp, smooth(0.0, 0.002, nd.grey_dilation(nd.gaussian_filter(water, 2), size=7)))
+    damp *= 0.75
+    away = dist(water > 0.0004)                                  # the wet rim: water drawn into the concrete, a hand wide
+    damp = np.maximum(damp, 1 - smooth(0.05, 0.13 + 0.3 * n1 * n2, away))
+    damp = np.maximum(damp, 0.22 * dried)
     damp = np.clip(nd.gaussian_filter(damp, 1), 0, 1) * hard
 
     creep = (1 - smooth(0.0, 0.1 + 0.16 * n1, toLawn)) * hard
+    # feet: the lanes, a worn belt round the planters and along the steps, and the ground about the tables and doors
+    belt = (1 - smooth(0.35, 1.3 + 0.7 * n3, np.minimum(toWall, toDrop))) * (0.35 + 0.5 * n1)
+    eat = np.min([np.hypot(gx - site.xz(p, q)[0], gz - site.xz(p, q)[1]) for p, q in TABLES], axis=0)
+    tread_ = np.maximum.reduce([walked(up, soft, h, gx, gz), belt, 0.75 * (1 - smooth(0.9, 2.2, eat + (n1 - 0.5)))])
+    creep = np.where(creep > 0.02, 0.5 + 0.5 * creep, 0.45 * tread_ * hard)
 
     lim = 0.4
     toUp = np.where(upper, toDrop, -toDrop)
@@ -289,12 +358,12 @@ def build():
     A = np.dstack([enc(litter), enc(dirt), enc(water / 0.025), enc(creep)])
     B = np.dstack([enc(edge / lim * 0.5 + 0.5), enc(nd.gaussian_filter(terrace.astype(float), 0.8)), enc(damp), enc(crack)])
     info = {"cuts": [[round(float(t), 2) for t in c] for c in cuts], "puddles_m2": float((water > 0.0005).sum() * STEP**2), "deepest_mm": float(water.max() * 1000),
-            "standing_by_place": [], "drains": drains, "damp_m2": float((damp > 0.4).sum() * STEP**2)}
+            "standing_by_place": [], "pools": pools, "drains": drains, "damp_m2": float((damp > 0.4).sum() * STEP**2)}
     lab, n = nd.label(water > 0.0005)
     for i in np.argsort(-np.bincount(lab.ravel())[1:])[:14] + 1:
         m = lab == i
         info["standing_by_place"].append([round(float(gx[m].mean()), 1), round(float(gz[m].mean()), 1), round(float(m.sum() * STEP**2), 2), round(float(water[m].max() * 1000), 1)])
-    return A, B, info, dict(litter=litter, corner=corner, foot=foot, crown=crown, up=up, hard=hard, soft=soft, lawn=lawn, floor=floor, toWall=toWall, water=water, h=h, gx=gx, gz=gz, toBed=toBed, toLawn=toLawn, brk=brk, terrace=terrace, tread=tread, trunk=trunk, crack=crack, surf=s)
+    return A, B, info, dict(drift=drift, toFoot=np.minimum(toWall, np.where(upper, 9, toDrop)), litter=litter, corner=corner, foot=foot, crown=crown, up=up, hard=hard, soft=soft, lawn=lawn, floor=floor, toWall=toWall, water=water, h=h, gx=gx, gz=gz, toBed=toBed, toLawn=toLawn, brk=brk, terrace=terrace, tread=tread, trunk=trunk, crack=crack, surf=s)
 
 
 def resample(a, w, d, px):
@@ -312,8 +381,8 @@ def resample(a, w, d, px):
 def main():
     os.makedirs(OUT, exist_ok=True)
     A, B, info, _ = build()
-    Image.fromarray(resample(A, 2048, 1936, PX), "RGBA").save(f"{OUT}/mask_a.png")
-    Image.fromarray(resample(B, 1024, 968, PX * 2), "RGBA").save(f"{OUT}/mask_b.png")
+    Image.fromarray(resample(A, 2048, 2048, PX), "RGBA").save(f"{OUT}/mask_a.png")
+    Image.fromarray(resample(B, 1024, 1024, PX * 2), "RGBA").save(f"{OUT}/mask_b.png")
     json.dump(info, open(f"{OUT}/masks.json", "w"))
     print(json.dumps(info))
 

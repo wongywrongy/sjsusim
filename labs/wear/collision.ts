@@ -13,7 +13,7 @@ import { CORNER } from '../../shared/corner';
 const pct = (a: number[], p: number): number => (a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(a.length * p))]! * 10000) / 10 : 0);
 
 /** Every drawn triangle of the corner up to 6 m, in bins of a meter: the building model alone is far too big for a ray at a time. */
-function straightDown(drawn: Mesh[]) {
+export function straightDown(drawn: Mesh[]) {
   const bins = new Map<number, number[]>();
   const tri: number[] = [];
   const names: string[] = [];

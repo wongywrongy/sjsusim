@@ -81,6 +81,17 @@ percentile and 30 cm at the 99th. Anything that stands on the ground should ask 
 Checks: `npx vitest run src/nature`, and `npx tsx labs/nature/tools/ground-report.ts` (areas, triangle counts, open
 edges, a plan picture in `.tmp/nature/ground.png`; `--bumpy` for the test hills).
 
+## Worn ground at the Student Union corner (`?corner=1`)
+
+`wear/` adds dirt, cracks, worn lanes, spilled bark, puddles and litter inside x 165..255, z -155..-70. It is off by default and
+never on at low quality; then the ground's shader is the plain one. `wear/shader.ts` goes into the ground material as a second layer
+(`setGroundWear` in `ground/layer.ts`), `wear/decals.ts` draws all marks as one mesh, `wear/steps.ts` gives the south steps level treads.
+
+Rebuild in this order (Python from the repo root with `.venv/Scripts/python.exe -m`):
+`labs/nature/tools/build-ground.ts`, `wear-classes.ts`, `pipeline.wear.surface`, `build-wear.ts`, `wear-heights.ts`,
+`pipeline.wear.masks`, `.plants`, `.detail`, `.decals` (needs the leaf photos), `.scatter`, `node labs/nature/tools/wear-mirror.mjs` (what the puddles mirror, taken in the game), then
+`node pipeline/city_photo/pack.mjs data/cache/wear public/textures/nature/wear '["mask_a.ktx2", ...]'` with the names of the files to pack.
+
 ## Rebuilding the assets
 
 | What | Command | Notes |

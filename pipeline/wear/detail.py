@@ -1,8 +1,8 @@
 """Relief seen up close, made from nothing but numbers: four tiling pictures of 1024 px, one square metre each.
 
-    .venv/Scripts/python.exe -m pipeline.wear.detail      then pipeline/wear/pack.mjs
+    .venv/Scripts/python.exe -m pipeline.wear.detail      then node pipeline/city_photo/pack.mjs
 
-  0 aggregate  exposed pebbles in cement      1 concrete  sand, pits, trowel marks, hairlines
+  0 aggregate  exposed pebbles in cement      1 concrete  sand, pits, broom marks
   2 litter     bark chips and leaf bits       3 grass     short blades lying over an edge
   r, g normal (x right, y up in the picture)  b height  a tone
 """
@@ -93,7 +93,6 @@ def smooth(a, b, x):
 def concrete():
     h = 0.62 + 0.22 * (fbm(10, 21, 4) - 0.5) + 0.2 * (fbm(180, 22, 2) - 0.5)
     rng = np.random.default_rng(23)
-    j, i = np.meshgrid(np.arange(N), np.arange(N), indexing="ij")
     crowd = fbm(6, 24, 2)
     pits = np.zeros((N, N))
     for _ in range(2600):
@@ -112,13 +111,8 @@ def concrete():
     lines = nd.gaussian_filter1d(lines, 0.8, axis=0, mode="wrap")
     lines = (lines - lines.mean()) / lines.std()
     h += 0.045 * lines * smooth(0.3, 0.6, fbm(4, 26, 2))
-    # hairlines: the borders of large wobbling cells, broken up
-    warp = [(fbm(9, 30 + q, 4) - 0.5) * 120 for q in (0, 5)]
-    d, _, _, _ = cells(16, 27, 1)
-    e = nd.map_coordinates(d[..., 1] - d[..., 0], [j + warp[0], i + warp[1]], order=1, mode="grid-wrap")
-    hair = np.clip(1.3 - e / 1.5, 0, 1) * smooth(0.66, 0.76, fbm(5, 28, 2))
-    h -= 0.4 * hair
-    tone = 0.5 + 0.5 * (fbm(14, 29, 5) - 0.5) + 0.18 * (fbm(200, 33, 2) - 0.5) - 0.3 * pits - 0.45 * hair
+    # no cracks here: the eye finds the same one again on the next slab. The shader draws them, each slab its own.
+    tone = 0.5 + 0.5 * (fbm(14, 29, 5) - 0.5) + 0.18 * (fbm(200, 33, 2) - 0.5) - 0.3 * pits
     return pack(np.clip(h, 0, 1), np.clip(tone, 0, 1), 2.2)
 
 

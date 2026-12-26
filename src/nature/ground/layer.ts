@@ -19,6 +19,8 @@ export interface GroundLayer {
    * gId (surface id, see SURF), gWall, gFw and uGColor[gId], and change gAlbedo and gRough.
    */
   main: string;
+  /** Statements that run once the light is summed up; they may change reflectedLight. */
+  late?: string;
 }
 
 /** What ground materials read. `version` counts the changes, for the program cache. */
@@ -28,5 +30,16 @@ export const groundLayer: { layer: GroundLayer | null; version: number; material
 export function setGroundLayer(layer: GroundLayer | null): void {
   groundLayer.layer = layer;
   groundLayer.version++;
+  for (const recompile of groundLayer.materials) recompile();
+}
+
+/**
+ * A second layer, over the first: the wear of the one corner that is finished (src/nature/wear/). Set once, before the ground is
+ * made, and only while the corner is on (shared/corner.ts). Without it nothing of it reaches the ground's program or its cache key.
+ */
+export const groundWear: { layer: GroundLayer | null } = { layer: null };
+
+export function setGroundWear(layer: GroundLayer | null): void {
+  groundWear.layer = layer;
   for (const recompile of groundLayer.materials) recompile();
 }

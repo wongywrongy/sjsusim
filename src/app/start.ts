@@ -38,6 +38,7 @@ import { Compiler } from '../stream/compile';
 import { settings as playerSettings } from '../ui/settings';
 import { UI } from '../ui/ui';
 import { cornerOn } from '../../shared/corner';
+import { levelTreads } from '../nature/wear/steps';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
 
 export interface StartOptions extends Composition {
@@ -204,7 +205,7 @@ async function loadWorld(assets: Assets, params: ViewParams): Promise<World> {
         .then((json) => {
           const { file, dropped } = checkStructures(json);
           if (dropped.length) console.warn(`[app] structures.json: ${dropped.length} parts left out: ${dropped.slice(0, 8).join('; ')}`);
-          return file;
+          return cornerOn ? levelTreads(file) : file;
         })
         .catch((e: Error) => {
           console.warn(`[app] structures.json could not be used (${e.message}). No terraces or outside stairs.`);

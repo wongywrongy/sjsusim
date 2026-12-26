@@ -21,6 +21,10 @@ layer, plus its real-world tile size and mean colour.
 
 Licenses: https://polyhaven.com/license and https://docs.ambientcg.com/license/.
 
+## Worn ground (`public/textures/nature/wear/`)
+
+Leaves in `decal_*.ktx2`: LeafSet015, 022, 024, 028 and 030, ambientCG, CC0 1.0, https://ambientcg.com/view?id=LeafSet015 (same address for the others). `mirror.ktx2` is a picture of our own game (`labs/wear/mirror.ts`), without the ground. Everything else there is drawn by `pipeline/wear/`.
+
 ## Street furniture (`public/models/nature/furniture/`)
 
 Bench, picnic table, lamp post, bike rack, waste bin and bollard are original models, built from nothing by
