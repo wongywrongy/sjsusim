@@ -17,7 +17,7 @@ import { FAMILY_ORDER, GLASS_GROUP } from './pack';
 import { type Fine, type Item, type ItemInit, type Level, makeItem } from './planner';
 import type { Reconciled, ToMake } from './reconcile';
 import { type StreamSettings, midOf } from './settings';
-import { glassCasts } from './shadow';
+import { casters, glassCasts } from './shadow';
 import { type RegionInfo, type RegionLine, type TileInfo, type WorldBox, tileOrigin } from './tile-index';
 
 export const TILE_POOL = 'tiles';
@@ -153,6 +153,7 @@ export class TileLayer {
       done: () => {
         if (left.length > 0 || !made.every((f) => f.uploaded())) return false;
         for (const f of made) f.warm(false);
+        casters.version++;
         return true;
       },
       discard: () => this.close(region),
@@ -161,6 +162,7 @@ export class TileLayer {
 
   /** Free the region and everything in it. The caller stops the downloads of its tiles and takes them off the planner. */
   close(region: RegionItem): void {
+    casters.version++;
     for (const t of region.tiles) for (const l of [0, 1] as const) this.dropLevel(t, l);
     for (const f of region.far) {
       f.dispose();
@@ -254,14 +256,19 @@ export class TileLayer {
 
   /** Put every mesh of a tile in the state that `shown` asks for: who is seen, who throws the shadow. */
   private settle(item: TileItem): void {
+    casters.version++;
     const { shown, levels } = item;
     const [wide0, wide1] = this.s.shadowWidth;
     // [from, below) in meters of shadow-view width, per level.
     const cast: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+    let shared = false;
     if (shown === 0) {
-      const spare = item.state[1] === 'ready' && levels[1] !== null;
-      cast[0] = [0, spare ? wide0 : Infinity];
-      if (spare) cast[1] = [wide0, Infinity];
+      // Full close to the camera, light further away and in wider views, and only the outline in the widest.
+      shared = item.state[1] === 'ready' && levels[1] !== null;
+      const widest = item.far.length > 0 ? Math.max(2 * wide0, 300) : Infinity;
+      cast[0] = [0, shared ? wide0 : widest];
+      if (shared) cast[1] = [0, widest];
+      cast[2] = [widest, Infinity];
     } else if (shown === 1) {
       cast[1] = [0, wide1];
       cast[2] = [wide1, Infinity];
@@ -275,7 +282,10 @@ export class TileLayer {
       mesh.seen = false;
       mesh.refresh();
     }
+    const b = item.box;
+    const box = shared ? new Box3(new Vector3(b[0], b[1], b[2]), new Vector3(b[3], b[4], b[5])) : null;
     for (const level of [0, 1] as const) {
+      const share = box ? { full: level === 0, wide: wide0, box } : null;
       const [from, below] = item.state[level] === 'ready' ? cast[level]! : [0, 0];
       for (const c of levels[level] ?? []) {
         c.meshes.forEach(({ group, mesh }, i) => {
@@ -283,6 +293,7 @@ export class TileLayer {
           mesh.seen = shown === level;
           // The first mesh of a chunk casts for all of it (see mesh.ts).
           mesh.casts(from, i === 0 ? below : from);
+          mesh.share = share;
           mesh.refresh();
         });
       }
@@ -296,6 +307,7 @@ export class TileLayer {
 
   /** The glass of some building has started or stopped casting. */
   shade(): void {
+    casters.version++;
     for (const r of this.regions) for (const t of r.tiles) for (const c of t.levels.flatMap((l) => l ?? [])) c.shade();
   }
 

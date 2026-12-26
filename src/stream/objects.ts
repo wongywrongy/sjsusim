@@ -6,7 +6,7 @@
  * plus what streaming adds: nearest first, unloading, one texture at a time, and a plain block in a building's place
  * until its first file is there.
  */
-import { type BufferGeometry, DoubleSide, type Frustum, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Side, type Texture, type WebGLRenderer } from 'three';
+import { Box3, type BufferGeometry, DoubleSide, type Frustum, Group, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Side, type Texture, Vector3, type WebGLRenderer } from 'three';
 import { addEntry, placeholderMaterial, toMesh } from '../app/buildings';
 import { MeshBuilder, extrudePolygon } from '../app/extrude';
 import type { Placement } from '../app/placements';
@@ -16,8 +16,8 @@ import type { Compiler } from './compile';
 import { type Detail, NO_DETAIL } from './detail';
 import type { Fader, Lane } from './fade';
 import { type Fine, type Item, type Level, makeItem } from './planner';
-import { Passes, shadowWidth } from './mesh';
-import { glassCasts, isGlassMesh } from './shadow';
+import { Passes, cornersOf, inFrustum, isClose, shadowWidth } from './mesh';
+import { casters, glassCasts, isGlassMesh } from './shadow';
 import type { StreamSettings } from './settings';
 import type { Zone, ZoneFiles } from './zones';
 
@@ -335,6 +335,7 @@ export class ObjectLayer {
   drop(item: ObjectItem, level: Fine): void {
     const made = item.levels[level];
     if (!made) return;
+    casters.version++;
     item.zone?.onFree?.();
     item.levels[level] = null;
     made.root.removeFromParent();
@@ -356,6 +357,7 @@ export class ObjectLayer {
 
   /** Zones decide for themselves what casts. The plain block's material is shared, and nobody looks out of it. */
   private cast(item: ObjectItem, p: Part): void {
+    casters.version++;
     const open = !item.zone && !glassCasts(item.id);
     p.mesh.castShadow = p.casts && !(open && p.glass);
     if (!item.zone && p.mesh !== item.block) [p.solid].flat().forEach((m, i) => (m.shadowSide = open ? DoubleSide : p.sides[i]!));
@@ -368,17 +370,35 @@ export class ObjectLayer {
   private choosePasses(item: ObjectItem, level: Fine, made: Loaded): void {
     const radius = item.placement?.radius ?? Infinity;
     // A statue's details are lost in the shadow of the middle distance already.
-    const wide = Math.min(Math.max(this.s.shadowWidth[0], NARROW), Math.max(40, radius * 20));
+    const wide = Math.min(Math.max(this.s.shadowWidth[0], NARROW), Math.max(40, radius * 8));
+    const [x0, y0, z0, x1, y1, z1] = item.box;
+    const turf = new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
     const widest = radius * CASTS_UP_TO;
     for (const p of made.parts) {
       const { mesh } = p;
       if (!mesh.isMesh) continue;
+      // Its own box, turned with it: the sphere three.js uses is far too big for a wall or a roof.
+      const boxed = !(mesh as { isInstancedMesh?: boolean }).isInstancedMesh && !(mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh && mesh.geometry.morphAttributes.position === undefined;
+      let corners: Float32Array | null = null;
+      let [atX, atZ, turn] = [0, 0, 0];
+      const inside = (frustum: Frustum): boolean => {
+        if (!boxed || !mesh.frustumCulled) return frustum.intersectsObject(mesh);
+        const e = mesh.matrixWorld.elements;
+        if (!corners || e[12] !== atX || e[14] !== atZ || e[0] !== turn) {
+          [atX, atZ, turn] = [e[12]!, e[14]!, e[0]!];
+          if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+          corners = cornersOf(mesh.geometry.boundingBox!, mesh.matrixWorld);
+        }
+        return inFrustum(frustum, corners);
+      };
       mesh.intersectsFrustum = (frustum: Frustum) => {
-        if (this.passes.isCamera(frustum)) return p.seen && frustum.intersectsObject(mesh);
+        if (this.passes.isCamera(frustum)) return p.seen && inside(frustum);
         const width = shadowWidth(frustum);
         if (width > widest) return false;
-        if (level === 0 ? width >= wide && item.levels[1]?.standsIn : made.standsIn && width < wide) return false;
-        return frustum.intersectsObject(mesh);
+        // The light version casts in wide views, and in every view for a building that is not close.
+        const light = width >= wide || !isClose(turf);
+        if (level === 0 ? light && item.levels[1]?.standsIn : made.standsIn && !light) return false;
+        return inside(frustum);
       };
     }
   }

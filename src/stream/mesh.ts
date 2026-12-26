@@ -2,8 +2,9 @@
  * Tile meshes: one vertex buffer set per chunk, one mesh per draw group in it (or one for a region's whole far level),
  * and control over which render pass draws which mesh.
  */
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, type Frustum, type Material, Mesh, Sphere, Vector3, type WebGLRenderer } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, type Frustum, type Material, type Matrix4, Mesh, Sphere, Vector3, type WebGLRenderer } from 'three';
 import type { GpuChunk, GpuPart } from './format';
+import { casters } from './shadow';
 
 /**
  * Tells the camera pass from the shadow passes. three.js asks every object "are you in this frustum?" once per pass,
@@ -20,6 +21,7 @@ export class Passes {
   }
 
   isCamera(frustum: Frustum): boolean {
+    if (casters.listing) return false;
     const { frame } = this.renderer.info.render;
     if (frame !== this.frame) {
       this.frame = frame;
@@ -35,6 +37,45 @@ export function shadowWidth(frustum: Frustum): number {
   return a!.normal.dot(b!.normal) < -0.999 ? a!.constant + b!.constant : 0;
 }
 
+/**
+ * Up to this many meters from the camera a building throws the shadow of its full version. That is as far as the second
+ * square of the sun's shadow map reaches: a wall in there would show it if another version of itself shaded it. What
+ * stands further away only throws its outline in there, and for that the light version is enough.
+ */
+const CASTS_FULL = 60;
+
+/** Eight corners of a box, for tests that are exact for turned boxes. */
+export function cornersOf(box: Box3, matrix: Matrix4): Float32Array {
+  const out = new Float32Array(24);
+  for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(matrix).toArray(out, i * 3);
+  }
+  return out;
+}
+const corner = new Vector3();
+
+/** False if all corners lie outside one of the planes. */
+export function inFrustum(frustum: Frustum, c: Float32Array): boolean {
+  for (const { normal: n, constant } of frustum.planes) {
+    let out = true;
+    for (let i = 0; i < 24 && out; i += 3) out = n.x * c[i]! + n.y * c[i + 1]! + n.z * c[i + 2]! + constant < 0;
+    if (out) return false;
+  }
+  return true;
+}
+
+/** The camera is close enough to this box for the full version to cast. */
+export const isClose = (b: Box3): boolean => {
+  const { x, y, z } = casters.eye;
+  return Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.y - y, 0, y - b.max.y), Math.max(b.min.z - z, 0, z - b.max.z)) <= CASTS_FULL;
+};
+
+export interface Share {
+  full: boolean;
+  wide: number;
+  box: Box3;
+}
+
 export class StreamMesh extends Mesh<BufferGeometry, Material> {
   /** The camera draws it. */
   seen = false;
@@ -43,6 +84,8 @@ export class StreamMesh extends Mesh<BufferGeometry, Material> {
   /** It throws a shadow in shadow views from this many meters wide, up to that many. */
   castFrom = 0;
   castBelow = 0;
+  /** Two levels share the views below `wide` meters: the full one casts while `box` is close to the camera, the light one while it isn't. */
+  share: Share | null = null;
   /** World bounds. A box culls flat tiles far better than the sphere three.js uses. */
   readonly box: Box3;
   private readonly passes: Passes;
@@ -72,7 +115,9 @@ export class StreamMesh extends Mesh<BufferGeometry, Material> {
     if (this.passes.isCamera(frustum)) return this.warming || (this.seen && frustum.intersectsBox(this.box));
     if (this.warming) return false;
     const width = shadowWidth(frustum);
-    return width >= this.castFrom && width < this.castBelow && frustum.intersectsBox(this.box);
+    if (!(width >= this.castFrom && width < this.castBelow && frustum.intersectsBox(this.box))) return false;
+    const { share } = this;
+    return share === null || (width < share.wide && isClose(share.box)) === share.full;
   }
 
   /** The vertex arrays are dropped once the GPU has them. Collision and picking use the manifest. */

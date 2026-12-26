@@ -11,6 +11,16 @@
  * Works for landmark GLBs and generated buildings alike, whether or not the building is loaded at that moment, before
  * and after the stream system starts. No imports.
  */
+
+/**
+ * version: counts up whenever a building or a model starts or stops throwing a shadow, or throws another one. The light redraws then.
+ * eye: where the camera was when the light made its list of what to draw. Which version of a building casts is decided
+ * from there, so that the answer stays the same until the list is done.
+ * texel: meters per pixel of the square that is being listed or drawn.
+ * listing: it is making that list right now, so a frustum that is asked about is the sun's, not the camera's.
+ */
+export const casters = { version: 0, eye: { x: 0, y: 0, z: 0 }, texel: 0, listing: false };
+
 interface MaterialLike {
   name?: string;
   transparent?: boolean;

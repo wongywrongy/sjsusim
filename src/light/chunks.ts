@@ -52,6 +52,7 @@ export const SHARED_GLSL = /* glsl */ `
 #define LC_U_DEBUG ${U.DEBUG}
 #define LC_U_CASCADES ${U.CASCADES}
 #define LC_U_PREV ${U.PREV}
+#define LC_U_WINDOWS ${U.WINDOWS}
 uniform highp vec4 lcU[ ${U.COUNT} ];
 uniform sampler2D lcSky;
 
@@ -404,8 +405,11 @@ float lcSunShadow( sampler2DShadow map, float ndl ) {
 	for ( int i = 3; i >= 0; i -- ) {
 		vec4 info = lcU[ LC_U_CASCADES + i * 4 + 3 ];
 		vec3 c = lcPlace( i, ndl, 1.0 );
-		vec2 e = abs( ( c.xy - info.yz ) * 4.0 - 1.0 );
-		float d = max( max( e.x, e.y ), step( 1.0, c.z ) * 2.0 );
+		vec2 t = ( c.xy - info.yz ) * 4.0 - 1.0;
+		vec4 used = lcU[ LC_U_WINDOWS + i ];
+		vec2 e = abs( ( t - used.xy ) * used.z );
+		// The part in use normally lies inside the square; after a fast turn it may stick out until the next one is drawn.
+		float d = max( max( e.x, e.y ), max( step( 0.985, max( abs( t.x ), abs( t.y ) ) ), step( 1.0, c.z ) ) * 2.0 );
 		if ( info.x > 0.0 && d < 0.985 ) {
 			at = i;
 			edge = d;

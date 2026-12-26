@@ -6,10 +6,11 @@
  *
  * It lights every built-in three.js material in the scene; other tracks add no lights of their own.
  */
-import { Color, CustomToneMapping, DirectionalLight, FogExp2, PCFShadowMap, type Object3D, type Scene, Vector2, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { Color, CustomToneMapping, DirectionalLight, FogExp2, PCFShadowMap, type Object3D, type Scene, Vector2, type WebGLRenderer } from 'three';
 import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, StructuresFile, TreeRecord } from '../../shared/types';
 import type { AppContext } from '../app/context';
 import { isStreetLight } from '../nature/lamps';
+import { casters } from '../stream/shadow';
 import { luminance } from './atmosphere';
 import { installChunks } from './chunks';
 import { type Daylight, daylightFrom } from './daylight';
@@ -104,6 +105,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
   let mostPerCell = 0;
   let hours = Number.NaN;
   let geometries = -1;
+  let castersSeen = -1;
   let picture: Picture | null = null;
   let share: AppContext['renderScale'];
   let models: Object3D | null = null;
@@ -234,10 +236,8 @@ export function createLight(given: LightOptions = {}): LightSystem {
 
       sun = new DirectionalLight(0xffffff, 1);
       sun.name = 'light:sun';
-      shadow = new SunShadow({ tile: level.tile, reach: level.cascades, live: level.live, refresh: level.refresh });
+      shadow = new SunShadow({ tile: level.tile, reach: level.cascades, live: level.live, refresh: level.refresh }, renderer, ctx.scene);
       (sun as { shadow: unknown }).shadow = shadow;
-      // On the graphics card now: another system may draw a warm-up frame before the first shadow has been drawn.
-      renderer.initRenderTarget(shadow.map as unknown as WebGLRenderTarget);
       sun.castShadow = true;
       ctx.scene.add(sun, sun.target, sky.dome);
       if (sky.stars) ctx.scene.add(sky.stars);
@@ -293,8 +293,10 @@ export function createLight(given: LightOptions = {}): LightSystem {
       renderer.toneMappingExposure = now.exposure * 2 ** (eased.value + (o.ev ?? 0));
       if (jumped) picture?.cut();
 
-      // Models that arrive or leave change the cached far shadows; so does a jump.
-      if (jumped || renderer.info.memory.geometries !== geometries) shadow.invalidate();
+      // A jump needs new shadows at once; models that arrive, leave or change their level of detail can wait for their turn.
+      if (jumped) shadow.invalidate();
+      if (renderer.info.memory.geometries !== geometries || casters.version !== castersSeen) shadow.changed();
+      castersSeen = casters.version;
       if (renderer.info.memory.geometries !== geometries || ++sideCheck % 120 === 0) closeShadows(ctx.scene);
       geometries = renderer.info.memory.geometries;
       shadow.prepare(cam);
@@ -321,7 +323,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
       date = d;
       hours = Number.NaN;
     },
-    refreshShadows: () => shadow?.invalidate(),
+    refreshShadows: () => shadow?.changed(),
     stats: () => ({
       textureMB: Math.round(((maps?.bytes ?? 0) + (shadow?.bytes ?? 0) + (sky?.bytes ?? 0) + lampBytes) / 1e4) / 100,
       shadowTiles: shadow?.drawn ?? 0,

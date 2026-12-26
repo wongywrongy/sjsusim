@@ -41,7 +41,9 @@ export const U = {
   CASCADES: 24,
   /** Last frame's view-projection for screen-space occlusion: rows x, y, w; then the drawn share of its map (width, height) and the last drawn pixel's middle. */
   PREV: 40,
-  COUNT: 44,
+  /** Per cascade: middle of the part of its square that is in use (from the square's middle, -1 to 1), 1 / half its width. */
+  WINDOWS: 44,
+  COUNT: 48,
 } as const;
 
 /** The shadow atlas is always 2 x 2 tiles. */
