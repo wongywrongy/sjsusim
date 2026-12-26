@@ -26,7 +26,7 @@ import { dedup, getBounds, getTextureColorSpace, listTextureSlots, prune, quanti
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
-import { parseArgs } from './lib/chrome.mjs';
+import { isMain, parseArgs } from './lib/chrome.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 
 const MB = 1e6;
@@ -188,7 +188,7 @@ async function main() {
   console.log(`wrote ${target}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(`[optimize] ${e.message}`);
     process.exit(1);

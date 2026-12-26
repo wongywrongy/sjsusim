@@ -15,6 +15,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finalGlb, gpuPath, sharpPath } from './gpu-models.mjs';
+import { isMain } from './lib/chrome.mjs';
 import { gpuBytes, pictureSize, weighGlb } from './lib/glb.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -124,4 +125,4 @@ function main() {
   process.exit(over.length ? 1 : 0);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

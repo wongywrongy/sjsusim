@@ -25,8 +25,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { fileURLToPath } from 'node:url';
-import { parseArgs, root } from './lib/chrome.mjs';
+import { isMain, parseArgs, root } from './lib/chrome.mjs';
 import { gpuBytes, pictureSize } from './lib/glb.mjs';
 
 /** Raise it when the files change shape: all are written again. */
@@ -390,7 +389,7 @@ async function main() {
   console.log(`[gpu-models] ${Object.keys(files).length} files, ${stale.length} made or removed, ${jobs.size} pictures encoded, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === join(process.argv[1])) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(`[gpu-models] FAILED: ${e.stack ?? e}`);
     process.exit(1);

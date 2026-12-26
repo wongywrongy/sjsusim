@@ -1,9 +1,13 @@
 // Shared by the measuring scripts: a lock, Chrome on a chosen graphics adapter, and slowing the network and CPU.
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+/** Is this the file that was started? Also when its folder is reached through a link, as /tmp is on a Mac: `isMain(import.meta.url)`. */
+export const isMain = (url) => !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url));
 
 /** The integrated AMD chip is off limits (owner's order). Scripts that still ask for 'amd' get the 4090. */
 export const GPUS = {
