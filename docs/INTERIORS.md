@@ -28,7 +28,7 @@ twelve generated ones (tier 3). None is finished: all 17 count as approximate. T
 | Building | Tier | Status | Plan | Photos inside | Modeling note | Now |
 |---|---|---|---|---|---|---|
 | Student Union | 1 | approximate | all three levels | good, but none of the bowling center, theater, bookstore or food court | `interior-student-union.md` | All three levels: the atrium and its stairs, the corridors, the junction with the information center, the study space, the bookstore front, the dining hall, bowling and billiards, the coffee shop, one ballroom with its foyer and one meeting room. 8 of 19 doors open. The theater, the offices, the Welcome Center and the other ballrooms and meeting rooms are missing; their doors stay shut. Dining and bowling are laid out without a photo |
-| King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8, with 8 open doors on the campus and the city side. The atrium, the escalators and the reading room follow photos; where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing |
+| King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8, with 8 open doors on the campus and the city side. The atrium and the escalators follow photos, the reading room and glass corner on floor 8 a tour video (room by room below); where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing |
 | Tower Hall: Morris Dailey Auditorium | 1 | approximate | none | three, all toward the stage | `interior-morris-dailey.md` | The hall, stage, balcony, lobby and upper foyer. The main entrance is open, the other 15 doors are shut. No photo shows the lobby, the foyer, the rear wall or the balcony, so those are guesses. The rest of Tower Hall is closed |
 | Event Center | 1 | approximate | published seating and floor plans, looked at online; not in `refs/` | arena and concourse | `interior-event-center.md` | The lobby, the concourse with its foyers and food stands, the seating bowl and the arena floor. All 13 doors are open. The 4,010 fixed seats follow the seating plan. Locker rooms, offices and backstage are missing |
 | Spartan Recreation and Aquatic Center | 1 | approximate | none | good; where the rooms are is worked out from sight lines | `interior-rec-center.md` | The entrance lobby, climbing hall, fitness and machine floors, cardio deck and running track, gym, multi-activity court, studios, a multipurpose room and two terraces. 8 of 17 doors open. Where the inside walls and the upper floor's rooms run is a guess, listed in `rec_center_sources.json`. Changing rooms and offices are missing; the pools are outdoors |
@@ -54,6 +54,22 @@ The real rooms of the tier 3 buildings need the Classroom Search Tool, by hand, 
 
 **Keep this table up to date.** Change the status when a file lands in `public/data/interiors/` or a building's doors start to open
 (`"opens": true` in `public/data/interiors/index.json`).
+
+### Room by room: real, estimated or invented
+
+**Real** means seen in footage or photos and sized from them. **Estimated** means it exists, but its size or place is worked out. **Invented** means nothing shows it.
+Rooms are added here as they are checked against the owner's reference videos (looked at only, never in the project).
+
+| Building, floor | Room | State | From | Not known |
+|---|---|---|---|---|
+| King Library, 8 | Reading room | real | video 2024, photos; column places agree within a few pixels of the video | east end, doors, north windows; beam thickness; the last rows of desks stand under our low ceiling |
+| King Library, 8 | Glass corner, west end | real layout, estimated sizes | video 2024 | place of the square column, about 1 m; which side the camera stood, about 2 m |
+| King Library, 8 | Shelves beside the reading room | real look, estimated plan | video 2024 | how many rows, how high |
+| King Library, 8 | Glass study rooms | real look, invented place | video 2024 | where on the floor they are |
+| King Library, 8 | Stairs, lifts, toilets, east half, south side | invented | repeats floor 6 | everything |
+
+How people use floor 8, for the library regulars (part B3): few people, far apart, one to a table, the west end near the light first; nobody sits at a stranger's table
+while others are free; chairs are left pulled out or turned to the window. Seen in 18 seconds of video, so a guess.
 
 ## Tier 1
 

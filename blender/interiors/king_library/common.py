@@ -17,7 +17,9 @@ DARK = ("satin", "#1b1e20")
 CEILING = ("acoustic", "#cfd2d2")      # grey perforated metal between the lights
 CARPET = ("carpet", "#8d8f8e")
 RUNNER = ("carpet", "#6a6d70")
-BLUECARPET = ("carpet", "#6f7c8a")
+BLUECARPET = ("fabric", "#4c5164")      # floor 8's reading room: plain, small weave, dark blue-grey [video]
+HONEY = ("oak", "#e8c18a")              # floor 8: panels, columns and band [video]
+DARKCEIL = ("acoustic", "#3b3d3e")      # floor 8, over the shelves [video]
 T_CREAM, T_GREY, T_BLUE = ("terrazzo", "#d3d0c6"), ("terrazzo", "#7f8386"), ("terrazzo", "#2f4c93")
 FRAME = ("alu", "#aab0b2")
 SASH = ("satin", "#d5d8d8")
@@ -193,7 +195,7 @@ def daylight(B, a, b, z0, z1, n, share):
         B.window((a[0] + (b[0] - a[0]) * t - n[0] * o, a[1] + (b[1] - a[1]) * t - n[1] * o, (z0 + z1) / 2), (n[0], n[1], 0), 1.0, 1.0, L / k * (z1 - z0) * share)
 
 
-def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(), only=None, base=BASE, shelf=True, day=True, step=1.5, flush=None):
+def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(), only=None, base=BASE, shelf=True, day=True, step=1.5, flush=None, rails=(2.6, 5.2)):
     """Inner faces of the outer walls of one floor: walls with the exterior's windows, glass where the exterior has glass fronts.
     ring: the exterior outline. open_at: [(a, b, head)] door openings. only: function (p, q) -> bool, edges to draw.
     flush: function (p, q) -> bool, edges without a wall, where the floor runs to the outline.
@@ -209,7 +211,7 @@ def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(),
         fronts = []
         for g in F.X["glazedFronts"]:
             if g["h"] <= lo + 1.5 <= g["h"] + g["height"] and g["kind"] != "skylight":
-                s = _on_edge(p, d, n, L, g["a"], g["b"], 0.35)
+                s = _on_edge(p, d, n, L, g["a"], g["b"], 0.42)          # 0.35 missed the glass at the sail's north side by 5 mm
                 if s:
                     fronts.append(s)
         glass = sum(b - a for a, b in fronts) > 0.6 * L
@@ -249,7 +251,7 @@ def perimeter(B, lv, ring, lo, hi, surf=WHITE, top=None, floor=None, open_at=(),
         spans = [(max(0.0, x - off), min(L, y - off)) for x, y in e["fronts"]] if e["glass"] else []
         P = lambda s: (a[0] + d[0] * s, a[1] + d[1] * s)
         for x, y in spans:
-            tr = tuple(t for t in (lo + 2.6, lo + 5.2) if t < top - 0.6)
+            tr = tuple(lo + t for t in rails if lo + t < top - 0.6)
             g = [(y - s1, y - s0, head) for s0, s1, head in doors if s0 > x - 0.1 and s1 < y + 0.1]
             glazing(B, P(y), P(x), floor if floor is not None else lo, top, step=step, transoms=tr, frame=FRAME, w=0.06, d=0.12, gaps=g)
             if day:
@@ -331,16 +333,21 @@ def column(B, u, v, lo, hi, w=0.76, surf=WHITE, block=True):
         post(B, ring_of(u - w / 2, v - w / 2, u + w / 2, v + w / 2), lo - 0.2, hi)
 
 
-def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None):
+def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None, wood=VENEER, head=0.38, strip=None):
     """The round columns of the ground floor: honey veneer over a polished steel foot, a glowing slot on the hall side. [photo]"""
     m = B.m
     top = veneer or min(hi - 0.25, lo + 4.75)
     m.cyl((u, v, lo), (u, v, lo + collar), r + 0.02, STEEL, 28)
     m.cyl((u, v, lo + collar), (u, v, lo + collar + 0.012), r + 0.02, STEEL, 28, caps=True)
-    m.cyl((u, v, lo + collar + 0.012), (u, v, top), r, VENEER, 28)
-    m.cyl((u, v, top - 0.001), (u, v, top), r, VENEER, 28, caps=True)
+    m.cyl((u, v, lo + collar + 0.012), (u, v, top), r, wood, 28)
+    m.cyl((u, v, top - 0.001), (u, v, top), r, wood, 28, caps=True)
     if hi > top + 0.02:
-        m.box(u - 0.38, v - 0.38, top, u + 0.38, v + 0.38, hi, WHITE, skip="TB")
+        m.box(u - head, v - head, top, u + head, v + head, hi, WHITE, skip="B")
+    if strip:                                               # a dark strip up one side [video]
+        a = math.atan2(strip[1], strip[0])
+        q = [(u + (r + 0.006) * math.cos(a + s), v + (r + 0.006) * math.sin(a + s)) for s in (-0.24, 0.0, 0.24)]
+        for p0, p1 in zip(q, q[1:]):
+            m.upright(p0, p1, lo + collar + 0.02, top, DARK)
     if face:
         a = math.atan2(face[1], face[0])
         e = 0.03 / r
@@ -349,11 +356,13 @@ def wood_column(B, u, v, lo, hi, r=0.72, collar=1.08, face=None, veneer=None):
     post(B, [(u + r * math.cos(t * math.pi / 5), v + r * math.sin(t * math.pi / 5)) for t in range(10)], lo - 0.2, hi)
 
 
-def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=6.2, kind="panel"):
+def lamp_row(B, a, b, h, w=0.14, lm=3200, k=3700, surf="lamp", gap=0.0, every=6.2, kind="panel", dash=None):
     """A line of light set into a ceiling. The light field gets one source per `every` metres, not one per tube."""
     m = B.m
     d, n, L = along(a, b)
-    parts = max(1, math.ceil(L / 11))
+    parts = max(1, math.ceil(L / 11)) if not dash else max(1, round(L / dash[1]))      # dash: (length of a lamp, from lamp to lamp)
+    if dash:
+        gap = L / parts - min(dash[0], L / parts)
     for i in range(parts):
         s0, s1 = L * i / parts + gap / 2, L * (i + 1) / parts - gap / 2
         c = [(a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o, h - 0.004) for s, o in ((s0, w / 2), (s1, w / 2), (s1, -w / 2), (s0, -w / 2))]

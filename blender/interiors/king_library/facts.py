@@ -70,7 +70,7 @@ APPROXIMATE = {
     "5": "atrium edge from photos; corridor with display cases from a photo, its place is a guess",
     "6": "stack floor from photos of floors 6 to 8; plan is a guess",
     "7": "repeats floor 6",
-    "8": "reading room from photos, its place from lidar; the rest repeats floor 6",
+    "8": "reading room and glass corner measured from a 2024 tour video, their place from lidar; study rooms look like the filmed one, their place is a guess; the rest repeats floor 6",
 }
 
 

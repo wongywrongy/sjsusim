@@ -74,7 +74,7 @@ def stack():
 
 def stack_end():
     m = Mesh()
-    m.box(-0.0, -0.31, 0.0, 0.045, 0.31, 2.22, WOOD, skip="B")
+    m.box(-0.0, -0.31, 0.0, 0.045, 0.31, 2.22, ("oak", "#dcae7a"), skip="B")
     m.box(0.045, -0.11, 1.5, 0.056, 0.11, 1.72, ("satin", "#eceae2"), skip="W")
     return dict(mesh={"": m}, size=[0.05, 0.62, 2.22], solid=[[-0.01, -0.31, 0.05, 0.31, 0, 2.2]])
 
@@ -114,14 +114,13 @@ def carrel():
 def _chair(m, x, y, yaw, wood):
     """Bent plywood shell on a steel frame with arms. Faces +x."""
     c = Mesh()
-    seat = [(0.22, 0.455), (0.05, 0.44), (-0.14, 0.43), (-0.19, 0.47), (-0.225, 0.62), (-0.26, 0.86)]
-    for (x0, z0), (x1, z1) in zip(seat, seat[1:]):
-        c.face([(x0, -0.215, z0), (x0, 0.215, z0), (x1, 0.215, z1), (x1, -0.215, z1)], wood, grain=(1, 0, 0.01))
-        c.face([(x1, -0.215, z1 - 0.012), (x1, 0.215, z1 - 0.012), (x0, 0.215, z0 - 0.012), (x0, -0.215, z0 - 0.012)], wood, grain=(1, 0, 0.01))
+    seat = [(0.225, 0.445, 0.17), (0.19, 0.455, 0.215), (0.05, 0.44, 0.215), (-0.14, 0.43, 0.205), (-0.19, 0.47, 0.2), (-0.225, 0.62, 0.215), (-0.252, 0.81, 0.215), (-0.26, 0.86, 0.17)]
+    for (x0, z0, w0), (x1, z1, w1) in zip(seat, seat[1:]):
+        c.face([(x0, -w0, z0), (x0, w0, z0), (x1, w1, z1), (x1, -w1, z1)], wood, grain=(1, 0, 0.01))
+        c.face([(x1, -w1, z1 - 0.012), (x1, w1, z1 - 0.012), (x0, w0, z0 - 0.012), (x0, -w0, z0 - 0.012)], wood, grain=(1, 0, 0.01))
     for s in (-1, 1):
         yy = s * 0.245
-        c.tube([(0.23, yy, 0.0), (0.21, yy, 0.64), (-0.20, yy, 0.66), (-0.28, yy, 0.0)], 0.011, STEEL, 5)
-        c.box(-0.18, yy - 0.022, 0.655, 0.2, yy + 0.022, 0.675, wood)
+        c.tube([(0.24, yy, 0.0), (0.225, yy, 0.55), (0.17, yy, 0.645), (-0.13, yy, 0.665), (-0.235, yy, 0.6), (-0.29, yy, 0.0)], 0.012, STEEL, 5)
     c.cyl((0.2, -0.24, 0.41), (0.2, 0.24, 0.41), 0.009, STEEL, 5)
     c.cyl((-0.2, -0.24, 0.41), (-0.2, 0.24, 0.41), 0.009, STEEL, 5)
     m.stamp(c, (x, y, 0), yaw)
@@ -134,9 +133,9 @@ def chair():
     b.box(-0.19, -0.22, 0.42, 0.22, 0.22, 0.455, ("oak", "#ffffff", True))
     b.box(-0.26, -0.22, 0.455, -0.2, 0.22, 0.86, ("oak", "#ffffff", True), skip="B")
     for s in (-1, 1):
-        b.box(-0.24, s * 0.245 - 0.012, 0.0, 0.22, s * 0.245 + 0.012, 0.67, STEEL, skip="B")
+        b.tube([(0.24, s * 0.245, 0.0), (0.2, s * 0.245, 0.65), (-0.21, s * 0.245, 0.65), (-0.29, s * 0.245, 0.0)], 0.014, STEEL, 3)
     return dict(mesh={"": m, "_lod1": b}, size=[0.52, 0.52, 0.86], solid=[[-0.25, -0.24, 0.22, 0.24, 0, 0.86]], spots=[dict(kind="seat", p=[0, 0], yawDeg=0, seat=0.45)],
-                tints=["#e6cfb2", "#c79a76", "#6d7684"], lod=9)
+                tints=["#e6cfb2", "#c79a76", "#6d7684", "#3a5a49", "#cc9c50", "#2f4f8f", "#9cc3da"], lod=9)
 
 
 def table():
@@ -170,25 +169,44 @@ def pc_table():
     return dict(mesh={"": m, "_lod1": b}, size=[0.9, 1.8, 1.17], solid=[[-0.45, -0.9, 0.45, 0.9, 0, 1.17]], lod=12)
 
 
-def read_table():
-    """A long table of the eighth-floor reading room: grey top, a low wood divider between facing readers, three lamps."""
+def read_desk():
+    """One place of the eighth-floor reading room: 2.1 x 1.6 m, a wood panel at each end, one lamp in the middle. [video: sizes likely]"""
     m, b = Mesh(), Mesh()
-    top = ("laminate", "#8f9190")
+    top, end = ("laminate", "#dcd6c6"), ("oak", "#ecb264")
     for t in (m, b):
-        t.box(-0.62, -1.8, 0.71, 0.62, 1.8, 0.75, WOOD, top=top)
-        t.box(-0.018, -1.7, 0.75, 0.018, 1.7, 1.02, CHERRY, skip="B")
-        for y in (-1.55, 1.55):
-            t.box(-0.48, y - 0.04, 0, 0.48, y + 0.04, 0.71, CHERRY, skip="BT")
-    m.box(-0.03, -1.5, 0.3, 0.03, 1.5, 0.42, CHERRY)
-    for y in (-1.2, 0, 1.2):
-        m.cyl((0, y, 1.02), (0, y, 1.03), 0.09, STEEL, 12, caps=True)
-        m.cyl((0, y, 1.03), (0, y, 1.42), 0.012, STEEL, 6)
-        m.lathe((0, y, 1.33), [(0.21, 0.0), (0.105, 0.30)], ("lamp_soft", "#e8d3a4"), 14)
-        m.lathe((0, y, 1.33), [(0.10, 0.295), (0.20, 0.005)], ("lamp_soft", "#fff0cf"), 14)
-        b.lathe((0, y, 1.33), [(0.21, 0.0), (0.105, 0.30)], ("lamp_soft", "#e8d3a4"), 6)
-        b.box(-0.01, y - 0.01, 1.02, 0.01, y + 0.01, 1.35, STEEL, skip="TB")
-    return dict(mesh={"": m, "_lod1": b}, size=[1.24, 3.6, 1.63], solid=[[-0.62, -1.8, 0.62, 1.8, 0, 1.02]],
-                lights=[dict(kind="globe", p=[0, y, 1.4], lm=520, k=2700) for y in (-1.2, 0, 1.2)], lod=13)
+        t.box(-0.8, -1.0, 0.705, 0.8, 1.0, 0.74, ("satin", "#5a5d5e"), top=top)
+        for s in (-1, 1):
+            y = s * 1.02
+            t.box(-0.75, y - 0.028, 0.12, 0.75, y + 0.028, 1.0, end, skip="B")
+            t.box(-0.75, y - 0.02, 0.0, 0.75, y + 0.02, 0.12, ("satin", "#7d8183"), skip="TB")
+    for x in (-0.62, 0.62):
+        m.cyl((x, -0.99, 0.62), (x, 0.99, 0.62), 0.018, DARK, 5)
+        for y in (-0.8, 0.8):
+            m.cyl((x, y, 0), (x, y, 0.705), 0.02, DARK, 6)
+    m.box(-0.07, 0.9, 0.74, 0.07, 0.98, 0.79, DARK, skip="B")                              # sockets
+    m.box(-0.065, -0.065, 0.74, 0.065, 0.065, 0.752, STEEL, skip="B")
+    m.box(-0.021, -0.021, 0.752, 0.021, 0.021, 1.45, STEEL, skip="TB")
+    b.box(-0.025, -0.025, 0.74, 0.025, 0.025, 1.3, STEEL, skip="TB")
+    for t, n in ((m, 18), (b, 7)):
+        t.lathe((0, 0, 1.27), [(0.275, 0.0), (0.17, 0.35)], ("lamp_soft", "#45413a"), n)
+        t.lathe((0, 0, 1.27), [(0.165, 0.345), (0.27, 0.005)], ("lamp_soft", "#b39a6c"), n)
+    return dict(mesh={"": m, "_lod1": b}, size=[1.6, 2.1, 1.62], solid=[[-0.8, -1.05, 0.8, 1.05, 0, 1.0]], lights=[dict(kind="globe", p=[0, 0, 1.38], lm=520, k=2700)], lod=13)
+
+
+def roll_table():
+    """A small table on wheels in the glass corner. [video; its top there looks like an artwork, so this one is our own]"""
+    m, b = Mesh(), Mesh()
+    top = ("solidstone", "#3c4a50")
+    for t in (m, b):
+        t.box(-0.42, -0.8, 0.71, 0.42, 0.8, 0.74, ("satin", "#2b3033"), top=top)
+    for y in (-0.62, 0.62):
+        m.cyl((0, y, 0.1), (0, y, 0.71), 0.028, STEEL, 8)
+        m.tube([(-0.34, y, 0.075), (-0.1, y, 0.13), (0.1, y, 0.13), (0.34, y, 0.075)], 0.02, STEEL, 6)
+        b.box(-0.03, y - 0.03, 0.05, 0.03, y + 0.03, 0.71, STEEL, skip="TB")
+        for x in (-0.34, 0.34):
+            m.cyl((x, y - 0.018, 0.04), (x, y + 0.018, 0.04), 0.04, DARK, 10, caps=True)
+    m.cyl((0, -0.62, 0.5), (0, 0.62, 0.5), 0.018, STEEL, 6)
+    return dict(mesh={"": m, "_lod1": b}, size=[0.84, 1.6, 0.74], solid=[[-0.42, -0.8, 0.42, 0.8, 0, 0.74]], lod=12)
 
 
 def club():
@@ -377,6 +395,6 @@ def leaf_swing():
     return dict(mesh={"": _leaf(True)}, size=[1.0, 0.14, 2.1], opens=dict(swing=88))
 
 
-ITEMS = {"kl_stack": stack, "kl_stack_end": stack_end, "kl_carrel": carrel, "kl_chair": chair, "kl_table": table, "kl_pc_table": pc_table, "kl_read_table": read_table, "kl_club": club,
+ITEMS = {"kl_stack": stack, "kl_stack_end": stack_end, "kl_carrel": carrel, "kl_chair": chair, "kl_table": table, "kl_pc_table": pc_table, "kl_read_desk": read_desk, "kl_roll_table": roll_table, "kl_club": club,
          "kl_low_table": low_table, "kl_display": display, "kl_counter": counter, "kl_ring_desk": ring_desk, "kl_case": case, "kl_kiosk": kiosk, "kl_planter": planter,
          "kl_stanchion": stanchion, "kl_bin": bin_, "kl_sign": sign, "kl_panel": panel, "kl_leaf_slide": leaf_slide, "kl_leaf_swing": leaf_swing}

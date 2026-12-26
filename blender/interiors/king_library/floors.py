@@ -61,7 +61,7 @@ def build(B, lv):
     ring = ring_of(lv)
     # ---- outer walls, floor, ceiling
     gallery = (lambda p, q: max(p[0], q[0]) < -36.8 and abs(p[0] - q[0]) < 0.1) if lv == "2" else (lambda p, q: False)
-    inner = C.perimeter(B, lv, ring, h, top, only=lambda p, q: not gallery(p, q), flush=gallery)
+    inner = C.perimeter(B, lv, ring, h, top, only=lambda p, q: not gallery(p, q), flush=gallery, **(dict(step=1.65, rails=(1.1, 3.0)) if lv == "8" else {}))
     lobby = rect(F.VOID_W if lv in "234" else -13.6, NE, 19.0, F.LIFT_WALL_V)
     holes = holes_of(lv)
     B.walk(lv + ".floor", inner, h, holes=holes, feel="carpet")
@@ -79,8 +79,11 @@ def build(B, lv):
     if e:
         over.append(e)
     if lv == "8":
-        over.append(SAIL)
-    C.level(m, inner, top, CEILING, up=False, holes=over)
+        over += [SAIL, SAIL_TIP]
+        C.level(m, inner, top, C.DARKCEIL, up=False, holes=over + [rect(DARK_TO, -60, 80, 60)])
+        C.level(m, inner, top, CEILING, up=False, holes=over + [rect(-80, -60, DARK_TO, 60)])
+    else:
+        C.level(m, inner, top, CEILING, up=False, holes=over)
     if lv in "5678":
         court(B, lv)
     if lv == "5":                                           # the exterior's roof over the corner block lies 0.3 m above this floor: a low step by the window
@@ -101,8 +104,8 @@ def build(B, lv):
                 continue                                    # part of the atrium
             if inside_any(u, v, [F.CORES["a"], (F.LIFT_U0, F.LIFT_WALL_V, F.LIFT_U1, F.LIFT_BACK), F.STAIR]) or (u > 42 and v in (F.ROW_SW, F.ROW_NE)):
                 continue
-            if lv == "8" and v in (F.ROW_SW, F.ROW_NE) and u < -6:
-                C.wood_column(B, u, v, h, top + 0.05, r=0.5, collar=0.12, veneer=top)
+            if lv == "8" and v in (F.ROW_SW, F.ROW_NE) and u < -4:
+                C.wood_column(B, u, v, h, h + 4.45 if v == F.ROW_SW else top + 0.05, r=0.48, collar=0.12, veneer=h + 3.25 if v == F.ROW_SW else top, wood=C.HONEY, head=0.3, strip=(0.0, 1.0) if v == F.ROW_SW else (-0.5, -1.0))
                 continue
             if lv == "2" and u < -36:
                 continue
@@ -114,6 +117,11 @@ def build(B, lv):
     rows = [(-24.0, -35.4, 47.4), (-20.4, -35.4, 49.2), (-16.9, -35.4, 50.8), (-12.0, -35.4, 53.2), (-8.6, -35.4, 54.8), (5.8, -36.5, 43.4), (8.6, -36.5, 44.8), (11.7, -38.0, 46.2), (15.4, -40.0, 47.8), (19.2, -41.8, 49.6), (22.4, -43.5, 51.0)]
     for v, a, b in rows:
         for s0, s1 in free(a, b, v, [(*F.CORES[k],) for k in "abcd"] + [(F.LIFT_U0, 10.0, F.LIFT_U1, 24), (F.STAIR[0], F.STAIR[1], F.STAIR[2], F.STAIR[3]), (4.1, 16, 15.3, 24), (-25.9, 18.2, -14.2, 23.6)] + ([tuple(e[0]) + tuple(e[2])] if e else [])):
+            if lv == "8" and s0 < DARK_TO:                  # short warm lamps over the shelves [video]
+                C.lamp_row(B, (s0 + 0.4, v), (min(s1, DARK_TO) - 0.4, v), top, w=0.14, lm=2100, k=3000, dash=(1.25, 2.45))
+                s0 = DARK_TO
+                if s1 - s0 < 1.2:
+                    continue
             C.lamp_row(B, (s0 + 0.4, v), (s1 - 0.4, v), top, w=0.12, lm=2500, k=3700)
     for v, a, b in WINGS[lv in "234"] + (CORNER if lv in "34" else []):
         C.lamp_row(B, (a, v), (b, v), top, w=0.12, lm=2700, k=3700)
@@ -124,7 +132,7 @@ def build(B, lv):
             C.lamp_row(B, (-35.8, v), (end, v), top, w=0.12, lm=2700, k=3500)
     else:
         for v in (-3.7, 1.15):
-            C.lamp_row(B, (-5.0, v), (end, v), top, w=0.12, lm=2700, k=3500)
+            C.lamp_row(B, (-5.0, v), (end, v), top, w=0.14, lm=2300, k=3000, dash=(1.25, 2.45))
     if lv in "234":                                        # the glass box at the campus end
         for v in (-3.7, 1.15):
             C.lamp_row(B, (30.0, v), (41.8, v), top, w=0.12, lm=2700, k=3500)
@@ -227,7 +235,7 @@ def tables(B, u0, v0, u1, v1, h, du=3.6, dv=3.0, item="kl_table", skip=(), yaw=0
             table(B, u, v, h, yaw, item, chairs, (i * 5 + j * 3) % 7)
 
 
-def table(B, u, v, h, yaw=0, item="kl_table", chairs=4, seed=0):
+def table(B, u, v, h, yaw=0, item="kl_table", chairs=4, seed=0, tint=None):
     """A 1.8 x 0.9 m table, long side along its own y; chairs on both long sides."""
     B.prop(item, u, v, h, yaw)
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -235,20 +243,21 @@ def table(B, u, v, h, yaw=0, item="kl_table", chairs=4, seed=0):
     for i, (x, y, w) in enumerate(spots):
         k = 0.12 if (seed + i) % 5 == 0 else 0.0            # some are pushed back
         x += math.copysign(k, x)
-        B.prop("kl_chair", u + x * c - y * s, v + x * s + y * c, h, yaw + w + ((seed * 7 + i * 5) % 9 - 4) * 2)
+        B.prop("kl_chair", u + x * c - y * s, v + x * s + y * c, h, yaw + w + ((seed * 7 + i * 5) % 9 - 4) * 2, tint)
 
 
 def study_rooms(B, u0, v0, u1, v1, n, h, top, lv):
     """Group study rooms with glass fronts towards -v, their doors open."""
     W = (u1 - u0) / n
     gaps = [(W * (n - 1 - i) + W - 1.45, W * (n - 1 - i) + W - 0.35, h + 2.14) for i in range(n)]
-    glazing(B, (u0, v0), (u1, v0), h, top, step=W / 3, transoms=(h + 2.2,), frame=C.FRAME, gaps=sorted((L_, R, z) for L_, R, z in gaps))
+    new = lv == "8"                                         # dark frames, light blue chairs [video of room 826; its place is a guess]
+    glazing(B, (u0, v0), (u1, v0), h, top, step=W / 3, transoms=(h + 0.8, h + 2.2) if new else (h + 2.2,), frame=C.DARK if new else C.FRAME, gaps=sorted((L_, R, z) for L_, R, z in gaps))
     for i in range(n + 1):
         u = u0 + W * i
         wall(B, (u + 0.05, v0 + 0.06), (u + 0.05, v1), h, top, WHITE, t=0.10, back=WHITE, base=C.BASE)
     for i in range(n):
         u = u0 + W * (i + 0.5)
-        table(B, u, (v0 + v1) / 2 + 0.3, h, 90, chairs=4, seed=i)
+        table(B, u, (v0 + v1) / 2 + 0.3, h, 90, chairs=4, seed=i, tint=6 if new else None)
         C.lamp_row(B, (u - W / 2 + 0.6, (v0 + v1) / 2), (u + W / 2 - 0.6, (v0 + v1) / 2), top, w=0.2, lm=3600, k=3700)
         rm = "%s.room%d" % (lv, i + 1)
         B.room(rm, "study", rect(u - W / 2 + 0.05, v0, u + W / 2 - 0.05, v1), h - 0.3, top, "Group study room %d" % (i + 1), seats=4)
@@ -410,6 +419,8 @@ def corridor(B, h, top):
 # ------------------------------------------------------------------------------------------------- the reading room, floor 8
 SAIL = [(-36.7, SW - 0.95), (-5.8, SW - 0.95), (-5.8, 4.3), (-36.8, 4.3)]
 SAIL_W = [(-43.1, 4.3), (-36.8, -6.4)]
+SAIL_TIP = [(-43.9, 4.6), (-36.8, -7.2), (-36.7, -7.2), (-36.7, 4.6)]   # the glass corner has no flat ceiling [video]
+DARK_TO = 4.2                            # dark ceiling west of the light court; the rest of the floor was not filmed
 
 
 def slope_h(v):
@@ -418,77 +429,139 @@ def slope_h(v):
 
 
 def reading_room(B, h):
-    """Under the raised sloping roof: folded veneer panels, white steel, a clerestory on the high side, long tables with lamps. [photo, lidar]"""
+    """Under the raised sloping roof: honey veneer panels, white steel, a clerestory on the high side, single places with a lamp each,
+    and the glass corner at the west end with loose tables. [tour video 2024; roof from lidar. Sizes: see docs/INTERIORS.md]"""
     m = B.m
     top = h + F.CEIL
     a, b = SAIL[0][0], SAIL[1][0]
     v0, v1 = SAIL[0][1], SAIL[2][1]
+    ALU = ("satin", "#8b979d")
     # the west end is the glass front of the sail: a triangle of floor beyond a
     z = lambda v, k: slope_h(v) - 0.45 - (0.5 if k % 2 else 0.0)
     n = 12
     for i in range(n):
         u0, u1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
         q = [(u0, v0, z(v0, i)), (u1, v0, z(v0, i + 1)), (u1, v1, z(v1, i + 1)), (u0, v1, z(v1, i))]
-        m.face(q[::-1], CHERRY, grain=(0, 1, 0.5))
+        m.face(q[::-1], ROOFWOOD, grain=(0, 1, 0.5))
     w0, w1 = SAIL_W
-    m.face([(w0[0], v1, z(v1, 0)), (a, v1, z(v1, 0)), (a, v0, z(v0, 0))], CHERRY, grain=(0, 1, 0.5))
-    # low side: a white wall down to the flat ceiling; high side: clerestory over a white wall
-    m.upright((b, v0), (a, v0), top, slope_h(v0), WHITE)
-    m.upright((b, v0 - 0.02), (a, v0 - 0.02), top - 0.02, top, WHITE)
+    m.face([(w0[0], v1, z(v1, 0)), (a, v1, z(v1, 0)), (a, v0, z(v0, 0))], ROOFWOOD, grain=(0, 1, 0.5))
+    # low side, over the shelves: a band of honey panels from 3.3 m, a white steel rail on it, more panels up to the roof [video]
+    lo, up = h + 3.3, h + 4.2
+    k = max(1, round((b - a) / 3.0))
+    m.upright((b, v0), (a, v0), up, slope_h(v0), C.HONEY, grain=(0, 0, 1))
+    for i in range(k):
+        s0, s1 = a + (b - a) * i / k + 0.008, a + (b - a) * (i + 1) / k - 0.008
+        panel(m, s0, s1, v0 - 0.06, v0 + 0.07, lo, up)
+    m.box(a, v0 - 0.05, lo + 0.02, b, v0 + 0.05, up - 0.02, C.DARK, skip="TB")             # the joints are dark
+    m.box(a, v0, up, b, v0 + 0.16, up + 0.2, WHITE, skip="")
+    m.box(a, v0 - 0.42, lo + 0.05, b, v0 - 0.34, top, ("satin", "#b9bcbb"), skip="T")      # pale metal baffle along the dark ceiling
+    # high side: a white wall between the shelves' ceiling and the clerestory
     m.upright((a, v1), (b, v1), top, 37.35, WHITE)
     L = b - w0[0]
     k = 16
     for i in range(k + 1):
         u = w0[0] + L * i / k
-        m.box(u - 0.04, v1 - 0.06, 37.3, u + 0.04, v1 + 0.02, slope_h(v1) - 0.3, ("alu", "#c4c9ca"), skip="TB")
+        if u > a - 0.3:
+            m.box(u - 0.04, v1 - 0.06, 37.3, u + 0.04, v1 + 0.02, slope_h(v1) - 0.3, ALU, skip="TB")
     for zz in (37.3, 39.8, 42.2):
-        m.box(w0[0], v1 - 0.06, zz, b, v1 + 0.02, zz + 0.09, ("alu", "#c4c9ca"))
-    m.upright((w0[0], v1), (b, v1), 37.35, slope_h(v1), "glass")
-    C.daylight(B, (w0[0], v1), (b, v1), 37.4, 44.4, (0, -1), 0.6)
+        m.box(a, v1 - 0.06, zz, b, v1 + 0.02, zz + 0.09, ALU)
+    m.upright((a, v1), (b, v1), 37.35, slope_h(v1), "glass")
+    C.daylight(B, (a, v1), (b, v1), 37.4, 44.4, (0, -1), 0.6)
     # east end
     m.face([(b, v1, top), (b, v0, top), (b, v0, slope_h(v0)), (b, v1, slope_h(v1))], WHITE)
-    # west end above the storey-high glass that the outer wall brings
-    d = along(w0, w1)[0]
-    m.face([(*w1, top), (*w0, top), (*w0, slope_h(v1)), (*w1, slope_h(v0))][::1], "glass")
-    for i in range(1, 6):
-        t = i / 6
-        p = (w0[0] + (w1[0] - w0[0]) * t, w0[1] + (w1[1] - w0[1]) * t)
-        m.bar((*p, top), (*p, slope_h(p[1]) - 0.4), 0.07, 0.07, ("alu", "#c4c9ca"), up=(d[0], d[1], 0), caps=False)
-    B.window((-41.4, -2.2, 38.5), (0.86, 0.5, 0), 1, 1, 40 * 0.6)
-    # white steel under the panels
+    corner(B, h, top, a, v0, v1, ALU)
+    # white steel: struts fan out from the heads of the columns to flat stars, posts carry the roof beams on them [video; sizes a guess]
+    cols = [u for u in F.COLS if a < u < b]
+    star = lambda u: (u, v0 + 5.3, h + 5.75)
+    knots = [c - 4.9 for c in cols] + [cols[-1] + 4.9]
+    for c in cols:
+        head = (c, F.ROW_SW, h + 4.4)
+        for u in (c - 4.9, c + 4.9):
+            m.bar(head, star(max(a + 0.5, min(b - 0.4, u))), 0.2, 0.22, WHITE, caps=False)
+            m.bar(head, (max(a + 0.4, min(b - 0.3, u)), v0 + 0.3, h + 5.5), 0.16, 0.2, WHITE, caps=False)
+        m.bar(head, (c, v0 + 5.3, h + 5.95), 0.2, 0.22, WHITE, caps=False)
+    for u in [max(a + 0.5, min(b - 0.4, u)) for u in knots] + cols:
+        p = star(u)
+        m.cyl(p, (u, p[1] + 0.8, slope_h(p[1] + 0.8) - 1.2), 0.06, WHITE, 8)
+        m.cyl(p, (u, v1 - 0.15, 37.3), 0.06, WHITE, 8)
     for i in range(6):
         u = a + 1.3 + (b - a - 2.6) * i / 5
         z0, z1 = slope_h(v0) - 1.25, slope_h(v1) - 1.25
         m.bar((u, v0, z0), (u, v1, z1), 0.16, 0.3, WHITE, caps=False)
-        m.cyl((u, v1 - 0.2, 37.2), (u, v1 - 4.6, slope_h(v1 - 4.6) - 1.4), 0.07, WHITE, 8)
-        if i < 5:
-            u2 = a + 1.3 + (b - a - 2.6) * (i + 1) / 5
-            m.cyl((u, v0 + 0.3, z0 - 0.1), (u2, v1 - 0.3, z1 - 0.1), 0.05, WHITE, 8)
-    m.flat(rect(a, v0, b, v1), h + 0.003, C.BLUECARPET)
+    m.flat(rect(a, v0, 0.4, v1), h + 0.003, C.BLUECARPET)
     m.flat([(a, v0), (a, v1), (w0[0], v1)], h + 0.003, C.BLUECARPET)
-    # lamps along both walls that shine on the panels at night [guess: the photos are by day]
-    for v, s in ((v0, 1), (v1, -1)):
+    # lamps along both walls that shine on the panels at night [guess: the video is by day]
+    for v, s, zz in ((v0, 1, up + 0.2), (v1, -1, top + 0.2)):
         for i in range(5):
             u = a + (b - a) * (i + 0.5) / 5
-            m.box(u - 0.9, min(v, v + s * 0.22), top + 0.2, u + 0.9, max(v, v + s * 0.22), top + 0.3, WHITE)
-            m.flat(rect(u - 0.85, min(v + s * 0.04, v + s * 0.18), u + 0.85, max(v + s * 0.04, v + s * 0.18)), top + 0.304, "lamp_soft")
-            B.light("globe", (u, v + s * 1.3, top + 0.9), 5600, 3000)
-    # tables across the room in two files, two between each pair of columns
-    seed = 0
-    for c in F.COLS[:4]:
-        for u in (c - 3.27, c + 3.27) if c < -30 else (c + 3.27,) if c < -5 else ():
-            tables_at(B, u, h, seed)
-            seed += 1
-    for c in F.COLS[1:3]:
-        tables_at(B, c - 3.27, h, seed)
-        seed += 1
+            m.box(u - 0.9, min(v, v + s * 0.3), zz, u + 0.9, max(v, v + s * 0.3), zz + 0.1, WHITE)
+            m.flat(rect(u - 0.85, min(v + s * 0.17, v + s * 0.28), u + 0.85, max(v + s * 0.17, v + s * 0.28)), zz + 0.104, "lamp_soft")
+            B.light("globe", (u, v + s * 1.3, top + 1.2), 5600, 3000)
+    # rows of single places across the room, 4.1 to 4.9 m apart as in the video; the last ones stand under the low ceiling
+    for i, u in enumerate((-26.3, -21.4, -16.6, -12.0, -7.9, -3.2)):
+        for j, v in enumerate((-4.2, -2.1, 1.6)):
+            B.prop("kl_read_desk", u, v, h, 0)
+            for x, w in ((-1.12, 0), (1.12, 180)):
+                for k, y in enumerate((-0.48, 0.48)):
+                    q = i * 7 + j * 3 + k + (x > 0)
+                    B.prop("kl_chair", u + x + (0.16 if x > 0 else -0.16) * (q % 4 == 0), v + y, h, w + (q * 5 % 9 - 4) * 3, 3 if (q * 3 + j) % 5 > 1 else 4)
 
 
-def tables_at(B, u, h, seed):
-    for v in (-3.45, 1.15):
-        if v < 0 and u < -36:                               # the slanting west front is too close here
-            continue
-        B.prop("kl_read_table", u, v, h, 0)
-        for j in range(4):
-            for x, w in ((-0.86, 0), (0.86, 180)):
-                B.prop("kl_chair", u + x, v - 1.35 + 0.9 * j, h, w + ((seed * 5 + j * 3) % 7 - 3) * 2, 1)
+ROOFWOOD = ("oak", "#d2a56a")
+
+
+def panel(m, u0, u1, v0, v1, lo, hi):
+    """A flat panel with upright grain."""
+    q = rect(u0, v0, u1, v1)
+    for p0, p1 in zip(q, q[1:] + q[:1]):
+        m.upright(p0, p1, lo, hi, C.HONEY, grain=(0, 0, 1))
+    m.flat(q, hi, C.HONEY)
+    m.flat(q, lo, C.HONEY, up=False)
+
+
+def corner(B, h, top, a, v0, v1, ALU):
+    """The glass corner at the west end: glass on both sides from the floor to the roof, a deep white beam across it at 5.2 m, one
+    square column. [video; the exterior model has the same panes]"""
+    m = B.m
+    w0, w1 = SAIL_W
+    lo, hi = h + 5.2, h + 6.1
+    for p, q in ((w1, w0), (w0, (a, v1))):                  # the west front, then the side towards San Fernando Street
+        d, nn, L = along(p, q)
+        # which side is indoors
+        mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        s = 1 if (a - mid[0]) * nn[0] + (-1.0 - mid[1]) * nn[1] > 0 else -1
+        P = lambda t, o: (p[0] + d[0] * t + nn[0] * o * s, p[1] + d[1] * t + nn[1] * o * s)
+        zt = lambda t: slope_h(P(t, 0)[1])
+        m.face([(*P(0, 0), top), (*P(L, 0), top), (*P(L, 0), zt(L)), (*P(0, 0), zt(0))][::-s], "glass")
+        k = max(1, round(L / 1.65))
+        for i in range(k + 1):
+            t = min(max(L * i / k, 0.05), L - 0.05)
+            m.bar((*P(t, 0.03), top - 0.02), (*P(t, 0.03), zt(t) - 0.4), 0.07, 0.12, ALU, up=(d[0], d[1], 0), caps=False)
+        for zz in (h + 7.9, h + 10.2):
+            t0 = max(0.0, next((t / 20 * L for t in range(21) if zt(t / 20 * L) > zz + 0.5), L))
+            if t0 < L - 0.3:
+                m.bar((*P(t0, 0.04), zz), (*P(L, 0.04), zz), 0.08, 0.08, ALU, caps=False)
+        ring = [P(-0.1 if p is w1 else 0, 0.10), P(L, 0.10), P(L, 0.55), P(0, 0.55)]
+        for x, y in zip(ring, ring[1:] + ring[:1]):
+            m.upright(*((x, y) if s > 0 else (y, x)), lo, hi, WHITE)
+        for zz, u in ((lo, False), (hi, True)):
+            m.flat(ccw(ring), zz, WHITE, up=u)
+        n_in = (nn[0] * s, nn[1] * s)
+        C.daylight(B, p, q, top + 0.2, min(zt(0), zt(L)) - 0.6, n_in, 0.45)
+    C.column(B, -39.4, 3.35, h, slope_h(3.35) - 0.5, w=0.85)
+    # flat grilles in the floor along the front
+    d, nn, L = along(w1, w0)
+    for i in range(3):
+        t0, t1 = 1.2 + i * 3.4, 3.4 + i * 3.4
+        s = 1 if (a - (w0[0] + w1[0]) / 2) * nn[0] > 0 else -1
+        c = [(w1[0] + d[0] * t + nn[0] * o * s, w1[1] + d[1] * t + nn[1] * o * s) for t, o in ((t0, 1.0), (t1, 1.0), (t1, 1.15), (t0, 1.15))]
+        m.flat(ccw(c), h + 0.007, ("satin", "#4e5254"))
+    # loose tables on wheels; the chairs have been turned to the window [video]
+    seats = {0: ((-0.85, -0.4, 0), (0.85, 0.35, 180), (0.95, -0.55, 200)), 1: ((-0.82, 0.1, 0), (0.84, -0.4, 175), (0.86, 0.42, 190)),
+             2: ((0.84, 0.3, 160), (0.1, 1.35, -95), (0.84, -0.5, 185)), 3: ((-0.84, 0.35, 8), (-0.84, -0.42, -6), (0.84, 0.35, 180), (0.86, -0.4, 172))}
+    for i, (u, v, yaw) in enumerate(((-30.8, -4.0, 70), (-35.2, -4.2, 58), (-37.9, -1.2, 58), (-35.6, 1.3, 100))):
+        B.prop("kl_roll_table", u, v, h, yaw)
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for j, (x, y, w) in enumerate(seats[i]):
+            B.prop("kl_chair", u + x * c - y * s, v + x * s + y * c, h, yaw + w, 5 if (i, j) == (2, 1) else 3 if (i + j) % 3 else 4)
+    B.prop("kl_chair", -38.6, 1.5, h, 150, 4)

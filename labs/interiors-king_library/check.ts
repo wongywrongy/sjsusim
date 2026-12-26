@@ -78,7 +78,7 @@ for (const b of boxes) {
   cells.set(k, [...(cells.get(k) ?? []), b]);
 }
 const kind = (b: Box) => b.name.split('.')[0]!;
-const tucked = new Set(['kl_chair', 'kl_table', 'kl_pc_table', 'kl_read_table']);
+const tucked = new Set(['kl_chair', 'kl_table', 'kl_pc_table', 'kl_read_desk', 'kl_roll_table']);
 const pairs: string[] = [];
 for (const [k, list] of cells) {
   const [a, b, c] = k.split(',').map(Number) as [number, number, number];
