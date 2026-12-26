@@ -261,7 +261,10 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
       if (seeded(`${key} there`) >= 0.8 - 0.64 * (level / top) ** 1.3) return void no('empty (garage)');
       const a = (bearing * Math.PI) / 180;
       const [dx, dz] = [Math.sin(a), -Math.cos(a)];
-      const [side, fore] = [(seeded(`${key} side`) - 0.5) * 0.24, (seeded(`${key} fore`) - 0.5) * 0.3];
+      // Bays that end at the outer wall: a long car stands farther back, or its nose would stick out over the street.
+      const room = edge - SIZE[look(key).shape][0] / 2 - 0.42;
+      const back = edge > 1.9 && room < 0 ? room : 0;
+      const [side, fore] = [(seeded(`${key} side`) - 0.5) * 0.24, back ? back - 0.15 * seeded(`${key} fore`) : (seeded(`${key} fore`) - 0.5) * 0.3];
       const [ox, oz] = [-dz * side + dx * fore, dx * side + dz * fore];
       const yaw = Math.atan2(dx, dz) + (seeded(`${key} back`) < 0.17 ? Math.PI : 0) + (seeded(`${key} turn`) - 0.5) * 0.05;
       stand(key, key, sx + ox, sz + oz, yaw, { y: sy + ex * ox + ez * oz, slope: [ex, ez], garage: { id, level, roof: level === top, edge } });

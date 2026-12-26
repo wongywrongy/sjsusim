@@ -79,7 +79,10 @@ const audio = createSlot({ id: 'audio', name: 'audio', background: true, load: a
 // Insides of buildings: floors, walls and doors as data near each door, and what you see behind them.
 const interiors = createSlot({ id: 'interiors', name: 'interiors', background: true, load: async () => (await import('../interiors')).createInteriorSystem() });
 
-export const systems: SystemEntry[] = [ride, people, game, light, photo, nature, stream, models, surfaces, streets, trees, plants, backdrop, audio, interiors];
+// Garages with their lamps on: baked light, lamps, signs, and only the floors in view.
+const garage = createSlot({ id: 'garage', name: 'garage', background: true, load: async () => (await import('../garage')).createGarageSystem() });
+
+export const systems: SystemEntry[] = [ride, people, game, light, photo, nature, stream, models, surfaces, streets, trees, plants, backdrop, audio, interiors, garage];
 
 /**
  * The shell's stand-ins alone: a plain campus that starts in a second and depends on no other track. For a lab page
