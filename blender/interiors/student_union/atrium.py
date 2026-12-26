@@ -349,14 +349,14 @@ def lower(B):
     ducts(B, CEIL_L, lower=True)
     m.box(36.70, S_L, F.FOOT, E_L, -19.92, CEIL_L, WHITE, skip="SET")                  # under the wall of the open court
     bay_wall(B, (W_L, N_L), (W_L, S_L), h, CEIL_L, [
-        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "door", dict(w=1.9, room="bowling", frm="ring.l", name="Bowling and billiards", live=True)), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
+        (0, 3.1, "white"), (3.1, 6.0, "teal"), (6.0, 7.1, "column"), (7.1, 9.1, "teal", dict(yellow=(0.65, 1.1))), (9.1, 13.9, "white"), (13.9, 16.8, "teal"), (16.8, 18.1, "column"),
         (18.1, None, "white")], id="wl", left=True)
     bay_wall(B, (E_L, N_L), (W_L, N_L), h, CEIL_L, [
         (0, 2.6, "white"), (2.6, 5.3, "door", dict(room="wc.l1", name="Restroom")), (5.3, 7.9, "teal", dict(yellow=(0.9, 1.5))), (7.9, 9.2, "column"), (9.2, 12.3, "door", dict(room="wc.l2", name="Restroom")), (12.3, None, "white")], id="nl", left=True)
     bay_wall(B, (E_L, S_L), (E_L, N_L), h, CEIL_L, [
         (0, 4.0, "white"), (4.0, 8.4, "teal"), (8.4, 9.6, "teal", dict(yellow=(0.2, 1.0))), (9.6, 10.9, "column"), (10.9, 13.3, "store", dict(step=1.2, head=2.75, depth=0)), (13.3, 16.2, "open", dict(head=2.75, back=False)), (16.2, 17.4, "store", dict(step=1.2, head=2.75, depth=0)), (17.4, 18.8, "white"), (18.8, 20.1, "column"), (20.1, None, "white")], id="el", left=True)
     bay_wall(B, (W_L, S_L), (E_L, S_L), h, CEIL_L, [
-        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="bowling", frm="ring.l", name="Bowling and billiards", live=True)), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl", left=True)
+        (0, 0.9, "white"), (0.9, 3.4, "door", dict(w=1.9, room="snack", frm="ring.l", name="Bowling and billiards", live=True)), (3.4, 7.3, "white"), (7.3, 8.6, "column"), (8.6, None, "white")], id="sl", left=True)
 
 
 def stones(m, u0, v0, u1, v1, h):

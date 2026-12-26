@@ -50,7 +50,7 @@ def outside(B):
     shell(B)
 
 
-COURT = (36.5, -30.0, 44.2, -19.7)                          # u0 v0 u1 v1 of the open south court
+OVER = ((36.5, -30.0, 44.2, -19.7), (-10.0, -33.0, 5.0, -22.0))  # u0 v0 u1 v1: the open south court and the corner in the south-west
 
 
 def outline():
@@ -75,6 +75,6 @@ def shell(B):
                 continue
             cut = [r for x, y in cut for r in ((x, min(y, s[0])), (max(x, s[1]), y)) if r[1] - r[0] > 0.02]
         c = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        lo = -0.8 if COURT[0] < c[0] < COURT[2] and COURT[1] < c[1] < COURT[3] else -4.5       # the lower level runs on under the court
+        lo = -0.8 if any(a[0] < c[0] < a[2] and a[1] < c[1] < a[3] for a in OVER) else -4.5       # the lower level runs on under them
         for x, y in cut:
             B.stop((p[0] + e[0] * x, p[1] + e[1] * x), (p[0] + e[0] * y, p[1] + e[1] * y), lo, 9.3)

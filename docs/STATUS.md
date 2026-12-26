@@ -49,6 +49,7 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 | Rear drive coupe, only at `/labs/cars/` | one plain hatchback shape for most cars | own design with cabin, lamps, brakes, plates, three rims, wing, lips, wraps, dents and dirt; about 33,700 / 12,600 / 4,300 / 1,000 triangles; 9.4 MB to download, 6 MB of it shared by all 15 types, 2 MB on the graphics card per type on top of the shared sheets | headlamps glow but don't light the road; wheels are plain discs in the farthest version; not parked in the game yet |
 | King Library floor 8 rebuilt from a tour video: desks with end panels, one lamp each, honey wood, dark ceiling over the shelves, the glass corner with loose tables | long lamp tables with a divider, white walls where there is glass, red wood; 240 kB | same camera spots line up with the video within a few pixels in the reading room; every seat can be reached; 14,349 triangles, 276 kB | the outside glass has more bars than the real one, so bars show double; study rooms' place, the east half and the south side are guesses; no warm pool of light on the desks |
 | Characters with habits: 20 kinds of student (majors, a pledge, a couple who are not a couple, a commuter, the homework reminder) with 17 scenes, props and talk to each other | anonymous walkers and one-line jokes | types meet at benches, doors and the Union terrace; no line repeats within 10 minutes; types never tied to looks; 0.95 to 1.08 ms drawing in the food court, step 0.82 to 0.86 ms at 4x, people textures 31.5 to 44.5 MB | the homework class walks through each other on arrival; parking stalker and scooter menace wait for vehicles; faces and hair are still the simple ones |
+| Student Union lower level after a vlog: 14 lanes, waiting seats, shoe desk, snack room with the yellow corner, 8 pool tables, a view into the coffee shop | invented rooms without a photo | same camera spots as the video; lanes view 120 to 126 draws, 510k to 534k triangles; pool room 144 to 141 draws; from the entrance 129 to 221 draws, 536k to 747k; download +0.22 MB; every seat can be walked to (`npx tsx labs/interiors/reach.ts`, 5 s) | the entrance view costs more; carpet has stripes, not the real maze; all wall screens show one picture; kitchen and coffee shop sizes are guesses |
 
 ## Never tested on the real thing
 
@@ -91,7 +92,7 @@ took 71 to 81 s in version 1.0 and hasn't been measured since.
 - All rooms in the 12 academic buildings. Only the door, its floor height and the outline are real.
 - King Library: where most rooms sit; floors 3 and 7 are repeats; the lower level is missing.
 - Rec Center: the upper floor and the inside walls. Morris Dailey: lobby, foyer, rear wall and balcony.
-- Student Union: dining and bowling are laid out without a photo. Theater, offices and most meeting rooms are missing.
+- Student Union: the dining hall is laid out without a photo. Theater, offices and most meeting rooms are missing.
 - MacQuarrie's 59 m side, the music building's back wing, the street sides of the police garage, Industrial Studies and the
   Administration court: no photo found.
 - Shrub species, hydrants, how full the garages are, and the two lights at the statue.

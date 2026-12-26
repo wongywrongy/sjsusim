@@ -18,17 +18,18 @@ export const ID = 'w25774796';
 const file = (path: string) => new URL(`../../public/${path}`, import.meta.url);
 const json = (path: string): unknown => JSON.parse(readFileSync(file(path), 'utf8'));
 
-export async function openLibrary() {
+/** Another building: its id, the index that lists it, and data files to read instead of others. */
+export async function openLibrary(id = ID, list = 'data/interiors/king_library_index.json', instead: Record<string, string> = {}) {
   const { manifest } = checkManifest(json('data/manifest.json'));
   const bin = readFileSync(file('data/terrain.bin'));
   const terrain = Heightfield.fromFiles(json('data/terrain.json') as never, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
   const world = buildWorld(manifest, terrain);
-  const index = checkIndex(json('data/interiors/king_library_index.json'));
+  const index = checkIndex(json(list));
   const kit = existsSync(file(index.kit)) ? checkKit(json(index.kit)) : null;
   const collision = withStoreys(world.collision);
-  const indoors = new Indoors(index, kit, collision, world.groundAt, async (path) => json(path));
+  const indoors = new Indoors(index, kit, collision, world.groundAt, async (path) => json(instead[path] ?? path));
   const w = { groundAt: world.groundAt, collision, bounds: world.bounds, floors: indoors };
-  const space = await indoors.enter(ID, 'walker');
+  const space = await indoors.enter(id, 'walker');
   return { world: w, indoors, space, index, query: createWorldQuery(w) };
 }
 export type Library = Awaited<ReturnType<typeof openLibrary>>;

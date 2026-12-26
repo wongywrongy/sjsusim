@@ -1,6 +1,6 @@
 """Builds the Student Union with Union Square and the junction at final quality, beside the ordinary files:
-  python blender/interiors/student_union/build_corner.py [--data] [--scene | --light]
-    --data: JSON only   --scene: what the light bake reads   --light: with the baked light (corner/light.py has the steps)
+  python blender/interiors/student_union/build_corner.py [--data | --kit] [--scene | --light]
+    --data: JSON only   --kit: JSON and the furniture with its baked shade, the rooms keep their light   --scene: what the light bake reads   --light: with the baked light (corner/light.py has the steps)
 Writes public/data/interiors/student_union_corner.json and student_union_corner_kit.json, public/models/interiors/student_union_corner_kit.glb
 and the folder student_union_corner/ (square.glb, link.glb, pictures). All other zones keep pointing at the ordinary files."""
 import json
@@ -123,12 +123,14 @@ if __name__ == "__main__":
         shared = {k: f() for k, f in SHARED.items() if k in B.props}
         light.scene(B, {**data, **shared}, {**meshes, **{k: v["mesh"][""] for k, v in shared.items()}}, OURS)
     else:
-        full = "--data" not in sys.argv
+        kit = "--kit" in sys.argv
+        full = "--data" not in sys.argv and not kit
         baked = None
         if "--light" in sys.argv:
             baked = light.write(B, OURS, SLUG)
-            light.shade_kit(meshes)
+        if baked or kit:
+            light.shade_kit({k: v for k, v in meshes.items() if k.split("_lod")[0] in items.ITEMS})
         write(B, full, baked)
-        write_kit(data, meshes, full)
+        write_kit(data, meshes, full or kit)
     print("done in %.1f s" % (time.time() - t))
 _ = surf

@@ -27,7 +27,7 @@ twelve generated ones (tier 3). None is finished: all 17 count as approximate. T
 
 | Building | Tier | Status | Plan | Photos inside | Modeling note | Now |
 |---|---|---|---|---|---|---|
-| Student Union | 1 | approximate | all three levels | good, but none of the bowling center, theater, bookstore or food court | `interior-student-union.md` | All three levels: the atrium and its stairs, the corridors, the junction with the information center, the study space, the bookstore front, the dining hall, bowling and billiards, the coffee shop, one ballroom with its foyer and one meeting room. 8 of 19 doors open. The theater, the offices, the Welcome Center and the other ballrooms and meeting rooms are missing; their doors stay shut. Dining and bowling are laid out without a photo |
+| Student Union | 1 | approximate | all three levels | good, but none of the theater, bookstore or food court; the bowling center from a video | `interior-student-union.md` | All three levels: the atrium and its stairs, the corridors, the junction with the information center, the study space, the bookstore front, the dining hall, bowling and billiards, the coffee shop, one ballroom with its foyer and one meeting room. 8 of 19 doors open. The theater, the offices, the Welcome Center and the other ballrooms and meeting rooms are missing; their doors stay shut. The dining hall is laid out without a photo; bowling, snack room and billiards follow a video (room by room below) |
 | King Library | 1 | approximate | none: nine floor maps must be saved by hand | atrium, 8th floor, a lift lobby, special collections | `interior-king-library.md` | Floors 1 to 8, with 8 open doors on the campus and the city side. The atrium and the escalators follow photos, the reading room and glass corner on floor 8 a tour video (room by room below); where most other rooms sit is a guess, listed floor by floor in `king_library_sources.json`. The lower level is missing |
 | Tower Hall: Morris Dailey Auditorium | 1 | approximate | none | three, all toward the stage | `interior-morris-dailey.md` | The hall, stage, balcony, lobby and upper foyer. The main entrance is open, the other 15 doors are shut. No photo shows the lobby, the foyer, the rear wall or the balcony, so those are guesses. The rest of Tower Hall is closed |
 | Event Center | 1 | approximate | published seating and floor plans, looked at online; not in `refs/` | arena and concourse | `interior-event-center.md` | The lobby, the concourse with its foyers and food stands, the seating bowl and the arena floor. All 13 doors are open. The 4,010 fixed seats follow the seating plan. Locker rooms, offices and backstage are missing |
@@ -67,9 +67,16 @@ Rooms are added here as they are checked against the owner's reference videos (l
 | King Library, 8 | Shelves beside the reading room | real look, estimated plan | video 2024 | how many rows, how high |
 | King Library, 8 | Glass study rooms | real look, invented place | video 2024 | where on the floor they are |
 | King Library, 8 | Stairs, lifts, toilets, east half, south side | invented | repeats floor 6 | everything |
+| Student Union, lower | Bowling: 14 lanes, waiting seats, shoe desk, walls | real layout, estimated sizes | video 2025, floor plan for the outline and columns | west wall; exact places on the south wall; height of the low ceiling, about 0.2 m |
+| Student Union, lower | Snack room | real look, estimated sizes | video 2025 | size of the kitchen; what stands behind the counter; two coolers stand in for a vending machine |
+| Student Union, lower | Billiards: 8 tables, shelves, window to the coffee shop | real layout, estimated sizes | video 2025 | distance between tables, about 0.4 m; carpet pattern |
+| Student Union, lower | Coffee shop | real look and counter side, invented sizes | video 2025, through the window | everything away from the window |
 
 How people use floor 8, for the library regulars (part B3): few people, far apart, one to a table, the west end near the light first; nobody sits at a stranger's table
 while others are free; chairs are left pulled out or turned to the window. Seen in 18 seconds of video, so a guess.
+
+How people use the Union's lower level, for the smart zones: groups of four share one table; bowlers wait on the turning seats and lean on the half wall; people queue at the
+shoe desk; one plays pool while the others stand round the table with their cues; in the snack room the high tables in the yellow corner fill first. From one evening in one vlog.
 
 ## Tier 1
 
