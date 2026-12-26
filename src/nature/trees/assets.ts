@@ -30,6 +30,15 @@ export interface TreeVariant extends VariantSize {
   triangles: [number, number, number];
   /** For each of the three heights a picture was taken from: half width, lowest and highest point in meters. */
   far: [number, number, number][];
+  /** Trees of the new kind (blender/nature/trees/plane) only: */
+  /** Layer of the leaves of the middle model, which shows whole boughs; the near one shows twigs. */
+  leaf2?: number;
+  /** How fast the limit between leaf and gap falls per halved picture, twigs and boughs: keeps crowns full far away. */
+  limits?: [number, number];
+  /** Its row on the extra page of shadow pictures. */
+  shadeRow?: number;
+  /** Distant pictures from all sides: layer, half width in meters, window (half width, low, high) level and raised. */
+  view?: { layer: number; half: number; windows: [number[], number[]]; mid: number };
   /** Where its pictures are: page, x, y in pixels of a 1024 page. See `pictureCorners` for where that is in the files. */
   at: { level: [number, number, number]; raised: [number, number, number] };
 }
@@ -38,7 +47,9 @@ export interface TreeManifest {
   leaf: { sheets: string[] };
   bark: { sheets: string[] };
   /** width: pixels of one level picture. */
-  far: { pages: number; levelPages: number; width: number };
+  far: { pages: number; levelPages: number; width: number; extra?: string[] };
+  /** Pictures of trees of the new kind, one file per model: `level` sides at eye level, `raised` from 45 degrees up. */
+  views?: { files: string[]; level: number; raised: number };
   variants: TreeVariant[];
 }
 
@@ -47,13 +58,24 @@ export const pictureFiles = ({ pages, levelPages }: TreeManifest['far']): number
 /** Files with their coverage, for the shadows: four of the above in the channels of each. */
 export const shadeFiles = (far: TreeManifest['far']): number => Math.ceil(pictureFiles(far) / 4);
 /** File number and corner (0..1) of a tree's pictures, the way pack.mjs lays them out. */
-export function pictureCorners(v: Pick<TreeVariant, 'at'>, { far }: Pick<TreeManifest, 'far'>): { level: [number, number, number]; raised: [number, number, number] } {
+export function pictureCorners(v: Pick<TreeVariant, 'at' | 'shadeRow'>, { far }: Pick<TreeManifest, 'far'>): { level: [number, number, number]; raised: [number, number, number] } {
+  if (v.shadeRow !== undefined) {
+    // shadows only: a page after all others, one row per tree
+    const page = shadeFiles(far) * 4;
+    return { level: [page, 0, v.shadeRow / 8], raised: [page, 0.5, v.shadeRow / 8] };
+  }
   const [p, x, y] = v.at.level;
   const [q, s, t] = v.at.raised;
   return {
     level: [p >> 2, (p & 1) / 2 + x / 2048, ((p >> 1) & 1) / 2 + y / 2048],
     raised: [Math.ceil(far.levelPages / 4) + q - far.levelPages, s / 1024, t / 1024],
   };
+}
+
+/** File of a sheet: 'plane' is leaf_plane, 'new/planetwig' is new/leaf_planetwig. */
+export function sheetFile(what: 'leaf' | 'bark' | 'shade' | 'far', name: string, end = ''): string {
+  const cut = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, cut)}${what}_${name.slice(cut)}${end}`;
 }
 
 /** Runs a few loads at a time, the most urgent first. */

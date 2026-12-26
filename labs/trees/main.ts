@@ -11,7 +11,8 @@
  *   &wind=0                            still air (repeatable pictures)
  *   ?pos ?look ?time ?quality          as in the game
  *
- * window.__stats.trees holds draws, triangles and memory of the trees alone.
+ * __walk([150, 100, 50, 5]) walks up to a plane tree and looks for jumps between detail levels.
+ * __layers() counts leaf cards behind each other. window.__stats.trees holds draws, triangles and memory of the trees alone.
  */
 import type { SystemEntry } from '../../src/app/compose';
 import { startApp } from '../../src/app/start';
@@ -19,6 +20,8 @@ import { createLight } from '../../src/light';
 import { wind } from '../../src/nature';
 import { createTreeSystem, FAR, MID, NEAR, type TreeVariant } from '../../src/nature/trees';
 import { createGarden, gardenTrees, PLOT, ROWS } from './garden';
+import { countLayers } from './layers';
+import { walkUp } from './walk';
 
 const q = new URLSearchParams(location.search);
 const garden = q.get('scene') === 'garden';
@@ -60,6 +63,7 @@ function translate(query: Record<string, string>): string {
   const out = new URLSearchParams(rest);
   if (garden) {
     out.set('fly', '1');
+    if (rest.pos !== undefined) return out.toString(); // a camera of its own
     if (street !== undefined) {
       const x = ROWS.x + Number(street) * ROWS.step;
       if (shot === 'side') {
@@ -94,6 +98,10 @@ const report = () => Object.assign(window.__stats, { trees: trees.stats() });
 if (garden || q.has('level') || q.has('wind')) await game.goto(translate(Object.fromEntries(q)));
 Object.assign(window, {
   __trees: trees,
+  /** Leaf layers behind each other in the view as it stands, see layers.ts. */
+  __layers: () => countLayers(game.ctx.renderer, game.ctx.scene, game.ctx.camera, trees.root),
+  /** Walks up to plane_0 and shows it at these distances, see walk.ts. */
+  __walk: (stops: number[], far = 147, near = 38, stall = 0) => walkUp(game, trees, { x: PLOT.x, z: PLOT.z, height: variants[0]!.height, far, near }, stops, 20, 0.1, stall),
   /** For tools/qa/shots.mjs: a new view without a page load. */
   __shot: async (query: Record<string, string>) => {
     await game.goto(translate(query));

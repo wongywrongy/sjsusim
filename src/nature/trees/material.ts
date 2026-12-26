@@ -25,6 +25,9 @@ export interface TreeUniforms {
   uFarVis: { value: CompressedArrayTexture | null };
   /** The coverage of those pictures once more, larger, one page per channel: this casts the shadows. */
   uShade: { value: CompressedArrayTexture | null };
+  /** Distant pictures of the new kind: color and coverage; facing, depth and light. */
+  uViews: { value: CompressedArrayTexture | null };
+  uViewsData: { value: CompressedArrayTexture | null };
   /** Direction to the light that casts shadows. */
   uSun: { value: Vector3 };
 }
@@ -105,6 +108,11 @@ varying vec4 vTrVis;           // light through the crown: direction (world), av
 varying vec4 vTrFoot;          // position relative to the trunk's foot, distance of the tree's own shadow card
 flat varying vec4 vTrLook;     // shade, warmth, roughness, 1 = palm
 #ifdef TR_FAR
+#ifdef TR_VIEWS
+varying vec2 vTrAt;           // place in the picture, -1..1 and 0..1
+flat varying vec4 vTrSides;    // the two nearest sides (cells), share of the second, layer
+flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = raised
+#endif
 varying vec4 vTrUV;
 flat varying vec4 vTrPage;     // page, blend, mirror signs
 flat varying vec3 vTrRight;
@@ -112,6 +120,9 @@ flat varying vec3 vTrToward;
 #else
 varying vec4 vTrUV;            // uv, layer, tint
 flat varying float vTrLeaf;
+#ifdef TR_NEW
+flat varying float vTrLimit;   // how fast the edge between leaf and gap moves with the size of the picture, -1 = old kind
+#endif
 #endif
 `;
 
@@ -141,6 +152,34 @@ const VERTEX_MAIN = /* glsl */ `
 	vec2 trOff = trLean( trC.y );
 #ifdef TR_FAR
 	vec3 trMid = trA.xyz + vec3( trOff.x, 0.5 * ( trH + trBase * trB.y ), trOff.y );
+	#ifdef TR_VIEWS
+	{
+		vec3 d = normalize( cameraPosition - trMid );
+		bool raised = d.y > 0.40;
+		vec4 W = trModel( trD.w, raised ? 9 : 8 );         // half width, low, high
+		float steps = raised ? float( TR_RAISED ) : float( TR_LEVEL );
+		float turn = mod( ( atan( d.x, d.z ) - trA.w ) / 6.2831853 * steps + steps, steps );
+		float s = floor( turn ), f = turn - s, step_ = 6.2831853 / steps;
+		vTrSides = vec4( s, mod( s + 1.0, steps ), smoothstep( 0.12, 0.88, f ), trModel( trD.w, 8 ).w );
+		if ( raised ) vTrSides.xy += float( TR_LEVEL );
+		vTrShift = vec4( sin( f * step_ ), sin( ( f - 1.0 ) * step_ ), trModel( trD.w, 9 ).w, raised ? 1.0 : 0.0 );
+		float flatD = max( length( d.xz ), 1e-4 );
+		vTrRight = vec3( d.z, 0.0, - d.x ) / flatD;
+		vTrToward = raised ? d : vec3( d.x, 0.0, d.z ) / flatD;
+		vec3 up = cross( vTrToward, vTrRight );
+		float modelBase = trModel( trD.w, 0 ).z, cut = raised ? W.y : 0.72 * modelBase;
+		float y = position.y < 0.5 ? W.y : position.y < 1.5 ? cut : W.z;
+		float x = position.x * ( position.z > 0.5 ? 0.13 : 1.0 );
+		vTrAt = vec2( x, ( W.z - y ) / ( W.z - W.y ) );
+		// stretched like the models: the trunk up to the lowest leaves, and the crown
+		float yy = raised ? y * trH / trModel( trD.w, 0 ).x : min( y, modelBase ) * trB.y + max( 0.0, y - modelBase ) * trB.z;
+		trW = trA.xyz + vTrRight * ( x * W.x * trB.x ) + up * yy;
+		trW.xz += trOff * trBend( max( 0.0, trW.y - trA.y ), 0.5 * ( trH + trBase * trB.y ) );
+		objectNormal = vTrToward;
+		vTrUV = vec4( 0.0 );
+		vTrPage = vec4( 0.0 );
+	}
+	#else
 	TrCard k = trCard( normalize( cameraPosition - trMid ), position.xy, trA, trB, trC, trD, true );
 	trW = k.at;
 	objectNormal = k.toward;
@@ -148,6 +187,7 @@ const VERTEX_MAIN = /* glsl */ `
 	vTrPage = vec4( k.page, k.blend, k.flip );
 	vTrRight = k.right;
 	vTrToward = k.toward;
+	#endif
 	vTrVis = vec4( 0.0, 0.0, 0.0, 1.0 );
 	{
 		float top = saturate( ( trW.y - trA.y ) / trH );
@@ -180,6 +220,12 @@ const VERTEX_MAIN = /* glsl */ `
 	vec4 trV = vec4( color.xyz * 2.0 - 1.0, color.w );
 	vTrVis = vec4( TR_TURN( trV.xyz ), trV.w );
 	vTrLeaf = _data.x > 0.5 ? 1.0 : 0.0;
+	#ifdef TR_NEW
+		vec4 trN = trModel( trD.w, 7 );
+		vTrLimit = _data.x > 0.9 ? trN.z : trN.w;
+		if ( vTrLimit >= 0.0 && _data.x > 0.5 ) vTrLeaf = _data.x > 0.9 ? 1.18 : 1.0;  // measured: the two models are equally bright
+		if ( _data.x < 0.9 ) trS.x = trN.y;               // the middle model shows whole boughs, from another sheet
+	#endif
 	vTrUV = _data.x > 0.5 ? vec4( uv, trS.x, _data.w ) : vec4( uv.x * 32.0, - uv.y * 32.0, _data.x > 0.15 ? trModel( trD.w, 7 ).x : trS.y, _data.w );
 #endif
 	vTrFoot = vec4( trW - trA.xyz, dot( vec3( trOff.x, 0.5 * ( trH + trBase * trB.y ), trOff.y ), uSun ) );
@@ -187,6 +233,10 @@ const VERTEX_MAIN = /* glsl */ `
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform vec3 uSun;
+#ifdef TR_VIEWS
+uniform mediump sampler2DArray uViews;
+uniform mediump sampler2DArray uViewsData;
+#endif
 #ifdef TR_FAR
 uniform mediump sampler2DArray uFar;
 uniform mediump sampler2DArray uFarVis;
@@ -202,12 +252,22 @@ float trFleck;    // pattern of the leaves above, 0..1
 float trGreen;    // 1 living leaf, 0 dead frond or a trunk in a picture
 vec3 trTrue;      // where this point really is, while the shadow is looked up somewhere else
 
+#ifdef TR_VIEWS
+vec3 trFacing;    // which way this spot of the crown faces, world
+/** Corner of a cell and the way through it: 8 x 2 cells, a hair inside so that neighbors do not show. */
+vec3 trCell( float side, vec2 at ) {
+	vec2 q = clamp( vec2( 0.5 + 0.5 * at.x, at.y ), vec2( 0.012, 0.006 ), vec2( 0.988, 0.994 ) );
+	return vec3( ( vec2( mod( side, 8.0 ), floor( side / 8.0 ) ) + q ) * vec2( 0.125, 0.5 ), vTrSides.w );
+}
+#endif
 float trNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 
 /** Share of this light that gets through the tree's own crown to this point. World direction. */
 float trLight( vec3 l ) {
 	float t = saturate( trVis.w + dot( trVis.xyz, l ) );
-	#ifdef TR_FAR
+	#ifdef TR_VIEWS
+		return saturate( ( t * 1.10 - 0.05 - trFleck ) * 1.7 + 0.5 );
+	#elif defined( TR_FAR )
 		return t;
 	#else
 		// Leaves are either in the sun or not: turn the average into patches the size of the gaps between leaves.
@@ -235,7 +295,7 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
 	vec3 thin = leaf * mix( vec3( 0.45 ), vec3( 1.02, 1.0, 0.46 ), trGreen ) * trThrough;
 	reflectedLight.directDiffuse += light.color * ( leaf * front + thin * back * ( 0.7 + 1.2 * against ) );
 	// light handed on by the leaves around it
-	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.80, 0.90, 0.45 ) * ( 0.10 * trVis.w );
+	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.80, 0.90, 0.45 ) * ( TR_HANDED * trVis.w );
 	// Gloss sits on the side we look at. The crown's normals point outwards, so turn them well towards the eye first:
 	// seen edge-on, a mirror-like glint on every leaf would turn sunlit crowns white.
 	vec3 facing = dot( geometryNormal, geometryViewDir ) < 0.0 ? - geometryNormal : geometryNormal;
@@ -261,7 +321,41 @@ const FRAGMENT_COLOR = /* glsl */ `
 	float trGloss = vTrLook.z;
 	float trShade = 1.0;
 	vec2 trBump = vec2( 0.0 );
-#ifdef TR_FAR
+#ifdef TR_VIEWS
+	{
+		// Two neighboring sides. Each spot is moved to where its depth puts it from this angle, so both show the same crown.
+		vec4 d0 = texture( uViewsData, trCell( vTrSides.x, vTrAt ), 1.0 );
+		vec4 d1 = texture( uViewsData, trCell( vTrSides.y, vTrAt ), 1.0 );
+		vec2 cs = sqrt( 1.0 - vTrShift.xy * vTrShift.xy );
+		vec2 gx = dFdx( vTrAt ) * vec2( 0.0625, 0.5 ) * 0.6, gy = dFdy( vTrAt ) * vec2( 0.0625, 0.5 ) * 0.6;  // as sharp as if nothing were moved
+		float x0 = ( vTrAt.x + ( d0.z * 2.0 - 1.0 ) * vTrShift.z * vTrShift.x ) / cs.x;
+		float x1 = ( vTrAt.x + ( d1.z * 2.0 - 1.0 ) * vTrShift.z * vTrShift.y ) / cs.y;
+		vec4 c0 = textureGrad( uViews, trCell( vTrSides.x, vec2( x0, vTrAt.y ) ), gx, gy );
+		vec4 c1 = textureGrad( uViews, trCell( vTrSides.y, vec2( x1, vTrAt.y ) ), gx, gy );
+		// The change from one side to the next runs through the crown in patches, so leaves stay sharp at every angle.
+		float w = 0.5 + 0.25 * ( sin( vTrAt.x * 31.0 + 2.0 * sin( vTrAt.y * 47.0 ) ) + sin( vTrAt.y * 83.0 + 2.0 * sin( vTrAt.x * 19.0 ) ) );
+		w = smoothstep( w - 0.14, w + 0.14, mix( - 0.14, 1.14, vTrSides.z ) );
+		float a0 = c0.a * ( 1.0 - w ), a1 = c1.a * w;
+		diffuseColor.a = a0 + a1;
+		#ifdef ALPHA_TO_COVERAGE
+			diffuseColor.a = saturate( ( diffuseColor.a - 0.22 ) * 1.85 );
+			if ( diffuseColor.a < 0.03 ) discard;
+		#else
+			if ( diffuseColor.a < 0.22 + 0.4 * trNoise( gl_FragCoord.xy + 17.0 ) ) discard;
+		#endif
+		diffuseColor.rgb = ( c0.rgb * a0 + c1.rgb * a1 ) / max( a0 + a1, 1e-3 );
+		vec3 up = cross( vTrToward, vTrRight );
+		vec2 n0 = d0.xy * 2.0 - 1.0, n1 = d1.xy * 2.0 - 1.0;
+		vec3 r0 = vTrRight * cs.x + vTrToward * vTrShift.x, t0 = vTrToward * cs.x - vTrRight * vTrShift.x;
+		vec3 r1 = vTrRight * cs.y + vTrToward * vTrShift.y, t1 = vTrToward * cs.y - vTrRight * vTrShift.y;
+		vec3 m0 = r0 * n0.x + up * n0.y + t0 * sqrt( saturate( 1.0 - dot( n0, n0 ) ) );
+		vec3 m1 = r1 * n1.x + up * n1.y + t1 * sqrt( saturate( 1.0 - dot( n1, n1 ) ) );
+		trFacing = normalize( mix( m0, m1, w ) + vec3( 0.0, 1e-3, 0.0 ) );
+		float open = mix( d0.w, d1.w, w );
+		trVis = vec4( trFacing * open * TR_SIDED, open );
+		trShade = TR_GAIN_FAR;                                   // measured against the middle model where the two change over
+	}
+#elif defined( TR_FAR )
 	vec4 trC0 = texture( uFar, vec3( vTrUV.xy, vTrPage.x ) );
 	vec4 trC1 = texture( uFar, vec3( vTrUV.zw, vTrPage.x ) );
 	float trW1 = vTrPage.y;
@@ -284,20 +378,44 @@ const FRAGMENT_COLOR = /* glsl */ `
 	vec3 trUp = cross( vTrToward, vTrRight );
 	trVis = vec4( vTrRight * trV.x + trUp * trV.y + vTrToward * trV.z, trV.w );
 #else
-	trLeaf = vTrLeaf;
+	trLeaf = min( vTrLeaf * 2.0, 1.0 );
 	trVis = vTrVis;
+	#ifdef TR_NEW
+		vec4 trC = texture( uColor, vec3( vTrUV.xy, vTrUV.z ), vTrLimit < 0.0 ? 0.0 : - 0.6 * trLeaf );  // keeps the lobes of small leaves
+	#else
 	vec4 trC = texture( uColor, vec3( vTrUV.xy, vTrUV.z ) );
-	vec4 trD = texture( uData, vec3( vTrUV.xy, vTrUV.z ) );
+	#endif
 	if ( trLeaf > 0.5 ) {
 		#ifdef ALPHA_TO_COVERAGE
+			#ifdef TR_NEW
+				float cut = 0.5;
+				if ( vTrLimit >= 0.0 ) {
+					// smaller copies of the picture cover less above one half: lower the limit by as much
+					vec2 dx = dFdx( vTrUV.xy ), dy = dFdy( vTrUV.xy );
+					float a = dot( dx, dx ), b = dot( dy, dy );
+					float size = 0.5 * log2( max( min( a, b ), max( a, b ) * TR_FINE ) * 4194304.0 );
+					cut -= vTrLimit * clamp( size - 0.6, 0.0, 7.0 );
+				}
+				diffuseColor.a = saturate( ( trC.a - cut ) / max( fwidth( trC.a ), 1e-3 ) + 0.5 );
+				if ( vTrLimit >= 0.0 ) {
+					// a card seen from its edge would be a dark stroke
+					vec3 flat_ = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
+					float seen = dot( flat_, vViewPosition );
+					diffuseColor.a *= smoothstep( 0.018, 0.085, seen * seen / max( dot( flat_, flat_ ) * dot( vViewPosition, vViewPosition ), 1e-20 ) );
+				}
+			#else
 			diffuseColor.a = saturate( ( trC.a - 0.5 ) / max( fwidth( trC.a ), 1e-3 ) + 0.5 );
+			#endif
 			if ( diffuseColor.a < 0.03 ) discard;
 		#else
 			if ( trC.a < 0.45 ) discard;
 			diffuseColor.a = 1.0;
 		#endif
+	}
+	vec4 trD = texture( uData, vec3( vTrUV.xy, vTrUV.z ) );  // only where there is a leaf
+	if ( trLeaf > 0.5 ) {
 		trThrough = trD.w * 1.15;
-		trShade = mix( 0.35, 1.0, trD.z ) * ( 0.84 + 0.32 * vTrUV.w );
+		trShade = mix( TR_DEEP, 1.0, trD.z ) * ( 0.84 + 0.32 * vTrUV.w ) * vTrLeaf;
 	} else {
 		trGloss = 0.45 + 0.55 * trD.z;
 		trShade = mix( 0.45, 1.0, trD.w ) * ( 0.5 + vTrUV.w );
@@ -307,6 +425,11 @@ const FRAGMENT_COLOR = /* glsl */ `
 	}
 	trBump = ( trD.xy * 2.0 - 1.0 ) * vec2( 1.0, - 1.0 );
 	diffuseColor.rgb = trC.rgb;
+	#ifdef TR_NEW
+		diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.05, 1.0, 0.86 ), vec3( 0.93, 1.0, 1.10 ), vTrUV.w ), vTrLimit < 0.0 ? 0.0 : trLeaf );  // no two boughs the same green
+		// soil on the roots, higher in the hollows between them: the trunk grows out of the ground instead of standing on it
+		if ( trLeaf < 0.5 && vTrLimit >= 0.0 ) diffuseColor.rgb = mix( vec3( 0.150, 0.132, 0.086 ), diffuseColor.rgb, 0.25 + 0.75 * smoothstep( 0.0, 0.12, vTrFoot.y - 0.10 * ( trD.w - 0.6 ) - 0.03 * sin( vTrFoot.x * 23.0 + vTrFoot.z * 17.0 ) ) );
+	#endif
 	{
 		// The gaps between the leaves above, projected along the sun's rays, so the patches wander as the sun does.
 		vec3 ax = normalize( vec3( uSun.z + 1e-4, 0.0, - uSun.x ) );
@@ -319,6 +442,10 @@ const FRAGMENT_COLOR = /* glsl */ `
 	}
 #endif
 	trGreen = saturate( ( diffuseColor.g - diffuseColor.r ) * 4.0 / max( diffuseColor.g, 1e-3 ) );
+	#ifdef TR_VIEWS
+		trShade = mix( 0.95, trShade * mix( 1.0, diffuseColor.g / 0.096, 0.35 ), trGreen );  // bark was right already; leaves get back the contrast small pictures lose
+		trFleck = mix( 0.5, clamp( 0.95 - 0.45 * diffuseColor.g / 0.096, 0.1, 0.9 ), trGreen );  // the sun reaches what sticks out
+	#endif
 	// The leaf photographs are greener than a San José summer: a little less color, a little darker.
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, 0.84 ) * vec3( 0.95, 0.88, 0.95 ), trLeaf );
 	diffuseColor.rgb *= 1.0 + 0.13 * vTrLook.x;
@@ -329,7 +456,10 @@ const FRAGMENT_COLOR = /* glsl */ `
 /** Replaces normal_fragment_begin: normals are never flipped, a leaf faces the open side of its crown. */
 const FRAGMENT_NORMAL = /* glsl */ `
 	float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
-#ifdef TR_FAR
+#ifdef TR_VIEWS
+	vec3 normal = normalize( mat3( viewMatrix ) * trFacing );
+	vec3 nonPerturbedNormal = normal;
+#elif defined( TR_FAR )
 	vec3 normal = normalize( mat3( viewMatrix ) * ( trVis.xyz + vTrToward * 0.12 + vec3( 0.0, 0.05, 0.0 ) ) );
 	vec3 nonPerturbedNormal = normal;
 #else
@@ -353,7 +483,7 @@ const FRAGMENT_SKY = /* glsl */ `
 	{
 		float sky = saturate( trVis.w + 0.5 * dot( trVis.xyz, normal * mat3( viewMatrix ) ) );
 		float ground = smoothstep( 0.0, 0.35, vTrFoot.y );
-		sky = mix( sky, 1.0, 0.07 ) * mix( 0.6, 1.0, ground );
+		sky = mix( sky, 1.0, TR_FLOOR ) * mix( 0.6, 1.0, ground );
 		irradiance *= mix( vec3( 0.80, 1.0, 0.62 ), vec3( 1.0 ), sky ) * sky;
 		trVis.w = sky;
 	}
@@ -391,28 +521,46 @@ function patch(shader: WebGLProgramParametersWithUniforms, uniforms: TreeUniform
     .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\t#if defined( RE_IndirectSpecular )\n\tradiance *= trVis.w * mix( 1.0, 0.4, trLeaf );\n\t#endif');
 }
 
-function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean): MeshStandardMaterial {
+/** Settings for trees of the new kind: how many pictures there are around a tree. */
+export interface ViewSettings {
+  level: number;
+  raised: number;
+  anisotropy: number;
+}
+
+function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, views?: ViewSettings, sides = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: DoubleSide });
   m.name = far ? 'trees:pictures' : 'trees:models';
   m.alphaToCoverage = smooth;
   m.forceSinglePass = true;
+  // light that finds its way between the leaves: the crowns of the new kind are open
+  const kind = (old: string, fresh: string): string => (!views || (far && !sides) ? old : sides ? fresh : `( vTrLimit < 0.0 ? ${old} : ${fresh} )`);
+  m.defines = { ...m.defines, TR_FLOOR: kind('0.07', '0.30'), TR_DEEP: kind('0.35', '0.55'), TR_HANDED: kind('0.10', '0.20') };
   if (far) m.defines = { ...m.defines, TR_FAR: '' };
+  if (views && !far) m.defines = { ...m.defines, TR_NEW: '', TR_FINE: (1 / (views.anisotropy * views.anisotropy)).toFixed(5) };
+  if (views && sides) {
+    m.name = 'trees:views';
+    m.defines = { ...m.defines, TR_VIEWS: '', TR_LEVEL: views.level, TR_RAISED: views.raised, TR_SIDED: '0.62', TR_GAIN_FAR: '1.55' };
+  }
   m.onBeforeCompile = (shader) => patch(shader, uniforms);
-  m.customProgramCacheKey = () => `trees-${far ? 'far' : 'near'}`;
+  m.customProgramCacheKey = () => `trees-${far ? 'far' : 'near'}${views ? '-new' : ''}${sides ? '-views' : ''}`;
   return m;
 }
 
 export interface TreeMaterials {
   models: MeshStandardMaterial;
   pictures: MeshStandardMaterial;
+  /** Distant trees of the new kind, if there are any. */
+  views: MeshStandardMaterial | null;
   shadows: ShaderMaterial;
   dispose(): void;
 }
 
 /** smooth: the picture is anti-aliased (several samples per pixel), so leaf edges can be partly covered. */
-export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean): TreeMaterials {
-  const models = standard(uniforms, smooth, false);
+export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean, settings?: ViewSettings): TreeMaterials {
+  const models = standard(uniforms, smooth, false, settings);
   const pictures = standard(uniforms, smooth, true);
+  const views = settings ? standard(uniforms, smooth, true, settings, true) : null;
   const shadows = new ShaderMaterial({
     name: 'trees:shadows',
     side: DoubleSide,
@@ -472,10 +620,11 @@ void main() {
 }`,
   });
   return {
-    models, pictures, shadows,
+    models, pictures, views, shadows,
     dispose() {
       models.dispose();
       pictures.dispose();
+      views?.dispose();
       shadows.dispose();
     },
   };

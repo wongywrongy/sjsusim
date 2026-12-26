@@ -112,6 +112,12 @@ describe('LevelPicker', () => {
   });
 });
 
+it('never rounds a running fade up to done: the level that leaves would be drawn whole for one picture', () => {
+  for (let f = 0; f < 1; f += 0.001) expect((pack(1, f, true) >> TREE_BITS) & 63).toBeLessThan(63);
+  expect((pack(1, 0.9999, true) >> TREE_BITS) & 63).toBe((pack(1, 0.9999, false) >> TREE_BITS) & 63);
+  expect((pack(1, 1, false) >> TREE_BITS) & 63).toBe(63);
+});
+
 it('packs tree, fade and flag', () => {
   const p = pack(4711, 1, true);
   expect(p & 0x3ffff).toBe(4711);

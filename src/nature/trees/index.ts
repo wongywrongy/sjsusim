@@ -15,9 +15,10 @@ import type { AreaFeature, GameContext, GameSystem, Manifest, PathFeature, Quali
 import type { AppContext } from '../../app/context';
 import { currentGround, whenGround } from '../ground/current';
 import { advanceWind, releaseWind } from '../wind';
+import { casters as shadowCasters } from '../../stream/shadow';
 import { Walks, Walls } from './around';
-import { LoadQueue, loadModel, MODELS, pictureFiles, PictureLoader, PictureStack, shadeFiles, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
-import { Batch, cardShape, treeTexels, variantTexels } from './batches';
+import { LoadQueue, loadModel, MODELS, pictureFiles, PictureLoader, PictureStack, shadeFiles, sheetFile, TEXTURES, type TreeManifest, type TreeVariant } from './assets';
+import { Batch, cardShape, treeTexels, variantTexels, viewShape } from './batches';
 import { readPlanes, sunFinder } from './frame';
 import { FAR, InstanceList, type LevelSettings, LevelPicker, MID, NEAR } from './lod';
 import { createTreeMaterials, type TreeMaterials, type TreeUniforms } from './material';
@@ -48,6 +49,8 @@ export const PLANS: Record<QualityLevel, QualityPlan> = {
 export interface TreeOptions {
   /** Stand these trees instead of the mapped ones. For lab pages. */
   place?: (variants: readonly TreeVariant[], ctx: GameContext) => PlacedTree[];
+  /** Trees of the new kind (London plane) in place of the old ones. Default: ?trees=new in the address. */
+  fresh?: boolean;
   /** Change the limits of a quality level. For lab pages and tests. */
   plan?: Partial<QualityPlan>;
 }
@@ -105,7 +108,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
   const root = new Group();
   root.name = 'trees';
   const uniforms: TreeUniforms = {
-    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
+    uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uViews: { value: null }, uViewsData: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
   };
   let forced: number | null = null;
   let gone = false;
@@ -123,7 +126,8 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       console.warn(`[trees] public/${MODELS}trees.json is missing: no trees. Build them with: node tools/blender.mjs blender/nature/trees/build.py`);
       return;
     }
-    const manifest = await assets.json<TreeManifest>(`${MODELS}trees.json`);
+    const fresh = (options.fresh ?? new URLSearchParams(globalThis.location?.search ?? '').get('trees') === 'new') && assets.has(`${MODELS}new/trees.json`);
+    const manifest = await assets.json<TreeManifest>(`${MODELS}${fresh ? 'new/' : ''}trees.json`);
     const { trees, ...found } = options.place ? { trees: options.place(manifest.variants, app), kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 } : await mapped(app, manifest.variants);
     if (gone || trees.length === 0) return;
     Object.assign(stats, found, { trees: trees.length });
@@ -158,7 +162,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     }
     uniforms.uVariants.value = variantTexels(manifest);
     const smooth = (renderer.getContextAttributes()?.antialias ?? false) === true;
-    const materials: TreeMaterials = createTreeMaterials(uniforms, smooth);
+    const materials: TreeMaterials = createTreeMaterials(uniforms, smooth, manifest.views && { level: manifest.views.level, raised: manifest.views.raised, anisotropy: app.settings.anisotropy });
     cleanup.push(() => {
       uniforms.uTrees.value?.dispose();
       uniforms.uVariants.value?.dispose();
@@ -175,12 +179,21 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     root.add(pictures.mesh);
     cleanup.push(() => pictures.dispose());
 
+    const views = manifest.views && materials.views ? { list: new InstanceList(), has: (v: number) => manifest.variants[v]!.view !== undefined } : undefined;
+    const sides = views && new Batch(viewShape(), materials.views!, views.list, count, 'trees:views');
+    if (sides) {
+      sides.mesh.receiveShadow = true;
+      root.add(sides.mesh);
+      cleanup.push(() => sides.dispose());
+    }
+
     const casters = new InstanceList();
     const distances: number[] = [];
     const shade = new Batch(card, materials.shadows, casters, count, 'trees:shadows');
     /** Counted while the shadow maps and the picture are drawn; added up at the start of the next frame. */
     const frame = { draws: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0 };
     let shadeSeen = -1;
+    let shadeShown = false;
     // Drawn into the sun's shadow maps only. Each map gets the nearest trees, as many as can reach it.
     shade.mesh.castShadow = true;
     shade.mesh.customDepthMaterial = materials.shadows;
@@ -228,7 +241,11 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       data: new PictureStack(layers, { color: false, repeat: true, anisotropy: Math.min(aniso, 2), name: 'light' }),
       far: new PictureStack(pictureFiles(manifest.far), { color: true, repeat: false, anisotropy: 1, name: 'far' }),
       farVis: new PictureStack(pictureFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'far light' }),
-      shade: new PictureStack(shadeFiles(manifest.far), { color: false, repeat: false, anisotropy: 1, name: 'shade' }),
+      shade: new PictureStack(shadeFiles(manifest.far) + (manifest.far.extra?.length ?? 0), { color: false, repeat: false, anisotropy: 1, name: 'shade' }),
+      ...(manifest.views && {
+        views: new PictureStack(manifest.views.files.length, { color: true, repeat: false, anisotropy: 1, name: 'views' }),
+        viewsData: new PictureStack(manifest.views.files.length, { color: false, repeat: false, anisotropy: 1, name: 'views light' }),
+      }),
     };
     cleanup.push(() => {
       for (const s of Object.values(stacks)) s.dispose();
@@ -270,22 +287,26 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     const first: Promise<void>[] = [];
     for (let p = 0; p < pictureFiles(manifest.far); p++) first.push(picture(0, `far_${p}${plan.files[2]}`, stacks.far, p), picture(0.5, `far_${p}_vis${plan.files[3]}`, stacks.farVis, p));
     for (let p = 0; p < shadeFiles(manifest.far); p++) first.push(picture(0.6, `shade_${p}${plan.files[4]}`, stacks.shade, p));
+    manifest.far.extra?.forEach((f, i) => first.push(picture(0.6, `${f}${plan.files[4]}`, stacks.shade, shadeFiles(manifest.far) + i)));
+    manifest.views?.files.forEach((f, i) => first.push(picture(0, `${f}${plan.files[2]}`, stacks.views!, i), picture(0.5, `${f}_data${plan.files[3]}`, stacks.viewsData!, i)));
     let farReady = false;
     const step1 = Promise.all(first).then(() => {
       uniforms.uFar.value = stacks.far.texture;
       uniforms.uFarVis.value = stacks.farVis.texture;
       uniforms.uShade.value = stacks.shade.texture;
+      uniforms.uViews.value = stacks.views?.texture ?? null;
+      uniforms.uViewsData.value = stacks.viewsData?.texture ?? null;
       farReady = true;
     });
     // 2. Leaves and bark, then the middle models of whatever stands closest. The elm and oak leaves are always needed:
     //    they are also the pattern of light under any crown.
     const wanted = new Set<number>([1, 3]);
-    for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark2);
+    for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.variants[v]!.leaf2 ?? manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark2);
     const surfaces: Promise<void>[] = [];
     for (const layer of [...wanted].sort((a, b) => a - b)) {
       const leaves = manifest.leaf.sheets.length;
-      const name = layer < leaves ? `leaf_${manifest.leaf.sheets[layer]}` : `bark_${manifest.bark.sheets[layer - leaves]}`;
-      surfaces.push(picture(1, `${name}${plan.files[0]}`, stacks.color, layer), picture(1.5, `${name}_data${plan.files[1]}`, stacks.data, layer));
+      const file = (end: string) => (layer < leaves ? sheetFile('leaf', manifest.leaf.sheets[layer]!, end) : sheetFile('bark', manifest.bark.sheets[layer - leaves]!, end));
+      surfaces.push(picture(1, file(plan.files[0]), stacks.color, layer), picture(1.5, file(`_data${plan.files[1]}`), stacks.data, layer));
     }
     let leavesReady = false;
     const step2 = Promise.all(surfaces).then(() => {
@@ -345,7 +366,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       readPlanes(cam, vp, frustum, planes);
       if (picker.force !== forced) picker.reset();
       picker.force = forced;
-      picker.pick([at.x, at.y, at.z], planes, dt, ready, lists[NEAR]!, lists[MID]!, farList);
+      picker.pick([at.x, at.y, at.z], planes, dt, ready, lists[NEAR]!, lists[MID]!, farList, views);
 
       // Near models are big: fetch them on the way to a tree, drop the ones left behind.
       let loaded = 0;
@@ -354,7 +375,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
         const m = models[NEAR]![v]!;
         const c = picker.closest[v]!;
         if (m.state === 'none' && (forced === NEAR ? c < 60 : c < 1.35 && plan.keep > 0)) {
-          void app.track(model(NEAR, v, 1.8 + 0.1 * Math.min(1, c)).then(() => picker.reset()));
+          void app.track(model(NEAR, v, 1.8 + 0.1 * Math.min(1, c)));  // it fades in; no reset here, that would cut every other fade short
         }
         if (m.state === 'loading') loading++;
         if (m.state !== 'ready') continue;
@@ -383,7 +404,11 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       if (shadeSeen !== casters.version) {
         shadeSeen = casters.version;
         shade.sync();
-        shade.mesh.visible = casters.count > 0;
+        // The light keeps its shadow maps. Trees never move, and every map takes in more of them than can reach it, so
+        // walking on changes nothing; only trees that were not there before do.
+        const shown = casters.count > 0;
+        if (shown !== shadeShown) shadowCasters.version++;
+        shade.mesh.visible = shadeShown = shown;
       }
 
       let draws = 0;
@@ -398,7 +423,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
         stats.near += show(models[NEAR]![v]!.batch);
         stats.mid += show(models[MID]![v]!.batch);
       }
-      stats.far = show(pictures);
+      stats.far = show(pictures) + show(sides ?? null);
       stats.scale = picker.scale;
       frame.draws = draws;
       frame.triangles = picker.triangles;

@@ -38,7 +38,8 @@ export function treeTexels(trees: readonly PlacedTree[], manifest: TreeManifest)
   const rows = Math.max(1, Math.ceil(trees.length / 256));
   const d = new Float32Array(1024 * rows * 4);
   trees.forEach((t, i) => {
-    const [shade, warmth] = LOOK[manifest.variants[t.variant]!.kind] ?? [0, 0];
+    const v = manifest.variants[t.variant]!;
+    const [shade, warmth] = (v.view ? undefined : LOOK[v.kind]) ?? [0, 0]; // new kind: the pictures have the right color
     d.set([
       t.x, t.y, t.z, t.yaw,
       t.fit.side, t.fit.trunk, t.fit.crown, t.fit.leaf,
@@ -51,7 +52,8 @@ export function treeTexels(trees: readonly PlacedTree[], manifest: TreeManifest)
 
 /** Eight texels per model: size; the three picture frames; the corners of its pictures; its layers and look; its other bark. */
 export function variantTexels(manifest: TreeManifest): DataTexture {
-  const d = new Float32Array(8 * manifest.variants.length * 4);
+  const wide = manifest.views ? 12 : 8; // four more for trees of the new kind
+  const d = new Float32Array(wide * manifest.variants.length * 4);
   const leaves = manifest.leaf.sheets.length;
   manifest.variants.forEach((v, i) => {
     const { level, raised } = pictureCorners(v, manifest);
@@ -61,11 +63,15 @@ export function variantTexels(manifest: TreeManifest): DataTexture {
       [...level, manifest.far.width / 2048],
       [...raised, 0],
       [v.leaf, leaves + v.bark, ROUGHNESS[v.kind], PALMS.has(v.kind) ? 1 : 0],
-      [leaves + v.bark2, 0, 0, 0],
+      [leaves + v.bark2, v.leaf2 ?? v.leaf, ...(v.limits ?? [-1, -1])],
     ];
-    d.set(row.flat(), i * 32);
+    if (v.view) {
+      const [[w = 1, low = 0, high = 1] = [], [w2 = 1, low2 = 0, high2 = 1] = []] = v.view.windows;
+      row.push([w, low, high, v.view.layer], [w2, low2, high2, v.view.half / w], [v.view.mid, 0, 0, 0], [0, 0, 0, 0]);
+    }
+    d.set(row.flat(), i * wide * 4);
   });
-  return table(d, 8, manifest.variants.length, 'trees:models');
+  return table(d, wide, manifest.variants.length, 'trees:models');
 }
 
 /** A mesh drawn once per entry of its list. */
@@ -115,5 +121,14 @@ export function cardShape(): BufferGeometry {
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1, 2, 0, 1, 2, 0]), 3));
   g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
+  return g;
+}
+
+/** The card for distant trees of the new kind: a narrow strip for the trunk, a wide one for the crown. */
+export function viewShape(): BufferGeometry {
+  const g = new InstancedBufferGeometry();
+  // x: side, y: 0 foot, 1 under the crown, 2 top; z: 1 = as wide as the trunk
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 1, 1, 0, 1, -1, 1, 1, 1, 1, 1, -1, 1, 0, 1, 1, 0, -1, 2, 0, 1, 2, 0]), 3));
+  g.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
   return g;
 }

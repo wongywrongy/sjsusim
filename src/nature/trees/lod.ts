@@ -75,10 +75,14 @@ export class InstanceList {
 /** Tree index in 18 bits, fade 0..63 in 6, bit 24: this is the level that fades out. */
 export const TREE_BITS = 18;
 export function pack(tree: number, fade: number, leaving: boolean): number {
-  return (tree | (Math.round(fade * 63) << TREE_BITS) | (leaving ? 1 << 24 : 0)) >>> 0;
+  // 63 means done and is drawn without a pattern, so a fade that still runs must not be rounded up to it.
+  const step = fade < 1 ? Math.min(62, Math.round(fade * 63)) : 63;
+  return (tree | (step << TREE_BITS) | (leaving ? 1 << 24 : 0)) >>> 0;
 }
 
 const FADE_SECONDS = 0.35;
+/** Most of a fade that one picture may take: after a slow frame it goes on where it was instead of jumping. */
+const FADE_STEP = 0.1;
 const BINS = 96;
 /** A tree keeps its level until it is this much past the border. */
 const STICKY = 1.07;
@@ -147,12 +151,15 @@ export class LevelPicker {
     near: readonly InstanceList[],
     mid: readonly InstanceList[],
     far: InstanceList,
+    /** Trees whose distant pictures are of the new kind go to a list of their own. */
+    views?: { list: InstanceList; has: (variant: number) => boolean },
   ): void {
     const { trees: t, settings: s, costs } = this;
     const [ex, ey, ez] = eye;
     for (const l of near) l.clear();
     for (const l of mid) l.clear();
     far.clear();
+    views?.list.clear();
     this.bins.fill(0);
     this.closest.fill(Infinity);
     let seen = 0;
@@ -208,7 +215,7 @@ export class LevelPicker {
     this.scale = this.started ? Math.min(want, this.scale + 0.25 * dt) : want;
 
     for (let v = 0; v < this.closest.length; v++) this.closest[v]! /= this.scale;
-    const step = this.started ? dt / FADE_SECONDS : 1;
+    const step = this.started ? Math.min(FADE_STEP, dt / FADE_SECONDS) : 1;
     for (let i = 0; i < t.count; i++) {
       const v = t.variant[i]!;
       const was = this.level[i]!;
@@ -250,7 +257,7 @@ export class LevelPicker {
         mid[v]!.push(word);
         used += costs[v]!.mid;
       } else {
-        far.push(word);
+        (views?.has(v) ? views.list : far).push(word);
         used += this.farTriangles;
       }
     };
@@ -275,6 +282,7 @@ export class LevelPicker {
     for (const l of near) l.done();
     for (const l of mid) l.done();
     far.done();
+    views?.list.done();
     this.triangles = used;
   }
 

@@ -89,6 +89,17 @@ variants fit on the 8 pages of distant pictures; more is another page.
 
 Limits per quality level are in `PLANS` (`index.ts`); `window.__stats.trees` shows what is used.
 
+## Trees of the new kind (`?trees=new`)
+
+Only the London plane so far, off by default. The list `public/models/nature/trees/new/trees.json` replaces the planes and keeps all other trees.
+
+- `blender/nature/trees/plane/`: `grow.py` grows every leaf and twig, `high.py` renders it, `cards.py` writes the game models, `build.py` runs it all (9 minutes),
+  then `node blender/nature/trees/plane/pack.mjs`.
+- Near: one card per twig. Middle: whole branches as pictures from three sides. Far: 12 sides at eye level and 4 from above, with facing, depth and light.
+  Between two sides the picture changes patch by patch, moved by depth, so it neither blurs nor jumps.
+- The three are matched in brightness by three numbers in `material.ts` (`vTrLeaf`, `TR_GAIN_FAR`). After a change, measure again:
+  `/labs/trees/?scene=garden&wind=0&trees=new`, then `__walk([180, 147, 120, 38, 30, 5])`.
+
 ## Looking at them
 
 `/labs/trees/` is the campus, `/labs/trees/?scene=garden&tree=oak_0` one tree beside a 1.8 m marker,
