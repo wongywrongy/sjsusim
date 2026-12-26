@@ -1,0 +1,521 @@
+{
+  "version": 1,
+  "about": "What campus characters say. Edit here; ids never change and are never reused. 'say' in a type is said in one go, beat by beat; in 'couple' the two take turns. Exchanges: a and b are types. Rules: docs/LIFE.md sections 7 and 8. Lines never mention looks, race, accent, religion, gender or body of anyone.",
+  "quietMinutes": 10,
+  "types": {
+    "cs": {
+      "name": "CS major",
+      "where": ["library", "food_court", "paseo"],
+      "does": "Squints and shields their eyes outdoors. Asks for your homework right after insulting you.",
+      "lines": [
+        {"id": "cs-1", "say": ["it's a skill issue", "wait can i see your homework"]},
+        {"id": "cs-2", "say": ["is that the sun. it's so loud"]},
+        {"id": "cs-3", "say": ["i haven't been outside since the midterm. which midterm? yeah"]},
+        {"id": "cs-4", "say": ["it works on my machine. my machine is on fire but it works"]},
+        {"id": "cs-5", "say": ["i don't need a partner for this", "it's due at midnight. i need a partner"]},
+        {"id": "cs-6", "say": ["i rewrote the whole thing at 4am. it's worse but it's mine"]},
+        {"id": "cs-7", "say": ["showering's on the backlog"]},
+        {"id": "cs-8", "say": ["i could build this whole campus in a weekend"]},
+        {"id": "cs-9", "say": ["no i wrote it myself", "why does it say certainly at the top"]},
+        {"id": "cs-10", "say": ["i don't have a sleep schedule i have a queue"]}
+      ]
+    },
+    "business": {
+      "name": "Business major",
+      "where": ["student_union", "food_court", "paseo"],
+      "does": "Holds a phone out like a microphone. Whoever stands close is a guest.",
+      "lines": [
+        {"id": "business-1", "say": ["we met for three hours", "we have a slide"]},
+        {"id": "business-2", "say": ["you're on the podcast right now by the way"]},
+        {"id": "business-3", "say": ["let's circle back to who's doing the work"]},
+        {"id": "business-4", "say": ["i'm more of an ideas person on this one"]},
+        {"id": "business-5", "say": ["the slide's not done but the font is really strong"]},
+        {"id": "business-6", "say": ["i took calc for business majors. it was mostly a feeling"]},
+        {"id": "business-7", "say": ["episode 41 is just me and my roommate agreeing"]},
+        {"id": "business-8", "say": ["i put ceo in my bio. it's a group chat"]},
+        {"id": "business-9", "say": ["do you have a linkedin or are you just like. here"]},
+        {"id": "business-10", "say": ["my minor's networking. no not computers. brunch"]}
+      ]
+    },
+    "engineering": {
+      "name": "Engineering major",
+      "where": ["engineering", "paseo", "food_court"],
+      "does": "A small timer over the head starts when you meet and stops at the word engineer. It has never passed 0:08.",
+      "lines": [
+        {"id": "engineering-1", "say": ["anyway, as an engineer"]},
+        {"id": "engineering-2", "say": ["nice weather", "you know who thinks about weather? engineers"]},
+        {"id": "engineering-3", "say": ["what's your major? cool. ask me mine"]},
+        {"id": "engineering-4", "say": ["i got a 38 on the midterm. highest in the class"]},
+        {"id": "engineering-5", "say": ["i can't, i have lab. i always have lab. i am the lab"]},
+        {"id": "engineering-6", "say": ["must be nice having electives"]},
+        {"id": "engineering-7", "say": ["that bridge is fine. nobody asked but i checked"]},
+        {"id": "engineering-8", "say": ["it's not my whole personality. it's my whole schedule"]},
+        {"id": "engineering-9", "say": ["i haven't talked to anyone outside engineering since orientation. how do you guys do it"]},
+        {"id": "engineering-10", "say": ["i bought a 150 dollar calculator so i could split a check wrong"]}
+      ]
+    },
+    "art": {
+      "name": "Art major",
+      "where": ["art_building", "paseo"],
+      "does": "Stuck in a 3 foot door with a 6 foot sculpture, for an hour so far. People climb around.",
+      "lines": [
+        {"id": "art-1", "say": ["it fit going in. i don't want to talk about it"]},
+        {"id": "art-2", "say": ["it's not stuck. it's site specific"]},
+        {"id": "art-3", "say": ["pivot. no the other pivot"]},
+        {"id": "art-4", "say": ["can you hold its elbow. no the other elbow"]},
+        {"id": "art-5", "say": ["i've been in this doorway for an hour. i get mail here now"]},
+        {"id": "art-6", "say": ["it's about capitalism", "it's also due at 3"]},
+        {"id": "art-7", "say": ["i spent my rent on resin"]},
+        {"id": "art-8", "say": ["crit was going great until someone said interesting"]},
+        {"id": "art-9", "say": ["you can go around. everyone's been going around"]},
+        {"id": "art-10", "say": ["i had four years to pick a smaller idea"]}
+      ]
+    },
+    "psych": {
+      "name": "Psych major",
+      "where": ["food_court", "paseo"],
+      "does": "Stands behind you in every food line and takes notes. Pop psychology only, never a real illness.",
+      "lines": [
+        {"id": "psych-1", "say": ["you got the combo. who hurt you"]},
+        {"id": "psych-2", "say": ["interesting that you said for here"]},
+        {"id": "psych-3", "say": ["extra sauce is a control thing"]},
+        {"id": "psych-4", "say": ["not to diagnose you", "but i brought a pen"]},
+        {"id": "psych-5", "say": ["that's so avoidant of you"]},
+        {"id": "psych-6", "say": ["you ordered what your mom would order. sit with that"]},
+        {"id": "psych-7", "say": ["i'm not judging i'm observing", "ok i'm judging"]},
+        {"id": "psych-8", "say": ["i'm two classes in so i basically know what's wrong with you"]},
+        {"id": "psych-9", "say": ["and how did the fries make you feel"]},
+        {"id": "psych-10", "say": ["i can't read minds. you're just really obvious"]}
+      ]
+    },
+    "nursing": {
+      "name": "Nursing major",
+      "where": ["library", "food_court", "paseo"],
+      "does": "Asleep standing up. Hold a door or say something nice and the tears start.",
+      "lines": [
+        {"id": "nursing-1", "say": ["i got four hours. i feel amazing. what day is it"]},
+        {"id": "nursing-2", "say": ["don't be nice to me i will start crying"]},
+        {"id": "nursing-3", "say": ["you said have a good day", "and you MEANT it"]},
+        {"id": "nursing-4", "say": ["clinicals at 5am. i just stayed up. it's easier"]},
+        {"id": "nursing-5", "say": ["i can find a vein but i can't find my car"]},
+        {"id": "nursing-6", "say": ["drink water. i haven't. but you should"]},
+        {"id": "nursing-7", "say": ["all four answers are right and i have to pick the most right one"]},
+        {"id": "nursing-8", "say": ["i went to cry in the bathroom and there was a line"]},
+        {"id": "nursing-9", "say": ["this is my third coffee and my first meal"]},
+        {"id": "nursing-10", "say": ["someone held the door for me and i had to sit down"]}
+      ]
+    },
+    "on_my_way": {
+      "name": "On my way",
+      "where": ["student_union", "paseo", "food_court"],
+      "does": "Phone to ear, saying \"i'm outside\" from somewhere that is clearly not outside. Arrives late and defends you against anyone who bumps you.",
+      "lines": [
+        {"id": "on_my_way-1", "say": ["i'm outside"]},
+        {"id": "on_my_way-2", "say": ["i'm five minutes away", "don't ask from where"]},
+        {"id": "on_my_way-3", "say": ["i've been on my way since 6"]},
+        {"id": "on_my_way-4", "say": ["you can't rush the left eye"]},
+        {"id": "on_my_way-5", "say": ["who said that to you. no what's their name. what building"]},
+        {"id": "on_my_way-6", "say": ["hold my boba. ok hold both"]},
+        {"id": "on_my_way-7", "say": ["these took 40 minutes so yes you're gonna look at them"]},
+        {"id": "on_my_way-8", "say": ["we're not late everyone else is just early"]},
+        {"id": "on_my_way-9", "say": ["i'd fight a stranger for you. honestly i'd prefer it"]},
+        {"id": "on_my_way-10", "say": ["we're leaving at 9. so 11. so text me at 11:30"]}
+      ]
+    },
+    "performative": {
+      "name": "Performative guy",
+      "where": ["library", "paseo", "food_court"],
+      "does": "Tote bag, matcha, wired earphones plugged into nothing, a serious novel upside down. The page has not turned in 20 minutes.",
+      "lines": [
+        {"id": "performative-1", "say": ["i actually only listen to women artists"]},
+        {"id": "performative-2", "say": ["this book changed my life", "i'm on page four"]},
+        {"id": "performative-3", "say": ["is it upside down? yeah that's how i read it"]},
+        {"id": "performative-4", "say": ["wired just sounds warmer", "no nothing's playing"]},
+        {"id": "performative-5", "say": ["the matcha's ceremonial. the ceremony is you seeing it"]},
+        {"id": "performative-6", "say": ["i don't own a record player. i own records"]},
+        {"id": "performative-7", "say": ["i journal. not like today. but this is the journal"]},
+        {"id": "performative-8", "say": ["i'm really working on listening", "anyway. me"]},
+        {"id": "performative-9", "say": ["you wouldn't know the bookstore. i don't either i got the tote online"]},
+        {"id": "performative-10", "say": ["no go ahead, i was just finishing this page. since 2:15"]}
+      ]
+    },
+    "startup": {
+      "name": "Startup guy",
+      "where": ["student_union", "library", "paseo"],
+      "does": "Vest, laptop open while walking. Will pitch you in the bathroom line.",
+      "lines": [
+        {"id": "startup-1", "say": ["we're like uber, but for sitting"]},
+        {"id": "startup-2", "say": ["can i get your co-founder's number", "you don't have a co-founder? that's so brave"]},
+        {"id": "startup-3", "say": ["we're pre-product, pre-revenue and pre-lunch"]},
+        {"id": "startup-4", "say": ["i dropped out", "of one class"]},
+        {"id": "startup-5", "say": ["we're not losing money. we never had any"]},
+        {"id": "startup-6", "say": ["i can pay you in equity. or a sticker"]},
+        {"id": "startup-7", "say": ["there's ten of us. nine advisors and me"]},
+        {"id": "startup-8", "say": ["i wake up at 4 so i can tell people i wake up at 4"]},
+        {"id": "startup-9", "say": ["quick pitch while you're washing your hands"]},
+        {"id": "startup-10", "say": ["we pivoted this morning. it's just a chair now"]}
+      ]
+    },
+    "leetcode": {
+      "name": "LeetCode grinder",
+      "where": ["library", "food_court"],
+      "does": "Laptop dings. Reads the rejection out loud. Already applying again before the email closes.",
+      "lines": [
+        {"id": "leetcode-1", "say": ["oh it's an email", "unfortunately", "ok applying again"]},
+        {"id": "leetcode-2", "say": ["we regret to inf- yeah ok"]},
+        {"id": "leetcode-3", "say": ["that's 400. i got a cupcake"]},
+        {"id": "leetcode-4", "say": ["two pointers. two pointers. two pointers. sorry were you talking"]},
+        {"id": "leetcode-5", "say": ["it's entry level they just want ten years"]},
+        {"id": "leetcode-6", "say": ["the rejection came before i hit submit"]},
+        {"id": "leetcode-7", "say": ["they said they loved my energy. in the rejection"]},
+        {"id": "leetcode-8", "say": ["we'll keep your resume on file is basically a relationship"]},
+        {"id": "leetcode-9", "say": ["i solved a hard and nobody in here even looked up"]},
+        {"id": "leetcode-10", "say": ["i got an interview", "oh it's a survey"]}
+      ]
+    },
+    "pledge": {
+      "name": "Frat pledge",
+      "where": ["paseo", "food_court", "student_union"],
+      "does": "Carries a garden gnome in a baby carrier. Must sit it down first, order for it, and may not say why. Silly only: nothing dangerous, nobody pushed around.",
+      "lines": [
+        {"id": "pledge-1", "say": ["i can't tell you why i have this"]},
+        {"id": "pledge-2", "say": ["his name's gerald and he has a curfew"]},
+        {"id": "pledge-3", "say": ["you didn't see me. if anyone asks you saw him"]},
+        {"id": "pledge-4", "say": ["he gets the window seat. i'm not allowed to know why"]},
+        {"id": "pledge-5", "say": ["i have a 3.1 and i'm ordering for a gnome"]},
+        {"id": "pledge-6", "say": ["can you take a picture of us", "no it has to be both of us"]},
+        {"id": "pledge-7", "say": ["it was optional. i opted really fast"]},
+        {"id": "pledge-8", "say": ["i'm paying dues for this"]},
+        {"id": "pledge-9", "say": ["i'd shake your hand but he hates being put down"]},
+        {"id": "pledge-10", "say": ["he has a better seat in lecture than i do"]}
+      ]
+    },
+    "couple": {
+      "name": "Situationship couple",
+      "where": ["bench"],
+      "does": "Two people, one bench, one argument. A different bench every day. Said by turns, one line each.",
+      "lines": [
+        {"id": "couple-1", "say": ["so what are we", "we're sitting"]},
+        {"id": "couple-2", "say": ["it's been eight months", "since what"]},
+        {"id": "couple-3", "say": ["you liked their story", "i like lots of stories. i'm a reader"]},
+        {"id": "couple-4", "say": ["i told my mom about you", "what'd you say", "yeah. exactly"]},
+        {"id": "couple-5", "say": ["i'm not mad", "ok good", "wow"]},
+        {"id": "couple-6", "say": ["can we not do this on a bench", "we tried the stairs"]},
+        {"id": "couple-7", "say": ["i just don't like labels", "you labeled your oat milk"]},
+        {"id": "couple-8", "say": ["you said you needed space", "i moved over"]},
+        {"id": "couple-9", "say": ["i'm never talking to you again", "ok. noon?", "noon's good"]}
+      ]
+    },
+    "commuter": {
+      "name": "Commuter",
+      "where": ["garage", "paseo", "food_court"],
+      "does": "Car keys in hand all day. Gets the cancellation email at the classroom door.",
+      "lines": [
+        {"id": "commuter-1", "say": ["drove 90 minutes. parked for 45. class is cancelled"]},
+        {"id": "commuter-2", "say": ["the email came while i was locking the car"]},
+        {"id": "commuter-3", "say": ["i pay for a permit to look for parking"]},
+        {"id": "commuter-4", "say": ["i've seen every floor of that garage. i know people on 6"]},
+        {"id": "commuter-5", "say": ["the club meets at 8pm? i'll be in a different county"]},
+        {"id": "commuter-6", "say": ["if i leave at 2:10 it's an hour. 2:15 it's three"]},
+        {"id": "commuter-7", "say": ["i have a 9am and a 6pm. in between i sit in the car"]},
+        {"id": "commuter-8", "say": ["gas was forty dollars and the lecture was a pdf"]},
+        {"id": "commuter-9", "say": ["dinner's in the car. i have a usual spot. it's the car"]},
+        {"id": "commuter-10", "say": ["everyone's like come hang out. do you know what i would have to do"]}
+      ]
+    },
+    "reminder": {
+      "name": "Guy who reminds the professor about the homework",
+      "where": ["class"],
+      "does": "Hand goes up at 11:58. The whole room turns at once. Nobody forgives, and nobody sits next to that chair.",
+      "lines": [
+        {"id": "reminder-1", "say": ["professor?", "wasn't there homework"]},
+        {"id": "reminder-2", "say": ["i just think we'd all want to know"]},
+        {"id": "reminder-3", "say": ["we still have four minutes left"]},
+        {"id": "reminder-4", "say": ["you forgot attendance. it's ok i took it"]},
+        {"id": "reminder-5", "say": ["it's on page nine of the syllabus. i printed extra"]},
+        {"id": "reminder-6", "say": ["why's everybody looking at me"]},
+        {"id": "reminder-7", "say": ["somebody put a note in my bag. it just says why"]},
+        {"id": "reminder-8", "say": ["i don't sit alone there's just always a lot of room"]},
+        {"id": "reminder-9", "say": ["is the extra credit required"]},
+        {"id": "reminder-10", "say": ["they took me out of the group chat. probably a glitch"]}
+      ]
+    },
+    "gym": {
+      "name": "Gym guy",
+      "where": ["rec_center", "food_court", "paseo"],
+      "does": "Gallon jug, sleeves missing, holds doors with one finger, looks for a mirror in every window.",
+      "lines": [
+        {"id": "gym-1", "say": ["you gonna finish that chicken"]},
+        {"id": "gym-2", "say": ["i don't skip leg day i reschedule it. since august"]},
+        {"id": "gym-3", "say": ["sleeves were holding me back"]},
+        {"id": "gym-4", "say": ["i sat down for lecture and now i live there"]},
+        {"id": "gym-5", "say": ["i have class in 10 but i have chest in 5"]},
+        {"id": "gym-6", "say": ["it's not a selfie it's data"]},
+        {"id": "gym-7", "say": ["the jug's name is also a gallon"]},
+        {"id": "gym-8", "say": ["i got the door. i got every door. nobody asks how the door feels"]},
+        {"id": "gym-9", "say": ["i failed the quiz but i failed it with great posture"]}
+      ]
+    },
+    "treasurer": {
+      "name": "Club treasurer",
+      "where": ["paseo", "student_union", "food_court"],
+      "does": "Card reader drawn. Can smell an unpaid member across 7th Street.",
+      "lines": [
+        {"id": "treasurer-1", "say": ["hey! it's twenty dollars"]},
+        {"id": "treasurer-2", "say": ["you came once. in september. for the pizza"]},
+        {"id": "treasurer-3", "say": ["i'm in 61 group chats and i'm asking in all of them"]},
+        {"id": "treasurer-4", "say": ["i can take card, cash or your bike"]},
+        {"id": "treasurer-5", "say": ["you said next week. last year"]},
+        {"id": "treasurer-6", "say": ["i see you typing. i see you stopped typing"]},
+        {"id": "treasurer-7", "say": ["i didn't want to make a spreadsheet about you. it has tabs"]},
+        {"id": "treasurer-8", "say": ["we spent it all on stickers. nobody voted on the stickers"]},
+        {"id": "treasurer-9", "say": ["i'm not even in the club i just can't stop"]}
+      ]
+    },
+    "seventh_year": {
+      "name": "Seventh-year senior",
+      "where": ["paseo", "library", "food_court"],
+      "does": "Knows every shortcut and calls professors by first name. The student ID photo is a different person now.",
+      "lines": [
+        {"id": "seventh_year-1", "say": ["i remember when this was a different fence"]},
+        {"id": "seventh_year-2", "say": ["i'm graduating in spring. i didn't say which"]},
+        {"id": "seventh_year-3", "say": ["cut through the basement. don't ask how i know there's a basement"]},
+        {"id": "seventh_year-4", "say": ["that class? took it. took it twice. great class"]},
+        {"id": "seventh_year-5", "say": ["five majors. zero finished. ask me anything"]},
+        {"id": "seventh_year-6", "say": ["i was at your ta's orientation. i ran it"]},
+        {"id": "seventh_year-7", "say": ["i've got one unit left. they offer it when there's a comet"]},
+        {"id": "seventh_year-8", "say": ["oh you have gary? tell gary he still has my jacket"]},
+        {"id": "seventh_year-9", "say": ["my degree plan's in a museum"]}
+      ]
+    },
+    "parking": {
+      "name": "Parking stalker",
+      "where": ["garage", "street"],
+      "does": "In a car, window down, behind you at 2 mph.",
+      "lines": [
+        {"id": "parking-1", "say": ["you leaving?"]},
+        {"id": "parking-2", "say": ["no rush. i'll be right behind you"]},
+        {"id": "parking-3", "say": ["are those keys or are you just walking"]},
+        {"id": "parking-4", "say": ["i've been following you since the library"]},
+        {"id": "parking-5", "say": ["you're just GETTING something from the car??"]},
+        {"id": "parking-6", "say": ["i have class at noon. it's 1:15"]},
+        {"id": "parking-7", "say": ["i saw reverse lights in october. i still think about it"]},
+        {"id": "parking-8", "say": ["i'd drive you to your car. that's how serious i am"]},
+        {"id": "parking-9", "say": ["i've been in this garage so long i have a favorite pillar"]}
+      ]
+    },
+    "scooter": {
+      "name": "Scooter menace",
+      "where": ["paseo", "street"],
+      "does": "A bell, no brakes, no plan.",
+      "lines": [
+        {"id": "scooter-1", "say": ["ding ding. that was the warning"]},
+        {"id": "scooter-2", "say": ["brakes are a mindset"]},
+        {"id": "scooter-3", "say": ["ON YOUR", "ok you're fine"]},
+        {"id": "scooter-4", "say": ["you moved left. why would you move left"]},
+        {"id": "scooter-5", "say": ["i've never stopped. i've only arrived"]},
+        {"id": "scooter-6", "say": ["i'm late for a class 200 feet away"]},
+        {"id": "scooter-7", "say": ["it says one rider. we're one at heart"]},
+        {"id": "scooter-8", "say": ["i don't have a helmet i have a bell"]},
+        {"id": "scooter-9", "say": ["the sidewalk said slow down. i didn't sign that"]}
+      ]
+    },
+    "ta": {
+      "name": "Grad TA",
+      "where": ["class", "library", "food_court"],
+      "does": "Three coffees, 90 ungraded labs, one eye open.",
+      "lines": [
+        {"id": "ta-1", "say": ["i have 90 labs to grade and they're all the same lab"]},
+        {"id": "ta-2", "say": ["office hours are now. they've been now for two hours"]},
+        {"id": "ta-3", "say": ["i wrote see me. please don't see me"]},
+        {"id": "ta-4", "say": ["somebody turned in a photo of a laptop. from a different class"]},
+        {"id": "ta-5", "say": ["you got a 60 because i got tired"]},
+        {"id": "ta-6", "say": ["one coffee's for grading, one's for me, one's from monday"]},
+        {"id": "ta-7", "say": ["i'm a student too. look at me. this is what comes next"]},
+        {"id": "ta-8", "say": ["my advisor said soon. that was two years ago"]},
+        {"id": "ta-9", "say": ["it's in the lab manual. nobody's opened the lab manual. i hid a joke in there"]}
+      ]
+    },
+    "ghost": {
+      "name": "Group project ghost",
+      "where": ["student_union", "library", "class"],
+      "does": "Waves, walks behind a pillar, is not on the other side of it.",
+      "lines": [
+        {"id": "ghost-1", "say": ["hey!! yeah i'll do my part tonight"]},
+        {"id": "ghost-2", "say": ["sorry just saw this"]},
+        {"id": "ghost-3", "say": ["i'm so down to meet. whenever. not then"]},
+        {"id": "ghost-4", "say": ["i put my name on the slides so that's done"]},
+        {"id": "ghost-5", "say": ["did we present already", "how'd i do"]},
+        {"id": "ghost-6", "say": ["i thought you guys had it. and look. you did"]},
+        {"id": "ghost-7", "say": ["i can do the conclusion. like i can read it"]},
+        {"id": "ghost-8", "say": ["my wifi's been weird. since january"]},
+        {"id": "ghost-9", "say": ["ok gotta run", "i'll text you"]}
+      ]
+    },
+    "freshman": {
+      "name": "Freshman",
+      "where": ["paseo", "class", "food_court"],
+      "does": "Lanyard, paper map, ten minutes early to the wrong building.",
+      "lines": [
+        {"id": "freshman-1", "say": ["i'm ten minutes early. it's the wrong building. but i'm early"]},
+        {"id": "freshman-2", "say": ["the lanyard's so i don't lose my key. i lost my key"]},
+        {"id": "freshman-3", "say": ["i did all the reading. nobody told me you could just not"]},
+        {"id": "freshman-4", "say": ["i bought every textbook. new"]},
+        {"id": "freshman-5", "say": ["i sat through a whole class that wasn't mine. i took notes"]},
+        {"id": "freshman-6", "say": ["a guy on 7th gave me a free shirt! what's an apr"]},
+        {"id": "freshman-7", "say": ["do i call them professor or like. sir. i said mom"]},
+        {"id": "freshman-8", "say": ["i printed the map. it's of a different campus"]},
+        {"id": "freshman-9", "say": ["i signed up for 14 clubs. do they all just meet at once"]}
+      ]
+    }
+  },
+  "exchanges": [
+    {
+      "id": "startup+business-1",
+      "a": "startup",
+      "b": "business",
+      "say": [
+        {"who": "a", "text": "we're like uber, but for sitting"},
+        {"who": "b", "text": "i love that. come on the podcast"},
+        {"who": "a", "text": "are you an investor"},
+        {"who": "b", "text": "i'm a junior"}
+      ]
+    },
+    {
+      "id": "startup+business-2",
+      "a": "startup",
+      "b": "business",
+      "say": [{"who": "a", "text": "we need someone on the money side"}, {"who": "b", "text": "how much money"}, {"who": "a", "text": "that's what they'd work on"}]
+    },
+    {
+      "id": "psych+couple-1",
+      "a": "psych",
+      "b": "couple",
+      "say": [{"who": "a", "text": "this is textbook anxious avoidant"}, {"who": "b", "text": "we're not even together"}, {"who": "a", "text": "yeah that's the avoidant one"}]
+    },
+    {
+      "id": "psych+couple-2",
+      "a": "psych",
+      "b": "couple",
+      "say": [{"who": "a", "text": "can i use you two for my final"}, {"who": "b", "text": "it's not that kind of thing"}, {"who": "a", "text": "it's a 12 page kind of thing"}]
+    },
+    {
+      "id": "cs+leetcode-1",
+      "a": "cs",
+      "b": "leetcode",
+      "say": [
+        {"who": "b", "text": "got rejected again"},
+        {"who": "a", "text": "skill issue"},
+        {"who": "b", "text": "where do you work"},
+        {"who": "a", "text": "can i see your resume"}
+      ]
+    },
+    {
+      "id": "engineering+cs-1",
+      "a": "engineering",
+      "b": "cs",
+      "say": [{"who": "a", "text": "software's not real engineering"}, {"who": "b", "text": "your calculator has an update"}]
+    },
+    {
+      "id": "engineering+seventh_year-1",
+      "a": "engineering",
+      "b": "seventh_year",
+      "say": [{"who": "a", "text": "anyway as an engineer"}, {"who": "b", "text": "four seconds. used to be six"}]
+    },
+    {
+      "id": "engineering+art-1",
+      "a": "engineering",
+      "b": "art",
+      "say": [{"who": "a", "text": "you could've measured the door"}, {"who": "b", "text": "it's about not measuring the door"}]
+    },
+    {
+      "id": "performative+art-1",
+      "a": "performative",
+      "b": "art",
+      "say": [
+        {"who": "a", "text": "i really respect your process"},
+        {"who": "b", "text": "can you respect it from that end. it's heavy"},
+        {"who": "a", "text": "i have a wrist thing"}
+      ]
+    },
+    {
+      "id": "performative+on_my_way-1",
+      "a": "performative",
+      "b": "on_my_way",
+      "say": [{"who": "a", "text": "i just think confidence is so important"}, {"who": "b", "text": "your book's upside down"}]
+    },
+    {
+      "id": "on_my_way+pledge-1",
+      "a": "on_my_way",
+      "b": "pledge",
+      "say": [
+        {"who": "a", "text": "who's making you carry that"},
+        {"who": "b", "text": "i can't say"},
+        {"who": "a", "text": "give me one name. i have 20 minutes and good shoes"}
+      ]
+    },
+    {
+      "id": "on_my_way+couple-1",
+      "a": "on_my_way",
+      "b": "couple",
+      "say": [{"who": "a", "text": "get up. we're leaving"}, {"who": "b", "text": "we're talking"}, {"who": "a", "text": "no you're losing"}]
+    },
+    {
+      "id": "gym+nursing-1",
+      "a": "gym",
+      "b": "nursing",
+      "say": [{"who": "a", "text": "i got the door for you"}, {"who": "b", "text": "why would you do that. why would you be nice"}, {"who": "a", "text": "did i do it wrong"}]
+    },
+    {
+      "id": "psych+nursing-1",
+      "a": "psych",
+      "b": "nursing",
+      "say": [{"who": "a", "text": "when did you last sleep"}, {"who": "b", "text": "define sleep"}, {"who": "a", "text": "ok i need a bigger notebook"}]
+    },
+    {
+      "id": "treasurer+ghost-1",
+      "a": "treasurer",
+      "b": "ghost",
+      "say": [{"who": "a", "text": "twenty dollars"}, {"who": "b", "text": "totally. sending it now"}, {"who": "a", "text": "and they're gone"}]
+    },
+    {
+      "id": "business+ghost-1",
+      "a": "business",
+      "b": "ghost",
+      "say": [{"who": "a", "text": "we'd love your input on the slide"}, {"who": "b", "text": "there's a slide?"}]
+    },
+    {
+      "id": "parking+commuter-1",
+      "a": "parking",
+      "b": "commuter",
+      "say": [{"who": "a", "text": "you leaving?"}, {"who": "b", "text": "i just got here"}, {"who": "a", "text": "i'll wait"}]
+    },
+    {"id": "scooter+pledge-1", "a": "scooter", "b": "pledge", "say": [{"who": "a", "text": "MOVE"}, {"who": "b", "text": "he can't. he's a gnome"}]},
+    {
+      "id": "freshman+seventh_year-1",
+      "a": "freshman",
+      "b": "seventh_year",
+      "say": [
+        {"who": "a", "text": "do you know where room 104 is"},
+        {"who": "b", "text": "which building"},
+        {"who": "a", "text": "there's more than one?"},
+        {"who": "b", "text": "oh i miss this"}
+      ]
+    },
+    {"id": "reminder+ta-1", "a": "reminder", "b": "ta", "say": [{"who": "a", "text": "you forgot to collect the lab"}, {"who": "b", "text": "i didn't forget"}]},
+    {"id": "reminder+cs-1", "a": "reminder", "b": "cs", "say": [{"who": "a", "text": "wasn't there homework"}, {"who": "b", "text": "i know your ip address"}]},
+    {
+      "id": "startup+leetcode-1",
+      "a": "startup",
+      "b": "leetcode",
+      "say": [{"who": "a", "text": "we're hiring"}, {"who": "b", "text": "really??"}, {"who": "a", "text": "it's unpaid. it's also not real yet"}]
+    },
+    {"id": "startup+gym-1", "a": "startup", "b": "gym", "say": [{"who": "a", "text": "what if a bench. but an app"}, {"who": "b", "text": "i have a bench"}]},
+    {
+      "id": "commuter+freshman-1",
+      "a": "commuter",
+      "b": "freshman",
+      "say": [{"who": "a", "text": "class is cancelled"}, {"who": "b", "text": "yay!"}, {"who": "a", "text": "i drove here from a different climate"}]
+    }
+  ]
+}

@@ -3,24 +3,40 @@
 The brief is `SWARM_PROMPT.md`. Read it. This file holds the shared rules, the commands and the checks.
 Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
-## Version 1.0 is done, the swarm has ended (owner, Dec 25)
+## What we are building now (owner, Dec 25, after version 1.0)
 
-- No new agent waves unless the owner asks. State, weak spots and the next three things: `docs/STATUS.md`. How to run: `README.md`.
-- After any change: `npm run typecheck`, `npm test`, `npm run build`, then `node tools/qa/run.mjs --final` (about 10 minutes, tests `dist/` in Chrome, Edge and Firefox).
-- After a landmark model changes: `node tools/bake/bake.mjs --all`, then `node tools/assets/gpu-models.mjs`.
+Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 5 agents at a time, the lead starts them.
 
-## Priorities right now (from the owner)
+1. **Performance first**, with before and after numbers. Load time and download size count again (they didn't on Dec 24 and 25).
+   The baseline of version 1.0 is in `.tmp/perf/baseline/`. Measure with `tools/assets/measure-load.mjs` and `measure-sum.mjs`.
+2. **One corner at final quality:** the Student Union's south entrance, dining terrace and food court (Union Square) and the ground
+   outside, about x 170 to 250, z -150 to -75. Nothing made for it may show anywhere else until the owner approves: new shared
+   sheets, ground masks and decals are switched on for that corner only. Fixed cameras: `.tmp/lead/corner/views.json`.
+3. Then smart zones and schedule, characters, map edge, parking enforcement, roadworks, interactions, events.
 
-**1. Immersion: trees, textures and depth (owner, Dec 25: "trees, texture, and just like depth really break the immersion").** Everything seen from eye height has to hold up next to a real photo in `refs/`: full crowns and dappled shade, surfaces with relief, joints, stains and wear, dark corners, soft contact shadows, windows with something behind the glass.
-- **Load time and download size don't matter** (owner). Use 2K textures and rich models. Two limits stay: frame cost on a MacBook Air at medium (draw calls, triangles, shader passes) and memory (about 700 MB of textures at medium, 3 GB at high). `high` is for strong graphics cards and may be far richer; it is now the default there.
-- Prefer what is paid once (baked shade, better textures, better pictures of distant trees) over new work in every frame at medium.
-- Judge in the game at the default level and at eye height, beside the photo, at 15:30 and at night. First show the 7th Street paseo at its best, then roll out.
+- **Stay inside the medium budgets.** If it doesn't fit, cut detail on far things before variety. A bake that isn't clearly better in
+  the game gets dropped.
+- **Baked detail.** Make a high detail version in Blender, bake normals, ambient shade, roughness and wear onto the light game model.
+  Shared sheets first (brick, stucco, trim, windows, doors, vents, roof tile, concrete). Unique bakes only for Tower Hall, Student
+  Union, King Library and the statue. Real geometry stays for whatever changes the outline up close. No sun or sky light in outdoor
+  bakes; indoors the fixed lamps are baked in a layer of their own, apart from daylight.
+- **Texture sizes are decided before baking.** Shared sheets 1024 px at `medium` (2048 only at `high`), unique bakes at most 45 MB a
+  building on the graphics card. All KTX2. Sharp versions load only near the player and are dropped after.
+- **High detail sources stay out of git:** name them `*_high.*` or put them in a folder `high/` (both ignored).
+- **Section 8 of LIFE.md always applies.** Invented names, signs and designs for every business.
+- **No multiplayer.** New state is plain data with stable ids.
+- After any change: `npm run typecheck`, `npm test`, `npm run build`. After a landmark model changes: `node tools/bake/bake.mjs --all`,
+  then `node tools/assets/gpu-models.mjs`. State and weak spots: `docs/STATUS.md`.
 
-**2. Speed on fundamentals and assets.** Fundamentals: walking everywhere, collision, doors, streaming, light, the main game running with everything in it. Assets: buildings, interiors, trees, props.
-- Skip until the end: credits files, guides, long READMEs, lab polish, extra test suites, cross-browser runs, tuning beyond "looks right". Only note the source URL and license of anything downloaded in one line, so nothing has to be searched for later.
-- Hand over the first version that works and looks right. Report in 15 lines or fewer. Improvements come in a second pass.
-- **Know when to stop.** For shapes, done is when a student would recognize it and nothing is visibly broken at eye height: at most two rounds of in-game pictures per building or room. For trees, surfaces and light, done is when the picture holds up beside a photo of the same place. Don't chase errors under 10 cm, identical bytes, seams you only see at 1 m, or faults in another track: send its owner one message and go on. Don't sit and wait for a picture if you can hand over without it.
-- Pictures are the bottleneck. Preview shapes in Blender on the CPU, collect several views per job, and use the RTX 4090 freely: up to four jobs share it.
+## How we work
+
+- **Looks:** everything seen from eye height holds up next to a real photo in `refs/`. Prefer what is paid once (bakes, better
+  textures) over new work in every frame at medium.
+- **Know when to stop.** At most two or three rounds of in-game pictures per piece. Don't chase errors under 10 cm, identical bytes, or
+  faults in another track: tell its owner once and go on.
+- Skip credits files, guides, lab polish and extra test suites. Only note the source URL and license of anything downloaded, one line.
+- Hand over the first version that works and looks right, in 15 lines or fewer, with numbers.
+- Pictures are the bottleneck: several views per job, and use the RTX 4090 freely, up to four jobs share it.
 
 ## Shared rules (lead-owned; ask the lead to change them)
 
@@ -36,7 +52,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 - **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to four jobs run on the RTX 4090 at once while 4.5 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
   `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the card named in `SJSU_GPU_NAME`, by default the RTX 4090 (`tools/blender.mjs` sets it on the second machine). Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
 - **Performance.** Never judge frame rate on the 4090. The target is a MacBook Air at 1080p medium and a recent phone. Report draw calls, triangles, texture memory and download bytes instead.
-- **Light baking.** Not until the lead marks a building `shapeFinal`. Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.
+- **Light baking.** Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.
 - **Sources.**
   - Never open, copy or port UW Simulator.
   - Nothing extracted from Google Maps, Street View or Google 3D Tiles.
@@ -71,6 +87,8 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 | Sound | `src/audio/`, `labs/audio/`, `public/audio/`, `credits/audio.md` |
 | Menus and HUD | `src/ui/`, `labs/ui/`, `public/ui/`, `credits/ui.md` |
 | Interiors | `src/interiors/`, `labs/interiors/`, `blender/interiors/`, `public/models/interiors/`, `public/data/interiors/`, `credits/interiors.md`. One building each for other agents: `blender/interiors/<name>/`, `public/models/interiors/<name>*`, `public/data/interiors/<name>*`, `labs/interiors-<name>/`, `credits/interior-<name>.md`. Names: `king_library`, `morris_dailey`, `event_center`, `rec_center` |
+| Shared detail sheets (bakes of brick, stucco, trim, windows, doors, vents, roof tile, concrete) | `blender/detail/`, `public/textures/detail/`, `labs/detail/`, `credits/detail.md` |
+| Terrain detail (ground masks, curbs, decals, puddles) | `src/nature/wear/`, `blender/nature/wear/`, `public/textures/nature/wear/`, `public/data/nature/wear/`, `labs/wear/` |
 | Guides and credits | `docs/ADD_A_BUILDING.md`, `docs/CAPTURE_LIST.md`, `docs/INTERIORS.md`, `CREDITS.md`, `tools/build-credits.mjs` |
 | Nav (roads, walkways, doors as data) | `tools/nav/`, `public/data/nav/`, `data/raw/nav_*`, `labs/nav/`, `credits/nav.md` |
 | Game prototypes, one agent each | `labs/game-<name>/` |

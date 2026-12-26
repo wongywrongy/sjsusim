@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Limits every track works toward. MB = 1,000,000 bytes. 'share' splits the total between tracks: stay inside yours, ask the lead before borrowing. 'people+cars': the People track may use up to 70% of it, the rest is held back for cars. The campus without people must stay under the limit minus that share. 'surfaces': the shared detail on every wall. Download size and loading time are not limits any more (owner, 25 December): see 'information'.",
+  "about": "Limits every track works toward. MB = 1,000,000 bytes. 'share' splits the total between tracks: stay inside yours, ask the lead before borrowing. 'people+cars': the People track may use up to 70% of it, the rest is held back for cars. The campus without people must stay under the limit minus that share. 'surfaces': the shared detail on every wall. Download size and loading time count again since version 1.0 (docs/LEAN.md): the goals are under 'information'.",
   "targets": {
     "low": "recent phone, 720p, 30 fps",
     "medium": "MacBook Air (16 GB), 1080p, 60 fps",

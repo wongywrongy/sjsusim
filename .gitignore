@@ -25,3 +25,9 @@ Thumbs.db
 
 # Copies of the models with textures for the graphics card: made by `npm run data` and before `npm run build`
 /public/models/gpu/
+
+# High detail sources for bakes: big, and made again by their scripts
+*_high.blend
+*_high.glb
+*_high.exr
+/blender/**/high/
