@@ -39,7 +39,7 @@ export const U = {
   DEBUG: 23,
   /** Shadow cascades: 3 rows of the world-to-atlas matrix each, then (texel in meters or 0 = off, tile min u, tile min v, smallest filter radius in texels). */
   CASCADES: 24,
-  /** Last frame's view-projection for screen-space occlusion: rows x, y, w; then (1 / width, 1 / height, 0, 0) of its map. */
+  /** Last frame's view-projection for screen-space occlusion: rows x, y, w; then the drawn share of its map (width, height) and the last drawn pixel's middle. */
   PREV: 40,
   COUNT: 44,
 } as const;

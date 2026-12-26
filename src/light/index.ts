@@ -105,6 +105,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
   let hours = Number.NaN;
   let geometries = -1;
   let picture: Picture | null = null;
+  let share: AppContext['renderScale'];
   let models: Object3D | null = null;
   let modelCheck = 0;
   let sideCheck = 0;
@@ -253,6 +254,8 @@ export function createLight(given: LightOptions = {}): LightSystem {
         picture = new Picture(renderer, ctx.scene, { samples: 4, corners: level.corners, glow: level.hdr ? 0.035 : 0, hdr: level.hdr });
         picture.share();
         picture.install();
+        share = app.renderScale;
+        if (share) share.handled = true;
       }
       setSun(ctx);
       hours = ctx.time.hours;
@@ -276,7 +279,10 @@ export function createLight(given: LightOptions = {}): LightSystem {
       ctx.time.sunDir.set(l.x, l.y, l.z);
       ctx.time.night = now.night;
 
-      renderer.getDrawingBufferSize(size);
+      if (picture) {
+        picture.scale = share?.value ?? 1;
+        picture.drawnSize(size);
+      } else renderer.getDrawingBufferSize(size);
       const tv = Math.tan((cam.fov * Math.PI) / 360);
       setU(U.VIEW, 1 / size.x, 1 / size.y, tv * cam.aspect, tv);
       const p = cam.position;
@@ -331,6 +337,7 @@ export function createLight(given: LightOptions = {}): LightSystem {
     dispose() {
       picture?.dispose();
       picture = null;
+      if (share) share.handled = false;
       sun?.removeFromParent();
       sun?.target.removeFromParent();
       sky?.dome.removeFromParent();

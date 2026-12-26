@@ -29,6 +29,7 @@ import { SystemRunner, connectSteps, runFrame, startSystems } from './loop';
 import { type ViewParams, formatView, mergeView, parseParams } from './params';
 import { checkProps, resolveModels, resolveProps } from './placements';
 import { createRenderer, emptyStats, fitRenderer, readStats } from './renderer';
+import { type RenderScale, decide, scaleMode, startState } from './resolution';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from './sun';
 import { systems as defaultSystems } from './systems';
@@ -232,7 +233,12 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(65, 1, 0.1, settings.viewDistance);
-  const resize = () => fitRenderer(renderer, camera, settings);
+  const wantedScale = scaleMode(location.search, navigator.webdriver === true);
+  const renderScale: RenderScale = { value: wantedScale === 'auto' ? 1 : wantedScale, handled: false };
+  /** What the canvas itself is scaled by: nothing if the light draws at `value` and enlarges the result. */
+  const canvasScale = (): number => (renderScale.handled ? 1 : renderScale.value);
+  let fitted = 1;
+  const resize = () => fitRenderer(renderer, camera, settings, (fitted = canvasScale()));
   resize();
   window.addEventListener('resize', resize);
 
@@ -305,6 +311,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     setTime,
     assets,
     settings,
+    renderScale,
     params,
     track<T>(load: Promise<T>): Promise<T> {
       pending.add(load);
@@ -490,9 +497,12 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
   let last = performance.now();
   let frame = 0;
   let hudAt = 0;
+  const adapting = wantedScale === 'auto' ? startState() : null;
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    if (adapting) renderScale.value = decide(adapting, now - last, pending.size > 0 || settled < 3);
+    if (canvasScale() !== fitted) resize();
     last = now;
 
     // Counted from here, so a pass that a system draws in its update() is in window.__stats like the picture itself.
@@ -502,6 +512,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     renderer.render(scene, camera);
     frame++;
     readStats(renderer, stats, frame, level);
+    stats.scale = renderScale.value;
     ui.drawStick(input.stick);
 
     settled = pending.size === 0 ? settled + 1 : 0;
@@ -517,7 +528,7 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
       const yaw = (((s.yaw / DEG) % 360) + 360) % 360;
       ui.setHud(
         `eye  ${e.x.toFixed(1)}, ${e.y.toFixed(2)}, ${e.z.toFixed(1)}   look ${yaw.toFixed(0)}, ${(s.pitch / DEG).toFixed(0)}   ${s.mode}${s.grounded ? '' : ' (air)'}\n` +
-          `time ${time.hours.toFixed(2)} h   ${level}   ${stats.width}x${stats.height}\n` +
+          `time ${time.hours.toFixed(2)} h   ${level}   ${stats.width}x${stats.height}${renderScale.value < 1 ? ` at ${Math.round(renderScale.value * 100)}%` : ''}\n` +
           `draw calls ${stats.calls}   triangles ${stats.triangles.toLocaleString('en-US')}   textures ${stats.textures}   geometries ${stats.geometries}\n` +
           `F fly   P copy view URL   [ ] time`,
       );

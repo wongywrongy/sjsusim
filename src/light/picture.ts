@@ -13,7 +13,7 @@
  */
 import {
   type Camera, ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoColorSpace, SRGBColorSpace, UnsignedByteType, type Object3D, type PerspectiveCamera, RGBAFormat, RGFormat, type Texture,
-  UnsignedIntType, Vector2, WebGLRenderTarget, type WebGLRenderer,
+  UnsignedIntType, Vector2, Vector4, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import { Pass } from './pass';
 import { U, lcU, samplers, setU, shared } from './uniforms';
@@ -34,12 +34,13 @@ varying vec2 vUv;
 uniform highp sampler2D depth;
 uniform vec4 lens;   // tan of half the view angles, near, far
 uniform vec2 pixel;  // of the full picture
+uniform vec2 area;   // pixels of it that are drawn
 /**
  * The point behind one pixel of the full picture. By whole pixels, not by \`vUv\`: the middle of a half-size pixel lies
  * exactly between four full-size ones, and a lookup there takes now one, now the other, which drew bands on flat ground.
  */
 vec3 at( ivec2 t ) {
-	t = clamp( t, ivec2( 0 ), textureSize( depth, 0 ) - 1 );
+	t = clamp( t, ivec2( 0 ), ivec2( area ) - 1 );
 	float d = texelFetch( depth, t, 0 ).r;
 	float z = lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
 	return vec3( ( ( vec2( t ) + 0.5 ) * pixel * 2.0 - 1.0 ) * lens.xy * z, - z );
@@ -82,15 +83,24 @@ void main() {
 }
 `;
 
+/** The picture may fill only a part of its target, from the corner. `part`: that share, and the last pixel's middle. */
+const PART = /* glsl */ `
+uniform vec4 part;
+vec2 inPart( vec2 uv ) {
+	return min( uv * part.xy, part.zw );
+}
+`;
+
 const BLUR = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D source;
 uniform vec2 pixel;
+${PART}
 void main() {
-	vec2 c = textureLod( source, vUv, 0.0 ).rg;
+	vec2 c = textureLod( source, inPart( vUv ), 0.0 ).rg;
 	vec2 sum = vec2( c.r, 1.0 ) * 0.5;
 	for ( int y = 0; y < 4; y ++ ) for ( int x = 0; x < 4; x ++ ) {
-		vec2 s = textureLod( source, vUv + ( vec2( x, y ) - 1.5 ) * pixel, 0.0 ).rg;
+		vec2 s = textureLod( source, inPart( vUv + ( vec2( x, y ) - 1.5 ) * pixel ), 0.0 ).rg;
 		float w = smoothstep( 0.035, 0.008, abs( s.g / c.g - 1.0 ) );
 		sum += vec2( s.r, 1.0 ) * w;
 	}
@@ -110,8 +120,9 @@ uniform sampler2D source;
 uniform vec2 pixel;
 uniform float first;
 ${UNPACK}
+${PART}
 vec3 get( vec2 o ) {
-	vec3 c = textureLod( source, vUv + o * pixel, 0.0 ).rgb;
+	vec3 c = textureLod( source, first > 0.5 ? min( vUv * part.xy + o * pixel, part.zw ) : vUv + o * pixel, 0.0 ).rgb;
 	return first > 0.5 ? unpack( c ) : c;
 }
 void main() {
@@ -146,8 +157,9 @@ uniform sampler2D halo;
 uniform float glow;
 uniform float exposure;
 ${UNPACK}
+${PART}
 void main() {
-	vec3 c = unpack( textureLod( source, vUv, 0.0 ).rgb );
+	vec3 c = unpack( textureLod( source, inPart( vUv ), 0.0 ).rgb );
 	if ( glow > 0.0 ) c = mix( c, textureLod( halo, vUv, 0.0 ).rgb, glow );
 	gl_FragColor = vec4( c / exposure, 1.0 );
 	#include <tonemapping_fragment>
@@ -159,8 +171,9 @@ void main() {
 const COPY = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D source;
+${PART}
 void main() {
-	gl_FragColor = vec4( textureLod( source, vUv, 0.0 ).rgb, 1.0 );
+	gl_FragColor = vec4( textureLod( source, inPart( vUv ), 0.0 ).rgb, 1.0 );
 }
 `;
 
@@ -178,6 +191,10 @@ export class Picture {
   private readonly up: WebGLRenderTarget[] = [];
   private readonly lens = uniform([1, 1, 0.1, 1000]);
   private readonly pixel = uniform(new Vector2());
+  private readonly area = uniform(new Vector2());
+  /** Drawn share of the target and of the half-size occlusion maps. */
+  private readonly part = uniform(new Vector4(1, 1, 1, 1));
+  private readonly half = uniform(new Vector4(1, 1, 1, 1));
   private readonly occlusion: Pass;
   private readonly blur: Pass;
   private readonly shrink: Pass;
@@ -188,6 +205,8 @@ export class Picture {
   private readonly last = new Matrix4();
   private original: WebGLRenderer['render'] | null = null;
   private busy = false;
+  private wanted = 1;
+  private applied = 0;
   /** Frames since the occlusion map was last unusable (start, new size, cut). */
   private fresh = 0;
 
@@ -206,12 +225,12 @@ export class Picture {
     }
     this.target.texture.name = 'light:picture';
     const tex = () => uniform<Texture | null>(null);
-    this.occlusion = new Pass('occlusion', OCCLUSION, { depth: uniform(depth as Texture), lens: this.lens, pixel: this.pixel }, { DIRECTIONS: Math.max(1, options.corners), STEPS: options.corners > 4 ? 4 : 3, TURN: ((2 * Math.PI) / Math.max(1, options.corners)).toFixed(8) });
-    this.blur = new Pass('occlusion blur', BLUR, { source: uniform(this.rough.texture as Texture), pixel: uniform(new Vector2()) });
-    this.shrink = new Pass('glow down', DOWN, { source: tex(), pixel: uniform(new Vector2()), first: uniform(0) });
+    this.occlusion = new Pass('occlusion', OCCLUSION, { depth: uniform(depth as Texture), lens: this.lens, pixel: this.pixel, area: this.area }, { DIRECTIONS: Math.max(1, options.corners), STEPS: options.corners > 4 ? 4 : 3, TURN: ((2 * Math.PI) / Math.max(1, options.corners)).toFixed(8) });
+    this.blur = new Pass('occlusion blur', BLUR, { source: uniform(this.rough.texture as Texture), pixel: uniform(new Vector2()), part: this.half });
+    this.shrink = new Pass('glow down', DOWN, { source: tex(), pixel: uniform(new Vector2()), first: uniform(0), part: this.part });
     this.grow = new Pass('glow up', UP, { source: tex(), same: tex(), pixel: uniform(new Vector2()), spread: uniform(0.6) });
-    this.copy = new Pass('copy', COPY, { source: uniform(this.target.texture as Texture) });
-    this.film = new Pass('film', FILM, { source: uniform(this.target.texture as Texture), halo: tex(), glow: uniform(options.glow), exposure: uniform(1) }, {}, true);
+    this.copy = new Pass('copy', COPY, { source: uniform(this.target.texture as Texture), part: this.part });
+    this.film = new Pass('film', FILM, { source: uniform(this.target.texture as Texture), halo: tex(), glow: uniform(options.glow), exposure: uniform(1), part: this.part }, {}, true);
   }
 
   /** Point the materials at the occlusion map. Before the first material is built. */
@@ -242,18 +261,48 @@ export class Picture {
     this.fresh = 0;
   }
 
+  /**
+   * Draw this share of the width and height and enlarge it at the end. The targets keep their size and only a part of
+   * them is used, so a change costs nothing and the occlusion map stays good across it.
+   */
+  set scale(v: number) {
+    this.wanted = v;
+  }
+
+  /** Pixels that the scene is drawn with, as gl_FragCoord sees them. Right before and after the first frame. */
+  drawnSize(out: Vector2): Vector2 {
+    this.renderer.getDrawingBufferSize(out);
+    return this.wanted >= 1 ? out : out.set(Math.max(2, 2 * Math.round((out.x * this.wanted) / 2)), Math.max(2, 2 * Math.round((out.y * this.wanted) / 2)));
+  }
+
+  private usePart(): void {
+    this.applied = this.wanted;
+    const { width: W, height: H } = this.target;
+    const { x: w, y: h } = this.drawnSize(this.area.value);
+    this.target.viewport.set(0, 0, w, h);
+    this.pixel.value.set(1 / w, 1 / h);
+    this.part.value.set(w / W, h / H, (w - 0.5) / W, (h - 0.5) / H);
+    const [hw, hh] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
+    const { width: HW, height: HH } = this.rough;
+    for (const t of [this.rough, this.smooth]) t.viewport.set(0, 0, hw, hh);
+    (this.blur.uniforms.pixel!.value as Vector2).set(1 / hw, 1 / hh);
+    this.half.value.set(hw / HW, hh / HH, (hw - 0.5) / HW, (hh - 0.5) / HH);
+  }
+
   private resize(): void {
     this.renderer.getDrawingBufferSize(this.size);
     const { x: w, y: h } = this.size;
-    if (this.target.width === w && this.target.height === h) return;
+    if (this.target.width === w && this.target.height === h) {
+      if (this.applied !== this.wanted) this.usePart();
+      return;
+    }
     this.fresh = 0;
     this.target.setSize(w, h);
     const hw = Math.max(1, w >> 1);
     const hh = Math.max(1, h >> 1);
     this.rough.setSize(hw, hh);
     this.smooth.setSize(hw, hh);
-    this.pixel.value.set(1 / w, 1 / h);
-    (this.blur.uniforms.pixel!.value as Vector2).set(1 / hw, 1 / hh);
+    this.usePart();
     for (const t of [...this.down, ...this.up]) t.dispose();
     this.down.length = this.up.length = 0;
     if (this.options.glow > 0) {
@@ -305,6 +354,8 @@ export class Picture {
     setU(U.PREV, m[0]!, m[4]!, m[8]!, m[12]!);
     setU(U.PREV + 1, m[1]!, m[5]!, m[9]!, m[13]!);
     setU(U.PREV + 2, m[3]!, m[7]!, m[11]!, m[15]!);
+    const p = this.half.value;
+    setU(U.PREV + 3, p.x, p.y, p.z, p.w);
   }
 
   private spread(): void {

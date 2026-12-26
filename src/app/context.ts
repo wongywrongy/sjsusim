@@ -6,6 +6,7 @@ import type { GameContext, QualityLevel, WorldQuery } from '../../shared/types';
 import type { Assets } from './assets';
 import type { PlayerController } from '../player/controller';
 import type { ViewParams } from './params';
+import type { RenderScale } from './resolution';
 import type { World } from './world';
 
 export interface QualitySettings {
@@ -61,6 +62,8 @@ export interface AppContext extends GameContext {
   /** What exists under public/ and how to fetch it. */
   assets: Assets;
   settings: QualitySettings;
+  /** Share of the pixel cap that the scene is drawn with right now (resolution.ts). Optional for lab pages with a context of their own. */
+  renderScale?: RenderScale;
   params: ViewParams;
   /** Wrap a load that should finish before screenshots: `window.__ready` waits for every tracked promise. */
   track<T>(load: Promise<T>): Promise<T>;

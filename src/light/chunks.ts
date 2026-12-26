@@ -169,7 +169,7 @@ void lcBegin( vec3 viewPosition, vec3 n ) {
 		vec3 c = vec3( dot( lcU[ LC_U_PREV ], q ), dot( lcU[ LC_U_PREV + 1 ], q ), dot( lcU[ LC_U_PREV + 2 ], q ) );
 		if ( c.z > 0.0 ) {
 			vec2 s = c.xy / c.z * 0.5 + 0.5;
-			vec2 a = textureLod( lcAO, s, 0.0 ).rg;
+			vec2 a = textureLod( lcAO, min( s * lcU[ LC_U_PREV + 3 ].xy, lcU[ LC_U_PREV + 3 ].zw ), 0.0 ).rg;
 			float in2 = step( max( abs( s.x - 0.5 ), abs( s.y - 0.5 ) ), 0.5 );
 			// Only where the last frame saw this same surface.
 			float same = in2 * smoothstep( 0.06, 0.02, abs( a.g / c.z - 1.0 ) );

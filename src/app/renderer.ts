@@ -21,6 +21,8 @@ export type RenderStats = {
   width: number;
   height: number;
   pixelRatio: number;
+  /** Share of that width and height the scene is drawn with, 1 = all of it (resolution.ts). */
+  scale: number;
   quality: string;
   /** Filled in by the app: what is in the world. */
   world?: Record<string, unknown>;
@@ -45,13 +47,13 @@ export function createRenderer(canvas: HTMLCanvasElement, settings: QualitySetti
   return renderer;
 }
 
-/** Fit the drawing buffer to the canvas' CSS size, staying under the quality level's pixel budget. */
-export function fitRenderer(renderer: WebGLRenderer, camera: PerspectiveCamera, settings: QualitySettings): void {
+/** Fit the drawing buffer to the canvas' CSS size, staying under the quality level's pixel budget. `scale`: a share of that size. */
+export function fitRenderer(renderer: WebGLRenderer, camera: PerspectiveCamera, settings: QualitySettings, scale = 1): void {
   const canvas = renderer.domElement;
   const w = Math.max(1, canvas.clientWidth || window.innerWidth);
   const h = Math.max(1, canvas.clientHeight || window.innerHeight);
   const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(settings.maxPixels / (w * h)));
-  renderer.setPixelRatio(Math.max(0.5, ratio));
+  renderer.setPixelRatio(Math.max(0.5, ratio) * scale);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -75,5 +77,5 @@ export function readStats(renderer: WebGLRenderer, stats: RenderStats, frame: nu
 }
 
 export function emptyStats(): RenderStats {
-  return { calls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0, frame: 0, width: 0, height: 0, pixelRatio: 1, quality: '' };
+  return { calls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0, frame: 0, width: 0, height: 0, pixelRatio: 1, scale: 1, quality: '' };
 }
