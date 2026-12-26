@@ -6,7 +6,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 ## What we are building now (owner, Dec 25, the last word; replaces every earlier order)
 
 If `docs/LEAN.md`, `docs/LIFE.md` or `docs/STATUS.md` disagree with this, this wins. Finish what is half done, don't redo finished work.
-At most 10 agents at a time, two of them for part D; the lead starts them. A1, A2, A3, B1, D1 and D2 run side by side. When a job waits for the owner, the next one that
+At most 8 agents at a time (owner, Dec 26); the lead starts them. A1, A2, A3, B1, D1 and D2 run side by side. When a job waits for the owner, the next one that
 doesn't depend on it starts.
 
 **Part A, speed and looks**
@@ -43,6 +43,15 @@ doesn't depend on it starts.
   faces, hair and outfits, dealt at random. Motion data only from sources free to publish (the current CC0 ones, no Mixamo).
 - **D3 Garage life** (after B1; lights first) and **D4 Car culture**. The lead has the full text.
 - People and cars together at medium: 100 draw calls, 300k triangles, 60 MB of textures. Full quality only for the nearest 12 people.
+
+**Campus videos as reference (owner, Dec 26), between the other jobs**
+- The owner may use the tour and vlog videos in `C:\sjsu-video\` for looking, measuring and room layouts. Never move, edit, upload or commit them.
+  Their pictures and sound never go into the game. Don't recreate real people, faces, voices or anything private on screens and papers.
+- Working files go in `C:\sjsu-video\work\` only: not in this folder, not in `.tmp/`, not in OneDrive, not to Atlas (no `tools/blender.mjs` with them).
+- Open contact sheets first, single frames only when needed. Newer footage wins. Write how sure each size is.
+- Order: sorted index, coverage list, **stop for the owner's corrections**, one King Library floor with a side by side, then the rest of King Library,
+  Student Union, the academic building with the best footage. Layout first, then furniture, light, small things. `docs/INTERIORS.md` says real,
+  estimated or invented for each room.
 
 **Rules**
 - **No BatchedMesh in new code**, no physics engine, React, other engine or WebGPU move. (Parked cars, street furniture, the crowd and interiors
