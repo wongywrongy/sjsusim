@@ -1,6 +1,10 @@
-/** Small things people carry and put down: trays, cups, bags, laptops, phones. One simple shape each, drawn once per kind. */
+/**
+ * Small things people carry and put down: trays, cups, bags, laptops, phones. All kinds are one instanced draw: the shapes
+ * lie in one texture, cut into pieces of the same size, and an instance is one piece. Only the sculpture, which casts a
+ * shadow, is a mesh of its own.
+ */
 import {
-  BoxGeometry, type BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, type Matrix4, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DynamicDrawUsage, Float32BufferAttribute, FloatType, Group, InstancedBufferAttribute, InstancedMesh, type Matrix4, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,7 +26,7 @@ function part(g: BufferGeometry, color: number, x: number, y: number, z: number,
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 /** Origin: on what it stands on, in the middle; for things in a hand: where the hand holds them. */
-const SHAPES: Record<string, () => BufferGeometry[]> = {
+export const SHAPES: Record<string, () => BufferGeometry[]> = {
   tray: () => [
     part(box(0.42, 0.008, 0.3), 0x3a3230, 0, 0.004, 0),
     part(box(0.42, 0.014, 0.012), 0x463c39, 0, 0.011, 0.15), part(box(0.42, 0.014, 0.012), 0x463c39, 0, 0.011, -0.15),
@@ -44,6 +48,58 @@ const SHAPES: Record<string, () => BufferGeometry[]> = {
     part(new RoundedBoxGeometry(0.29, 0.42, 0.15, 1, 0.045), 0xffffff, 0, 0.21, 0), part(box(0.21, 0.17, 0.045), 0xe2e2e2, 0, 0.13, 0.085),
     part(box(0.24, 0.006, 0.012), 0x3a3a3a, 0, 0.335, 0.076), part(box(0.05, 0.32, 0.014), 0x5a5a5a, 0.085, 0.21, -0.08), part(box(0.05, 0.32, 0.014), 0x5a5a5a, -0.085, 0.21, -0.08), part(box(0.07, 0.035, 0.01), 0x5a5a5a, 0, 0.43, -0.03),
   ],
+  notebook: () => [part(box(0.15, 0.006, 0.21), 0x2b2f38, 0, 0, 0), part(box(0.142, 0.005, 0.2), 0xf3efe2, 0, 0.005, 0), part(box(0.1, 0.001, 0.004), 0x56607a, -0.01, 0.008, 0.06), part(box(0.1, 0.001, 0.004), 0x56607a, -0.01, 0.008, 0.035), part(box(0.07, 0.001, 0.004), 0x56607a, -0.02, 0.008, 0.01), part(new CylinderGeometry(0.007, 0.007, 0.148, 6).rotateZ(Math.PI / 2), 0x8d9096, 0, 0.004, 0.106)],
+  pen: () => [part(new CylinderGeometry(0.005, 0.005, 0.13, 6), 0x1f3f8a, 0, 0, 0, 0.7), part(new ConeGeometry(0.005, 0.016, 6), 0xd8d8d8, 0, -0.056, -0.047, 0.7 + Math.PI)],
+  // A phone held upright like a microphone.
+  mic: () => [part(box(0.01, 0.072, 0.15), 0x17191c, 0, 0, 0.055), part(box(0.002, 0.064, 0.14), 0x9fb6cc, -0.006, 0, 0.055)],
+  // Hangs from the fingers.
+  keys: () => [
+    part(new TorusGeometry(0.017, 0.0022, 5, 12), 0xc7ccd1, 0, -0.012, 0), part(box(0.03, 0.05, 0.012), 0x1b1c1f, 0.004, -0.052, 0.004), part(box(0.02, 0.012, 0.0125), 0xb23a34, 0.004, -0.045, 0.0045),
+    part(box(0.009, 0.055, 0.002), 0xb9a062, -0.014, -0.052, -0.004), part(box(0.009, 0.05, 0.002), 0xc7ccd1, -0.02, -0.049, 0.007), part(box(0.026, 0.04, 0.003), 0x2f6fa8, 0.018, -0.05, -0.008),
+  ],
+  map: () => [part(box(0.21, 0.002, 0.3), 0xf2ecd8, -0.105, 0.006, 0, 0, 0), part(box(0.21, 0.002, 0.3), 0xe9e2cb, 0.105, 0.006, 0), part(box(0.13, 0.001, 0.09), 0x9cb98a, -0.11, 0.008, 0.06), part(box(0.1, 0.001, 0.05), 0xc78d6b, 0.1, 0.008, -0.05), part(box(0.38, 0.001, 0.012), 0xb9b2a0, 0, 0.0085, 0.0), part(box(0.012, 0.001, 0.26), 0xb9b2a0, 0.03, 0.0085, 0), part(new CylinderGeometry(0.01, 0.01, 0.002, 8), 0xc23b2f, 0.12, 0.009, 0.08)],
+  // Feet at the origin, looks ahead (+z).
+  gnome: () => [
+    part(new CylinderGeometry(0.052, 0.07, 0.12, 12), 0x33567f, 0, 0.085, 0), part(new CylinderGeometry(0.066, 0.068, 0.018, 12), 0x3a2a1c, 0, 0.09, 0), part(box(0.022, 0.018, 0.006), 0xd8b44a, 0, 0.09, 0.068),
+    part(new SphereGeometry(0.026, 8, 6).scale(1, 0.75, 1.5), 0x4a3423, 0.03, 0.018, 0.022), part(new SphereGeometry(0.026, 8, 6).scale(1, 0.75, 1.5), 0x4a3423, -0.03, 0.018, 0.022),
+    part(new SphereGeometry(0.05, 12, 9), 0xd9a184, 0, 0.175, 0.004), part(new SphereGeometry(0.05, 10, 8).scale(1.02, 1.35, 0.7), 0xf1eee6, 0, 0.138, 0.034), part(new ConeGeometry(0.03, 0.06, 8), 0xf1eee6, 0, 0.07, 0.056, Math.PI),
+    part(new SphereGeometry(0.013, 8, 6), 0xc9846a, 0, 0.176, 0.056), part(new SphereGeometry(0.0055, 6, 5), 0x1a1a1a, 0.018, 0.189, 0.049), part(new SphereGeometry(0.0055, 6, 5), 0x1a1a1a, -0.018, 0.189, 0.049),
+    part(new ConeGeometry(0.057, 0.15, 12), 0xb02a26, 0, 0.268, -0.008, -0.12), part(new TorusGeometry(0.052, 0.009, 6, 14).rotateX(Math.PI / 2), 0x8d1f1c, 0, 0.197, 0.0),
+    part(new CylinderGeometry(0.014, 0.017, 0.09, 7), 0x33567f, 0.062, 0.115, 0.018, -0.7), part(new CylinderGeometry(0.014, 0.017, 0.09, 7), 0x33567f, -0.062, 0.115, 0.018, -0.7), part(new SphereGeometry(0.014, 7, 5), 0xd9a184, 0.06, 0.084, 0.052), part(new SphereGeometry(0.014, 7, 5), 0xd9a184, -0.06, 0.084, 0.052),
+  ],
+  // A baby carrier: the seat of it in front of the chest, bands over the shoulders and round the waist. Same origin as who sits in it.
+  carrier: () => [
+    part(new CylinderGeometry(0.115, 0.085, 0.17, 12, 1, true, -Math.PI * 0.62, Math.PI * 1.24), 0x6e7566, 0, 0.055, -0.03), part(new CylinderGeometry(0.105, 0.075, 0.165, 12, 1, true, -Math.PI * 0.62, Math.PI * 1.24), 0x565c50, 0, 0.055, -0.03), part(new TorusGeometry(0.114, 0.009, 5, 16, Math.PI * 1.24).rotateZ(-Math.PI * 0.12).rotateX(Math.PI / 2), 0x3f443b, 0, 0.14, -0.03),
+    part(box(0.05, 0.25, 0.02), 0x565c50, 0.108, 0.2, -0.055, -0.22), part(box(0.05, 0.25, 0.02), 0x565c50, -0.108, 0.2, -0.055, -0.22), part(box(0.3, 0.055, 0.02), 0x3f443b, 0, -0.02, -0.05),
+  ],
+  // Six feet of it, wedged between the jambs: a figure of bent tube in plaster and resin. It has elbows.
+  sculpture: () => {
+    const tube = (pts: [number, number, number][], r: number, color: number, n = 26) => part(new TubeGeometry(new CatmullRomCurve3(pts.map((p) => new Vector3(...p)), false, 'catmullrom', 0.35), n, r, 9), color, 0, 0, 0);
+    const ball = (x: number, y: number, z: number, r: number, color: number) => part(new SphereGeometry(r, 14, 10), color, x, y, z);
+    return [
+      tube([[-0.93, 0.32, 0.1], [-0.55, 0.78, 0.02], [-0.1, 0.98, 0], [0.3, 1.2, 0.04], [0.62, 1.62, 0.02], [0.9, 1.78, -0.05]], 0.115, 0xe9e4d8, 34), ball(-0.93, 0.32, 0.1, 0.115, 0xe9e4d8), ball(0.9, 1.78, -0.05, 0.15, 0xe9e4d8),
+      tube([[0.05, 1.02, 0.02], [0.22, 1.42, 0.38], [-0.08, 1.7, 0.62], [-0.42, 1.52, 0.7]], 0.066, 0xd8703a), ball(-0.42, 1.52, 0.7, 0.085, 0xd8703a), ball(0.2, 1.4, 0.37, 0.085, 0xe9e4d8),
+      tube([[0.35, 1.22, 0.03], [0.6, 0.86, 0.34], [0.34, 0.44, 0.5], [0.24, 0.08, 0.46]], 0.075, 0x2f7f86), ball(0.6, 0.86, 0.34, 0.095, 0xe9e4d8), part(new SphereGeometry(0.11, 12, 8).scale(1.25, 0.6, 1.5), 0x2f7f86, 0.24, 0.06, 0.5),
+      tube([[-0.5, 0.8, 0.02], [-0.62, 0.45, 0.42], [-0.42, 0.1, 0.5]], 0.07, 0xe9e4d8, 18), part(new SphereGeometry(0.1, 12, 8).scale(1.2, 0.6, 1.4), 0xe9e4d8, -0.4, 0.055, 0.53),
+      part(new TorusGeometry(0.2, 0.035, 8, 22), 0xd8b44a, 0.76, 1.68, 0.05, 0.5, 0.9), part(box(0.16, 0.012, 0.11), 0xf4f2ea, -0.12, 0.86, 0.13, 1.1),
+    ];
+  },
+  // A novel held open: the cover is on the far side, its title at the bottom. It is upside down.
+  book: () => [
+    part(box(0.135, 0.01, 0.2), 0x7a2430, -0.07, -0.004, 0, 0, 0), part(box(0.135, 0.01, 0.2), 0x7a2430, 0.07, -0.004, 0), part(box(0.022, 0.012, 0.2), 0x651c27, 0, -0.006, 0), part(box(0.126, 0.012, 0.188), 0xf1ead8, -0.067, 0.006, 0), part(box(0.126, 0.012, 0.188), 0xf1ead8, 0.067, 0.006, 0),
+    part(box(0.095, 0.002, 0.03), 0xe6c983, 0.07, -0.01, 0.062), part(box(0.06, 0.002, 0.012), 0xe6c983, 0.07, -0.01, -0.07), part(box(0.07, 0.002, 0.06), 0xd9b7a0, 0.07, -0.01, -0.005),
+  ],
+  matcha: () => [part(new CylinderGeometry(0.041, 0.031, 0.13, 10), 0x9dbb6a, 0, 0.065, 0), part(new CylinderGeometry(0.042, 0.04, 0.035, 10), 0xeef0e2, 0, 0.115, 0), part(new CylinderGeometry(0.043, 0.043, 0.006, 10), 0xe6ebe6, 0, 0.134, 0), part(new CylinderGeometry(0.004, 0.004, 0.12, 5), 0x3e6b45, 0.008, 0.18, 0, 0.12)],
+  // Three in a cardboard tray. One is from Monday.
+  coffees: () => [
+    part(box(0.2, 0.035, 0.2), 0xa99a80, 0, 0.018, 0), part(box(0.17, 0.004, 0.17), 0x8f816a, 0, 0.037, 0),
+    ...([[-0.05, -0.05, 0xf4f1ea], [0.05, -0.05, 0xf4f1ea], [-0.05, 0.05, 0xc9b99a]] as const).flatMap(([x, z, c]) => [part(new CylinderGeometry(0.041, 0.031, 0.125, 9), c, x, 0.075, z), part(new CylinderGeometry(0.043, 0.043, 0.012, 9), 0x2c2826, x, 0.142, z), part(new CylinderGeometry(0.0415, 0.037, 0.04, 9), 0x8a6b49, x, 0.08, z)]),
+  ],
+  // A gallon of water, by its handle.
+  jug: () => [part(new CylinderGeometry(0.075, 0.075, 0.19, 12), 0xa9c9da, 0, 0.095, 0), part(new CylinderGeometry(0.024, 0.075, 0.06, 12), 0xb9d4e2, 0, 0.22, 0), part(new CylinderGeometry(0.022, 0.022, 0.022, 9), 0x2559a0, 0, 0.26, 0), part(new TorusGeometry(0.045, 0.01, 6, 12, Math.PI * 1.1).rotateZ(-Math.PI * 0.45), 0xb9d4e2, 0.045, 0.215, 0), part(new CylinderGeometry(0.0765, 0.0765, 0.06, 12), 0xeef2f4, 0, 0.1, 0)],
+  reader: () => [part(new RoundedBoxGeometry(0.075, 0.022, 0.13, 1, 0.008), 0xf2f3f4, 0, 0, 0), part(box(0.06, 0.002, 0.05), 0x20262c, 0, 0.0115, 0.03), part(box(0.05, 0.002, 0.045), 0xc3c8cc, 0, 0.0115, -0.032), part(box(0.054, 0.0015, 0.085), 0x2f7d5b, 0, -0.002, 0.082)],
+  // Canvas, hangs at the hip by a long strap.
+  tote: () => [part(box(0.06, 0.34, 0.32), 0xe8e0cb, 0, 0, 0), part(box(0.004, 0.11, 0.16), 0x2f3a35, 0.031, -0.01, 0), part(box(0.006, 0.42, 0.022), 0xd9cfb6, -0.03, 0.37, 0.05, -0.1), part(box(0.006, 0.42, 0.022), 0xd9cfb6, -0.03, 0.37, -0.05, 0.1)],
   bite: () => [part(new CylinderGeometry(0.03, 0.026, 0.1, 7), 0xcfa267, 0, 0, 0, Math.PI / 2), part(new CylinderGeometry(0.031, 0.03, 0.045, 7), 0xe9e6dc, 0, 0, -0.03, Math.PI / 2)],
 };
 const COLORS: Record<string, number[]> = {
@@ -51,35 +107,82 @@ const COLORS: Record<string, number[]> = {
   laptop: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5], laptop_shut: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5],
 };
 
+/** Triangles in a piece, and texels in a row of the texture. Most shapes fill their pieces nearly to the end. */
+const PIECE = 48;
+const WIDE = 256;
+/** Things of their own: too big, or with a shadow. */
+const ALONE = ['sculpture'];
+/** Pieces there is room for, per person drawn. */
+const ROOM = 6;
+
+/** All shapes one after the other. Two texels per corner: place and colour (sRGB, as one number), then the normal. */
+export function packShapes(): { data: Float32Array; rows: number; pieces: Map<string, { first: number; n: number }> } {
+  const pieces = new Map<string, { first: number; n: number }>();
+  const list = Object.entries(SHAPES).filter(([k]) => !ALONE.includes(k)).map(([kind, make]) => ({ kind, g: mergeGeometries(make())! }));
+  let all = 0;
+  for (const { kind, g } of list) {
+    const n = Math.ceil(g.getAttribute('position').count / (PIECE * 3));
+    pieces.set(kind, { first: all, n });
+    all += n;
+  }
+  const rows = Math.ceil((all * PIECE * 3 * 2) / WIDE);
+  const data = new Float32Array(rows * WIDE * 4);
+  const c = new Color();
+  for (const { kind, g } of list) {
+    const [p, m, k] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('color')];
+    let at = pieces.get(kind)!.first * PIECE * 3 * 8;
+    // What is left of the last piece stays 0: triangles without a size.
+    for (let i = 0; i < p.count; i++, at += 8) data.set([p.getX(i), p.getY(i), p.getZ(i), c.setRGB(k.getX(i), k.getY(i), k.getZ(i)).getHex(), m.getX(i), m.getY(i), m.getZ(i), 0], at);
+    g.dispose();
+  }
+  return { data, rows, pieces };
+}
+
+const FETCH = /* glsl */ `
+int at = ( int( piece + 0.5 ) * ${PIECE * 3} + int( position.x + 0.5 ) ) * 2;
+vec4 shapeAt = texelFetch( shapes, ivec2( at % ${WIDE}, at / ${WIDE} ), 0 );
+vec3 shapeNormal = texelFetch( shapes, ivec2( ( at + 1 ) % ${WIDE}, ( at + 1 ) / ${WIDE} ), 0 ).xyz;
+int hex = int( shapeAt.w + 0.5 );
+vec3 shapeColor = vec3( float( hex >> 16 ), float( ( hex >> 8 ) & 255 ), float( hex & 255 ) ) / 255.0;
+shapeColor = mix( pow( shapeColor * 0.9478672986 + 0.0521327014, vec3( 2.4 ) ), shapeColor * 0.0773993808, vec3( lessThanEqual( shapeColor, vec3( 0.04045 ) ) ) );
+`;
+
+interface Batch {
+  mesh: InstancedMesh;
+  zone: InstancedBufferAttribute;
+  /** Which piece, where the shapes are in pieces. */
+  piece: InstancedBufferAttribute | null;
+  n: number;
+}
+
 export class Things {
   readonly group = new Group();
   readonly drawn = { calls: 0, triangles: 0 };
-  private readonly kinds = new Map<string, { mesh: InstancedMesh; zone: InstancedBufferAttribute; colors: Color[]; n: number }>();
+  private readonly all: Batch;
+  private readonly alone = new Map<string, Batch>();
+  private readonly pieces: Map<string, { first: number; n: number }>;
+  private readonly shapes: DataTexture;
+  private readonly colors = new Map<string, Color[]>();
   private readonly floor: InstancedMesh;
   private readonly spots = { n: 0 };
 
   constructor(rooms: RoomLight, private readonly most: number) {
-    const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, color: new Color(0.62, 0.62, 0.62) });
-    material.name = 'people:things';
-    material.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float zone;\nvoid main() {');
-      lightRooms(s, rooms, 'zone');
-    };
-    material.customProgramCacheKey = () => 'people-things';
-    for (const [kind, make] of Object.entries(SHAPES)) {
-      const g = mergeGeometries(make())!;
-      const zone = new InstancedBufferAttribute(new Float32Array(most), 1).setUsage(DynamicDrawUsage);
-      g.setAttribute('zone', zone);
-      const mesh = new InstancedMesh(g, material, most);
-      mesh.name = `people:${kind}`;
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.setColorAt(0, new Color(1, 1, 1));
-      mesh.instanceColor!.setUsage(DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      mesh.visible = false;
-      this.group.add(mesh);
-      this.kinds.set(kind, { mesh, zone, colors: (COLORS[kind] ?? [0xffffff]).map((c) => new Color(c)), n: 0 });
+    const { data, rows, pieces } = packShapes();
+    this.pieces = pieces;
+    this.shapes = new DataTexture(data, WIDE, rows, undefined, FloatType);
+    this.shapes.needsUpdate = true;
+    for (const kind of Object.keys(SHAPES)) this.colors.set(kind, (COLORS[kind] ?? [0xffffff]).map((c) => new Color(c)));
+
+    const corners = new BufferGeometry();
+    corners.setAttribute('position', new Float32BufferAttribute(Float32Array.from({ length: PIECE * 9 }, (_, i) => (i % 3 ? 0 : i / 3)), 3));
+    // Never read, but without it three shades flat.
+    corners.setAttribute('normal', new Float32BufferAttribute(new Float32Array(PIECE * 9), 3));
+    this.all = this.batch('all', corners, this.material(rooms, true), most * ROOM, true);
+    const plain = this.material(rooms, false);
+    for (const kind of ALONE) {
+      const b = this.batch(kind, mergeGeometries(SHAPES[kind]!())!, plain, 2, false);
+      b.mesh.castShadow = true;
+      this.alone.set(kind, b);
     }
     // A soft dark spot where somebody meets the floor.
     const c = document.createElement('canvas');
@@ -102,17 +205,60 @@ export class Things {
     this.group.name = 'people:things';
   }
 
+  private material(rooms: RoomLight, packed: boolean): MeshStandardMaterial {
+    const material = new MeshStandardMaterial({ vertexColors: !packed, roughness: 0.6, color: new Color(0.62, 0.62, 0.62) });
+    material.name = packed ? 'people:things' : 'people:things-alone';
+    material.onBeforeCompile = (s) => {
+      const put = (find: string, code: string) => {
+        if (!s.vertexShader.includes(find)) throw new Error(`people: three's shader has no ${find}`);
+        s.vertexShader = s.vertexShader.replace(find, () => code);
+      };
+      if (packed) {
+        s.uniforms.shapes = { value: this.shapes };
+        put('#include <color_vertex>', `${FETCH}\n#include <color_vertex>\nvColor.rgb *= shapeColor;`);
+        put('#include <beginnormal_vertex>', 'vec3 objectNormal = shapeNormal;');
+        put('#include <begin_vertex>', 'vec3 transformed = shapeAt.xyz;');
+      }
+      put('void main() {', `attribute float zone;\n${packed ? 'attribute float piece;\nuniform highp sampler2D shapes;\n' : ''}void main() {`);
+      lightRooms(s, rooms, 'zone');
+    };
+    material.customProgramCacheKey = () => material.name;
+    return material;
+  }
+
+  private batch(name: string, g: BufferGeometry, material: MeshStandardMaterial, most: number, packed: boolean): Batch {
+    const own = () => new InstancedBufferAttribute(new Float32Array(most), 1).setUsage(DynamicDrawUsage);
+    const zone = own(), piece = packed ? own() : null;
+    g.setAttribute('zone', zone);
+    if (piece) g.setAttribute('piece', piece);
+    const mesh = new InstancedMesh(g, material, most);
+    mesh.name = `people:things-${name}`;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.setColorAt(0, new Color(1, 1, 1));
+    mesh.instanceColor!.setUsage(DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.visible = false;
+    this.group.add(mesh);
+    return { mesh, zone, piece, n: 0 };
+  }
+
   begin(): void {
-    for (const k of this.kinds.values()) k.n = 0;
+    this.all.n = 0;
+    for (const b of this.alone.values()) b.n = 0;
     this.spots.n = 0;
   }
   /** `color`: its own, not one of the usual ones. */
   add(kind: string, m: Matrix4, zone: number, who: number, color?: Color): void {
-    const k = this.kinds.get(kind);
-    if (!k || k.n >= this.most) return;
-    k.mesh.setMatrixAt(k.n, m);
-    k.mesh.setColorAt(k.n, color ?? k.colors[who % k.colors.length]!);
-    k.zone.array[k.n++] = zone;
+    const b = this.alone.get(kind) ?? this.all, p = this.pieces.get(kind), n = p?.n ?? 1;
+    if ((b === this.all && !p) || b.n + n > b.zone.count) return;
+    const colors = this.colors.get(kind)!, c = color ?? colors[who % colors.length]!;
+    for (let i = 0; i < n; i++, b.n++) {
+      b.mesh.setMatrixAt(b.n, m);
+      b.mesh.setColorAt(b.n, c);
+      b.zone.array[b.n] = zone;
+      if (b.piece) b.piece.array[b.n] = p!.first + i;
+    }
   }
   shade(m: Matrix4): void {
     if (this.spots.n < this.most) this.floor.setMatrixAt(this.spots.n++, m);
@@ -120,28 +266,33 @@ export class Things {
   end(): void {
     const { drawn } = this;
     drawn.calls = drawn.triangles = 0;
+    const send = (a: InstancedBufferAttribute, n: number) => {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * a.itemSize);
+      a.needsUpdate = true;
+    };
     const show = (mesh: InstancedMesh, n: number) => {
       mesh.count = n;
       mesh.visible = n > 0;
       if (!n) return;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      mesh.instanceMatrix.needsUpdate = true;
+      send(mesh.instanceMatrix, n);
       drawn.calls++;
       drawn.triangles += (n * (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count)) / 3;
     };
-    for (const k of this.kinds.values()) {
-      show(k.mesh, k.n);
-      if (!k.n) continue;
-      k.zone.needsUpdate = true;
-      k.mesh.instanceColor!.needsUpdate = true;
+    for (const b of [this.all, ...this.alone.values()]) {
+      show(b.mesh, b.n);
+      if (!b.n) continue;
+      send(b.zone, b.n);
+      send(b.mesh.instanceColor!, b.n);
+      if (b.piece) send(b.piece, b.n);
     }
     show(this.floor, this.spots.n);
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const { mesh } of this.kinds.values()) {
+    this.shapes.dispose();
+    for (const { mesh } of [this.all, ...this.alone.values()]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
       mesh.dispose();

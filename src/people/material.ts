@@ -52,6 +52,8 @@ void peSkin( vec3 at, vec3 n ) {
     peLook.w -= 4.0;
     if ( _part.y > 0.5 ) { peAt = vec3( 0.0, 1.0, 0.0 ); peNormal = vec3( 0.0, 1.0, 0.0 ); peHead = 0.0; return; }
   }
+  // Straps lie on the shirt, not in it: a little outward from the middle of the body, over the shoulders upward.
+  if ( _part.y > 0.5 ) at += 0.007 * normalize( vec3( at.x * 0.4, max( 0.0, at.y - 1.3 ), at.z + 1e-4 ) );
   float shut = peInfo( 3 ).z;
   if ( shut > 0.0 ) at += _blink.xyz * ( shut * ${BLINK.toFixed(3)} );
   peAt = vec3( 0.0 );

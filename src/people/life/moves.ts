@@ -10,7 +10,7 @@ import type { Arr } from '../quat';
 import { axis, rotate } from '../quat';
 import type { Rig } from '../rig';
 
-type HandKey = [when: number, left: number, up: number, ahead: number] | [when: number, at: 'mouth'];
+type HandKey = [when: number, left: number, up: number, ahead: number] | [when: number, at: 'mouth' | 'brow'];
 export interface Move {
   clip: string;
   /** Another clip for everything above the hips. */
@@ -27,11 +27,20 @@ export interface Move {
   head?: [number, number, number][];
   l?: HandKey[];
   r?: HandKey[];
-  palm?: 'down' | 'up' | 'in';
+  /** front: the hand points up, palm ahead. */
+  palm?: 'down' | 'up' | 'in' | 'front';
   curl?: 'cup' | 'phone';
   /** Table height hands may not go under. */
   reach?: number;
   holds?: string;
+  /** Held in front with the left hand, or with both: at a point of the body, tipped back by degrees. */
+  with?: { thing: string; at: [number, number, number]; tilt?: number };
+  /** Feet wide apart: metres from the middle to each. */
+  stance?: number;
+  /** Eyes shut. */
+  shut?: boolean;
+  /** Does not look at whom they are with. */
+  away?: boolean;
 }
 export interface Thing {
   walk?: string;
@@ -39,6 +48,10 @@ export interface Thing {
   /** Where it is while carried: a point of the body, or the right hand. */
   carry: [number, number, number] | 'hand';
   table: [number, number, number];
+  /** Worn on the body: on foot and on a seat. `over`: what holds it there. */
+  worn?: { stand: [number, number, number]; sit: [number, number, number]; over?: string };
+  /** Metres up to which it is drawn when it stands somewhere by itself, if farther than small things. */
+  far?: number;
 }
 export interface MoveFile {
   version: number;
@@ -105,6 +118,7 @@ export function strike(motions: Motions, rig: Rig, m: Move, t: number, out: Pose
     feet = (['l', 'r'] as const).map((s, i) => {
       const [x, y, z] = rig.at(`foot_${s}`);
       const wide = Math.max(-0.11, Math.min(0.11, x - mid)) * scale;
+      if (m.stance) return [mid + (i ? -m.stance : m.stance), y, deep - 0.02];
       return [mid + (i ? Math.min(-0.075, wide) : Math.max(0.075, wide)), y, deep - 0.02 + (z - both) * 0.4];
     });
     rig.solve(out);
@@ -165,15 +179,17 @@ export function strike(motions: Motions, rig: Rig, m: Move, t: number, out: Pose
     if (!keys) continue;
     const side = s === 'l' ? 1 : -1;
     const at = [0, 1, 2].map((n) => key(keys, t, (k) => {
+      if (k[1] === 'brow') return n === 0 ? head[0] + side * 0.14 + v[0]! * 0.1 : n === 1 ? head[1] + 0.125 + v[1]! * 0.1 : head[2] + v[2]! * 0.13;
       if (k[1] !== 'mouth') return (k[n + 1] as number) * scale;
       return n === 0 ? head[0] + side * 0.07 + v[0]! * 0.14 : n === 1 ? head[1] - 0.05 + v[1]! * 0.14 : head[2] + v[2]! * 0.17;
     })) as [number, number, number];
-    rig.reach(out, `hand_${s}`, at[0], at[1], at[2], 1, [side * 0.75, -0.7, -0.35]);
+    const brow = keys.some((k) => k[1] === 'brow');
+    rig.reach(out, `hand_${s}`, at[0], at[1], at[2], 1, brow ? [side, 0.1, 0.1] : [side * 0.75, -0.7, -0.35]);
     rig.solve(out);
     const palm = m.palm ?? 'down';
     // Fingers ahead and a little inward; the thumb's side says which way the palm looks.
-    const index: [number, number, number] = palm === 'down' ? [-side, 0, 0] : palm === 'up' ? [side, 0, 0.1] : [0, 1, 0.1];
-    const ahead: [number, number, number] = m.seat ? [-side * 0.45, at[1] > 0.86 ? 0.35 : -0.08, 0.9] : [-side * 0.12, palm === 'in' && m.walk && s === 'l' ? -0.5 : 0.02, 1];
+    const index: [number, number, number] = brow ? [0, 0.2, -1] : palm === 'front' || palm === 'down' ? [-side, 0, 0] : palm === 'up' ? [side, 0, 0.1] : [0, 1, 0.1];
+    const ahead: [number, number, number] = brow ? [-side, 0.12, 0.25] : palm === 'front' ? [-side * 0.05, 1, 0.08] : m.seat ? [-side * 0.45, at[1] > 0.86 ? 0.35 : -0.08, 0.9] : [-side * 0.12, palm === 'in' && m.walk && s === 'l' ? -0.5 : 0.02, 1];
     rig.aim(out, `hand_${s}`, handFrame(ahead, index) as Arr);
     curl(out, s, m.curl ? CURL[m.curl]! : m.holds && s === 'r' ? BAR : RELAXED);
     rig.solve(out);

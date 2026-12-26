@@ -33,7 +33,7 @@
         {"id": "business-6", "say": ["i took calc for business majors. it was mostly a feeling"]},
         {"id": "business-7", "say": ["episode 41 is just me and my roommate agreeing"]},
         {"id": "business-8", "say": ["i put ceo in my bio. it's a group chat"]},
-        {"id": "business-9", "say": ["do you have a linkedin or are you just like. here"]},
+        {"id": "business-9", "say": ["do you have a business card or are you just like. here"]},
         {"id": "business-10", "say": ["my minor's networking. no not computers. brunch"]}
       ]
     },
@@ -516,6 +516,74 @@
       "a": "commuter",
       "b": "freshman",
       "say": [{"who": "a", "text": "class is cancelled"}, {"who": "b", "text": "yay!"}, {"who": "a", "text": "i drove here from a different climate"}]
+    },
+    {
+      "id": "engineering+cs-2",
+      "a": "engineering",
+      "b": "cs",
+      "say": [
+        {"who": "a", "text": "how long does your thing take to compile"},
+        {"who": "b", "text": "how long does your bridge take"},
+        {"who": "a", "text": "four years and a permit"}
+      ]
+    },
+    {
+      "id": "engineering+art-2",
+      "a": "engineering",
+      "b": "art",
+      "say": [
+        {"who": "a", "text": "this is a load path problem"},
+        {"who": "b", "text": "it's a grief problem"},
+        {"who": "a", "text": "ok but as an engineer"}
+      ]
+    },
+    {
+      "id": "psych+nursing-2",
+      "a": "psych",
+      "b": "nursing",
+      "say": [
+        {"who": "a", "text": "and how does that make you feel"},
+        {"who": "b", "text": "what's feel"},
+        {"who": "a", "text": "i'm writing that down"}
+      ]
+    },
+    {
+      "id": "commuter+freshman-2",
+      "a": "commuter",
+      "b": "freshman",
+      "say": [
+        {"who": "a", "text": "i was in the car for 90 minutes"},
+        {"who": "b", "text": "from where?"},
+        {"who": "a", "text": "the garage"}
+      ]
+    },
+    {
+      "id": "on_my_way+pledge-2",
+      "a": "on_my_way",
+      "b": "pledge",
+      "say": [
+        {"who": "a", "text": "does he need a ride"},
+        {"who": "b", "text": "he has to be home by nine"},
+        {"who": "a", "text": "i'm outside"}
+      ]
+    },
+    {
+      "id": "reminder+cs-2",
+      "a": "reminder",
+      "b": "cs",
+      "say": [
+        {"who": "a", "text": "it said to turn in two files"},
+        {"who": "b", "text": "there are zero files now"}
+      ]
+    },
+    {
+      "id": "reminder+ta-2",
+      "a": "reminder",
+      "b": "ta",
+      "say": [
+        {"who": "a", "text": "you said you'd collect it"},
+        {"who": "b", "text": "i said a lot of things in september"}
+      ]
     }
   ]
 }

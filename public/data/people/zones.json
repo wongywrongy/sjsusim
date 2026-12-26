@@ -91,6 +91,28 @@
       }
     },
     {
+      "id": "su.gnome", "place": "union_square", "for": ["lunch", "hang", "study"], "hours": [10.7, 18], "every": [35, 60],
+      "roles": {
+        "pledge": {
+          "count": 1, "only": "pledge",
+          "steps": [
+            { "do": "sit", "empty": true, "keep": true, "kinds": ["rect", "sq", "round"] },
+            { "do": "stay", "when": "sat", "seconds": [14, 26], "moves": { "sit": 1 }, "say": "pair" },
+            { "do": "put", "when": "sat", "keeps": "carrier" },
+            { "do": "stay", "when": "sat", "seconds": [5, 9], "moves": { "sit": 1 } },
+            { "do": "line", "moves": { "wait": 4, "lean_out": 2, "shift": 2 } },
+            { "do": "order", "moves": { "order": 1 }, "say": "order" },
+            { "do": "collect", "moves": { "wait": 4, "lean_out": 2 } },
+            { "do": "sit", "again": true },
+            { "do": "stay", "when": "sat", "minutes": [9, 20], "moves": { "eat": 6, "sit": 2, "sit_phone": 1 }, "say": "table" },
+            { "do": "fetch", "when": "sat" },
+            { "do": "go", "when": "sat", "to": { "service": "trays" } },
+            { "do": "drop", "when": "sat" }
+          ]
+        }
+      }
+    },
+    {
       "id": "su.two_talk", "place": "union_square", "for": ["hang", "study"], "hours": [9, 20], "every": [6, 16],
       "roles": {
         "pair": {

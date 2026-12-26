@@ -10,6 +10,8 @@ import type { Space } from '../../interiors/space';
 import type { UV } from '../../interiors/types';
 import { place } from '../../interiors/frame';
 import type { Dressed } from '../clothes';
+import type { Frame } from '../../interiors/frame';
+import type { Habits } from './cast';
 import { between, chance, pickBy, word } from './chance';
 import type { Days } from './day';
 import { type Field, RoomMap } from './room';
@@ -44,16 +46,47 @@ export interface Act {
   thing: string | null;
   /** A kind of moment for whoever gives people their words. */
   say?: string;
+  /** Worn or held all the time, apart from `thing`; how they walk, if not like everybody; whom they look at, [u, v]. */
+  has?: string | null;
+  gait?: string;
+  look?: UV;
+  /** walk without a field: the way itself, x and z in the world. */
+  path?: number[];
+}
+/** Where a play takes place: how its [u, v] lie in the world, its ways and floors. */
+export interface Stage {
+  frame: Frame;
+  /** People are worked out only when somebody is near this point. Without it: always, one by one by distance. */
+  center: [number, number] | null;
+  indoors: boolean;
+  /** x, z pairs of a walk inside the place. */
+  way(act: Act, lean: number): number[];
+  /** Floor under a standing place, and under somebody who walks there. */
+  level(u: number, v: number): number;
+  floorAt(x: number, z: number, y: number): number;
+  /** Number of the light volume of a room, counted from 1. 0: outdoors, or in no room. */
+  zoneAt(x: number, y: number, z: number): number;
+  /** The light at a door. */
+  lobby: number;
+}
+export interface Play {
+  visits: Visit[];
+  left: Left[];
+  stage: Stage;
 }
 export interface Outside {
   /** Index into Days.places, -1: nowhere in particular. */
   place: number;
+  /** A door of the building, or a point outdoors, x and z. */
   door: string;
+  spot?: [number, number];
 }
 export interface Visit extends Dressed {
   id: number;
   zone: string;
   role: string;
+  /** What they are known for (lines.json), 'student' for most. Says nothing about looks. */
+  type: string;
   /** Others of the same number came together. */
   party: number;
   /** Place in the party, 0 first. */
@@ -136,13 +169,18 @@ interface Going extends Visit {
   been: string[];
   /** Times they sat down to wait for shorter lines. */
   waits: number;
+  has: string | null;
+  /** A seat that stays theirs, and what they left there. */
+  kept: Seat | null;
+  put: Left | null;
   partyEnd: { left: number; end: number };
 }
 
 const near = (a: number, b: number, c: number, d: number) => Math.hypot(a - c, b - d);
 const K = Object.fromEntries(['step', 'stall', 'seat', 'lean', 'thing', 'nook', 'order', 'cook', 'stay', 'lag', 'door', 'party', 'every', 'pick', 'left', 'patient', 'share', 'gap'].map((k) => [k, word(k)])) as Record<string, number>;
 
-export class Scene {
+export class Scene implements Play {
+  readonly stage: Stage;
   readonly visits: Visit[] = [];
   readonly left: Left[] = [];
   readonly map: RoomMap;
@@ -162,6 +200,8 @@ export class Scene {
     readonly placeId: string,
     private readonly days: Days,
     private readonly outdoors: Outdoors | null,
+    /** What types do in a line or at a table instead of what everybody does. */
+    private readonly habits: Habits = {},
   ) {
     const { data } = space;
     const where: ZonePlace = file.places[placeId]!;
@@ -169,6 +209,7 @@ export class Scene {
     const used = new Set(this.zones.map((z) => z.stall));
     const lines = data.spots.filter((s) => s.kind === 'queue' || s.kind === 'order').map((s): UV => [s.p[0], s.p[1]]);
     this.map = new RoomMap(space, where.rooms, lines, where.doors);
+    this.stage = stageOf(space, this.map, where.rooms[0]!);
     this.doors = data.doors.filter((d) => where.doors.includes(d.id)).map((d) => ({ id: d.id, u: (d.a[0] + d.b[0]) / 2, v: (d.a[1] + d.b[1]) / 2, yaw: (Math.atan2(d.out[1], d.out[0]) * 180) / Math.PI }));
     this.services = (data.services ?? []).filter((s) => where.rooms.includes(s.room)).map((s) => ({ id: s.id, kind: s.kind, u: s.p[0], v: s.p[1], yaw: s.yawDeg, good: s.good === true, free: 0 }));
     const spot = new Map(data.spots.map((s) => [s.id, s]));
@@ -332,7 +373,8 @@ export class Scene {
         let t = z.hours[0] * 3600, n = 0;
         while ((t += 60 * between(z.every, chance(seed, word(z.id), K.every! + n))) < z.hours[1] * 3600) {
           n++;
-          const free = guests.filter((g) => !g.taken && z.for.includes(g.what) && g.t > t - 900 && g.t < t + 900 && g.by - g.t > 900);
+          const wide = r.only ? 2700 : 900;
+          const free = guests.filter((g) => !g.taken && z.for.includes(g.what) && g.t > t - wide && g.t < t + wide && g.by - g.t > 900 && (!r.only || days.typeOf(g.who) === r.only));
           const got: Guest[] = [];
           while (got.length < r.count && free.length) {
             const g = pickBy(free, (q) => (r.likes?.[days.typeOf(q.who)] ?? 1) / (got.length && got[0]!.from !== q.from ? 6 : 1), chance(seed, word(z.id) + n, K.pick! + got.length))!;
@@ -367,7 +409,7 @@ export class Scene {
         const spots = st.staff.map((id) => this.space.data.spots.find((o) => o.id === id)!).filter((s, i, all) => !all.slice(0, i).some((o) => near(o.p[0], o.p[1], s.p[0], s.p[1]) < 0.6));
         for (const s of spots.slice(before, before + r.count)) {
           const act: Act = { t0: z.hours[0] * 3600, t1: z.hours[1] * 3600, how: 'stay', u: s.p[0], v: s.p[1], yaw: s.yawDeg, u0: s.p[0], v0: s.p[1], moves: r.steps[0].moves, lift: 0, thing: null };
-          this.visits.push({ id: this.visits.length, who: staff++, zone: z.id, role: name, party: -1, nth: 0, of: 1, pace: 1.2, lean: 0, wear: r.wear ?? null, acts: [act], end: 'done', among: [{ key: `staff:${z.stall}`, from: 0, to: 86400 }], dress: 0 });
+          this.visits.push({ id: this.visits.length, who: staff++, zone: z.id, role: name, type: 'student', party: -1, nth: 0, of: 1, pace: 1.2, lean: 0, wear: r.wear ?? null, acts: [act], end: 'done', among: [{ key: `staff:${z.stall}`, from: 0, to: 86400 }], dress: 0 });
         }
       }
   }
@@ -381,9 +423,9 @@ export class Scene {
       if (far < best) [best, door] = [far, d];
     }
     const v: Going = {
-      id: this.visits.length, who: g.who, zone: z.id, role, party: g.party, nth: g.nth, of: g.of, pace: g.pace, lean: g.lean, wear: r.wear ?? null, acts: [], end: 'going', among: [], dress: 0,
+      id: this.visits.length, who: g.who, zone: z.id, role, type: this.days.typeOf(g.who), party: g.party, nth: g.nth, of: g.of, pace: g.pace, lean: g.lean, wear: r.wear ?? null, acts: [], end: 'going', among: [], dress: 0,
       z, steps: r.steps, n: 0, u: door.u, v: door.v, yaw: 0, hub: this.map.field(`door:${door.id}`, door.u, door.v), seat: null, thing: null, sat: false, settled: g.t, by: g.by,
-      origin: { place: g.from, door: door.id }, goal: g.goal, counter: null, been: [], waits: 0, partyEnd: g.end,
+      origin: { place: g.from, door: door.id }, goal: g.goal, counter: null, been: [], waits: 0, has: this.habits[this.days.typeOf(g.who)]?.has ?? null, kept: null, put: null, partyEnd: g.end,
     };
     this.visits.push(v);
     this.at(g.t, () => this.next(v, g.t));
@@ -400,10 +442,15 @@ export class Scene {
     const a = v.acts[v.acts.length - 1];
     if (a && a.t1 > t) a.t1 = t;
   }
+  private add(v: Going, a: Act): void {
+    if (v.has) a.has = v.has;
+    v.acts.push(a);
+  }
   private stay(v: Going, t: number, moves: Mix, more: Partial<Act> = {}): Act {
+    if (more.say) moves = this.habits[v.type]?.moves?.[more.say] ?? moves;
     this.close(v, t);
     const a: Act = { t0: t, t1: Infinity, how: 'stay', u: v.u, v: v.v, yaw: v.yaw, u0: v.u, v0: v.v, moves, lift: v.seat?.lift ?? 0, thing: v.thing, ...(v.seat ? { seat: v.seat.kind } : {}), ...more };
-    v.acts.push(a);
+    this.add(v, a);
     return a;
   }
   /** A walk from where somebody is to a place. Returns when they are there. `until`: not before. */
@@ -420,14 +467,14 @@ export class Scene {
     }
     this.close(v, t);
     a.t1 = Math.max(t + long / v.pace + EASE, until);
-    v.acts.push(a);
+    this.add(v, a);
     [v.u, v.v, v.yaw, v.hub] = [u, w, yaw, hub];
     return (v.settled = a.t1);
   }
   private step(v: Going, t: number, u: number, w: number, yaw: number): number {
     this.close(v, t);
     const end = t + near(v.u, v.v, u, w) / STEP_PACE + EASE;
-    v.acts.push({ t0: t, t1: end, how: 'step', u, v: w, yaw, u0: v.u, v0: v.v, lift: 0, thing: v.thing });
+    this.add(v, { t0: t, t1: end, how: 'step', u, v: w, yaw, u0: v.u, v0: v.v, lift: 0, thing: v.thing });
     [v.u, v.v, v.yaw, v.hub] = [u, w, yaw, null];
     return (v.settled = end);
   }
@@ -437,7 +484,7 @@ export class Scene {
     seat.by = v.party;
     const there = this.walk(v, t, seat.u, seat.v, seat.yaw, null);
     const end = there + DOWN;
-    v.acts.push({ t0: there, t1: end, how: 'down', u: seat.at[0], v: seat.at[1], yaw: seat.yaw, u0: seat.u, v0: seat.v, lift: seat.lift, thing: v.thing, seat: seat.kind });
+    this.add(v, { t0: there, t1: end, how: 'down', u: seat.at[0], v: seat.at[1], yaw: seat.yaw, u0: seat.u, v0: seat.v, lift: seat.lift, thing: v.thing, seat: seat.kind });
     v.among.push({ key: `table:${seat.table}`, from: there, to: Infinity });
     v.seat = seat;
     [v.u, v.v] = seat.at;
@@ -448,9 +495,9 @@ export class Scene {
   private rise(v: Going, t: number): number {
     const s = v.seat!;
     this.close(v, t);
-    v.acts.push({ t0: t, t1: t + UP, how: 'up', u: s.u, v: s.v, yaw: s.yaw, u0: s.at[0], v0: s.at[1], lift: s.lift, thing: v.thing, seat: s.kind });
+    this.add(v, { t0: t, t1: t + UP, how: 'up', u: s.u, v: s.v, yaw: s.yaw, u0: s.at[0], v0: s.at[1], lift: s.lift, thing: v.thing, seat: s.kind });
     v.among[v.among.length - 1]!.to = t + UP;
-    s.free = Math.max(s.free === Infinity ? 0 : s.free, t + UP + 4);
+    if (v.kept !== s) s.free = Math.max(s.free === Infinity ? 0 : s.free, t + UP + 4);
     v.seat = null;
     [v.u, v.v] = [s.u, s.v];
     return t + UP;
@@ -528,6 +575,11 @@ export class Scene {
         return end;
       }
       case 'sit': {
+        if (s.again && v.kept) {
+          const mine = v.kept;
+          v.kept = null;
+          return this.take(v, t, mine);
+        }
         const seat = this.seatFor(v, s, t);
         if (!seat) {
           this.count.noSeat++;
@@ -535,6 +587,7 @@ export class Scene {
           return t;
         }
         v.sat = true;
+        if (s.keep) v.kept = seat;
         return this.take(v, t, seat);
       }
       case 'stay': {
@@ -594,13 +647,35 @@ export class Scene {
         v.thing = null;
         return t + 1.6;
       }
+      case 'put': {
+        if (!v.seat || !v.has) return t;
+        const { at, yaw, lift } = v.seat;
+        this.left.push((v.put = { u: at[0], v: at[1], yaw, lift, thing: v.has, from: t, to: 86400 }));
+        v.has = s.keeps ?? null;
+        return t;
+      }
+      case 'fetch':
+        this.fetch(v, t);
+        return t;
       case 'post':
         return null;
     }
   }
 
+  private fetch(v: Going, t: number): void {
+    if (!v.put) return;
+    v.put.to = t;
+    v.has = v.put.thing;
+    v.put = null;
+  }
+
   private leave(v: Going, t: number): void {
     if (v.end === 'going') v.end = 'done';
+    this.fetch(v, t);
+    if (v.kept) {
+      if (v.kept !== v.seat) v.kept.free = t;
+      v.kept = null;
+    }
     let door = this.doors[0]!, best = Infinity;
     for (const d of this.doors) {
       const far = (this.outdoors?.meters({ place: v.goal, door: d.id }) ?? 0) + this.map.meters(this.map.field(`door:${d.id}`, d.u, d.v), v.seat?.u ?? v.u, v.seat?.v ?? v.v);
@@ -784,4 +859,21 @@ export class Scene {
     }
     return best;
   }
+}
+
+export function stageOf(space: Space, map: RoomMap, lobby: string): Stage {
+  const { frame, floors, data } = space;
+  const light = (room: { zone?: string } | null | undefined) => data.zones.findIndex((o) => o.id === room?.zone) + 1;
+  return {
+    frame, indoors: true, center: frame.point(map.u0 + map.nu * 0.125, map.v0 + map.nv * 0.125), lobby: light(data.rooms.find((r) => r.id === lobby)),
+    way: (a, lean) => (a.back ? map.way(a.field!, a.u, a.v, true, lean) : map.way(a.field!, a.u0, a.v0, false, lean)),
+    level(u, v) {
+      const cell = map.cell(u, v);
+      const h = cell < 0 ? 0 : map.floor[cell]!;
+      const [x, z] = frame.point(u, v);
+      return floors.floorAt(x, z, h + 0.35) ?? h;
+    },
+    floorAt: (x, z, y) => floors.floorAt(x, z, y + 0.5) ?? y,
+    zoneAt: (x, y, z) => light(space.roomAt(x, y, z)),
+  };
 }

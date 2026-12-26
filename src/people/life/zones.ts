@@ -28,7 +28,10 @@ export type Step = Common &
     | { do: 'collect'; moves: Mix }
     /** A seat. `empty`: at a table with nobody else; `kinds`: tables of these kinds; `far`: away from the counters. `laid`: where
      * the building has put a tray, a laptop or a mess already, for who has been there a while; without it such places stay free. */
-    | { do: 'sit'; empty?: boolean; kinds?: string[]; far?: boolean; laid?: 'tray' | 'laptop' | 'mess' }
+    | { do: 'sit'; empty?: boolean; kinds?: string[]; far?: boolean; laid?: 'tray' | 'laptop' | 'mess'; /** Theirs until they come back to it: `again`. */ keep?: boolean; again?: boolean }
+    /** What they wear goes on the table while they are away from a kept seat, and back on. */
+    | { do: 'put'; keeps?: string }
+    | { do: 'fetch' }
     | { do: 'stay'; seconds?: [number, number]; minutes?: [number, number]; moves: Mix; turns?: boolean }
     | { do: 'go'; to: Where }
     | { do: 'take'; thing: string }
@@ -41,6 +44,8 @@ export interface Role {
   count: number;
   /** Types that like this role: a factor on their chance to get it. Never a look. */
   likes?: Record<string, number>;
+  /** Nobody else gets it. */
+  only?: string;
   /** Colours to wear instead of one's own, 0xrrggbb as text. */
   wear?: { top?: string; plain?: string };
   steps: Step[];
@@ -96,7 +101,7 @@ export function checkZones(f: ZoneFile, moves: readonly string[]): string[] {
   const steps = (at: string, list: Step[]) => {
     if (!list?.length) bad.push(`${at}: no steps`);
     for (const s of list ?? []) {
-      if (!['line', 'order', 'collect', 'sit', 'stay', 'go', 'take', 'drop', 'post'].includes(s.do)) bad.push(`${at}: nobody knows how to "${(s as Step).do}"`);
+      if (!['line', 'order', 'collect', 'sit', 'stay', 'go', 'take', 'drop', 'post', 'put', 'fetch'].includes(s.do)) bad.push(`${at}: nobody knows how to "${(s as Step).do}"`);
       if ('moves' in s) for (const m of Object.keys(s.moves)) if (!known.has(m)) bad.push(`${at}: no move "${m}"`);
       if (s.do === 'stay' && !s.seconds && !s.minutes) bad.push(`${at}: stay needs seconds or minutes`);
     }
@@ -110,7 +115,7 @@ export function checkZones(f: ZoneFile, moves: readonly string[]): string[] {
     if (!roles.length) bad.push(`${z.id}: no roles`);
     for (const [name, r] of roles) {
       steps(`${z.id}.${name}`, r.steps);
-      if (r.steps.some((s) => s.do === 'line') && !(z.stall && z.order && z.cook && z.gives)) bad.push(`${z.id}: a line needs stall, order, cook and gives`);
+      if (r.steps.some((s) => s.do === 'line') && !r.only && !(z.stall && z.order && z.cook && z.gives)) bad.push(`${z.id}: a line needs stall, order, cook and gives`);
     }
   }
   return bad;

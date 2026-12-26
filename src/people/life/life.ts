@@ -10,7 +10,7 @@ import type { Someone } from '../crowd/sim';
 import { chance, pickBy, word } from './chance';
 import type { MoveFile, Thing } from './moves';
 import { type Way, along, wayOf } from './room';
-import { type Act, EASE, type Outside, type Scene, type Visit } from './scene';
+import { type Act, EASE, type Outside, type Play, type Visit } from './scene';
 import type { Mix } from './zones';
 
 export interface Actor {
@@ -54,6 +54,11 @@ export interface Actor {
   /** A kind of moment from the zones, and a seeded number that changes with every one: for whoever gives them words. */
   say: string | null;
   sayNo: number;
+  /** Worn all the time. */
+  has: string | null;
+  /** Whom the zone has them look at, and whom they talk to just now (speech.ts): x, z. */
+  gaze: readonly [number, number] | null;
+  hears: readonly [number, number] | null;
 
   // How the present act goes.
   way: Way | null;
@@ -90,7 +95,7 @@ const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const soft = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** People are worked out only while a player is this near. */
 const NEAR = 120;
-/** Nobody is drawn farther than this. */
+/** Nobody is drawn farther than this, on any setting. */
 const FAR = 100;
 const K = { move: word('move'), beat: word('beat'), look: word('look'), length: word('length') };
 
@@ -104,25 +109,25 @@ export class Life {
   private readonly live: Actor[] = [];
   private readonly free: number[] = [];
   private readonly p = new Float64Array(4);
-  private readonly center: [number, number];
   /** Numbers of who is active, however far the players are. */
   get people(): readonly Actor[] {
     return this.live;
   }
 
   constructor(
-    readonly scene: Scene,
+    readonly scene: Play,
     private readonly moves: MoveFile,
     private readonly trails: Trails | null,
     private readonly seed: number,
-    readonly most = 420,
-  ) {
-    const m = scene.map;
-    this.center = scene.space.frame.point(m.u0 + m.nu * 0.125, m.v0 + m.nv * 0.125);
-  }
+    readonly most = 700,
+    /** Number of the first place: several of these share one list in the picture. */
+    readonly first = 0,
+    /** Farther than this they are only kept up now and then: a little more than how far they are drawn. */
+    private readonly far = FAR,
+  ) {}
 
   private yaw(deg: number): number {
-    return wrap((this.scene.space.frame.bearing(deg) * Math.PI) / 180);
+    return wrap((this.scene.stage.frame.bearing(deg) * Math.PI) / 180);
   }
 
   /** Everybody to where they are at a time. */
@@ -145,14 +150,14 @@ export class Life {
 
   private come(visit: Visit, t: number): void {
     if (visit.acts[visit.acts.length - 1]!.t1 <= t || this.live.length >= this.most) return;
-    const slot = this.free.pop() ?? this.actors.length;
-    const old = this.actors[slot];
+    const slot = this.free.pop() ?? this.first + this.actors.length;
+    const old = this.actors[slot - this.first];
     const a: Actor = {
       slot, turn: (old?.turn ?? 0) + 1, here: true, who: visit.who, visit, act: -1, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, heading: 0, inside: true, walked: 0, move: 'stand', was: 'stand', mix: 1, phase: 97 * chance(this.seed, visit.who, K.beat),
-      thing: null, put: 0, seen: visit.acts[0]!.t0 < t - 1 || visit.role !== 'guest' ? 1 : 0, level: 2, lift: 0, sees: -1, say: null, sayNo: 0,
+      thing: null, put: 0, seen: visit.acts[0]!.t0 < t - 1 || visit.role !== 'guest' ? 1 : 0, level: 2, lift: 0, sees: -1, say: null, sayNo: 0, has: null, gaze: null, hears: null,
       way: null, out: 0, x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0, h0: 0, h1: 0, changed: t - 9, fade: 0.35, until: 0, aside: 0, toAside: 0, rest: 0, end: visit.acts[visit.acts.length - 1]!.t1, face: 0,
     };
-    this.actors[slot] = a;
+    this.actors[slot - this.first] = a;
     this.live.push(a);
   }
   private drop(a: Actor): void {
@@ -173,7 +178,8 @@ export class Life {
     const t = this.now;
     const { visits } = this.scene;
     while (this.next < visits.length && visits[this.next]!.acts[0]!.t0 <= t) this.come(visits[this.next++]!, t);
-    const near = players.some((p) => Math.hypot(p.x - this.center[0], p.z - this.center[1]) < NEAR);
+    const { center } = this.scene.stage;
+    const near = !center || players.some((p) => Math.hypot(p.x - center[0], p.z - center[1]) < NEAR);
     if (!near) {
       // Nobody to see it: only the list is kept.
       if (this.tick % 60 === 0) for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.end <= t) this.gone(i);
@@ -218,7 +224,7 @@ export class Life {
     }
     order.sort((a, b) => a.d - b.d);
     order.forEach((o, i) => {
-      o.a.level = o.d > FAR * FAR ? 3 : i < 12 ? 0 : i < 62 ? 1 : 2;
+      o.a.level = o.d > this.far * this.far ? 3 : i < 12 ? 0 : i < 62 ? 1 : 2;
       if (i >= 12) {
         o.a.sees = -1;
         o.a.toAside = 0;
@@ -251,8 +257,8 @@ export class Life {
       a.z = z;
       turnTo = Math.atan2(this.p[2]!, -this.p[3]!);
       if (!act.to) turnTo += wrap(a.h1 - turnTo) * soft(1 - left / 0.5);
-      a.inside = act.from ? s > a.out : act.to ? s < a.out : true;
-      if (dt === 0 || (this.tick + a.slot) % ((a.level === 3 ? 1 : a.level === 2 ? 8 : 3) * (a.inside ? 1 : 2)) === 0) a.y1 = this.floor(a);
+      a.inside = this.scene.stage.indoors && (act.from ? s > a.out : act.to ? s < a.out : true);
+      if (dt === 0 || (this.tick + a.slot) % ((a.level === 3 ? 16 : a.level === 2 ? 8 : 3) * (a.inside ? 1 : 2)) === 0) a.y1 = this.floor(a);
       a.y = dt === 0 ? a.y1 : a.y + (a.y1 - a.y) * Math.min(1, dt / 0.09);
       // Out of a door, or in at one.
       if (act.from) a.seen = Math.max(a.seen, soft(s / 0.8));
@@ -275,7 +281,7 @@ export class Life {
       const [px, pz, sx, sz] = act.how === 'down' ? [a.x0, a.z0, a.x1, a.z1] : [a.x1, a.z1, a.x0, a.z0];
       const go = soft(k / 0.7);
       const h = act.how === 'down' ? a.h1 : a.h0;
-      const bulge = Math.sin(Math.PI * Math.min(1, go)) * 0.28 * (a.who % 2 ? 1 : -1);
+      const bulge = act.seat === 'bench' ? 0 : Math.sin(Math.PI * Math.min(1, go)) * 0.28 * (a.who % 2 ? 1 : -1);
       a.x = px + (sx - px) * go + Math.cos(h) * bulge;
       a.z = pz + (sz - pz) * go + Math.sin(h) * bulge;
       a.y = a.y0 + (a.y1 - a.y0) * (act.how === 'down' ? soft((k - 0.35) / 0.65) : 1 - soft((k - 0.35) / 0.65));
@@ -304,14 +310,7 @@ export class Life {
 
   private floor(a: Actor): number {
     if (!a.inside) return this.trails?.floorAt(a.x, a.z, a.y) ?? a.y;
-    return this.scene.space.floors.floorAt(a.x, a.z, a.y + 0.5) ?? a.y;
-  }
-  private level(u: number, v: number): number {
-    const { map } = this.scene;
-    const cell = map.cell(u, v);
-    const h = cell < 0 ? 0 : map.floor[cell]!;
-    const [x, z] = this.scene.space.frame.point(u, v);
-    return this.scene.space.floors.floorAt(x, z, h + 0.35) ?? h;
+    return this.scene.stage.floorAt(a.x, a.z, a.y);
   }
 
   private to(a: Actor, move: string, t: number, fade: number): void {
@@ -323,16 +322,18 @@ export class Life {
   }
 
   private begin(a: Actor, act: Act, t: number, fresh: boolean): void {
-    const { frame } = this.scene.space;
+    const { stage } = this.scene, { frame } = stage;
     [a.x0, a.z0] = frame.point(act.u0, act.v0);
     [a.x1, a.z1] = frame.point(act.u, act.v);
-    const floor = this.level(act.u, act.v);
+    const floor = stage.level(act.u, act.v);
     a.y1 = floor + (act.how === 'stay' || act.how === 'down' ? act.lift : 0);
-    a.y0 = act.how === 'up' ? floor + act.lift : act.how === 'down' ? floor : this.level(act.u0, act.v0);
+    a.y0 = act.how === 'up' ? floor + act.lift : act.how === 'down' ? floor : stage.level(act.u0, act.v0);
     a.h1 = this.yaw(act.yaw);
     a.lift = act.how === 'walk' || act.how === 'step' ? 0 : act.lift;
     a.h0 = fresh ? a.h1 : a.heading;
     a.thing = act.thing;
+    a.has = act.has ?? null;
+    a.gaze = act.look ? frame.point(act.look[0], act.look[1]) : null;
     a.say = act.say ?? null;
     a.sayNo = act.say ? chance(this.seed, a.who, Math.round(act.t0)) : 0;
     a.rest = a.toAside = a.aside = a.face = 0;
@@ -342,12 +343,12 @@ export class Life {
     a.put = act.how === 'up' || (act.how === 'stay' && before?.how !== undefined && this.sits(a.visit, a.act)) ? 1 : 0;
     if (act.how === 'walk') {
       a.way = this.wayOf(a, act);
-      a.inside = !act.from;
+      a.inside = stage.indoors && !act.from;
       if (fresh) {
         a.y = act.from && a.out > 0 ? (this.trails?.floorAt(a.way.points[0]!, a.way.points[1]!, Number.NaN) ?? a.y0) : a.y0;
         a.y1 = a.y;
       }
-      this.to(a, thing?.walk ?? 'walk', t, 0.3);
+      this.to(a, thing?.walk ?? act.gait ?? 'walk', t, 0.3);
     } else if (act.how === 'step') this.to(a, thing?.walk ?? 'walk', t, 0.25);
     else if (act.how === 'down') {
       this.to(a, 'sit', t, 1);
@@ -355,6 +356,7 @@ export class Life {
       this.to(a, thing?.stand ?? 'stand', t, 1);
     } else {
       [a.x, a.y, a.z] = [a.x1, a.y1, a.z1];
+      a.inside = stage.indoors;
       this.pick(a, act, t);
       if (!a.put && a.move === 'stand' && thing?.stand) this.to(a, thing.stand, t, 0.3);
     }
@@ -393,9 +395,8 @@ export class Life {
   }
 
   private wayOf(a: Actor, act: Act): Way {
-    const { map } = this.scene;
     const { lean } = a.visit;
-    const list = act.back ? map.way(act.field!, act.u, act.v, true, lean) : map.way(act.field!, act.u0, act.v0, false, lean);
+    const list = this.scene.stage.way(act, lean);
     a.out = 0;
     const o = act.from ?? act.to;
     const path = o && this.trails ? this.trails.path(o, lean) : null;

@@ -44,34 +44,46 @@ export class LifeView {
   private readonly zone: Float32Array;
   private readonly skin: Float32Array;
   private frame = 0;
+  /** Floor under what was left somewhere. */
+  private readonly under = new WeakMap<object, number>();
   private time = 0;
   /** Who is near enough, nearest first; looked up a few times a second. */
   private readonly list: Actor[] = [];
+  /** Which body somebody has, by the actor's slot, or -1; those nobody has. far and seen go by the slot too, the rest by the body. */
+  private readonly place: Int32Array;
+  private readonly spare: number[] = [];
   private readonly far: Float32Array;
   private readonly seen: Uint8Array;
   private readonly base: number;
+  /** Whose room light is on. */
+  private lit: Life | null = null;
   private readonly eye = new Vector3(1e9, 0, 0);
 
   constructor(
-    private readonly life: Life,
+    /** All of them share the places, one after the other. */
+    private readonly lives: readonly Life[],
     private readonly crowd: CrowdView,
     private readonly file: MoveFile,
     private readonly shown: RoomShown,
     people: number,
+    /** Bodies in the batch for them. More may be about: the farthest are not drawn. */
+    private readonly places: number,
     /** Floors outdoors. */
     readonly query: WorldQuery,
   ) {
     this.base = people;
     this.names = Object.keys(file.moves);
-    const n = life.most;
+    const all = lives.reduce((k, l) => Math.max(k, l.first + l.most), 0), n = places;
+    this.place = new Int32Array(all).fill(-1);
+    for (let i = n - 1; i >= 0; i--) this.spare.push(i);
     this.turn = new Int32Array(n).fill(-1);
     this.level = new Int8Array(n).fill(-1);
     this.cast = new Int8Array(n).fill(-1);
     this.yaw = new Float32Array(n);
     this.zone = new Float32Array(n);
     this.skin = new Float32Array(n);
-    this.far = new Float32Array(n);
-    this.seen = new Uint8Array(n);
+    this.far = new Float32Array(all);
+    this.seen = new Uint8Array(all);
     this.things = new Things(crowd.rooms, n);
   }
 
@@ -93,50 +105,69 @@ export class LifeView {
     return this.tracks[look]![Math.max(0, this.names.indexOf(move))]!;
   }
 
-  private hide(slot: number): void {
-    if (this.level[slot]! < 0) return;
-    this.level[slot] = this.cast[slot] = -1;
-    this.crowd.batch.setVisibleAt(this.base + slot, false);
-    this.crowd.casters?.setVisibleAt(this.base + slot, false);
+  private hide(s: number): void {
+    if (this.level[s]! < 0) return;
+    this.level[s] = this.cast[s] = -1;
+    this.crowd.batch.setVisibleAt(this.base + s, false);
+    this.crowd.casters?.setVisibleAt(this.base + s, false);
+  }
+  private release(slot: number): void {
+    const s = this.place[slot]!;
+    if (s < 0) return;
+    this.hide(s);
+    this.turn[s] = this.place[slot] = -1;
+    this.spare.push(s);
   }
 
-  /** `rooms`: the light of the rooms, or null while they cannot be seen. */
-  update(dt: number, alpha: number, camera: PerspectiveCamera, players: readonly { x: number; y: number; z: number }[], rooms: RoomLightSource | null): void {
-    const { life, crowd, shown, list, drawn, things } = this;
+  /** `roomsOf`: the light of the rooms, or null while they cannot be seen. */
+  update(dt: number, alpha: number, camera: PerspectiveCamera, players: readonly { x: number; y: number; z: number }[], roomsOf: (life: Life) => RoomLightSource | null): void {
+    const { lives, crowd, shown, list, drawn, things } = this;
     const { data, batch, casters } = crowd;
     this.time += dt;
     this.frame++;
-    if (rooms) follow(crowd.rooms, rooms);
+    // There is one light for rooms: that of the nearest building one can see into.
+    this.lit = null;
+    let near = Infinity;
+    for (const l of lives) {
+      const { center, indoors } = l.scene.stage;
+      const rooms = indoors ? roomsOf(l) : null;
+      const d = center ? Math.hypot(center[0] - camera.position.x, center[1] - camera.position.z) : Infinity;
+      if (!rooms || d >= near) continue;
+      follow(crowd.rooms, rooms);
+      [near, this.lit] = [d, l];
+    }
     P.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     F.setFromProjectionMatrix(P);
     const eye = camera.position;
     if (this.frame % 6 === 1 || Math.abs(eye.x - this.eye.x) + Math.abs(eye.z - this.eye.z) > 1) {
       this.eye.copy(eye);
       list.length = 0;
-      for (const a of life.actors) {
+      for (const l of lives) for (const a of l.actors) {
         const d = (this.far[a.slot] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
         if (a.here && d < shown.people + 1) list.push(a);
-        else this.hide(a.slot);
+        else this.release(a.slot);
       }
       list.sort((p, q) => this.far[p.slot]! - this.far[q.slot]!);
+      while (list.length > this.places) this.release(list.pop()!.slot);
+      for (const a of list) if (this.place[a.slot]! < 0) this.place[a.slot] = this.spare.pop()!;
     }
     const trianglesOf = (look: number, level: number) => crowd.bodies[look]!.model.lods[level]!.index!.count / 3;
     let spare = shown.triangles - things.drawn.triangles;
     S.radius = 1.1;
     for (const a of list) {
-      const s = a.slot, d = (this.far[s] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
+      const k = a.slot, s = this.place[k]!, d = (this.far[k] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
       S.center.set(a.x, a.y + 0.9, a.z);
-      const there = a.here && life.actors[s] === a && (!a.inside || rooms !== null) && d < shown.people && a.seen > 0;
-      this.seen[s] = !there ? 2 : F.intersectsSphere(S) ? 1 : 0;
-      if (this.seen[s] === 1) spare -= this.turn[s] === a.turn ? trianglesOf(crowd.look[this.base + s]!, 3) : 600;
+      const there = a.here && (!a.inside || this.lit !== null) && d < shown.people && a.seen > 0;
+      this.seen[k] = !there ? 2 : F.intersectsSphere(S) ? 1 : 0;
+      if (this.seen[k] === 1) spare -= this.turn[s] === a.turn ? trianglesOf(crowd.look[this.base + s]!, 3) : 600;
     }
     drawn.people = list.length;
     drawn.inView = drawn.triangles = 0;
     things.begin();
     const ease = (t: number) => 1 - Math.exp(-dt / t);
     for (const a of list) {
-      const s = a.slot, i = this.base + s, at = i * 16, d = this.far[s]!, seen = this.seen[s] === 1;
-      if (this.seen[s] === 2) {
+      const s = this.place[a.slot]!, i = this.base + s, at = i * 16, d = this.far[a.slot]!, seen = this.seen[a.slot] === 1;
+      if (this.seen[a.slot] === 2) {
         this.hide(s);
         continue;
       }
@@ -151,7 +182,7 @@ export class LifeView {
         this.zone[s] = -1;
       }
       const look = crowd.look[i]!;
-      if (this.zone[s]! < 0 || (a.rest === 0 && (this.frame + s) % 24 === 0)) this.zone[s] = a.inside ? this.zoneAt(x, y, z) : 0;
+      if (this.zone[s]! < 0 || (a.rest === 0 && (this.frame + s) % 24 === 0)) this.zone[s] = a.inside && this.lit ? this.lit.scene.stage.zoneAt(x, y + 0.9, z) || this.lit.scene.stage.lobby : 0;
 
       // Out of the picture nothing has to move, but it must be right again at once when it comes back.
       // A little slack, so that nobody changes to and fro.
@@ -178,7 +209,7 @@ export class LifeView {
       batch.setMatrixAt(i, M);
       data[at + 15] = this.zone[s]!;
       // Hardly anybody sits with a backpack on.
-      const off = a.put > 0.5 && crowd.bodies[look]!.model.pack && pick(a.who, 11) < 0.93;
+      const off = a.put > 0.02 && crowd.bodies[look]!.model.pack && pick(a.who, 11) < 0.93;
       data[at + 7] = this.skin[s]! + (off ? 4 : 0);
       data[at + 6] = Math.min(a.seen, Math.max(0, Math.min(1, (shown.people - d) / 4)));
 
@@ -188,10 +219,12 @@ export class LifeView {
       if (level < 3) {
         let turn = 0;
         const who = a.sees >= 0 ? players[a.sees] : undefined;
-        if (who) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - a.heading);
+        const to = a.hears ?? (this.file.moves[a.move]?.away ? null : a.gaze);
+        if (to) turn = -wrap(Math.atan2(to[0] - x, -(to[1] - z)) - a.heading);
+        else if (who) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - a.heading);
         this.yaw[s] = this.yaw[s]! + (Math.max(-1, Math.min(1, turn)) - this.yaw[s]!) * ease(0.25);
         data[at + 4] = Math.abs(this.yaw[s]!) < 1e-3 ? 0 : this.yaw[s]!;
-        data[at + 14] = a.move === 'sleep' ? 1 : d < 9 ? blinkAt(this.time, i) : 0;
+        data[at + 14] = this.file.moves[a.move]!.shut ? 1 : d < 9 ? blinkAt(this.time, i) : 0;
       } else data[at + 4] = data[at + 14] = 0;
       if (casters) {
         const cast = !a.inside && d < 26 ? 1 : -1;
@@ -214,7 +247,7 @@ export class LifeView {
       this.carry(a, look, at);
       if (off) this.setDown(a, data[at + 12]!);
     }
-    if (rooms) this.leftovers(eye);
+    for (const l of lives) if (!l.scene.stage.indoors || l === this.lit) this.leftovers(l, eye);
     things.end();
     drawn.triangles += things.drawn.triangles;
     drawn.calls = things.drawn.calls;
@@ -224,32 +257,29 @@ export class LifeView {
   private setDown(a: Actor, color: number): void {
     const act = a.visit.acts[a.act]!;
     const t = pick(a.who, 12), side = pick(a.who, 13) < 0.5 ? -1 : 1, floor = -this.lift(a);
-    const chair = act.lift < 0.05 && act.seat !== 'booth';
+    const chair = act.lift < 0.05 && act.seat !== 'booth' && act.seat !== 'bench';
     if (act.seat === 'booth') T.makeRotationY(side * 0.3).setPosition(side * 0.37, 0.45, -0.04);
     else if (chair && t < 0.45) T.makeRotationY(Math.PI).setPosition(0, 0.34, -0.36);
     else if (chair && t < 0.65) T.makeRotationX(Math.PI / 2).setPosition(0, floor + 0.09, -0.22);
     else T.makeRotationZ(side * 0.12).multiply(W.makeRotationY((side * Math.PI) / 2)).setPosition(side * 0.35, floor, -0.02 + 0.12 * t);
-    this.things.add('pack', W.multiplyMatrices(M, T), this.zone[a.slot]!, a.who, C.setHex(color).multiplyScalar(0.34));
+    if (a.put < 0.995) {
+      // On its way from the back to there: round the side, and turning as it goes.
+      const k = a.put, high = this.crowd.bodies[this.crowd.look[this.base + this.place[a.slot]!]!]!.model.rig.leg / 0.9;
+      T.decompose(V, Q, X);
+      V.lerpVectors(X.set(0, 1.04 * high + floor * 0.5, -0.25), V, k);
+      V.x += side * 0.3 * Math.sin(Math.PI * k);
+      Q.slerp(R.identity(), 1 - k);
+      T.compose(V, Q, ONE);
+    }
+    this.things.add('pack', W.multiplyMatrices(M, T), this.zone[this.place[a.slot]!]!, a.who, C.setHex(color).multiplyScalar(0.34));
   }
 
   private lift(a: Actor): number {
     return a.lift * a.put;
   }
 
-  private zoneAt(x: number, y: number, z: number): number {
-    const { space } = this.life.scene;
-    const room = space.roomAt(x, y + 0.9, z);
-    // In a doorway: the room they come from or go to will do.
-    return room ? space.data.zones.findIndex((o) => o.id === room.zone) + 1 : this.zoneOf;
-  }
-  private get zoneOf(): number {
-    const { space, file, placeId } = this.life.scene;
-    const room = space.data.rooms.find((r) => r.id === file.places[placeId]!.rooms[0]);
-    return space.data.zones.findIndex((o) => o.id === room?.zone) + 1;
-  }
-
   private round(a: Actor, t: Track): number {
-    return t.stride > 0 ? a.walked / t.stride : (this.life.now + a.phase) / t.seconds;
+    return t.stride > 0 ? a.walked / t.stride : (this.lives[0]!.now + a.phase) / t.seconds;
   }
 
   private pose(a: Actor, look: number, at: number): void {
@@ -274,16 +304,26 @@ export class LifeView {
   /** What they hold, and what lies in front of them. M is the person. */
   private carry(a: Actor, look: number, at: number): void {
     const { things, file } = this;
-    const zone = this.zone[a.slot]!;
+    const zone = this.zone[this.place[a.slot]!]!;
     const holds = file.moves[a.move]!.holds;
     const thing = a.thing ? file.things[a.thing] : undefined;
     const inHand = thing?.carry === 'hand' && a.put < 0.5;
+    const { with: front } = file.moves[a.move]!;
     if (holds || inHand) this.hand(at);
+    if (front && a.mix > 0.5) {
+      const k = file.moves[a.move]!.seat ? 1 : this.crowd.bodies[look]!.model.rig.leg / 0.9;
+      T.makeRotationX(((front.tilt ?? 0) * Math.PI) / 180).setPosition(front.at[0] * k, front.at[1] * k, front.at[2] * k);
+      things.add(front.thing, W.multiplyMatrices(M, T), zone, a.who);
+    }
+    if (a.has) this.wear(a, a.has, look, zone);
     if (holds && a.mix > 0.5) {
       // Fingers end where the thing is: along the hand, on the side of the palm.
       const [x, y, z] = holds === 'phone' ? [0.1, 0.03, 0] : [0.09, 0.03, 0.02];
-      T.compose(V.set(x, y, z), Q.identity(), ONE);
-      things.add(holds, W.multiplyMatrices(H, T), zone, a.who);
+      if (holds === 'keys') {
+        V.set(x, y, z).applyMatrix4(H);
+        W.copy(M).setPosition(V);
+      } else W.multiplyMatrices(H, T.compose(V.set(x, y, z), Q.identity(), ONE));
+      things.add(holds, W, zone, a.who);
     }
     if (!thing) return;
     const [tx, ty, tz] = thing.table;
@@ -302,6 +342,17 @@ export class LifeView {
     things.add(a.thing!, W.multiplyMatrices(M, T), zone, a.who);
   }
 
+  /** On the chest, sitting or not. */
+  private wear(a: Actor, name: string, look: number, zone: number): void {
+    const w = this.file.things[name]?.worn;
+    if (!w) return;
+    const k = this.crowd.bodies[look]!.model.rig.leg / 0.9, p = a.put;
+    T.makeTranslation(w.stand[0], w.stand[1] * k * (1 - p) + w.sit[1] * p, w.stand[2] * (1 - p) + w.sit[2] * p);
+    W.multiplyMatrices(M, T);
+    this.things.add(name, W, zone, a.who);
+    if (w.over) this.things.add(w.over, W, zone, a.who);
+  }
+
   /** Where the right hand is in the pose that is drawn, as a matrix in the world. */
   private hand(at: number): void {
     const { data } = this.crowd;
@@ -316,20 +367,21 @@ export class LifeView {
   }
 
   /** Trays nobody has cleared away yet. */
-  private leftovers(eye: Vector3): void {
-    const { scene, now } = this.life;
-    const { frame } = scene.space;
+  private leftovers(life: Life, eye: Vector3): void {
+    const { scene, now } = life;
+    const { frame, lobby } = scene.stage;
     for (const l of scene.left) {
       if (l.from > now) break;
       if (l.to < now) continue;
       const [x, z] = frame.point(l.u, l.v);
-      if (Math.hypot(x - eye.x, z - eye.z) > this.shown.things) continue;
+      if (Math.hypot(x - eye.x, z - eye.z) > (this.file.things[l.thing]!.far ?? this.shown.things)) continue;
       const h = Math.PI - (frame.bearing(l.yaw) * Math.PI) / 180;
       const [tx, ty, tz] = this.file.things[l.thing]!.table;
-      const y = scene.map.floor[scene.map.cell(l.u, l.v)] ?? 0;
+      let y = this.under.get(l);
+      if (y === undefined) this.under.set(l, (y = scene.stage.level(l.u, l.v)));
       M.makeRotationY(h).setPosition(x, y + l.lift, z);
       T.makeTranslation(tx, ty, tz);
-      this.things.add(l.thing, W.multiplyMatrices(M, T), this.zoneOf, l.from | 0);
+      this.things.add(l.thing, W.multiplyMatrices(M, T), lobby, l.from | 0);
     }
   }
 
@@ -342,6 +394,6 @@ const M = new Matrix4(), T = new Matrix4(), W = new Matrix4(), H = new Matrix4()
 const F = new Frustum(), S = new Sphere(), V = new Vector3();
 
 const C = new Color();
-const Q = new Quaternion(), ONE = new Vector3(1, 1, 1);
+const Q = new Quaternion(), R = new Quaternion(), X = new Vector3(), ONE = new Vector3(1, 1, 1);
 
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));

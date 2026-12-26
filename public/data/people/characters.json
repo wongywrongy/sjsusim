@@ -1,0 +1,1892 @@
+{
+ "version": 1,
+ "about": "Characters (docs/LIFE.md section 7): what people of a type do that others don't. Read by src/people/life/cast.ts, the words are explained there. sites: places outdoors, metres, bearing = the way they face (benches: data/points.json as the furniture places them; doors: data/nav/doors.json). scenes: who does what there; marks are [right, out, turn] from the site. habits: what a type does in a line, while ordering or at a table (say in zones.json), what they wear and how they walk. What they say is in lines.json. Types are never tied to looks.",
+ "sites": {
+  "union_bench_a": {
+   "x": 239.084,
+   "z": -104.575,
+   "bearing": 150.48
+  },
+  "union_bench_b": {
+   "x": 236.919,
+   "z": -103.34,
+   "bearing": 150.12
+  },
+  "plaza_bench": {
+   "x": 156.73,
+   "z": 1.63,
+   "bearing": 150.61
+  },
+  "lawn_bench_a": {
+   "x": 20.89,
+   "z": 16.68,
+   "bearing": 329.09
+  },
+  "lawn_bench_b": {
+   "x": 15.91,
+   "z": 19.49,
+   "bearing": 329.09
+  },
+  "south_bench_c": {
+   "x": -8.54,
+   "z": 94.15,
+   "bearing": 330.23
+  },
+  "south_bench_d": {
+   "x": -13.55,
+   "z": 97.64,
+   "bearing": 330.23
+  },
+  "south_bench_e": {
+   "x": -29.27,
+   "z": 92.15,
+   "bearing": 58.63
+  },
+  "art_door": {
+   "x": 323.51,
+   "z": -99.28,
+   "bearing": 329.5,
+   "stuck": "w25774609:1"
+  },
+  "engineering_door": {
+   "x": 123.57,
+   "z": -134.88,
+   "bearing": 149.3
+  },
+  "classroom_door": {
+   "x": 118.12,
+   "z": -63.81,
+   "bearing": 59.4
+  },
+  "moorhead_door": {
+   "x": -52.75,
+   "z": -117.42,
+   "bearing": 59.5
+  },
+  "macquarrie_door": {
+   "x": 113.9,
+   "z": 197.1,
+   "bearing": 239.1
+  },
+  "library_door": {
+   "x": -122.54,
+   "z": -0.27,
+   "bearing": 79.3
+  },
+  "union_terrace_west": {
+   "x": 179.15,
+   "z": -100.96,
+   "bearing": 156.4
+  },
+  "union_terrace_east": {
+   "x": 196.78,
+   "z": -107.85,
+   "bearing": 161
+  },
+  "union_terrace_mid": {
+   "x": 187.93,
+   "z": -104.59,
+   "bearing": 158.7
+  },
+  "rec_door": {
+   "x": 284.52,
+   "z": 58.41,
+   "bearing": 329.3
+  },
+  "engineering_east_door": {
+   "x": 173.91,
+   "z": -166.71,
+   "bearing": 149.3
+  },
+  "classroom_south_door": {
+   "x": 146.99,
+   "z": 2.98,
+   "bearing": 149.4
+  },
+  "sweeney_door": {
+   "x": 192.2,
+   "z": 121.8,
+   "bearing": 329.2
+  },
+  "macquarrie_east_door": {
+   "x": 131,
+   "z": 170.1,
+   "bearing": 59.2
+  },
+  "clark_walk": {
+   "x": 64.07,
+   "z": -73.83,
+   "bearing": 149.2
+  }
+ },
+ "scenes": [
+  {
+   "id": "bench.couple",
+   "sites": [
+    "union_bench_a",
+    "plaza_bench"
+   ],
+   "hours": [
+    9.4,
+    18.5
+   ],
+   "every": [
+    3,
+    9
+   ],
+   "parts": {
+    "a": {
+     "only": [
+      "couple"
+     ],
+     "marks": [
+      [
+       -0.42,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        900,
+        1700
+       ],
+       "turns": true,
+       "look": "b",
+       "moves": {
+        "sit_argue": 1,
+        "sit_sulk": 1
+       },
+       "say": "pair"
+      }
+     ]
+    },
+    "b": {
+     "only": [
+      "couple"
+     ],
+     "marks": [
+      [
+       0.42,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        900,
+        1700
+       ],
+       "turns": true,
+       "look": "a",
+       "moves": {
+        "sit_argue": 1,
+        "sit_sulk": 1
+       },
+       "say": "pair"
+      }
+     ]
+    },
+    "notes": {
+     "only": [
+      "psych"
+     ],
+     "chance": 0.7,
+     "marks": [
+      [
+       0.1,
+       -1.05
+      ]
+     ],
+     "via": [
+      [
+       1.75,
+       0.95
+      ],
+      [
+       1.75,
+       -0.95
+      ]
+     ],
+     "late": [
+      150,
+      300
+     ],
+     "steps": [
+      {
+       "for": [
+        420,
+        640
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "notes": 1
+       },
+       "say": "study"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bench.couple_south",
+   "sites": [
+    "lawn_bench_a",
+    "south_bench_c",
+    "lawn_bench_b"
+   ],
+   "hours": [
+    9.4,
+    18.5
+   ],
+   "every": [
+    3,
+    9
+   ],
+   "parts": {
+    "a": {
+     "only": [
+      "couple"
+     ],
+     "marks": [
+      [
+       -0.42,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        900,
+        1700
+       ],
+       "turns": true,
+       "look": "b",
+       "moves": {
+        "sit_argue": 1,
+        "sit_sulk": 1
+       },
+       "say": "pair"
+      }
+     ]
+    },
+    "b": {
+     "only": [
+      "couple"
+     ],
+     "marks": [
+      [
+       0.42,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        900,
+        1700
+       ],
+       "turns": true,
+       "look": "a",
+       "moves": {
+        "sit_argue": 1,
+        "sit_sulk": 1
+       },
+       "say": "pair"
+      }
+     ]
+    },
+    "notes": {
+     "only": [
+      "psych"
+     ],
+     "chance": 0.7,
+     "marks": [
+      [
+       0.1,
+       -1.05
+      ]
+     ],
+     "via": [
+      [
+       -1.75,
+       0.95
+      ],
+      [
+       -1.75,
+       -0.95
+      ]
+     ],
+     "late": [
+      150,
+      300
+     ],
+     "steps": [
+      {
+       "for": [
+        420,
+        640
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "notes": 1
+       },
+       "say": "study"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.engineer",
+   "sites": [
+    "engineering_door"
+   ],
+   "hours": [
+    8.7,
+    18.6
+   ],
+   "every": [
+    4,
+    11
+   ],
+   "parts": {
+    "engineer": {
+     "only": [
+      "engineering"
+     ],
+     "marks": [
+      [
+       2.0,
+       1.9
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        420,
+        700
+       ],
+       "look": "cs",
+       "turns": true,
+       "moves": {
+        "explain": 1,
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "cs": {
+     "only": [
+      "cs"
+     ],
+     "marks": [
+      [
+       3.2,
+       2.5
+      ]
+     ],
+     "late": [
+      5,
+      25
+     ],
+     "steps": [
+      {
+       "for": [
+        380,
+        560
+       ],
+       "look": "engineer",
+       "moves": {
+        "squint": 4,
+        "listen_stand": 1
+       }
+      }
+     ]
+    },
+    "senior": {
+     "only": [
+      "seventh_year"
+     ],
+     "chance": 0.8,
+     "marks": [
+      [
+       3.0,
+       3.6
+      ]
+     ],
+     "late": [
+      60,
+      160
+     ],
+     "steps": [
+      {
+       "for": [
+        160,
+        300
+       ],
+       "look": "engineer",
+       "moves": {
+        "arms_folded": 3,
+        "listen_stand": 2
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "terrace.podcast",
+   "sites": [
+    "union_terrace_east",
+    "union_terrace_west"
+   ],
+   "hours": [
+    9.5,
+    18
+   ],
+   "every": [
+    4,
+    12
+   ],
+   "parts": {
+    "host": {
+     "only": [
+      "business"
+     ],
+     "marks": [
+      [
+       -0.5,
+       2.2
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        480,
+        840
+       ],
+       "look": "guest",
+       "turns": true,
+       "moves": {
+        "mic": 1,
+        "mic_out": 1
+       }
+      }
+     ]
+    },
+    "guest": {
+     "only": [
+      "startup"
+     ],
+     "marks": [
+      [
+       0.45,
+       2.3
+      ]
+     ],
+     "late": [
+      4,
+      14
+     ],
+     "steps": [
+      {
+       "for": [
+        480,
+        840
+       ],
+       "look": "host",
+       "turns": true,
+       "moves": {
+        "pitch": 1,
+        "pitch_wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "terrace.gnome",
+   "sites": [
+    "union_terrace_mid"
+   ],
+   "hours": [
+    9.8,
+    18
+   ],
+   "every": [
+    5,
+    14
+   ],
+   "parts": {
+    "pledge": {
+     "only": [
+      "pledge"
+     ],
+     "marks": [
+      [
+       -0.55,
+       2.5
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        300,
+        520
+       ],
+       "look": "friend",
+       "moves": {
+        "gnome_rock": 5,
+        "gnome_photo": 2
+       }
+      }
+     ]
+    },
+    "friend": {
+     "only": [
+      "on_my_way"
+     ],
+     "marks": [
+      [
+       0.6,
+       2.6
+      ]
+     ],
+     "late": [
+      15,
+      50
+     ],
+     "steps": [
+      {
+       "for": [
+        60,
+        100
+       ],
+       "look": [
+        4,
+        9
+       ],
+       "moves": {
+        "call": 1
+       }
+      },
+      {
+       "for": [
+        180,
+        330
+       ],
+       "look": "pledge",
+       "moves": {
+        "arms_folded": 2,
+        "talk_stand": 2,
+        "call": 2
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.sculpture",
+   "sites": [
+    "art_door"
+   ],
+   "starts": [
+    8.5
+   ],
+   "parts": {
+    "artist": {
+     "only": [
+      "art"
+     ],
+     "marks": [
+      [
+       -0.85,
+       0.8
+      ]
+     ],
+     "steps": [
+      {
+       "until": 36000,
+       "look": [
+        -0.5,
+        0.32
+       ],
+       "moves": {
+        "push": 5,
+        "lean_on": 4,
+        "arms_folded": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.sculpture_advice",
+   "sites": [
+    "art_door"
+   ],
+   "hours": [
+    8.8,
+    18
+   ],
+   "every": [
+    5,
+    14
+   ],
+   "parts": {
+    "visitor": {
+     "only": [
+      "engineering",
+      "performative"
+     ],
+     "marks": [
+      [
+       1.25,
+       2.2
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        150,
+        280
+       ],
+       "look": [
+        -0.85,
+        0.8
+       ],
+       "moves": {
+        "explain": 2,
+        "arms_folded": 2,
+        "wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.sculpture_climb",
+   "sites": [
+    "art_door"
+   ],
+   "hours": [
+    8.7,
+    18.2
+   ],
+   "every": [
+    1,
+    3
+   ],
+   "parts": {
+    "late": {
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       1.3,
+       1.25
+      ]
+     ],
+     "goesIn": [
+      0.75,
+      -0.65
+     ],
+     "steps": [
+      {
+       "for": [
+        4,
+        10
+       ],
+       "look": [
+        0,
+        0.1
+       ],
+       "moves": {
+        "arms_folded": 1,
+        "wait": 2
+       }
+      },
+      {
+       "for": [
+        9,
+        16
+       ],
+       "at": [
+        0.8,
+        0.2
+       ],
+       "look": [
+        -1.2,
+        0.2
+       ],
+       "moves": {
+        "straddle": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.asleep",
+   "sites": [
+    "library_door"
+   ],
+   "hours": [
+    7.8,
+    20
+   ],
+   "every": [
+    3,
+    9
+   ],
+   "parts": {
+    "nurse": {
+     "only": [
+      "nursing"
+     ],
+     "marks": [
+      [
+       2.3,
+       1.5,
+       -14
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        700,
+        1300
+       ],
+       "moves": {
+        "doze": 1
+       },
+       "say": "asleep"
+      }
+     ]
+    },
+    "notes": {
+     "only": [
+      "psych"
+     ],
+     "chance": 0.75,
+     "marks": [
+      [
+       3.2,
+       2.35
+      ]
+     ],
+     "late": [
+      60,
+      200
+     ],
+     "steps": [
+      {
+       "for": [
+        320,
+        520
+       ],
+       "look": "nurse",
+       "moves": {
+        "notes": 1
+       },
+       "say": "study"
+      }
+     ]
+    },
+    "gym": {
+     "only": [
+      "gym"
+     ],
+     "chance": 0.4,
+     "marks": [
+      [
+       1.3,
+       0.75
+      ]
+     ],
+     "late": [
+      90,
+      300
+     ],
+     "steps": [
+      {
+       "for": [
+        90,
+        170
+       ],
+       "look": [
+        1.3,
+        -1
+       ],
+       "moves": {
+        "flex": 3,
+        "jug": 1
+       }
+      },
+      {
+       "for": [
+        60,
+        120
+       ],
+       "look": "nurse",
+       "moves": {
+        "jug": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.cancelled",
+   "sites": [
+    "clark_walk",
+    "moorhead_door"
+   ],
+   "hours": [
+    8.6,
+    18
+   ],
+   "every": [
+    4,
+    11
+   ],
+   "parts": {
+    "driver": {
+     "only": [
+      "commuter"
+     ],
+     "marks": [
+      [
+       -1.5,
+       1.6
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        14,
+        24
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "keys": 1
+       }
+      },
+      {
+       "for": [
+        25,
+        45
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "email": 1
+       },
+       "say": "cancelled"
+      },
+      {
+       "for": [
+        240,
+        420
+       ],
+       "look": "early",
+       "moves": {
+        "keys": 5,
+        "email": 2,
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "early": {
+     "only": [
+      "freshman"
+     ],
+     "marks": [
+      [
+       -2.7,
+       1.9
+      ]
+     ],
+     "late": [
+      40,
+      120
+     ],
+     "steps": [
+      {
+       "for": [
+        60,
+        110
+       ],
+       "look": [
+        -6,
+        8
+       ],
+       "moves": {
+        "map": 1
+       }
+      },
+      {
+       "for": [
+        130,
+        240
+       ],
+       "look": "driver",
+       "moves": {
+        "map": 2,
+        "listen_stand": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.cancelled_south",
+   "sites": [
+    "macquarrie_door"
+   ],
+   "hours": [
+    8.6,
+    18
+   ],
+   "every": [
+    4,
+    11
+   ],
+   "parts": {
+    "driver": {
+     "only": [
+      "commuter"
+     ],
+     "marks": [
+      [
+       -1.5,
+       1.6
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        14,
+        24
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "keys": 1
+       }
+      },
+      {
+       "for": [
+        25,
+        45
+       ],
+       "look": [
+        0,
+        0
+       ],
+       "moves": {
+        "email": 1
+       },
+       "say": "cancelled"
+      },
+      {
+       "for": [
+        240,
+        420
+       ],
+       "look": "early",
+       "moves": {
+        "keys": 5,
+        "email": 2,
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "early": {
+     "only": [
+      "freshman"
+     ],
+     "marks": [
+      [
+       -2.7,
+       1.9
+      ]
+     ],
+     "late": [
+      40,
+      120
+     ],
+     "steps": [
+      {
+       "for": [
+        60,
+        110
+       ],
+       "look": [
+        -6,
+        8
+       ],
+       "moves": {
+        "map": 1
+       }
+      },
+      {
+       "for": [
+        130,
+        240
+       ],
+       "look": "driver",
+       "moves": {
+        "map": 2,
+        "listen_stand": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.homework",
+   "sites": [
+    "classroom_door"
+   ],
+   "starts": [
+    8.8333,
+    10.3333,
+    11.8333,
+    13.3333,
+    14.8333,
+    16.3333
+   ],
+   "parts": {
+    "ta": {
+     "only": [
+      "ta"
+     ],
+     "marks": [
+      [
+       1.35,
+       1.3
+      ]
+     ],
+     "late": [
+      60,
+      150
+     ],
+     "goesIn": true,
+     "steps": [
+      {
+       "until": 479,
+       "look": [
+        -1.8,
+        3.2
+       ],
+       "moves": {
+        "coffees": 1
+       }
+      },
+      {
+       "until": 481.2,
+       "look": "reminder",
+       "moves": {
+        "coffees": 1
+       }
+      },
+      {
+       "until": 560,
+       "look": "reminder",
+       "moves": {
+        "sigh": 1
+       }
+      },
+      {
+       "until": 594,
+       "look": [
+        -1.8,
+        3.2
+       ],
+       "moves": {
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "reminder": {
+     "only": [
+      "reminder"
+     ],
+     "marks": [
+      [
+       1.1,
+       3.6
+      ]
+     ],
+     "late": [
+      0,
+      30
+     ],
+     "goesIn": true,
+     "steps": [
+      {
+       "until": 479,
+       "look": "ta",
+       "moves": {
+        "wait": 3,
+        "look_up": 2
+       }
+      },
+      {
+       "until": 540,
+       "look": "ta",
+       "moves": {
+        "hand_up": 1
+       },
+       "say": "hand_up"
+      },
+      {
+       "until": 612,
+       "look": "ta",
+       "moves": {
+        "wait": 1
+       }
+      }
+     ]
+    },
+    "cs": {
+     "only": [
+      "cs"
+     ],
+     "marks": [
+      [
+       -2.4,
+       5.0
+      ]
+     ],
+     "late": [
+      60,
+      300
+     ],
+     "goesIn": true,
+     "steps": [
+      {
+       "until": 480.4,
+       "look": "ta",
+       "moves": {
+        "squint": 3,
+        "phone": 2
+       }
+      },
+      {
+       "until": 566,
+       "look": "reminder",
+       "moves": {
+        "stare": 1
+       }
+      },
+      {
+       "until": 604,
+       "look": "ta",
+       "moves": {
+        "phone": 5,
+        "wait": 3,
+        "shift": 2,
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "class": {
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       -1.3,
+       2.0
+      ],
+      [
+       -2.4,
+       2.6
+      ],
+      [
+       -1.3,
+       3.2
+      ],
+      [
+       -2.5,
+       3.8
+      ],
+      [
+       -1.3,
+       4.4
+      ]
+     ],
+     "late": [
+      0,
+      400
+     ],
+     "goesIn": true,
+     "steps": [
+      {
+       "until": 480.4,
+       "look": "ta",
+       "moves": {
+        "phone": 5,
+        "wait": 3,
+        "shift": 2,
+        "arms_folded": 1
+       }
+      },
+      {
+       "until": 560,
+       "look": "reminder",
+       "moves": {
+        "stare": 1
+       }
+      },
+      {
+       "until": 600,
+       "look": "ta",
+       "moves": {
+        "phone": 5,
+        "wait": 3,
+        "shift": 2,
+        "arms_folded": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bench.reader",
+   "sites": [
+    "union_bench_b"
+   ],
+   "hours": [
+    9.6,
+    18.5
+   ],
+   "every": [
+    4,
+    12
+   ],
+   "parts": {
+    "reader": {
+     "only": [
+      "performative"
+     ],
+     "marks": [
+      [
+       0,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        800,
+        1300
+       ],
+       "moves": {
+        "sit_read": 1
+       }
+      }
+     ]
+    },
+    "friend": {
+     "only": [
+      "on_my_way"
+     ],
+     "chance": 0.7,
+     "marks": [
+      [
+       1.5,
+       0.9
+      ]
+     ],
+     "late": [
+      120,
+      300
+     ],
+     "steps": [
+      {
+       "for": [
+        40,
+        80
+       ],
+       "look": [
+        5,
+        7
+       ],
+       "moves": {
+        "call": 1
+       }
+      },
+      {
+       "for": [
+        120,
+        240
+       ],
+       "look": "reader",
+       "moves": {
+        "arms_folded": 2,
+        "talk_stand": 2,
+        "call": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bench.grinder",
+   "sites": [
+    "south_bench_d",
+    "south_bench_e"
+   ],
+   "hours": [
+    9.2,
+    19
+   ],
+   "every": [
+    3,
+    10
+   ],
+   "parts": {
+    "grinder": {
+     "only": [
+      "leetcode"
+     ],
+     "marks": [
+      [
+       0,
+       0.02
+      ]
+     ],
+     "seat": true,
+     "steps": [
+      {
+       "for": [
+        70,
+        140
+       ],
+       "moves": {
+        "sit_code": 1
+       }
+      },
+      {
+       "for": [
+        9,
+        14
+       ],
+       "moves": {
+        "sit_rejected": 1
+       }
+      },
+      {
+       "for": [
+        90,
+        200
+       ],
+       "moves": {
+        "sit_code": 1
+       }
+      },
+      {
+       "for": [
+        9,
+        14
+       ],
+       "moves": {
+        "sit_rejected": 1
+       }
+      },
+      {
+       "for": [
+        60,
+        120
+       ],
+       "moves": {
+        "sit_code": 1
+       }
+      },
+      {
+       "for": [
+        9,
+        14
+       ],
+       "moves": {
+        "sit_rejected": 1
+       }
+      },
+      {
+       "for": [
+        120,
+        240
+       ],
+       "moves": {
+        "sit_code": 1
+       }
+      }
+     ]
+    },
+    "visitor": {
+     "only": [
+      "cs",
+      "startup"
+     ],
+     "chance": 0.75,
+     "marks": [
+      [
+       -1.5,
+       0.95
+      ]
+     ],
+     "late": [
+      80,
+      200
+     ],
+     "steps": [
+      {
+       "for": [
+        200,
+        340
+       ],
+       "look": "grinder",
+       "moves": {
+        "arms_folded": 2,
+        "listen_stand": 2,
+        "phone": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.mirror",
+   "sites": [
+    "rec_door"
+   ],
+   "hours": [
+    8.2,
+    19.5
+   ],
+   "every": [
+    3,
+    9
+   ],
+   "parts": {
+    "gym": {
+     "only": [
+      "gym"
+     ],
+     "marks": [
+      [
+       -3.2,
+       1.1
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        240,
+        420
+       ],
+       "look": [
+        -3.2,
+        -1
+       ],
+       "moves": {
+        "flex": 4,
+        "jug": 1
+       }
+      },
+      {
+       "for": [
+        120,
+        220
+       ],
+       "look": "visitor",
+       "moves": {
+        "jug": 1
+       }
+      }
+     ]
+    },
+    "visitor": {
+     "only": [
+      "startup"
+     ],
+     "chance": 0.6,
+     "marks": [
+      [
+       -2.0,
+       1.5
+      ]
+     ],
+     "late": [
+      60,
+      180
+     ],
+     "steps": [
+      {
+       "for": [
+        240,
+        360
+       ],
+       "look": "gym",
+       "moves": {
+        "pitch": 1,
+        "pitch_wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.dues",
+   "sites": [
+    "engineering_east_door",
+    "classroom_south_door"
+   ],
+   "hours": [
+    9,
+    18.5
+   ],
+   "every": [
+    2,
+    7
+   ],
+   "parts": {
+    "treasurer": {
+     "only": [
+      "treasurer"
+     ],
+     "marks": [
+      [
+       3.0,
+       1.6
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        260,
+        420
+       ],
+       "look": "ghost",
+       "moves": {
+        "reader": 1
+       }
+      }
+     ]
+    },
+    "ghost": {
+     "only": [
+      "ghost"
+     ],
+     "marks": [
+      [
+       1.7,
+       2.3
+      ]
+     ],
+     "late": [
+      5,
+      30
+     ],
+     "steps": [
+      {
+       "for": [
+        4,
+        7
+       ],
+       "look": "treasurer",
+       "moves": {
+        "wave": 1
+       }
+      },
+      {
+       "for": [
+        90,
+        170
+       ],
+       "look": "treasurer",
+       "moves": {
+        "phone": 2,
+        "listen_stand": 2
+       }
+      },
+      {
+       "for": [
+        4,
+        7
+       ],
+       "look": "treasurer",
+       "moves": {
+        "wave": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "door.directions",
+   "sites": [
+    "sweeney_door",
+    "macquarrie_east_door"
+   ],
+   "hours": [
+    8.4,
+    18
+   ],
+   "every": [
+    3,
+    10
+   ],
+   "parts": {
+    "senior": {
+     "only": [
+      "seventh_year"
+     ],
+     "marks": [
+      [
+       -1.8,
+       1.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        300,
+        480
+       ],
+       "look": "lost",
+       "moves": {
+        "point": 3,
+        "arms_folded": 1
+       }
+      }
+     ]
+    },
+    "lost": {
+     "only": [
+      "freshman"
+     ],
+     "marks": [
+      [
+       -2.7,
+       2.8
+      ]
+     ],
+     "late": [
+      20,
+      70
+     ],
+     "steps": [
+      {
+       "for": [
+        200,
+        330
+       ],
+       "look": "senior",
+       "moves": {
+        "map": 3,
+        "listen_stand": 1
+       }
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "props": [
+  {
+   "thing": "sculpture",
+   "site": "art_door",
+   "mark": [
+    0,
+    0.12
+   ],
+   "up": 0
+  }
+ ],
+ "habits": {
+  "cs": {
+   "gait": "walk_shade"
+  },
+  "psych": {
+   "moves": {
+    "line": {
+     "notes": 1
+    },
+    "table": {
+     "eat": 3,
+     "sit_notes": 5
+    }
+   }
+  },
+  "nursing": {
+   "moves": {
+    "line": {
+     "doze": 6,
+     "shift": 1
+    },
+    "table": {
+     "sit_doze": 5,
+     "eat": 3
+    }
+   }
+  },
+  "business": {
+   "moves": {
+    "line": {
+     "mic": 4,
+     "mic_out": 3
+    },
+    "table": {
+     "sit_mic": 4,
+     "eat": 3
+    }
+   }
+  },
+  "engineering": {
+   "moves": {
+    "line": {
+     "explain": 4,
+     "arms_folded": 1,
+     "wait": 1
+    }
+   }
+  },
+  "commuter": {
+   "moves": {
+    "line": {
+     "keys": 5,
+     "email": 3
+    }
+   }
+  },
+  "pledge": {
+   "has": "gnome",
+   "moves": {
+    "line": {
+     "gnome_rock": 5,
+     "gnome_photo": 1
+    }
+   }
+  },
+  "on_my_way": {
+   "moves": {
+    "line": {
+     "call": 5,
+     "shift": 1
+    }
+   },
+   "gait": "walk_call"
+  },
+  "startup": {
+   "moves": {
+    "line": {
+     "pitch": 4,
+     "pitch_wait": 2
+    }
+   },
+   "gait": "walk_laptop"
+  },
+  "freshman": {
+   "moves": {
+    "line": {
+     "map": 3,
+     "look_up": 2
+    }
+   }
+  },
+  "performative": {
+   "has": "tote",
+   "gait": "walk_matcha",
+   "moves": {
+    "line": {
+     "matcha": 1
+    },
+    "table": {
+     "sit_read": 4,
+     "eat": 3
+    }
+   }
+  },
+  "ta": {
+   "gait": "walk_coffees",
+   "moves": {
+    "line": {
+     "coffees": 1
+    }
+   }
+  },
+  "gym": {
+   "moves": {
+    "line": {
+     "jug": 4,
+     "flex": 1
+    }
+   }
+  },
+  "treasurer": {
+   "moves": {
+    "line": {
+     "reader": 2,
+     "phone": 1
+    }
+   }
+  },
+  "ghost": {
+   "moves": {
+    "line": {
+     "phone": 4,
+     "wave": 1
+    }
+   }
+  },
+  "seventh_year": {
+   "moves": {
+    "line": {
+     "arms_folded": 3,
+     "point": 1
+    }
+   }
+  }
+ }
+}
