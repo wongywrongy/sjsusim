@@ -11,7 +11,8 @@ Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.m
    The baseline of version 1.0 is in `.tmp/perf/baseline/`. Measure with `tools/assets/measure-load.mjs` and `measure-sum.mjs`.
 2. **One corner at final quality:** the Student Union's south entrance, dining terrace and food court (Union Square) and the ground
    outside, about x 170 to 250, z -150 to -75. Nothing made for it may show anywhere else until the owner approves: new shared
-   sheets, ground masks and decals are switched on for that corner only. Fixed cameras: `.tmp/lead/corner/views.json`.
+   sheets, ground masks and decals are switched on for that corner only, through `shared/corner.ts` (`?corner=1`; off by default
+   until the performance numbers are in). Fixed cameras: `.tmp/lead/corner/views.json`, pictures from before in `before/` beside it.
 3. Then smart zones and schedule, characters, map edge, parking enforcement, roadworks, interactions, events.
 
 - **Stay inside the medium budgets.** If it doesn't fit, cut detail on far things before variety. A bake that isn't clearly better in
