@@ -72,9 +72,11 @@ def build(textured=True, small=False):
     if not textured:
         return {"concrete": material("clark_concrete", flat="concrete", rough=0.9),
                 "tile": material("clark_tile", flat="tile", rough=0.85),
+                "tile_flat": material("clark_tile_flat", flat="tile", rough=0.85),
                 "trim": material("clark_trim", rough=0.5),
                 "glass": material("clark_glass", rough=0.06, alpha=0.60)}
     return {"concrete": material("clark_concrete" + s, rough=0.92, color="concrete_color%s.png" % s, normal=None if small else "concrete_normal.png"),
             "tile": material("clark_tile" + s, rough=0.82, color="tile_color%s.png" % s, normal=None if small else "tile_normal.png"),
+            "tile_flat": material("clark_tile_flat", rough=0.82, color="tile_flat_color.png", normal="tile_flat_normal.png"),
             "trim": material("clark_trim" + s, color="trim_color%s.png" % s, orm="trim_orm%s.png" % s),
             "glass": material("clark_glass", rough=0.06, alpha=0.60)}

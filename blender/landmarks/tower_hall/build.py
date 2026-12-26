@@ -28,8 +28,12 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..")))   # <repo>/blender
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..")))
 sys.path.insert(0, HERE)
 from lib import footprint, geo, paths, texgen  # noqa: E402  (no bpy: the geometry also runs in plain Python)
+import flat_tiles  # noqa: E402
+
+flat_tiles.install(geo.Mesh)
 
 WAY = 25774628
 NAME = "tower_hall"
@@ -362,7 +366,7 @@ def texture_sets():
         "stucco": lambda: texgen.stucco(1024, meters=5.0, color=COLORS["stucco"], seed=1, dash=0.75, mottle=0.035,
                                         relief=0.0045),
         "brick": lambda: texgen.brick(1024, seed=2, colors=BRICK_COLORS, tone=0.06),
-        "roof": lambda: texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=0.0,
+        "roof": lambda: texgen.barrel_tile(1024, cols=16, rows=12, pitch=TILE_PITCH, seed=3, profile=1.0,
                                              colors=ROOF_COLORS, tone=ROOF_TONE, weather=ROOF_WEATHER),
         "trim": lambda: th_tex.band_atlas(1024),
     }

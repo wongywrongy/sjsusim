@@ -284,11 +284,15 @@ def tile():
     side = np.where(xl < 0.635, 1.0, 0.86)                                                         # far model: rolls painted
     far = img * ((0.60 + 0.42 * np.sqrt(np.maximum(roll, 0))) * side)[:, :, None]
     save("tile_color_s.png", to_srgb(half(far)))
+    save("tile_flat_color.png", to_srgb(far))                                                      # the high roofs: rolls in the normal map
     M = N // 2
     y2 = np.tile((np.arange(c // 2) + 0.5) / (c // 2), T)[:, None]
     ht = np.repeat(0.016 * (1 - y2), M, 1) + 0.0012 * fbm(M, M, 60, 60, 9, 3)
     ht = (np.roll(ht, 1, 0) + 2 * ht + np.roll(ht, -1, 0)) / 4
     save("tile_normal.png", normal_from(ht, T * P.TILE_W / M, T * P.TILE_L / M))
+    x2 = np.tile((np.arange(c // 2) + 0.5) / (c // 2), T)
+    ht = ht + np.interp(x2, [0.0, 0.27, 0.40, 0.52, 0.635, 0.75, 0.87, 1.0], [0.0, 0.0, 0.046, 0.064, 0.070, 0.064, 0.046, 0.0])[None, :]
+    save("tile_flat_normal.png", normal_from(ht, T * P.TILE_W / M, T * P.TILE_L / M))
 
 
 # ------------------------------------------------------------------------------------------------- trim sheet

@@ -1,9 +1,9 @@
 {
  "spartan_complex": {
-  "triangles": 43951,
+  "triangles": 27944,
   "drawCalls": 12,
-  "MB": 1.37,
-  "textureMemoryMB": 54.7
+  "MB": 1.06,
+  "textureMemoryMB": 53.3
  },
  "spartan_complex_lod1": {
   "triangles": 2120,

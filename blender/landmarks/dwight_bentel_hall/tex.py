@@ -410,6 +410,6 @@ def materials(folder, small=False):
         return [{"name": "stucco", "base": p("stucco_base_s.png"), "roughness": 0.95, "meters": (4.2, 4.2)},
                 {"name": "atlas", "base": p("atlas_base_s.png"), "orm": p("atlas_orm_s.png")},
                 dict(f["tile_flat"], name="tile")]
-    return [f["stucco"], f["brick"], f["tile"], f["concrete"],
+    return [f["stucco"], f["brick"], dict(f["tile_flat"], name="tile"), f["concrete"],
             {"name": "atlas", "base": p("atlas_base.png"), "normal": p("atlas_normal.png"), "orm": p("atlas_orm.png")},
             {"name": "ivy", "base": p("ivy.png"), "roughness": 0.85, "meters": (4.0, 4.0), "cutout": True}]

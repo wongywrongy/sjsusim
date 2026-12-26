@@ -18,7 +18,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p in (os.path.abspath(os.path.join(HERE, "..", "..")), HERE):
+for p in (os.path.abspath(os.path.join(HERE, "..", "..")), os.path.abspath(os.path.join(HERE, "..")), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -26,7 +26,10 @@ import bpy  # noqa: E402
 
 import model as M  # noqa: E402
 import tex  # noqa: E402
-from lib import footprint, gltf, mats, paths, scene  # noqa: E402
+from lib import footprint, geo, gltf, mats, paths, scene  # noqa: E402
+import flat_tiles  # noqa: E402
+
+flat_tiles.install(geo.Mesh)
 
 NAME = M.NAME
 KEY = "w%d" % M.OSM_ID

@@ -1,10 +1,10 @@
 {
  "budgets": {
   "central_classroom": {
-   "triangles": 45451,
+   "triangles": 26384,
    "drawCalls": 9,
-   "MB": 1.06,
-   "textureMemoryMB": 13.3
+   "MB": 0.67,
+   "textureMemoryMB": 10.7
   },
   "central_classroom_lod1": {
    "triangles": 2399,

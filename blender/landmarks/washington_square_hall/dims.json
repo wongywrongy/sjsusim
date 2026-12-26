@@ -59,7 +59,7 @@
     "rooftop box (lidar gives plan and height only)"
   ],
   "budgets": {
-    "near": {"file": "public/models/landmarks/washington_square_hall.glb", "MB": 1.41, "triangles": 52290, "drawCalls": 5, "textureMemoryMB": 30.7},
+    "near": {"file": "public/models/landmarks/washington_square_hall.glb", "MB": 1.1, "triangles": 36048, "drawCalls": 5, "textureMemoryMB": 30.7},
     "far": {"file": "public/models/landmarks/washington_square_hall_lod1.glb", "MB": 0.12, "triangles": 1523, "drawCalls": 3, "textureMemoryMB": 4.7}
   }
 }

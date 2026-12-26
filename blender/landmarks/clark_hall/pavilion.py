@@ -98,7 +98,7 @@ def roof(part):
     f0, f1 = A["fascia"]
     fv = A["fascia_v"]
     part.comp = "tile roofs"
-    tile_slope(part, (a, v0, Z(h0 + 0.03)), (b, v0, Z(h0 + 0.03)), (0.0, v1 - v0, h1 - h0), (3, 3, 3, 3) if part.lod else (1,) * 12, lip=LIP)
+    tile_slope(part, (a, v0, Z(h0 + 0.03)), (b, v0, Z(h0 + 0.03)), (0.0, v1 - v0, h1 - h0), (3, 3, 3, 3), lip=LIP)
     part.comp = "pavilion"
     # from the top of the tiles back to the wall
     part.poly([(a, v1, Z(h1 + 0.03)), (b, v1, Z(h1 + 0.03)), (b, P.S4["win_v"], Z(h1 + 0.03)), (a, P.S4["win_v"], Z(h1 + 0.03))], "paint", (0, 0, 1), col="ridge")

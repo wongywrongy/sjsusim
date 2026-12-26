@@ -13,7 +13,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p in (os.path.abspath(os.path.join(HERE, "..", "..")), os.path.abspath(os.path.join(HERE, "..", "city_hall")), HERE):
+for p in (os.path.abspath(os.path.join(HERE, "..", "..")), os.path.abspath(os.path.join(HERE, "..", "city_hall")), os.path.abspath(os.path.join(HERE, "..")), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -22,6 +22,9 @@ import numpy as np  # noqa: E402
 import kit  # noqa: E402
 from lib import footprint, geo, paths, scene, texgen as T  # noqa: E402
 from lib.geo import WF, Op  # noqa: E402
+import flat_tiles  # noqa: E402
+
+flat_tiles.install(geo.Mesh)
 
 OSM = 25774674
 NAME = "central_classroom"
@@ -113,7 +116,7 @@ def specs():
     st = T.stucco(512, 3.0, "#ebe4d3", 11, dash=0.15, mottle=0.03, relief=0.0016)
     return {
         "stucco": dict(tex=st, rough=0.92, normal=0.8),
-        "roof": dict(tex=T.barrel_tile(512, colors=clay, profile=0.0, weather=0.16), rough=0.86, normal=0.8, far="roof_flat"),
+        "roof": dict(tex=T.barrel_tile(512, colors=clay, profile=1.0, weather=0.16), rough=0.86, far="roof_flat"),
         "roof_flat": dict(tex=T.barrel_tile(512, colors=clay, profile=1.0, weather=0.16), rough=0.86),
         "glass": dict(color="#2c383c", rough=0.08, metal=0.8),
         "frame": dict(color="#ddd5c4", rough=0.6, far="stucco"),

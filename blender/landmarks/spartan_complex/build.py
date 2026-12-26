@@ -13,7 +13,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p in (os.path.abspath(os.path.join(HERE, "..", "..")), HERE):
+for p in (os.path.abspath(os.path.join(HERE, "..", "..")), os.path.abspath(os.path.join(HERE, "..")), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -23,6 +23,9 @@ import kit  # noqa: E402
 from kit import barge, block, curtain, doors, facade, flat, pane, quad, rect, ridge, spread, tiles  # noqa: E402
 from lib import geo, texgen as T  # noqa: E402
 from lib.geo import WF, Op  # noqa: E402
+import flat_tiles  # noqa: E402
+
+flat_tiles.install(geo.Mesh)
 
 NAME, BID, BASE = "spartan_complex", "r7974256", 0.29
 LOW = -1.2
@@ -39,7 +42,7 @@ def specs():
                       rough=0.8, normal=0.7),
         "frame": dict(color="#d3d4cf", rough=0.45, metal=0.15, far="white"),
         "glass": dict(tex=kit.glass_atlas(panel="#1f3a33", tint="#1a2625"), rough=0.08, metal=0.35),
-        "tile": dict(tex=T.barrel_tile(512, profile=0.0, **tile), rough=0.88, normal=0.8, far="tile_flat"),
+        "tile": dict(tex=T.barrel_tile(512, profile=1.0, **tile), rough=0.88, far="tile_flat"),
         "tile_flat": dict(tex=T.barrel_tile(512, profile=1.0, **tile), rough=0.88),
         "brick": dict(tex=T.brick(512, 8, 24, colors=("#7d4437", "#8a4d3e", "#74402f", "#92584a"), seed=8), rough=0.9, normal=0.8, far="terra"),
         "wood": dict(tex=T.wood(512, (1.2, 1.2), 8, "#5c3b2b", 6), rough=0.7, far="terra"),

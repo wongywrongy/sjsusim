@@ -57,7 +57,7 @@ def tile_slope(part, e0, e1, rise, rows=(3, 4, 3), roll=True, eave_faces=True, p
                 x0, x1 = L * i / cols, L * (i + 1) / cols
                 t0, t1 = SL * steps[j] / total, SL * steps[j + 1] / total
                 a, b, c, d = x0 / su + ph, x1 / su + ph, vv(j, 0, (x0 + x1) / 2), vv(j, 1, (x0 + x1) / 2)
-                part.poly([pt(x0, t0, 0.04), pt(x1, t0, 0.04), pt(x1, t1, 0.04), pt(x0, t1, 0.04)], "tile", nrm,
+                part.poly([pt(x0, t0, 0.04), pt(x1, t0, 0.04), pt(x1, t1, 0.04), pt(x0, t1, 0.04)], "tile" if part.lod else "tile_flat", nrm,
                           uv=[(a, c), (b, c), (b, d), (a, d)], col=tile_tone)
         return
     prof = []
@@ -103,13 +103,13 @@ def slopes(part):
     rows = (3, 4, 3)
     S = P.SOUTH_ROOF
     (ev, eh), (rv, rh) = S["eave"], S["ridge"]
-    tile_slope(part, (S["a0"], ev, Z(eh)), (S["a1"], ev, Z(eh)), (0.0, rv - ev, rh - eh), rows, eave_faces=False, pale=replaced)
+    tile_slope(part, (S["a0"], ev, Z(eh)), (S["a1"], ev, Z(eh)), (0.0, rv - ev, rh - eh), rows, roll=False, eave_faces=False, pale=replaced)
     W = P.WEST_ROOF
     (eu, eh), (ru, rh) = W["eave"], W["ridge"]
-    tile_slope(part, (eu, W["a1"], Z(eh)), (eu, W["a0"], Z(eh)), (ru - eu, 0.0, rh - eh), rows, eave_faces=False)
+    tile_slope(part, (eu, W["a1"], Z(eh)), (eu, W["a0"], Z(eh)), (ru - eu, 0.0, rh - eh), rows, roll=False, eave_faces=False)
     E = P.EAST_ROOF
     (eu2, eh2), (ru2, rh2) = E["eave"], E["ridge"]
-    tile_slope(part, (eu2, E["a0"], Z(eh2)), (eu2, E["a1"], Z(eh2)), (ru2 - eu2, 0.0, rh2 - eh2), rows, eave_faces=False)
+    tile_slope(part, (eu2, E["a0"], Z(eh2)), (eu2, E["a1"], Z(eh2)), (ru2 - eu2, 0.0, rh2 - eh2), rows, roll=False, eave_faces=False)
     gutters(part)
 
 
