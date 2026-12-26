@@ -48,7 +48,8 @@ describe('riding it', () => {
 
   it('takes minutes, not seconds and not half an hour', () => {
     expect(plan.missing).toBe(0);
-    expect(steady).toBeGreaterThan(150);
+    // Two minutes: the planner finds one of several good tours (1.18 or 1.28 km), and a few shrubs decide which.
+    expect(steady).toBeGreaterThan(120);
     expect(steady).toBeLessThan(300);
   });
 

@@ -20,6 +20,7 @@
  "photo_joewest_east": {"kind": "footway", "points": [[369.75, 133.72], [394.37, 175.16]], "width": 2.4, "surface": "concrete", "tags": {"highway": "footway", "surface": "concrete", "source": "aerial 2026"}},
  "photo_joewest_door": {"kind": "footway", "points": [[374.96, 142.49], [368.49, 150.4]], "width": 2.2, "surface": "concrete", "tags": {"highway": "footway", "surface": "concrete", "source": "aerial 2026"}},
  "photo_joewest_south": {"kind": "footway", "points": [[331.57, 200.83], [352.62, 209.84]], "width": 2.2, "surface": "concrete", "tags": {"highway": "footway", "surface": "concrete", "source": "aerial 2026"}},
+ "photo_middle_walk_1": {"kind": "footway", "points": [[121.7, 40.4], [117.2, 33.2]], "width": 2.2, "surface": "concrete", "tags": {"highway": "footway", "surface": "concrete", "source": "aerial 2026"}, "note": "The corner of the garden beyond the diagonal walk is paved"},
  "w766804494": {"width": 5.5, "surface": "concrete", "tags": {"surface": "concrete"}, "note": "The walk south of the recreation center is concrete, not an asphalt lane"},
  "w1078136774": {"surface": "concrete", "tags": {"surface": "concrete"}},
  "w1078136781": {"surface": "concrete", "tags": {"surface": "concrete"}},

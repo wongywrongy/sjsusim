@@ -7,6 +7,7 @@ import { classify, DEFAULT_GROUND_OPTIONS, type Bounds, type Classified, type Gr
 import { DEFAULT_DRAPE, groundCells, type DrapeOptions, type FineBox } from './drape';
 import { buildGroundMesh, DEFAULT_MESH_OPTIONS, type GroundMesh } from './mesh';
 import { partition, type Partition } from './partition';
+import type { Zones } from './zones';
 
 export interface GroundBuild {
   mesh: GroundMesh;
@@ -32,6 +33,8 @@ export interface BuildOptions {
    * sunken entrances) and the surroundings of hero props (the lawn at a statue's foot).
    */
   keep?: KeepRegion[];
+  /** A place with finer heights and real breaks (steps, walls, kerbs): given the blurred terrain, returns what replaces it. */
+  zones?: (terrain: Terrain) => Zones;
 }
 
 /**
@@ -77,13 +80,16 @@ export function buildGround(input: GroundInput, given: Terrain, options: BuildOp
   const terrain = given.smoothed(options.smooth ?? DEFAULT_SMOOTH, keep);
   const classified = classify(input, { ...DEFAULT_GROUND_OPTIONS, ...options.ground });
   const t1 = now();
+  const zoned = options.zones?.(terrain);
+  if (zoned) drape.fine = [...(drape.fine ?? []), zoned.fine];
+  const surface = zoned?.terrain ?? terrain;
   const { cells, tolerance } = groundCells(terrain, input.bounds, drape);
-  const part = partition(classified, cells, drape.chunkSize, input.bounds);
+  const part = partition(classified, cells, drape.chunkSize, input.bounds, zoned?.zones);
   const t2 = now();
-  const built = buildGroundMesh(part, classified.steps, terrain, input.bounds, {
+  const built = buildGroundMesh(part, classified.steps, surface, input.bounds, {
     chunkSize: drape.chunkSize,
     minStepRise: options.minStepRise ?? DEFAULT_MESH_OPTIONS.minStepRise,
-  });
+  }, zoned?.zones);
   const t3 = now();
   return { mesh: built, classified, partition: part, terrain, cells: cells.length, tolerance, timing: { classify: t1 - t0, partition: t2 - t1, mesh: t3 - t2 } };
 }

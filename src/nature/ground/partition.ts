@@ -12,6 +12,7 @@
 import { ClipType, EndType, FillRule, JoinType, PolyTree64, areaPaths, booleanOpWithPolyTree, difference, inflatePaths, intersect, rectClip, union, type Path64, type PolyPath64, type Paths64, type Rect64 } from 'clipper2-ts';
 import { SCALE, type Bounds, type Classified } from './classify';
 import type { Cell } from './drape';
+import type { ZonePath } from './zones';
 import { SURF, SURF_COUNT, type SurfId } from './surfaces';
 
 /** Width in meters of the band along a lawn edge where soil shows through. */
@@ -30,6 +31,8 @@ export interface RegionPolygon {
    * also lie on the interior boundary get full grass, the others (the true lawn edge) get soil.
    */
   lawnPart: 0 | 1 | 2;
+  /** Which of the ground's zones (zones.ts) gives the height here, counted from 1. Missing: the terrain itself. */
+  zone?: number;
 }
 
 export interface Partition {
@@ -53,7 +56,7 @@ export const keyOf = (x: number, y: number): number => (x + OFF) * 4194304 + (y 
 
 const PAVING: SurfId[] = [SURF.concrete, SURF.plates, SURF.pavers, SURF.asphalt, SURF.urban];
 
-function polygonsOf(paths: Paths64, surf: SurfId, lawnPart: 0 | 1 | 2, ix: number, iz: number, out: RegionPolygon[]): number {
+function polygonsOf(paths: Paths64, surf: SurfId, lawnPart: 0 | 1 | 2, ix: number, iz: number, out: RegionPolygon[], zone = 0): number {
   if (paths.length === 0) return 0;
   const tree = new PolyTree64();
   booleanOpWithPolyTree(ClipType.Union, paths, null, tree, FillRule.NonZero);
@@ -72,7 +75,7 @@ function polygonsOf(paths: Paths64, surf: SurfId, lawnPart: 0 | 1 | 2, ix: numbe
             a += areaPaths([h]);
           }
         }
-        out.push({ surf, ix, iz, outer: poly, holes, lawnPart });
+        out.push(zone ? { surf, ix, iz, outer: poly, holes, lawnPart, zone } : { surf, ix, iz, outer: poly, holes, lawnPart });
       }
       visit(child);
     }
@@ -351,12 +354,27 @@ export function edgeDistance(rings: Paths64, reach: number): (x: number, y: numb
   };
 }
 
-export function partition(c: Classified, cells: Cell[], chunkSize: number, b: Bounds): Partition {
+/** Cut one surface along the zones: each part knows which zone's heights it follows. */
+function inZones<T extends { surf: SurfId; b: Binned }>(set: T, zones: ZonePath[]): (T & { zone?: number })[] {
+  const out: (T & { zone?: number })[] = [];
+  let rest = set.b.paths;
+  zones.forEach((z, i) => {
+    const part = intersect(rest, [z.path], FillRule.NonZero);
+    if (!part.length) return;
+    out.push({ ...set, surf: z.surf !== undefined && set.surf !== SURF.slab && !(set.surf === SURF.treeWell && z.surf === SURF.concrete) ? z.surf : set.surf, b: bin(part), zone: i + 1 });
+    rest = difference(rest, [z.path], FillRule.NonZero);
+  });
+  if (!out.length) return [set];
+  if (rest.length) out.push({ ...set, b: bin(rest) });
+  return out;
+}
+
+export function partition(c: Classified, cells: Cell[], chunkSize: number, b: Bounds, zones: ZonePath[] = []): Partition {
   const bySurf = resolveLayers(c);
   const area = new Float64Array(SURF_COUNT);
   const cellArea = new Float64Array(SURF_COUNT);
   // (surface, lawn part) -> paths, before cell clipping
-  const sets: { surf: SurfId; lawnPart: 0 | 1 | 2; b: Binned }[] = [];
+  let sets: { surf: SurfId; lawnPart: 0 | 1 | 2; b: Binned; zone?: number }[] = [];
   const band = LAWN_EDGE * SCALE;
   const lawnDistance = edgeDistance(bySurf[SURF.lawn]!, band);
   // 3 mm of slack: band vertices on the inner boundary sit a rounding error short of the full band
@@ -373,6 +391,7 @@ export function partition(c: Classified, cells: Cell[], chunkSize: number, b: Bo
       sets.push({ surf: s as SurfId, lawnPart: 0, b: bin(paths) });
     }
   }
+  if (zones.length) sets = sets.flatMap((s) => inZones(s, zones));
   // Clip to chunks first, then each chunk's share to its cells: a big polygon is walked once per
   // chunk, not once per cell.
   const byChunk = new Map<number, Cell[]>();
@@ -392,13 +411,13 @@ export function partition(c: Classified, cells: Cell[], chunkSize: number, b: Bo
       const inChunk = clipTo(chunkRect, set.b);
       if (!inChunk.length) continue;
       if (list.length === 1) {
-        cellArea[set.surf]! += polygonsOf(inChunk, set.surf, set.lawnPart, first.ix, first.iz, polygons);
+        cellArea[set.surf]! += polygonsOf(inChunk, set.surf, set.lawnPart, first.ix, first.iz, polygons, set.zone);
         continue;
       }
       const binned = bin(inChunk);
       for (const cell of list) {
         const clipped = clipTo(rectOf(cell), binned);
-        if (clipped.length) cellArea[set.surf]! += polygonsOf(clipped, set.surf, set.lawnPart, cell.ix, cell.iz, polygons);
+        if (clipped.length) cellArea[set.surf]! += polygonsOf(clipped, set.surf, set.lawnPart, cell.ix, cell.iz, polygons, set.zone);
       }
     }
   }

@@ -15,29 +15,19 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'three/addons/libs/fflate.module.js';
-import type { AreaFeature, Manifest, PathFeature, RoadGraph, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
 import { buildGround } from '../../../src/nature/ground/build';
-import type { StreetOutlines } from '../../../src/nature/ground/classify';
 import { CONTEXT_FILE, CONTEXT_PLANES, contextPixels } from '../../../src/nature/ground/context';
 import { bakeContext } from '../../../src/nature/ground/contextBake';
-import { GROUND_FILES, groundPlan } from '../../../src/nature/ground/input';
+import { GROUND_FILES } from '../../../src/nature/ground/input';
 import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packChunk, packFrame, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from '../../../src/nature/ground/pack';
 import { GroundQuery } from '../../../src/nature/ground/query';
-import { decodeTerrainBin, Terrain } from '../../../src/nature/terrain';
-import { MEASURED, streetSurface } from '../../../src/streets/surface';
+import { fixedPlaces, groundInput, pub } from './ground-input';
+import { simplifyMesh } from './simplify-ground';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const pub = join(root, 'public');
 const check = process.argv.includes('--check');
 const measure = process.argv.includes('--measure');
-const json = <T>(path: string): T => JSON.parse(readFileSync(join(pub, path), 'utf8')) as T;
-const list = <T>(path: string, key: string): T[] => {
-  const d = json<T[] | Record<string, T[]>>(path);
-  return Array.isArray(d) ? d : (d[key] ?? []);
-};
 const sha = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
 const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
   if (a.length !== b.length) return false;
@@ -46,31 +36,12 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
 };
 
 const t0 = performance.now();
-const meta = json<TerrainMeta>(GROUND_FILES.terrainMeta);
-const bin = readFileSync(join(pub, GROUND_FILES.terrain));
-const terrain = new Terrain(meta, decodeTerrainBin(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer, meta));
-const paths = list<PathFeature>(GROUND_FILES.paths, 'paths');
-let streets: StreetOutlines | null = null;
-if (existsSync(join(pub, GROUND_FILES.roads))) {
-  const s = streetSurface(json<RoadGraph>(GROUND_FILES.roads), paths, MEASURED);
-  streets = { roads: s.roads, ways: s.ways };
-} else console.warn('[ground] no nav/roads.json: streets come from the widths in paths.json');
-const trees = list<TreeRecord>(GROUND_FILES.trees, 'trees');
-const structures = existsSync(join(pub, GROUND_FILES.structures)) ? json<StructuresFile>(GROUND_FILES.structures) : null;
-const plan = groundPlan({
-  areas: list<AreaFeature>(GROUND_FILES.areas, 'areas'),
-  paths,
-  footprints: json<Manifest>('data/manifest.json').buildings.flatMap((b) => b.footprint),
-  trees,
-  bounds: { minX: meta.minX, minZ: meta.minZ, maxX: terrain.maxX, maxZ: terrain.maxZ },
-  streets,
-  patches: structures?.terrain ?? [],
-  props: existsSync(join(pub, GROUND_FILES.props)) ? list<{ id: string; x: number; z: number }>(GROUND_FILES.props, 'props') : [],
-});
+const { terrain, trees, structures, plan } = groundInput();
 const t1 = performance.now();
 const built = buildGround(plan.input, terrain, plan.options);
 const t2 = performance.now();
-const mesh = built.mesh;
+const drawn = built.mesh.triangles;
+const mesh = await simplifyMesh(built.mesh, undefined, fixedPlaces());
 
 const frame = packFrame(mesh);
 const maxY = Math.max(...mesh.chunks.map((c) => c.max[1]));
@@ -130,7 +101,7 @@ const indexText = `${JSON.stringify(index)}\n`;
 const t3 = performance.now();
 
 const total = [...files].reduce((s, [name, f]) => s + (name === CONTEXT_FILE ? 0 : f.byteLength), 0);
-console.log(`[ground] ${mesh.triangles} triangles, ${mesh.vertices} vertices in ${chunks.length} chunks; ${built.cells} drape cells at ${built.tolerance} m; unrestored ${mesh.unrestored}`);
+console.log(`[ground] ${mesh.triangles} triangles (${drawn} before merging what is flat), ${mesh.vertices} vertices in ${chunks.length} chunks; ${built.cells} drape cells at ${built.tolerance} m; unrestored ${mesh.unrestored}`);
 console.log(`[ground] read ${(t1 - t0).toFixed(0)} ms, build ${(t2 - t1).toFixed(0)} ms, pack ${(t3 - t2).toFixed(0)} ms; ${(total / 1024).toFixed(0)} kB in chunks + ${(indexText.length / 1024).toFixed(1)} kB index (${index.source.slice(0, 12)})`);
 console.log(`[ground] context map ${index.context!.width} x ${index.context!.height} at ${index.context!.step} m: ${contextMs.toFixed(0)} ms, ${(index.context!.bytes / 1024).toFixed(0)} kB (${(index.context!.raw / 1e6).toFixed(1)} MB as a texture)`);
 

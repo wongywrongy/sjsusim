@@ -10,11 +10,11 @@
  */
 import earcut from 'earcut';
 import type { XZ } from '../../../shared/types';
-import type { Terrain } from '../terrain';
 import { SCALE, type Bounds, type StepsSpec } from './classify';
 import { chunkCounts } from './drape';
 import type { Partition } from './partition';
 import { LOOKS, SURF, type SurfId } from './surfaces';
+import type { HeightField, Zone } from './zones';
 
 export interface MeshOptions {
   /** Chunk edge in meters; must be the value the partition was clipped with. */
@@ -126,7 +126,7 @@ interface Flight {
   n: number;
 }
 
-function makeFlight(s: StepsSpec, terrain: Terrain, minRise: number): Flight | null {
+function makeFlight(s: StepsSpec, terrain: HeightField, minRise: number): Flight | null {
   let pts = s.points;
   if (pts.length < 2) return null;
   const h0 = terrain.heightAt(pts[0]![0], pts[0]![1]);
@@ -149,6 +149,42 @@ function makeFlight(s: StepsSpec, terrain: Terrain, minRise: number): Flight | n
   return { spec: s, pts, cum, length, lo, hi, n };
 }
 
+interface Rim {
+  a: V;
+  b: V;
+  ya: number;
+  yb: number;
+  surf: SurfId;
+  ch: ChunkBuilder;
+}
+
+/** Faces between neighbouring triangles that do not meet: on the higher one's edge, looking out over the lower one. */
+function closeRims(rims: Map<string, Rim>, counts: Uint32Array): void {
+  for (const [key, high] of rims) {
+    const low = rims.get(key.split(':').reverse().join(':'));
+    if (!low) continue;
+    // the lower triangle runs the other way, so its first corner is this one's second
+    const la = Math.min(high.ya, low.yb);
+    const lb = Math.min(high.yb, low.ya);
+    if (high.ya - la < 1e-3 && high.yb - lb < 1e-3) continue;
+    const dx = high.b.x - high.a.x;
+    const dz = high.b.z - high.a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) continue;
+    const surf = high.surf === SURF.steps || low.surf === SURF.steps ? SURF.steps : SURF.curb;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const ch = high.ch;
+    const a0 = ch.push(high.a.x, la, high.a.z, nx, 0, nz, surf, 0, VERTEX_WALL);
+    const b0 = ch.push(high.b.x, lb, high.b.z, nx, 0, nz, surf, 0, VERTEX_WALL);
+    const a1 = ch.push(high.a.x, high.ya, high.a.z, nx, 0, nz, surf, 1, VERTEX_WALL);
+    const b1 = ch.push(high.b.x, high.yb, high.b.z, nx, 0, nz, surf, 1, VERTEX_WALL);
+    ch.idx.push(a0, b0, b1, a0, b1, a1);
+    ch.triSurf.push(NOT_WALKABLE, NOT_WALKABLE);
+    counts[NOT_WALKABLE]! += 2;
+  }
+}
+
 /** Distance along and across a flight's centre line for a point; null when off the ends. */
 function onFlight(f: Flight, x: number, z: number, slack: number): boolean {
   const half = f.spec.width / 2 + slack;
@@ -166,8 +202,9 @@ function onFlight(f: Flight, x: number, z: number, slack: number): boolean {
   return false;
 }
 
-export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: Terrain, bounds: Bounds, options: MeshOptions = DEFAULT_MESH_OPTIONS): GroundMesh {
+export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: HeightField, bounds: Bounds, options: MeshOptions = DEFAULT_MESH_OPTIONS, zones: Zone[] = []): GroundMesh {
   const { chunkSize } = options;
+  const base = terrain;
   const flat = terrain.isFlat;
   const { nx: nxc, nz: nzc } = chunkCounts(bounds, chunkSize);
   const builders = new Map<number, ChunkBuilder>();
@@ -191,9 +228,10 @@ export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: Te
   };
 
   /** Top-surface vertex: height and normal from the terrain. */
-  const topVertex = (b: ChunkBuilder, surf: SurfId, p: V): number => {
-    let map = b.maps.get(surf);
-    if (!map) b.maps.set(surf, (map = new Map()));
+  const topVertex = (b: ChunkBuilder, surf: SurfId, p: V, zone = 0): number => {
+    const terrain = zone ? zones[zone - 1]! : base;
+    let map = b.maps.get(surf + zone * 256);
+    if (!map) b.maps.set(surf + zone * 256, (map = new Map()));
     const k = qkey(p.x, p.z);
     const hit = map.get(k);
     if (hit !== undefined) return hit;
@@ -210,6 +248,10 @@ export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: Te
 
   // Directed edges of lowered surfaces, to find where a vertical face is needed. Keyed by level.
   const lowered = new Map<number, Map<number, { to: number; a: V; b: V; ch: ChunkBuilder }[]>>();
+
+  // Edges of the ground in and around the zones: where two of them meet at different heights a face closes the gap.
+  const rims = new Map<string, Rim>();
+  const inZones = (p: V): boolean => zones.some(({ box: b }) => p.x > b.minX - 0.01 && p.x < b.maxX + 0.01 && p.z > b.minZ - 0.01 && p.z < b.maxZ + 0.01);
 
   const flights: Flight[] = [];
   for (const s of steps) {
@@ -277,7 +319,14 @@ export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: Te
       const area2 = (b.x - a.x) * -(c.z - a.z) - -(b.z - a.z) * (c.x - a.x);
       if (Math.abs(area2) < 1e-9) continue;
       if (area2 < 0) [b, c] = [c, b];
-      ch.idx.push(topVertex(ch, surf, a), topVertex(ch, surf, b), topVertex(ch, surf, c));
+      ch.idx.push(topVertex(ch, surf, a, poly.zone), topVertex(ch, surf, b, poly.zone), topVertex(ch, surf, c, poly.zone));
+      if (zones.length && (poly.zone || inZones(a))) {
+        const h = poly.zone ? zones[poly.zone - 1]! : base;
+        for (const [p, q] of [[a, b], [b, c], [c, a]] as const) {
+          const key = `${qkey(p.x, p.z)}:${qkey(q.x, q.z)}`;
+          rims.set(key, { a: p, b: q, ya: h.heightAt(p.x, p.z) + off, yb: h.heightAt(q.x, q.z) + off, surf, ch });
+        }
+      }
       ch.triSurf.push(surf);
       trianglesBySurf[surf]!++;
       if (edges) {
@@ -328,6 +377,8 @@ export function buildGroundMesh(part: Partition, steps: StepsSpec[], terrain: Te
       }
     }
   }
+
+  if (zones.length) closeRims(rims, trianglesBySurf);
 
   // ---------- steps ----------
   for (const f of realFlights) buildSteps(f, terrain, chunkAt, trianglesBySurf);
@@ -515,7 +566,7 @@ function along(points: XZ[], cum: number[], s: number): { x: number; z: number; 
  * Tread i is level; the last tread is flush with the upper ground. Risers and side skirts reach
  * below the lowest ground nearby, so the hole in the ground mesh is closed on any terrain.
  */
-function buildSteps(f: Flight, terrain: Terrain, chunkAt: (x: number, z: number) => ChunkBuilder, counts: Uint32Array): void {
+function buildSteps(f: Flight, terrain: HeightField, chunkAt: (x: number, z: number) => ChunkBuilder, counts: Uint32Array): void {
   const { pts, cum, length: L, lo, hi, n } = f;
   const r = (hi - lo) / n;
   const half = f.spec.width / 2;

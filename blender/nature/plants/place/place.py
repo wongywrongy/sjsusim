@@ -13,26 +13,32 @@ order: the traced ones; along every campus wall a row of taller plants
 with a lower one in front; plants wherever the lidar saw low growth; loose groups in the big bark beds; ivy on a few
 walls. Nothing stands on a walkway, in front of a door, at a lamp or a bench, on stairs or terraces: checked at the end,
 and the script fails if one does. Same input, same bytes.
+
+A change in one place moves only the plants there: every candidate draws from a generator named after its own place, rows along walls
+start anew every STRETCH meters, and beds are filled in CELL blocks of four colors, so one plant pushing the next aside ends after a
+few blocks. Keep it that way: no generator, counter or list position that runs on across the campus.
+SJSU_PLANTS_DATA=<folder> reads and writes another public/data (to try a change).
 """
 import hashlib
 import json
 import os
 import subprocess
 import sys
+import zlib
 from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-DATA = ROOT / "public" / "data"
+DATA = Path(os.environ.get("SJSU_PLANTS_DATA") or ROOT / "public" / "data")
 VENV = ROOT / ".venv"
 READS = ["terrain.json", "terrain.bin", "areas.json", "paths.json", "points.json", "trees.json", "manifest.json", "structures.json", "props.json", "nav/walk.json", "nav/doors.json"]
 
 
 def fingerprint():
     """Of the data, of this folder, and of the code that turns the data into the ground the game draws."""
-    code = [*HERE.glob("*.py"), *HERE.glob("*.ts"), *HERE.glob("*.json"), HERE / "low_growth.png", HERE.parents[1] / "trees" / "treegen" / "core.py", ROOT / "src" / "nature" / "terrain.ts", ROOT / "src" / "nature" / "lamps.ts"]
-    code += [f for d in ("ground", "furniture") for f in (ROOT / "src" / "nature" / d).glob("*.ts") if not f.name.endswith(".test.ts")]
+    code = [*HERE.glob("*.py"), *HERE.glob("*.ts"), *HERE.glob("*.json"), HERE / "low_growth.png", HERE.parents[1] / "trees" / "treegen" / "core.py", ROOT / "src" / "nature" / "terrain.ts", ROOT / "src" / "nature" / "lamps.ts", ROOT / "src" / "light" / "lamps.ts", ROOT / "src" / "light" / "heightmap.ts"]
+    code += [f for d in ("ground", "furniture") for f in (ROOT / "src" / "nature" / d).glob("*.ts") if not f.name.endswith(".test.ts") and f.name != "material.ts"]  # the material only colors the ground
     h = hashlib.sha256()
     for f in sorted(code, key=lambda f: f.relative_to(ROOT).as_posix()) + [DATA / n for n in READS]:
         b = f.read_bytes()
@@ -77,6 +83,7 @@ from treegen.core import rng, value_noise  # noqa: E402
 
 X0, Z0, X1, Z1, C = -240, -520, 600, 440, 0.25
 W, H = int((X1 - X0) / C), int((Z1 - Z0) / C)
+STRETCH, CELL = 24.0, 8.0
 TRACED = json.loads((HERE / "hedges.json").read_text(encoding="utf-8"))
 KINDS = ["privet", "blossom", "laurel", "rose", "hedge", "agapanthus", "grass", "paradise", "ball", "box", "fan", "cover", "ivy", "carpet", "climber"]
 LOW = ("cover", "ivy", "carpet")
@@ -99,6 +106,15 @@ PALETTE = {
     **{g: (["privet", "laurel", "box"], ["cover", "ivy"], 0.3, 0.8) for g in GARAGES},
 }
 OTHERS = [(["privet", "ball", "laurel", "rose"], ["cover", "agapanthus", "carpet"], 0.3, 0.88), (["blossom", "box", "fan", "privet"], ["agapanthus", "carpet", "grass"], 0.2, 0.88), (["laurel", "paradise", "ball", "privet"], ["cover", "ivy", "carpet"], 0.25, 0.85), (["grass", "rose", "box", "privet"], ["grass", "cover", "agapanthus"], 0.15, 0.85)]
+
+# Each building draws its plants with its own number: its place here. Never reorder; a building that is not listed gets one from its id.
+NUMBERED = """
+w25774609 w25774628 w25774647 w25774674 w25774678 w25774691 w25774697 w25774723 w25774724 w25774728 w25774737 w25774740 w25774741 w25774742 w25774754
+w25774755 w25774762 w25774763 w25774765 w25774768 w25774770 w25774774 w25774784 w25774796 w25774806 w25774831 w25774833 w25775903 w25780815 w25790802
+w25790942 w25790948 w359599136 w372243565 w372288906 w411542659 w411542756 w411543435 w411544401 w411545037 w467837309 w594034896 w649334874
+w791962166 w791962171 w973338176 w1020998411 w1078071070 w1078136775 r22496 r22601 r7974256 r10631685 r13509190 ovf14e2f696985 w9000000001 w9000000002
+w9000000003
+""".split()
 
 
 def load(name):
@@ -132,14 +148,14 @@ def ground():
     WORK.mkdir(parents=True, exist_ok=True)
     subprocess.run(["npx", "tsx", str(HERE / "surfaces.ts"), str(WORK), *map(str, (X0, Z0, X1, Z1))], check=True, cwd=ROOT, shell=sys.platform == "win32")
     info = json.loads((WORK / "surfaces.json").read_text(encoding="utf-8"))
-    return np.fromfile(WORK / "surf.bin", np.uint8).reshape(H, W), np.fromfile(WORK / "height.bin", np.float32).reshape(H, W), info["furniture"]
+    return np.fromfile(WORK / "surf.bin", np.uint8).reshape(H, W), np.fromfile(WORK / "height.bin", np.float32).reshape(H, W), info["furniture"], info["posts"]
 
 
 class Site:
     """Everything the rules ask about a point."""
 
     def __init__(self):
-        self.surf, height, furniture = ground()
+        self.surf, height, furniture, self.posts = ground()
         manifest = load("manifest.json")["buildings"]
         self.campus = [b for b in manifest if b.get("campus")]
         structures = {s["building"]: s for s in load("structures.json")["structures"]}
@@ -392,10 +408,10 @@ def mass(g, m):
 def wall_rows(g):
     """Along every campus wall: a row of taller plants close to it, a lower one in front where there is room."""
     s = g.s
-    for index, b in enumerate(s.campus):
+    for b in s.campus:
         solid = s.walls[b["id"]]
+        index = NUMBERED.index(b["id"]) if b["id"] in NUMBERED else 100 + zlib.crc32(b["id"].encode()) % 97
         tall, low, clipped, much = PALETTE.get(b["id"], OTHERS[index % len(OTHERS)])
-        r = rng("plants wall", b["id"])
         limit = max(0.75, min(1.35, s.sill[b["id"]] + 0.25))
         outlines = [p.exterior for p in getattr(solid, "geoms", [solid])] + [h for p in getattr(solid, "geoms", [solid]) for h in p.interiors if Polygon(h).area > 120]
         for ring in outlines:
@@ -410,39 +426,42 @@ def wall_rows(g):
                 m = (a + c) / 2 + n * 0.4
                 if solid.contains(Point(m)):
                     n = -n
-                t = 0.45
-                while t < length - 0.4:
-                    p = a + d * t
-                    q = p + n * 0.85
-                    if not s.inside(*q):
-                        t += 2
-                        continue
-                    i, j = s.at(*q)
-                    seen = s.seen[max(0, i - 3):i + 4, max(0, j - 3):j + 4].mean() > 0.2
-                    on = seen or spread(*q, 7.0, 21, index) < much * (1.0 if s.bed[i, j] else 0.72)
-                    if not on:
-                        t += 0.8
-                        continue
-                    h = float(np.clip(s.height[i, j], 0.55, 2.0)) if seen and s.height[i, j] > 0.3 else limit * (0.75 + 0.35 * spread(*q, 5.0, 31))
-                    # plants in front of windows stay low; where the lidar saw higher ones there is no window
-                    if not seen:
-                        h = min(h, limit)
-                    if spread(*q, 16.0, 41, index) < clipped and b["id"] != TOWER:
-                        end = min(length - 0.3, t + r.uniform(5, 11))
-                        if end - t > 1.6:
-                            g.hedge([p + n * 0.80, a + d * end + n * 0.80], float(np.clip(h, 0.6, 1.15)), 0.8)
-                        front(g, a, d, n, t, end, low, r, 1.65)
-                        t = end + r.uniform(0.3, 1.0)
-                        continue
-                    kind = pick(tall, *q, 51, 6.0, index)
-                    if kind in ("grass", "agapanthus"):
-                        h = min(h, 0.8)
-                    k = SHAPE[kind][0]
-                    hh = float(np.clip(h, SHAPE[kind][1], SHAPE[kind][2]))
-                    off = max(0.5, k * hh * 0.9 + 0.12) + r.uniform(0, 0.18)
-                    g.bush(kind, *(p + n * off), hh, r)
-                    front(g, a, d, n, t - 0.4, t + k * hh, low, r, off + k * hh * 0.8 + 0.38)
-                    t += 2 * k * hh * r.uniform(0.80, 1.02)
+                pieces = max(1, round(length / STRETCH))
+                for piece in range(pieces):
+                    r = rng("plants wall", b["id"], *np.round([*a, *c], 1).tolist(), piece)
+                    t, stop = 0.45 + length * piece / pieces, length * (piece + 1) / pieces - 0.4
+                    while t < stop:
+                        p = a + d * t
+                        q = p + n * 0.85
+                        if not s.inside(*q):
+                            t += 2
+                            continue
+                        i, j = s.at(*q)
+                        seen = s.seen[max(0, i - 3):i + 4, max(0, j - 3):j + 4].mean() > 0.2
+                        on = seen or spread(*q, 7.0, 21, index) < much * (1.0 if s.bed[i, j] else 0.72)
+                        if not on:
+                            t += 0.8
+                            continue
+                        h = float(np.clip(s.height[i, j], 0.55, 2.0)) if seen and s.height[i, j] > 0.3 else limit * (0.75 + 0.35 * spread(*q, 5.0, 31))
+                        # plants in front of windows stay low; where the lidar saw higher ones there is no window
+                        if not seen:
+                            h = min(h, limit)
+                        if spread(*q, 16.0, 41, index) < clipped and b["id"] != TOWER:
+                            end = min(stop + 0.1, t + r.uniform(5, 11))
+                            if end - t > 1.6:
+                                g.hedge([p + n * 0.80, a + d * end + n * 0.80], float(np.clip(h, 0.6, 1.15)), 0.8)
+                            front(g, a, d, n, t, end, low, r, 1.65)
+                            t = end + r.uniform(0.3, 1.0)
+                            continue
+                        kind = pick(tall, *q, 51, 6.0, index)
+                        if kind in ("grass", "agapanthus"):
+                            h = min(h, 0.8)
+                        k = SHAPE[kind][0]
+                        hh = float(np.clip(h, SHAPE[kind][1], SHAPE[kind][2]))
+                        off = max(0.5, k * hh * 0.9 + 0.12) + r.uniform(0, 0.18)
+                        g.bush(kind, *(p + n * off), hh, r)
+                        front(g, a, d, n, t - 0.4, t + k * hh, low, r, off + k * hh * 0.8 + 0.38)
+                        t += 2 * k * hh * r.uniform(0.80, 1.02)
 
 
 def front(g, a, d, n, t0, t1, low, r, off):
@@ -456,23 +475,20 @@ def front(g, a, d, n, t0, t1, low, r, off):
 
 
 def fill(g, mask, step, seed, choose):
-    """A jittered grid over a mask, in a seeded order, tall ones first."""
-    r = rng("plants fill", seed)
+    """A jittered grid over a mask, block by block, in each the tall ones first."""
     rows, cols = np.nonzero(mask[:: int(step / C), :: int(step / C)])
-    todo = []
+    chosen = []
     for i, j in zip(rows, cols):
+        r = rng("plants fill", seed, i, j)
         x, z = X0 + j * step + r.uniform(0, step), Z0 + i * step + r.uniform(0, step)
         if not g.s.inside(x, z):
             continue
         a, b = g.s.at(x, z)
-        if mask[a, b]:
-            todo.append((x, z, a, b))
-    chosen = []
-    for x, z, a, b in todo:
-        c = choose(x, z, a, b, r)
+        c = choose(x, z, a, b, r) if mask[a, b] else None
         if c:
-            chosen.append((-c[1], x, z, *c))
-    for _, x, z, kind, h in sorted(chosen):
+            u, v = int(x // CELL), int(z // CELL)
+            chosen.append((u % 2, v % 2, u, v, -c[1], x, z, *c, r))
+    for *_, x, z, kind, h, r in sorted(chosen, key=lambda q: q[:7]):
         g.bush(kind, x, z, h, r)
 
 
@@ -585,6 +601,24 @@ def mulch(g):
     want &= ~paths & ~np.isin(s.surf, list(HARD)) & ~nd.binary_erosion(s.building, iterations=1)
     soft = nd.uniform_filter(want.astype(float), 3)[::2, ::2]
     return np.clip(np.round(soft * 9), 0, 9).astype(int)
+
+
+def clear_posts(g):
+    """Takes out what would stand on a lamp post the light sets up along a walk. Last, so no other plant moves for it."""
+    tree = STRtree([Point(p).buffer(0.15) for p in g.s.posts])
+
+    def on_post(p):
+        kind, x, z, _, w, turn, y = p
+        if kind in LOW or kind == "climber":
+            return False
+        a = np.radians(turn)
+        v = np.array([np.cos(a), -np.sin(a)]) * w / 2
+        shape = LineString([(x - v[0], z - v[1]), (x + v[0], z + v[1])]).buffer(y / 2, cap_style="flat") if kind == "hedge" else Point(x, z).buffer(w / 2 * 0.68)
+        return len(tree.query(shape, predicate="intersects")) > 0
+
+    gone = [p for p in g.items if on_post(p)]
+    g.items = [p for p in g.items if not on_post(p)]
+    print("[plants] taken off lamp posts", len(gone), [(p[0], round(p[1], 1), round(p[2], 1)) for p in gone])
 
 
 def solids(g):
@@ -730,6 +764,7 @@ def main():
     print("[plants] with what the lidar saw", len(g.items))
     gardens(g)
     bark_beds(g)
+    clear_posts(g)
     cover, solid = mulch(g), solids(g)
     check(g, solid)
     solid = numbered(solid + wall_solids(g))

@@ -8,8 +8,8 @@
  * of the cell's plane, and so is the terrain under it).
  * Flat terrain gives one cell per chunk and the fewest possible triangles.
  */
-import type { Terrain } from '../terrain';
 import type { Bounds } from './classify';
+import type { HeightField, HeightPatch } from './zones';
 
 export interface Cell {
   /** Chunk indices. */
@@ -27,6 +27,13 @@ export interface FineBox {
   minCell: number;
   /** Allowed gap in meters inside the box. Without it: the same as everywhere else. */
   tolerance?: number;
+  /** Largest cell edge in meters inside the box. */
+  maxCell?: number;
+  /** The heights that count here instead of the terrain's (zones.ts): a cell must lie flat on each one it touches. */
+  patches?: HeightPatch[];
+  /** How closely those heights are looked at, in meters, and the gap allowed at a place. */
+  sample?: number;
+  toleranceAt?: (x: number, z: number) => number;
 }
 
 export interface DrapeOptions {
@@ -64,7 +71,7 @@ export interface DrapeCells {
 }
 
 /** Is the terrain over the rectangle within `tol` of the least-squares plane through its corners? */
-function planar(t: Terrain, x0: number, z0: number, x1: number, z1: number, tol: number): boolean {
+function planar(t: Pick<HeightField, 'heightAt'>, x0: number, z0: number, x1: number, z1: number, tol: number, cell: number): boolean {
   const h00 = t.heightAt(x0, z0);
   const h10 = t.heightAt(x1, z0);
   const h01 = t.heightAt(x0, z1);
@@ -75,7 +82,7 @@ function planar(t: Terrain, x0: number, z0: number, x1: number, z1: number, tol:
   // the corners themselves must be near the plane (a twisted patch is not planar)
   if (Math.abs(h00 - (mean - gu / 2 - gv / 2)) > tol) return false;
   const size = Math.max(x1 - x0, z1 - z0);
-  const n = Math.min(48, Math.max(2, Math.ceil(size / t.meta.cell)));
+  const n = Math.min(48, Math.max(2, Math.ceil(size / cell)));
   for (let j = 0; j <= n; j++) {
     const v = j / n;
     const z = z0 + (z1 - z0) * v;
@@ -88,6 +95,43 @@ function planar(t: Terrain, x0: number, z0: number, x1: number, z1: number, tol:
   return true;
 }
 
+/** The same for heights that count only in part of the rectangle, each place with its own tolerance: against the plane that fits best. */
+function planarWhere(p: HeightPatch, x0: number, z0: number, x1: number, z1: number, cell: number, tolAt: (x: number, z: number) => number): boolean {
+  const n = Math.min(48, Math.max(2, Math.ceil(Math.max(x1 - x0, z1 - z0) / cell)));
+  const at: [number, number, number, number][] = [];
+  let suu = 0;
+  let suv = 0;
+  let svv = 0;
+  let suh = 0;
+  let svh = 0;
+  let mean = [0, 0, 0];
+  for (let j = 0; j <= n; j++) {
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n;
+      const z = z0 + ((z1 - z0) * j) / n;
+      if (p.covers && !p.covers(x, z)) continue;
+      const h = p.heightAt(x, z);
+      at.push([x, z, h, tolAt(x, z)]);
+      mean = [mean[0]! + x, mean[1]! + z, mean[2]! + h];
+    }
+  }
+  if (at.length < 4) return true;
+  mean = mean.map((v) => v / at.length);
+  for (const [x, z, h] of at) {
+    const u = x - mean[0]!;
+    const v = z - mean[1]!;
+    suu += u * u;
+    suv += u * v;
+    svv += v * v;
+    suh += u * (h - mean[2]!);
+    svh += v * (h - mean[2]!);
+  }
+  const det = suu * svv - suv * suv;
+  const gu = Math.abs(det) > 1e-9 ? (suh * svv - svh * suv) / det : 0;
+  const gv = Math.abs(det) > 1e-9 ? (svh * suu - suh * suv) / det : 0;
+  return at.every(([x, z, h, tol]) => Math.abs(h - mean[2]! - gu * (x - mean[0]!) - gv * (z - mean[1]!)) <= tol);
+}
+
 export function chunkCounts(bounds: Bounds, chunkSize: number): { nx: number; nz: number } {
   return {
     nx: Math.max(1, Math.ceil((bounds.maxX - bounds.minX) / chunkSize - 1e-9)),
@@ -95,7 +139,7 @@ export function chunkCounts(bounds: Bounds, chunkSize: number): { nx: number; nz
   };
 }
 
-function cellsAt(terrain: Terrain, bounds: Bounds, opts: DrapeOptions, tolerance: number): Cell[] | null {
+function cellsAt(terrain: HeightField, bounds: Bounds, opts: DrapeOptions, tolerance: number): Cell[] | null {
   const { nx, nz } = chunkCounts(bounds, opts.chunkSize);
   const flat = terrain.isFlat;
   const cells: Cell[] = [];
@@ -106,15 +150,30 @@ function cellsAt(terrain: Terrain, bounds: Bounds, opts: DrapeOptions, tolerance
     const size = Math.max(x1 - x0, z1 - z0);
     let tol = tolerance;
     let minCell = opts.minCell;
+    let own: FineBox | null = null as FineBox | null;
+    let big = false;
     if (fine) {
       for (const f of fine) {
         const b = f.box;
         if (x1 <= b.minX || x0 >= b.maxX || z1 <= b.minZ || z0 >= b.maxZ) continue;
         if (f.tolerance !== undefined) tol = Math.min(tol, f.tolerance);
         minCell = Math.min(minCell, f.minCell);
+        if (f.maxCell !== undefined && size > f.maxCell) big = true;
+        if (f.patches) own = f;
       }
     }
-    if (flat || size / 2 < minCell || planar(terrain, x0, z0, x1, z1, tol)) {
+    const level = (): boolean => {
+      if (!own?.patches) return planar(terrain, x0, z0, x1, z1, tol, terrain.meta.cell);
+      for (const p of own.patches) {
+        const xa = Math.max(x0, p.box.minX);
+        const xb = Math.min(x1, p.box.maxX);
+        const za = Math.max(z0, p.box.minZ);
+        const zb = Math.min(z1, p.box.maxZ);
+        if (xa < xb && za < zb && !planarWhere(p, xa, za, xb, zb, own.sample ?? terrain.meta.cell, own.toleranceAt ?? (() => tol))) return false;
+      }
+      return true;
+    };
+    if (flat || size / 2 < minCell || (!big && level())) {
       cells.push({ ix, iz, minX: x0, minZ: z0, maxX: x1, maxZ: z1 });
       if (cells.length > opts.maxCells) over = true;
       return;
@@ -136,7 +195,7 @@ function cellsAt(terrain: Terrain, bounds: Bounds, opts: DrapeOptions, tolerance
   return over ? null : cells;
 }
 
-export function groundCells(terrain: Terrain, bounds: Bounds, opts: DrapeOptions = DEFAULT_DRAPE): DrapeCells {
+export function groundCells(terrain: HeightField, bounds: Bounds, opts: DrapeOptions = DEFAULT_DRAPE): DrapeCells {
   let tolerance = opts.tolerance;
   for (let attempt = 0; attempt < 24; attempt++) {
     const cells = cellsAt(terrain, bounds, opts, tolerance);

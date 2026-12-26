@@ -10,9 +10,11 @@
  * scene is removed, so the two never z-fight whatever the order in systems.ts.
  */
 import type { HemisphereLight, Mesh, Object3D } from 'three';
+import { cornerOn } from '../../../shared/corner';
 import type { AreaFeature, GameContext, GameSystem, PathFeature, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
 import { downloadBytes, fetchBuffer, fetchJson, fetchList, fileSize, hasFile, track } from '../data';
 import type { Terrain } from '../terrain';
+import { WEAR_DIR, WEAR_GROUND, type WearGround } from '../wear/files';
 import { advanceWind, releaseWind, wind } from '../wind';
 import type { BuildOptions } from './build';
 import type { StreetOutlines } from './classify';
@@ -128,6 +130,26 @@ async function readIndex(ctx: GameContext, force: boolean): Promise<GroundIndex 
   }
 }
 
+/** The index with the corner's own chunks in place of the campus ones (shared/corner.ts), or as it was when the corner is off or its files don't fit. */
+async function withCorner(ctx: GameContext, index: GroundIndex): Promise<GroundIndex> {
+  if (!cornerOn) return index;
+  try {
+    if (!hasFile(ctx, WEAR_GROUND)) throw new Error('it has not been built');
+    const wear = await fetchJson<WearGround>(ctx, WEAR_GROUND);
+    if (wear.source !== index.source) throw new Error('it belongs to another campus ground');
+    for (const c of wear.chunks) if (!hasFile(ctx, WEAR_DIR + c.file)) throw new Error(`${c.file} is missing`);
+    const chunks = index.chunks.map((c) => {
+      const own = wear.chunks.find((w) => w.ix === c.ix && w.iz === c.iz);
+      return own ? { ...own, dir: WEAR_DIR } : c;
+    });
+    const sum = (key: 'triangles' | 'vertices'): number => chunks.reduce((s, c) => s + c[key], 0);
+    return { ...index, chunks, triangles: sum('triangles'), vertices: sum('vertices') };
+  } catch (e) {
+    console.warn(`[nature] the corner's ground is not used: ${(e as Error).message}. Fix: npx tsx labs/nature/tools/build-wear.ts`);
+    return index;
+  }
+}
+
 function removeStandIn(ctx: GameContext): void {
   const old = ctx.scene.getObjectByName('placeholder:terrain');
   if (!old) return;
@@ -193,7 +215,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
     stats.drawnChunks = view.chunks;
     stats.geometryBytes = view.geometryBytes;
     stats.textureBytes = mat.textureBytes();
-    stats.downloadBytes = downloadBytes('textures/nature/ground/') + downloadBytes(GROUND_DIR);
+    stats.downloadBytes = downloadBytes('textures/nature/ground/') + downloadBytes(GROUND_DIR) + (cornerOn ? downloadBytes(WEAR_DIR) : 0);
     stats.features = mat.features;
   };
 
@@ -214,7 +236,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
     let first = index.chunks.filter((c) => distanceTo(c, px, pz) <= START_REACH);
     if (!first.length) first = [index.chunks.reduce((a, b) => (distanceTo(a, px, pz) <= distanceTo(b, px, pz) ? a : b))];
     const pending = index.chunks.filter((c) => !first.includes(c));
-    const raw = (c: GroundIndexChunk): Promise<Uint8Array> => fetchBuffer(ctx, GROUND_DIR + c.file).then((b) => inflate(new Uint8Array(b), c.raw));
+    const raw = (c: GroundIndexChunk): Promise<Uint8Array> => fetchBuffer(ctx, (c.dir ?? GROUND_DIR) + c.file).then((b) => inflate(new Uint8Array(b), c.raw));
     const firstRaw = await track(ctx, Promise.all(first.map(raw)));
     if (gone) return;
 
@@ -405,7 +427,7 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
       if (gone) return;
       if (index) {
         try {
-          await load(ctx, index);
+          await load(ctx, await track(ctx, withCorner(ctx, index)));
           return;
         } catch (e) {
           // nothing is drawn yet at this point: the start chunks are read before anything is put in the scene

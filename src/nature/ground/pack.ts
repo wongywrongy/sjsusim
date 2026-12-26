@@ -40,6 +40,8 @@ export interface GroundIndexChunk {
   triangles: number;
   min: [number, number, number];
   max: [number, number, number];
+  /** Folder of the file when it is not GROUND_DIR. Set in the game only (system.ts withCorner), never in ground.json. */
+  dir?: string;
 }
 
 export interface GroundIndex {
