@@ -22,7 +22,7 @@ One line each. Newest last.
 - North Parking Garage counts as a campus building although it stands across San Fernando Street.
 - Landmark models, collision outlines, skips and the statue are placed through `data/overrides/` from now on; `labs/campus/` only fills gaps.
 - Interiors of the King Library and Morris Dailey Auditorium start before the Student Union is final, as facts plus calls into the shared kit.
-- No permanent dev server: it starts with each browser job on port 5170 and stops after it (`tools/with-server.mjs`). The old one ran into its two-hour limit.
+- No permanent dev server: it starts with each browser job on port 45170 and stops after it (`tools/with-server.mjs`). The old one ran into its two-hour limit.
 - Window glass casts shadows, except in a building whose interior is loaded.
 - Terraces, outside stairs and raised walks are data (`structure.json` per landmark, merged into `public/data/structures.json`), so people and cars can use them later without loading models.
 - Owner's order: fundamentals and assets first. Credits, guides and polish come after. The refs/ and license rules still hold, only the paperwork waits.

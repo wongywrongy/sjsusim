@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { needGpu } from '../../quiet.mjs';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-export const DEV_SERVER = 'http://127.0.0.1:5170';
+export const DEV_SERVER = 'http://127.0.0.1:45170';
 const WANT_GPU = process.env.SHOT_GPU_MATCH || 'RTX 4090';
 
 /** An error with the exit code the tool should end with. */

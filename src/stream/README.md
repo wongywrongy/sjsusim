@@ -107,7 +107,7 @@ only stops showing it once something better is on the GPU.
 
 `window.__stream`: `.stats` (memory, downloads, milliseconds), `.missing(60)` (items within 60 m that are behind),
 `.items()`. Don't hide the two groups for long: a mesh reaches the GPU by being drawn once, so while its group is
-hidden nothing new arrives and `window.__view` keeps waiting. The lab is http://127.0.0.1:5170/labs/perf/, the scripted
+hidden nothing new arrives and `window.__view` keeps waiting. The lab is http://127.0.0.1:45170/labs/perf/, the scripted
 run `node labs/perf/run.mjs` (it waits for the `gpu` lock).
 
 | File | |

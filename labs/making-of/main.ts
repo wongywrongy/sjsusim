@@ -1,8 +1,8 @@
 /**
  * The pass viewer: the real game with a bar of layers under it, seen from the recorder's fixed cameras.
  *
- *   node tools/with-server.mjs -- <browser>    then http://127.0.0.1:5170/labs/making-of/
- *   http://127.0.0.1:5170/labs/making-of/?cam=tower-hall-air&pass=depth
+ *   node tools/with-server.mjs -- <browser>    then http://127.0.0.1:45170/labs/making-of/
+ *   http://127.0.0.1:45170/labs/making-of/?cam=tower-hall-air&pass=depth
  *
  * Keys: 1 to 7 pick a layer, left and right change the camera, H hides the bar. In "final" the game runs and you can
  * walk; every other layer is a still, held where you stood. The layers themselves are in passes.ts.

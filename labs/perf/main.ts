@@ -1,7 +1,7 @@
 /**
  * Streaming lab: the game with the stream system in place of the stand-in buildings and models.
  *
- *   http://127.0.0.1:5170/labs/perf/            walk around; numbers in the corner
+ *   http://127.0.0.1:45170/labs/perf/            walk around; numbers in the corner
  *   ...?run=1&full=1                            the scripted run starts by itself; the report is in the console
  *   ...?quality=low&run=1&holes=1               at another quality level, checking for missing buildings
  *   ...?pose=12.5                               stand where the run is after 12.5 seconds

@@ -27,7 +27,7 @@ try {
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   page.on('pageerror', (e) => errors.push(String(e)));
   const t0 = Date.now();
-  await page.goto('http://127.0.0.1:5170/labs/interiors-morris_dailey/?at=outside' + (o.query ? `&${o.query}` : ''), { timeout: 90_000 });
+  await page.goto('http://127.0.0.1:45170/labs/interiors-morris_dailey/?at=outside' + (o.query ? `&${o.query}` : ''), { timeout: 90_000 });
   await page.waitForFunction('window.__ready === true', null, { timeout: 150_000 }).catch(async (e) => {
     console.log('not ready:', await page.evaluate(() => JSON.stringify({ text: document.body.innerText.slice(0, 600), stats: window.__stats ?? null })).catch(String));
     for (const x of [...new Set(errors)].slice(0, 12)) console.log('console error:', x.slice(0, 600));

@@ -174,7 +174,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 ## Working in a big swarm
 
 - **Memory is the bottleneck.** The PC has 31 GB and very little is free. One heavy process per agent at a time. Leave nothing running: no servers, browsers or Blender.
-- **Dev server:** http://127.0.0.1:5170 (game at `/`, labs at `/labs/<track>/`) is up only while a job needs it. Everything that runs under the `gpu` lock gets it automatically, `tools/shot.mjs` included. For a browser check without a lock: `node tools/with-server.mjs -- <command>`. Don't leave a server running.
+- **Dev server:** http://127.0.0.1:45170 (game at `/`, labs at `/labs/<track>/`) is up only while a job needs it. Everything that runs under the `gpu` lock gets it automatically, `tools/shot.mjs` included. For a browser check without a lock: `node tools/with-server.mjs -- <command>`. Don't leave a server running.
 - **Blender runs on the second machine first** (next section), so this PC's memory stays free for browsers. Use the CPU for builds and for shape previews: Cycles CPU, about 960x540, few samples, denoised. Save the GPU lock for final looks.
 - **Screenshots:** take several views per page load where you can. Everyone shares one queue.
 - **Check scripts** should finish in about a minute. Split slow ones into independent parts and run those together if memory allows. Never skip a check to save time.

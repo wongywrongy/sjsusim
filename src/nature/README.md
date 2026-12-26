@@ -4,7 +4,7 @@ Ground, grass and street furniture. Trees live in `src/nature/trees/` and belong
 
 ## Try it
 
-The shared dev server serves the lab: http://127.0.0.1:5170/labs/nature/
+The shared dev server serves the lab: http://127.0.0.1:45170/labs/nature/
 
 | Parameter | Meaning |
 |---|---|

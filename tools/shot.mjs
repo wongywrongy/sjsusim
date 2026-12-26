@@ -107,7 +107,7 @@ function parseArgs(args) {
     if (!existsSync(file)) usage(`"${url}" is not a URL and not an existing file`);
     url = pathToFileURL(file).href;
   }
-  o.url = url;
+  o.url = url.replace(/^http:\/\/127\.0\.0\.1:5170\//, 'http://127.0.0.1:45170/'); // the old port: Windows may reserve it
   o.out = resolve(o.pos[1]);
   if (!o.timeout) o.timeout = o.readyTimeout + o.wait + 90_000 + o.views.length * (o.wait + 30_000);
   return o;
@@ -116,7 +116,7 @@ function parseArgs(args) {
 // ---------- GPU lock ----------
 
 const opts = parseArgs(argv);
-const plain = !opts.evals.length && !opts.chromeArgs.length && opts.url.startsWith('http://127.0.0.1:5170/');
+const plain = !opts.evals.length && !opts.chromeArgs.length && opts.url.startsWith('http://127.0.0.1:45170/');
 const label = `${opts.url} ${1 + opts.views.length} picture(s)`;
 
 if (process.env.SHOT_TICKET) process.exit(await shared(opts)); // our turn, and maybe that of others with it

@@ -1,4 +1,4 @@
-/** The whole game with the streets added: http://127.0.0.1:5170/labs/streets/   Same URL parameters as the game. */
+/** The whole game with the streets added: http://127.0.0.1:45170/labs/streets/   Same URL parameters as the game. */
 import type { GameSystem, PathFeature } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import { startApp } from '../../src/app/start';

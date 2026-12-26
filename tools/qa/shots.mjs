@@ -4,7 +4,7 @@
 //   node tools/qa/shots.mjs <list.json | set name | -> [options]        "-" reads the list from stdin
 //
 //   --out DIR          Where relative "file" paths go. Default .tmp/qa/shots/<list name>
-//   --base URL         Site the pictures are taken from. Default http://127.0.0.1:5170 (the shared dev server)
+//   --base URL         Site the pictures are taken from. Default http://127.0.0.1:45170 (the shared dev server)
 //   --only a,b         Only shots whose name or file contains one of these
 //   --times 13,night   Views only: take each view at these hours, or the times of day the list names (day, golden, night)
 //   --size 1920x1080   Default size for shots that don't set their own

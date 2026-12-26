@@ -6,7 +6,7 @@
 //                        no lock and no GPU: a tiny picture drawn in software, without the drawn ground. Slow frames,
 //                        so its update() times mean nothing.
 //
-// The GPU lock brings the dev server (http://127.0.0.1:5170) with it; LAB_URL names another page. One headless Chrome,
+// The GPU lock brings the dev server (http://127.0.0.1:45170) with it; LAB_URL names another page. One headless Chrome,
 // speakers muted. The game needs WebGL, so
 // this one waits for the GPU lock like every other page with a picture.
 import { chromium } from 'playwright-core';
@@ -14,7 +14,7 @@ import { needGpu } from '../../../tools/quiet.mjs';
 
 const cpu = process.argv.includes('--cpu');
 const picture = process.argv.slice(2).find((a) => a.endsWith('.png'));
-const url = process.env.LAB_URL ?? `http://127.0.0.1:5170/labs/audio/game.html?ui=1${cpu ? '&with=ride&quality=low' : ''}`;
+const url = process.env.LAB_URL ?? `http://127.0.0.1:45170/labs/audio/game.html?ui=1${cpu ? '&with=ride&quality=low' : ''}`;
 const problems = [];
 const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);

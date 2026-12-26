@@ -1,6 +1,6 @@
 // Vite + Vitest config for the whole repo. App-shell-owned.
 //
-//   The lead runs the one shared dev server (npx vite --port 5170): game at http://127.0.0.1:5170/, lab pages at
+//   The lead runs the one shared dev server (npx vite --port 45170): game at http://127.0.0.1:45170/, lab pages at
 //   /labs/<track>/. In the swarm, use that one and don't start another.
 //   npm run dev            the same on port 5173, for working alone (strict port: it fails if 5173 is taken)
 //   npm run build          game only, into dist/, then the refs/ leak check

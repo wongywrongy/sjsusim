@@ -13,7 +13,7 @@ import sharp from 'sharp';
 process.chdir(fileURLToPath(new URL('../../../', import.meta.url)));
 const { pools } = JSON.parse(readFileSync('data/cache/wear/masks.json', 'utf8'));
 const js = `import('/labs/wear/mirror.ts').then(async (m) => [await m.shoot(${JSON.stringify(pools)}, 15.5), await m.shoot(${JSON.stringify(pools)}, 20.5)])`;
-const r = spawnSync(process.execPath, ['tools/shot.mjs', 'http://127.0.0.1:5170/?pos=203,-78&look=350,4&corner=1&quality=medium&ui=0', '.tmp/nature/wear/mirror_run.png', '--timeout', '400000', '--eval', js], { encoding: 'utf8', maxBuffer: 2 ** 28 });
+const r = spawnSync(process.execPath, ['tools/shot.mjs', 'http://127.0.0.1:45170/?pos=203,-78&look=350,4&corner=1&quality=medium&ui=0', '.tmp/nature/wear/mirror_run.png', '--timeout', '400000', '--eval', js], { encoding: 'utf8', maxBuffer: 2 ** 28 });
 const line = `${r.stdout}\n${r.stderr}`.split('\n').find((l) => l.includes('eval -> '));
 if (!line) throw new Error(`${r.stdout}${r.stderr}`.slice(-3000));
 const shots = JSON.parse(line.slice(line.indexOf('eval -> ') + 8));

@@ -4,7 +4,7 @@
 //   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
 //   node tools/lock-run.mjs npm -- npm install earcut   one at a time, first come first served
 // The integrated AMD chip is off limits (owner's order), so "igpu" is the same line as "gpu".
-// "gpu" jobs also get the dev server on http://127.0.0.1:5170 for as long as they run.
+// "gpu" jobs also get the dev server on http://127.0.0.1:45170 for as long as they run.
 // LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. LOCK_MIN_FREE_GB (default 2) is the RAM a new
 // "heavy" job needs to find free; one job may always run. Locks and tickets of dead processes are cleared.
 import { spawn } from 'node:child_process';
@@ -106,6 +106,6 @@ const run = () => new Promise((done) => {
   child.on('error', (e) => { console.error(`[lock:${name}]`, e.message); release(); done(127); });
   child.on('exit', (code) => { release(); done(code ?? 1); });
 });
-// Browser jobs find the dev server on port 5170: it starts with the job and stops after it (tools/with-server.mjs).
+// Browser jobs find the dev server on port 45170: it starts with the job and stops after it (tools/with-server.mjs).
 const wantsServer = name === 'gpu' && !/blender(\.exe|\.mjs)?\b/i.test(cmd.slice(0, 2).join(' '));
 process.exit(await (wantsServer ? (await import('./with-server.mjs')).withServer(run) : run()));

@@ -1,7 +1,7 @@
 /**
  * The whole game with the shared detail layer added:
  *
- *   http://127.0.0.1:5170/labs/surfaces/game.html?pos=178,0&look=60,3&time=15.5&quality=medium
+ *   http://127.0.0.1:45170/labs/surfaces/game.html?pos=178,0&look=60,3&time=15.5&quality=medium
  *
  * Same URL parameters as the game. Extra: surfaces=0 (without the layer, for before and after), strength=0..1.
  * `window.__surfaces` holds the system's numbers and the class table for trying values in the console.

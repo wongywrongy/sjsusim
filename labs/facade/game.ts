@@ -1,7 +1,7 @@
 /**
  * The facade kit's own GameSystem in the game, without the streaming track's tiles:
  *
- *   http://127.0.0.1:5170/labs/facade/game.html?pos=-60,-150&look=120,-4&time=14
+ *   http://127.0.0.1:45170/labs/facade/game.html?pos=-60,-150&look=120,-4&time=14
  *
  * Same URL parameters as the game. Extra: cell=96, near=150, far=340 (lod distances), tex=0 (no textures),
  * roofs=0 (without the roof colours measured from the city photos).

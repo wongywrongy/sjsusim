@@ -6,7 +6,7 @@
 //   node labs/audio/tools/render.mjs loop- --out .tmp/audio/renders-long     sustained layers alone, three minutes each
 //   node labs/audio/tools/render.mjs layer-ride --seconds 20 --seed 5
 //
-// Put `node tools/with-server.mjs -- ` in front: it brings up the dev server (http://127.0.0.1:5170) and takes it down
+// Put `node tools/with-server.mjs -- ` in front: it brings up the dev server (http://127.0.0.1:45170) and takes it down
 // again, and commands that overlap share it. LAB_URL names another page. One headless Chrome with the GPU off: there is
 // nothing to draw. Writes <id>.wav and <id>.json (peak before the safety stage, update() times, every scheduled sound).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ const option = (name, fallback) => {
 const out = resolve(root, option('out', '.tmp/audio/renders'));
 const seconds = Number(option('seconds', 0)) || undefined;
 const seed = Number(option('seed', 1));
-const url = process.env.LAB_URL ?? 'http://127.0.0.1:5170/labs/audio/?bare';
+const url = process.env.LAB_URL ?? 'http://127.0.0.1:45170/labs/audio/?bare';
 mkdirSync(out, { recursive: true });
 
 let browser;

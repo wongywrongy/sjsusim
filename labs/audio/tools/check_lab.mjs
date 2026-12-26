@@ -3,11 +3,11 @@
 //
 //   node tools/with-server.mjs -- node labs/audio/tools/check_lab.mjs
 //
-// with-server.mjs brings up the dev server (http://127.0.0.1:5170) and takes it down again; commands that overlap share
+// with-server.mjs brings up the dev server (http://127.0.0.1:45170) and takes it down again; commands that overlap share
 // it. LAB_URL names another page. One headless Chrome, GPU off, speakers muted.
 import { chromium } from 'playwright-core';
 
-const url = process.env.LAB_URL ?? 'http://127.0.0.1:5170/labs/audio/';
+const url = process.env.LAB_URL ?? 'http://127.0.0.1:45170/labs/audio/';
 const problems = [];
 const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);

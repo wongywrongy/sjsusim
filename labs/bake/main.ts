@@ -1,5 +1,5 @@
 /**
- * The game with the baked buildings swapped: http://127.0.0.1:5170/labs/bake/?models=before&pos=...&look=...&time=13
+ * The game with the baked buildings swapped: http://127.0.0.1:45170/labs/bake/?models=before&pos=...&look=...&time=13
  *
  *   ?models=before   the GLBs as they were before the bake, from .tmp/bake/before/ (tools/bake/bake.mjs does not write
  *                    them; copy them there first)

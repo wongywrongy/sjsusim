@@ -59,7 +59,7 @@ const game = await startApp({
 ```
 
 ```html
-<!-- labs/<track>/index.html: this is all the page needs. Open it at http://127.0.0.1:5170/labs/<track>/ -->
+<!-- labs/<track>/index.html: this is all the page needs. Open it at http://127.0.0.1:45170/labs/<track>/ -->
 <head><meta charset="utf-8" /><script>window.__ready = false;</script></head>
 <body><script type="module" src="./main.ts"></script></body>
 ```
@@ -144,7 +144,7 @@ Under automation (the screenshot tools) the start overlay is off, so pictures sh
 ## Screenshots
 
 ```
-node tools/shot.mjs "http://127.0.0.1:5170/?pos=-22,58&look=0,0" lawn.png --stats --view "pos=-262,-78&look=110,3" corner.png --view "pos=190,820,-60&look=0,-90" top.png
+node tools/shot.mjs "http://127.0.0.1:45170/?pos=-22,58&look=0,0" lawn.png --stats --view "pos=-262,-78&look=110,3" corner.png --view "pos=190,820,-60&look=0,-90" top.png
 ```
 
 One page load, one picture per `--view`. A lab page gets `--view` by defining `window.__shot = async (query) => { ... }`. For a whole batch, `tools/qa/shots.mjs` is quicker still (`tools/qa/README.md`). Both take the GPU lock themselves.

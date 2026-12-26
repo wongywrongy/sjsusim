@@ -2,7 +2,7 @@
  * Nature and ground lab: the ground, grass and street furniture around the Tower Hall lawn, under the
  * game's own sun and sky, driven through the same GameSystem factories the game uses.
  *
- *   http://127.0.0.1:5170/labs/nature/            (the shared dev server; see CLAUDE.md)
+ *   http://127.0.0.1:45170/labs/nature/            (the shared dev server; see CLAUDE.md)
  *
  * The app shell's parameters work here unchanged (src/app/params.ts):
  *   ?pos=x,z | x,y,z   ?look=yaw,pitch   ?time=hours   ?quality=low|medium|high   ?fly=1   ?debug=1

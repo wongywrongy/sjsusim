@@ -11,7 +11,7 @@ They record how this project is built. Nothing here is part of the game. All res
 | One picture from anywhere, now or back then | add `--camera "corner=?pos=304,0,-188&look=212,4&fly=1"` |
 | One film per camera from all checkpoints | `node tools/making-of/timelapse.mjs` |
 | Build the page from `making-of/journal.md` | `node tools/making-of/build-page.mjs` |
-| Look at the layers of the running game | `node tools/shot.mjs "http://127.0.0.1:5170/labs/making-of/?cam=tower-hall-air&pass=depth" out.png`, or `/labs/making-of/` under `npm run dev` |
+| Look at the layers of the running game | `node tools/shot.mjs "http://127.0.0.1:45170/labs/making-of/?cam=tower-hall-air&pass=depth" out.png`, or `/labs/making-of/` under `npm run dev` |
 | Lidar pictures, then height maps | `making-of/.venv/Scripts/python.exe tools/making-of/lidar/cloud.py`, then `pictures.py stills`, `orbit`, `web`, `spots`, and `maps.py` |
 
 The options are explained at the top of each script. A checkpoint named `gray-boxes`, `laser-heights`, `facade`, `landmark` or `final` also fills that column of the "same spot" strips; other names can use `--slot`. If `making-of/.venv` is gone, make a new one and install `laspy lazrs numba numpy pillow pyproj scipy`.

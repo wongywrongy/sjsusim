@@ -4,7 +4,7 @@
 //
 //   node labs/perf/run.mjs [--full] [--quality low|medium|high] [--holes] [--cpu 4] [--mbps 50] [--latency 30]
 //                          [--memory] [--with "models=1"] [--size 1920x1080] [--shots]
-//                          [--url http://127.0.0.1:5170/labs/perf/] [--out .tmp/perf/run-medium.json]
+//                          [--url http://127.0.0.1:45170/labs/perf/] [--out .tmp/perf/run-medium.json]
 //
 //   (nothing)   seven seconds of the route, for trying things out
 //   --full      the whole minute: for numbers that get reported
@@ -37,7 +37,7 @@ const [width, height] = (o.size ?? '1920x1080').split('x').map(Number);
 const cpu = Number(o.cpu ?? 1);
 const mbps = Number(o.mbps ?? 50);
 const latency = Number(o.latency ?? 30);
-const url = new URL(o.url ?? 'http://127.0.0.1:5170/labs/perf/');
+const url = new URL(o.url ?? 'http://127.0.0.1:45170/labs/perf/');
 url.searchParams.set('quality', quality);
 for (const [k, v] of new URLSearchParams(o.with ?? '')) url.searchParams.set(k, v);
 

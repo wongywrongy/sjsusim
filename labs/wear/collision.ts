@@ -1,7 +1,7 @@
 /**
  * Does everybody stand on what is drawn? Run in the game, corner on:
  *
- *   node tools/shot.mjs "http://127.0.0.1:5170/?pos=203,-78&look=350,4&corner=1&quality=medium" .tmp/nature/wear/x.png \
+ *   node tools/shot.mjs "http://127.0.0.1:45170/?pos=203,-78&look=350,4&corner=1&quality=medium" .tmp/nature/wear/x.png \
  *     --eval "import('/labs/wear/collision.ts').then((m) => m.run())"
  *
  * At every free place of the corner, on a grid and close to every edge in the ground, a ray straight down onto what is drawn

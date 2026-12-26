@@ -26,7 +26,7 @@ try {
   context.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   page.on('pageerror', (e) => { errors++; console.log('[page error]', e.message); });
   const t = Date.now();
-  await page.goto(o.game ? `http://127.0.0.1:5170/?pos=254,62&look=150,0&time=13&quality=${o.quality ?? 'medium'}` : `http://127.0.0.1:5170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });
+  await page.goto(o.game ? `http://127.0.0.1:45170/?pos=254,62&look=150,0&time=13&quality=${o.quality ?? 'medium'}` : `http://127.0.0.1:45170/labs/interiors-rec_center/${o.url ?? ''}`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240_000 });
   console.log(`ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   if (o.walk) {

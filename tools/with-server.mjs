@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Run a command with the dev server up on http://127.0.0.1:5170, and take the server down again afterwards.
+// Run a command with the dev server up on http://127.0.0.1:45170, and take the server down again afterwards.
 //   node tools/with-server.mjs -- node labs/audio/tools/check_lab.mjs
 // tools/lock-run.mjs does this by itself for the lock "gpu", so screenshots and browser checks need nothing.
 //
 // The first command starts a keeper that holds the server; everything that comes later shares it. The keeper takes the
 // server down IDLE_MS after the last command has finished, so it never outlives the work.
-// SJSU_NO_SERVER=1 skips all of it. A server that somebody runs by hand on 5170 is used and left alone.
+// SJSU_NO_SERVER=1 skips all of it. A server that somebody runs by hand on 45170 is used and left alone.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 5170;
+const PORT = 45170; // above the ports Windows reserves at random (1024 to 15000 on this PC)
 const dir = join(tmpdir(), `sjsu-campus-server-${PORT}`);
 const ownerDir = `${dir}.owner`;
 const leases = `${dir}.leases`;
