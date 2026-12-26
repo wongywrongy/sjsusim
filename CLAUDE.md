@@ -3,24 +3,38 @@
 The brief is `SWARM_PROMPT.md`. Read it. This file holds the shared rules, the commands and the checks.
 Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
-## What we are building now (owner, Dec 25, after version 1.0)
+## What we are building now (owner, Dec 25, late evening; replaces the triangle job)
 
-Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 8 agents at a time, the lead starts them.
+**Goal: a MacBook Air at medium, 60 fps on average, worst 1% above 45 fps, still true after 10 minutes, with no visible loss in looks.**
+At most 8 agents at a time, the lead starts them. Finish what is half done, then in this order:
 
-1. **Performance first**, with before and after numbers. Load time and download size count again (they didn't on Dec 24 and 25).
-   The baseline of version 1.0 is in `.tmp/perf/baseline/`. Measure with `tools/assets/measure-load.mjs` and `measure-sum.mjs`.
-2. **One corner at final quality:** the Student Union's south entrance, dining terrace and food court (Union Square) and the ground
-   outside, about x 170 to 250, z -150 to -75. Nothing made for it may show anywhere else until the owner approves: new shared
-   sheets, ground masks and decals are switched on for that corner only, through `shared/corner.ts` (`?corner=1`; off by default
-   until the performance numbers are in). Fixed cameras: `.tmp/lead/corner/views.json`, pictures from before in `before/` beside it.
-   **Triangle target (owner, Dec 25):** medium, all passes counted, under 1.0 M in a usual view and 1.5 M in the worst, with GPU and
-   CPU time checked too. Levels are chosen by size on screen (error under about 1 pixel), buildings 15 to 30k at full detail. Every
-   step gets before/after numbers and pictures at the 5 heaviest views and its own commit; under 3 % or worse looking: undo it.
-   **Memory (owner, Dec 25):** medium holds up to 1200 MB of textures and 350 MB of geometry. It starts at 700 MB of textures and goes up
-   only after 20 s of steady frame time; worse frames or a lost graphics context: back to 700 for the session. The extra is for what is
-   seen up close (Union corner, trees, walls at eye height, interiors), always KTX2, after the player can move, nearest first. The
-   "max" preset (medium's draws, 3 M triangles, 2000 MB) is only ever picked by the player. `?bench=1` is the benchmark.
-3. Then smart zones and schedule, characters, map edge, parking enforcement, roadworks, interactions, events.
+1. **Benchmark.** `?bench=1`: a fixed 60 second route past the 5 heaviest views, then a result screen (average fps, worst 1%, CPU ms, GPU ms
+   if available, draws, triangles, texture memory, preset, copy button). `?bench=10` loops for 10 minutes. The route also runs at half
+   resolution and says whether the CPU or the GPU is the limit. Done when two runs on this PC agree within 5%. **Then nobody optimizes
+   until the owner has run it on a Mac.**
+2. **Trees** (doesn't wait for the Mac). London plane only: baked branch cards in the middle, pictures from many angles with normals and
+   depth far away, no visible lines or popping, right at 3, 15, 40 and 100 m. The owner approves it before any other species.
+3. **Only what the Mac result calls for.** GPU limited: less leaf overlap, simpler materials, fewer pixels, then 3 building detail levels by
+   size on screen. CPU limited: merge fixed things that share a material, instancing, less work per frame; InstancedMesh2 on one prop type,
+   kept only if CPU time drops 10% or more. Hidden buildings: precomputed visibility in one dense spot with three-mesh-bvh offline, for
+   campus only if frame time there drops 10% or more. Goal met: skip this and spend the room on looks.
+4. **`docs/HOW_IT_WORKS.md`**, one page in plain words.
+
+**Don't:** use BatchedMesh in new code or batched-mesh-extensions (four older systems still have it: parked cars, street furniture, crowd,
+interiors; they stay until the Mac result says otherwise). Add a physics engine, React or another engine. Move to WebGPU. Keep a change that has no
+measured gain or looks worse. Optimize by triangle count alone.
+
+**After each job:** before and after numbers, 2 screenshots from the same camera, one line on what is weak, a commit.
+
+Still in force from before:
+- **One corner at final quality:** the Student Union's south entrance, dining terrace and food court (Union Square) and the ground
+  outside, about x 170 to 250, z -150 to -75. Nothing made for it may show anywhere else until the owner approves: it is switched on through
+  `shared/corner.ts` (`?corner=1`, off by default). Fixed cameras: `.tmp/lead/corner/views.json`, pictures from before in `before/` beside it.
+- **Memory:** medium holds up to 1200 MB of textures and 350 MB of geometry. It starts at 700 MB of textures and goes up only after 20 s of
+  steady frame time; worse frames or a lost graphics context: back to 700 for the session. Extra textures are KTX2, loaded after the player can
+  move, nearest first. The "max" preset is only ever picked by the player.
+- `docs/LEAN.md` part 1 and `docs/LIFE.md` say where the campus is going (order: section 10 of LIFE.md). After the noon rush, that waits for
+  the jobs above.
 
 - **Stay inside the medium budgets.** If it doesn't fit, cut detail on far things before variety. A bake that isn't clearly better in
   the game gets dropped.
