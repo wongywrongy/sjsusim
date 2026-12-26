@@ -5,7 +5,7 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 
 ## What we are building now (owner, Dec 25, after version 1.0)
 
-Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 7 agents at a time, the lead starts them.
+Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.md. At most 8 agents at a time, the lead starts them.
 
 1. **Performance first**, with before and after numbers. Load time and download size count again (they didn't on Dec 24 and 25).
    The baseline of version 1.0 is in `.tmp/perf/baseline/`. Measure with `tools/assets/measure-load.mjs` and `measure-sum.mjs`.
@@ -13,6 +13,9 @@ Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.m
    outside, about x 170 to 250, z -150 to -75. Nothing made for it may show anywhere else until the owner approves: new shared
    sheets, ground masks and decals are switched on for that corner only, through `shared/corner.ts` (`?corner=1`; off by default
    until the performance numbers are in). Fixed cameras: `.tmp/lead/corner/views.json`, pictures from before in `before/` beside it.
+   **Triangle target (owner, Dec 25):** medium, all passes counted, under 1.0 M in a usual view and 1.5 M in the worst, with GPU and
+   CPU time checked too. Levels are chosen by size on screen (error under about 1 pixel), buildings 15 to 30k at full detail. Every
+   step gets before/after numbers and pictures at the 5 heaviest views and its own commit; under 3 % or worse looking: undo it.
 3. Then smart zones and schedule, characters, map edge, parking enforcement, roadworks, interactions, events.
 
 - **Stay inside the medium budgets.** If it doesn't fit, cut detail on far things before variety. A bake that isn't clearly better in
