@@ -24,6 +24,7 @@ import { FIXED_DT, PLAYER } from '../player/state';
 import { Assets } from './assets';
 import { type Composition, composeSystems } from './compose';
 import { type AppContext, PLACEHOLDER, QUALITY, type StepClock } from './context';
+import { Gate } from './gate';
 import { Heightfield } from './heightfield';
 import { SystemRunner, connectSteps, runFrame, startSystems } from './loop';
 import { type ViewParams, formatView, mergeView, parseParams } from './params';
@@ -33,6 +34,7 @@ import { type RenderScale, decide, scaleMode, startState } from './resolution';
 import { isDefaultSlot, isSlot } from './slots';
 import { nightFactor, sunPosition, wrapHours } from './sun';
 import { systems as defaultSystems } from './systems';
+import { Compiler } from '../stream/compile';
 import { settings as playerSettings } from '../ui/settings';
 import { UI } from '../ui/ui';
 import { DEFAULT_HOURS, type World, buildWorld, checkManifest } from './world';
@@ -494,6 +496,9 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     syncTime();
   };
 
+  const compiler = new Compiler(renderer, scene, camera);
+  const gate = new Gate(renderer, scene, { build: (what) => compiler.ahead(what), track: (job) => ctx.track(job) });
+
   let last = performance.now();
   let frame = 0;
   let hudAt = 0;
@@ -509,7 +514,11 @@ async function boot(options: StartOptions, params: ViewParams, home: ViewParams 
     renderer.info.reset();
     runFrame(dt, controller, runner, placeCamera);
 
+    // Only while something loads: afterwards there is nothing new, and looking costs a walk through the scene.
+    const watch = pending.size > 0 || settled < 3;
+    if (watch) gate.before();
     renderer.render(scene, camera);
+    if (watch) gate.after();
     frame++;
     readStats(renderer, stats, frame, level);
     stats.scale = renderScale.value;

@@ -555,6 +555,14 @@ function arrayTexture(data: Uint8Array, px: number, srgb: boolean, anisotropy: n
   return t;
 }
 
+/** A context map of one pixel: open ground, far from everything. */
+function openGround(): DataTexture {
+  const t = new DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+  t.colorSpace = NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted: number = ALL_FEATURES): GroundMaterial {
   const quality = ctx.quality;
   // Low: one sample per surface instead of two, and no ripples.
@@ -595,8 +603,18 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     uGPaseoC: { value: [PASEO_7TH.phase[0], PASEO_7TH.phase[1], PASEO_7TH.inlay / 2, 1] },
     uGCtx: { value: null as DataTexture | null },
     uGCtxBox: { value: [0, 0, 1, 1] },
-    uGCtxScale: { value: [1, 0, 1, 0] },
+    uGCtxScale: { value: [2, 0, 5, 0] }, // of `openGround()`: 2 m to planting, 5 m to a wall, no crown
   };
+  const share = (): void => {
+    Object.assign(sharedContext, { texture: uniforms.uGCtx.value, box: uniforms.uGCtxBox.value, scale: uniforms.uGCtxScale.value });
+    sharedContext.version++;
+  };
+  // The map comes after the player can walk. Until then one pixel stands in for it: the programs of the ground and the
+  // grass are built with a map from the start, because building them again would stop the picture for a second.
+  if (allowed & FEATURE.context) {
+    uniforms.uGCtx.value = openGround();
+    share();
+  }
 
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.name = 'nature:ground';
@@ -619,7 +637,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
   };
 
   let texturesOn = false;
-  let contextOn = false;
+  let contextOn = false; // the real map is in
   let features = 0;
   let textureBytes = Math.round((NOISE_SIZE * NOISE_SIZE * 4 * 4) / 3);
   const baseDefines = { ...material.defines };
@@ -627,7 +645,6 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
     let m = mask & allowed;
     if (!texturesOn) m &= ~(FEATURE.textures | FEATURE.normals | FEATURE.stochastic);
     if (!(m & FEATURE.textures)) m &= ~(FEATURE.normals | FEATURE.stochastic);
-    if (!contextOn) m &= ~FEATURE.context;
     if (m === features && material.version > 0 && !force) return;
     features = m;
     const defines: Record<string, unknown> = { ...baseDefines };
@@ -718,11 +735,7 @@ export function createGroundMaterial(ctx: GameContext, gridAngle: number, wanted
       uniforms.uGCtxScale.value = [255 * planted.unit, planted.zero * planted.unit, 255 * walls.unit, walls.zero * walls.unit];
       if (!contextOn) textureBytes += at.width * at.height * 4;
       contextOn = true;
-      sharedContext.texture = t;
-      sharedContext.box = uniforms.uGCtxBox.value;
-      sharedContext.scale = uniforms.uGCtxScale.value;
-      sharedContext.version++;
-      apply(wantedNow);
+      share();
     },
     loaded,
     dispose() {
