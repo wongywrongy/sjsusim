@@ -2,10 +2,11 @@
  * THE SHADER PART of the corner at final quality (shared/corner.ts). Runs only while the corner is on: it is loaded then, and it
  * adds text to three's chunks behind `#ifdef CD_ON`, in front of the surface layer's (src/surfaces/chunks.ts).
  *
- *   CD_CONCRETE  the Student Union's su_concrete: board-marked or cast concrete from the shared sheets, by half of its picture
+ *   CD_CONCRETE  the Student Union's su_concrete: board-marked or cast concrete from the shared sheets, by half of its picture.
+ *                Every 4 m of board marks start at another board and are stained in the world, so that no repeat shows
  *   CD_PANEL     su_panel: one panel of the sheet per panel of the building
  *   CD_SCREEN    su_screen: the bent rim of each perforated panel
- *   CD_GLASS     su_glass: clear from inside and after dark, a dark mirror from outside by day
+ *   CD_GLASS     su_glass: clear shop glass; from outside by day a mirror picture lies over the lit room
  *   CD_KIT       the new model: sheet by the kind of each piece (vertex alpha), and its own bake on the second UV set.
  *                Picture A is the glTF occlusion slot (light, read by src/light) with age in alpha, picture B `cdOwn`
  *
@@ -54,6 +55,39 @@ float cdHere() {
 	vec2 e = min( p.xz - cdBox.xy, cdBox.zw - p.xz );
 	return cdGo.x * clamp( min( e.x, e.y ) / cdGo.y, 0.0, 1.0 );
 }
+float cdHash( vec2 p ) {
+	vec3 q = fract( p.xyx * 0.1031 );
+	q += dot( q, q.yzx + 33.33 );
+	return fract( ( q.x + q.y ) * q.z );
+}
+float cdNoise( vec2 p ) {
+	vec2 i = floor( p ), f = p - i;
+	f *= f * ( 3.0 - 2.0 * f );
+	return mix( mix( cdHash( i ), cdHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( cdHash( i + vec2( 0.0, 1.0 ) ), cdHash( i + 1.0 ), f.x ), f.y );
+}
+#if defined( CD_CONCRETE ) || defined( CD_KIT )
+// Board edges on the board sheet (blender/detail/sheets.py, board()), as shares of its 4 m. The first is where the sheet repeats.
+const float cdEdge[ 14 ] = float[ 14 ]( 0.0, 0.07287, 0.14097, 0.21283, 0.29222, 0.34872, 0.42335, 0.49006, 0.55887, 0.61619, 0.69128, 0.74148, 0.82598, 0.89121 );
+/**
+ * Every 4 m were cast against other boards: each stretch of wall starts at another board of the sheet, half of them mirrored.
+ * It always starts and ends at a board's edge, so no seam shows. uv: on the sheet. Returns -1 where mirrored, and the tone of that cast.
+ */
+vec2 cdCast( inout vec2 uv, vec3 n ) {
+	vec2 g = vec2( n.x * 0.8603 - n.z * 0.5098, - n.z * 0.8603 - n.x * 0.5098 ); // along the building's walls
+	float side = abs( g.x ) > abs( g.y ) ? step( 0.0, g.x ) : 2.0 + step( 0.0, g.y );
+	vec2 cell = vec2( floor( uv.x ) + 31.0 * side, floor( uv.y ) + 7.0 );
+	float pick = cdHash( cell ), turn = cdHash( cell + 71.0 ) < 0.5 ? - 1.0 : 1.0;
+	uv.x = turn * ( uv.x - floor( uv.x ) ) + cdEdge[ int( pick * 13.999 ) ];
+	return vec2( turn, 0.93 + 0.14 * cdHash( cell + 13.0 ) );
+}
+/** Slow stains over meters of concrete, in the world, so they never repeat: damp and soot, longer than wide on walls. */
+vec3 cdStain( vec3 n ) {
+	vec3 p = cameraPosition - vViewPosition * mat3( viewMatrix );
+	vec2 q = abs( n.y ) > 0.7 ? p.xz * 0.5 : vec2( p.x * 0.3505 - p.z * 1.3701, p.y * 0.35 );
+	float a = cdNoise( q * 0.55 ) * 0.6 + cdNoise( q * 1.7 + 19.0 ) * 0.4 - 0.5;
+	return 1.0 + a * vec3( 0.26, 0.28, 0.32 );
+}
+#endif
 #ifdef CD_GLASS
 	float cdInside = 0.0; // 1: this pane is seen from inside the building
 #endif
@@ -83,9 +117,16 @@ float cdW = cdGo.x;
 		vec3 cdC = diffuseColor.rgb;
 		vec3 cdBump = vec3( 0.0 );
 		if ( cdSheet >= 0.0 ) {
-			vec2 cdUv = vec2( vCdUv.x, 1.0 - vCdUv.y );
-			vec4 cdA = textureGrad( cdMap, vec3( cdUv, cdSheet * 2.0 ), dFdx( cdUv ), dFdy( cdUv ) );
-			vec4 cdB = textureGrad( cdMap, vec3( cdUv, cdSheet * 2.0 + 1.0 ), dFdx( cdUv ), dFdy( cdUv ) );
+			vec2 cdUv = vec2( vCdUv.x, 1.0 - vCdUv.y ), cdDx = dFdx( cdUv ), cdDy = dFdy( cdUv );
+			vec2 cdTurn = vec2( 1.0 );
+			vec3 cdWall = inverseTransformDirection( cdN, viewMatrix );
+			if ( cdKind == 2 ) {
+				cdTurn = cdCast( cdUv, cdWall );
+				cdDx.x *= cdTurn.x; cdDy.x *= cdTurn.x;
+			}
+			if ( cdKind == 1 || cdKind == 2 ) cdC *= cdTurn.y * cdStain( cdWall );
+			vec4 cdA = textureGrad( cdMap, vec3( cdUv, cdSheet * 2.0 ), cdDx, cdDy );
+			vec4 cdB = textureGrad( cdMap, vec3( cdUv, cdSheet * 2.0 + 1.0 ), cdDx, cdDy );
 			vec3 cdS = cdLinear( cdA.rgb );
 			vec3 cdS2 = cdUse[ int( cdSheet ) ];
 			cdC *= mix( vec3( 1.0 ), cdS / cdMean[ int( cdSheet ) ].rgb, cdS2.z );
@@ -93,7 +134,7 @@ float cdW = cdGo.x;
 			cdAge( mix( 0.5, cdA.a, cdS2.x ), cdC, cdRough );
 			cdC *= mix( 1.0, cdB.w, 0.8 * cdS2.z );
 			mat3 cdF = cdFrame( vCdUv, cdN );
-			cdBump += cdS2.y * ( cdF[ 0 ] * ( cdB.x * 2.0 - 1.0 ) + cdF[ 1 ] * ( cdB.y * 2.0 - 1.0 ) );
+			cdBump += cdS2.y * ( cdF[ 0 ] * cdTurn.x * ( cdB.x * 2.0 - 1.0 ) + cdF[ 1 ] * ( cdB.y * 2.0 - 1.0 ) );
 		}
 		#ifdef USE_AOMAP
 		{
@@ -140,18 +181,28 @@ float cdW = cdGo.x;
 				float cdSheet = 2.0;
 				vec3 cdOld = vec3( 0.716, 0.730, 0.738 );
 			#endif
-			vec2 cdT = vec2( cdUv.x, - cdUv.y );
-			vec4 cdA = textureGrad( cdMap, vec3( cdT, cdSheet * 2.0 ), dFdx( cdT ), dFdy( cdT ) );
-			vec4 cdB = textureGrad( cdMap, vec3( cdT, cdSheet * 2.0 + 1.0 ), dFdx( cdT ), dFdy( cdT ) );
+			vec2 cdT = vec2( cdUv.x, - cdUv.y ), cdDx = dFdx( cdT ), cdDy = dFdy( cdT );
+			vec2 cdTurn = vec2( 1.0 );
+			vec3 cdSlow = vec3( 1.0 );
+			#ifdef CD_CONCRETE
+				vec3 cdWall = inverseTransformDirection( cdN, viewMatrix );
+				if ( cdBoard ) {
+					cdTurn = cdCast( cdT, cdWall );
+					cdDx.x *= cdTurn.x; cdDy.x *= cdTurn.x;
+				}
+				cdSlow = cdTurn.y * cdStain( cdWall );
+			#endif
+			vec4 cdA = textureGrad( cdMap, vec3( cdT, cdSheet * 2.0 ), cdDx, cdDy );
+			vec4 cdB = textureGrad( cdMap, vec3( cdT, cdSheet * 2.0 + 1.0 ), cdDx, cdDy );
 			vec3 cdS2 = cdUse[ int( cdSheet ) ];
-			vec3 cdC = cdOld * mix( vec3( 1.0 ), cdLinear( cdA.rgb ) / cdMean[ int( cdSheet ) ].rgb, cdS2.z ) * mix( 1.0, cdB.w, 0.8 * cdS2.z );
+			vec3 cdC = cdOld * cdSlow * mix( vec3( 1.0 ), cdLinear( cdA.rgb ) / cdMean[ int( cdSheet ) ].rgb, cdS2.z ) * mix( 1.0, cdB.w, 0.8 * cdS2.z );
 			float cdRough = cdB.z;
 			cdAge( mix( 0.5, cdA.a, cdS2.x ), cdC, cdRough );
 			#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
 				cdC *= vColor.rgb;
 			#endif
 			mat3 cdF = cdFrame( cdUv, cdN );
-			vec3 cdNew = normalize( cdN + cdS2.y * ( cdF[ 0 ] * ( cdB.x * 2.0 - 1.0 ) + cdF[ 1 ] * ( cdB.y * 2.0 - 1.0 ) ) );
+			vec3 cdNew = normalize( cdN + cdS2.y * ( cdF[ 0 ] * cdTurn.x * ( cdB.x * 2.0 - 1.0 ) + cdF[ 1 ] * ( cdB.y * 2.0 - 1.0 ) ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb, cdC, cdW );
 			roughnessFactor = mix( roughnessFactor, cdRough, cdW );
 			normal = normalize( mix( normal, cdNew, cdW ) );

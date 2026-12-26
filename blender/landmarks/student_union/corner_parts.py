@@ -166,6 +166,8 @@ def tower(k):
     (a, b), (c, d), (_, z1) = P.T_BASE_U, P.T_BASE_V, P.T_BASE_Z
     ring = [(a, c, 0), (b, c, 0), (b, d, 0), (a, d, 0)]
     foot = jt(-13)
+    # Boards stand upright on the ribs. Each rib has a stretch of its own, which src/corner/exterior/shader.ts casts against other boards.
+    boards = lambda rib: lambda s, t: np.stack([t / 4 + rib + .001, s / 4 + .01], -1)
     with k.on(ground=foot, res=.7):
         k.sweep(ring, chamfer([(.008, foot - .1), (.008, z1 + .008), (-.3, z1 + .008)], [0, .02, 0], closed=False), "board", BOARD, 4.0, ring=True)
         for i in range(4):
@@ -174,8 +176,8 @@ def tower(k):
             o = np.cross(e, (0, 0, 1.0))
             for j in range(8):
                 m = p + e * L * (j + .5) / 8
-                k.sweep([m + (0, 0, foot - .1), m + (0, 0, z1 - .24)], chamfer([(.106, 0), (.106, .066), (-.106, .066), (-.106, 0)], .014, closed=False), "board", BOARD, 4.0,
-                        up=o, caps=(False, True), bevel=.014)
+                k.sweep([m + (0, 0, foot - .1), m + (0, 0, z1 - .24)], chamfer([(.106, 0), (.106, .066), (-.106, .066), (-.106, 0)], .014, closed=False), "board", BOARD,
+                        boards(8 * i + j), up=o, caps=(False, True), bevel=.014)
 
 
 # ------------------------------------------------------------------------------------------------------ dining terrace
