@@ -9,6 +9,7 @@ G, S, CEIL, TOP, HIGH = F.G, F.S, F.CEIL, F.TOP, F.HIGH
 W, E, N, CS = F.SPLIT, F.WALL_E, F.WALL_N, F.CORRIDOR
 FRONT = 1.93                                                        # glass between the corridor and the gym [P 35]
 STEPS = (4.8, 29.2)
+CURTAIN = (F.COURTS[0] + F.COURTS[1]) / 2                             # the divider hangs between the first two courts [2024 tour]
 HALF, WIDE = 12.8, 7.62                                             # half length and half width of a school court (84 x 50 ft)
 
 
@@ -16,6 +17,7 @@ def build(B):
     B.zone("gym", ["hall", "south", "cardio"])
     ground(B)
     courts(B)
+    gear(B)
     steps(B)
     corridor(B)
     upper(B)
@@ -52,7 +54,6 @@ def ground(B):
     wall(B, (E, N), (E, CS), G, CEIL, C.WHITE, [Gap(N - 27.0, N - 25.2, G, 2.4), Gap(N - 0.6, N + 0.6, G, 2.4)], base=C.BASE, t=0.2)
     door_shut(B, "gym_store", (E, 27.0), (E, 25.2), G, 2.23, "closed", "gym", "Equipment room", C.DOOR)
     door_shut(B, "east_exit", (E, 0.6), (E, -0.6), G, 2.23, "closed", "corridor", "Exit stair", C.DOOR)
-    m.box(E - 0.06, 6.5, 0.35, E, 24.0, 2.25, C.PAD, skip="E")
     # glass to the corridor: storefront with three openings and columns with blue pads [P 35]
     gaps = [(10.6 - 4.4 - 0.95, 10.6 - 4.4 + 0.95, 2.5), (28.0 - 4.4 - 0.95, 28.0 - 4.4 + 0.95, 2.5), (45.4 - 4.4 - 0.95, 45.4 - 4.4 + 0.95, 2.5)]
     glazing(B, (4.4, FRONT), (54.0, FRONT), G, 3.1, step=2.067, transoms=(2.5,), frame=C.FRAME, gaps=gaps)
@@ -98,6 +99,85 @@ def courts(B):
     for i, c in enumerate(F.COURTS):
         for k, (u, v) in enumerate(((c - 3, F.MID_V - 6), (c + 2.5, F.MID_V - 8), (c + 3, F.MID_V + 7), (c - 2, F.MID_V + 8.5))):
             B.spot("court%d.%d" % (i + 1, k + 1), "stand", u, v, 90 if v < F.MID_V else 270, "gym")
+
+
+def board(m, u, z, sg=-1):
+    """A scoreboard on the north wall: navy, two rows of dark windows with a few lit figures. Words left out."""
+    y = N - 0.09
+    m.box(u - 1.45, y, z, u + 1.45, N, z + 1.05, ("satin", "#14223f"), skip="N")
+    q = y - 0.004
+    lit = ("screen", "#ffb35a")
+    for x0, x1, z0, z1 in ((-0.42, 0.42, 0.62, 0.95), (-1.30, -0.80, 0.42, 0.80), (0.80, 1.30, 0.42, 0.80), (-1.30, -0.95, 0.10, 0.30), (0.95, 1.30, 0.10, 0.30), (-0.20, 0.20, 0.18, 0.42), (-0.62, -0.34, 0.12, 0.32), (0.34, 0.62, 0.12, 0.32)):
+        m.upright((u + x1, q), (u + x0, q), z + z0, z + z1, ("satin", "#070a10"))
+        k = 2 if x1 - x0 > 0.45 else 1
+        for i in range(k):
+            c, h = u + x0 + (x1 - x0) * (i + 0.5) / k, (z1 - z0) * 0.36
+            for dz in (-h, 0, h):
+                m.upright((c + h * 0.45, q - 0.003), (c - h * 0.45, q - 0.003), z + (z0 + z1) / 2 + dz - 0.012, z + (z0 + z1) / 2 + dz + 0.012, ("satin", "#ff9d3c"))
+            for dx in (h * 0.45, -h * 0.45):
+                m.upright((c + dx + 0.012, q - 0.003), (c + dx - 0.012, q - 0.003), z + (z0 + z1) / 2 - h, z + (z0 + z1) / 2 + h, ("satin", "#ff9d3c"))
+    for x in (-1.05, 1.05):                                     # where the names of the sides would stand
+        m.upright((u + x + 0.22, q), (u + x - 0.22, q), z + 0.86, z + 0.93, ("satin", "#e8ebee"))
+
+
+def gear(B):
+    """What hangs and stands in the gym in the 2024 tour: the divider between two courts, scoreboards, a volleyball net, wood seats folded against the wall."""
+    m = B.m
+    u = CURTAIN
+    a, b = 2.75, 29.95
+    navy, net = ("fabric", "#22366a"), ("paint", "#f2eee2")
+    n = 34
+    wave = [(u + 0.045 * math.sin(i * 1.9), a + (b - a) * i / n) for i in range(n + 1)]
+    for p, q in zip(wave, wave[1:]):
+        for lo, hi, c in ((G + 0.02, G + 2.45, navy), (G + 2.45, 10.6, net)):
+            m.upright(p, q, lo, hi, c)
+            m.upright(q, p, lo, hi, c)
+    for i in range(6):                                              # white tapes that pull it up
+        v = a + 0.4 + (b - a - 0.8) * i / 5
+        for du, k in ((-0.055, -1), (0.055, 1)):
+            p, q = (u + du, v - 0.03), (u + du, v + 0.03)
+            m.upright(*((p, q) if k > 0 else (q, p)), G + 0.05, 10.6, ("satin", "#f1f1ee"))
+    m.cyl((u, a, 10.62), (u, b, 10.62), 0.06, C.TRUSS, 8, caps=True)
+    B.stop((u, a), (u, b), G - 0.5, 10.6)
+    for c, off in ((F.COURTS[0], 2.2), (F.COURTS[1], 2.2)):
+        board(m, c + off, 3.05)
+    # volleyball: white lines along the court, a net over the middle line
+    c, h = F.COURTS[0], G + 0.012
+    white = lambda pts: C.ribbon(m, pts, 0.05, h, C.LINE)
+    for c in F.COURTS:
+        white([(c - 4.5, F.MID_V - 9), (c + 4.5, F.MID_V - 9), (c + 4.5, F.MID_V + 9), (c - 4.5, F.MID_V + 9), (c - 4.5, F.MID_V - 9)])
+        for s in (-3, 3):
+            white([(c - 4.5, F.MID_V + s), (c + 4.5, F.MID_V + s)])
+    c = F.COURTS[0]
+    v, lo, hi = F.MID_V, G + 1.43, G + 2.43
+    for s in (-5.3, 5.3):
+        m.cyl((c + s, v, G), (c + s, v, G + 2.55), 0.045, ("powder", "#2a2d2f"), 8, caps=True)
+        m.cyl((c + s, v, G), (c + s, v, G + 1.85), 0.14, C.PAD, 6, caps=True)
+        B.block(rect(c + s - 0.14, v - 0.14, c + s + 0.14, v + 0.14), G - 0.3, G + 2.5)
+    for z0, z1 in ((lo, lo + 0.05), (hi - 0.07, hi)):
+        for p, q in (((c - 5.3, v), (c + 5.3, v)), ((c + 5.3, v), (c - 5.3, v))):
+            m.upright(p, q, z0, z1, ("fabric", "#f4f3ee"))
+    for s in (-4.6, 4.6):
+        m.box(c + s - 0.03, v - 0.008, lo, c + s + 0.03, v + 0.008, hi, ("fabric", "#f4f3ee"))
+    t = ("fabric", "#2c3036")
+    for i in range(1, 76):                                          # the net itself: 14 cm squares of thin cord
+        x = c - 5.3 + 10.6 * i / 76
+        m.upright((x - 0.004, v), (x + 0.004, v), lo, hi, t)
+        m.upright((x + 0.004, v), (x - 0.004, v), lo, hi, t)
+    for j in range(1, 7):
+        z = lo + (hi - lo) * j / 7
+        m.upright((c - 5.3, v), (c + 5.3, v), z - 0.004, z + 0.004, t)
+        m.upright((c + 5.3, v), (c - 5.3, v), z - 0.004, z + 0.004, t)
+    B.stop((c - 5.3, v), (c + 5.3, v), lo - 0.1, hi)
+    # seats folded away against the east wall
+    v0, v1 = 8.0, 22.5
+    for k in range(5):
+        x = E - 1.15 + 0.06 * k
+        z = G + 0.42 + 0.36 * k
+        m.box(x, v0, z - 0.30, E, v1, z, C.WOOD, skip="BE", grain=(0, 1, 0))
+        m.upright((x + 0.05, v1), (x + 0.05, v0), z - 0.36, z - 0.30, ("satin", "#5a4a38"))
+    m.box(E - 1.10, v0 + 0.05, G, E, v1 - 0.05, G + 0.12, ("satin", "#0e1834"), skip="BE")
+    B.block(rect(E - 1.15, v0, E, v1), G - 0.3, G + 1.9)
 
 
 def steps(B):

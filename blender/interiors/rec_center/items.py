@@ -410,31 +410,25 @@ def boulder():
     m.box(-3.3, -2.5, 0.0, 3.3, 2.5, 0.28, ("leather", "#2c5fa6"), skip="B")
     for x in (-1.1, 1.1):
         m.box(x - 0.01, -2.5, 0.28, x + 0.01, 2.5, 0.283, ("leather", "#1d437b"), skip="BSNEW")
+    from . import common as C
+    from .hall import hold
     rng = random.Random(9)
-    n = 11
-    rows = [(0.28, 0.86, 0.80), (1.1, 1.05, 1.0), (2.1, 1.12, 1.08), (3.0, 0.95, 0.9), (3.7, 0.55, 0.5)]
-    pts = []
-    for z, kx, ky in rows:
-        a0 = rng.random() * 0.4
-        pts.append([(1.75 * kx * math.cos(a0 + 2 * math.pi * i / n) * (0.86 + 0.28 * rng.random()), 1.2 * ky * math.sin(a0 + 2 * math.pi * i / n) * (0.86 + 0.28 * rng.random()), z + (0.25 * (rng.random() - 0.5) if z > 0.5 else 0))
-                    for i in range(n)])
-    greys = [("cast", c) for c in ("#8d9092", "#9b9e9f", "#7f8385", "#a7a9a8")]
-    colours = ["#e2502c", "#f2b41b", "#2f8fce", "#4aa84f", "#d84f8f", "#f0f0ec"]
-    for a, b in zip(pts, pts[1:]):
-        for i in range(n):
-            j = (i + 1) % n
-            for t in ((a[i], a[j], b[j]), (a[i], b[j], b[i])):
-                m.face(list(t), greys[rng.randrange(4)])
-                e, f = [tuple(t[k][x] - t[0][x] for x in range(3)) for k in (1, 2)]
-                nn = unit((e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]))
-                for _ in range(2):
-                    w = sorted((rng.random(), rng.random()))
-                    c = tuple(t[0][x] * w[0] + t[1][x] * (w[1] - w[0]) + t[2][x] * (1 - w[1]) for x in range(3))
-                    from .hall import hold
-                    hold(m, c, nn, 0.05 + 0.05 * rng.random(), ("plastic", colours[rng.randrange(6)]), rng)
-    top = (0.1, 0.0, 3.95)
-    for i in range(n):
-        m.face([pts[-1][i], pts[-1][(i + 1) % n], top], greys[i % 4])
+    n, rows = 26, 13                                                # the same sprayed skin as the wall [2024 tour]
+    def r_(w, k):
+        body = 0.80 + 0.36 * math.sin(math.pi * min(1.0, 0.12 + k * 0.80)) - 0.62 * max(0.0, k - 0.72) ** 1.4 * 3.2
+        return max(0.02, body * (1 + 0.09 * math.sin(2 * w + 1.0 + 1.5 * k) + 0.06 * math.sin(5 * w + 4 * k)))
+    def at(w, k):
+        return (1.75 * r_(w, k) * math.cos(w), 1.2 * r_(w, k) * math.sin(w), 0.28 + 3.65 * k)
+    grid = [[at(2 * math.pi * i / n, j / rows) for j in range(rows + 1)] for i in range(n + 1)]
+    C.sheet(m, grid, ("cast", "#85847f"))
+    m.face([grid[i][rows] for i in range(n)], ("cast", "#85847f"))
+    colours = ["#c8354a", "#d8a82a", "#2b5f93", "#2f7d6a", "#4b3a68", "#d97a2c"]
+    for i in range(150):
+        w, k = 2 * math.pi * rng.random(), 0.06 + 0.84 * rng.random()
+        c, p, q = at(w, k), at(w + 0.03, k), at(w, k + 0.02)
+        e, f = [tuple(z[x] - c[x] for x in range(3)) for z in (p, q)]
+        nn = unit((e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]))
+        hold(m, c, nn, 0.055 + 0.075 * rng.random(), ("plastic", colours[int(w * 2.4) % 6]), rng)
     return dict(mesh={"": m}, size=[6.6, 5.0, 4.0], solid=[[-1.75, -1.15, 1.75, 1.15, 0, 3.6]], spots=[dict(kind="stand", p=[2.6, 0], yawDeg=180), dict(kind="stand", p=[0, -2.1], yawDeg=90)])
 
 

@@ -50,6 +50,7 @@ def build(B):
     lobby(B)
     climbing(B)
     strength(B)
+    ledges(B)
     stair(B)
     upper(B)
     roofs(B)
@@ -67,17 +68,10 @@ def ground(B):
     hard = [corner] + [p for p in curve()[::-1] if p[0] < -25.0] + [D1, D0, (-34.5, 25.1), (-36.55, 25.1), (-36.55, 22.85), (-36.55, 20.05), (-44.0, 20.05), (-44.0, 19.0),
                                                                     (-28.2, 19.0), (-28.2, -0.7), (-24.9, -0.7)]
     m.flat(hard, G, C.STONE)
-    for k in range(int((33 + 0.7) / 1.2)):                          # joints of the large boards
-        v = -0.7 + 1.2 * k
-        if v < 19:
-            m.flat(rect(-28.2, v - 0.006, -24.9, v + 0.006), G + 0.004, C.JOINT)
-    for v in (19.9, 21.1, 22.3, 23.5, 24.7, 25.9, 27.1, 28.3, 29.5):
-        us = crossings(hard, v)
-        if len(us) >= 2:
-            m.flat(rect(us[0] + 0.02, v - 0.006, us[-1] - 0.02, v + 0.006), G + 0.004, C.JOINT)
-    pad = [(-50.07, 2.05), (-36.9, 8.45), (-36.9, 12.4), (-50.07, 6.0)]
+    C.stone(m, hard)
+    pad = [(-50.07, 2.05), (-36.9, 8.45), (-36.9, 3.2), (-35.0, 3.2), (-34.4, 13.6), (-50.07, 6.0)]      # rubber round the corner of the rock too [2024 tour]
     m.flat(pad, G, C.BLACKRUB)
-    lounge = [(-50.07, 6.0), (-36.9, 12.4), (-36.9, -1.2), (-28.2, -1.2), (-28.2, 19.0), (-44.0, 19.0), (-44.0, 20.05), (-50.07, 20.05)]
+    lounge = [(-50.07, 6.0), (-34.4, 13.6), (-35.0, 3.2), (-36.9, 3.2), (-36.9, -1.2), (-28.2, -1.2), (-28.2, 19.0), (-44.0, 19.0), (-44.0, 20.05), (-50.07, 20.05)]
     C.boards(m, lounge, G, C.WOOD, C.WOODS)
     m.flat([(-28.2, -1.2), (-28.0, -1.2), (-28.0, -0.7), (-28.2, -0.7)], G, C.WOOD)
     fit = [(-24.9, -0.7), (F.SPLIT, -0.7), (F.SPLIT, 33.5), (-23.5, 33.5), corner]
@@ -173,7 +167,7 @@ def walls(B):
     C.window_bars(B, (-21.85, 33.5), (F.SPLIT, 33.5), 0.52, 3.0, posts=[2.06 * k for k in range(1, 10)], stop=False)
     C.daylight(B, [(F.SPLIT, 33.5), (-21.85, 33.5)], 0.52, 3.0, 0.75)
     # the back of the climbing wall, and the wall to the activity court with a door and a window
-    wall(B, (-36.9, -1.2), (-36.9, 8.45), G, CEIL, C.WHITE, base=C.BASE)
+    wall(B, (-36.9, -1.2), (-36.9, 8.45), G, CEIL, ("paint", "#ece4cf"), [Gap(7.1, 8.1, G, 2.23)], base=C.BASE)
     a, b = (-28.0, -1.2), (-36.9, -1.2)
     s = lambda u: -28.0 - u
     wall(B, a, b, G, CEIL, ("paint", "#3a6ea9"), [Gap(s(-28.8), s(-32.2), 1.1, 3.0), Gap(s(-33.4), s(-35.4), G, 2.5)], base=C.BASE, t=0.35)
@@ -200,6 +194,20 @@ def strength(B):
         for v in (5.6, 12.9, 22.2, 26.6):
             B.prop(kinds[k % 5], u, v, yaw=180 if k % 2 else 0)
             k += 1
+
+
+def ledges(B):
+    """Low white walls with an oak cap between the stone walk and the machines [2024 tour]."""
+    m = B.m
+    B.on("ground")
+    for a, b in ((0.2, 4.4), (8.2, 11.6)):
+        r = rect(-25.05, a, -24.75, b)
+        for i in range(4):
+            m.upright(r[i], r[(i + 1) % 4], G, G + 0.70, C.WHITE)
+        m.box(-25.09, a - 0.04, G + 0.70, -24.71, b + 0.04, G + 0.77, C.WOOD, skip="B", grain=(0, 1, 0))
+        B.block(r, G - 0.3, G + 0.77)
+    for v in (5.0, 7.6):
+        B.prop("bin_grey", -24.9, v, yaw=180)
 
 
 def lobby(B):
@@ -262,42 +270,50 @@ def climbing(B):
     P = lambda s, o, z: (a[0] + d[0] * s - n[0] * o, a[1] + d[1] * s - n[1] * o, z)
     top = 9.7
     rng = random.Random(5)
-    cols, rows = 11, 7
-    grid = []
-    for i in range(cols + 1):
-        s = L * i / cols
-        col = []
-        for j in range(rows + 1):
-            z = G + (top - G) * j / rows
-            t = i / cols
-            o = 0.12 + 0.55 * max(0, math.sin(t * math.pi * 3.0)) * (j / rows) ** 1.4 + (0.32 * rng.random() if 0 < i < cols and 0 < j < rows else 0.05)
-            if i in (0, cols):
-                o = 0.05
-            col.append(P(min(L - 0.02, max(0.02, s + (0.35 * (rng.random() - 0.5) if 0 < i < cols else 0))), o, z))
-        grid.append(col)
-    greys = [("cast", "#8d9092"), ("cast", "#9b9e9f"), ("cast", "#7f8385"), ("cast", "#a5a7a6")]
-    holds = ["#e2502c", "#f2b41b", "#2f8fce", "#4aa84f", "#d84f8f", "#f0f0ec", "#7b4fb0"]
-    for i in range(cols):
-        for j in range(rows):
-            p, q, r, s = grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]
-            two = [(p, q, r), (p, r, s)] if (i + j) % 2 else [(p, q, s), (q, r, s)]
-            for t in two:
-                m.face(list(t), greys[rng.randrange(4)])
-                nn = unit(tuple((t[1][(x + 1) % 3] - t[0][(x + 1) % 3]) * (t[2][(x + 2) % 3] - t[0][(x + 2) % 3]) - (t[1][(x + 2) % 3] - t[0][(x + 2) % 3]) * (t[2][(x + 1) % 3] - t[0][(x + 1) % 3]) for x in range(3)))
-                for _ in range(4):
-                    w = sorted((rng.random(), rng.random()))
-                    c = tuple(t[0][x] * w[0] + t[1][x] * (w[1] - w[0]) + t[2][x] * (1 - w[1]) for x in range(3))
-                    hold(m, c, nn, 0.05 + 0.06 * rng.random(), ("plastic", holds[(i * 3 + rng.randrange(3)) % 7]), rng)
+    # one smooth skin of sprayed concrete: slow swells, a belly over head height, a nose at the east end [2024 tour; P 38]
+    cols, rows = 34, 16
+    def out(t, z):
+        k = (z - G) / (top - G)
+        o = 0.40 + 0.26 * math.sin(t * 7.1 + 0.6) * (0.35 + 0.65 * k) + 0.16 * math.sin(t * 17.0 + 2.6 * k) * (0.4 + 0.6 * k) + 0.30 * math.sin(math.pi * min(1.0, k * 1.15)) ** 2 * (0.5 + 0.5 * math.sin(t * 11.0 + 4.0))
+        o += 0.55 * math.exp(-((t - 0.07) / 0.09) ** 2) * (0.75 + 0.35 * math.sin(k * 5.0))
+        return max(0.12, o) * min(1.0, (1.0 - t) * 14 + 0.12)
+    ts = [i / cols for i in range(cols + 1)]
+    grid = [[P(min(L - 0.02, max(0.02, L * t)), out(t, G + (top - G) * j / rows), G + (top - G) * j / rows) for j in range(rows + 1)] for t in ts]
+    rock = ("cast", "#8b8a85")
+    C.sheet(m, grid, rock)
+    e = grid[0]                                                     # its side towards the lounge
+    for j in range(rows):
+        z0, z1 = e[j][2], e[j + 1][2]
+        m.face([P(-0.03, 0.0, z0), e[j], e[j + 1], P(-0.03, 0.0, z1)], ("cast", "#807f79"))
+    m.upright(P(-0.045, 0.34, 0)[:2], P(-0.02, 0.56, 0)[:2], 1.35, 1.95, ("satin", "#5b5f61"))
+    face = lambda t, z: P(L * t, out(t, z) + 0.004, z)
+    def at(t, z):
+        c, x, y = face(t, z), face(t + 0.004, z), face(t, z + 0.05)
+        e1, e2 = [tuple(q[i] - c[i] for i in range(3)) for q in (x, y)]
+        return c, unit((e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]))
+    for i in range(420):                                            # sockets for the holds
+        c, nn = at(0.02 + 0.96 * rng.random(), G + 0.3 + 8.8 * rng.random())
+        hold(m, c, nn, 0.016, ("satin", "#4c4b48"), rng, 0.05)
+    routes = ["#c8354a", "#2b5f93", "#c8354a", "#2b5f93", "#4b3a68", "#d8a82a", "#c8354a", "#2f7d6a", "#d97a2c", "#4b3a68", "#d8a82a", "#2b5f93", "#c94f8a", "#c8354a"]
+    for r_, col in enumerate(routes):                               # each route is one color and wanders upwards
+        t = 0.035 + 0.93 * r_ / (len(routes) - 1)
+        z = G + 0.7 + 0.5 * rng.random()
+        while z < top - 0.5:
+            tt = min(0.985, max(0.015, t + 0.022 * math.sin(z * 1.3 + r_) + 0.030 * (rng.random() - 0.5)))
+            c, nn = at(tt, z)
+            hold(m, c, nn, 0.06 + 0.12 * rng.random() ** 2, ("plastic", col), rng)
+            z += 0.24 + 0.34 * rng.random()
     m.flat([(-50.55, 1.8), (-36.6, 8.55), (-36.9, 9.2), (-50.3, 2.8)], top, C.WHITE)
     m.upright((-36.6, 8.55), (-50.55, 1.8), top, 10.16, C.WHITE)
     m.upright((-36.55, 8.53), (-36.96, 8.42), CEIL, top, C.WHITE)      # from the end of the climbing wall to the wall upstairs
     B.stop(a, b, G - 1, 10.2)
-    B.stop(P(0.3, 0.55, 0)[:2], P(L - 0.3, 0.55, 0)[:2], G - 0.2, 3.0, clear=True)
+    B.stops([P(-0.03, 0, 0)[:2], P(-0.03, 1.0, 0)[:2], P(2.2, 0.95, 0)[:2], P(L - 0.3, 0.75, 0)[:2]], G - 0.2, 3.0, clear=True)
+    dots(B)
     for k in range(9):                                              # ropes from drums at the top
-        s = 1.2 + (L - 2.4) * k / 8
-        m.cyl(P(s, 0.95, top - 0.35), P(s + 0.35, 0.95, top - 0.35), 0.16, C.DARK, 8, caps=True)
-        c = ("fabric", "#e0702a")
-        x, y, _ = P(s + 0.17, 1.02, 0)
+        s = 3.0 + (L - 4.2) * k / 8
+        m.cyl(P(s, 1.12, top - 0.35), P(s + 0.35, 1.12, top - 0.35), 0.16, C.DARK, 8, caps=True)
+        c = ("fabric", ("#a85a34", "#8c4a3a", "#b9793c")[k % 3])
+        x, y, _ = P(s + 0.17, 1.18, 0)
         m.box(x - 0.012, y - 0.012, G + 0.25, x + 0.012, y + 0.012, top - 0.3, c, skip="TB")
     # boulder on its mats
     B.prop("rc_boulder", -42.6, 13.0, yaw=20)
@@ -318,16 +334,57 @@ def climbing(B):
         B.spot("climb.%d" % (k + 1), "stand", u, v, 0, "climbing")
 
 
-def hold(m, c, n, r, surf, rng):
-    """One hold: a small low pyramid."""
+def dots(B):
+    """The plain wall beside the rock: a door, and a cloud of small dark darts, dense at the foot and thinning out upwards [2024 tour]."""
+    m = B.m
+    u, v0, v1 = -36.9 + 0.014, -1.0, 8.3
+    rng = random.Random(21)
+    face = lambda v, z: (u, v, z)
+    step = 0.105
+    dark = ("satin", "#1f2122")
+    for j in range(int((CEIL - 0.15 - G) / step)):
+        z = G + 0.14 + step * j
+        for i in range(int(6.0 / step)):
+            v = v0 + step * i
+            k = (z - G) / 3.7
+            reach = 5.6 * (1.0 - 0.62 * k ** 1.5)                   # how far from the corner the cloud goes at this height
+            d = (v - v0) / max(0.4, reach)
+            if rng.random() > 1.35 - 1.25 * d ** 2 - 0.25 * k:
+                continue
+            a = (0.6 if (i + j) % 2 else -0.6) + (0.9 * (rng.random() - 0.5) if d > 0.6 else 0.0)
+            c, s = math.cos(a) * 0.062, math.sin(a) * 0.062
+            o = (-s * 0.38, c * 0.38)
+            zz = z + (0.05 * (rng.random() - 0.5) if d > 0.6 else 0.0)
+            m.face([face(v - c, zz - s), face(v - o[0], zz - o[1]), face(v + c, zz + s), face(v + o[0], zz + o[1])], dark)
+    door_shut(B, "rock_store", (-36.9, 5.9), (-36.9, 6.9), G, 2.23, "closed", "lounge", "Equipment", C.WARM)
+    # a stand with this week's notices, our own
+    B.prop("poster_stand", -34.6, 0.9, yaw=20)
+
+
+def hold(m, c, n, r, surf, rng, deep=0.8):
+    """One hold: a lump with a rounded top, longer one way; sockets (deep < 0.1) are flat dots."""
     ref = (0, 0, 1) if abs(n[2]) < 0.9 else (1, 0, 0)
     u = unit((ref[1] * n[2] - ref[2] * n[1], ref[2] * n[0] - ref[0] * n[2], ref[0] * n[1] - ref[1] * n[0]))
     v = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
-    a0 = rng.random() * 6.28
-    ring = [tuple(c[x] + (u[x] * math.cos(a0 + 2.094 * k) + v[x] * math.sin(a0 + 2.094 * k)) * r for x in range(3)) for k in range(3)]
-    tip = tuple(c[x] + n[x] * r * 0.8 for x in range(3))
-    for k in range(3):
-        m.face([ring[k], ring[(k + 1) % 3], tip], surf)
+    a0, long = rng.random() * 6.28, 0.62 + 0.5 * rng.random()
+    if deep < 0.1:
+        m.face([tuple(c[x] + (u[x] * math.cos(1.571 * k) + v[x] * math.sin(1.571 * k)) * r for x in range(3)) for k in range(4)], surf)
+        return
+    k_ = 6
+    def ring(q, h):
+        out = []
+        for k in range(k_):
+            w = 2 * math.pi * k / k_
+            p, s = math.cos(w) * q, math.sin(w) * q * long
+            e, f = p * math.cos(a0) - s * math.sin(a0), p * math.sin(a0) + s * math.cos(a0)
+            out.append(tuple(c[x] + (u[x] * e + v[x] * f) * r + n[x] * r * h for x in range(3)))
+        return out
+    low, high = ring(1.0, 0.0), ring(0.62, deep * 0.62)
+    for k in range(k_):
+        j = (k + 1) % k_
+        m.face([low[k], low[j], high[j]], surf)
+        m.face([low[k], high[j], high[k]], surf)
+    m.face(high, surf)
 
 
 def stair(B):

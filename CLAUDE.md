@@ -6,8 +6,9 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 ## What we are building now (owner, Dec 25, the last word; replaces every earlier order)
 
 If `docs/LEAN.md`, `docs/LIFE.md` or `docs/STATUS.md` disagree with this, this wins. Finish what is half done, don't redo finished work.
-**One job at a time, in order (owner, Dec 26, later than the 8 agent limit).** Finish, commit and show a job, then start the next. The lead reads "just proceed with
-everything" as: where a job below says "stop for approval", post the pictures and go on; the owner corrects afterwards. The Mac result still has to come from the owner.
+**Up to five subagents at once (owner, Dec 26 afternoon: "probably faster to work this with subagents max 5"; replaces "one job at a time").** Each agent
+owns its folders and one job, then takes the next one of its lane. Where a job below says "stop for approval", post the pictures and go on; the owner corrects
+afterwards. The Mac result still has to come from the owner.
 
 **Names are close parodies (owner, Dec 26), as in the GTA games:** a car brand or shop may sound like the real one with a few letters changed, so the joke is obvious
 (Fjord, Merced-Benz). Never the exact real name. Badges, signs, colors and layouts stay our own drawings, no copied or traced logos. SJSU's own logos, seals and mascot stay out.

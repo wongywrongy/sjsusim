@@ -71,6 +71,11 @@ Rooms are added here as they are checked against the owner's reference videos (l
 | Student Union, lower | Snack room | real look, estimated sizes | video 2025 | size of the kitchen; what stands behind the counter; two coolers stand in for a vending machine |
 | Student Union, lower | Billiards: 8 tables, shelves, window to the coffee shop | real layout, estimated sizes | video 2025 | distance between tables, about 0.4 m; carpet pattern |
 | Student Union, lower | Coffee shop | real look and counter side, invented sizes | video 2025, through the window | everything away from the window |
+| Rec Center, ground | Climbing hall: smooth concrete wall, boulder, dotted wall with a door, black rubber floor | real look, estimated sizes | video 2024 | which wall the dots are on, a guess; the far end of the climbing wall |
+| Rec Center, ground | Gym: pale wood, curtain between the courts, volleyball net, scoreboards, folded seats | real look, estimated places | video 2024 | which courts the curtain and the net stand on that day; the painted emblem is left out on purpose |
+| Rec Center, upper | Running track round the gym | real look and place, estimated widths | video 2024 | railing: glass in the video, bars and glass here |
+| Rec Center, ground | Entrance floor: long stone boards, low white walls with wood caps | real look, estimated plan | video 2024 | where the machines stand |
+| Rec Center, upper | Multi-activity court | real grey floor and striped wall, estimated sizes | video 2024, through the door; photos | scoreboard missing; tables stood on it in the video |
 
 How people use floor 8, for the library regulars (part B3): few people, far apart, one to a table, the west end near the light first; nobody sits at a stranger's table
 while others are free; chairs are left pulled out or turned to the window. Seen in 18 seconds of video, so a guess.

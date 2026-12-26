@@ -1,23 +1,25 @@
 """Pieces this building is made of: slabs with coloured edges, cheap rails, columns, window bands seen from inside, light lines."""
 import math
 
-from ..kit.mesh import ccw, rect, triangulate, unit
+from ..kit.mesh import ccw, cross, rect, sub, tint_of, triangulate, unit
 from ..kit.parts import along, frame_bar
 from . import facts as F
+
+G_ = F.G
 
 # read off the photographs by eye
 WHITE = ("paint", "#eef0ef")
 WARM = ("paint", "#e3e1da")
 CEILING = ("gypsum", "#f1f2f0")
 TRAY = ("gypsum", "#e4e6e4")
-STONE = ("terrazzo", "#c4beb3")
+STONE = ("tile", "#b3a697")                                          # long boards of stone look, warm grey brown [2024 tour]
 STONE2 = ("terrazzo", "#b8b2a7")
-JOINT = ("rubber", "#8f8d86")
+JOINT = ("rubber", "#7f766b")
 RUB = ("rubber", "#b0aa9f")                                          # pale fields with grey triangles [P 24, 32]
 RUB2 = ("rubber", "#96928b")
 RUB3 = ("rubber", "#75736f")
 BLACKRUB = ("rubber", "#26282a")
-TRACK = ("rubber", "#26507f")
+TRACK = ("rubber", "#1f3350")                                        # dark navy in the 2024 tour
 LINE = ("satin", "#f3f4f2")
 MAPLE = ("laminate", "#d8bd8f")
 MAPLES = [("laminate", c) for c in ("#dac092", "#d5b98a", "#ddc497", "#d2b685")]
@@ -187,6 +189,49 @@ def shift(path, d):
 
 
 # ------------------------------------------------------------------------------------------------------------- slabs
+def sheet(m, grid, surf):
+    """A smooth curved surface through grid[i][j], seen from the side where i runs right and j runs up."""
+    a, b = len(grid), len(grid[0])
+    p, nn, uv, tri = [], [], [], []
+    s = 0.0
+    for i in range(a):
+        if i:
+            s += math.dist(grid[i][0], grid[i - 1][0])
+        for j in range(b):
+            q = grid[i][j]
+            du = sub(grid[min(a - 1, i + 1)][j], grid[max(0, i - 1)][j])
+            dv = sub(grid[i][min(b - 1, j + 1)], grid[i][max(0, j - 1)])
+            p.append(q)
+            nn.append(unit(cross(du, dv)))
+            uv.append((s, q[2]))
+            if i < a - 1 and j < b - 1:
+                k = i * b + j
+                tri += [(k, k + b, k + b + 1), (k, k + b + 1, k + 1)]
+    m._bucket(surf).add(p, nn, uv, uv, tint_of(surf), tri)
+
+
+def stone(m, ring, L=1.2, w=0.3):
+    """Joints of the long stone boards, laid along v and staggered by thirds."""
+    u0, u1 = min(p[0] for p in ring), max(p[0] for p in ring)
+    v0, v1 = min(p[1] for p in ring), max(p[1] for p in ring)
+    for i in range(int((u1 - u0) / w) + 1):
+        u = u0 + w * i
+        run = None
+        for k in range(int((v1 - v0) / 0.3) + 2):                       # the long joint, as far as the floor goes
+            v = v0 + 0.3 * k
+            here = inside(ring, (u + 0.01, v)) and inside(ring, (u + 0.01, v + 0.3))
+            if here and run is None:
+                run = v
+            if not here and run is not None:
+                m.flat(rect(u - 0.0035, run, u + 0.0035, v), G_ + 0.004, JOINT)
+                run = None
+        v = v0 + L * (i % 3) / 3
+        while v < v1:
+            if inside(ring, (u + 0.02, v)) and inside(ring, (u + w - 0.02, v)):
+                m.flat(rect(u, v - 0.0035, u + w, v + 0.0035), G_ + 0.004, JOINT)
+            v += L
+
+
 def fascia(m, path, lo, hi, surf):
     """The upright edge of a floor along an opening, seen from the right-hand side of the path."""
     for a, b in zip(path, path[1:]):
