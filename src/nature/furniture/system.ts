@@ -26,7 +26,7 @@
  *     them are cast by the far model (a third instanced mesh per kind that only the shadow passes draw),
  *     because a shadow pass repeats every triangle and the near models have seven times as many.
  */
-import { type BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, type IUniform, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { BufferAttribute, type BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, type IUniform, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AreaFeature, GameContext, GameSystem, PathFeature, PointFeature, Polygon, QualityLevel, XZ } from '../../../shared/types';
@@ -114,8 +114,16 @@ const NEAR_RANGE: Record<FurnitureKind, number> = {
 };
 /** Nothing is drawn beyond this, per quality level. */
 const FAR_RANGE: Record<QualityLevel, number> = { low: 120, medium: 250, high: 350 };
-/** Small things are not drawn as far as that: a parking meter is a few pixels at 100 m. */
-const FAR_CAP: Partial<Record<FurnitureKind, number>> = { parking_meter: 110, parking_meter_twin: 110 };
+/**
+ * Small things are not drawn as far as that: a rack or a bollard is ten pixels high at 85 m. On high they go on for a while.
+ * Everything fades out over the last part of its way (`FADE`), so that nothing pops.
+ */
+const FAR_CAP: Partial<Record<FurnitureKind, number>> = {
+  parking_meter: 90, parking_meter_twin: 90, bike_rack: 85, bollard: 85, path_bollard_light: 100, bench: 120, picnic_table: 130,
+  waste_bin: 110, precast_bin: 110, recycling_bin: 110, round_planter: 130, emergency_phone: 180,
+};
+const FAR_CAP_SCALE: Record<QualityLevel, number> = { low: 0.8, medium: 1, high: 1.6 };
+const FADE = 0.25;
 /** Kinds whose far model casts a shadow on medium and high: posts tall enough for the shadow to be missed. */
 const FAR_SHADOWS: ReadonlySet<FurnitureKind> = new Set<FurnitureKind>([...LAMP_KINDS, 'street_light']);
 /** A camera that moves further than this in one frame was put somewhere else: levels start afresh, so a view looks the same however it was reached. */
@@ -235,8 +243,9 @@ function bytesOf(g: BufferGeometry): number {
  * One opaque material for all furniture. Metalness and roughness come from the texture coordinates, the
  * glow from the colour's alpha. It must stay opaque: that is what makes three write an alpha of 1 whatever
  * the vertex alpha says.
+ * With `fades` things dissolve towards the reach of their kind (`aReach` on every vertex, meters), each as a whole.
  */
-function createMaterial(glow: IUniform<Vector3>): MeshStandardMaterial {
+function createMaterial(glow: IUniform<Vector3>, fades = false): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ vertexColors: true });
   material.name = 'nature:furniture';
   material.onBeforeCompile = (shader) => {
@@ -251,15 +260,23 @@ function createMaterial(glow: IUniform<Vector3>): MeshStandardMaterial {
     let v = shader.vertexShader;
     v = put(v, '#include <common>', '#include <common>\nvarying vec2 vFurn;');
     v = put(v, '#include <color_vertex>', '#include <color_vertex>\n\tvFurn = uv;');
+    if (fades) {
+      v = put(v, 'varying vec2 vFurn;', 'varying vec2 vFurn;\nattribute float aReach;\nflat varying float vFurnLeft;');
+      v = put(v, 'vFurn = uv;', `vFurn = uv;\n\tvFurnLeft = ( aReach - distance( ( modelMatrix * instanceMatrix[ 3 ] ).xyz, cameraPosition ) ) / ( aReach * ${FADE} );`);
+    }
     shader.vertexShader = v;
     let f = shader.fragmentShader;
     f = put(f, '#include <common>', '#include <common>\nvarying vec2 vFurn;\nuniform vec3 uFurnGlow;');
     f = put(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( vFurn.y, 0.05, 1.0 );');
     f = put(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vFurn.x, 0.0, 1.0 );');
     f = put(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR_ALPHA\n\ttotalEmissiveRadiance += uFurnGlow * vColor.rgb * vColor.a;\n#endif');
+    if (fades) {
+      f = put(f, 'varying vec2 vFurn;', 'varying vec2 vFurn;\nflat varying float vFurnLeft;');
+      f = put(f, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n\tif ( vFurnLeft < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;');
+    }
     shader.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => 'nature-furniture-1';
+  material.customProgramCacheKey = () => `nature-furniture-2${fades ? '-fade' : ''}`;
   return material;
 }
 
@@ -301,6 +318,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   let run = 0;
   let group: Group | null = null;
   let material: MeshStandardMaterial | null = null;
+  /** For the far models. */
+  let fading: MeshStandardMaterial | null = null;
   let kinds: KindState[] = [];
   let quality: QualityLevel = 'medium';
   let stats = emptyStats(FAR_RANGE.medium);
@@ -408,7 +427,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
   };
 
   const makeMesh = (k: KindState, geometry: BufferGeometry, name: string): InstancedMesh => {
-    const mesh = new InstancedMesh(geometry, material!, Math.max(1, k.items.length));
+    const mesh = new InstancedMesh(geometry, name === LOD_KEYS[FAR] ? fading! : material!, Math.max(1, k.items.length));
     mesh.name = `furniture:${k.kind}:${name}`;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.count = 0;
@@ -462,6 +481,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
             geometry.dispose();
             return;
           }
+          if (lod === FAR) geometry.setAttribute('aReach', new BufferAttribute(new Float32Array(geometry.getAttribute('position').count).fill(Math.sqrt(k.bands.farIn)), 1));
           k.buckets[lod] = makeBucket(k, lod, geometry);
           if (lod === FAR) k.shade = makeShade(k, geometry);
           k.state[lod] = 'ready';
@@ -622,6 +642,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       group.matrixAutoUpdate = false;
       ctx.scene.add(group);
       material = createMaterial(glow);
+      fading = createMaterial(glow, true);
 
       const [index, props, points, areas, paths] = await track(
         ctx,
@@ -659,7 +680,7 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
         const prop = info ? undefined : props?.models?.[kind];
         return {
           kind,
-          bands: lodBands(Math.min(NEAR_RANGE[kind], far), Math.min(far, FAR_CAP[kind] ?? far)),
+          bands: lodBands(Math.min(NEAR_RANGE[kind], far), Math.min(far, (FAR_CAP[kind] ?? far) * FAR_CAP_SCALE[quality])),
           box: (info ? (footOf(info.foot) ?? footprintOf(info.bbox)) : footOf(prop?.foot)) ?? FOOTPRINTS[kind],
           files: info ? [under(DIR, info.files?.lod0), under(DIR, info.files?.lod1)] : [under(propsDir, prop?.files?.lod0), under(propsDir, prop?.files?.lod1)],
           items: [],
@@ -747,7 +768,8 @@ export function createFurnitureSystem(options: FurnitureSystemOptions = {}): Gam
       group?.removeFromParent();
       group = null;
       material?.dispose();
-      material = null;
+      fading?.dispose();
+      material = fading = null;
       data = { points: [], areas: [], paths: [] };
       surveyed = [];
       footprints = [];
