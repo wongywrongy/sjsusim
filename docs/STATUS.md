@@ -37,6 +37,7 @@ As of 2026-12-25. Blunt on purpose. Interiors have their own table in [`INTERIOR
 | Wall textures compressed, small ones first | first load 17 MB; walls the same picture at every texture limit | 15.4 MB before walking; same look, a little crisper at 2 m; above the 700 MB limit stucco loads at 2048 px (8.4 MB more) | brick and concrete gain nothing from larger files, so they stay at 1024 |
 | Student Union outside, only with `?corner=1` | plain walls and steps | baked walls, steps, rails, clear glass at night; +3 to 4 draws, +10 to 40 thousand triangles, 19.6 MB on the graphics card, 7.7 MB of files | board concrete repeats about every 4 m |
 | Food court, only with `?corner=1` | grey room, four generic counters | baked lamp and day light, ten invented places to eat, 13.7 MB of files, about 56 MB of textures; whole frame 123 to 234 draws, 0.53 to 0.78 M triangles | from outside by day the glass still reads dark; nobody queues yet |
+| Food court glass, only with `?corner=1` | dark by day | the lit room shows from outside; more mirror at flat angles; frame time within the noise of a shared PC | at 45 to 55 m the room stands empty for a moment: people stop at 40 to 45 m, the room at 55 m; room and people together cost about 20 draws and 285 to 305 thousand triangles |
 
 ## Never tested on the real thing
 
