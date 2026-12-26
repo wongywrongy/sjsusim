@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 from interiors.kit import mesh, surfaces  # noqa: E402
 from interiors.kit.interior import PUBLIC, TMP, Interior, dump, pack  # noqa: E402
 from interiors.kit.furniture import ITEMS as SHARED  # noqa: E402
-from interiors.student_union import atrium, ballroom, bookstore, corridors, doors, facts as F, furniture as own, lower, square  # noqa: E402
+from interiors.student_union import atrium, ballroom, bookstore, corridors, doors, facts as F, furniture as own, lower, market, square  # noqa: E402
 from interiors.student_union.build import old_front  # noqa: E402
 from interiors.student_union.corner import items, junction, light, surf  # noqa: E402
 from interiors.student_union.corner import square as corner  # noqa: E402
@@ -31,6 +31,7 @@ def make():
     bookstore.build(B)
     corner.square(B)
     square.west(B)
+    market.build(B, spots=False)
     lower.build(B)
     ballroom.build(B)
     doors.outside(B)
@@ -51,7 +52,7 @@ def lists(B):
     from interiors.student_union.corner.shops import SHOPS
     for id, L in B.stalls.items():
         u, v = L.p(L.w / 2, 0)
-        stalls.append(dict(id=id, name=SHOPS[id]["name"], room="stall." + id, p=[u, v, L.h], yawDeg=(L.yaw - 90) % 360, width=L.w, order=id, line=lines[id],
+        stalls.append(dict(id=id, name=SHOPS[id]["name"] if id != "coffee" else market.NAME, room="stall." + id, p=[u, v, L.h], yawDeg=(L.yaw - 90) % 360, width=L.w, order=id, line=lines[id],
                            pickup=[s["id"] for s in B.spots if s["id"].startswith(id + ".pickup.")], staff=[s["id"] for s in B.spots if s["id"].startswith(id + ".staff.")]))
     tables = [dict(id=t["id"], kind=t["kind"], p=[t["u"], t["v"], h.h], yawDeg=t["yaw"] % 360, top=t["z"], room=h.room) for h in (B.corner["hall"], B.nook, B.junction) for t in h.tables]
     return dict(stalls=stalls, tables=tables, services=B.corner["hall"].services + B.nook.services + B.junction.services)

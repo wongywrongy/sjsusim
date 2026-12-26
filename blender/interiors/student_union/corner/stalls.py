@@ -6,6 +6,7 @@ import numpy as np
 
 from ...kit.furniture import BLACK, CHROME, DARK, ring, rounded, sheet
 from ...kit.mesh import Mesh, rect
+from .. import market
 from .items import F, KRAFT, PAPER, _bowl, _burger, _cup, _fries
 from .shops import SHOPS
 
@@ -592,72 +593,8 @@ def bento(L):
 
 
 def coffee(L):
-    m, w = L.m, L.w
-    navy, wood = ("satin", "#25335a"), ("plank", "#c08a5c")
-    shell(L, navy, back=("satin", "#2f3a3a"), floor="quarry", edge=("steel", "#c9905a"), band=("steel", "#c9905a"), sign_w=4.0)
-    counter(L, 0.9, w, wood, ("solidstone", "#e9e4d8"), h=1.02)
-    gate(L, 0, 0.9, wood)
-    for i in range(int((w - 0.9) / 0.13)):                  # slats
-        x = 0.92 + 0.13 * i
-        m.box(x, -0.025, 0.12, x + 0.05, 0, 0.96, ("oak", "#b98a60" if i % 3 else "#a87a52"), skip="NTB")
-    till(L, 1.55, h=1.02)
-    # pastry case
-    m.box(2.35, 0.02, 1.02, 3.85, 0.62, 1.05, STEEL, skip="B")
-    rng = np.random.default_rng(77)
-    for r, z in enumerate((1.05, 1.25)):
-        m.box(2.38, 0.12 + 0.08 * r, z - 0.008, 3.82, 0.60, z, STEEL_D)
-        for i in range(9):
-            x, y = 2.48 + 0.155 * i, 0.30 + 0.08 * r
-            c = ["#c08a4a", "#7a4a26", "#d9a55c", "#4a2a18"][int(rng.integers(4))]
-            if (i // 3 + r) % 3 == 0:
-                m.lathe((x, y, z), [(0.032, 0), (0.045, 0.035), (0.050, 0.05), (0.03, 0.075), (0.0005, 0.082)], F(c), 9)
-            elif (i // 3 + r) % 3 == 1:
-                for k in range(5):
-                    a = -1.0 + 0.5 * k
-                    m.lathe((x + 0.045 * math.sin(a), y - 0.045 * math.cos(a), z), [(0.028 - 0.005 * abs(k - 2), 0), (0.025 - 0.005 * abs(k - 2), 0.025), (0.0005, 0.036)], F("#cf9546"), 7)
-            else:
-                m.cyl((x, y, z), (x, y, z + 0.014), 0.055, F(c), 11, caps=True)
-    for q in ([(2.35, 0.02, 1.05), (3.85, 0.02, 1.05), (3.85, 0.10, 1.48), (2.35, 0.10, 1.48)], [(2.35, 0.62, 1.05), (2.35, 0.02, 1.05), (2.35, 0.10, 1.48), (2.35, 0.62, 1.48)], [(3.85, 0.02, 1.05), (3.85, 0.62, 1.05), (3.85, 0.62, 1.48), (3.85, 0.10, 1.48)]):
-        m.face(q, "glass")
-    m.box(2.33, 0.08, 1.48, 3.87, 0.64, 1.50, ("steel", "#c9905a"))
-    L.light("strip", (2.45, 0.18, 1.45), 800, 2900, (3.75, 0.18, 1.45))
-    m.box(2.4, 0.15, 1.468, 3.8, 0.18, 1.48, "lamp_soft", skip="T")
-    L.stop((2.35, 0.02), (3.85, 0.02), 1.0, 1.5, True)
-    espresso(m, w - 0.95, 0.36, 1.02)
-    for i in range(5):                                      # cups in rows, each with the wrong name
-        _cup(m, w - 1.72 + 0.10 * (i % 2), 0.10 + 0.10 * (i // 2), 1.02, 0.042, 0.115, PAPER, ("plastic", "#2b2d2e"), "coffee", n=10)
-    bench(L, 0.95, w - 1.0)
-    for i in range(2):                                      # grinders
-        x = 1.35 + 0.42 * i
-        m.box(x - 0.09, 1.95, 0.90, x + 0.09, 2.25, 1.22, BLACK, skip="B")
-        m.cyl((x, 2.10, 1.22), (x, 2.10, 1.44), 0.055, "cup_clear", 12, r2=0.10)
-        m.cyl((x, 2.10, 1.225), (x, 2.10, 1.36), 0.05, F("#3a2012"), 10, r2=0.085, caps=True)
-    m.box(2.3, 1.9, 0.90, 2.75, 2.3, 1.38, STEEL, skip="B")
-    m.box(2.35, 1.895, 1.0, 2.7, 1.9, 1.3, ("satin", "#15171a"), skip="N")
-    shelf(L, 0.95, w - 1.0, 1.52, "cups")
-    shelf(L, 0.95, w - 1.0, 1.94, "tins")
-    fridge(L, w - 0.92, w - 0.02, glass=True)
-    lamps(L, [1.55, 3.1, w - 0.95], tint=0)
-    L.order, L.pickup = 1.55, w - 0.55
-
-
-def espresso(m, x, y, h):
-    s, c = ("steel", "#d5d7d8"), ("steel", "#c9905a")
-    m.box(x - 0.38, y - 0.20, h + 0.05, x + 0.38, y + 0.24, h + 0.13, s)
-    m.box(x - 0.38, y - 0.02, h + 0.13, x + 0.38, y + 0.24, h + 0.38, s, skip="B")
-    m.box(x - 0.40, y - 0.20, h + 0.38, x + 0.40, y + 0.25, h + 0.46, c)
-    for dx in (-0.34, 0.34):
-        m.cyl((x + dx, y - 0.1, h), (x + dx, y - 0.1, h + 0.05), 0.025, BLACK, 8)
-    for i in range(2):
-        q = x - 0.17 + 0.34 * i
-        m.cyl((q, y - 0.10, h + 0.29), (q, y - 0.10, h + 0.38), 0.045, CHROME, 12)
-        m.cyl((q, y - 0.10, h + 0.26), (q, y - 0.10, h + 0.29), 0.038, CHROME, 12, caps=True)
-        m.cyl((q, y - 0.12, h + 0.275), (q, y - 0.30, h + 0.255), 0.013, BLACK, 7, caps=True)
-        m.cyl((q, y - 0.10, h + 0.13), (q, y - 0.10, h + 0.20), 0.03, PAPER, 9, r2=0.036)
-    for dx in (-0.41, 0.41):
-        m.tube([(x + dx * 0.95, y - 0.16, h + 0.38), (x + dx, y - 0.22, h + 0.30), (x + dx, y - 0.23, h + 0.14)], 0.006, CHROME, 5)
-    for i in range(7):
-        m.cyl((x - 0.33 + 0.105 * i, y + 0.08, h + 0.46), (x - 0.33 + 0.105 * i, y + 0.08, h + 0.52), 0.032, ("satin", "#f3efe4"), 9, r2=0.042)
+    """The counter of the market, drawn there (../market.py). Only its places are needed here."""
+    L.order, L.pickup = market.local(market.at(market.ORDER, market.R))[0], market.local(market.at(sum(market.PICKUP) / 2, market.R))[0]
 
 
 def boba(L):
@@ -757,7 +694,7 @@ def subs(L):
 FRONT = 20.25
 PLACES = dict(
     taco=((-65.30, FRONT), 0, 5.60, 2.40, taco), wok=((-59.30, FRONT), 0, 6.00, 2.40, wok), halal=((-52.90, FRONT), 0, 4.80, 2.40, halal), chicken=((-47.70, FRONT), 0, 5.00, 2.40, chicken),
-    burger=((-42.30, FRONT), 0, 5.80, 2.40, burger), bento=((-36.10, FRONT), 0, 5.20, 2.40, bento), coffee=((-71.35, 17.60), 90, 5.90, 2.40, coffee), boba=((-69.40, 4.60), 90, 4.60, 2.40, boba),
+    burger=((-42.30, FRONT), 0, 5.80, 2.40, burger), bento=((-36.10, FRONT), 0, 5.20, 2.40, bento), coffee=(market.AT, market.YAW, market.WIDE, market.DEPTH, coffee), boba=((-69.40, 4.60), 90, 4.60, 2.40, boba),
     poke=((-30.30, 8.10), 0, 3.80, 2.40, poke), subs=((-32.90, 16.90), -90, 5.60, 2.40, subs))
 _ = rounded
 
@@ -770,6 +707,6 @@ def build(B, h):
         draw(L)
         L.done()
         n = 3 if w > 4 else 2
-        L.staff = [(L.order, 1.02)] + [(w * (i + 0.6) / n, 1.18) for i in range(n - 1)]
+        L.staff = [(L.order, 1.02)] + [(w * (i + 0.6) / n, 1.18) for i in range(n - 1)] if id != "coffee" else [market.local(market.at(*q)) for q in market.STAFF]
         out[id] = L
     return out

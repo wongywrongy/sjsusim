@@ -1,5 +1,5 @@
 """Union Square, the food court behind the curved glass, and the west lobby. The outline, the restroom block, the lift alcove and
-the wall of the nook are on the floor plan. The counters were never photographed: their row along the north wall is known [OSM, plan],
+the wall of the nook (now the market, market.py) are on the floor plan. The counters were never photographed: their row along the north wall is known [OSM, plan],
 how they look is invented, and so are the names over them. White columns, white chairs, round grey tables, the banded floor and the
 lime-green doorway come from the photos of the link that look in here."""
 import math
@@ -35,7 +35,7 @@ def cloth(B, u, v, h, turn, tint=0, n=4, item="table_round"):
 
 
 def square(B):
-    B.zone("square", sees=["link", "west"], first=True)
+    B.zone("square", sees=["link", "west", "market"], first=True)
     B.on("ground")
     m = B.m
     south = glass_line(SPLIT, DROP, 16, 0.22)
@@ -53,7 +53,7 @@ def square(B):
     m.picture("square", (-29.6, SHAFT[1] - 0.02), (-24.2, SHAFT[1] - 0.02), 1.75, 2.35)
     wall(B, (SHAFT[0], NORTH), SHAFT, H, CEIL, WHITE, base=BASE)
     counters(B)
-    nook(B)
+    stub(B)
     # restroom block seen from the hall
     wall(B, (WC[1][0], -2.10), (WC[1][0], 12.30), H, CEIL, ("satin", "#4d6b80"), base=BASE)
     slot_light(B, (WC[1][0] + 0.5, -1.9, CEIL), (WC[1][0] + 0.5, 12.1, CEIL), 0.08, 1900, 3500)
@@ -166,42 +166,15 @@ def has(name):
     return any(s["id"] == name if isinstance(s, dict) else s == name for s in surfaces.table())
 
 
-def nook(B):
-    """Coffee and a small market, west of the kitchens."""
-    m = B.m
-    u0, u1, v0, v1 = -73.80, -65.70, 12.45, NORTH
-    r = rect(u0, v0, u1, v1)
-    m.flat(r, H, "plank", grain=(1, 0, 0))
-    B.walk("nook.market", rect(u0, v0, u1 + 0.05, v1), H, feel="wood")
-    wall(B, (WC[1][0], 12.30), (u1 + 0.02, 12.30), H, CEIL, WHITE, base=BASE)             # south face of the stub
-    wall(B, (u1 + 0.02, 12.45), (u0, 12.45), H, CEIL, WHITE, base=BASE)
-    m.upright((u1 + 0.02, 12.30), (u1 + 0.02, 12.45), H, CEIL, WHITE)
-    wall(B, (u0, 12.45), (u0, v1), H, CEIL, ("backglass", "#35454c"))
-    wall(B, (u0, v1), (u1, v1), H, CEIL, WHITE, base=BASE)
-    wall(B, (u1, v1), (u1, FRONT - 0.05), H, CEIL, WHITE, base=BASE)
-    for i in range(3):
-        B.prop("counter_plain", u0 + 1.95, 18.4 + 1.5 * i, H, 0, 3)
-        B.prop("menu_%d" % (3 - i), u0 + 0.06, 18.0 + 1.85 * i, H + 2.35, 0)
-    m.box(u0 + 0.02, 17.3, H, u0 + 0.65, 23.6, H + 0.95, ("laminate", "#8a4a2c"), skip="BW")
-    m.box(u0 + 0.12, 19.3, H + 0.95, u0 + 0.60, 20.6, H + 1.42, ("steel", "#c3c6c7"), skip="B")
-    B.block(rect(u0, 17.3, u0 + 0.65, 23.6), H, H + 1.2)
-    m.picture("coffee", (u0 + 0.02, 18.6), (u0 + 0.02, 22.2), CEIL - 0.62, CEIL - 0.12)
-    m.picture("market", (-72.6, v1 - 0.02), (-68.4, v1 - 0.02), CEIL - 0.78, CEIL - 0.18)
-    till = len(B.props["counter_plain"]) - 2
-    for i in range(1, 5):
-        B.spot("line.coffee.%d" % i, "queue", u0 + 2.75 + 0.8 * i, 19.9, 180, "market", H, of="counter_plain.%d.0" % till, n=i)
-    for j, v in enumerate((13.6, 15.3)):
-        for i in range(3):
-            B.prop("shelf_goods", -71.9 + 1.25 * i, v, H, 90)
-    for i in range(4):
-        B.prop("shelf_low", -71.6 + 1.0 * i, v1 - 0.18, H, 270)
-    spots_grid(B, u0 + 0.4, v0 + 0.4, u1 - 0.4, v1 - 0.4, CEIL, 2.6, 2.8, lm=1500, k=3100)
-    B.room("market", "shop", r, H, CEIL, "Coffee and market", level="ground")
+def stub(B):
+    """The short wall south of the market (market.py), its side towards the hall."""
+    wall(B, (WC[1][0], 12.30), (-65.68, 12.30), H, CEIL, WHITE, base=BASE)
+    B.m.upright((-65.68, 12.30), (-65.68, 12.45), H, CEIL, WHITE)
 
 
 def west(B):
     """The west doors on the paseo, the lift alcove and the ramped way up to Union Square."""
-    B.zone("west", sees=["square", "foyer_w", "foyer"], first=True)
+    B.zone("west", sees=["square", "market", "foyer_w", "foyer"], first=True)
     B.on("ground")
     m = B.m
     slope = lambda u, v: W if u <= FLAT else H if u >= SPLIT else W + (H - W) * (u - FLAT) / (SPLIT - FLAT)

@@ -312,3 +312,6 @@ ITEMS = dict(pin_set=pin_set, ball_return=ball_return, ball_rack=ball_rack, pool
 
 from .shop import ITEMS as _shop  # noqa: E402  the bookstore's
 ITEMS.update(_shop)
+
+from .grocer import ITEMS as _grocer  # noqa: E402  the market's
+ITEMS.update(_grocer)

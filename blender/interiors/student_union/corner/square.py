@@ -5,7 +5,8 @@ import math
 from .. import facts as F
 from ..common import *
 from ..link import CEIL as LINK_CEIL, DROP, glass_line
-from ..square import BACK, CEIL, FRONT, LIME, NORTH, SHAFT, SPLIT, WC
+from .. import market
+from ..square import BACK, CEIL, FRONT, LIME, NORTH, SHAFT, SPLIT, WC, stub
 from ...kit.furniture import BLACK, CHROME
 from ...kit.mesh import rect
 from ...kit.parts import Gap, cable_tray, door_shut, downlight, pipe_run, slot_light, wall
@@ -25,7 +26,7 @@ def recess():
 
 
 def square(B):
-    B.zone("square", sees=["link", "west"], first=True)
+    B.zone("square", sees=["link", "west", "market"], first=True)
     B.on("ground")
     m = B.m
     south = glass_line(SPLIT, DROP, 16, 0.22)
@@ -242,55 +243,15 @@ def overhead(B):
 
 # ---------------------------------------------------------------------------------------------------- the nook
 def nook(B, L):
-    """Midterm Roast, with a few armchairs and what is left of the market."""
-    m = B.m
-    u0, u1, v0, v1 = -73.80, -65.70, 12.45, NORTH
-    r = rect(u0, v0, u1, v1)
-    m.flat(r, H, "plank", grain=(1, 0, 0))
-    B.walk("nook.market", rect(u0, v0, u1 + 0.05, v1), H, feel="wood")
-    wall(B, (WC[1][0], 12.30), (u1 + 0.02, 12.30), H, CEIL, WHITE, base=BASE)
-    wall(B, (u1 + 0.02, 12.45), (u0, 12.45), H, CEIL, WHITE, base=BASE)
-    m.upright((u1 + 0.02, 12.30), (u1 + 0.02, 12.45), H, CEIL, WHITE)
-    wall(B, (u0, 12.45), (u0, v1), H, CEIL, ("satin", "#35454c"))
-    wall(B, (u0, v1), (u1, v1), H, CEIL, ("plank", "#b98a60"), base=BASE)
-    wall(B, (u1, v1), (u1, FRONT - 0.05), H, CEIL, WHITE, base=BASE)
-    for x0, x1 in ((-0.12, 0.0),):
-        q = [L.p(x0, 0), L.p(x1, 0), L.p(x1, L.d), L.p(x0, L.d)]
-        for i in range(4):
-            m.upright(q[i], q[(i + 1) % 4], H, CEIL, ("satin", "#25335a"))
-        B.block(q, H - 0.2, CEIL)
-    B.room("stall.coffee", "service", [L.p(*q) for q in rect(0, 0, L.w, L.d)], H, CEIL, SHOPS["coffee"]["name"], level="ground")
-    for i in range(3):
-        B.prop("fc_shelf_wall", -72.6 + 1.25 * i, 12.85, H, 90)
-    B.prop("shelf_low", -67.4, v1 - 0.18, H, 270)
-    B.room("market", "shop", r, H, CEIL, "Midterm Roast", level="ground")
-    # seats: two armchairs and a sofa nobody ever leaves, and a bar along the pier
+    """The market lies in a zone of its own (../market.py). Here: the wall between, and its stall with the line, as the other nine have them."""
+    stub(B)
     H2 = layout.Hall(B, H, "market", 77)
-    H2.walls = ~((H2.uu > u0) & (H2.uu < u1 + 3) & (H2.vv > v0) & (H2.vv < v1)) | H2.box(*L.p(L.w / 2, L.d / 2), L.w, L.d, 90)
-    v = L.p(L.order, 0)[1]
-    H2.line("coffee", (-70.85, v, 180), [(-67.0, v), (-67.0, 13.7), (-71.6, 13.7)], 18)
-    for i in range(2):
-        B.spot("coffee.pickup.%d" % (i + 1), "stand", -70.7, L.p(L.pickup, 0)[1] - 0.35 + 0.7 * i, 180, "market", H, of="coffee")
-    for i, (item, u, w, y, n) in enumerate((("table_round", -68.5, 23.5, 15, 3), ("table_sq", -69.0, 15.8, 0, 2), ("table_sq", -69.0, 17.3, 0, 2))):
-        t = H2.table("nook.t%d" % (i + 1), item[6:], u, w, y, "ply", 3, seats=n, top=3)
-        if t:
-            H2.things(t, ("study", "left", "study")[i])
-    for g_ in ((-72.4, 15.4, 0.0), (-72.4, 16.6, 0.0)):
-        B.prop("lounge_round", g_[0], g_[1], H, 0, 2)
-    B.prop("table_low", -71.35, 16.0, H, 90)
-    B.prop("fc_cup_coffee", -71.35, 16.1, H + 0.42, 0)
-    B.prop("fc_ficus", -66.4, 23.9, H, 0)
-    for u, w in ((-72.3, 14.5), (-69.4, 14.7), (-68.0, 17.4), (-68.6, 21.6), (-70.0, 23.3)):
-        downlight(B, u, w, CEIL, 0.15, 1300, 3000, square=False)
-    B.prop("fc_diffuser", -69.3, 19.5, CEIL, 0)
-    B.prop("fc_speaker", -70.2, 16.4, CEIL, 0)
-    B.prop("fc_p_study", u1 - 0.01, 22.0, H + 1.6, 180)
-    B.prop("fc_p_mic", u1 - 0.01, 21.3, H + 1.62, 180)
-    m.picture("m.staples", (u1 - 0.004, 22.7), (u1 - 0.004, 21.0), H + 1.0, H + 2.2, fit=False)
-    H2.mark("m.steps", -69.6, 18.6, 1.1, 1.1, 90)
-    lost = H2.lost((-66.5, 16.0))
-    if lost:
-        print("  nook, can't be reached:", lost)
+    order, pts = market.line()
+    H2.line("coffee", order, pts, 18)
+    for i, (u, v, yaw) in enumerate(market.pickups()):
+        B.spot("coffee.pickup.%d" % (i + 1), "stand", u, v, yaw, "market", H, of="coffee")
+    # The cells of the baked light reach over the market too. This cupboard keeps the zone as large as it was when they were traced.
+    B.room("market.cupboard", "service", rect(-73.80, 24.50, -73.70, 24.60), H, CEIL, level="ground")
     B.nook = H2
 
 
@@ -342,6 +303,8 @@ def services(B, hall):
     B.prop("fc_sign_food", -27.6, 1.0, CEIL, 0)              # for whoever comes down the steps
     B.prop("fc_sign_line", B.stalls["halal"].p(B.stalls["halal"].order, 0)[0] - 3.0, 13.6, H + 0.98, 270)
     for s, L in B.stalls.items():
+        if s == "coffee":                                    # drawn in the market
+            continue
         B.prop("fc_sign_order", *L.p(L.order + 0.42, 0.07), H + 0.95, L.yaw - 90)
         B.prop("fc_sign_pickup", *L.p(L.pickup, 0.07), H + 0.95, L.yaw - 90)
 

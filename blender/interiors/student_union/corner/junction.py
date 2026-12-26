@@ -13,7 +13,7 @@ from .square import mat
 
 
 def build(B):
-    B.zone("link", sees=["corridor", "north", "square", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"], first=True)
+    B.zone("link", sees=["corridor", "north", "square", "market", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"], first=True)
     base.ground(B)
     base.information(B)
     base.drop(B)

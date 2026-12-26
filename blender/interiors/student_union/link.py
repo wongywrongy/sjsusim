@@ -36,7 +36,7 @@ UPPER = glass_line(-20.0, -12.9) + [(-8.45, -21.80), (-8.35, -21.90), (1.15, -21
 
 
 def build(B):
-    B.zone("link", sees=["corridor", "north", "square", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"], first=True)
+    B.zone("link", sees=["corridor", "north", "square", "market", "upper", "atrium", "foyer", "foyer_w", "ballroom", "meeting3"], first=True)
     ground(B)
     information(B)
     drop(B)
