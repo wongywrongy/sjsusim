@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quietUntil } from './quiet.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = join(dirname(self), '..');
@@ -36,6 +37,8 @@ for (;;) {
   else break;
 }
 const [script, ...rest] = args;
+// Quiet hours (tools/quiet.mjs): only the second machine, unless a job without the graphics card must run here.
+if (!force && quietUntil()) force = 'atlas';
 if (!script && !status) { console.error('usage: node tools/blender.mjs [--gpu] [--here | --atlas] [--open file.blend] <script.py> [-- args]'); process.exit(2); }
 
 const blenderArgs = ['--background', '--factory-startup', ...blend, '--python-exit-code', '1', '--python', script, ...rest];

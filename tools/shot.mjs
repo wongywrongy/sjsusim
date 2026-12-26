@@ -50,6 +50,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runLocked, underLock } from './qa/lib/gpu.mjs';
+import { needGpu } from './quiet.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const log = (...a) => console.log('[shot]', ...a);
@@ -184,6 +185,7 @@ function report(out, o) {
 // ---------- the screenshot ----------
 
 async function run(o) {
+  needGpu('a screenshot');
   const { chromium } = await import('playwright-core');
   const want = process.env.SHOT_GPU_MATCH || 'RTX 4090';
   const t0 = Date.now();

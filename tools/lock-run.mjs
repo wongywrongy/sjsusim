@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { needGpu, quietUntil, stepAside } from './quiet.mjs';
 
 const [spec, sep, ...cmd] = process.argv.slice(2);
 const [, asked, slotText] = /^([a-z0-9-]+)(?::(\d+))?$/i.exec(spec ?? '') ?? [];
@@ -19,7 +20,11 @@ if (!name || sep !== '--' || cmd.length === 0) {
   console.error('usage: node tools/lock-run.mjs <gpu|npm|heavy:N> -- <command...>');
   process.exit(2);
 }
-const slots = Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 4 : slotText ?? 1));
+// Quiet hours (tools/quiet.mjs): no graphics card, and one heavy job at a time at the lowest priority.
+if (name === 'gpu') needGpu(cmd.join(' ').slice(0, 120));
+const quiet = quietUntil();
+if (quiet) stepAside();
+const slots = quiet ? 1 : Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 4 : slotText ?? 1));
 const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 4.5 : 2)) * 2 ** 30 : 0;
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
 const base = join(tmpdir(), `sjsu-campus-${name}`);

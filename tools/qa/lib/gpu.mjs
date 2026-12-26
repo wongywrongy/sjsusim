@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { needGpu } from '../../quiet.mjs';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const DEV_SERVER = 'http://127.0.0.1:5170';
@@ -80,6 +81,7 @@ export async function takeGpu(label = 'qa') {
 
 /** Headless Chrome or Edge with WebGL proven to run on the 4090. Throws QaError code 3 if it doesn't. The AMD chip is off limits. */
 export async function launchChrome({ channel = 'chrome', args = [] } = {}) {
+  needGpu('a browser');
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--enable-gpu', ...args] });
   try {

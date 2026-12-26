@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { argvOf, listen, parseArgs, root, slowCpu, underLock } from '../assets/lib/chrome.mjs';
 import { serve } from '../qa/lib/serve.mjs';
+import { needGpu } from '../quiet.mjs';
 
 const o = { runs: '2', laps: '1', quality: 'medium', cpu: '1', size: '1920x1080', out: '.tmp/audit/bench', browser: 'chrome', ...parseArgs(argvOf(), ['headless', 'one-slot']) };
 const out = resolve(root, o.out);
@@ -57,6 +58,7 @@ if (!o['one-slot']) {
 }
 
 // ---------- the runs ----------
+needGpu('the benchmark');
 const pw = await import('playwright-core');
 const [width, height] = o.size.split('x').map(Number);
 const site = await serve(o.site ? resolve(root, o.site) : join(out, 'dist'));

@@ -10,6 +10,7 @@
 // speakers muted. The game needs WebGL, so
 // this one waits for the GPU lock like every other page with a picture.
 import { chromium } from 'playwright-core';
+import { needGpu } from '../../../tools/quiet.mjs';
 
 const cpu = process.argv.includes('--cpu');
 const picture = process.argv.slice(2).find((a) => a.endsWith('.png'));
@@ -19,6 +20,7 @@ const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) problems.push(what);
 };
+if (!cpu) needGpu('a browser');
 let browser;
 const said = [];
 try {
