@@ -129,6 +129,12 @@ export class CrowdView {
       this.casters.castShadow = true;
       this.casters.customDepthMaterial = this.materials.shadow;
       this.casters.name = 'people:crowd-shadow';
+      // Only for the shadow passes. The people themselves cast nothing, so whoever asks them is the camera, and the
+      // renderer passes the same object every frame.
+      let view: unknown = null;
+      this.batch.frustumCulled = this.casters.frustumCulled = true;
+      this.batch.intersectsFrustum = (f) => ((view = f), true);
+      this.casters.intersectsFrustum = (f) => f !== view;
       this.group.add(this.casters);
     }
     this.group.add(this.batch);

@@ -27,7 +27,15 @@ export interface Flat {
 /** Beyond this, only paint is drawn: no gutters, tire marks or covers. Meters. */
 const DETAIL = 130;
 const FAR = 650;
+/**
+ * Paint lies flat, so what is left of it on the screen shrinks with the square of the distance and grows with the height of
+ * the eye above it: a 3 m bar of a crosswalk is a fifth of a pixel high at 180 m for someone on foot, and at 650 m from a roof.
+ */
+export const paintReach = (above: number): number => Math.min(FAR, 140 * Math.sqrt(Math.max(1.65, above)));
+/** The curb paint is cut into squares of this size. Meters. */
+const CURB_CELL = 110;
 
+const at = new Vector3();
 const rest = (): Promise<void> => new Promise((r) => setTimeout(r));
 
 /** Everything worked out from the data, before anything is drawn. */
@@ -105,23 +113,31 @@ export async function createFlat(ctx: GameContext, { shapes, surface }: Plan): P
   }
   await rest();
   const c = curbPaint(surface, insideOf(surface), (x, z) => ground.heightAt(x, z));
-  if (c.indices.length) {
+  const cells = new Map<string, number[]>();
+  for (let i = 0; i < c.indices.length; i += 3) {
+    const v = c.indices[i]! * 3;
+    const key = `${Math.floor(c.positions[v]! / CURB_CELL)}_${Math.floor(c.positions[v + 2]! / CURB_CELL)}`;
+    (cells.get(key) ?? cells.set(key, []).get(key)!).push(c.indices[i]!, c.indices[i + 1]!, c.indices[i + 2]!);
+  }
+  const [cp, cn, ci] = [new BufferAttribute(c.positions, 3), new BufferAttribute(c.normals, 4, true), new BufferAttribute(c.ink, 4, false)];
+  for (const [key, index] of cells) {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(c.positions, 3));
-    g.setAttribute('normal', new BufferAttribute(c.normals, 4, true));
-    g.setAttribute('aInk', new BufferAttribute(c.ink, 4, false));
-    g.setIndex(new BufferAttribute(c.indices, 1));
-    g.computeBoundingBox();
+    g.setAttribute('position', cp);
+    g.setAttribute('normal', cn);
+    g.setAttribute('aInk', ci);
+    g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
+    g.boundingBox = new Box3();
+    for (const i of index) g.boundingBox.expandByPoint(at.fromBufferAttribute(cp, i));
     g.boundingSphere = g.boundingBox!.getBoundingSphere(new Sphere());
     const mesh = new Mesh(g, material);
-    mesh.name = 'streets:flat:curbs';
+    mesh.name = `streets:flat:curbs:${key}`;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.renderOrder = 1;
     group.add(mesh);
-    parts.push({ mesh, box: g.boundingBox!, detail: 0, end: c.indices.length });
-    bytes += c.positions.byteLength + c.normals.byteLength + c.ink.byteLength + c.indices.byteLength;
+    parts.push({ mesh, box: g.boundingBox!, detail: 0, end: index.length });
   }
+  bytes += c.positions.byteLength + c.normals.byteLength + c.ink.byteLength + c.indices.byteLength;
   group.matrixAutoUpdate = false;
   return {
     group,
@@ -129,7 +145,7 @@ export async function createFlat(ctx: GameContext, { shapes, surface }: Plan): P
     update(eye) {
       for (const p of parts) {
         const d = p.box.distanceToPoint(eye);
-        p.mesh.visible = d < FAR;
+        p.mesh.visible = d < paintReach(eye.y - p.box.min.y);
         const start = d > DETAIL ? p.detail : 0;
         const range = p.mesh.geometry.drawRange;
         if (range.start !== start) p.mesh.geometry.setDrawRange(start, p.end - start);

@@ -54,7 +54,11 @@ for (const [name, [u, v, floor, yaw, pitch]] of Object.entries(INSIDE)) {
   const { frame } = json(`public/data/interiors/${name}.json`);
   const [c, s] = [Math.cos((frame.yawDeg * Math.PI) / 180), Math.sin((frame.yawDeg * Math.PI) / 180)];
   const pos = [frame.x + u * c - v * s, floor + 1.65, frame.z - (u * s + v * c)].map((n) => n.toFixed(2));
-  stops.push({ id: `inside ${name}`, inside: true, query: `pos=${pos}&look=${((90 - yaw - frame.yawDeg + 720) % 360).toFixed(1)},${pitch}${at}` });
+  const query = `pos=${pos}&look=${((90 - yaw - frame.yawDeg + 720) % 360).toFixed(1)},${pitch}${at}`;
+  // King Library's outline pushes a walker out before the inside is loaded. Until 25 December "inside king_library" was that spot,
+  // against the wall outdoors; it goes on as king_library_north_wall, so that older numbers can still be compared.
+  if (name === 'king_library') stops.push({ id: 'king_library_north_wall', inside: true, query });
+  stops.push({ id: `inside ${name}`, inside: true, query: name === 'king_library' ? `${query}&fly=1` : query });
 }
 if (o.only) stops = stops.filter((s) => String(o.only).split(',').some((id) => s.id.includes(id)));
 

@@ -3,7 +3,7 @@
  * nearest ones, and one instanced patch of shade under each. The shapes come from public/models/streets/cars.glb
  * (blender/streets/build_cars.py). Cars in a garage are drawn only where they can be seen.
  */
-import { BatchedMesh, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, type Mesh, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, type Mesh, type OrthographicCamera, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
 import type { GameContext, QualityLevel } from '../../../shared/types';
 import { fileUrl } from '../data';
 import { type ParkedCar, SHAPES, SIZE } from './layout';
@@ -12,6 +12,8 @@ import { createCarMaterial, createContactMaterial, createPaneMaterial } from './
 /** Meters up to which each level of detail is drawn; 0 leaves the level out. */
 const REACH: Record<QualityLevel, [number, number, number, number]> = { low: [0, 5, 15, 90], medium: [0, 9, 28, 200], high: [9, 26, 80, 480] };
 const PATCHES: Record<QualityLevel, [count: number, reach: number]> = { low: [24, 25], medium: [90, 60], high: [260, 130] };
+/** A sun view wider than this has shadow dots the size of a hand and more. Meters. */
+const WIDE = 100;
 /** Feet to eye, and a slope's worth: cars this far below the eye are on its deck. */
 const DECK: [number, number] = [-1.2, 3.3];
 /** How far cars on the player's own deck and between the decks (from the street) are drawn, times REACH's scale. */
@@ -132,13 +134,18 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
   let roofed: typeof list = [];
   // In the shadow passes the nearest cars are drawn one level simpler: nobody can tell from the shadow.
   let near: typeof list = [];
+  // In the wide views of the sun, where a car is a few dots, all of them are drawn as the simplest one.
+  let detailed: typeof list = [];
   const plainPass = body.mesh.onBeforeShadow.bind(body.mesh);
   body.mesh.onBeforeShadow = (...args) => {
-    for (const p of near) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![1]!);
+    const sun = args[3] as Partial<OrthographicCamera>;
+    const wide = (sun.right ?? 0) - (sun.left ?? 0) > WIDE;
+    const simpler = wide ? detailed : near;
+    for (const p of simpler) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![wide ? 3 : 1]!);
     for (const p of roofed) body.mesh.setVisibleAt(p.id, false);
     plainPass(...args);
     for (const p of roofed) body.mesh.setVisibleAt(p.id, true);
-    for (const p of near) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![0]!);
+    for (const p of simpler) body.mesh.setGeometryIdAt(p.id, idOf[p.s]![p.level]!);
   };
 
   const paneIds: number[] = [];
@@ -152,6 +159,7 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
       seen.copy(eye);
       stats.shown = [0, 0, 0, 0];
       near = [];
+      detailed = [];
       roofed = [];
       const patches: typeof list = [];
       for (const p of list) {
@@ -171,6 +179,7 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
         if (level >= 0) {
           stats.shown[level as 0 | 1 | 2 | 3]++;
           if (level === 0) near.push(p);
+          if (level < 3) detailed.push(p);
           if (c.garage && !c.garage.roof) roofed.push(p);
           if (d < patchReach) patches.push(p);
         }
