@@ -280,7 +280,7 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
   const key = `${quality}|${textured}`;
   let materials = materialsByKey.get(key);
   if (!materials) {
-    materials = new FacadeMaterials({ quality, textures: textured, anisotropy: renderer.capabilities.getMaxAnisotropy() >= 8 ? 8 : 4 });
+    materials = new FacadeMaterials({ quality, textures: textured, renderer, anisotropy: renderer.capabilities.getMaxAnisotropy() >= 8 ? 8 : 4 });
     materialsByKey.set(key, materials);
   }
   materials.setNight(night);
@@ -558,7 +558,7 @@ async function buildStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, hu
     draw,
     resize,
     stats,
-    loaded: mats.load().then(() => mats.refined()),
+    loaded: mats.refine(),
     dispose: () => {
       scene.environment = null;
       for (const o of owned) o.dispose();

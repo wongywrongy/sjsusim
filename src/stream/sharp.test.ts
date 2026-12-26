@@ -2,7 +2,8 @@ import { CompressedTexture, RGBA_BPTC_Format, RGBA_S3TC_DXT5_Format, Texture } f
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript without types
 import { packSharp } from '../../tools/assets/gpu-models.mjs';
-import { exchange, openSharp, sharpCargo } from './sharp';
+import { exchange } from './exchange';
+import { openSharp, sharpCargo } from './sharp';
 
 const mip = (n: number, side: number) => ({ data: new Uint8Array(n), width: side, height: side });
 const small = () => new CompressedTexture([mip(16, 4)], 4, 4, RGBA_S3TC_DXT5_Format);

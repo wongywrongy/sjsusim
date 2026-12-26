@@ -14,6 +14,7 @@ import type { Object3D } from 'three';
 import type { BuildingEntry, DoorLink, GameContext, GameSystem, XZ } from '../../shared/types';
 import { type AppContext, PLACEHOLDER } from '../app/context';
 import { placementsFrom } from '../app/placements';
+import { LIMITS, type TextureTier, sum } from '../app/textures';
 import { FacadeMaterials } from '../facade/materials';
 import { Bank, type FamilyMaterials } from './bank';
 import { createDetail } from './detail';
@@ -132,6 +133,10 @@ interface Arrival {
 /** Files of sharp pictures at a time. */
 const SHARP_AT_ONCE = 3;
 
+const START_MB = sum(LIMITS.start);
+/** The walls' own pictures: 14 MB for the five materials at 1024 px, 8.4 more with stucco at 2048 (the others look the same). */
+const sharpWalls = (t: TextureTier | undefined): boolean => !!t && t.totalMB > START_MB && t.limit('facade') >= 22.4;
+
 class Stalled extends Error {}
 
 const keyOf = (item: Item, level: Fine): string => `${item.pool}/${item.id}/${level}`;
@@ -152,6 +157,7 @@ class StreamSystem implements GameSystem {
   private objects!: ObjectLayer;
   private planner!: Planner;
   private stopped = false;
+  private unlisten: (() => void) | null = null;
   /** False until the first picture is complete. */
   private running = false;
   private readonly outdated = { added: 0, changed: 0, gone: 0 };
@@ -207,7 +213,7 @@ class StreamSystem implements GameSystem {
     this.fader = new Fader(this.s.fade);
     this.source =
       this.options.materials ??
-      new FacadeMaterials({ quality: ctx.quality, textures: app.assets.list('textures/facade/').length > 0, basePath: app.assets.url('textures/facade/'), anisotropy: app.settings.anisotropy });
+      new FacadeMaterials({ quality: ctx.quality, renderer, textures: app.assets.list('textures/facade/').length > 0, basePath: app.assets.url('textures/facade/'), anisotropy: app.settings.anisotropy });
     this.syncTime(ctx);
     this.compiler = new Compiler(renderer, scene, camera);
     const detail = createDetail(ctx.quality, !app.params?.without.includes('surfaces'));
@@ -273,6 +279,16 @@ class StreamSystem implements GameSystem {
     const { added, changed, gone } = this.outdated;
     if (index && added + changed + gone > 0) {
       console.warn(`[stream] the building tiles are out of date: ${added} buildings are new, ${changed} changed, ${gone} are gone. They are drawn right, but made in the browser. Rebuild with "npx tsx tools/assets/build-tiles.ts".`);
+    }
+    // The walls' pictures at full quality, and the sharper ones where they show once the texture limit pays for them.
+    const { source } = this;
+    if (source instanceof FacadeMaterials) {
+      void Promise.resolve(app.assets.walking).then(() => {
+        if (this.stopped) return;
+        const refine = (): void => void app.track(source.refine(sharpWalls(app.textures)));
+        if (app.textures) this.unlisten = app.textures.on(refine);
+        else refine();
+      });
     }
     // Not needed for the first picture: the other families, then the programs for crossfades.
     void this.bank.prepare(FAMILY_ORDER).then(() => this.bank.prepareFades(new Set(['paint', 'glass', 'void', ...FAMILY_ORDER] as const)));
@@ -840,6 +856,7 @@ class StreamSystem implements GameSystem {
 
   dispose(): void {
     this.stopped = true;
+    this.unlisten?.();
     this.stopZones?.();
     this.stopGlass?.();
     for (const a of this.aborts.values()) a.abort();

@@ -15,9 +15,10 @@
  * `night` (0 day .. 1 night) is one shared uniform: FacadeMaterials.setNight().
  */
 import {
-  Color, LinearMipmapLinearFilter, LinearFilter, type Material, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace,
-  type Texture, TextureLoader, Vector3,
+  Color, type CompressedTexture, DataTexture, FileLoader, LinearMipmapLinearFilter, LinearFilter, type Material, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace,
+  type Texture, Vector3, type WebGLRenderer,
 } from 'three';
+import { exchange } from '../stream/exchange';
 import type { Family } from './core/palette';
 import { TEXTURE_SETS, type TextureSet } from './textures';
 
@@ -27,6 +28,8 @@ export interface FacadeMaterialOptions {
   quality?: FacadeQuality;
   /** False: flat tinted surfaces, nothing is downloaded. Default true. */
   textures?: boolean;
+  /** Needed for textures: which compressed formats the graphics card takes. Without it walls stay flat. */
+  renderer?: WebGLRenderer;
   /** Folder holding the texture files, with a trailing slash. Default: `<base>textures/facade/`. */
   basePath?: string;
   anisotropy?: number;
@@ -346,12 +349,16 @@ export class FacadeMaterials {
   private readonly basePath: string;
   private readonly anisotropy: number;
   private readonly mats = new Map<Family, MeshStandardMaterial>();
-  private readonly textures: Texture[] = [];
+  private readonly renderer: WebGLRenderer | null;
+  private readonly textures = new Set<Texture>();
+  private readonly sizes = new Map<Texture, number>();
+  /** Per textured family: its pictures, and at which size they are in (0: what it started with). */
+  private walls: { set: TextureSet; color: CompressedTexture; nr: { value: Texture } | null; size: number }[] = [];
+  private sharp = false;
   private loading: Promise<void> | null = null;
   private refining: Promise<void> = Promise.resolve();
   /** Counts dispose() calls, so a download that ends after one is thrown away. */
   private generation = 0;
-  private textureBytesLoaded = 0;
   private downloadBytesLoaded = 0;
   private readonly shared: SharedUniforms = {
     fkNight: { value: 0 },
@@ -363,7 +370,8 @@ export class FacadeMaterials {
 
   constructor(opts: FacadeMaterialOptions = {}) {
     this.quality = opts.quality ?? 'medium';
-    this.textured = opts.textures ?? true;
+    this.renderer = opts.renderer ?? null;
+    this.textured = (opts.textures ?? true) && this.renderer !== null;
     this.basePath = opts.basePath ?? `${import.meta.env?.BASE_URL ?? '/'}textures/facade/`;
     this.anisotropy = opts.anisotropy ?? (this.quality === 'low' ? 2 : this.quality === 'medium' ? 4 : 8);
   }
@@ -442,95 +450,117 @@ export class FacadeMaterials {
   }
 
   /**
-   * Download the textures (once) and attach them. Resolves when every family has its maps, or
-   * immediately when textures are off. A failed download leaves that family flat and warns.
+   * Download what the walls start with (once) and attach it: small files, colour only. Resolves when every family has
+   * its colour, or immediately when textures are off. A failed download leaves that family flat and warns.
    *
-   * At high quality this resolves with the medium set, which is all the game waits for before the
-   * player can walk; the 1024 px normal maps follow on their own and replace the 512 px ones as
-   * they arrive (`refined()` resolves when they are in).
+   * The normal + roughness maps and the colour at full quality come with `refine()`, once the player can walk. Programs
+   * are built for them from the start: one pixel, level and evenly rough, stands in.
    */
   load(): Promise<void> {
     if (this.loading) return this.loading;
     if (!this.textured) return (this.loading = Promise.resolve());
-    const loader = new TextureLoader();
-    const generation = this.generation;
-    // low: 512 px colour only. medium: 1024 px colour, 512 px normal + roughness. high: the same, then 1024 px normal + roughness.
-    const colorSize = this.quality === 'low' ? 512 : 1024;
-    const nrSize = 512;
-    const withNormals = this.quality !== 'low';
-    const jobs: Promise<void>[] = [];
-    const later: (() => Promise<void>)[] = [];
-    for (const [family, set] of Object.entries(TEXTURE_SETS) as [Family, TextureSet][]) {
+    const low = this.quality === 'low';
+    const jobs = (Object.entries(TEXTURE_SETS) as [Family, TextureSet][]).map(async ([family, set]) => {
       const mat = this.get(family) as MeshStandardMaterial;
-      const prep = (t: Texture, srgb: boolean, size: number, fileBytes: number): Texture => {
-        t.wrapS = t.wrapT = RepeatWrapping;
-        t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-        t.anisotropy = this.anisotropy;
-        t.minFilter = LinearMipmapLinearFilter;
-        t.magFilter = LinearFilter;
-        t.repeat.set(1 / set.meters, 1 / set.meters);
-        this.textures.push(t);
-        this.textureBytesLoaded += Math.round(size * size * 4 * (4 / 3));
-        this.downloadBytesLoaded += fileBytes;
-        return t;
-      };
-      const color = loader
-        .loadAsync(`${this.basePath}${set.file}_${colorSize}_color.jpg`)
-        .then((t) => prep(t, true, colorSize, colorSize === 512 ? set.bytes.color512 : set.bytes.color1024));
-      const nr = withNormals && set.nr
-        ? loader.loadAsync(`${this.basePath}${set.file}_${nrSize}_nr.jpg`).then((t) => prep(t, false, nrSize, nrSize === 512 ? set.bytes.nr512 : set.bytes.nr1024))
-        : Promise.resolve(null);
-      jobs.push(
-        Promise.all([color, nr]).then(([c, n]) => {
-          const uniforms: Record<string, { value: unknown }> = { fkTexNorm: { value: new Vector3(1 / set.mean[0], 1 / set.mean[1], 1 / set.mean[2]) } };
-          const defines: Record<string, string> = { ...(mat.defines ?? {}), FK_TEXTURED: '' };
-          if (set.stochastic) defines.FK_STOCHASTIC = '';
-          if (n) {
-            uniforms.fkNrMap = { value: n };
-            defines.FK_NRMAP = '';
-          }
-          mat.userData.fkUniforms = uniforms;
-          mat.defines = defines;
-          mat.map = c;
-          mat.needsUpdate = true;
-          if (n && this.quality === 'high') {
-            // the sharper normal map takes the place of this one in the same uniform: no new shader
-            const slot = uniforms.fkNrMap as { value: unknown };
-            later.push(() => loader.loadAsync(`${this.basePath}${set.file}_1024_nr.jpg`).then((big) => {
-              if (this.generation !== generation) {
-                big.dispose();
-                return;
-              }
-              slot.value = prep(big, false, 1024, set.bytes.nr1024);
-              const at = this.textures.indexOf(n);
-              if (at >= 0) this.textures.splice(at, 1);
-              n.dispose();
-              this.textureBytesLoaded -= Math.round(nrSize * nrSize * 4 * (4 / 3));
-            }).catch((err: unknown) => {
-              console.warn(`[facade] the 1024 px normal map of "${set.file}" was not loaded, the 512 px one stays:`, err instanceof Error ? err.message : err);
-            }));
-          }
-        }).catch((err: unknown) => {
-          console.warn(`[facade] texture set "${set.file}" not loaded, ${family} stays flat:`, err instanceof Error ? err.message : err);
-        }),
-      );
-    }
+      try {
+        const color = await this.picture(set, `first_${low ? 512 : 1024}`, true);
+        if (!color) return;
+        const uniforms: Record<string, { value: unknown }> = { fkTexNorm: { value: new Vector3(1 / set.mean[0], 1 / set.mean[1], 1 / set.mean[2]) } };
+        const defines: Record<string, string> = { ...(mat.defines ?? {}), FK_TEXTURED: '' };
+        if (set.stochastic) defines.FK_STOCHASTIC = '';
+        let nr: { value: Texture } | null = null;
+        if (!low && set.nr) {
+          const level = new DataTexture(new Uint8Array([128, 128, Math.round(set.rough * 255), 255]), 1, 1);
+          level.needsUpdate = true;
+          this.textures.add(level);
+          uniforms.fkNrMap = nr = { value: level };
+          defines.FK_NRMAP = '';
+        }
+        mat.userData.fkUniforms = uniforms;
+        mat.defines = defines;
+        mat.map = color;
+        mat.needsUpdate = true;
+        this.walls.push({ set, color, nr, size: 0 });
+      } catch (err) {
+        console.warn(`[facade] texture set "${set.file}" not loaded, ${family} stays flat:`, err instanceof Error ? err.message : err);
+      }
+    });
     this.loading = Promise.all(jobs).then(() => undefined);
-    this.refining = this.loading.then(() => Promise.all(later.map((start) => start()))).then(() => undefined);
     return this.loading;
   }
 
-  /** Resolves when nothing more is on its way: at high quality, when the 1024 px normal maps have replaced the first ones. */
-  refined(): Promise<void> {
-    return (this.loading ?? Promise.resolve()).then(() => this.refining);
+  /**
+   * The full quality pictures, one family after the other, at 1024 px. With `sharp` the sets that gain by it come at
+   * 2048 px. Call it again when there is more or less room on the graphics card. Resolves when they are in.
+   */
+  refine(sharp = false): Promise<void> {
+    this.sharp = sharp;
+    if (this.quality === 'low') return this.load();
+    return (this.refining = Promise.all([this.load(), this.refining]).then(async () => {
+      // In the order of the table: walls, then roofs.
+      const order = Object.values(TEXTURE_SETS);
+      this.walls.sort((a, b) => order.indexOf(a.set) - order.indexOf(b.set));
+      for (const wall of this.walls) {
+        const size = this.sharp && wall.set.sharp ? 2048 : 1024;
+        if (wall.size === size) continue;
+        try {
+          const [color, nr] = await Promise.all([this.picture(wall.set, `color_${size}`, true), wall.nr ? this.picture(wall.set, `nr_${size}`, false) : null]);
+          if (!color) return;
+          const { renderer } = this;
+          this.textures.delete(color); // only its content is used
+          this.weigh(wall.color, color);
+          if (renderer) exchange([wall.color], color, renderer);
+          if (wall.nr && nr) {
+            await new Promise((done) => setTimeout(done, 30)); // one picture per frame
+            renderer?.initTexture(nr);
+            const old = wall.nr.value;
+            wall.nr.value = nr;
+            this.textures.delete(old);
+            this.sizes.delete(old);
+            old.dispose();
+          }
+          wall.size = size;
+        } catch (err) {
+          console.warn(`[facade] the ${size} px pictures of "${wall.set.file}" were not loaded, the others stay:`, err instanceof Error ? err.message : err);
+        }
+      }
+    }));
   }
 
-  /** GPU memory of the loaded textures in bytes (RGBA8 with mipmaps). */
+  /** One file. Null if this library has been disposed meanwhile. */
+  private async picture(set: TextureSet, name: string, srgb: boolean): Promise<CompressedTexture | null> {
+    const { renderer, generation } = this;
+    if (!renderer) throw new Error('no renderer was given, and compressed pictures need one');
+    const [bytes, { parsePicture }] = await Promise.all([new FileLoader().setResponseType('arraybuffer').loadAsync(`${this.basePath}${set.file}_${name}.ktx2`) as Promise<ArrayBuffer>, import('../app/gltf')]);
+    this.downloadBytesLoaded += bytes.byteLength;
+    const t = await parsePicture(bytes, renderer);
+    if (this.generation !== generation) {
+      t.dispose();
+      return null;
+    }
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+    t.anisotropy = this.anisotropy;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.magFilter = LinearFilter;
+    t.repeat.set(1 / set.meters, 1 / set.meters);
+    this.textures.add(t);
+    this.weigh(t, t);
+    return t;
+  }
+
+  private weigh(as: Texture, t: CompressedTexture): void {
+    this.sizes.set(as, t.mipmaps.reduce((n, m) => n + (m as { data: { byteLength: number } }).data.byteLength, 0));
+  }
+
+  /** GPU memory of the loaded textures in bytes. */
   get textureBytes(): number {
-    return this.textureBytesLoaded;
+    let sum = 0;
+    for (const t of this.textures) sum += this.sizes.get(t) ?? 4;
+    return sum;
   }
 
-  /** Bytes downloaded for the loaded textures. */
+  /** Bytes downloaded for textures so far. */
   get downloadBytes(): number {
     return this.downloadBytesLoaded;
   }
@@ -539,8 +569,9 @@ export class FacadeMaterials {
     for (const m of this.mats.values()) m.dispose();
     for (const t of this.textures) t.dispose();
     this.mats.clear();
-    this.textures.length = 0;
-    this.textureBytesLoaded = 0;
+    this.textures.clear();
+    this.sizes.clear();
+    this.walls = [];
     this.downloadBytesLoaded = 0;
     this.loading = null;
     this.refining = Promise.resolve();

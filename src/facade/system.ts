@@ -188,9 +188,10 @@ export function createFacadeSystem(options: FacadeSystemOptions = {}): FacadeSys
         quality: options.quality ?? ctx.quality,
         ...(options.textures === undefined ? {} : { textures: options.textures }),
         ...(options.texturePath === undefined ? {} : { basePath: options.texturePath }),
+        renderer: ctx.renderer,
         anisotropy: Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()),
       });
-      void materials.load().then(() => {
+      void materials.refine().then(() => {
         texturesIn = true;
       });
       groundAt = (x, z) => ctx.groundAt(x, z);
