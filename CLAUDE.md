@@ -6,8 +6,11 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 ## What we are building now (owner, Dec 25, the last word; replaces every earlier order)
 
 If `docs/LEAN.md`, `docs/LIFE.md` or `docs/STATUS.md` disagree with this, this wins. Finish what is half done, don't redo finished work.
-At most 8 agents at a time (owner, Dec 26); the lead starts them. A1, A2, A3, B1, D1 and D2 run side by side. When a job waits for the owner, the next one that
-doesn't depend on it starts.
+**One job at a time, in order (owner, Dec 26, later than the 8 agent limit).** Finish, commit and show a job, then start the next. The lead reads "just proceed with
+everything" as: where a job below says "stop for approval", post the pictures and go on; the owner corrects afterwards. The Mac result still has to come from the owner.
+
+**Names are close parodies (owner, Dec 26), as in the GTA games:** a car brand or shop may sound like the real one with a few letters changed, so the joke is obvious
+(Fjord, Merced-Benz). Never the exact real name. Badges, signs, colors and layouts stay our own drawings, no copied or traced logos. SJSU's own logos, seals and mascot stay out.
 
 **Part A, speed and looks**
 - **A1 Benchmark.** `?bench=1`: fixed 60 second route past the 5 heaviest views, then average fps, worst 1%, CPU ms, GPU ms if available, draws,
@@ -37,8 +40,8 @@ doesn't depend on it starts.
 
 **Part D, cars, people and garages.** Order: car outlines, one coupe, one student, the lights in one garage. **Each of them waits for the owner's approval.**
 - **D1 Cars:** 15 types, each known by its black outline alone. **The 15 outlines are approved (Dec 26). Now the rear drive coupe,
-  finished, then stop for approval.** Proportions from published dimensions of the class, two or more influences per car, never one real model, no real badges, names, grilles
-  or light signatures. About 30k triangles up close and 3 lighter levels, shared materials and textures, 5 invented makes, mods as swappable parts.
+  finished, then stop for approval.** Proportions from published dimensions of the class, two or more influences per car, never one real model, no real badges, grilles
+  or light signatures, names are parodies. About 30k triangles up close and 3 lighter levels, shared materials and textures, 5 parody makes, mods as swappable parts.
 - **D2 People and player:** one student first: skin, eyes, hair cards, hands, simulated cloth baked to folds and weave. Then at least 40 people from separate bodies,
   faces, hair and outfits, dealt at random. Motion data only from sources free to publish (the current CC0 ones, no Mixamo).
 - **D3 Garage life** (after B1; lights first) and **D4 Car culture**. The lead has the full text.
@@ -73,7 +76,7 @@ More rules that still hold:
 - **Texture sizes are decided before baking.** Shared sheets 1024 px at `medium` (2048 only at `high`), unique bakes at most 45 MB a
   building on the graphics card. All KTX2. Sharp versions load only near the player and are dropped after.
 - **High detail sources stay out of git:** name them `*_high.*` or put them in a folder `high/` (both ignored).
-- **Section 8 of LIFE.md always applies.** Invented names, signs and designs for every business.
+- **Section 8 of LIFE.md always applies.** Parody names (see above), our own signs and designs for every business.
 - **No multiplayer.** New state is plain data with stable ids.
 - After any change: `npm run typecheck`, `npm test`, `npm run build`. After a landmark model changes: `node tools/bake/bake.mjs --all`,
   then `node tools/assets/gpu-models.mjs`. State and weak spots: `docs/STATUS.md`.
@@ -178,7 +181,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 - **Content is data.** A new building, interior, street, person or car is a file, not a code change. Lanes, signals, walkways and doors come from `public/data/nav/`; don't invent your own.
 - **Nothing assumes the campus box.** The size of the world comes from the data.
 - **Keep headroom.** Stay inside your share in `tools/assets/budgets.json`. Part of the budget is held back for people and cars.
-- **Still true for people and cars:** no real makes, plates, transit branding or recognizable people.
+- **Still true for people and cars:** no exact real makes, no real plates, transit branding or recognizable people.
 
 ## Working in a big swarm
 

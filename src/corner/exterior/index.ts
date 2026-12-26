@@ -9,13 +9,14 @@
  *
  * Made by blender/detail/ and blender/landmarks/student_union/corner.mjs.
  */
-import { type BufferGeometry, CompressedArrayTexture, type CompressedTexture, DataArrayTexture, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, type Object3D, RepeatWrapping, type Texture, Vector2, Vector4, type WebGLRenderer } from 'three';
+import { type BufferGeometry, type CompressedTexture, DataArrayTexture, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, type Object3D, RepeatWrapping, type Texture, Vector2, Vector4, type WebGLRenderer } from 'three';
 import { CORNER } from '../../../shared/corner';
 import type { GameContext } from '../../../shared/types';
 import { cutBoxes } from '../../interiors/runtime/ground';
 import type { CutBox } from '../../interiors/types';
 import { prepareModel } from '../../light/models';
 import { type ZoneFiles, addZone } from '../../stream/zones';
+import { stack } from '../../surfaces/stack';
 import { SHEETS, installExteriorChunks } from './shader';
 
 const MODEL = 'models/landmarks/student_union_corner';
@@ -33,24 +34,6 @@ interface Extras {
 }
 
 const DEFINE: Record<string, string> = { su_concrete: 'CD_CONCRETE', su_panel: 'CD_PANEL', su_screen: 'CD_SCREEN', su_glass: 'CD_GLASS' };
-
-/** Several pictures of one size and format as the layers of one. */
-function stack(list: CompressedTexture[]): CompressedArrayTexture {
-  const first = list[0]!;
-  const levels = first.mipmaps!.map((m, i) => {
-    const parts = list.map((t) => t.mipmaps![i]!.data as unknown as Uint8Array);
-    const data = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
-    let at = 0;
-    for (const p of parts) {
-      data.set(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), at);
-      at += p.byteLength;
-    }
-    return { data, width: m.width, height: m.height };
-  });
-  const t = new CompressedArrayTexture(levels as never, levels[0]!.width, levels[0]!.height, list.length, first.format, first.type);
-  for (const x of list) x.dispose();
-  return t;
-}
 
 const HOLDER = `model:${CORNER.building}`;
 /** A material that borrows everything from another one through its prototype (stream/fade.ts) stands for that one. */

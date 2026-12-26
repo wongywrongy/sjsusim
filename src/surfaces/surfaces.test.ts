@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLASSES, SPECS, classOf, classUniforms, gridAngle } from './classes';
 import { Covers, wallDrops } from './enrol';
+import { DRESS } from './dress';
 import { PACK } from './pack';
+import { LOOKS, dressOf } from './sheets';
 
 describe('surfaces', () => {
   it('finds a class from a material name, and leaves glass and leaves alone', () => {
@@ -22,6 +25,22 @@ describe('surfaces', () => {
       expect(a[0]).toBeLessThan(PACK.layers.medium);
       expect(SPECS[cls].blotch).toBeLessThan(0.2);
     }
+  });
+
+  it('dresses each model in the table, and only those', () => {
+    for (const [model, { materials }] of Object.entries(DRESS)) {
+      const glb = readFileSync(`public/models/landmarks/${model}.glb`);
+      const names = (JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as { materials: { name: string }[] }).materials.map((m) => m.name);
+      expect(dressOf(new Set(names)), model).toBe(materials);
+      for (const { sheet, repeat } of Object.values(materials)) {
+        const pieces = LOOKS[sheet].pieces;
+        if (!repeat || !pieces) continue;
+        // Whole bricks and whole courses in one repeat of the model's own picture, so its UVs may jump by a whole repeat.
+        expect(Number.isInteger(+(repeat[0] * pieces[0]).toFixed(6)) && Number.isInteger(+(repeat[1] * pieces[1]).toFixed(6)), model).toBe(true);
+      }
+    }
+    expect(dressOf(new Set(['glass']))).toBeNull();
+    expect(dressOf(new Set(['brick', 'somebody_elses']))).toBeNull();
   });
 
   it('measures how far a wall point lies below the top of its wall', () => {

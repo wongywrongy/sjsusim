@@ -10,6 +10,8 @@ import { BufferAttribute, type BufferGeometry, DataArrayTexture, type Material, 
 import { installSurfaceChunks } from './chunks';
 import { CLASSES, type SurfaceClass, classOf, classUniforms } from './classes';
 import { PACK } from './pack';
+import { LOOKS, dressOf, putOn, wears } from './sheets';
+import type { Wear } from './dress';
 
 type Holder<T> = { value: T };
 interface ClassUniforms {
@@ -284,18 +286,31 @@ function addEdges(mesh: Mesh, known: { covers: Covers; corners: Map<Mesh, Float3
 
 const meshes = new WeakSet<Object3D>();
 
+function materialNames(root: Object3D): Set<string> {
+  const names = new Set<string>();
+  root.traverse((o) => {
+    for (const m of [(o as Mesh).material ?? []].flat()) names.add(m.name);
+  });
+  return names;
+}
+
 /** Every mesh below `root` that has not been looked at yet. Cheap to call every frame. Returns how many were new. */
 export function enrolModel(root: Object3D, edges = true): number {
   let fresh = 0;
   let known: { covers: Covers; corners: Map<Mesh, Float32Array> } | null = null;
+  let dress: Readonly<Record<string, Wear>> | null | undefined;
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh || meshes.has(mesh)) return;
+    if (dress === undefined && (dress = dressOf(materialNames(root)))) wears(root, dress);
     meshes.add(mesh);
     fresh++;
     counts.meshes++;
     for (const worn of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[]) {
-      const cls = enrol(worn);
+      const wear = dress?.[worn.name];
+      const fits = wear && !seen.has(original(worn));
+      const cls = enrol(worn, wear && LOOKS[wear.sheet].cls);
+      if (fits && cls) putOn(original(worn) as MeshStandardMaterial, wear);
       if (!cls || !edges || uniformsOf(cls).sfB.value.z <= 0) continue;
       const t0 = performance.now();
       known ??= coversOf(root);

@@ -13,6 +13,7 @@
  * or metallic pixels) is left alone, so each building keeps its colour and its lettering.
  */
 import { ShaderChunk, ShaderLib } from 'three';
+import { FADE } from './sheets';
 
 const PARS_VERTEX = /* glsl */ `
 #ifdef SF_EDGE
@@ -36,6 +37,16 @@ uniform vec4 sfC; // joints: meters apart along the wall, up the wall, how dark;
 uniform vec4 sfD; // colour layer (-1: none), how much of it, unused, streaks on open wall
 uniform vec4 sfG; // street grid direction (cos, sin), strength of it all, meters at which the grain is gone
 uniform vec4 sfH; // repeats of the wear layer per meter, unused, unused, unused
+#ifdef SF_SHEET
+	uniform mediump sampler2DArray sfSheet; // a baked sheet (sheets.ts): colour + wear, then normal + roughness + shade
+	uniform float sfGo;    // how much of it shows
+	uniform vec4 sfUse;    // how much of its relief, colour changes, wear and roughness is used
+	uniform vec2 sfRepeat; // sheets per UV unit (SF_COURSES), else per meter
+	uniform vec4 sfOwn;    // the building's colour where its own picture isn't used; 1 / the sheet's average shade
+	uniform vec4 sfMean;   // 1 / the sheet's average colour; how much of its shade is used
+	uniform vec4 sfPieces; // pieces along and up the sheet; where they meet in even and in odd courses
+	uniform vec3 sfGroup;  // so many pieces along and up stay together; how much lighter the joints are
+#endif
 #ifdef SF_EDGE
 	varying vec2 vSfEdge; // meters below the top of this piece of wall, and 1 where that is known
 #endif
@@ -74,7 +85,22 @@ const MAIN = /* glsl */ `
 	}
 	float sfNear = 1.0 - smoothstep( 0.3 * sfG.w, sfG.w, length( vViewPosition ) );
 
-	vec4 sfTex = texture( sfMap, vec3( sfUv * sfA.y, sfA.x ) );
+	vec2 sfSpot = sfUv * sfA.y;
+	#ifdef SF_SHEET
+		// Close up the sheet takes the place of the grain. Only the pixels on the way from one to the other read both.
+		float sfCover = sfGate * sfGo * ( 1.0 - smoothstep( ${FADE.from}.0, ${FADE.to}.0, length( vViewPosition ) ) );
+		#ifdef SF_COURSES
+			vec2 sfAt = vMapUv * sfRepeat;
+		#else
+			vec2 sfAt = vec2( sfUv.x, - sfUv.y ) * sfRepeat;
+		#endif
+		vec3 sfX = dFdx( - vViewPosition ), sfY = dFdy( - vViewPosition );
+		vec2 sfAtX = dFdx( sfAt ), sfAtY = dFdy( sfAt ), sfSpotX = dFdx( sfSpot ), sfSpotY = dFdy( sfSpot );
+		vec4 sfTex = vec4( 0.5 );
+		if ( sfCover < 1.0 ) sfTex = mix( textureGrad( sfMap, vec3( sfSpot, sfA.x ), sfSpotX, sfSpotY ), sfTex, sfCover );
+	#else
+		vec4 sfTex = texture( sfMap, vec3( sfSpot, sfA.x ) );
+	#endif
 	// Each wall plane gets its own part of the wear layer, so two walls of a building never show the same stains.
 	sfWear = texture( sfMap, vec3( ( sfUv + vec2( 7.3, 3.1 ) * sin( sfPlane * vec2( 0.37, 0.53 ) ) ) * sfH.x, 0.0 ) );
 	vec2 sfBump = ( sfTex.xy * 2.0 - 1.0 ) * sfA.z * sfNear;
@@ -92,6 +118,54 @@ const MAIN = /* glsl */ `
 			vec4 sfCol = texture( sfMap, vec3( sfUv * sfA.y, sfD.x ) );
 			sfTint = mix( vec3( 1.0 ), sfCol.rgb * 2.0, sfD.y * sfNear );
 			sfTone += sfB.x * ( sfCol.a - 0.5 ) * sfNear;
+		}
+	}
+	#endif
+
+	#ifdef SF_SHEET
+	{
+		sfBump *= 1.0 - sfCover;
+		sfTone = mix( sfTone, 1.0, sfCover );
+		vec2 sfJump;
+		#ifdef SF_COURSES
+			// Groups of whole pieces come from elsewhere on the sheet: the cut runs along the joints, so nothing shows but the repeat is gone.
+			vec2 sfPiece = sfAt * sfPieces.xy;
+			float sfCourse = floor( sfPiece.y );
+			vec2 sfPart = floor( vec2( sfPiece.x - ( mod( sfCourse, 2.0 ) < 0.5 ? sfPieces.z : sfPieces.w ), sfCourse ) / sfGroup.xy );
+			sfJump = floor( vec2( sfHash( sfPart ), sfHash( sfPart + 57.0 ) ) * sfPieces.xy * vec2( 1.0, 0.5 ) ) * vec2( 1.0, 2.0 ) / sfPieces.xy;
+		#else
+			// One pour or one coat between two joints.
+			vec2 sfPart = floor( sfUv / max( sfC.xy, vec2( 0.5 ) ) ) + ( sfTurn.x > sfTurn.y ? 0.0 : 131.0 );
+			sfJump = vec2( sfHash( sfPart ), sfHash( sfPart + 57.0 ) );
+		#endif
+		if ( sfCover > 0.0 ) {
+			vec4 sfColour = textureGrad( sfSheet, vec3( sfAt + sfJump, 0.0 ), sfAtX, sfAtY );
+			vec4 sfShape = textureGrad( sfSheet, vec3( sfAt + sfJump, 1.0 ), sfAtX, sfAtY );
+			vec3 sfLight = mix( sfColour.rgb / 12.92, pow( ( sfColour.rgb + 0.055 ) / 1.055, vec3( 2.4 ) ), step( 0.04045, sfColour.rgb ) );
+			#ifdef SF_COURSES
+				// The building's colour goes on brick and clay. Joints and dust, the grey parts of the sheet, only get as light as it is.
+				vec3 sfTurned = diffuse * sfOwn.rgb * sfMean.rgb;
+				float sfClay = smoothstep( 0.3, 0.6, 1.0 - sfLight.b / max( sfLight.r, 1e-3 ) );
+				vec3 sfPaint = mix( diffuse * sfOwn.rgb, sfLight * mix( vec3( dot( sfTurned, vec3( 1.0 / 3.0 ) ) * sfGroup.z ), sfTurned, sfClay ), sfUse.y );
+				vec3 sfFlat = nonPerturbedNormal;
+				// The surface's own directions in which the UVs grow; V of the sheet points up.
+				vec3 sfP1 = cross( sfY, sfFlat ), sfP0 = cross( sfFlat, sfX );
+				vec3 sfTo = sfP1 * sfAtX.x + sfP0 * sfAtY.x, sfUp = - sfP1 * sfAtX.y - sfP0 * sfAtY.y;
+				sfTo *= inversesqrt( max( dot( sfTo, sfTo ), 1e-20 ) );
+				sfUp *= inversesqrt( max( dot( sfUp, sfUp ), 1e-20 ) );
+			#else
+				vec3 sfPaint = diffuseColor.rgb * mix( vec3( 1.0 ), sfLight * sfMean.rgb, sfUse.y );
+				vec3 sfFlat = normal;
+				vec3 sfTo = mat3( viewMatrix ) * sfT, sfUp = mat3( viewMatrix ) * sfBt;
+			#endif
+			sfPaint *= mix( 1.0, sfShape.w * sfOwn.w, sfMean.w );
+			float sfDirt = sfUse.z * max( 0.0, 1.0 - 2.0 * sfColour.a );
+			sfPaint *= mix( vec3( 1.0 ), vec3( 0.40, 0.36, 0.30 ), sfDirt );
+			sfPaint = mix( sfPaint, sfPaint * 1.3 + 0.015, sfUse.z * max( 0.0, 2.0 * sfColour.a - 1.0 ) );
+			diffuseColor.rgb = mix( diffuseColor.rgb, sfPaint, sfCover );
+			roughnessFactor = mix( roughnessFactor, sfShape.z, sfCover * sfUse.w );
+			vec3 sfNew = normalize( sfFlat + sfUse.x * ( sfTo * ( sfShape.x * 2.0 - 1.0 ) + sfUp * ( sfShape.y * 2.0 - 1.0 ) ) );
+			normal = normalize( mix( normal, sfNew, sfCover ) );
 		}
 	}
 	#endif

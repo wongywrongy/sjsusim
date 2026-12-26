@@ -18,6 +18,7 @@ import { installSurfaceChunks } from './chunks';
 import { gridAngle } from './classes';
 import { counts, enrol, enrolModel, shared } from './enrol';
 import { PACK } from './pack';
+import { type SheetSource, control, fadeSheets, freeSheets, sheetStats, tendSheets } from './sheets';
 
 export { CLASSES, SPECS, type ClassSpec, type SurfaceClass, classOf, gridAngle } from './classes';
 export { enrol, enrolModel, refreshClasses, shared as surfaceUniforms, uniformsOf, wallDrops } from './enrol';
@@ -40,6 +41,9 @@ export interface SurfaceStats {
   skipped: number;
   meshes: number;
   edgeMs: number;
+  /** Baked sheets on the graphics card now. */
+  sheets: string[];
+  sheetMB: number;
 }
 
 export interface SurfaceSystem extends GameSystem {
@@ -56,6 +60,7 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
   let frame = 0;
   let level = 'low';
   let corner: Exterior | null = null;
+  let source: SheetSource | null = null;
 
   const scan = (scene: Object3D, all: boolean): void => {
     for (const top of scene.children) {
@@ -88,6 +93,12 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
       const app = ctx as Tracking;
       const file = PACK.files[ctx.quality];
       const url = options.basePath ? options.basePath + file : app.assets ? app.assets.url(`textures/surfaces/${file}`) : `${import.meta.env.BASE_URL}textures/surfaces/${file}`;
+      source = {
+        renderer: ctx.renderer,
+        url: (path) => (app.assets ? app.assets.url(path) : `${import.meta.env.BASE_URL}${path}`),
+        track: (job) => (app.track ? app.track(job) : job),
+      };
+      (window as unknown as { __sheets: unknown }).__sheets = control;
       const loader = new KTX2Loader().detectSupport(ctx.renderer);
       state = 'loading';
       const load = loader
@@ -113,18 +124,21 @@ export function createSurfaces(options: SurfaceOptions = {}): SurfaceSystem {
         .finally(() => loader.dispose());
       void (app.track ? app.track(load) : load);
     },
-    update(_dt, ctx) {
+    update(dt, ctx) {
       if (!on) return;
+      if (source && frame % 10 === 5) tendSheets(ctx.camera.position, source);
+      fadeSheets(dt);
       if (corner && frame % 5 === 0) corner.tick();
       scan(ctx.scene, frame++ % 10 === 0);
       const w = window as unknown as { __stats?: Record<string, unknown> };
       if (w.__stats) w.__stats.surfaces = this.stats();
     },
-    stats: () => ({ on, level, texture: state, textureMB: Math.round(textureMB * 10) / 10, materials: counts.materials, skipped: counts.skipped, meshes: counts.meshes, edgeMs: Math.round(counts.edgeMs) }),
+    stats: () => ({ on, level, texture: state, textureMB: Math.round(textureMB * 10) / 10, materials: counts.materials, skipped: counts.skipped, meshes: counts.meshes, edgeMs: Math.round(counts.edgeMs), ...sheetStats() }),
     dispose() {
       texture?.dispose();
       texture = null;
       on = false;
+      freeSheets();
       corner?.dispose();
       corner = null;
     },
