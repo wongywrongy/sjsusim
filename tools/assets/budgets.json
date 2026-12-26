@@ -48,30 +48,38 @@
     },
     "textureMB": {
       "low": 120,
-      "medium": 700,
+      "medium": 1200,
       "high": 3000,
       "unit": "MB on the GPU with mipmaps, shadow maps included, screen buffers not",
       "measure": "node tools/assets/check.mjs (per file); width x height x bytes per pixel x 1.33",
-      "why": "Set by the owner for medium and high, so that surfaces and trees hold up at eye height. 700 MB is a small part of a laptop's 16 GB, 3 GB fits a desktop card with 8 GB beside its screen buffers. Phones close a browser tab at roughly 1 GB in total, so low stays small. A 2048 px WebP or PNG costs 22 MB here, the same picture as KTX2 5.6 MB.",
+      "why": "Set by the owner for medium and high, so that surfaces and trees hold up at eye height. Medium starts with 700 MB ('start') and goes up to 1200 only after 20 s of steady frame time; the extra is for what is seen up close: the Student Union corner, trees, walls at eye height, interiors. It never replaces compression. 3 GB fits a desktop card with 8 GB beside its screen buffers. Phones close a browser tab at roughly 1 GB in total, so low stays small. A 2048 px WebP or PNG costs 22 MB here, the same picture as KTX2 5.6 MB.",
       "share": {
         "low": { "landmarks": 33, "facade": 10, "surfaces": 0, "ground": 16, "nature": 22, "light": 12, "ride+player": 8, "people+cars": 13, "backdrop": 6 },
-        "medium": { "landmarks": 230, "facade": 45, "surfaces": 60, "ground": 100, "nature": 140, "light": 50, "ride+player": 15, "people+cars": 45, "backdrop": 15 },
+        "medium": { "landmarks": 430, "facade": 110, "surfaces": 120, "ground": 140, "nature": 260, "light": 50, "ride+player": 15, "people+cars": 60, "backdrop": 15 },
         "high": { "landmarks": 1000, "facade": 200, "surfaces": 300, "ground": 400, "nature": 600, "light": 200, "ride+player": 50, "people+cars": 200, "backdrop": 50 }
+      },
+      "start": {
+        "medium": { "landmarks": 230, "facade": 45, "surfaces": 60, "ground": 100, "nature": 140, "light": 50, "ride+player": 15, "people+cars": 45, "backdrop": 15 },
+        "why": "700 MB: what medium may hold until its frame time has been steady for 20 s, and what it goes back to for the rest of the session if that gets worse or the graphics context is lost."
       }
     },
     "geometryMB": {
       "low": 70,
-      "medium": 240,
+      "medium": 350,
       "high": 800,
       "unit": "MB of vertex and index buffers on the GPU",
       "measure": "sum of attribute and index byteLength; window.__stream.stats.geometryMB for buildings",
-      "why": "Every generated building at full detail would be 200 MB, so streaming keeps a ring of it. 240 MB holds that ring, the landmarks in reach and instanced trees. High keeps nearly all of campus, so nothing has to load twice.",
+      "why": "Every generated building at full detail would be 200 MB, so streaming keeps a ring of it. 350 MB holds that ring, the landmarks in reach and instanced trees. High keeps nearly all of campus, so nothing has to load twice.",
       "share": {
         "low": { "buildings": 30, "landmarks": 14, "nature": 8, "ground": 6, "ride+player": 4, "people+cars": 5, "backdrop": 2, "reserve": 1 },
-        "medium": { "buildings": 90, "landmarks": 55, "nature": 35, "ground": 18, "ride+player": 6, "people+cars": 18, "backdrop": 5, "reserve": 13 },
+        "medium": { "buildings": 110, "landmarks": 100, "nature": 70, "ground": 20, "ride+player": 6, "people+cars": 24, "backdrop": 5, "reserve": 15 },
         "high": { "buildings": 300, "landmarks": 200, "nature": 150, "ground": 60, "ride+player": 15, "people+cars": 45, "backdrop": 10, "reserve": 20 }
       }
     }
+  },
+  "presets": {
+    "about": "Chosen by the player, never automatic. 'max' is medium with more detail: the same systems, shadows and draw calls.",
+    "max": { "base": "medium", "for": "M-series Pro and Max laptops", "drawCalls": 600, "triangles": 3000000, "textureMB": 2000 }
   },
   "information": {
     "about": "Expected sizes, to notice a mistake. Going over them never fails a check.",

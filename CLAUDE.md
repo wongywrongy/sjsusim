@@ -16,6 +16,10 @@ Read `docs/LEAN.md` part 1 and `docs/LIFE.md` first. Order: section 10 of LIFE.m
    **Triangle target (owner, Dec 25):** medium, all passes counted, under 1.0 M in a usual view and 1.5 M in the worst, with GPU and
    CPU time checked too. Levels are chosen by size on screen (error under about 1 pixel), buildings 15 to 30k at full detail. Every
    step gets before/after numbers and pictures at the 5 heaviest views and its own commit; under 3 % or worse looking: undo it.
+   **Memory (owner, Dec 25):** medium holds up to 1200 MB of textures and 350 MB of geometry. It starts at 700 MB of textures and goes up
+   only after 20 s of steady frame time; worse frames or a lost graphics context: back to 700 for the session. The extra is for what is
+   seen up close (Union corner, trees, walls at eye height, interiors), always KTX2, after the player can move, nearest first. The
+   "max" preset (medium's draws, 3 M triangles, 2000 MB) is only ever picked by the player. `?bench=1` is the benchmark.
 3. Then smart zones and schedule, characters, map edge, parking enforcement, roadworks, interactions, events.
 
 - **Stay inside the medium budgets.** If it doesn't fit, cut detail on far things before variety. A bake that isn't clearly better in
