@@ -78,7 +78,7 @@ NOTES2 = {
     "w.square": (420, 74, "#22313f", [("UNION SQUARE", "mont", 44, "#f3d9a2")], ""),
     "w.welcome": (420, 74, "#b3262c", [("FOOD THIS WAY", "mont", 40, "#fff4df")], "arrow"),
     "w.guide": (244, 420, "#22313f", [], "guide"),
-    **{"cup." + s: (100, 64, SHOPS[s]["bg"], [(SHOPS[s]["name"] if len(SHOPS[s]["name"]) < 11 else SHOPS[s]["name"].split(" ")[-1 if s != "bento" else 0], SHOPS[s]["font"], 15, SHOPS[s]["ink"])], "") for s in ORDER},
+    **{"cup." + s: (100, 64, SHOPS[s]["bg"], [(SHOPS[s]["name"] if len(SHOPS[s]["name"]) < 11 else SHOPS[s]["name"].split(" ")[0 if s in ("bento", "wok") else -1], SHOPS[s]["font"], 15, SHOPS[s]["ink"])], "") for s in ORDER},
 }
 MARKS = ["scuff1", "scuff2", "scuff3", "arc1", "arc2", "gum", "spill", "ring", "staples", "tape", "steps", "drips", "crumbs", "sauce", "grime", "ceilstain"]
 
@@ -230,7 +230,7 @@ def emblem(d, s, o, k):
         c(X - 56, Y + 17, 3, "#22262a")
     elif s == "subs":                                       # a street plate
         d.rounded_rectangle(((X - 76) * k, (Y - 42) * k, (X + 76) * k, (Y + 42) * k), 10 * k, fill=a, outline="#ffffff", width=5 * k)
-        mid(d, X * k, Y * k, "6½ ST", ("archivo", 50 * k), "#ffffff", 128 * k)
+        mid(d, X * k, Y * k, "NO. 6½", ("archivo", 50 * k), "#ffffff", 128 * k)
 
 
 def note(w, h, bg, lines, how, name):

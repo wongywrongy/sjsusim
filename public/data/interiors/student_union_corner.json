@@ -3134,7 +3134,7 @@
   },
   {
    "id": "stall.taco",
-   "name": "TACO CARILLON",
+   "name": "TACO BELLE",
    "level": "ground",
    "use": "service",
    "ring": [[-65.3, 20.25], [-59.7, 20.25], [-59.7, 22.65], [-65.3, 22.65]],
@@ -3144,7 +3144,7 @@
   },
   {
    "id": "stall.wok",
-   "name": "WOK THIS WAY",
+   "name": "PANDER EXPRESS",
    "level": "ground",
    "use": "service",
    "ring": [[-59.3, 20.25], [-53.3, 20.25], [-53.3, 22.65], [-59.3, 22.65]],
@@ -3154,7 +3154,7 @@
   },
   {
    "id": "stall.halal",
-   "name": "THE HALAL SHED",
+   "name": "THE HALAL GUISE",
    "level": "ground",
    "use": "service",
    "ring": [[-52.9, 20.25], [-48.1, 20.25], [-48.1, 22.65], [-52.9, 22.65]],
@@ -3174,7 +3174,7 @@
   },
   {
    "id": "stall.burger",
-   "name": "BURGER 404",
+   "name": "BURGER PING",
    "level": "ground",
    "use": "service",
    "ring": [[-42.3, 20.25], [-36.5, 20.25], [-36.5, 22.65], [-42.3, 22.65]],
@@ -3184,7 +3184,7 @@
   },
   {
    "id": "stall.bento",
-   "name": "BENTO BOX OFFICE",
+   "name": "YOSHINOWAY",
    "level": "ground",
    "use": "service",
    "ring": [[-36.1, 20.25], [-30.9, 20.25], [-30.9, 22.65], [-36.1, 22.65]],
@@ -3194,7 +3194,7 @@
   },
   {
    "id": "stall.boba",
-   "name": "Tea GPA",
+   "name": "Gong Chalk",
    "level": "ground",
    "use": "service",
    "ring": [[-69.4, 4.6], [-69.4, 9.2], [-71.8, 9.2], [-71.8, 4.6]],
@@ -3204,7 +3204,7 @@
   },
   {
    "id": "stall.poke",
-   "name": "Slow Poke",
+   "name": "Pokewaits",
    "level": "ground",
    "use": "service",
    "ring": [[-30.3, 8.1], [-26.5, 8.1], [-26.5, 10.5], [-30.3, 10.5]],
@@ -3214,7 +3214,7 @@
   },
   {
    "id": "stall.subs",
-   "name": "6½ STREET SUBS",
+   "name": "NOGO'S",
    "level": "ground",
    "use": "service",
    "ring": [[-32.9, 16.9], [-32.9, 11.3], [-30.5, 11.3], [-30.5, 16.9]],
@@ -3224,7 +3224,7 @@
   },
   {
    "id": "stall.coffee",
-   "name": "MIDTERM ROAST",
+   "name": "Starbukcs",
    "level": "ground",
    "use": "service",
    "ring": [[-71.35, 17.6], [-71.35, 23.5], [-73.75, 23.5], [-73.75, 17.6]],
@@ -10016,7 +10016,7 @@
  "stalls": [
   {
    "id": "taco",
-   "name": "TACO CARILLON",
+   "name": "TACO BELLE",
    "room": "stall.taco",
    "p": [-62.5, 20.25, -0.45],
    "yawDeg": 270,
@@ -10028,7 +10028,7 @@
   },
   {
    "id": "wok",
-   "name": "WOK THIS WAY",
+   "name": "PANDER EXPRESS",
    "room": "stall.wok",
    "p": [-56.3, 20.25, -0.45],
    "yawDeg": 270,
@@ -10040,7 +10040,7 @@
   },
   {
    "id": "halal",
-   "name": "THE HALAL SHED",
+   "name": "THE HALAL GUISE",
    "room": "stall.halal",
    "p": [-50.5, 20.25, -0.45],
    "yawDeg": 270,
@@ -10064,7 +10064,7 @@
   },
   {
    "id": "burger",
-   "name": "BURGER 404",
+   "name": "BURGER PING",
    "room": "stall.burger",
    "p": [-39.4, 20.25, -0.45],
    "yawDeg": 270,
@@ -10076,7 +10076,7 @@
   },
   {
    "id": "bento",
-   "name": "BENTO BOX OFFICE",
+   "name": "YOSHINOWAY",
    "room": "stall.bento",
    "p": [-33.5, 20.25, -0.45],
    "yawDeg": 270,
@@ -10088,7 +10088,7 @@
   },
   {
    "id": "coffee",
-   "name": "MIDTERM ROAST",
+   "name": "Starbukcs",
    "room": "stall.coffee",
    "p": [-71.35, 20.55, -0.45],
    "yawDeg": 0,
@@ -10100,7 +10100,7 @@
   },
   {
    "id": "boba",
-   "name": "Tea GPA",
+   "name": "Gong Chalk",
    "room": "stall.boba",
    "p": [-69.4, 6.9, -0.45],
    "yawDeg": 0,
@@ -10112,7 +10112,7 @@
   },
   {
    "id": "poke",
-   "name": "Slow Poke",
+   "name": "Pokewaits",
    "room": "stall.poke",
    "p": [-28.4, 8.1, -0.45],
    "yawDeg": 270,
@@ -10124,7 +10124,7 @@
   },
   {
    "id": "subs",
-   "name": "6½ STREET SUBS",
+   "name": "NOGO'S",
    "room": "stall.subs",
    "p": [-32.9, 14.1, -0.45],
    "yawDeg": 180,
