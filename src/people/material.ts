@@ -6,6 +6,7 @@
  * stored pictures and from one motion to the next. The spare number of bones 0, 1, 2 is where the head joint is now.
  */
 import { DoubleSide, type IUniform, type Material, MeshDepthMaterial, MeshStandardMaterial, type Texture, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
+import { type RoomLight, lightRooms } from './room-light';
 
 /** `_part` in the model files. */
 export const PART = { skin: 0, top: 1, bottom: 2, shoes: 3, hair: 4, plain: 5, eyes: 6, under: 7 } as const;
@@ -46,6 +47,11 @@ void peSkin( vec3 at, vec3 n ) {
   pePose = peInfo( 0 );
   peLook = peInfo( 1 );
   int a = int( pePose.x ), b = int( pePose.y );
+  // A shade of 4 and more: the backpack is off, all of it goes to one point.
+  if ( peLook.w >= 4.0 ) {
+    peLook.w -= 4.0;
+    if ( _part.y > 0.5 ) { peAt = vec3( 0.0, 1.0, 0.0 ); peNormal = vec3( 0.0, 1.0, 0.0 ); peHead = 0.0; return; }
+  }
   float shut = peInfo( 3 ).z;
   if ( shut > 0.0 ) at += _blink.xyz * ( shut * ${BLINK.toFixed(3)} );
   peAt = vec3( 0.0 );
@@ -58,8 +64,18 @@ void peSkin( vec3 at, vec3 n ) {
     vec4 q = peTexel( a, bone, 0 ), t = peTexel( a, bone, 1 );
     if ( pePose.z > 0.0 ) {
       vec4 q2 = peTexel( b, bone, 0 );
-      q = normalize( mix( q, dot( q, q2 ) < 0.0 ? - q2 : q2, pePose.z ) );
-      t = mix( t, peTexel( b, bone, 1 ), pePose.z );
+      vec4 t2 = peTexel( b, bone, 1 );
+      float same = dot( q, q2 );
+      vec4 q3 = normalize( mix( q, same < 0.0 ? - q2 : q2, pePose.z ) );
+      #ifdef USE_BATCHING
+      if ( abs( same ) < 0.995 ) {
+        // Two very different turns: mix where the joint is, or a hand flies off its arm on the way. Row = body: joints at rest.
+        vec3 j = peTexel( int( pePose.w ), bone, 1 ).xyz;
+        t.xyz = mix( peTurn( q, j ) + t.xyz, peTurn( q2, j ) + t2.xyz, pePose.z ) - peTurn( q3, j );
+      } else
+      #endif
+      t = mix( t, t2, pePose.z );
+      q = q3;
     }
     peAt += w * ( peTurn( q, at ) + t.xyz );
     peNormal += w * peTurn( q, n );
@@ -177,7 +193,8 @@ export interface PersonMaterials {
   shadow: Material;
 }
 
-export function personMaterials(uniforms: PersonUniforms, bones: { head: number; neck: number }): PersonMaterials {
+/** `rooms`: for people who go indoors (only in a batch, where every person has a number for the room they are in). */
+export function personMaterials(uniforms: PersonUniforms, bones: { head: number; neck: number }, rooms: RoomLight | null = null): PersonMaterials {
   const defines = { PE_HEAD: bones.head, PE_NECK: bones.neck };
   const look = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: DoubleSide });
   look.name = 'person';
@@ -190,8 +207,9 @@ export function personMaterials(uniforms: PersonUniforms, bones: { head: number;
     f = swap(f, '#include <roughnessmap_fragment>', ROUGH);
     f = swap(f, '#include <normal_fragment_maps>', RELIEF);
     shader.fragmentShader = f;
+    if (rooms) lightRooms(shader, rooms, 'peInfo( 3 ).w');
   };
-  look.customProgramCacheKey = () => `person-${bones.head}-${bones.neck}`;
+  look.customProgramCacheKey = () => `person-${bones.head}-${bones.neck}${rooms ? '-rooms' : ''}`;
   const shadow = new MeshDepthMaterial({ side: DoubleSide });
   shadow.name = 'person-shadow';
   shadow.defines = { ...defines };

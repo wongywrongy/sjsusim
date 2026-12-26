@@ -6,6 +6,7 @@ import {
 import type { AppContext } from '../app/context';
 import { type ClipFile, Motions } from './motion';
 import { type JointFile, Rig } from './rig';
+import { PART } from './material';
 import { CONVERTED_INDEX, Converted } from '../stream/converted';
 
 export interface PersonModel {
@@ -16,6 +17,8 @@ export interface PersonModel {
   color: Texture;
   relief: Texture;
   bones: { head: number; neck: number };
+  /** Has a backpack: marked in `_part`.y, so that it can be left out while it stands on the floor. */
+  pack: boolean;
 }
 
 /** Own arrays, tightly packed and all alike, so that every body fits in the same batch. */
@@ -39,6 +42,13 @@ function plain(src: BufferGeometry, unit: number): BufferGeometry {
     }
     part[i * 4] = k.getX(i);
     if (lid) for (let c = 0; c < 3; c++) blink[i * 4 + c] = Math.round(lid.getComponent(i, c) * 127);
+  }
+  // The only plain piece that stays this close to the middle is the backpack with its straps.
+  let wide = 0, some = false;
+  for (let i = 0; i < n; i++) if (part[i * 4] === PART.plain) [wide, some] = [Math.max(wide, Math.abs(pos[i * 3]!)), true];
+  if (some && wide < 0.25) {
+    for (let i = 0; i < n; i++) if (part[i * 4] === PART.plain) part[i * 4 + 1] = 1;
+    g.userData.pack = true;
   }
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new Int8BufferAttribute(nor, 4, true));
@@ -88,7 +98,7 @@ export async function loadPerson(ctx: AppContext, id: string): Promise<PersonMod
   });
   for (const t of [material!.map!, material!.normalMap!]) t.userData.left = left;
   const at = (n: string) => data.joints.findIndex((j) => j.name === n);
-  return { id, lods, rig: new Rig(data.joints), color: material!.map!, relief: material!.normalMap!, bones: { head: at('head'), neck: at('neck_01') } };
+  return { id, lods, rig: new Rig(data.joints), color: material!.map!, relief: material!.normalMap!, bones: { head: at('head'), neck: at('neck_01') }, pack: lods[2]!.userData.pack === true };
 }
 
 /** The same picture of several bodies as the layers of one texture. `skip` leaves out the largest sizes of the original. */

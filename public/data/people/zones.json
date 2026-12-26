@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "about": "Smart zones (docs/LIFE.md section 2): places that tell people what to do there. Read by src/people/life; the words are explained in zones.ts there. Who comes and when is in schedule.json, what the moves look like in moves.json. Counters, seats, outlets and doors are ids or kinds from the building's own file. Add life here, not in code.",
+  "places": {
+    "union_square": {
+      "building": "w25774831",
+      "data": "data/interiors/student_union_corner.json",
+      "rooms": ["square", "market", "link"],
+      "doors": ["w25774831:2", "w25774831:3", "w25774831:4", "w25774831:5", "w25774831:6", "w25774831:7"],
+      "corner": true
+    }
+  },
+  "kinds": {
+    "food_line": {
+      "most": 11,
+      "roles": {
+        "guest": {
+          "count": 1,
+          "steps": [
+            { "do": "line", "moves": { "wait": 5, "shift": 4, "phone": 6, "arms_folded": 1.2, "look_up": 1, "lean_out": 1, "talk_stand": 6, "listen_stand": 4 }, "say": "line" },
+            { "do": "order", "moves": { "order": 3, "look_up": 1 }, "say": "order" },
+            { "do": "collect", "moves": { "wait": 4, "shift": 3, "phone": 6, "arms_folded": 2 } },
+            { "do": "sit", "chance": 0.7 },
+            { "do": "stay", "when": "sat", "minutes": [9, 22], "moves": { "eat": 9, "eat_phone": 3, "sit": 1.5, "sit_talk": 2.5, "sit_phone": 1 }, "say": "table" },
+            { "do": "stay", "when": "sat", "chance": 0.5, "minutes": [2, 9], "moves": { "sit_phone": 4, "sit_talk": 2, "sit": 2 } },
+            { "do": "go", "when": "sat", "chance": 0.8, "to": { "service": "trays" } },
+            { "do": "drop", "when": "sat" }
+          ]
+        }
+      }
+    },
+    "counter_staff": {
+      "roles": {
+        "till": { "count": 1, "steps": [{ "do": "post", "moves": { "work": 5, "wait": 2, "talk_stand": 1 } }] },
+        "cook": { "count": 2, "steps": [{ "do": "post", "moves": { "work": 8, "wait": 1 } }] }
+      }
+    }
+  },
+  "zones": [
+    { "id": "su.taco", "place": "union_square", "kind": "food_line", "stall": "taco", "for": ["lunch"], "hours": [10, 20], "pull": 1.2, "order": [24, 54], "cook": [50, 150], "gives": { "tray": 4, "bag": 1 } },
+    { "id": "su.wok", "place": "union_square", "kind": "food_line", "stall": "wok", "for": ["lunch"], "hours": [10, 20], "pull": 1.2, "order": [27, 58], "cook": [15, 60], "gives": { "tray": 3, "bag": 1 } },
+    { "id": "su.halal", "place": "union_square", "kind": "food_line", "stall": "halal", "for": ["lunch"], "hours": [10, 20], "pull": 2.2, "order": [36, 70], "cook": [40, 120], "gives": { "tray": 3, "bag": 1 } },
+    { "id": "su.chicken", "place": "union_square", "kind": "food_line", "stall": "chicken", "for": ["lunch"], "hours": [10.5, 20], "pull": 1.1, "order": [30, 64], "cook": [150, 420], "gives": { "tray": 3, "bag": 1 } },
+    { "id": "su.burger", "place": "union_square", "kind": "food_line", "stall": "burger", "for": ["lunch"], "hours": [10, 20], "pull": 1.2, "order": [27, 61], "cook": [90, 240], "gives": { "tray": 5, "bag": 1 } },
+    { "id": "su.bento", "place": "union_square", "kind": "food_line", "stall": "bento", "for": ["lunch"], "hours": [10.5, 19], "pull": 0.8, "order": [27, 58], "cook": [40, 120], "gives": { "tray": 2, "bag": 1 } },
+    { "id": "su.poke", "place": "union_square", "kind": "food_line", "stall": "poke", "for": ["lunch"], "hours": [10.5, 18], "pull": 0.7, "order": [51, 96], "cook": [10, 40], "gives": { "tray": 2, "bag": 1 } },
+    { "id": "su.subs", "place": "union_square", "kind": "food_line", "stall": "subs", "for": ["lunch"], "hours": [10, 20], "pull": 0.9, "order": [33, 67], "cook": [20, 60], "gives": { "tray": 2, "bag": 1 } },
+    { "id": "su.coffee", "place": "union_square", "kind": "food_line", "stall": "coffee", "for": ["coffee", "lunch"], "hours": [7.5, 19], "pull": 0.5, "order": [24, 54], "cook": [60, 200], "gives": { "cup": 1 } },
+    { "id": "su.boba", "place": "union_square", "kind": "food_line", "stall": "boba", "for": ["coffee", "lunch"], "hours": [10.5, 20], "pull": 0.4, "order": [24, 54], "cook": [60, 160], "gives": { "cup": 1 } },
+
+    { "id": "su.taco.staff", "place": "union_square", "kind": "counter_staff", "stall": "taco", "for": [], "hours": [9.5, 20.2] },
+    { "id": "su.wok.staff", "place": "union_square", "kind": "counter_staff", "stall": "wok", "for": [], "hours": [9.5, 20.2] },
+    { "id": "su.halal.staff", "place": "union_square", "kind": "counter_staff", "stall": "halal", "for": [], "hours": [9.5, 20.2] },
+    { "id": "su.chicken.staff", "place": "union_square", "kind": "counter_staff", "stall": "chicken", "for": [], "hours": [9.8, 20.2] },
+    { "id": "su.burger.staff", "place": "union_square", "kind": "counter_staff", "stall": "burger", "for": [], "hours": [9.5, 20.2] },
+    { "id": "su.bento.staff", "place": "union_square", "kind": "counter_staff", "stall": "bento", "for": [], "hours": [9.8, 19.2] },
+    { "id": "su.poke.staff", "place": "union_square", "kind": "counter_staff", "stall": "poke", "for": [], "hours": [9.8, 18.2] },
+    { "id": "su.subs.staff", "place": "union_square", "kind": "counter_staff", "stall": "subs", "for": [], "hours": [9.5, 20.2] },
+    { "id": "su.coffee.staff", "place": "union_square", "kind": "counter_staff", "stall": "coffee", "for": [], "hours": [7.2, 19.2] },
+    { "id": "su.boba.staff", "place": "union_square", "kind": "counter_staff", "stall": "boba", "for": [], "hours": [9.8, 20.2] },
+
+    {
+      "id": "su.eating", "place": "union_square", "for": ["hang", "study", "lunch"], "hours": [10.4, 20], "every": [2, 5],
+      "roles": { "eater": { "count": 1, "steps": [{ "do": "sit", "laid": "tray" }, { "do": "stay", "when": "sat", "minutes": [14, 32], "moves": { "eat": 6, "eat_phone": 4, "sit_phone": 2, "sit": 1 }, "say": "table" }] } }
+    },
+    {
+      "id": "su.typing", "place": "union_square", "for": ["hang", "study"], "hours": [8, 21], "every": [6, 14],
+      "roles": { "typist": { "count": 1, "likes": { "cs": 3, "leetcode": 4, "startup": 3 }, "steps": [{ "do": "sit", "laid": "laptop" }, { "do": "stay", "when": "sat", "minutes": [25, 70], "moves": { "type": 7, "sit": 1, "sit_phone": 2 }, "say": "study" }] } }
+    },
+    {
+      "id": "su.finished", "place": "union_square", "for": ["hang", "study", "lunch"], "hours": [10.6, 20], "every": [2, 5],
+      "roles": { "guest": { "count": 1, "steps": [{ "do": "sit", "laid": "mess" }, { "do": "stay", "when": "sat", "minutes": [10, 26], "moves": { "sit_phone": 6, "sit": 3 }, "say": "table" }] } }
+    },
+    {
+      "id": "su.outlet_hunt", "place": "union_square", "for": ["hang", "study"], "hours": [9, 18], "every": [14, 30],
+      "roles": {
+        "hunter": {
+          "count": 1, "likes": { "leetcode": 6, "startup": 5, "cs": 3 },
+          "steps": [
+            { "do": "take", "thing": "laptop" },
+            { "do": "go", "to": { "service": "outlet", "good": false, "next": true } },
+            { "do": "stay", "seconds": [6, 12], "moves": { "search": 1 }, "say": "outlet_dead" },
+            { "do": "go", "to": { "service": "outlet", "good": false, "next": true } },
+            { "do": "stay", "seconds": [5, 10], "moves": { "search": 1 }, "say": "outlet_dead" },
+            { "do": "go", "to": { "service": "outlet", "good": false, "next": true } },
+            { "do": "stay", "seconds": [8, 16], "moves": { "search": 3, "arms_folded": 1 }, "say": "outlet_dead" },
+            { "do": "go", "to": { "service": "outlet", "good": true } },
+            { "do": "stay", "minutes": [6, 14], "moves": { "phone": 5, "shift": 1, "search": 1 }, "say": "outlet_works" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "su.two_talk", "place": "union_square", "for": ["hang", "study"], "hours": [9, 20], "every": [6, 16],
+      "roles": {
+        "pair": {
+          "count": 2, "likes": { "couple": 6 },
+          "steps": [
+            { "do": "sit", "empty": true, "kinds": ["rect", "sq", "round"] },
+            { "do": "stay", "when": "sat", "minutes": [18, 45], "turns": true, "moves": { "sit_talk": 5, "sit": 3 }, "say": "pair" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "su.asleep", "place": "union_square", "for": ["hang", "study"], "hours": [8.5, 19], "every": [25, 50],
+      "roles": {
+        "sleeper": {
+          "count": 1, "likes": { "nursing": 8, "ta": 4 },
+          "steps": [
+            { "do": "sit", "empty": true, "far": true, "kinds": ["rect", "sq", "round", "booth"] },
+            { "do": "stay", "when": "sat", "seconds": [20, 50], "moves": { "sit_phone": 1 } },
+            { "do": "stay", "when": "sat", "minutes": [35, 80], "moves": { "sleep": 1 }, "say": "asleep" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "su.laptops", "place": "union_square", "for": ["hang", "study"], "hours": [8, 21], "share": 0.45,
+      "roles": {
+        "sitter": {
+          "count": 1,
+          "steps": [
+            { "do": "take", "thing": "laptop" },
+            { "do": "sit" },
+            { "do": "stay", "when": "sat", "minutes": [15, 60], "moves": { "type": 7, "sit": 1, "sit_phone": 2 }, "say": "study" }
+          ]
+        }
+      }
+    }
+  ]
+}

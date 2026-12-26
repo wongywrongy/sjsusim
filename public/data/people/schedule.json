@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "about": "What everybody on campus does in a day. Read by src/people/life/day.ts. A person is a number: type, habits and plan are worked out from it, so where anybody is at any time can be looked up without playing the hours before. Hours are of the day, minutes are minutes, buildings are manifest ids. Types are dealt on their own, apart from looks (docs/LIFE.md section 8).",
+  "seed": 1857,
+  "people": 5200,
+  "classes": {
+    "starts": [9, 10.5, 12, 13.5, 15, 16.5, 18],
+    "minutes": 75,
+    "outWithin": 4,
+    "first": [0.24, 0.3, 0.2, 0.14, 0.08, 0.02, 0.02],
+    "next": 0.55,
+    "count": [0.1, 0.2, 0.34, 0.26, 0.1],
+    "at": ["w25774628", "w25774609", "w25774647", "w25774674", "w25774678", "w25774691", "w25774728", "w25774737", "w25774763", "w25774768", "w25774770", "w25774784", "w25774833", "w411542659", "w467837309", "w649334874", "w1078071070", "r22496", "r22601", "r7974256"]
+  },
+  "gaps": {
+    "early": { "chance": 0.35, "minutes": [25, 80] },
+    "after": { "chance": 0.55, "minutes": [25, 90] },
+    "do": [
+      { "what": "study", "weight": 3, "at": { "w25774796": 3, "w25774831": 0.6, "r22601": 0.6, "w25774674": 0.4 } },
+      { "what": "hang", "weight": 0.7, "at": { "w25774831": 1 } },
+      { "what": "out", "weight": 1.7, "at": { "": 1 } },
+      { "what": "coffee", "weight": 0.9, "at": { "w25774831": 1.4, "w25774796": 0.7, "w25774691": 0.5 }, "minutes": [8, 30] },
+      { "what": "gym", "weight": 0.5, "at": { "w1078136775": 1 } },
+      { "what": "errand", "weight": 4.2, "at": { "*": 1 }, "minutes": [0.5, 4], "stops": [3, 9] }
+    ]
+  },
+  "lunch": { "hours": [10.9, 14.3], "hungry": [[10.9, 0.25], [11.5, 0.6], [11.75, 0.9], [12.6, 0.7], [13.2, 0.3], [14.3, 0.08]], "chance": 0.86, "minutes": [32, 58], "at": { "w25774831": 4, "w25774754": 2.6, "w25774691": 1, "": 1.8, "w594034896": 0.8 } },
+  "night": { "chance": 0.16, "until": [18.5, 23], "at": { "w25774796": 4, "w1078136775": 3, "w25774831": 0.4, "w594034896": 1.6 } },
+  "home": { "w25774762": 2.4, "w25774765": 2, "r13509190": 2.4, "w25774742": 1, "w25774741": 1, "w594034896": 1.4, "w25774755": 0.8, "r10631685": 0.6 },
+  "types": {
+    "student": 70, "cs": 2.2, "business": 2.2, "engineering": 2, "art": 1.2, "psych": 1.4, "nursing": 1.4, "on_my_way": 1.4, "performative": 1.2, "startup": 1, "leetcode": 1.6,
+    "pledge": 0.6, "couple": 1.4, "commuter": 2.4, "reminder": 0.6, "gym": 1.6, "treasurer": 0.8, "seventh_year": 1, "parking": 0.6, "scooter": 0.8, "ta": 1.4, "ghost": 1.2, "freshman": 2.6
+  }
+}

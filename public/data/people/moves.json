@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "about": "What people's bodies do while a zone (zones.json) tells them to stay, walk or sit. Read by src/people/life/moves.ts. A move is a recorded clip, maybe another one for the upper body, and a few key points on top: hands [when 0..1, left, up, ahead] in metres (or [when, 'mouth']), head [when, down, left] and lean [when, forward] and side [when, to the left] in degrees. Standing heights are for a leg of 0.9 m and scale with the body; on a seat they are true metres, from the middle of an ordinary chair. social: only with company. walk: the clip is replaced by the way each body walks (crowd.json). holds: a small thing in the right hand.",
+  "things": {
+    "tray": { "walk": "walk_tray", "stand": "stand_tray", "carry": [0, 1.03, 0.37], "table": [0, 0.744, 0.55] },
+    "cup": { "walk": "walk_cup", "stand": "stand_cup", "carry": "hand", "table": [-0.17, 0.744, 0.42] },
+    "bag": { "carry": "hand", "table": [0.24, 0.744, 0.5] },
+    "laptop": { "carry": "hand", "table": [0, 0.744, 0.52] }
+  },
+  "moves": {
+    "wait": { "clip": "idle", "seconds": 7.5, "hips": [[0, -0.05], [0.6, -0.045]], "head": [[0, 0, 0], [0.3, 3, 14], [0.6, 5, -10]] },
+    "shift": { "clip": "idle_b", "seconds": 9.3, "hips": [[0, 0.06], [0.35, 0.06], [0.5, -0.06], [0.85, -0.06]], "head": [[0, 2, -12], [0.45, 4, 10]] },
+    "phone": { "clip": "idle", "upper": "walk_text", "seconds": 7.5, "hips": [[0, 0.05], [0.6, 0.045]], "head": [[0, 16, 0], [0.7, 18, 0], [0.8, -2, 12], [0.9, 16, 0]], "holds": "phone" },
+    "arms_folded": { "clip": "arms_folded", "seconds": 7.5, "hips": [[0, 0.05]], "head": [[0, 0, 0], [0.4, 2, 18], [0.7, 0, -6]] },
+    "look_up": { "clip": "idle_b", "seconds": 6.2, "head": [[0, -6, 8], [0.4, -8, -14], [0.7, -5, 4]] },
+    "lean_out": { "clip": "idle", "seconds": 7.5, "side": [[0, 0], [0.12, 13], [0.55, 15], [0.7, 0]], "hips": [[0, 0], [0.12, 0.05], [0.55, 0.05], [0.7, 0]], "head": [[0, 0, 0], [0.12, -5, 8], [0.4, -6, -6], [0.55, -5, 6], [0.7, 0, 0]] },
+    "talk_stand": { "clip": "talk", "seconds": 7.2, "social": true, "head": [[0, 0, 14], [0.5, 2, 20], [0.8, 0, 4]] },
+    "listen_stand": { "clip": "listen", "seconds": 7.5, "social": true, "hips": [[0, -0.04], [0.5, -0.04], [0.65, 0.035], [0.9, 0.035]], "head": [[0, 0, 10], [0.4, 5, 14], [0.5, -1, 14], [0.8, 2, -4]] },
+    "order": { "clip": "talk", "seconds": 7.2, "head": [[0, 0, 0], [0.3, -7, 12], [0.55, -6, -10], [0.7, 4, 0]] },
+    "work": { "clip": "idle", "seconds": 5, "lean": [[0, 9]], "head": [[0, 24, 6], [0.5, 26, -8]], "l": [[0, 0.16, 1.02, 0.36], [0.3, 0.1, 1.04, 0.4], [0.7, 0.19, 1.02, 0.34]], "r": [[0, -0.12, 1.03, 0.38], [0.25, -0.2, 1.03, 0.33], [0.5, -0.08, 1.07, 0.42], [0.75, -0.17, 1.02, 0.34]] },
+    "search": { "clip": "idle_b", "seconds": 6.2, "lean": [[0, 13], [0.5, 19]], "head": [[0, 18, 22], [0.35, 22, -20], [0.7, 14, 8]] },
+    "take": { "clip": "idle", "seconds": 2.5, "lean": [[0, 8]], "head": [[0, 20, 0]], "l": [[0, 0.17, 1.03, 0.42]], "r": [[0, -0.17, 1.03, 0.42]] },
+    "stand": { "clip": "idle", "seconds": 2.5 },
+    "walk": { "clip": "walk", "walk": true },
+    "stand_tray": { "clip": "idle", "seconds": 5, "l": [[0, 0.2, 1.02, 0.31]], "r": [[0, -0.2, 1.02, 0.31]], "palm": "up", "head": [[0, 4, 16], [0.5, 2, -16]] },
+    "walk_tray": { "clip": "walk", "walk": true, "l": [[0, 0.2, 1.02, 0.31]], "r": [[0, -0.2, 1.02, 0.31]], "palm": "up", "head": [[0, 6, 0]] },
+    "stand_cup": { "clip": "idle", "seconds": 5, "r": [[0, -0.16, 1.08, 0.26]], "palm": "in", "curl": "cup" },
+    "walk_cup": { "clip": "walk", "walk": true, "r": [[0, -0.16, 1.08, 0.26]], "palm": "in", "curl": "cup" },
+    "sit": { "clip": "sit", "seat": true, "seconds": 8, "l": [[0, 0.17, 0.79, 0.34]], "r": [[0, -0.15, 0.79, 0.36], [0.5, -0.12, 0.79, 0.33]], "head": [[0, 2, -14], [0.4, 0, 18], [0.75, 6, 4]] },
+    "sit_talk": { "clip": "sit_talk", "seat": true, "social": true, "seconds": 7.2, "lean": [[0, 6]], "head": [[0, 2, 6], [0.5, 4, -8]] },
+    "sit_listen": { "clip": "sit", "seat": true, "social": true, "seconds": 8, "lean": [[0, 10]], "l": [[0, 0.1, 0.8, 0.33]], "r": [[0, -0.1, 0.8, 0.33]], "head": [[0, 2, 4], [0.2, 9, 4], [0.3, 1, 2], [0.7, 3, -6]] },
+    "sit_phone": { "clip": "sit", "seat": true, "seconds": 8, "lean": [[0, 8]], "l": [[0, 0.1, 0.8, 0.34]], "r": [[0, -0.06, 0.87, 0.37]], "palm": "up", "curl": "phone", "head": [[0, 24, 0], [0.8, 26, 0]], "holds": "phone" },
+    "type": { "clip": "sit", "seat": true, "seconds": 6, "lean": [[0, 9]], "l": [[0, 0.1, 0.79, 0.35], [0.2, 0.08, 0.795, 0.36], [0.5, 0.11, 0.79, 0.35], [0.8, 0.09, 0.795, 0.34]], "r": [[0, -0.09, 0.795, 0.35], [0.3, -0.11, 0.79, 0.36], [0.6, -0.08, 0.795, 0.34], [0.85, -0.13, 0.79, 0.37]], "head": [[0, 13, 3], [0.6, 15, -3]] },
+    "eat": { "clip": "sit", "seat": true, "seconds": 9, "lean": [[0, 10], [0.2, 15], [0.36, 13], [0.5, 9]], "l": [[0, 0.17, 0.79, 0.35]], "r": [[0, -0.09, 0.83, 0.42], [0.14, -0.08, 0.83, 0.44], [0.25, "mouth"], [0.34, "mouth"], [0.48, -0.13, 0.82, 0.38], [0.85, -0.12, 0.82, 0.38]], "head": [[0, 22, 0], [0.25, 8, 0], [0.45, 6, 12], [0.75, 14, -8]], "holds": "bite" },
+    "eat_phone": { "clip": "sit", "seat": true, "seconds": 11, "lean": [[0, 9], [0.3, 13], [0.5, 8]], "l": [[0, 0.09, 0.79, 0.41]], "r": [[0, -0.12, 0.82, 0.4], [0.28, "mouth"], [0.36, "mouth"], [0.5, -0.14, 0.82, 0.38]], "head": [[0, 25, 8], [0.28, 12, 6], [0.5, 25, 8]], "holds": "bite" },
+    "sleep": { "clip": "sit", "seat": true, "seconds": 8, "lean": [[0, 58], [0.5, 59.5]], "l": [[0, -0.13, 0.785, 0.5]], "r": [[0, 0.12, 0.8, 0.44]], "head": [[0, 26, 48]], "reach": 0.05 }
+  }
+}

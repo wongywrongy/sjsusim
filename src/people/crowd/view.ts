@@ -6,23 +6,14 @@ import { BatchedMesh, DataTexture, FloatType, Group, Matrix4, NearestFilter, RGB
 import type { WorldQuery } from '../../../shared/types';
 import { shadowOnly } from '../../ride/rig';
 import { type PersonModel, stack } from '../assets';
-import { type PersonMaterials, type PersonUniforms, type Tints, personMaterials, personUniforms, writeTints } from '../material';
+import { type LookPlan, type Wear, clothesOf, pick } from '../clothes';
+import { type PersonMaterials, type PersonUniforms, personMaterials, personUniforms, writeTints } from '../material';
 import type { Motions } from '../motion';
 import { blinkAt } from '../blink';
+import { roomLight } from '../room-light';
 import { PoseBook, type Track } from './bake';
 import type { Crowd, Person, Someone } from './sim';
 
-export interface LookPlan {
-  id: string;
-  share: number;
-  walk: string;
-  top: string[];
-  bottom: string[];
-  shoes: string[];
-  hair: string[];
-  plain: string[];
-  under: string[];
-}
 export interface Shown {
   /** Most people drawn at once, and up to how far. */
   people: number;
@@ -35,7 +26,7 @@ export interface Shown {
 
 const STANDING = ['idle', 'idle_b', 'phone_talk', 'arms_folded', 'listen'];
 
-interface Body {
+export interface Body {
   model: PersonModel;
   walk: Track;
   stand: Track[];
@@ -44,27 +35,22 @@ interface Body {
   shadows: number[];
 }
 
-/** One number from 0 to 1 per person and question. */
-const pick = (id: number, k: number): number => {
-  const h = Math.sin(id * 78.233 + k * 37.719 + 4.1) * 43758.5453;
-  return h - Math.floor(h);
-};
-const hex = (list: string[], t: number) => parseInt(list[Math.min(list.length - 1, Math.floor(t * list.length))]!, 16);
-
 export class CrowdView {
   readonly group = new Group();
   /** For the budget: triangles are of one pass, textures and shapes in MB. */
   readonly drawn = { people: 0, triangles: 0, shadows: 0, textureMB: 0, shapeMB: 0 };
   private readonly uniforms: PersonUniforms = personUniforms();
   private readonly materials: PersonMaterials;
-  private readonly batch: BatchedMesh;
-  private readonly casters: BatchedMesh | null;
-  private readonly bodies: Body[] = [];
-  private readonly look: Uint8Array;
-  private readonly data: Float32Array;
+  /** One batch for everybody. After the people of the Crowd come `guests` more places, for people who live inside (src/people/life). */
+  readonly batch: BatchedMesh;
+  readonly casters: BatchedMesh | null;
+  readonly bodies: Body[] = [];
+  readonly look: Uint8Array;
+  readonly data: Float32Array;
+  readonly rooms = roomLight();
   private readonly people: DataTexture;
   private readonly pictures: Texture[];
-  private readonly book: PoseBook;
+  readonly book: PoseBook;
   /** Per person: floor, eased; head turn; how much of a walker; level now. */
   private readonly y: Float32Array;
   private readonly yaw: Float32Array;
@@ -79,13 +65,13 @@ export class CrowdView {
     private readonly crowd: Crowd,
     motions: Motions,
     models: PersonModel[],
-    looks: LookPlan[],
+    readonly looks: LookPlan[],
     private readonly shown: Shown,
     private readonly query: WorldQuery,
     private readonly groundAt: (x: number, z: number) => number,
-    { skip = 0, anisotropy = 4 } = {},
+    { skip = 0, anisotropy = 4, guests = 0, rows = 0 } = {},
   ) {
-    const n = crowd.people.length;
+    const n = crowd.people.length + guests;
     this.look = new Uint8Array(n);
     this.y = new Float32Array(n).fill(Number.NaN);
     this.yaw = new Float32Array(n);
@@ -96,14 +82,14 @@ export class CrowdView {
     this.people = new DataTexture(this.data, 4, n, RGBAFormat, FloatType);
     this.people.minFilter = this.people.magFilter = NearestFilter;
     const total = looks.reduce((s, l) => s + PoseBook.frames(motions, l.walk) + STANDING.reduce((k, c) => k + PoseBook.frames(motions, c), 0), 0);
-    this.book = new PoseBook(total);
+    this.book = new PoseBook(total + rows, models.map((m) => m.rig));
     this.pictures = [stack(models.map((m) => m.color), skip, anisotropy), stack(models.map((m) => m.relief), skip, anisotropy)];
     const u = this.uniforms;
     u.pePoses.value = this.book.texture;
     u.peRows.value = this.book.rows;
     u.pePeople.value = this.people;
     [u.peColors.value, u.peReliefs.value] = this.pictures as [Texture, Texture];
-    this.materials = personMaterials(u, models[0]!.bones);
+    this.materials = personMaterials(u, models[0]!.bones, guests ? this.rooms : null);
 
     // The finest level is for faces at arm's length: left out where nobody could tell.
     const first = shown.levels[0] > 0 ? 0 : 1;
@@ -139,22 +125,22 @@ export class CrowdView {
     }
     this.group.add(this.batch);
 
-    const sum = looks.reduce((s, l) => s + l.share, 0);
-    for (const p of crowd.people) {
-      let t = pick(p.id, 0) * sum, k = 0;
-      while (k < looks.length - 1 && (t -= looks[k]!.share) > 0) k++;
-      this.look[p.id] = k;
-      const l = looks[k]!;
-      const tints: Tints = { top: hex(l.top, pick(p.id, 1)), bottom: hex(l.bottom, pick(p.id, 2)), shoes: hex(l.shoes, pick(p.id, 3)), hair: hex(l.hair, pick(p.id, 4)), plain: hex(l.plain, pick(p.id, 5)), under: hex(l.under, pick(p.id, 6)), skin: 0.84 + 0.2 * pick(p.id, 7) };
-      writeTints(this.data, p.id * 16, k, tints);
-      const b = this.bodies[k]!;
-      this.batch.setVisibleAt(this.batch.addInstance(b.levels[3]!), false);
-      if (this.casters) this.casters.setVisibleAt(this.casters.addInstance(b.shadows[1]!), false);
+    for (let i = 0; i < n; i++) {
+      this.batch.setVisibleAt(this.batch.addInstance(this.bodies[0]!.levels[3]!), false);
+      if (this.casters) this.casters.setVisibleAt(this.casters.addInstance(this.bodies[0]!.shadows[1]!), false);
     }
+    for (const p of crowd.people) this.dress(p.id, p.id);
     this.group.name = 'people:crowd';
     const bytes = (t: Texture) => (t.mipmaps?.length ? t.mipmaps : [t.image]).reduce((n: number, m) => n + ((m as { data?: ArrayBufferView }).data?.byteLength ?? 0), 0);
     this.drawn.textureMB = [...this.pictures, this.book.texture, this.people].reduce((n, t) => n + bytes(t), 0) / 1e6;
     this.drawn.shapeMB = [this.batch, this.casters].reduce((n, m) => n + (m ? Object.values(m.geometry.attributes).reduce((k, a) => k + a.array.byteLength, 0) + (m.geometry.index?.array.byteLength ?? 0) : 0), 0) / 1e6;
+  }
+
+  /** Body, clothes and hair of person `id`, dealt at random, into place `i`. `wear`: what a job asks for. */
+  dress(i: number, id: number, wear: Wear | null = null): void {
+    const { look, tints } = clothesOf(this.looks, id, wear);
+    this.look[i] = look;
+    writeTints(this.data, i * 16, look, tints);
   }
 
   private moment(t: Track, round: number, at: number, k: number): number {

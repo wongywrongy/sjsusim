@@ -66,7 +66,7 @@ export function createPeopleSystem(options: PeopleOptions = {}): PeopleSystem {
       const [motions, model] = await ctx.track(Promise.all([loadMotions(ctx), loadPerson(ctx, ME.look)]));
       if (gone) return;
       player = new PlayerBody(ctx, motions, model, ME.tints, around);
-      campus = new CampusPeople(ctx);
+      campus = new CampusPeople(ctx, around.interiors);
       void ctx.track(campus.load(motions)).catch((e: unknown) => console.error('[people] nobody else is on campus:', e));
     },
     step(dt) {
