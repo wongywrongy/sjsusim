@@ -19,6 +19,7 @@ import { Slides } from '../life/slides';
 import type { MoveFile } from '../life/moves';
 import { Scene } from '../life/scene';
 import { Speech } from '../life/speech';
+import { Street, type StreetFile, TROUPE } from '../life/street';
 import { CampusTrails, cutNear, keepClear } from '../life/trails';
 import { LifeView, type RoomShown, rowsOf } from '../life/view';
 import { Wardrobe } from '../life/wardrobe';
@@ -66,6 +67,8 @@ export class CampusPeople {
   private readonly lives: Life[] = [];
   private slides: Slides | null = null;
   private clubs: ClubTables | null = null;
+  /** What happens in the streets: the edge of the map, parking officers, roadworks. */
+  street: Street | null = null;
   private get solid(): CollisionWorld | undefined {
     return (this.ctx as { world?: { collision?: CollisionWorld } }).world?.collision;
   }
@@ -147,6 +150,8 @@ export class CampusPeople {
     const talk = await ctx.assets.json<TalkFile>('data/people/lines.json');
     const scene = new Scene(new Space(data, kit, ctx.groundAt), zones, id, days, trails, characters.habits);
     await scene.play(breathe);
+    const street = await ctx.assets.json<StreetFile>('data/people/street.json');
+    const { exits = [] } = await ctx.assets.json<{ exits?: { side: string; x: number; z: number }[] }>('data/backdrop/backdrop.json').catch(() => ({}) as { exits?: never[] });
     const outside = new Cast(characters, days, trails, trails, new Set([place.building]));
     await outside.play(breathe);
     if (outside.blocked.length) console.info('[people] something stands where these would be:', outside.blocked.join(', '));
@@ -157,7 +162,7 @@ export class CampusPeople {
     const life = new Life(scene, moves, trails, days.file.seed, 700, 0, shown.people + 8);
     const cast = new Life(outside, moves, trails, days.file.seed, CAST, 700, shown.people + 8);
     this.lives.push(life, cast);
-    const first = 700 + CAST;
+    const first = 700 + CAST + TROUPE;
     const view = new LifeView(this.lives, this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query, first + classes.buildings.length * CLASS + Object.keys(hangouts.places).length * HANGOUT);
     await view.learn(motions, models, breathe);
     if (this.gone) return view.dispose();
@@ -180,6 +185,10 @@ export class CampusPeople {
     const ledger = new Ledger(), wardrobe = new Wardrobe(this.view!.looks);
     wardrobe.keep([...scene.visits, ...outside.visits]);
     ledger.add([...scene.visits, ...outside.visits]);
+    this.street = new Street(ctx, street, exits, trails, (list) => wardrobe.deal(list), () => this.speech, days.people + 50000, days.file.seed, this.solid);
+    const troupe = new Life(this.street.troupe, moves, trails, days.file.seed, TROUPE, 700 + CAST, shown.people + 8);
+    this.street.join(troupe);
+    this.lives.push(troupe);
     const later = first + classes.buildings.length * CLASS;
     for (const [i, [name, p]] of Object.entries(hangouts.places).entries()) {
       const inside = p.building === scene.space.id ? scene.space : new Space(checkInterior(await ctx.assets.json(p.data)), await this.kitOf(p.data, shared), ctx.groundAt);
@@ -259,6 +268,7 @@ export class CampusPeople {
     const players = this.who();
     if (this.tick++ % 10 === 0) for (const p of players) p.room = this.room(p);
     for (const l of this.lives) l.step(dt, this.ctx.time.hours, players);
+    if (!hud.paused) this.street?.step(dt, players[0] as Someone & { y: number });
     if (!hud.paused) this.speech?.step(dt, this.lives, this.players[0]);
     this.ms.step += (b - a - this.ms.step) * 0.02;
     this.ms.life += (performance.now() - b - this.ms.life) * 0.02;
@@ -278,6 +288,7 @@ export class CampusPeople {
       // Folded up and gone in the evening: nothing to walk into.
       if (was !== this.clubs.open) for (const id of this.clubs.ids) this.solid?.setOpen(id, !this.clubs.open);
     }
+    this.street?.update(dt);
     this.slides?.update(this.lessons, this.lifeView?.building ?? null, this.ctx.camera.position);
     this.words?.update(this.ctx.camera, this.ctx.clock.alpha, hud.paused);
     this.ms.update += (b - a - this.ms.update) * 0.05;
@@ -295,6 +306,8 @@ export class CampusPeople {
     this.slides = null;
     this.clubs?.dispose();
     this.clubs = null;
+    this.street?.dispose();
+    this.street = null;
     this.words?.dispose();
     this.words = null;
     this.speech = null;

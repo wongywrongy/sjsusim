@@ -492,6 +492,38 @@
         {"id": "dodger-9", "say": ["don't look up. don't look up"]}
       ]
     },
+    "officer": {
+      "name": "Parking officer", "where": ["street"],
+      "does": "Cares about nothing but parking.",
+      "lines": [
+        {"id": "officer-1", "say": ["it's a space. it's not YOUR space"]},
+        {"id": "officer-2", "say": ["i don't make the lines. i worship them"]},
+        {"id": "officer-3", "say": ["two inches over. that's a lifestyle"]},
+        {"id": "officer-4", "say": ["i gave my own car a ticket. it had it coming"]},
+        {"id": "officer-5", "say": ["the permit is face down. so is my opinion of it"]},
+        {"id": "officer-6", "say": ["i can hear a meter run out from here"]},
+        {"id": "officer-7", "say": ["it says 2 hours. it's been a feeling of 3"]},
+        {"id": "officer-8", "say": ["is it parked or is it just resting"]},
+        {"id": "officer-9", "say": ["i dream in diagonal stripes"]},
+        {"id": "officer-10", "say": ["nice car. shame about where"]}
+      ]
+    },
+    "worker": {
+      "name": "Roadworks", "where": ["street"],
+      "does": "One of them works.",
+      "lines": [
+        {"id": "worker-1", "say": ["we're waiting on the hole"]},
+        {"id": "worker-2", "say": ["that's not my hole"]},
+        {"id": "worker-3", "say": ["they said tuesday. they didn't say which"]},
+        {"id": "worker-4", "say": ["it's a bike lane. or a very long puddle"]},
+        {"id": "worker-5", "say": ["i'm the supervisor's supervisor's cousin"]},
+        {"id": "worker-6", "say": ["we dug it up to see if it was done"]},
+        {"id": "worker-7", "say": ["you can walk there. emotionally"]},
+        {"id": "worker-8", "say": ["don't follow the detour. nobody has come back"]},
+        {"id": "worker-9", "say": ["one digs, five believe"]},
+        {"id": "worker-10", "say": ["this cone has been here longer than me"]}
+      ]
+    },
     "bowler": {
       "name": "Bowler",
       "where": ["bowling"],
@@ -628,6 +660,14 @@
     }
   },
   "exchanges": [
+    {"id": "officer+officer-1", "a": "officer", "b": "officer", "say": [{"who": "a", "text": "you're standing in a loading zone"}, {"who": "b", "text": "so are you"}, {"who": "a", "text": "write me up"}, {"who": "b", "text": "already did"}]},
+    {"id": "officer+officer-2", "a": "officer", "b": "officer", "say": [{"who": "a", "text": "your permit expired at noon"}, {"who": "b", "text": "it's 12:01"}, {"who": "a", "text": "i know. i waited"}]},
+    {"id": "officer+scooter-1", "a": "officer", "b": "scooter", "say": [{"who": "a", "text": "this vehicle is parked"}, {"who": "b", "text": "i'm ON it"}, {"who": "a", "text": "then it's double parked"}]},
+    {"id": "officer+scooter-2", "a": "officer", "b": "scooter", "say": [{"who": "a", "text": "step away from the scooter"}, {"who": "b", "text": "it's a rental"}, {"who": "a", "text": "then so are the tickets"}]},
+    {"id": "officer+scooter-3", "a": "officer", "b": "scooter", "say": [{"who": "b", "text": "there's no line here"}, {"who": "a", "text": "there is now"}, {"who": "b", "text": "did you just draw that"}]},
+    {"id": "worker+worker-1", "a": "worker", "b": "worker", "say": [{"who": "a", "text": "is it done"}, {"who": "b", "text": "it's a hole"}, {"who": "a", "text": "so it's done"}]},
+    {"id": "worker+worker-2", "a": "worker", "b": "worker", "say": [{"who": "a", "text": "whose turn is it to work"}, {"who": "b", "text": "we did that yesterday"}]},
+    {"id": "worker+worker-3", "a": "worker", "b": "worker", "say": [{"who": "a", "text": "did you read the plan"}, {"who": "b", "text": "the plan is under the plate"}, {"who": "a", "text": "which plate"}]},
     {
       "id": "startup+business-1",
       "a": "startup",

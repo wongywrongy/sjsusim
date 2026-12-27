@@ -1,0 +1,419 @@
+{
+ "version": 1,
+ "about": "What happens at the edge of the map, what parking officers write and say, and the roadworks beside North Garage. Read by src/people/life/street.ts. Metres; works: [right, out] from the site like the marks in characters.json. Written by .tmp/life/mkstreet.py; edit here from now on.",
+ "edge": {
+  "crew": "The Spoke People",
+  "lights": 44,
+  "text": 31,
+  "meet": 17,
+  "dark": [
+   "The streetlights out here have stopped trying.",
+   "It is quieter here. Even the leaf blowers turned back.",
+   "One streetlight blinks twice and gives up.",
+   "The music got smaller. That is new.",
+   "The streetlights are on a schedule. You are not on it.",
+   "A lamp goes out, politely, as if it had somewhere to be."
+  ],
+  "texts": [
+   "Text from a friend: \"why is your dot all the way out there\"",
+   "Text from a friend: \"campus is the other way. it has been the other way for years\"",
+   "Text from a friend: \"do NOT talk to anyone selling a bike\"",
+   "Text from a friend: \"ok so remember what i said about the bike people\"",
+   "Text from a friend: \"turn around, they have pizza at the club table\"",
+   "Text from a friend: \"you're about to buy your own bike again aren't you\"",
+   "Text from a friend: \"i can see you on the map. the map can't\""
+  ],
+  "pitch": [
+   "ey, you wanna buy a bike?",
+   "ey. bike. barely yours",
+   "one owner. you, until just now",
+   "it comes with a lock. your lock",
+   "gently used. by you. this morning",
+   "we also do trade-ins. nice bike you had",
+   "it's got a sticker with your name, no extra charge",
+   "you break it you buy it. you bought it twice",
+   "we'd let you test ride it but you know how it rides",
+   "limited offer. we have to be gone in four seconds",
+   "it's a rental now. you've been renting it",
+   "loyalty card? tenth bonk is free"
+  ],
+  "bonk": [
+   "Bonk.",
+   "Bonk. The good kind of tired.",
+   "Bonk. No refunds.",
+   "Bonk. You had that coming since midterms.",
+   "Bonk. Best nap this semester.",
+   "Bonk. Your bike is fine. It asked about you.",
+   "Bonk. Somewhere, a bell goes ding.",
+   "Bonk. The birds are included.",
+   "Bonk. That counts as office hours."
+  ],
+  "flyers": [
+   [
+    "BIKE FOR SALE",
+    "Runs great. You know this. The Spoke People"
+   ],
+   [
+    "THANK YOU",
+    "for visiting the edge of the map. The Spoke People"
+   ],
+   [
+    "RATE YOUR BONK",
+    "Five stars, please. We are a small business."
+   ],
+   [
+    "LOST: ONE AFTERNOON",
+    "If found, keep walking toward campus."
+   ],
+   [
+    "10TH BONK FREE",
+    "Stamp here. Bring this flyer. Bring a helmet."
+   ],
+   [
+    "WE'RE HIRING",
+    "Must own a bike. Must not mind."
+   ],
+   [
+    "LAWN CARE TIP",
+    "You slept on the good grass. You're welcome."
+   ],
+   [
+    "YOUR BIKE SAYS HI",
+    "It is at home. It was never in danger."
+   ]
+  ],
+  "leave": [
+   "fine. it'll be your bike tomorrow too",
+   "we'll hold it for you",
+   "tell your friends. tell your bike",
+   "no rush. we're always at the edge"
+  ]
+ },
+ "patrol": {
+  "still": 120,
+  "peace": 240,
+  "writes": [
+   16,
+   34
+  ],
+  "stopped": [
+   "two minutes. that's parking",
+   "you're standing in a standing zone. standing is not allowed in it",
+   "is this body yours",
+   "i ran your shoes. nothing came up. here's a ticket",
+   "you've been idling. your engine, i assume",
+   "you're over the line. there's no line. you're over it",
+   "do you have a permit for that posture",
+   "i circled back. you didn't"
+  ],
+  "bike": [
+   "bike on the grass. the grass filed a complaint",
+   "that lawn is reserved for people who say they'll study outside",
+   "is this bike with you. it wouldn't say",
+   "it's lying down. that's two spaces"
+  ],
+  "leaving": [
+   "oh. you move. carry on",
+   "you got away with it. legally that's just walking",
+   "i already wrote the date. fine",
+   "leaving counts as leaving. i'll allow it"
+  ],
+  "reasons": [
+   "Parked without a permit",
+   "Permit upside down",
+   "Standing",
+   "Standing near standing",
+   "Two feet, one space",
+   "Facing the wrong way for a pedestrian",
+   "Idling",
+   "Blocking a view of a sign about blocking",
+   "Shadow over the line",
+   "Expired shoes",
+   "Reverse walking in a forward zone",
+   "Looked for a spot too hopefully",
+   "Compact spot, large backpack",
+   "Thinking about parking",
+   "Not having a car in a car area",
+   "Having seen the officer",
+   "Previous ticket not displayed",
+   "Displaying too many tickets",
+   "Reading a ticket in a no reading zone",
+   "Wrong energy",
+   "Tuesday",
+   "This ticket was printed by accident. It stands",
+   "Reserved",
+   "Unreserved",
+   "See previous ticket",
+   "See next ticket"
+  ],
+  "again": 6
+ },
+ "works": {
+  "site": {
+   "x": 277.7,
+   "z": -469.5,
+   "bearing": 149.1
+  },
+  "items": [
+   {
+    "kind": "cone",
+    "at": [
+     5.3,
+     -14.6
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     4.32,
+     -13.45
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     3.34,
+     -12.3
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     2.36,
+     -11.15
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     1.38,
+     -10.0
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.4,
+     -8.85
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     -7.6
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     -5.25
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     -2.9
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     -0.55
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     1.8
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     4.15
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     6.5
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.35,
+     8.85
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     0.4,
+     10.4
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     1.6,
+     11.3
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     2.8,
+     12.2
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     4.0,
+     13.1
+    ]
+   },
+   {
+    "kind": "cone",
+    "at": [
+     5.2,
+     14.0
+    ]
+   },
+   {
+    "kind": "barrier",
+    "at": [
+     1.75,
+     -8.7
+    ],
+    "turn": 180
+   },
+   {
+    "kind": "barrier",
+    "at": [
+     4.1,
+     -8.6
+    ],
+    "turn": 176
+   },
+   {
+    "kind": "barrier",
+    "at": [
+     2.4,
+     9.6
+    ],
+    "turn": 3
+   },
+   {
+    "kind": "barrier",
+    "at": [
+     4.6,
+     9.7
+    ],
+    "turn": -4
+   },
+   {
+    "kind": "plate",
+    "at": [
+     2.6,
+     5.4
+    ],
+    "turn": 2
+   },
+   {
+    "kind": "plate",
+    "at": [
+     2.7,
+     7.7
+    ],
+    "turn": -3
+   },
+   {
+    "kind": "hole",
+    "at": [
+     2.7,
+     0.2
+    ],
+    "turn": 0
+   },
+   {
+    "kind": "pile",
+    "at": [
+     4.4,
+     -3.6
+    ],
+    "turn": 20
+   },
+   {
+    "kind": "sign",
+    "at": [
+     1.0,
+     -11.9
+    ],
+    "turn": 180,
+    "text": [
+     "DETOUR"
+    ],
+    "arrow": 1
+   },
+   {
+    "kind": "sign",
+    "at": [
+     4.0,
+     -11.9
+    ],
+    "turn": 180,
+    "text": [
+     "DETOUR"
+    ],
+    "arrow": -1
+   },
+   {
+    "kind": "sign",
+    "at": [
+     3.4,
+     -18.6
+    ],
+    "turn": 184,
+    "text": [
+     "ROAD WORK",
+     "AHEAD, BEHIND"
+    ],
+    "small": "and to be honest under"
+   },
+   {
+    "kind": "sign",
+    "at": [
+     5.0,
+     12.6
+    ],
+    "turn": 0,
+    "text": [
+     "FUTURE",
+     "BIKE LANE"
+    ],
+    "small": "opening 2019  2021  2024  soon"
+   },
+   {
+    "kind": "sign",
+    "at": [
+     -7.2,
+     -6.0
+    ],
+    "turn": 180,
+    "text": [
+     "DETOUR ENDS"
+    ],
+    "small": "where the other detour begins"
+   }
+  ]
+ }
+}

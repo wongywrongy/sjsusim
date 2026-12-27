@@ -12,9 +12,10 @@ import { helpList } from './help';
 import { hud } from './hud';
 import { CampusMap } from './map';
 import { RANGE, SOUND_GROUPS, settings } from './settings';
+import { COUNTED, type Counted, RECORD, counters } from './counters';
 import { S, fill } from './strings';
 
-export type View = 'home' | 'map' | 'settings' | 'credits';
+export type View = 'home' | 'map' | 'record' | 'settings' | 'credits';
 
 /** What the menu shows about the game. */
 export interface Now {
@@ -156,7 +157,7 @@ export class Menu {
     this.refresh = () => {};
     this.helps = [];
     const keep = again ? this.rows().indexOf(document.activeElement as HTMLElement) : -1;
-    el.replaceChildren(...{ home: () => this.home(), map: () => this.map(again), settings: () => this.settings(), credits: () => this.credits() }[view]());
+    el.replaceChildren(...{ home: () => this.home(), map: () => this.map(again), record: () => this.record(), settings: () => this.settings(), credits: () => this.credits() }[view]());
     this.refresh();
     if (!el.open) el.showModal();
     (this.rows()[keep] ?? (view === 'home' && came ? el.querySelector<HTMLElement>(`[data-to=${came}]`) : null) ?? el.querySelector<HTMLElement>('[data-first]') ?? this.rows()[0])?.focus({ preventScroll: true });
@@ -199,7 +200,7 @@ export class Menu {
 
   private home(): Node[] {
     const row = (name: string, deg: number, go: () => void, more: Record<string, unknown>) => h('button', { class: 'row', type: 'button', onclick: go, ...more }, sign(arrow(deg)), name);
-    const to = (view: View) => row(S[view as 'map'], 90, () => this.go(view), { 'data-to': view });
+    const to = (view: View) => row(view === 'record' ? RECORD.title : S[view as 'map'], 90, () => this.go(view), { 'data-to': view });
     const place = h('h2', {});
     const line = h('p', {});
     let where: MapSource = this.host.ready();
@@ -216,7 +217,7 @@ export class Menu {
     return [
       h('section', { class: 'slab', 'aria-label': S.paused }, h('header', { class: 'where' }, h('i', { class: 'dot' }), h('div', {}, place, line)),
         h('div', { class: 'body' },
-          h('nav', { 'aria-label': S.menu }, row(S.resume, 0, () => this.host.resume(), { 'data-first': true, 'data-main': true }), hud.limits.map && to('map'), to('settings'), to('credits')),
+          h('nav', { 'aria-label': S.menu }, row(S.resume, 0, () => this.host.resume(), { 'data-first': true, 'data-main': true }), hud.limits.map && to('map'), to('record'), to('settings'), to('credits')),
           this.help(() => hints(this.host.devices, hud.limits.map)),
           this.foot())),
       osmLine(S.osm, 'osm plate'),
@@ -284,6 +285,16 @@ export class Menu {
       done.textContent = S.resetDone;
     } }, S.reset);
     return [this.slab(S.settings, !free && h('p', { class: 'hint' }, S.timeLocked), ...groups.map(([name, list]) => [name && h('h3', {}, name), list.map((c) => c.el), name === S.groupPicture && [later, again]]), h('hr'), reset, done, this.foot()), osmLine(S.osm, 'osm plate')];
+  }
+
+  /** What has happened to them here. Nothing on it can be paid. */
+  private record(): Node[] {
+    const said = h('p', { class: 'hint', role: 'status' });
+    let asked = 0;
+    const rows = (Object.keys(COUNTED) as Counted[]).filter((k) => counters.of(k) > 0 || k === 'tickets' || k === 'bonked').map((k) => h('p', { class: 'row set' }, h('span', {}, COUNTED[k]), h('span', { class: 'value' }, String(counters.of(k)))));
+    const { tickets } = counters;
+    return [this.slab(RECORD.title, ...rows, h('h3', {}, RECORD.tickets), tickets.length ? h('ul', { class: 'texts' }, ...tickets.map((t) => h('li', {}, t))) : h('p', { class: 'hint' }, RECORD.none),
+      tickets.length > 0 && h('button', { class: 'row', type: 'button', onclick: () => (said.textContent = RECORD.down[asked++ % RECORD.down.length]!) }, RECORD.pay), said, this.foot()), osmLine(S.osm, 'osm plate')];
   }
 
   private credits(): Node[] {

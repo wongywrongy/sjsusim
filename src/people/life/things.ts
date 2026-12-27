@@ -4,7 +4,7 @@
  * shadow, is a mesh of its own.
  */
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DynamicDrawUsage, Float32BufferAttribute, FloatType, Group, InstancedBufferAttribute, InstancedMesh, type Matrix4, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DynamicDrawUsage, Float32BufferAttribute, FloatType, Group, InstancedBufferAttribute, InstancedMesh, type Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -24,6 +24,16 @@ function part(g: BufferGeometry, color: number, x: number, y: number, z: number,
   return g;
 }
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+/** A bar from one point to another. */
+function rod(a: readonly [number, number, number], b: readonly [number, number, number], r: number, color: number, n = 6): BufferGeometry {
+  const from = new Vector3(...a), d = new Vector3(...b).sub(from), long = d.length();
+  const g = new CylinderGeometry(r, r, long, n, 1, true).translate(0, long / 2, 0).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()));
+  return part(g, color, ...a);
+}
+const wheel = (r: number, x: number, z: number, tube: number, spokes: number): BufferGeometry[] => [
+  part(new TorusGeometry(r - tube, tube, 5, 22).rotateY(Math.PI / 2), 0x1b1c1e, x, r, z), part(new TorusGeometry(r - tube * 2.4, tube * 0.5, 4, 22).rotateY(Math.PI / 2), 0xb9bdc1, x, r, z),
+  ...Array.from({ length: spokes }, (_, i) => rod([x, r + Math.cos((i / spokes) * Math.PI) * (r - tube * 2), z + Math.sin((i / spokes) * Math.PI) * (r - tube * 2)], [x, r - Math.cos((i / spokes) * Math.PI) * (r - tube * 2), z - Math.sin((i / spokes) * Math.PI) * (r - tube * 2)], 0.0022, 0xc7ccd1, 3)),
+];
 
 /** Origin: on what it stands on, in the middle; for things in a hand: where the hand holds them. */
 export const SHAPES: Record<string, () => BufferGeometry[]> = {
@@ -132,6 +142,31 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
     part(new CylinderGeometry(0.17, 0.33, 0.62, 14, 3, true, Math.PI * 0.6, Math.PI * 0.8 + 0.6).scale(1.25, 1, 0.95), 0xffffff, 0, 0.27, -0.02), part(new CylinderGeometry(0.2, 0.34, 0.6, 14, 2, true, Math.PI * 0.55, Math.PI * 0.9 + 0.6).scale(1.27, 1, 1.0), 0xe4e4e4, 0, 0.23, -0.03),
     part(new TorusGeometry(0.165, 0.045, 7, 18, Math.PI * 1.35).rotateZ(-Math.PI * 1.175 + Math.PI * 0.5).rotateX(-Math.PI / 2).scale(1.3, 1, 1.0), 0xf2f2f2, 0, 0.575, -0.02), part(new RoundedBoxGeometry(0.5, 0.05, 0.5, 2, 0.024), 0xf4f4f4, 0, -0.09, 0.27, 0.06), part(new RoundedBoxGeometry(0.52, 0.42, 0.05, 2, 0.024), 0xe9e9e9, 0, -0.31, 0.51, -0.08),
   ],
+  // Looks ahead (+z), its wheels on the ground. It is yours.
+  bike: () => {
+    const [red, dark, steel] = [0xc23a2f, 0x1c1d20, 0xaeb3b8], hub: [number, number, number] = [0, 0.34, -0.5], front: [number, number, number] = [0, 0.34, 0.54], crank: [number, number, number] = [0, 0.29, -0.07], seat: [number, number, number] = [0, 0.82, -0.24], head: [number, number, number] = [0, 0.84, 0.31];
+    return [
+      ...wheel(0.34, 0, -0.5, 0.018, 7), ...wheel(0.34, 0, 0.54, 0.018, 7),
+      rod(crank, [0, 0.74, 0.36], 0.018, red), rod(seat, head, 0.016, red), rod(crank, seat, 0.016, red), rod(hub, crank, 0.011, red), rod(hub, seat, 0.01, red), rod([0, 0.7, 0.375], [0, 0.93, 0.29], 0.019, red), rod(front, [0, 0.7, 0.375], 0.014, red),
+      rod(seat, [0, 0.93, -0.275], 0.013, steel), part(new SphereGeometry(0.1, 9, 6).scale(0.75, 0.28, 1.35), dark, 0, 0.95, -0.28), rod([0, 0.93, 0.29], [0, 1.0, 0.34], 0.012, steel), rod([-0.27, 1.01, 0.29], [0.27, 1.01, 0.29], 0.012, dark), rod([0, 1.0, 0.34], [0, 1.01, 0.29], 0.012, steel),
+      part(new CylinderGeometry(0.09, 0.09, 0.008, 14).rotateZ(Math.PI / 2), steel, -0.03, 0.29, -0.07), rod([-0.05, 0.29, -0.07], [-0.05, 0.14, 0.01], 0.008, steel), rod([0.05, 0.29, -0.07], [0.05, 0.44, -0.15], 0.008, steel), part(box(0.09, 0.018, 0.06), dark, -0.1, 0.14, 0.01), part(box(0.09, 0.018, 0.06), dark, 0.1, 0.44, -0.15),
+      // The price.
+      part(box(0.004, 0.11, 0.16), 0xf3e27a, 0.022, 0.72, 0.03), part(box(0.005, 0.02, 0.1), 0x1c1b17, 0.022, 0.74, 0.03), part(box(0.005, 0.014, 0.07), 0x1c1b17, 0.022, 0.705, 0.03),
+    ];
+  },
+  // The machine at an officer's hip, a roll of tickets hanging out of it.
+  sash: () => [part(new RoundedBoxGeometry(0.07, 0.17, 0.13, 1, 0.015), 0x24262a, 0, 0, 0), part(box(0.004, 0.05, 0.08), 0x8fb79a, 0.036, 0.035, 0), part(box(0.004, 0.24, 0.07), 0xf5dc55, 0.04, -0.17, 0, 0, 0), part(box(0.36, 0.035, 0.24), 0x1d1e20, -0.21, 0.07, 0)],
+  ticket: () => [part(box(0.1, 0.006, 0.21), 0xf5dc55, 0, 0.0, 0, 0.5), part(box(0.075, 0.007, 0.02), 0x2a2822, 0, 0.034, -0.058, 0.5), part(box(0.075, 0.007, 0.008), 0x2a2822, 0, 0.004, 0, 0.5), part(box(0.075, 0.007, 0.008), 0x2a2822, 0, -0.014, 0.03, 0.5)],
+  // A rental, on its stand, with more tickets than it is worth.
+  scooter: () => [
+    ...wheel(0.11, 0, -0.42, 0.02, 0), ...wheel(0.11, 0, 0.44, 0.02, 0), part(new CylinderGeometry(0.07, 0.07, 0.03, 10).rotateZ(Math.PI / 2), 0x3b3e42, 0, 0.11, -0.42), part(new CylinderGeometry(0.07, 0.07, 0.03, 10).rotateZ(Math.PI / 2), 0x3b3e42, 0, 0.11, 0.44),
+    part(new RoundedBoxGeometry(0.16, 0.055, 0.66, 1, 0.02), 0x2f8f86, 0, 0.13, -0.04), part(box(0.13, 0.006, 0.58), 0x26282b, 0, 0.16, -0.04), rod([0, 0.13, 0.3], [0, 0.3, 0.4], 0.028, 0x2f8f86), rod([0, 0.16, 0.44], [0, 1.08, 0.34], 0.022, 0x2f8f86, 8), rod([-0.24, 1.08, 0.33], [0.24, 1.08, 0.33], 0.014, 0x26282b), part(box(0.07, 0.05, 0.05), 0x26282b, 0, 1.12, 0.33), rod([0.07, 0.12, -0.1], [0.17, 0.0, -0.13], 0.008, 0x8d9096),
+    ...([[0.02, 0.9, 0.12], [-0.03, 0.72, -0.2], [0.03, 0.56, 0.25], [0, 0.98, -0.1], [-0.02, 0.4, 0.1]] as const).map(([x, y, a]) => part(box(0.1, 0.17, 0.004), 0xf5dc55, x, y, 0.385 + (1 - y) * 0.108, -0.1, a)), part(box(0.1, 0.004, 0.17), 0xf5dc55, 0.02, 0.168, -0.12, 0, 0.4),
+  ],
+  // Its handles where the hands are, the rest hangs down from there.
+  jackhammer: () => [rod([-0.24, 0, 0], [0.24, 0, 0], 0.017, 0x1d1e20), part(box(0.1, 0.16, 0.1), 0xd8a02f, 0, -0.1, 0), part(new CylinderGeometry(0.06, 0.05, 0.4, 10), 0xd8a02f, 0, -0.38, 0), part(new CylinderGeometry(0.035, 0.035, 0.1, 8), 0x3b3d40, 0, -0.63, 0), rod([0, -0.66, 0], [0, -0.96, 0], 0.013, 0x8d9096), part(new ConeGeometry(0.02, 0.05, 6), 0x8d9096, 0, -0.98, 0, Math.PI)],
+  // Eight corners, red, and nothing written on it: nobody has agreed on the word.
+  paddle: () => [rod([0, -0.3, 0], [0, 0.55, 0], 0.012, 0xd9d2c0), part(new CylinderGeometry(0.23, 0.23, 0.012, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2), 0xeeeae0, 0, 0.74, 0), part(new CylinderGeometry(0.205, 0.205, 0.016, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2), 0xb3262e, 0, 0.74, 0), part(box(0.24, 0.045, 0.02), 0xeeeae0, 0, 0.74, 0)],
   bite: () => [part(new CylinderGeometry(0.03, 0.026, 0.1, 7), 0xcfa267, 0, 0, 0, Math.PI / 2), part(new CylinderGeometry(0.031, 0.03, 0.045, 7), 0xe9e6dc, 0, 0, -0.03, Math.PI / 2)],
 };
 const COLORS: Record<string, number[]> = {

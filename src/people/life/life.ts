@@ -247,6 +247,13 @@ export class Life {
     this.turned = to?.zone ?? null;
   }
   private turned: string | null = null;
+  /** Somebody has been told something else (troupe.ts). */
+  changed(visit: Visit): void {
+    const a = this.live.find((o) => o.visit === visit);
+    if (!a) return;
+    a.end = visit.acts[visit.acts.length - 1]!.t1;
+    a.rest = 0;
+  }
   private gone(i: number): void {
     this.drop(this.live[i]!);
     this.live[i] = this.live[this.live.length - 1]!;
@@ -303,6 +310,8 @@ export class Life {
       // Out of a door, or in at one.
       if (act.from) a.seen = Math.max(a.seen, soft(s / 0.8));
       if (act.to) a.seen = Math.min(1, soft(left / 0.8));
+      // Sent off before they were all there (troupe.ts).
+      if (!act.from && !act.to) a.seen = Math.min(1, a.seen + dt * 2);
     } else if (act.how === 'step') {
       const long = Math.hypot(a.x1 - a.x0, a.z1 - a.z0);
       const s = this.progress(act, t, long);

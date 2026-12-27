@@ -13,6 +13,7 @@ import { between, chance, word } from './chance';
 import type { ClubFile } from './clubs';
 import type { Days } from './day';
 import { type Act, EASE, type Outdoors, type Outside, type Play, type Stage, type Visit } from './scene';
+import type { Wear } from '../clothes';
 import type { Mix } from './zones';
 
 type Mark = [right: number, out: number, turn?: number];
@@ -46,6 +47,9 @@ export interface Part {
   as?: string;
   /** Here all day, so in nobody's plan. */
   staff?: boolean;
+  /** What the job asks for: colours of the shirt; and worn all the time. */
+  wear?: Wear;
+  has?: string;
   /** One person per mark. */
   marks: Mark[];
   seat?: boolean;
@@ -124,6 +128,7 @@ export function checkCharacters(f: CharacterFile, moves: Record<string, { seat?:
       if (!p.marks.length || !p.steps.length) bad.push(`${at}: needs marks and steps`);
       for (const t of p.only) type(at, t);
       if (p.as) type(at, p.as);
+      if (p.has && !things.includes(p.has)) bad.push(`${at}: no thing "${p.has}"`);
       for (const q of p.steps) {
         known(at, q.moves);
         if (q.gait) known(at, { [q.gait]: 1 });
@@ -295,7 +300,7 @@ export class Cast implements Play {
       const [x, z] = p.seat ? markAt(site, [mark[0], FRONT]) : [mx, mz];
       const at: UV = [x, -z], seat: UV = [mx, -mz];
       const acts: Act[] = [];
-      const has = habit?.has ?? null;
+      const has = p.has ?? habit?.has ?? null;
       const add = (a: Omit<Act, 'lift' | 'thing'>) => void acts.push({ lift: 0, thing: null, ...(has ? { has } : {}), ...a });
       // To the mark, by way of others where the straight way would go through something.
       const via = (p.via ?? []).flatMap((m) => markAt(site, m).slice(0, 2));
@@ -373,7 +378,7 @@ export class Cast implements Play {
       const mine = this.booked.get(who);
       if (mine) mine[mine.length - 1] = [acts[0]!.t0, all];
       this.visits.push({
-        id: 1e6 + this.visits.length, who, zone: s.id, role: name, type, party, nth: i, of: Math.max(2, list.filter((o) => o.p.steps.some((k) => k.turns)).length), pace, lean, wear: null, acts, end: 'done', dress: 0,
+        id: 1e6 + this.visits.length, who, zone: s.id, role: name, type, party, nth: i, of: Math.max(2, list.filter((o) => o.p.steps.some((k) => k.turns)).length), pace, lean, wear: p.wear ?? null, acts, end: 'done', dress: 0,
         among: [{ key: `scene:${s.id}:${key}`, from: come, to: t }],
       });
     }

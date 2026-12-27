@@ -180,6 +180,12 @@ export class Speech {
     if (cast.length > 1) for (const [i, a] of cast.entries()) a.hears = [cast[1 - i]!.x, cast[1 - i]!.z];
   }
 
+  /** Somebody says this, now, whatever else was going on. */
+  tell(a: Actor, text: string): void {
+    this.stop(0);
+    this.say(`told:${text}`, [a], [{ who: 0, text }]);
+  }
+
   private stop(pause: number): void {
     for (const a of this.cast) a.hears = null;
     this.beats = [];
