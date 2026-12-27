@@ -21,7 +21,7 @@ export function checkIndex(json: unknown): InteriorIndex {
   if (!j || j.version !== 1 || !Array.isArray(j.buildings) || !str(j.kit)) throw new Error('interiors/index.json: expected { version: 1, kit, buildings: [...] }');
   const p = new Problems();
   for (const b of j.buildings) {
-    p.need(str(b?.id) && str(b.data) && ring(b.outline) && Array.isArray(b.doors), `building ${b?.id}: needs id, data, outline, doors`);
+    p.need(str(b?.id) && str(b.data) && ring(b.outline) && (b.ground ?? []).every(ring) && Array.isArray(b.doors), `building ${b?.id}: needs id, data, outline, doors`);
     for (const d of b?.doors ?? []) p.need(new RegExp(`^${b.id}:\\d+$`).test(d.id) && num(d.x) && num(d.z) && num(d.y) && num(d.bearingDeg) && num(d.width) && str(d.level) && str(d.room), `door ${d.id}: needs an id like ${b.id}:1, x, y, z, bearingDeg, width, level, room`);
   }
   p.throwIfAny('interiors/index.json');

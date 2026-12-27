@@ -13,10 +13,10 @@ export const isGround = (o: Object3D): o is Mesh => (o as Mesh).isMesh === true 
 type Grid = (x: number, z: number) => readonly [number, number];
 
 /** Null when this mesh has nothing under the building. */
-export function cutGround(mesh: Mesh, outline: XZ[]): (() => void) | null {
+export function cutGround(mesh: Mesh, ...outlines: XZ[][]): (() => void) | null {
   if (!mesh.geometry.index || (mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return null;
   // Ground triangles are up to 36 m long: one that crosses the outline is replaced by the part of it that lies outside.
-  const pieces = columns(outline);
+  const pieces = outlines.flatMap(columns);
   return take(mesh, pieces, sorter(corners(mesh), pieces));
 }
 

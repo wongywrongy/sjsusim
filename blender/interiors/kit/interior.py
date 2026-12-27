@@ -5,6 +5,7 @@ import json
 import math
 import os
 import subprocess
+import sys
 
 from . import surfaces
 from . import mesh
@@ -193,7 +194,12 @@ def save_index(entries=None, public=PUBLIC):
         for path in sorted(glob.glob(os.path.join(ROOT, "blender", "interiors", "*", "index_entry.json"))):
             with open(path, encoding="utf-8") as f:
                 entries.append(json.load(f))
-    dump(dict(version=1, kit="data/interiors/kit.json", buildings=entries), os.path.join(public, "data", "interiors", "index.json"))
+    path = os.path.join(public, "data", "interiors", "index.json")
+    dump(dict(version=1, kit="data/interiors/kit.json", buildings=entries), path)
+    if public == PUBLIC:
+        # Adds "ground". It needs shapely, which only the pipeline's own Python has.
+        venv = [p for p in (os.path.join(ROOT, ".venv", "Scripts", "python.exe"), os.path.join(ROOT, ".venv", "bin", "python")) if os.path.exists(p)]
+        subprocess.run([*venv, sys.executable][:1] + [os.path.join(ROOT, "blender", "interiors", "kit", "ground.py"), path], check=True, cwd=ROOT)
 
 
 def save_kit(items, slug=None, public=PUBLIC):

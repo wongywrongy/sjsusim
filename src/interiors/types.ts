@@ -33,6 +33,8 @@ export interface InteriorIndexEntry {
   doors: DoorBothSides[];
   /** World outline of the ground a loaded interior replaces. Being inside it also counts as near. */
   outline: XZ[];
+  /** The parts of the outline where the ground really has to go, if that is not all of it (blender/interiors/kit/ground.py). */
+  ground?: XZ[][];
   /** Invented rooms behind a real door (tier 3, blender/interiors/academic/). */
   approximate?: true;
 }

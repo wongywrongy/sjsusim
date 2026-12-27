@@ -261,7 +261,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     for (const v of visuals.values()) v.group.traverse((o) => own.add(o));
     app.scene.traverse((o) => {
       if (isGround(o)) {
-        if (!b.ground.has(o)) b.ground.set(o, cutGround(o, b.entry.outline));
+        if (!b.ground.has(o)) b.ground.set(o, cutGround(o, ...(b.entry.ground ?? [b.entry.outline])));
       } else if (cuts.length + open.length && (o as Mesh).isMesh && !own.has(o) && !b.ground.has(o)) b.ground.set(o, cutBoxes(o as Mesh, cuts, grid, open));
       if (!o.visible || !o.name || o === b.visual!.group) return;
       if (names.some((n) => o.name.startsWith(n)) && !ofAnother(o, b.entry.id)) {
