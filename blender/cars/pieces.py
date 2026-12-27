@@ -111,7 +111,7 @@ def mirror_shape():
 
 
 def far_strips(d, level, pillar="gloss", slots=None):
-    """Narrow strips on the side (the pillars between the windows, rubbing strips) don't survive the thinning of the
+    """Narrow strips on the side (the pillars between the windows, rubbing strips), air intakes and the dark band along the foot don't survive the thinning of the
     lighter levels: they turn into spikes. So the skin loses them, and flat strips with the same edges lie on top.
     -> the mesh without them, the strips."""
     d, out = copy(d), Part()
@@ -124,14 +124,19 @@ def far_strips(d, level, pillar="gloss", slots=None):
         comp = components(d.F[at], len(d.P))
         for c in np.unique(comp):
             own = at[comp == c]
+            if k in ("slit", "sill"):                                              # not where it runs over the top or under the floor
+                own = own[abs(d.N[d.F[own]][:, :, 1]).min(1) > 0.6]
             v = np.unique(d.F[own])
+            if len(v) < 6:
+                continue
             P, N = d.P[v], d.N[v]
             size = np.ptp(P, axis=0)
-            along, across = (2, 0) if k == "pillar" else (0, 2)
-            if size[along] < 0.2 or (k != "pillar" and (size[2] > 0.09 or abs(N[:, 1]).mean() < 0.8)):
+            along, across = (2, 0) if k in ("pillar", "slit") else (0, 2)
+            if size[along] < (0.1 if k == "slit" else 0.2) or (k not in ("pillar", "slit", "sill") and (size[2] > 0.09 or abs(N[:, 1]).mean() < 0.8)):
                 continue
             rows = []
-            for t in np.linspace(P[:, along].min() + 0.004, P[:, along].max() - 0.004, n):
+            lo, hi = P[:, along].min() + 0.004, P[:, along].max() - 0.004
+            for t in (lo, lo + 0.12, hi - 0.12, hi) if k == "sill" else np.linspace(lo, hi, n):
                 near = np.flatnonzero(abs(P[:, along] - t) < max(0.020, np.sort(abs(P[:, along] - t))[min(5, len(P) - 1)] + 1e-6))
                 rows.append([P[i] + N[i] * lift for i in (near[P[near, across].argmin()], near[P[near, across].argmax()])])
             g = grid(np.array(rows), slot)

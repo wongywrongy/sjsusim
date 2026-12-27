@@ -616,7 +616,7 @@ class Parts:
 
     def far_skin(self, level):
         """The skin of a lighter level, and the narrow strips that lie on it."""
-        return (self.d, Part()) if level == 1 else far_strips(self.d, level, self.D.get("pillar", "gloss"), {k: FLUSH[k] for k in ("clad", "black", "chrome")})
+        return (self.d, Part()) if level == 1 else far_strips(self.d, level, self.D.get("pillar", "gloss"), {**{k: FLUSH[k] for k in ("clad", "black", "chrome")}, **({"slit": "under", "sill": "trim"} if level == 3 else {})})
 
     def far_lights(self, level):
         """The bands of light lie on the dark lamps as flat strips, so a car is known by its lamps far away."""

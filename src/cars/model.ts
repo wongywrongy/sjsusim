@@ -27,9 +27,11 @@ const KEEP = { position: [Float32Array, 3, false], normal: [Int16Array, 4, true]
 
 /** What a wheel's corners carry instead of a panel number, plus 0..3 for which wheel: what rolls, and what only steers. */
 export const ROLLS = 16, STEERS = 20;
+/** Added to the panel number of everything on the driver's door of a whole near car. */
+export const DOOR = 32;
 
-/** Joins shapes, each moved by its matrix: turns and even scaling. `panel` replaces the panel number of a shape. */
-export function join(list: { shape: BufferGeometry; m?: Matrix4; panel?: number }[]): BufferGeometry {
+/** Joins shapes, each moved by its matrix: turns and even scaling. `panel` replaces the panel number of a shape, `plus` is added to it. */
+export function join(list: { shape: BufferGeometry; m?: Matrix4; panel?: number; plus?: number }[]): BufferGeometry {
   const count = list.reduce((n, l) => n + l.shape.getAttribute('position').count, 0);
   const out = new BufferGeometry();
   const v = new Vector3();
@@ -37,12 +39,12 @@ export function join(list: { shape: BufferGeometry; m?: Matrix4; panel?: number 
     const [Kind, size, unit] = KEEP[name];
     const data = new Kind(count * size);
     let i = 0;
-    for (const { shape, m, panel } of list) {
+    for (const { shape, m, panel, plus = 0 } of list) {
       const a = shape.getAttribute(name);
       for (let k = 0; k < a.count; k++, i += size) {
         if (name === 'position') v.fromBufferAttribute(a as BufferAttribute, k), m && v.applyMatrix4(m), data.set([v.x, v.y, v.z], i);
         else if (name === 'normal') v.fromBufferAttribute(a as BufferAttribute, k), m && v.transformDirection(m), data.set([Math.round(v.x * 32767), Math.round(v.y * 32767), Math.round(v.z * 32767)], i);
-        else for (let c = 0; c < size; c++) data[i + c] = c === 3 && panel !== undefined ? panel : a.getComponent(k, c);
+        else for (let c = 0; c < size; c++) data[i + c] = c === 3 ? (panel ?? a.getComponent(k, c)) + plus : a.getComponent(k, c);
       }
     }
     out.setAttribute(name, new BufferAttribute(data, size, unit));
@@ -128,8 +130,9 @@ export function assemble(model: CarModel, own: CarMods, level: number): { solid:
     const p = model.parts.get(name);
     if (!p) throw new Error(`the car has no part "${name}"`);
     const m = new Matrix4().makeTranslation(p.at.x, p.at.y + down, p.at.z);
-    if (p.solid) solid.push({ shape: p.solid, m });
-    if (p.pane) pane.push({ shape: p.pane, m });
+    const plus = name === 'door_L' ? DOOR : 0;
+    if (p.solid) solid.push({ shape: p.solid, m, plus });
+    if (p.pane) pane.push({ shape: p.pane, m, plus });
   }
   for (let i = 0; i < 4; i++) {
     const m = wheelAt(model, mods, i);

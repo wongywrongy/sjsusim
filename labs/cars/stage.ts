@@ -60,6 +60,7 @@ export function createStage() {
       ...s, x: p.x, y: p.y, z: p.z, yaw: p.yaw, slope: p.slope, mods: mods as unknown as CarMods, open: p.garage ? 0.42 : 1,
       paint: o.paint ? parseInt(o.paint, 16) : s.paint, metallic: o.metal ? o.metal === '1' : s.metallic, dirt: Number(o.dirt ?? s.dirt), tint: Number(o.tint ?? s.tint), dent: Number(o.dent ?? s.dent),
       plate: Number(o.plate ?? s.plate) as CarState['plate'], second: second ? { on: second[0] as 'satin', color: parseInt(second[1]!, 16) } : s.second,
+      ...(o.door ? { door: Number(o.door) } : {}),
       lights: { head: (lit & 1) > 0, tail: (lit & 2) > 0, brake: (lit & 4) > 0 },
     };
   }

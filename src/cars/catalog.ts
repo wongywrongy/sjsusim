@@ -59,6 +59,8 @@ export interface CarState {
   /** For a car that drives, radians: how far its wheels have rolled forward, and how far the front ones point to the left. Drawn within about 40 m. */
   roll?: number;
   steer?: number;
+  /** 0 shut .. 1 open: the driver's door. Seen on the near model only: within 12 m, one car at a time. */
+  door?: number;
   /** Share of the open sky the car stands under. */
   open: number;
   mods: CarMods;

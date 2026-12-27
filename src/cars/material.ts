@@ -4,7 +4,7 @@
  * shows (z) and which body panel it is on (w). Each car brings its colors and wear as instance data.
  * Reflections, shadows and haze are the Light track's: its shader chunks stay in place.
  */
-import { ROLLS, STEERS } from './model';
+import { DOOR, ROLLS, STEERS } from './model';
 import { CustomBlending, MeshPhysicalMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type Texture, Vector3 } from 'three';
 
 /** The order of SLOTS in blender/cars/kit.py. Linear color, roughness, metalness, share of the usual shine. */
@@ -42,21 +42,28 @@ const at = (name: string): number => {
 };
 const is = (...names: string[]) => names.map((n) => `slot == ${at(n)}`).join(' || ');
 
-/** Instance data. paint: rgb, flakes. second: rgb, where (0 none, 1..6 panel, 7 satin film, 8 stripe). state: dirt, tint, plate + 4 * lights, open sky. wear: dent, rim finish + 8 for red brakes + 16 * 0..7 for how faded the paint is. wheels: z of both axles, radius of both. roll: rolled, steered, x of the front wheels. */
+/** Instance data. paint: rgb, flakes. second: rgb, where (0 none, 1..6 panel, 7 satin film, 8 stripe). state: dirt, tint, plate + 4 * lights, open sky. wear: dent, rim finish + 8 for red brakes + 16 * 0..7 for how faded the paint is, x and z of the door's hinge. wheels: z of both axles, radius of both. roll: rolled, steered, angle of the driver's door, x of the front wheels. Meshes without wheels don't have the last two: there they read 0, 0, 0, 1. */
 const VERT_PARS = /* glsl */ `#include <common>
 attribute vec4 _surf;
 attribute vec4 carPaint;
 attribute vec4 carSecond;
 attribute vec4 carState;
-attribute vec2 carWear;
+attribute vec4 carWear;
 attribute vec4 carWheels;
-attribute vec3 carRoll;
-// a wheel of a driving car: rolls about its axle, the front ones steer about their middle. Cars that stand never get here
+attribute vec4 carRoll;
+// a wheel of a driving car: rolls about its axle, the front ones steer about their middle. Cars that stand never get here. The driver's door turns about its hinge
 vec3 carTurned( vec3 p, float is ) {
 	int w = int( _surf.w + 0.5 );
+	if ( w >= ${DOOR} ) {
+		if ( carRoll.z == 0.0 ) return p;
+		vec3 h = is * vec3( carWear.z, 0.0, carWear.w );
+		float s = sin( carRoll.z ), c = cos( carRoll.z );
+		p -= h;
+		return vec3( c * p.x - s * p.z, p.y, s * p.x + c * p.z ) + h;
+	}
 	if ( w < ${ROLLS} || ( carRoll.x == 0.0 && carRoll.y == 0.0 ) ) return p;
 	bool front = ( w & 3 ) < 2;
-	vec3 o = is * vec3( ( w & 1 ) == 1 ? - carRoll.z : carRoll.z, front ? carWheels.z : carWheels.w, front ? carWheels.x : carWheels.y );
+	vec3 o = is * vec3( ( w & 1 ) == 1 ? - carRoll.w : carRoll.w, front ? carWheels.z : carWheels.w, front ? carWheels.x : carWheels.y );
 	p -= o;
 	if ( w < ${STEERS} ) { float s = sin( carRoll.x ), c = cos( carRoll.x ); p.yz = vec2( c * p.y - s * p.z, s * p.y + c * p.z ); }
 	if ( front ) { float s = sin( carRoll.y ), c = cos( carRoll.y ); p.xz = vec2( c * p.x + s * p.z, c * p.z - s * p.x ); }
@@ -80,7 +87,7 @@ objectNormal = carTurned( objectNormal, 0.0 );
 `;
 const VERT = /* glsl */ `#include <begin_vertex>
 transformed = carTurned( transformed, 1.0 );
-vCarSurf = _surf;
+vCarSurf = vec4( _surf.xyz, mod( _surf.w, ${DOOR}.0 ) );
 vCarUv = uv;
 vCarMix = vec2( _surf.y / 255.0, _surf.x < 0.5 && abs( uv.x ) >= 1.0 ? 1.0 - _surf.z : 0.0 );
 vCarAt = position;
@@ -88,15 +95,16 @@ vCarN = normal;
 vCarPaint = carPaint;
 vCarSecond = carSecond;
 vCarState = carState;
-vCarWear = carWear;
+vCarWear = carWear.xy;
 {
 	mat3 turn = mat3( modelViewMatrix );
 	#ifdef USE_INSTANCING
 		turn = turn * mat3( instanceMatrix );
 	#endif
-	vCarX = turn[ 0 ];
+	bool door = _surf.w > ${DOOR}.0 - 0.5;
+	vCarX = turn * ( door ? carTurned( vec3( 1.0, 0.0, 0.0 ), 0.0 ) : vec3( 1.0, 0.0, 0.0 ) );
 	vCarY = turn[ 1 ];
-	vCarZ = turn[ 2 ];
+	vCarZ = turn * ( door ? carTurned( vec3( 0.0, 0.0, 1.0 ), 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
 }
 `;
 
@@ -331,7 +339,7 @@ export function createPaneMaterial(pictures: CarPictures): MeshStandardMaterial 
   const own = uniforms(pictures);
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <begin_vertex>', VERT);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <beginnormal_vertex>', VERT_NORMAL).replace('#include <begin_vertex>', VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAG_PARS)
       .replace('#include <color_fragment>', /* glsl */ `

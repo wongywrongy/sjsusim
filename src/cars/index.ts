@@ -20,11 +20,13 @@ export const SHARE: Record<QualityLevel, { reach: Each; most: Each; shade: numbe
   medium: { reach: [6, 16, 42, 90, 220], most: [1, 3, 10, 26, 120], shade: 40 },
   high: { reach: [10, 30, 80, 200, 480], most: [3, 8, 30, 90, 320], shade: 120 },
 };
-const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 2 } as const;
-/** Only for the levels whose wheels turn. */
-const WHEELS = { carWheels: 4, carRoll: 3 } as const;
+const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 4 } as const;
+/** Only for the levels whose wheels turn, and the near glass, for the door. */
+const WHEELS = { carWheels: 4, carRoll: 4 } as const;
 const WHERE = { ...PANELS, satin: 7, stripe: 8 } as const;
 
+/** How far a door opens, radians, and up to where one may be seen open, meters. */
+const DOOR_OPEN = 1.1, DOOR_SEEN = 12;
 const fail = (why: string): never => { throw new Error(why); };
 const color = new Color();
 /** What one car tells the shader, in the order of ATTRIBUTES. */
@@ -150,8 +152,9 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     let sent: ({ m: Matrix4; v: number[][] } | null)[] = states.map(() => null);
     const send = (i: number): { m: Matrix4; v: number[][] } => (sent[i] ??= { m: standing(states[i]!), v: tell(states[i]!) });
     const tell = (s: CarState): number[][] => {
-      const [a, b] = typeOf(s.type).model.axles;
-      return [...look(s), [a!.z, b!.z, a!.radius, b!.radius], [s.roll ?? 0, s.steer ?? 0, a!.x]];
+      const { axles: [a, b], parts } = typeOf(s.type).model, v = look(s), hinge = parts.get('door_L')?.at;
+      if (hinge) v[3]!.push(hinge.x, hinge.z);
+      return [...v, [a!.z, b!.z, a!.radius, b!.radius], [s.roll ?? 0, s.steer ?? 0, hinge ? (s.door ?? 0) * DOOR_OPEN : 0, a!.x]];
     };
     /** Where each drawn car lies in the meshes. */
     let slots = new Map<number, [InstancedMesh, number][]>();
@@ -171,12 +174,15 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
         else if (levels[i] !== -1) (levels[i] = -1), (stale = true);
       });
       near_.sort((a, b) => a.d - b.d);
+      // a car with its door open is drawn as the near model, one more than the quality allows: only that one has an inside
+      const open = near_.find(({ i, d }) => d < DOOR_SEEN && (states[i]!.door ?? 0) > 0)?.i;
       let level = 0, count = 0;
       for (const { i, d } of near_) {
         while (level < LEVELS && (count >= most[level]! || d >= reach[level]!)) level++, (count = 0);
         let l = level < LEVELS ? level : -1;
-        if (l >= 0) count++;
-        if (l === 0 && !typeOf(states[i]!.type).model.near) (l = 1), void near(states[i]!.type).then(() => { if (!gone) seen.x = Infinity; });
+        if (i === open) l = 0;
+        else if (l >= 0) count++;
+        if (l === 0 && !typeOf(states[i]!.type).model.near) (l = 1), void near(states[i]!.type).then(() => { if (!gone) sent.fill(null), (seen.x = Infinity); });
         if (l !== levels[i]) (levels[i] = l), (stale = true);
       }
     }
@@ -203,7 +209,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       }
       if (!p) {
         const g = shapeOf(s, level), n = Math.min(states.length, Math.max(4, Math.ceil(size * 1.5)));
-        p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`, level <= WHEELS_TURN), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`) : null, size: n };
+        p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`, level <= WHEELS_TURN), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`, true) : null, size: n };
         if (level === LAST && !roof) {
           // all cars throw the shadow of the lightest shape: the ones drawn finer stand at the end of its list, for the sun only
           const m = p.solid;

@@ -215,7 +215,7 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
     a.set(q.uv.subarray(i * 2, i * 2 + 2), i * 7 + 3);
     a[i * 7 + 5] = q.sky[i] / 255;
     // in the lighter levels: paint, glass and black trim keep to their own areas, so the pillars stay between the windows
-    a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 1.7 : 0.7) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
+    a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 2 : 1.2) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
   }
   const w = [normal, normal, normal, 0.02, 0.02, 0.12, 1];
   const flags = ['Prune'];
@@ -304,7 +304,7 @@ function pack(name) {
     done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed, q.recolored]));
   }
   if (names.length) for (const glb of [near, far]) glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, tire: raw.tire, slots: raw.slots, layers: raw.layers };
-  const save = (glb, file) => console.log(`${file}.glb ${(glb.write(join(root, `public/models/cars/${file}.glb`)) / 1048576).toFixed(2)} MB`);
+  const save = (glb, file) => console.log(`${file}.glb ${(glb.write(join(root, process.env.CARS_OUT ?? 'public/models/cars', `${file}.glb`)) / 1048576).toFixed(2)} MB`);
   save(near, name);
   if (far.parts.length) save(far, `${name}_far`);
   for (const [n, t, e, wrong, back, colors] of report) console.log(`  ${n.padEnd(20)} ${String(t).padStart(6)} triangles, off by ${(1000 * e).toFixed(2)} mm${wrong > 0.01 ? `, ${(100 * wrong).toFixed(1)}% of faces against their normal` : ''}${back ? `, ${back} reversed` : ''}${colors ? `, ${colors} recolored` : ''}`);

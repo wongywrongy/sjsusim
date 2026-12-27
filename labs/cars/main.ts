@@ -3,7 +3,7 @@
  *   /labs/cars/?who=new&view=front34&time=13      view: side, front34, rear34, 1m, 5m, 20m, wheel, plate, inside, turn
  *   &who=old|new|row        row: seven dealt cars side by side      &place=street|garage
  *   &paint=8a1019&metal=1&seed=3&tuned=0.8&second=satin:3d4a44&lights=1&dirt=0.2   and any part of CarMods: &rim=fan&stance=low&wing=1
- *   &yaw=45  turns the car      &around, dist, at, fov  move the camera      &lod=0..4  one level      &black=1  outline
+ *   &yaw=45  turns the car      &door=0..1  opens the driver's door      &around, dist, at, fov  move the camera      &lod=0..4  one level      &black=1  outline
  */
 import { startApp } from '../../src/app/start';
 import type { AppContext } from '../../src/app/context';
