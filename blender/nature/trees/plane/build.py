@@ -118,8 +118,8 @@ def distant(spec, lines, b, boughs, L, vol, atlas, shape):
     out = unit(vis[:, :3] + 0.02 * np.array([0, 0, 1.0]))
     n = m["nrm"] * np.where(np.sum(m["nrm"] * out, 1, keepdims=True) < 0, -1, 1)
     sn = unit(n * 0.38 + out * 0.62)
-    high.add_object("leaves", m, mats["leaf"], {"albedo": high.leaf_colors(calm(L), LEAF)[m["leaf"]], "snrm": sn, "vis": np.repeat(vis[:, 3:], 3, 1)})
-    around = cards.foot_shape(spec["name"], spec["dbh"])
+    high.add_object("leaves", m, mats["leaf"], {"albedo": high.leaf_colors(calm(L, LEAF.get("calm", 0.4)), LEAF)[m["leaf"]], "snrm": sn, "vis": np.repeat(vis[:, 3:], 3, 1)})
+    around = cards.foot_shape(spec["name"], spec["dbh"], spec.get("root", 1.0))
     stems = [(ln["pts"], ln["rad"]) for ln in lines]
     for i in range(len(b["foot"])):
         p, r0, r1 = boughs[b["kind"][i]]["stems"][0]

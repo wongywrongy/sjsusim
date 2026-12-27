@@ -25,6 +25,7 @@ import sharp from 'sharp';
  * tone: color of the leaves in the game next to their pictures. gain: brightness of the near model and the far pictures
  * against the middle model, measured where they change over (see README.md). green: mean green of the far pictures, linear.
  * slope: at least this much (see `limits`), for sheets whose leaves end in loose tips.
+ * shapes: what differs for one of them; blooms = it has flowers, rare = picked less often (see placement.ts).
  */
 const SPECIES = {
   plane: { twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.84, 0.755, 0.82], gain: [1.18, 1.55], green: 0.096 },
@@ -36,6 +37,7 @@ const SPECIES = {
   clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
   // New species go last: which shape a tree gets depends on the shape's place in the list, so the trees above stay as they are.
   pistache: { twig: 'pistachetwig', wood: 'fissured', tone: [1, 1, 1], gain: [1.03, 1.76], green: 0.08 },
+  crape: { twig: 'crapetwig', wood: 'smooth', tone: [1, 1, 1], gain: [1.03, 1.7], green: 0.08, shapes: { crape_0: { blooms: true, rare: 0.35, gain: [1.03, 1.28] } } },
 };
 /**
  * Leaf sheets whose gaps are the pattern of light under every crown, and how often they repeat. At half the scale the
@@ -302,7 +304,7 @@ list.variants = [
       name: `${DIR}/${v.name}`, kind: v.kind, leaf: leafNames.indexOf(wears[i].leaf), leaf2: leafNames.indexOf(wears[i].leaf2), bark: barkNames.indexOf(wears[i].bark), bark2: barkNames.indexOf(wears[i].bark2),
       height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, limits: [slope[k.twig], slope[k.bough ?? k.twig]],
       far: v.new.shade, at: { level: [0, 0, 0], raised: [0, 0, 0] }, shadeAt: v.shadeAt, view: { layer: i, half: v.new.half, windows: v.new.rows, mid: v.new.mid, ...(v.new.palm && { palm: v.new.palm }) },
-      look: { tone: k.tone, gain: k.gain, green: k.green },
+      look: { tone: k.tone, gain: k.shapes?.[v.name]?.gain ?? k.gain, green: k.green, ...(k.shapes?.[v.name]?.blooms && { blooms: true }) }, ...(k.shapes?.[v.name]?.rare && { rare: k.shapes[v.name].rare }),
     };
   }),
   ...rest,

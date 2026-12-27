@@ -89,12 +89,12 @@ def spray(S, k):
         # a shoot turns as a whole
         gone = r.random() < T["turned"][k]
         out["hue"].append(r.uniform(0.5, 1.5, m) if gone else np.clip(r.normal(0.02, 0.05, m), 0, 0.2))
-        if k in T.get("flowers", ()) and at % 3 == 0:       # a loose cone of small petals around the end of the shoot, in the leaf's `yellow`
+        if k in T.get("flowers", ()) and at == 0:            # a loose cone of small petals around the end of the twig, in the leaf's `yellow`
             q = T["petals"]
-            n = q["count"] if at == 0 else q["count"] // 2
+            n = q["count"]
             u = r.random(n) ** 0.8
             p2, d2 = along(line, 1.0)
-            cone = q["length"] * (1.0 if at == 0 else 0.65)
+            cone = q["length"]
             off = unit(r.normal(0, 1, (n, 3)))
             out["foot"].append(p2 + d2 * (u[:, None] - 0.25) * cone + off * (q["radius"] * (1.1 - u) * r.uniform(0.5, 1.0, n))[:, None])
             out["frame"].append(frame(unit(off + d2 * 0.4 + r.normal(0, 0.3, (n, 3))), unit(off + UP)))
@@ -173,6 +173,9 @@ def bough(S, k):
         turned = np.nonzero(kinds == yellow)[0]
         for i in turned[B.get("most", [0, 1, 1, 0, 9])[k]:]:
             kinds[i] = B["others"][i % len(B["others"])]
+    if k in B.get("bloom", ()):          # flowers at the end of every shoot, side by side: seen from afar single ones only make the green muddy
+        tips = np.r_[np.arange(0, 2 * n, 2), 2 * n, 2 * n + 1]
+        kinds[tips] = np.array(S["twig"]["flowers"])[np.arange(len(tips)) % len(S["twig"]["flowers"])]
     return dict(foot=np.array(feet), frame=roll(frame(np.array(dirs)), np.where(np.arange(m) % 2 == 0, 1, -1) * r.uniform(0.15, 1.05, m)), scale=np.array(size), kind=kinds, light=np.exp(r.normal(0, 0.08, m)), stems=stems, length=length)
 
 
@@ -227,7 +230,7 @@ def attempt(S, spec):
             tall = top * r.uniform(0.86, 1.08)
             line = grow_line(r, flat * r.uniform(0.55, 1.0) * dbh * 1.3 - UP * 0.12, flat * np.sin(lean) + UP * np.cos(lean), tall / np.cos(lean), 0.02, T["crook"], 12)
             q = np.linspace(0, 1, len(line))
-            thick = dbh / 2 * r.uniform(0.78, 1.10) * (1 - 0.50 * q) * (1 + 0.45 * np.exp(-q * 14))
+            thick = dbh / 2 * r.uniform(0.78, 1.10) * (1 - 0.50 * q) * (1 + 0.25 * np.exp(-q * 14))
             stems.append((line, thick, a))
             lines.append(dict(pts=line, rad=thick, order=1, phase=(k * 0.381966) % 1, flex=0.05))
     else:
@@ -333,8 +336,17 @@ def attempt(S, spec):
             far = (q(foot + d * reach_, 0.45 * size) > 1) & (foot[:, 2] > zc)
             d = np.where(far[:, None], unit(d - n_ * (np.maximum(np.sum(d * n_, 1), 0) * 0.6 + 0.12)[:, None]), d)
         held = q(foot, 0.45 * size) < 1.0
-    boughs = dict(foot=foot, frame=roll(frame(d, unit(UP + 0.85 * out)), r.normal(0, 0.30, len(d))), scale=np.array(B["scale"]), kind=np.array(B["kind"]), light=np.array(B["light"]), phase=np.array(B["phase"]), flex=np.array(B["flex"]))
+    kind = np.array(B["kind"])
+    if "blooms" in spec:    # flowering boughs on the upper outside of the crown only
+        tip = foot + d * 1.35 * np.array(B["scale"])[:, None]
+        high_ = H - base
+        shell = (np.hypot(tip[:, 0], tip[:, 1]) / R) ** 2 + (np.maximum(tip[:, 2] - base - 0.35 * high_, 0) / (0.65 * high_)) ** 2
+        up = (tip[:, 2] > base + 0.42 * high_) & (shell > 0.62)
+        kind = np.where(up, np.array(spec["blooms"])[kind % len(spec["blooms"])], kind)
+    boughs = dict(foot=foot, frame=roll(frame(d, unit(UP + 0.85 * out)), r.normal(0, 0.30, len(d))), scale=np.array(B["scale"]), kind=kind, light=np.array(B["light"]), phase=np.array(B["phase"]), flex=np.array(B["flex"]))
     keep = (foot[:, 2] > base * 0.92) & held
+    if T.get("tidy"):       # no lone bough far out below the crown
+        keep &= (foot[:, 2] > base + 0.22 * (H - base)) | (np.hypot(foot[:, 0], foot[:, 1]) < 0.7 * R)
     return lines, {k: v[keep] for k, v in boughs.items()}
 
 

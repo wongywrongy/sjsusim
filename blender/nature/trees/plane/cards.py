@@ -101,8 +101,8 @@ def put(mesh, pic, axes, F, foot, scale, pivot, kind, flex, phase, tint, bend=0.
     mesh.add(P.reshape(-1, 3), N.reshape(-1, 3), np.tile(uv, (n, 1)), np.repeat(pivot, m, 0), np.repeat(data, m, 0), (np.arange(n)[:, None, None] * m + T[None]).reshape(-1, 3), len(T))
 
 
-def foot_shape(key, dbh):
-    """How the trunk widens into its roots: (extra radius at a height, factor around the trunk)."""
+def foot_shape(key, dbh, root=1.0):
+    """How the trunk widens into its roots: (extra radius at a height, factor around the trunk). root: how much, 1 = an old plane."""
     r = rng(key, "roots")
     n = int(r.integers(5, 7))
     at = (np.arange(n) + r.uniform(-0.28, 0.28, n)) / n * 2 * np.pi
@@ -118,13 +118,13 @@ def foot_shape(key, dbh):
         t = np.exp(-np.maximum(z, -0.05) / (0.09 + 0.34 * dbh))[:, None]
         toe = np.exp(-np.maximum(z, -0.02) / 0.032)[:, None]      # the roots run out flat along the ground
         below = np.clip(-z, 0, 0.3)[:, None]
-        return 1 + 0.10 * s + lobes(th)[None] * (0.22 * s + 0.46 * t + 0.26 * toe) + 0.12 * toe + below * (1.0 + 2.2 * lobes(th)[None]) + 0.012 * np.sin(3 * th + z[:, None] * 5) * np.exp(-z / 3)[:, None]
+        return 1 + root * (0.10 * s + lobes(th)[None] * (0.22 * s + 0.46 * t + 0.26 * toe) + 0.12 * toe) + below * (1.0 + 2.2 * lobes(th)[None]) + 0.012 * np.sin(3 * th + z[:, None] * 5) * np.exp(-z / 3)[:, None]
     return around
 
 
 def wood(mesh, spec, lines, boughs, kinds, level, tile, thin=0.0):
     """Bark tubes. level 0 near, 1 middle. tile: meters one bark picture covers, around and along."""
-    around = foot_shape(spec["name"], spec["dbh"])
+    around = foot_shape(spec["name"], spec["dbh"], spec.get("root", 1.0))
     for ln in lines:
         pts, rad, order = ln["pts"], ln["rad"], ln["order"]
         if order == 0:

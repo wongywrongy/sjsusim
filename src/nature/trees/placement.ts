@@ -24,6 +24,8 @@ export interface VariantSize {
   reach: [number, number];
   /** Its lowest leaves: height of the wood they hang on, and how far they reach below it (negative). */
   low?: [number, number];
+  /** Above 0: picked less often than its size alone would have it. */
+  rare?: number;
 }
 
 export interface PlacedTree {
@@ -310,7 +312,7 @@ export function placeTrees(records: readonly TreeRecord[], variants: readonly Va
     let best = byKind.get(kind)![0]!;
     let least = Infinity;
     for (const j of byKind.get(kind)!) {
-      const s = strain(variants[j]!, height, radius) + 0.45 * unit(seedAt(r.x, r.z, 40 + j));
+      const s = strain(variants[j]!, height, radius) + (variants[j]!.rare ?? 0) + 0.45 * unit(seedAt(r.x, r.z, 40 + j));
       if (s < least) {
         least = s;
         best = j;

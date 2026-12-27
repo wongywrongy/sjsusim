@@ -112,7 +112,7 @@ flat varying vec4 vTrLook;     // shade, warmth, roughness, 1 = palm
 varying vec2 vTrAt;           // place in the picture, -1..1 and 0..1
 flat varying vec4 vTrSides;    // the two nearest sides (cells), share of the second, layer
 flat varying vec3 vTrTone;     // color of the leaves next to their pictures
-flat varying vec2 vTrGain;     // brightness against the middle model, 1 / mean green
+flat varying vec2 vTrGain;     // brightness against the middle model, 1 / mean green, below 0 if the tree flowers
 flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = trunk of a palm
 flat varying float vTrBare;    // where the lowest leaves are in the picture, 0..1 from the top
 #endif
@@ -270,6 +270,7 @@ float trLeaf;     // 1 leaf, 0 bark
 float trThrough;  // how much light this spot of the leaf lets through
 float trFleck;    // pattern of the leaves above, 0..1
 float trGreen;    // 1 living leaf, 0 dead frond or a trunk in a picture
+float trPetal;    // 1 a flower: more blue than green, as no leaf and no bark is
 vec3 trTrue;      // where this point really is, while the shadow is looked up somewhere else
 
 #ifdef TR_VIEWS
@@ -312,10 +313,10 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
 	float back = saturate( ( WRAP - c ) / ( ( 1.0 + WRAP ) * ( 1.0 + WRAP ) ) );
 	float against = pow3( saturate( - dot( geometryViewDir, light.direction ) ) );
 	vec3 leaf = BRDF_Lambert( material.diffuseContribution );
-	vec3 thin = leaf * mix( vec3( 0.45 ), vec3( 1.02, 1.0, 0.46 ), trGreen ) * trThrough;
+	vec3 thin = leaf * mix( mix( vec3( 0.45 ), vec3( 1.02, 1.0, 0.46 ), trGreen ), vec3( 1.0, 0.80, 0.95 ), trPetal ) * trThrough;
 	reflectedLight.directDiffuse += light.color * ( leaf * front + thin * back * ( 0.7 + 1.2 * against ) );
 	// light handed on by the leaves around it
-	reflectedLight.directDiffuse += directLight.color * leaf * vec3( 0.80, 0.90, 0.45 ) * ( TR_HANDED * trVis.w );
+	reflectedLight.directDiffuse += directLight.color * leaf * mix( vec3( 0.80, 0.90, 0.45 ), vec3( 0.90, 0.72, 0.85 ), trPetal ) * ( TR_HANDED * trVis.w );
 	// Gloss sits on the side we look at. The crown's normals point outwards, so turn them well towards the eye first:
 	// seen edge-on, a mirror-like glint on every leaf would turn sunlit crowns white.
 	vec3 facing = dot( geometryNormal, geometryViewDir ) < 0.0 ? - geometryNormal : geometryNormal;
@@ -464,9 +465,13 @@ const FRAGMENT_COLOR = /* glsl */ `
 	}
 #endif
 	trGreen = saturate( ( diffuseColor.g - diffuseColor.r ) * 4.0 / max( diffuseColor.g, 1e-3 ) );
+	trPetal = saturate( ( diffuseColor.b - diffuseColor.g ) * 8.0 / max( diffuseColor.r, 1e-3 ) ) * trLeaf;
 	#ifdef TR_VIEWS
-		trShade = mix( 0.95, trShade * mix( 1.0, diffuseColor.g * vTrGain.y, 0.35 ), trGreen );  // bark was right already; leaves get back the contrast small pictures lose
-		trFleck = mix( 0.5, clamp( 0.95 - 0.45 * diffuseColor.g * vTrGain.y, 0.1, 0.9 ), trGreen );  // the sun reaches what sticks out
+		// Pink and green in one pixel make the brown of bark: in the crown of a flowering tree that is still flowers and leaves.
+		if ( vTrGain.y < 0.0 ) trPetal = max( trPetal, ( 1.0 - trGreen ) * ( 1.0 - smoothstep( vTrBare - 0.05, vTrBare + 0.02, vTrAt.y ) ) );
+		float trRich = diffuseColor.g * abs( vTrGain.y );
+		trShade = mix( mix( 0.95, trShade, trPetal ), trShade * mix( 1.0, trRich, 0.35 ), trGreen );  // bark was right already; leaves get back the contrast small pictures lose
+		trFleck = mix( mix( 0.5, 0.12, trPetal ), clamp( 0.95 - 0.45 * trRich, 0.1, 0.9 ), trGreen );  // the sun reaches what sticks out
 	#endif
 	// The leaf photographs are greener than a San José summer: a little less color, a little darker.
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, 0.84 ) * vec3( 0.95, 0.88, 0.95 ), trLeaf );
@@ -509,7 +514,7 @@ const FRAGMENT_SKY = /* glsl */ `
 		float sky = saturate( trVis.w + 0.5 * dot( trVis.xyz, normal * mat3( viewMatrix ) ) );
 		float ground = smoothstep( 0.0, 0.35, vTrFoot.y );
 		sky = mix( sky, 1.0, TR_FLOOR ) * mix( 0.6, 1.0, ground );
-		irradiance *= mix( vec3( 0.80, 1.0, 0.62 ), vec3( 1.0 ), sky ) * sky;
+		irradiance *= mix( mix( vec3( 0.80, 1.0, 0.62 ), vec3( 1.0, 0.82, 0.80 ), trPetal ), vec3( 1.0 ), sky ) * sky;
 		trVis.w = sky;
 	}
 `;

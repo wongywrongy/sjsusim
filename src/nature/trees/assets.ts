@@ -48,7 +48,7 @@ export interface TreeVariant extends VariantSize {
   /** Its shadow pictures: page (counted over all channels) and row, eight to a page. */
   shadeAt?: [page: number, row: number];
   /** Color of its leaves next to their pictures; brightness of the near model and of the distant pictures against the middle model; mean green of the latter. */
-  look?: { tone: [number, number, number]; gain: [near: number, far: number]; green: number };
+  look?: { tone: [number, number, number]; gain: [near: number, far: number]; green: number; blooms?: boolean };
   /** Distant pictures from all sides: layer, half width in meters, window (half width, low, high) level and raised. */
   view?: { layer: number; half: number; windows: [number[], number[]]; mid: number; palm?: PalmView };
   /** Where its pictures are: page, x, y in pixels of a 1024 page. See `pictureCorners` for where that is in the files. */

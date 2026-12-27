@@ -161,9 +161,9 @@ PISTACHE = dict(
     bark=dict(tile=(1.0, 2.0), mean=(0.150, 0.122, 0.095)),
     limits=(13_800, 4_000),
     shapes=[
-        dict(name="pistache_0", height=10.0, radius=4.6, base=2.3, dbh=0.36, limbs=11, spread=0.90, lean=0.03, tree=dict(size=1.22, side=1.9)),
-        dict(name="pistache_1", height=6.4, radius=2.9, base=1.8, dbh=0.22, limbs=9, spread=0.85, lean=0.04, tree=dict(side=2.0), aim=(0.47, 0.90, 1.00, 0.22)),
-        dict(name="pistache_2", height=13.0, radius=5.9, base=2.3, dbh=0.48, limbs=12, spread=0.85, lean=0.03, tree=dict(size=1.36, side=1.9)),
+        dict(name="pistache_0", height=10.0, radius=4.6, base=2.3, dbh=0.36, root=0.55, limbs=11, spread=0.90, lean=0.03, tree=dict(size=1.22, side=1.9)),
+        dict(name="pistache_1", height=6.4, radius=2.9, base=1.8, dbh=0.22, root=0.55, limbs=9, spread=0.85, lean=0.04, tree=dict(side=2.0), aim=(0.47, 0.90, 1.00, 0.22)),
+        dict(name="pistache_2", height=13.0, radius=5.9, base=2.3, dbh=0.48, root=0.55, limbs=12, spread=0.85, lean=0.03, tree=dict(size=1.36, side=1.9)),
     ],
 )
 
@@ -172,29 +172,29 @@ CRAPE = dict(
     kind="crape", one_sheet=True,
     leaf=dict(
         files=["leafset018_0", "leafset018_1", "leafset018_2"],
-        green=(76, 100, 48), yellow=(222, 118, 158), brown=(150, 84, 46),              # yellow: here the petals
-        area=1.15, reach=1.7, grid=(5, 3, 2), light=9, shoot=(0.150, 0.110, 0.075),
+        green=(82, 110, 50), yellow=(230, 138, 162), brown=(150, 84, 46),              # yellow: here the petals
+        calm=0.0, area=1.15, reach=1.7, grid=(5, 3, 2), light=9, shoot=(0.150, 0.110, 0.075),
     ),
     twig=dict(
         length=(0.40, 0.50), bow=0.05, angle=(44, 70), stalk=(0.002, 0.005), droop=(-0.05, 0.45), face=0.40, width=(0.026, 0.038), taper=0.20,
         shoots=dict(count=(7, 9), angle=(34, 56), length=(0.50, 0.26), lift=0.35, gap=0.019),
-        flowers=(3, 6), petals=dict(count=110, length=0.22, radius=0.055, width=(0.016, 0.026)),
+        flowers=(3, 6), petals=dict(count=190, length=0.27, radius=0.075, width=(0.018, 0.028)),
         turned=[0.0] * 8, stem=(0.0034, 0.0014), stalks=(0.0007, 0.0006), side=(0.0017, 0.0009),
     ),
     bough=dict(
         lengths=[1.35, 1.50, 1.25, 1.60, 1.40], sag=0.10, sides=7, angle=(34, 56), turn=(45, 115), stem=(0.011, 0.004), side=(0.005, 0.003),
-        yellow=(3, 6), others=[2, 4, 5, 7], most=[9, 9, 9, 0, 0],                         # the last two kinds of boughs carry no flowers
+        yellow=(3, 6), others=[2, 4, 5, 7], most=[0] * 5, bloom=(0, 1),                       # only these two kinds of boughs carry flowers
     ),
     tree=dict(
         size=1.08, top=(0.38, 0.04), fork=(0.0, 0.8, 1.0), rise=(40, 15, 5), lift=(0.02, 0.0), crook=0.07, thick=(0.70, 0.90), stem_lean=(9, 17),
         outline=(0.6, 0.3), first=1.0, side=2.0, lift2=0.05, lead=0.45,
-        aim=(0.48, 0.92, 1.00, 0.25), arch=8, dome=0.95,
+        aim=(0.48, 0.92, 1.00, 0.25), arch=8, dome=0.95, tidy=True,
     ),
     bark=dict(tile=(0.9, 1.8), mean=(0.49, 0.36, 0.25)),
     limits=(13_000, 4_000),
     shapes=[
-        dict(name="crape_0", height=6.4, radius=2.7, base=1.9, dbh=0.13, stems=4, limbs=12, spread=0.60, lean=0.0),
-        dict(name="crape_1", height=5.2, radius=2.2, base=1.6, dbh=0.10, stems=5, limbs=10, spread=0.60, lean=0.0, boughs=(3, 4, 3, 4, 4)),
+        dict(name="crape_0", height=6.4, radius=2.7, base=1.9, dbh=0.13, stems=4, limbs=12, spread=0.60, lean=0.0, boughs=(2, 3, 4, 2, 3), blooms=(0, 1)),
+        dict(name="crape_1", height=5.2, radius=2.2, base=1.6, dbh=0.10, stems=5, limbs=10, spread=0.60, lean=0.0, boughs=(2, 3, 4, 2, 3)),
     ],
 )
 
