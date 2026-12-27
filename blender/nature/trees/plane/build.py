@@ -127,7 +127,7 @@ def distant(spec, lines, b, boughs, L, vol, atlas, shape):
     w = high.stem_mesh(stems, 10)
     # the trunk widens at its foot, as in cards.wood
     low = w["pos"][:, 2] < 1.5
-    k = len(lines[0]["pts"]) * 10
+    k = len(lines[0]["pts"]) * 10 if lines[0]["order"] == 0 else 0       # several stems have no common foot
     trunk = np.zeros(len(low), bool)
     trunk[:k] = True
     low &= trunk

@@ -136,4 +136,66 @@ OAK = dict(
     ],
 )
 
-LEAFY = {s["kind"]: s for s in (PLANE, ELM, MULBERRY, OAK)}
+# Chinese pistache, also jacaranda: a short trunk, limbs that spread into a round umbrella, feather leaves of narrow leaflets with sky between them.
+PISTACHE = dict(
+    kind="pistache", one_sheet=True,
+    leaf=dict(
+        files=["leafset013_0", "leafset013_1", "leafset013_3", "leafset013_4"],
+        green=(76, 104, 48), yellow=(186, 150, 54), brown=(150, 84, 46),
+        area=2.6, reach=3.8, grid=(5, 3, 2), light=9, shoot=(0.110, 0.088, 0.060),     # area and reach against the width: leaflets are narrow
+    ),
+    twig=dict(
+        length=(0.44, 0.54), bow=0.06, angle=(48, 72), stalk=(0.001, 0.003), droop=(0.05, 0.60), face=0.35, width=(0.016, 0.022), taper=0.15,
+        shoots=dict(count=(8, 10), angle=(40, 70), length=(0.52, 0.42), lift=0.45, gap=0.0165, bare=0.55),
+        turned=[0.0, 0.01, 0.0, 0.03, 0.0, 0.0, 0.14, 0.02], stem=(0.0038, 0.0018), stalks=(0.0006, 0.0005), side=(0.0014, 0.0008),
+    ),
+    bough=dict(
+        lengths=[1.35, 1.50, 1.25, 1.60, 1.40], sag=0.24, sides=7, angle=(38, 62), turn=(48, 112), stem=(0.013, 0.004), side=(0.006, 0.0035),
+        yellow=6, others=[2, 4, 5, 7],
+    ),
+    tree=dict(
+        size=1.10, top=(0.46, 0.08), fork=(0.02, 0.72, 1.0), rise=(60, 20, 8), lift=(0.0, 0.0), crook=0.09, thick=(0.52, 0.70),
+        outline=(0.6, 0.3), first=0.95, side=2.2, lift2=0.0, lead=0.20,
+        aim=(0.47, 0.90, 1.00, 0.28), arch=10, dome=0.86,
+    ),
+    bark=dict(tile=(1.0, 2.0), mean=(0.150, 0.122, 0.095)),
+    limits=(13_800, 4_000),
+    shapes=[
+        dict(name="pistache_0", height=10.0, radius=4.6, base=2.3, dbh=0.36, limbs=11, spread=0.90, lean=0.03, tree=dict(size=1.22, side=1.9)),
+        dict(name="pistache_1", height=6.4, radius=2.9, base=1.8, dbh=0.22, limbs=9, spread=0.85, lean=0.04, tree=dict(side=2.0), aim=(0.47, 0.90, 1.00, 0.22)),
+        dict(name="pistache_2", height=13.0, radius=5.9, base=2.3, dbh=0.48, limbs=12, spread=0.85, lean=0.03, tree=dict(size=1.36, side=1.9)),
+    ],
+)
+
+# Crape myrtle: several slender pale stems from the ground that open into a vase, small leaves, loose cones of pink petals on one of the two shapes.
+CRAPE = dict(
+    kind="crape", one_sheet=True,
+    leaf=dict(
+        files=["leafset018_0", "leafset018_1", "leafset018_2"],
+        green=(76, 100, 48), yellow=(222, 118, 158), brown=(150, 84, 46),              # yellow: here the petals
+        area=1.15, reach=1.7, grid=(5, 3, 2), light=9, shoot=(0.150, 0.110, 0.075),
+    ),
+    twig=dict(
+        length=(0.40, 0.50), bow=0.05, angle=(44, 70), stalk=(0.002, 0.005), droop=(-0.05, 0.45), face=0.40, width=(0.026, 0.038), taper=0.20,
+        shoots=dict(count=(7, 9), angle=(34, 56), length=(0.50, 0.26), lift=0.35, gap=0.019),
+        flowers=(3, 6), petals=dict(count=110, length=0.22, radius=0.055, width=(0.016, 0.026)),
+        turned=[0.0] * 8, stem=(0.0034, 0.0014), stalks=(0.0007, 0.0006), side=(0.0017, 0.0009),
+    ),
+    bough=dict(
+        lengths=[1.35, 1.50, 1.25, 1.60, 1.40], sag=0.10, sides=7, angle=(34, 56), turn=(45, 115), stem=(0.011, 0.004), side=(0.005, 0.003),
+        yellow=(3, 6), others=[2, 4, 5, 7], most=[9, 9, 9, 0, 0],                         # the last two kinds of boughs carry no flowers
+    ),
+    tree=dict(
+        size=1.08, top=(0.38, 0.04), fork=(0.0, 0.8, 1.0), rise=(40, 15, 5), lift=(0.02, 0.0), crook=0.07, thick=(0.70, 0.90), stem_lean=(9, 17),
+        outline=(0.6, 0.3), first=1.0, side=2.0, lift2=0.05, lead=0.45,
+        aim=(0.48, 0.92, 1.00, 0.25), arch=8, dome=0.95,
+    ),
+    bark=dict(tile=(0.9, 1.8), mean=(0.49, 0.36, 0.25)),
+    limits=(13_000, 4_000),
+    shapes=[
+        dict(name="crape_0", height=6.4, radius=2.7, base=1.9, dbh=0.13, stems=4, limbs=12, spread=0.60, lean=0.0),
+        dict(name="crape_1", height=5.2, radius=2.2, base=1.6, dbh=0.10, stems=5, limbs=10, spread=0.60, lean=0.0, boughs=(3, 4, 3, 4, 4)),
+    ],
+)
+
+LEAFY = {s["kind"]: s for s in (PLANE, ELM, MULBERRY, OAK, PISTACHE, CRAPE)}

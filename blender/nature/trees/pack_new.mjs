@@ -34,6 +34,8 @@ const SPECIES = {
   fan_palm: { slope: 0.05, raw: 'palms', twig: 'palmfan', wood: 'palmbark', wood2: 'boots', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
   date_palm: { slope: 0.03, raw: 'palms', twig: 'palmfeather', wood: 'date', tone: [1, 1, 1], gain: [1, 0.94], green: 0.1 },
   clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
+  // New species go last: which shape a tree gets depends on the shape's place in the list, so the trees above stay as they are.
+  pistache: { twig: 'pistachetwig', wood: 'fissured', tone: [1, 1, 1], gain: [1.03, 1.76], green: 0.08 },
 };
 /**
  * Leaf sheets whose gaps are the pattern of light under every crown, and how often they repeat. At half the scale the

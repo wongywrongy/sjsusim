@@ -84,7 +84,7 @@ for spec in S["shapes"]:
         for p, r0, r1 in boughs[b["kind"][i]]["stems"]:
             stems.append((b["foot"][i] + b["scale"][i] * p @ b["frame"][i].T, r0, r1))
     w = high.stem_mesh(stems, 8)
-    high.add_object("wood", w, mats["wood"], {"albedo": np.tile([0.30, 0.27, 0.20], (len(w["pos"]), 1))})
+    high.add_object("wood", w, mats["wood"], {"albedo": np.tile(S["bark"]["mean"], (len(w["pos"]), 1))})
     high.add_object("ground", ground, mats["wood"], {"albedo": np.tile([0.12, 0.17, 0.05], (4, 1))})
     from mathutils import Vector
     at = Vector((3.0, -spec["height"] * 1.15, 1.7))

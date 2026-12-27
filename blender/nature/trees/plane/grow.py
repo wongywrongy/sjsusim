@@ -50,7 +50,8 @@ def along(pts, t):
 # ---------- twigs ----------
 
 def spray(S, k):
-    """A twig with small leaves: side shoots left and right in one flat plane, each with leaves left and right. Same form as `twig`."""
+    """A twig with small leaves: side shoots left and right in one flat plane, each with leaves left and right. Same form as `twig`.
+    With `bare` near 1 the shoots are feather leaves: a stalk with leaflets on both sides."""
     T = S["twig"]
     H = T["shoots"]
     r = rng(f"{S['kind']} twig", k)
@@ -58,7 +59,7 @@ def spray(S, k):
     s = np.linspace(0, 1, 9)
     bow = r.uniform(-T["bow"], T["bow"])
     stem = np.stack([bow * np.sin(s * 3.0) + 0.010 * np.sin(s * 17 + k), s * length, 0.05 * s - 0.11 * s**2], 1)
-    lines, stems = [(stem, 0.10)], [(stem, *T["stem"])]
+    lines, stems = [(stem, H.get("bare", 0.10))], [(stem, *T["stem"])]   # bare: share of the twig without leaves of its own
     n = int(r.integers(*H["count"]))
     for i, t in enumerate(np.linspace(0.10, 0.90, n) + r.uniform(-0.02, 0.02, n)):
         p, d = along(stem, t)
@@ -71,7 +72,7 @@ def spray(S, k):
         lines.append((line, 0.12))
         stems.append((line, *T["side"]))
     out = {key: [] for key in ("foot", "frame", "width", "hue")}
-    for line, first in lines:
+    for at, (line, first) in enumerate(lines):
         long = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
         m = max(3, int(round(long * (1 - first) / H["gap"])))
         t = np.linspace(first, 1.0, m)
@@ -88,6 +89,17 @@ def spray(S, k):
         # a shoot turns as a whole
         gone = r.random() < T["turned"][k]
         out["hue"].append(r.uniform(0.5, 1.5, m) if gone else np.clip(r.normal(0.02, 0.05, m), 0, 0.2))
+        if k in T.get("flowers", ()) and at % 3 == 0:       # a loose cone of small petals around the end of the shoot, in the leaf's `yellow`
+            q = T["petals"]
+            n = q["count"] if at == 0 else q["count"] // 2
+            u = r.random(n) ** 0.8
+            p2, d2 = along(line, 1.0)
+            cone = q["length"] * (1.0 if at == 0 else 0.65)
+            off = unit(r.normal(0, 1, (n, 3)))
+            out["foot"].append(p2 + d2 * (u[:, None] - 0.25) * cone + off * (q["radius"] * (1.1 - u) * r.uniform(0.5, 1.0, n))[:, None])
+            out["frame"].append(frame(unit(off + d2 * 0.4 + r.normal(0, 0.3, (n, 3))), unit(off + UP)))
+            out["width"].append(r.uniform(*q["width"], n))
+            out["hue"].append(r.uniform(0.86, 1.0, n))
         stems += [(np.stack([p[i], foot[i]]), *T["stalks"]) for i in range(m)]
     out = {key: np.concatenate(v) for key, v in out.items()}
     n = len(out["foot"])
@@ -157,9 +169,10 @@ def bough(S, k):
     m = len(feet)
     # turned leaves sit together: one kind of bough carries most of them, another a few, the rest none
     kinds = r.permutation(np.arange(m) % TWIGS)
-    turned = np.nonzero(kinds == B["yellow"])[0]
-    for i in turned[[0, 1, 1, 0, 9][k]:]:
-        kinds[i] = B["others"][i % len(B["others"])]
+    for yellow in np.atleast_1d(B["yellow"]):
+        turned = np.nonzero(kinds == yellow)[0]
+        for i in turned[B.get("most", [0, 1, 1, 0, 9])[k]:]:
+            kinds[i] = B["others"][i % len(B["others"])]
     return dict(foot=np.array(feet), frame=roll(frame(np.array(dirs)), np.where(np.arange(m) % 2 == 0, 1, -1) * r.uniform(0.15, 1.05, m)), scale=np.array(size), kind=kinds, light=np.exp(r.normal(0, 0.08, m)), stems=stems, length=length)
 
 
@@ -192,7 +205,7 @@ def tree(S, spec, parts):
 
 def attempt(S, spec):
     """lines: list of dict(pts, rad, order, flex, phase); boughs: foot, frame, scale, kind, light, phase, flex."""
-    r, T = rng(spec["name"], 7), S["tree"]
+    r, T = rng(spec["name"], 7), {**S["tree"], **spec.get("tree", {})}      # a shape may have numbers of its own
     H, R, base, dbh = spec["height"], spec["radius"], spec["base"], spec["dbh"]
     lines, B = [], {k: [] for k in ("foot", "dir", "scale", "kind", "light", "phase", "flex")}
 
@@ -204,14 +217,39 @@ def attempt(S, spec):
     trunk = np.column_stack([off, z])
     s = z / top
     rad = dbh / 2 * (1.03 - 0.30 * np.clip(s * top / base, 0, 1) - 0.52 * np.clip((z - base) / (top - base), 0, 1) ** 0.8)
-    lines.append(dict(pts=trunk, rad=rad, order=0, phase=0.5, flex=0.02))
+    many = spec.get("stems", 0)          # several slender stems from the ground instead of one trunk
+    if many:
+        a0, stems = r.uniform(0, 6.28), []
+        for k in range(many):
+            a = a0 + (k + r.uniform(-0.18, 0.18)) * 2 * np.pi / many
+            flat = np.array([np.cos(a), np.sin(a), 0.0])
+            lean = np.radians(r.uniform(*T["stem_lean"]))
+            tall = top * r.uniform(0.86, 1.08)
+            line = grow_line(r, flat * r.uniform(0.55, 1.0) * dbh * 1.3 - UP * 0.12, flat * np.sin(lean) + UP * np.cos(lean), tall / np.cos(lean), 0.02, T["crook"], 12)
+            q = np.linspace(0, 1, len(line))
+            thick = dbh / 2 * r.uniform(0.78, 1.10) * (1 - 0.50 * q) * (1 + 0.45 * np.exp(-q * 14))
+            stems.append((line, thick, a))
+            lines.append(dict(pts=line, rad=thick, order=1, phase=(k * 0.381966) % 1, flex=0.05))
+    else:
+        lines.append(dict(pts=trunk, rad=rad, order=0, phase=0.5, flex=0.02))
 
     def leafy(line, limb_phase, t, scale, tilt=0.0):
         """Boughs at shares t of a line."""
         p, d = along(line, t)
         for i in range(len(p)):
             B["foot"].append(p[i]); B["dir"].append(d[i] + UP * tilt); B["scale"].append(scale * r.uniform(0.86, 1.14))
-            B["kind"].append(int(r.integers(0, BOUGHS))); B["light"].append(np.exp(r.normal(0, 0.10))); B["phase"].append(limb_phase); B["flex"].append(0.55 + 0.3 * r.random())
+            B["kind"].append(spec.get("boughs", range(BOUGHS))[int(r.integers(0, BOUGHS))]); B["light"].append(np.exp(r.normal(0, 0.10))); B["phase"].append(limb_phase); B["flex"].append(0.55 + 0.3 * r.random())
+
+    dome = T.get("dome", 0)      # height of an umbrella's surface in the middle, as a share of the height; 0 = no umbrella
+
+    def under(line):
+        """A side branch grows no further than the umbrella's surface."""
+        zc = H * spec.get("aim", T.get("aim"))[0]
+        for k in (1.0, 0.8, 0.62, 0.46, 0.32):
+            p = line[0] + (line[-1] - line[0]) * k
+            if p[2] < zc or (np.hypot(p[0], p[1]) / (1.10 * R)) ** 2 + ((p[2] - zc) / (dome * H - zc)) ** 2 < 1:
+                break
+        return line[0] + (line - line[0]) * k
 
     size = T["size"] * np.clip(0.35 + 0.65 * H / 13.0, 0.78, 1.38)  # small trees carry smaller boughs
     n = spec["limbs"]
@@ -220,9 +258,11 @@ def attempt(S, spec):
         lead = i == n                     # the last one is the leader itself
         f = i / max(1, n - 1)
         if lead:
-            start, d0 = along(trunk, 1.0)
+            start, d0 = along(stems[0][0] if many else trunk, 1.0)
             start, d0 = start[0], d0[0]
-            reach, lift = (H - top) * 0.80, 0.0
+            if many:                       # it fills the middle
+                d0 = unit(d0 - 1.6 * np.array([start[0], start[1], 0.0]) / max(0.8, H - start[2]))
+            reach, lift = (H - top) * T.get("lead", 0.80), 0.0
             d0 = unit(d0 + r.normal(0, 0.12, 3))
             mass = 0.85
         else:
@@ -230,6 +270,11 @@ def attempt(S, spec):
             h = base + (top - base) * (T["fork"][0] + T["fork"][1] * f ** T["fork"][2])
             start = along(trunk, h / top)[0][0]
             steep = np.radians(T["rise"][0] - T["rise"][1] * f - T["rise"][2] * (1 - spec["spread"]) + r.normal(0, 5))   # from upright
+            if many:                       # each stem forks: its limbs leave to both sides of the way it leans
+                own = stems[i % many]
+                turn_ = i // many
+                az = own[2] + (0.0 if turn_ == 0 else (0.75 if turn_ % 2 else -0.75) * (1 + 0.25 * (turn_ // 3))) + r.normal(0, 0.16)
+                start = along(own[0], min(1.0, 0.98 - 0.13 * turn_))[0][0]
             out = np.array([np.cos(az), np.sin(az), 0.0])
             # crown outline: widest a third up, uneven from limb to limb
             wide = (0.92 + 0.16 * spec["spread"]) * (1 - T["outline"][1] * max(0.0, (f - T["outline"][0]) / (1 - T["outline"][0])) ** 1.6) * (T["first"] if f < 0.05 else 1.0)
@@ -239,11 +284,17 @@ def attempt(S, spec):
             if "aim" in T or "aim" in spec:                # a vase: each limb goes to its own place on the outline, first up, then out
                 z0, z1, x0, x1 = spec.get("aim", T.get("aim"))
                 x, y = R * (x0 + (x1 - x0) * f) * np.clip(mass, 0.80, 1.06) - 0.6 * size, H * (z0 + (z1 - z0) * f) * r.uniform(0.94, 1.03) - start[2]
+                if dome:                                   # an umbrella: the limb ends on a flat round surface, not on a cone
+                    y = H * (z0 + (dome - z0) * np.sqrt(max(0.0, 1 - ((x + 0.6 * size) / (1.10 * R)) ** 2))) - start[2]
+                if many:                                   # it starts away from the middle already
+                    x = max(0.15 * R, x - float(start[:2] @ out[:2]))
                 reach, steep = np.hypot(x, y), np.arctan2(x, y) - np.radians(T["arch"])
             d0 = unit(out * np.sin(steep) + UP * np.cos(steep))
         phase = (i * 0.381966) % 1
         limb = grow_line(r, start, d0, reach, lift, T["crook"], 9)
         r0 = np.interp(start[2], z, rad) * (0.92 if lead else r.uniform(*T["thick"]))
+        if many:
+            r0 = dbh / 2 * 0.50 * (0.8 if lead else r.uniform(*T["thick"]))
         q = np.linspace(0, 1, len(limb))
         lines.append(dict(pts=limb, rad=r0 * (1 - 0.72 * q ** 0.9), order=1, phase=phase, flex=0.12))
         # side branches along the outer part; each limb is a mass of its own
@@ -257,6 +308,8 @@ def attempt(S, spec):
             aa = np.radians(r.uniform(42, 66))
             long = (0.55 + 0.95 * np.sin(np.pi * min(1.0, 0.25 + 0.75 * t)) ** 0.8) * mass * size * r.uniform(0.75, 1.15)
             line = grow_line(r, p[0], unit(d[0] * np.cos(aa) + o * np.sin(aa)), long, T["lift2"], 0.07, 5)
+            if dome:
+                line = under(line)
             r1 = max(0.010, np.interp(t, q, r0 * (1 - 0.72 * q ** 0.9)) * 0.42)
             lines.append(dict(pts=line, rad=r1 * (1 - 0.6 * np.linspace(0, 1, 6)), order=2, phase=phase, flex=0.3))
             leafy(line, phase, [0.99], 0.98 * size)
@@ -269,8 +322,19 @@ def attempt(S, spec):
     mid = np.array([foot[:, 0].mean(), foot[:, 1].mean(), base + 0.45 * (H - base)])
     out = unit((foot - mid) * [1, 1, 0.8])
     d = unit(d + 0.35 * out - 0.10 * UP)
+    held = np.ones(len(foot), bool)
+    if dome:                # boughs that would stand out of the umbrella lie down along its surface; those that start outside go
+        zc, wide_ = H * spec.get("aim", T.get("aim"))[0], 1.10 * R
+        high_ = dome * H - zc
+        reach_ = 1.35 * np.array(B["scale"])[:, None]
+        q = lambda p, more: (np.hypot(p[:, 0], p[:, 1]) / (wide_ + more)) ** 2 + (np.maximum(p[:, 2] - zc, 0) / (high_ + more)) ** 2
+        n_ = unit(np.stack([foot[:, 0] / wide_**2, foot[:, 1] / wide_**2, np.maximum(foot[:, 2] - zc, 0) / high_**2], 1) + 1e-9)
+        for _ in range(4):
+            far = (q(foot + d * reach_, 0.45 * size) > 1) & (foot[:, 2] > zc)
+            d = np.where(far[:, None], unit(d - n_ * (np.maximum(np.sum(d * n_, 1), 0) * 0.6 + 0.12)[:, None]), d)
+        held = q(foot, 0.45 * size) < 1.0
     boughs = dict(foot=foot, frame=roll(frame(d, unit(UP + 0.85 * out)), r.normal(0, 0.30, len(d))), scale=np.array(B["scale"]), kind=np.array(B["kind"]), light=np.array(B["light"]), phase=np.array(B["phase"]), flex=np.array(B["flex"]))
-    keep = foot[:, 2] > base * 0.92
+    keep = (foot[:, 2] > base * 0.92) & held
     return lines, {k: v[keep] for k, v in boughs.items()}
 
 
