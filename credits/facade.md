@@ -9,7 +9,6 @@ and 2K, colour-flattened and repacked (normal + roughness in one file) by the sc
 
 | Files | Name | Author | License | URL |
 |---|---|---|---|---|
-| `brick_*.ktx2` | Brick Wall 006 | Jan Burghardt | CC0 1.0 | https://polyhaven.com/a/brick_wall_006 |
 | `concrete_*.ktx2` | Concrete Wall 008 | Charlotte Baglioni, Dario Barresi | CC0 1.0 | https://polyhaven.com/a/concrete_wall_008 |
 | `stucco_*.ktx2` | White Stucco | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/white_stucco |
 | `shingle_*.ktx2` | Roof Slates 03 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_03 |
@@ -17,5 +16,6 @@ and 2K, colour-flattened and repacked (normal + roughness in one file) by the sc
 
 ## Everything else
 
+The brick (`brick_*.ktx2`) is our own bake, `blender/detail/sheets.py`.
 Lap siding, ribbed metal, roof gravel, glass, the rooms behind the glass and the inside of the parking decks are
 drawn by shader code written for this project (`src/facade/materials.ts`). No other third-party assets.

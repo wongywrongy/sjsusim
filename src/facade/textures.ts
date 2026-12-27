@@ -23,7 +23,7 @@ export interface TextureSet {
 }
 
 export const TEXTURE_SETS: Partial<Record<Family, TextureSet>> = {
-  brick: { file: 'brick', meters: 3.0, mean: [0.4336, 0.1927, 0.1013], rough: 0.788, nr: true, stochastic: false, sharp: false },
+  brick: { file: 'brick', meters: 3.2512, mean: [0.2179, 0.0974, 0.0673], rough: 0.866, nr: true, stochastic: false, sharp: false },
   concrete: { file: 'concrete', meters: 2.71, mean: [0.2664, 0.2371, 0.1618], rough: 0.737, nr: true, stochastic: true, sharp: false },
   stucco: { file: 'stucco', meters: 1.998, mean: [0.6802, 0.6513, 0.6294], rough: 0.881, nr: true, stochastic: true, sharp: true },
   shingle: { file: 'shingle', meters: 3.0, mean: [0.1694, 0.1629, 0.1436], rough: 1.0, nr: true, stochastic: false, sharp: false },

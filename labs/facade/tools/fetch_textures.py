@@ -39,6 +39,7 @@ PNG = ROOT / ".tmp" / "facade" / "png"
 OUT = ROOT / "public" / "textures" / "facade"
 TABLE = ROOT / "src" / "facade" / "textures.ts"
 CREDITS = ROOT / "credits" / "facade.md"
+LAYERS = ROOT / ".tmp" / "detail" / "layers"
 AGENT = "texture-fetch/1.0 (python-urllib)"
 API = "https://api.polyhaven.com"
 
@@ -46,7 +47,7 @@ API = "https://api.polyhaven.com"
 # transposed look at it to hide the repeat. Bricks, shingles and tiles keep their courses, so they must not.
 # `sharp`: also at 2048 px. Only where that shows at 2 m: stucco's grain does, brick and concrete look the same, roofs are never that close.
 SETS = [
-    {"family": "brick", "asset": "brick_wall_006", "file": "brick", "stochastic": False, "flatten": 0.85},
+    {"family": "brick", "layers": "brick", "file": "brick", "stochastic": False},  # our own bake: 6.8 cm courses, clean joints
     {"family": "concrete", "asset": "concrete_wall_008", "file": "concrete", "stochastic": True, "flatten": 0.9},
     {"family": "stucco", "asset": "white_stucco", "file": "stucco", "sharp": True, "stochastic": True, "flatten": 0.9},
     {"family": "shingle", "asset": "roof_slates_03", "file": "shingle", "stochastic": False, "flatten": 0.85},
@@ -120,6 +121,25 @@ def save_png(img: Image.Image, path: Path) -> None:
     img.save(data, "PNG")
     if not path.exists() or path.read_bytes() != data.getvalue():
         path.write_bytes(data.getvalue())
+
+
+def convert_own(spec: dict) -> dict:
+    """A shared sheet of ours (blender/detail/sheets.py), in the channels this kit reads. Its own shade goes into the colour."""
+    name, size = spec["file"], 1024
+    info = json.loads((LAYERS / f"{spec['layers']}.json").read_text(encoding="utf-8"))
+    a, b = (np.asarray(Image.open(LAYERS / f"{spec['layers']}_{side}.png").convert("RGBA"), dtype=np.float64) / 255.0 for side in "ab")
+    half = lambda q: q.reshape(size, q.shape[0] // size, size, q.shape[1] // size, -1).mean(axis=(1, 3))
+    lin = half(to_linear(a[..., :3]) * b[..., 3:])
+    nr = half(b[..., :3])
+    for kind, picture in (("color", to_srgb(lin)), ("nr", nr)):
+        image = Image.fromarray(np.round(picture * 255.0).astype(np.uint8))
+        save_png(image.transpose(Image.Transpose.FLIP_TOP_BOTTOM), PNG / f"{name}_{kind}_{size}.png")
+    mean = lin.reshape(-1, 3).mean(axis=0)
+    print(f"  {name:9s} {info['meters'][0]:5.2f} m  mean {mean.round(4).tolist()}  (our own sheet)")
+    return {
+        "family": spec["family"], "file": name, "asset": None, "meters": info["meters"][0], "mean": [round(float(v), 4) for v in mean],
+        "stochastic": spec["stochastic"], "rough": round(float(nr[..., 2].mean()), 3), "sharp": False,
+    }
 
 
 def convert(spec: dict, folder: Path) -> dict:
@@ -208,11 +228,14 @@ def write_credits(rows: list[dict]) -> None:
         "|---|---|---|---|---|",
     ]
     for r in rows:
+        if r["asset"] is None:
+            continue
         lines.append(f"| `{r['file']}_*.ktx2` | {r['title']} | {', '.join(r['authors'])} | CC0 1.0 | https://polyhaven.com/a/{r['asset']} |")
     lines += [
         "",
         "## Everything else",
         "",
+        "The brick (`brick_*.ktx2`) is our own bake, `blender/detail/sheets.py`.",
         "Lap siding, ribbed metal, roof gravel, glass, the rooms behind the glass and the inside of the parking decks are",
         "drawn by shader code written for this project (`src/facade/materials.ts`). No other third-party assets.",
         "",
@@ -226,6 +249,9 @@ def main() -> None:
     PNG.mkdir(parents=True, exist_ok=True)
     rows = []
     for spec in SETS:
+        if "layers" in spec:
+            rows.append(convert_own(spec))
+            continue
         folder = SRC / spec["asset"]
         if not offline:
             folder = download(spec["asset"])
