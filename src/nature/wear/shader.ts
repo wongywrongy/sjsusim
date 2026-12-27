@@ -1,16 +1,17 @@
 /**
- * What years of use do to the ground, added to the ground material inside the corner (shared/corner.ts) only.
+ * What years of use do to the ground, added to the ground material: inside the corner (shared/corner.ts) from its own fine masks
+ * (pipeline/wear/masks.py), on the rest of the campus from streamed tiles (tiles.ts, labs/nature/tools/campus_wear.py) and from the
+ * lanes in the ground's context map, which reach as far as one can see. Four tiling square meters of relief (pipeline/wear/detail.py)
+ * say how it looks up close. The code runs right before the ground hands over its colour (ground/layer.ts) and may change gAlbedo,
+ * gRough, gN and gAo.
  *
- * Two mask pictures (pipeline/wear/masks.py) say where; four tiling square meters of relief (pipeline/wear/detail.py) say how it
- * looks up close; everything between a hand and a few meters comes from the noise the ground has already read. The code runs right
- * before the ground hands over its colour (ground/layer.ts) and may change gAlbedo, gRough, gN and gAo.
- *
- * Cost per pixel inside the corner: two masks and one small noise always; one relief sample while a pixel is under 24 mm, a second
- * one where something lies on the surface. Two reads of the mirror picture and one of the sky in open water. Outside the corner: one
- * comparison.
+ * Texture reads per pixel, over what the ground reads anyway. Campus: one mask within 66 m, and one relief where something lies on the
+ * surface or a pixel is under 24 mm; beyond that none. Corner: two masks, one small noise, up to two reliefs. Open water: the sky, and
+ * in the corner twice the mirror picture.
  */
 import { CORNER } from '../../../shared/corner';
 import { SURF } from '../ground/surfaces';
+import { CORNER_LAYER, LAYERS, NEAR, REGION, SIDE } from './tiles';
 
 /** Puddles with a mirror picture of their own (masks.py: SETTLED). */
 export const POOLS = 4;
@@ -25,7 +26,10 @@ const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : String(n));
 export const WEAR_PARS = /* glsl */ `
 uniform highp sampler2DArray uWearA;    // layer 0: r litter, g dirt, b water (25 mm at 1), a over 0.5 grass creeping in, under 0.45 walked on
                                         // layer 1: what stands round each puddle, seen from its water, by day, then by lamplight (labs/wear/mirror.ts)
-uniform sampler2D uWearB;               // r meters to a drop (0.5 = at it, more = upper side), g exposed aggregate, b damp, a cracked
+uniform highp sampler2DArray uWearB;    // last layer, the corner: r meters to a drop (0.5 = at it, more = upper side), g exposed aggregate, b damp, a cracked
+                                        // the others, campus tiles: r litter, g dirt, b damp under 0.45, water over 0.5, a over 0.5 grass creeping in, under 0.45 cracked
+uniform vec4 uWearT[ ${LAYERS - 1} ];               // the tile in each layer, i and j, and how far it has faded in
+uniform float uWearC;                   // the wear outside the corner: 0 or 1
 uniform highp sampler2DArray uWearD;    // relief: rg normal, b height, a tone; 0 aggregate, 1 concrete, 2 litter, 3 grass
 uniform float uWearOn;                  // 0 until the pictures are there, then up to 1
 uniform vec4 uWearP[ ${POOLS} ];               // x, z of the puddles; z: 1 / exposure by day and by night in the first two; w: ground light by day
@@ -34,29 +38,77 @@ vec4 wearDetail( vec2 at, vec2 dx, vec2 dy, float layer ) {
 	d.rg = d.rg * 2.0 - 1.0;
 	return d;
 }
+vec4 wearHash( vec2 p ) {
+	vec4 q = fract( p.xyxy * vec4( 0.1031, 0.1030, 0.0973, 0.1099 ) );
+	q += dot( q, q.wzxy + 33.33 );
+	return fract( ( q.xxyz + q.yzzw ) * q.zywx );
+}
+// Hand-sized noise without a texture: four values, features 0.1 m across, gone to their mean where a pixel is as large.
+vec4 wearNoise( vec2 p, float px ) {
+	p *= 10.0;
+	vec2 i = floor( p );
+	vec2 u = p - i;
+	u = u * u * ( 3.0 - 2.0 * u );
+	vec4 n = mix( mix( wearHash( i ), wearHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( wearHash( i + vec2( 0.0, 1.0 ) ), wearHash( i + 1.0 ), u.x ), u.y );
+	return mix( clamp( 0.5 + ( n - 0.5 ) * 1.3, 0.0, 1.0 ), vec4( 0.5 ), smoothstep( 0.03, 0.12, px ) );
+}
 `;
 
 export const WEAR_MAIN = /* glsl */ `
 float wWet = 0.0;                                                  // open water, for WEAR_LATE
 vec2 wIn = min( vGPos.xz - vec2( ${f(CORNER.minX)}, ${f(CORNER.minZ)} ), vec2( ${f(CORNER.maxX)}, ${f(CORNER.maxZ)} ) - vGPos.xz );
 float wK = clamp( min( wIn.x, wIn.y ) / ${f(CORNER.blend)}, 0.0, 1.0 ) * uWearOn;
-if ( wK > 0.0 ) {
+vec2 wG = vec2( vGPos.x * uGRot.x - vGPos.z * uGRot.y, vGPos.x * uGRot.y + vGPos.z * uGRot.x ) - vec2( ${f(REGION.a0)}, ${f(REGION.b0)} );   // meters from the region's corner, along the street grid
+vec2 wIc = min( wG, vec2( ${f(REGION.a1 - REGION.a0)}, ${f(REGION.b1 - REGION.b0)} ) - wG );
+float wC = clamp( min( wIc.x, wIc.y ) / ${f(REGION.blend)}, 0.0, 1.0 ) * uWearC;
+float wAll = max( wK, wC );
+if ( wAll > 0.0 ) {
 	vec3 wAlbedo = gAlbedo;
 	float wRough = gRough;
 	vec2 wN = gN;
 	float wAo = 1.0;
 	const vec2 WS = vec2( ${f(1 / MASK_BOX.width)}, ${(1 / MASK_BOX.depth).toFixed(8)} );
 	vec2 wAt = ( vGPos.xz - vec2( ${f(MASK_BOX.x)}, ${f(MASK_BOX.z)} ) ) * WS;
-	vec4 wa = textureGrad( uWearA, vec3( wAt, 0.0 ), gWx * WS, gWy * WS );
-	vec4 wb = textureGrad( uWearB, wAt, gWx * WS, gWy * WS );
-	vec4 wf = textureGrad( uGNoise, gGrid * 0.63 + vec2( 0.17, 0.71 ), gDx * 0.63, gDy * 0.63 );   // hand-sized noise
 	float wPx = min( length( gDx ), length( gDy ) );                 // a pixel across, meters
+	// the place: litter, dirt, water, walked on; to a drop, exposed aggregate, damp, cracked; grass creeping in
+	vec4 wa = vec4( 0.0 );
+	vec4 wb = vec4( 0.5, 0.0, 0.0, 0.0 );
+	float cre = 0.0;
+	vec4 wf = vec4( 0.5 );                                           // hand-sized noise
+	if ( wK < 1.0 ) {
+		wa.a = gLane;
+		wf = wearNoise( gGrid, wPx );
+		vec2 cell = floor( wG / ${f(REGION.tile)} );
+		ivec2 at = ivec2( cell - ${f(SIDE)} * floor( cell / ${f(SIDE)} ) );
+		int layer = at.y * ${SIDE} + at.x;
+		vec4 tile = uWearT[ layer ];
+		float here = tile.z * ( 1.0 - smoothstep( ${f(NEAR[0])}, ${f(NEAR[1])}, distance( vGPos.xz, cameraPosition.xz ) ) );
+		if ( here > 0.0 && tile.x == cell.x && tile.y == cell.y ) {
+			const float TS = ${(1 / (REGION.tile + 2 * REGION.rim)).toFixed(8)};
+			vec2 tx = vec2( gWx.x * uGRot.x - gWx.y * uGRot.y, gWx.x * uGRot.y + gWx.y * uGRot.x ) * TS;
+			vec2 ty = vec2( gWy.x * uGRot.x - gWy.y * uGRot.y, gWy.x * uGRot.y + gWy.y * uGRot.x ) * TS;
+			vec4 m = textureGrad( uWearB, vec3( ( wG - cell * ${f(REGION.tile)} + ${f(REGION.rim)} ) * TS, float( layer ) ), tx, ty );
+			wa.rgb = vec3( m.rg, max( 0.0, m.b - 0.5 ) ) * here;         // 0.5 is 12.5 mm, as in the corner's mask
+			wb.b = min( m.b / 0.45, 1.0 ) * here;
+			wb.a = min( m.a / 0.45, 1.0 ) * step( m.a, 0.48 ) * here;
+			cre = max( 0.0, m.a * 2.0 - 1.0 ) * here;
+		}
+	}
+	if ( wK > 0.0 ) {
+		vec4 ca = textureGrad( uWearA, vec3( wAt, 0.0 ), gWx * WS, gWy * WS );
+		vec4 cb = textureGrad( uWearB, vec3( wAt, ${f(CORNER_LAYER)} ), gWx * WS, gWy * WS );
+		cre = mix( cre, max( 0.0, ca.a * 2.0 - 1.0 ), wK );
+		wa = mix( wa, vec4( ca.rgb, min( ca.a / 0.45, 1.0 ) * step( ca.a, 0.47 ) ), wK );
+		wb = mix( wb, cb, wK );
+		wf = mix( wf, textureGrad( uGNoise, gGrid * 0.63 + vec2( 0.17, 0.71 ), gDx * 0.63, gDy * 0.63 ), wK );
+	}
 	float wNear = 1.0 - smoothstep( 0.009, 0.024, wPx );
-	bool wHard = ( gId >= ${SURF.concrete} && gId <= ${SURF.asphalt} ) || gId == ${SURF.curb} || gId == ${SURF.steps} || gId == ${SURF.slab};
+	bool wStreet = gId == ${SURF.road} || gId == ${SURF.parking};
+	bool wHard = wStreet || gId == ${SURF.court} || gId == ${SURF.urban} || ( gId >= ${SURF.concrete} && gId <= ${SURF.asphalt} ) || gId == ${SURF.curb} || gId == ${SURF.steps} || gId == ${SURF.slab};
 	bool wBed = gId == ${SURF.base} || gId == ${SURF.garden} || gId == ${SURF.treeWell};
 	if ( gWall ) {
 		// Curbs and risers: rubber from tires and shoes along the top, splashed dirt below, chips out of the edge.
-		float rub = textureGrad( uGNoise, gGrid * vec2( 0.11, 1.9 ), gDx * vec2( 0.11, 1.9 ), gDy * vec2( 0.11, 1.9 ) ).g;
+		float rub = wK > 0.0 ? textureGrad( uGNoise, gGrid * vec2( 0.11, 1.9 ), gDx * vec2( 0.11, 1.9 ), gDy * vec2( 0.11, 1.9 ) ).g : wearNoise( gGrid * vec2( 0.17, 3.0 ), wPx ).g;
 		wAlbedo *= 1.0 - 0.42 * smoothstep( 0.55, 0.8, rub ) * smoothstep( 0.35, 0.8, vGEdge );
 		wAlbedo = mix( wAlbedo, uGSoil * 1.3, ( 1.0 - smoothstep( 0.0, 0.55, vGEdge + ( wf.r - 0.5 ) * 0.5 ) ) * 0.5 );
 		float chip = smoothstep( 0.68, 0.76, wf.b * 0.6 + wf.g * 0.4 ) * smoothstep( 0.7, 0.98, vGEdge );
@@ -66,14 +118,14 @@ if ( wK > 0.0 ) {
 		float wH = 0.5;                                              // relief of the bare surface, 0 to 1
 		if ( wHard ) {
 			bool wPave = gPave;
-			if ( gId == ${SURF.slab} ) {
+			if ( gId == ${SURF.slab} && wK > 0.0 ) {
 				// under the canopy the campus ground has plain concrete: the walk's slabs run on below it
 				wPave = true;
 				pvSp = vec2( 1.5 );
 				pvCell = floor( gGrid / 1.5 );
 				pvFq = gGrid / 1.5 - pvCell;
 				vec2 dj = min( pvFq, 1.0 - pvFq ) * 1.5;
-				wAlbedo *= 1.12 * ( 1.0 - 0.55 * clamp( ( 0.005 - min( dj.x, dj.y ) ) / pvPx + 0.5, 0.0, 1.0 ) * max( min( 1.0, 0.01 / pvPx ), 0.5 ) );
+				wAlbedo *= mix( 1.0, 1.12, wK ) * ( 1.0 - 0.55 * wK * clamp( ( 0.005 - min( dj.x, dj.y ) ) / pvPx + 0.5, 0.0, 1.0 ) * max( min( 1.0, 0.01 / pvPx ), 0.5 ) );
 			}
 			vec2 wjv = min( pvFq, 1.0 - pvFq ) * pvSp;
 			float wJoint = wPave ? min( wjv.x, wjv.y ) : 1.0;        // meters to the nearest joint
@@ -82,9 +134,9 @@ if ( wK > 0.0 ) {
 			float slabs = wPave ? clamp( pvSp.x / ( pvPx * 3.0 ), 0.0, 1.0 ) : 0.0;
 			// Slabs aged apart; one in fourteen was poured again, a little paler, and one in nine has gone dark.
 			// Wear lies where people are: in the lanes, round planters, steps and tables, and in a few old patches. The rest stays clean.
-			float feet = min( wa.a / 0.45, 1.0 ) * step( wa.a, 0.47 );
+			float feet = wa.a;
 			float used = clamp( smoothstep( 0.08, 0.6, feet ) + 0.8 * wa.g + 0.8 * wb.b + 0.55 * smoothstep( 0.62, 0.75, gNb.g * 0.6 + gNb.a * 0.4 ), 0.12, 1.0 );
-			float fresh = step( 0.93, h1 ) * slabs;
+			float fresh = step( 0.93, h1 ) * slabs * ( 0.4 + 0.6 * wK );
 			float old = step( h1, 0.11 ) * slabs;
 			wAlbedo *= 1.0 + ( ( h2 - 0.5 ) * 0.1 - 0.1 * old ) * slabs;
 			wAlbedo = mix( wAlbedo, wAlbedo * vec3( 1.05, 1.055, 1.07 ), fresh );
@@ -98,7 +150,7 @@ if ( wK > 0.0 ) {
 			wAlbedo *= 1.0 + ( wf.a - 0.5 ) * 0.11 * ( 0.4 + 0.6 * aged );
 			// Where everybody walks, from the openings of the plaza to the doors: darker, greyer and rubbed smooth.
 			feet = smoothstep( 0.12, 0.75, feet * ( 0.75 + 0.5 * gNb.b ) );
-			wAlbedo *= mix( vec3( 1.0 ), vec3( 0.7, 0.685, 0.67 ), feet * ( 1.0 - 0.4 * fresh ) );
+			wAlbedo *= mix( vec3( 1.0 ), vec3( 0.58, 0.56, 0.535 ), feet * ( 1.0 - 0.4 * fresh ) );
 			wRough = mix( wRough, wRough * 0.82, feet );
 			// Exposed aggregate on the dining terrace, with the darker and lighter bands that run out from the building.
 			float peb = wb.g;
@@ -110,7 +162,8 @@ if ( wK > 0.0 ) {
 				float pale = clamp( ( 0.85 - abs( lu ) ) / pvPx + 0.5, 0.0, 1.0 );
 				wAlbedo *= mix( 1.0, mix( mix( 0.84, 0.6, band ), 1.05, pale ), peb );
 			}
-			if ( wNear > 0.0 ) {
+			// one read of relief is all the campus gets: where leaves lie it is theirs
+			if ( wNear > 0.0 && ! wStreet && ( wK > 0.0 || max( wa.r, cre ) < 0.05 + 0.12 * wf.g ) ) {
 				// each slab takes its own piece of the picture
 				vec2 dat = gGrid * ( peb > 0.5 ? 1.0 : 0.83 ) + ( wPave ? vec2( h1, h2 ) * 7.0 : vec2( 0.0 ) );
 				float ds = peb > 0.5 ? 1.0 : 0.83;
@@ -163,7 +216,7 @@ if ( wK > 0.0 ) {
 		// Earth: dust and footprints on paving, a trodden, paler path where people cut across a bed or lawn.
 		float earth = wHard
 			? smoothstep( 0.2, 1.0, wa.g * 1.1 + ( wf.r - 0.5 ) * 0.2 + ( gNb.g - 0.5 ) * 0.35 + ( 0.5 - wH ) * 0.3 ) * smoothstep( 0.02, 0.15, wa.g ) * 0.55
-			: smoothstep( 0.25, 0.62, wa.g + ( wf.g - 0.5 ) * 0.4 );
+			: smoothstep( 0.25, 0.62, max( wa.g, wK > 0.0 ? 0.0 : wa.a * 1.1 ) + ( wf.g - 0.5 ) * 0.4 );
 		vec3 soil = uGSoil * ( wHard ? 1.25 : 1.75 ) * ( 0.72 + 0.56 * wf.b );
 		wAlbedo = mix( wAlbedo, soil, earth );
 		wRough = mix( wRough, 1.0, earth );
@@ -171,7 +224,7 @@ if ( wK > 0.0 ) {
 
 		// Things lying on the surface come in by their height: first the tallest chips and blades, then the rest.
 		float lit = wa.r * step( 0.03, wa.r );
-		float cre = wHard ? max( 0.0, wa.a * 2.0 - 1.0 ) : 0.0;
+		if ( ! wHard ) cre = 0.0;
 		if ( ! wBed && max( lit, cre ) > 0.0 ) {
 			bool blade = cre > lit;
 			float amt = max( lit, cre );
@@ -200,13 +253,13 @@ if ( wK > 0.0 ) {
 			wRough = mix( wRough, 0.045, wet );
 			wN *= 1.0 - wet;
 			wAo = mix( wAo, 1.0, wet );
-			wWet = wet * wK;
+			wWet = wet * wAll;
 		}
 	}
-	gAlbedo = mix( gAlbedo, wAlbedo, wK );
-	gRough = mix( gRough, wRough, wK );
-	gN = mix( gN, wN, wK );
-	gAo *= mix( 1.0, wAo, wK );
+	gAlbedo = mix( gAlbedo, wAlbedo, wAll );
+	gRough = mix( gRough, wRough, wAll );
+	gN = mix( gN, wN, wAll );
+	gAo *= mix( 1.0, wAo, wAll );
 }
 `;
 
@@ -218,13 +271,15 @@ if ( wK > 0.0 ) {
 export const WEAR_LATE = /* glsl */ `
 #ifdef LC_LIT
 if ( wWet > 0.002 ) {
-	int near = 0;
-	for ( int i = 1; i < ${POOLS}; i++ ) if ( distance( vGPos.xz, uWearP[ i ].xy ) < distance( vGPos.xz, uWearP[ near ].xy ) ) near = i;
 	vec3 eye = normalize( cameraPosition - vGPos );
 	vec2 stir = ( textureLod( uGNoise, vGPos.xz * 0.35, 1.0 ).rg - 0.5 ) * 0.005;      // hardly a breath of wind
 	vec3 ray = reflect( - eye, normalize( vec3( stir.x, 1.0, stir.y ) ) );
 	ray.y = max( ray.y, 0.001 );
 	float flat2 = max( length( ray.xz ), 0.001 );
+	vec3 seen;
+	if ( wK > 0.5 ) {
+	int near = 0;
+	for ( int i = 1; i < ${POOLS}; i++ ) if ( distance( vGPos.xz, uWearP[ i ].xy ) < distance( vGPos.xz, uWearP[ near ].xy ) ) near = i;
 	vec2 go = ray.xz / flat2;
 	vec2 from = vGPos.xz - uWearP[ near ].xy;
 	float b = dot( from, go );
@@ -236,9 +291,19 @@ if ( wWet > 0.002 ) {
 	vec4 lamp = textureLod( uWearA, vec3( at.x, at.y + 0.5, 1.0 ), 0.0 );
 	day.rgb *= day.rgb;
 	lamp.rgb *= lamp.rgb;
-	vec3 seen = day.rgb / ( 1.0 - max( day.r, max( day.g, day.b ) ) ) * uWearP[ 0 ].z * dot( lcU[ LC_U_GROUND ].rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uWearP[ 0 ].w
+	seen = day.rgb / ( 1.0 - max( day.r, max( day.g, day.b ) ) ) * uWearP[ 0 ].z * dot( lcU[ LC_U_GROUND ].rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uWearP[ 0 ].w
 		+ lamp.rgb / ( 1.0 - max( lamp.r, max( lamp.g, lamp.b ) ) ) * uWearP[ 1 ].z * lcU[ LC_U_NIGHT ].y;
 	seen += lcSkyAt( ray, 0.0 ) * ( 1.0 - day.a * step( up, 1.0 ) );
+	} else {
+		// elsewhere the sky, over a dark line of crowns and roofs that differs from side to side
+		float side = atan( ray.z, ray.x );
+		float roofs = 0.42 + 0.13 * sin( side * 3.0 + vGPos.x * 0.05 ) + 0.07 * sin( side * 7.0 + 1.7 ) + 0.035 * sin( side * 19.0 );
+		float open = smoothstep( roofs - 0.03, roofs + 0.05, ray.y / flat2 );
+		// what stands low over the water is far off, and pales in the haze
+		vec3 haze = lcSkyAt( normalize( vec3( ray.x, 0.06 * flat2, ray.z ) ), 0.0 );
+		vec3 dark = mix( lcU[ LC_U_GROUND ].rgb * vec3( 0.024, 0.027, 0.019 ), haze, 0.12 + 0.3 * ( 1.0 - smoothstep( 0.05, 0.4, ray.y / flat2 ) ) );
+		seen = mix( dark, lcSkyAt( ray, 0.0 ), open );
+	}
 	// Fresnel, lifted: a picture on a screen shows less of a faint reflection than the eye does.
 	float k = min( 0.08 + 1.9 * pow( 1.0 - max( eye.y, 0.0 ), 5.0 ), 0.94 ) * wWet;
 	reflectedLight.directDiffuse *= 1.0 - k;

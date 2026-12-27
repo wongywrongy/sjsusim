@@ -22,6 +22,8 @@ const ITEMS = atlas.items as unknown as Record<string, [number, number, number, 
 const BEND = 0.45;
 /** A corner of a decal this far off the slope under its middle lies past a wall and stays on the slope. Past a drop it would hang in the air, so that decal is left out. Meters. */
 const BREAK = 0.03;
+/** They fade out between these distances from the eye, in meters. */
+export const SEEN = [36, 47] as const;
 /** Meters over the ground. The depth offset does the rest. */
 const LIFT = 0.003;
 
@@ -100,6 +102,8 @@ export function createDecals(geometry: BufferGeometry, color: Texture, nrm: Text
   m.name = 'nature:wear-decals';
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
+      // small things leave the picture before their mesh ends (marks.ts)
+      .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.a *= 1.0 - smoothstep( ${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, length( vViewPosition ) );\nif ( diffuseColor.a < 0.004 ) discard;`)
       .replace('#include <roughnessmap_fragment>', 'vec4 wearN = texture2D( normalMap, vNormalMapUv );\nfloat roughnessFactor = wearN.b;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = wearN.a;')
       .replace('#include <normal_fragment_maps>', 'vec2 wearXy = ( wearN.rg * 2.0 - 1.0 ) * normalScale;\nnormal = normalize( tbn * vec3( wearXy, sqrt( max( 0.05, 1.0 - dot( wearXy, wearXy ) ) ) ) );');

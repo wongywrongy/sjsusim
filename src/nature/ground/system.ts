@@ -14,11 +14,12 @@ import { cornerOn } from '../../../shared/corner';
 import type { AreaFeature, GameContext, GameSystem, PathFeature, StructuresFile, TerrainMeta, TreeRecord } from '../../../shared/types';
 import { downloadBytes, fetchBuffer, fetchJson, fetchList, fileSize, hasFile, track } from '../data';
 import type { Terrain } from '../terrain';
-import { WEAR_DIR, WEAR_GROUND, type WearGround } from '../wear/files';
+import { WEAR_DIR, WEAR_GROUND, WEAR_LANES, wearOn, type WearGround } from '../wear/files';
 import { advanceWind, releaseWind, wind } from '../wind';
 import type { BuildOptions } from './build';
 import type { StreetOutlines } from './classify';
 import { setCurrentGround } from './current';
+import { groundWear } from './layer';
 import { ALL_FEATURES, createGroundMaterial, type GroundMaterial } from './material';
 import type { GroundMesh } from './mesh';
 import { GROUND_DIR, GROUND_FORMAT, GROUND_INDEX, packFrame, packGrid, snapChunk, unpackChunk, type GroundIndex, type GroundIndexChunk } from './pack';
@@ -283,6 +284,11 @@ export function createGroundSystem(options: GroundSystemOptions = {}): GroundSys
           const pixels = await inflate(new Uint8Array(await fetchBuffer(ctx, GROUND_DIR + cx.file)), cx.raw);
           if (gone || !mat) return;
           if (pixels.length !== cx.width * cx.height * 4) throw new Error(`${pixels.length} bytes for ${cx.width} x ${cx.height} pixels`);
+          // the lanes people wear into the ground (wear/), in the channel the map leaves free
+          const lanes = groundWear.layer && wearOn && hasFile(ctx, WEAR_LANES) ? await inflate(new Uint8Array(await fetchBuffer(ctx, WEAR_LANES)), pixels.length / 4) : null;
+          if (gone || !mat) return;
+          const known = lanes?.length === pixels.length / 4 ? lanes : null;
+          for (let i = 0; i < pixels.length / 4; i++) pixels[i * 4 + 3] = known ? known[i]! : 0;
           mat.setContext(pixels, cx);
           refresh();
         } catch (e) {

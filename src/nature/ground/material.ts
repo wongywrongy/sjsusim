@@ -69,7 +69,7 @@ export interface GroundMaterial {
   /** Sky radiance reflected by water, linear. */
   setSky(r: number, g: number, b: number): void;
   setTime(seconds: number): void;
-  /** The context map of the shipped ground (context.ts): RGBA pixels, row 0 at the smallest z. */
+  /** The context map of the shipped ground (context.ts): RGBA pixels, row 0 at the smallest z. Alpha: how much a place is walked on, 0 where nothing is known. */
   setContext(pixels: Uint8Array, at: ContextIndex): void;
   /** True once the texture arrays are in use; false if they could not be loaded and the flat colours stay. */
   loaded: Promise<boolean>;
@@ -108,7 +108,7 @@ uniform vec4 uGPaseoA;                  // 7th Street paseo: centre x, centre z,
 uniform vec4 uGPaseoB;                  // its diamond field: half width, half length, width of the band round it, slab side (m)
 uniform vec4 uGPaseoC;                  // where the joints lie (slab sides, both ways), half an inlaid tile (m), 1 = draw it
 #ifdef G_CTX
-uniform sampler2D uGCtx;                // the context map: r to planting, g to a wall, b tree cover
+uniform sampler2D uGCtx;                // the context map: r to planting, g to a wall, b tree cover, a walked on
 uniform vec4 uGCtxBox;                  // its corner x, z (m) and 1 / its size in meters, both ways
 uniform vec4 uGCtxScale;                // r and g to meters: meters = r * x - y, meters = g * z - w
 #endif
@@ -177,6 +177,7 @@ bool pvSwap = false;
 float pvPx = max( abs( gWx.x ) + abs( gWy.x ), abs( gWx.y ) + abs( gWy.y ) ) + 1e-6;   // a pixel on the ground, meters
 vec2 pvAt = vec2( 0.0 );                // on the paseo: meters across and along it, from its middle
 float gAo = 1.0;                        // share of the sky's light that reaches this place
+float gLane = 0.0;                      // how much people walk here (the wear layer uses it)
 #ifdef G_JOINTS
 gPave = ( gFlags & 2 ) != 0 && ! gWall;
 if ( gPave ) {
@@ -440,6 +441,7 @@ if ( ( gId == ${SURF.asphalt} || gId == ${SURF.road} || gId == ${SURF.parking} )
 	float toPlant = cx.r * uGCtxScale.x - uGCtxScale.y;      // meters to planted ground, negative inside it
 	float toWall = cx.g * uGCtxScale.z - uGCtxScale.w;       // meters to a building's wall, negative under the building
 	float crown = cx.b;
+	gLane = cx.a;
 	// curbs stay clean and light: they are what draws the street's edge
 	bool hard = ( gId >= ${SURF.concrete} && gId <= ${SURF.parking} ) || gId == ${SURF.court} || gId == ${SURF.steps} || gId == ${SURF.urban};
 	if ( hard && ! gWall ) {
@@ -570,7 +572,7 @@ function arrayTexture(data: Uint8Array, px: number, srgb: boolean, anisotropy: n
 
 /** A context map of one pixel: open ground, far from everything. */
 function openGround(): DataTexture {
-  const t = new DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+  const t = new DataTexture(new Uint8Array([255, 255, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
   t.colorSpace = NoColorSpace;
   t.needsUpdate = true;
   return t;
