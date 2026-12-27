@@ -1,7 +1,7 @@
 /** Puts the car on the street or into an empty bay of South Garage and holds the camera. */
 import { Group, InstancedMesh, type Material, Mesh, MeshBasicMaterial, Object3D } from 'three';
 import type { AppContext } from '../../src/app/context';
-import { type CarMods, type CarState, type CarType, TYPES, dealCar, stock } from '../../src/cars/catalog';
+import { type CarHabit, type CarMods, type CarState, type CarType, HABITS, TYPES, dealCar, stock } from '../../src/cars/catalog';
 import { type CarField, type Cars, loadCars } from '../../src/cars/index';
 import { takeGarageLight } from '../../src/garage/index';
 import { type Cars as OldCars, createCars } from '../../src/streets/cars/draw';
@@ -10,7 +10,7 @@ import spots from '../../src/streets/garage-spots.json';
 import { currentCars } from '../../src/streets/index';
 
 export interface Shown {
-  who: 'old' | 'new' | 'row'; place: 'street' | 'garage';
+  who: 'old' | 'new' | 'row' | 'meet'; place: 'street' | 'garage';
   dist: number; at: number; fov: number; around: number; up: number; fore: number; side: number; yaw: number; lod: number; black: boolean; free: boolean;
   look: Record<string, string>;
 }
@@ -50,17 +50,18 @@ export function createStage() {
   function state(o: Record<string, string>, p: Place): CarState {
     const type = typeOf(o);
     // the first car is never clean: it stands here as the game deals it
-    const seed = o.seed ?? (type === 'first_car' ? '1589' : undefined);
-    const s = seed !== undefined ? dealCar('lab', Number(seed), type, o.tuned === undefined ? undefined : Number(o.tuned)) : { ...dealCar('lab', 1, type, 0), paint: 0x8a1019, metallic: true, second: null, dirt: 0.08, tint: 0.1, dent: 0, mods: stock(type) };
+    const seed = o.seed ?? (o.habit ? '1' : type === 'first_car' ? '1589' : undefined);
+    const s = seed !== undefined ? dealCar('lab', Number(seed), type, o.tuned === undefined ? undefined : Number(o.tuned), o.habit as CarHabit | undefined) : { ...dealCar('lab', 1, type, 0), paint: 0x8a1019, metallic: true, second: null, dirt: 0.08, tint: 0.1, dent: 0, mods: stock(type) };
     const mods = { ...s.mods } as Record<string, unknown>;
-    for (const k of Object.keys(s.mods)) if (o[k] !== undefined) mods[k] = typeof s.mods[k as keyof CarMods] === 'boolean' ? o[k] === '1' : o[k];
+    if (o.words) mods.words = Number(o.words);
+    for (const k of Object.keys(s.mods)) if (o[k] !== undefined) mods[k] = typeof s.mods[k as keyof CarMods] === 'boolean' ? (o[k] === '1' ? true : o[k] === '0' ? false : o[k]) : o[k];
     const lit = Number(o.lights ?? 0);
     const second = o.second?.split(':');
     return {
       ...s, x: p.x, y: p.y, z: p.z, yaw: p.yaw, slope: p.slope, mods: mods as unknown as CarMods, open: p.garage ? 0.42 : 1,
       paint: o.paint ? parseInt(o.paint, 16) : s.paint, metallic: o.metal ? o.metal === '1' : s.metallic, dirt: Number(o.dirt ?? s.dirt), tint: Number(o.tint ?? s.tint), dent: Number(o.dent ?? s.dent),
       plate: Number(o.plate ?? s.plate) as CarState['plate'], second: second ? { on: second[0] as 'satin', color: parseInt(second[1]!, 16) } : s.second,
-      ...(o.door ? { door: Number(o.door) } : {}),
+      ...(o.door ? { door: Number(o.door) } : {}), ...(o.hood ? { hood: Number(o.hood) } : {}), ...(o.flat ? { flat: Number(o.flat) as 1 } : {}),
       lights: { head: (lit & 1) > 0, tail: (lit & 2) > 0, brake: (lit & 4) > 0 },
     };
   }
@@ -70,6 +71,14 @@ export function createStage() {
       const d = (i - 3) * 5.6, x = p.x + fx * d, z = p.z + fz * d;
       const s = dealCar(`lab${i}`, Number(o.seed ?? 20) + i, o.type === 'all' ? ALL[i % ALL.length]! : typeOf(o), o.tuned === undefined ? undefined : Number(o.tuned));
       return { ...s, x, z, y: ctx.groundAt(x, z), yaw: p.yaw, slope: p.slope };
+    });
+  }
+  /** Ten cars next to each other, six hoods open, one car per habit: what a car meet costs. */
+  function meet(o: Record<string, string>, p: Place): CarState[] {
+    const kinds = ALL.filter((t) => TYPES[t].hood), [fx, fz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+    return Array.from({ length: 10 }, (_, i) => {
+      const d = (i - 4.5) * 2.75, x = p.x + fx * d, z = p.z + fz * d, slope = p.slope;
+      return { ...dealCar(`lab${i}`, Number(o.seed ?? 40) + i, kinds[i % kinds.length], 0.9, i % 2 ? HABITS[i >> 1] : undefined), x, z, y: ctx.groundAt(x, z), yaw: p.yaw + Math.PI / 2, slope, hood: i % 5 === 1 || i % 5 === 4 ? 0 : 1 };
     });
   }
   const strip = (g: Object3D) => g.traverse((c) => { const m = c as Mesh | InstancedMesh; if (m.isMesh && !m.name.endsWith(':contact')) m.material = black; });
@@ -98,7 +107,7 @@ export function createStage() {
         if (s.black) strip(old.group);
         holder.add(old.group);
       } else {
-        const states = s.who === 'row' ? row(s.look, place) : [state(s.look, place)];
+        const states = s.who === 'row' ? row(s.look, place) : s.who === 'meet' ? meet(s.look, place) : [state(s.look, place)];
         await Promise.all([...new Set(states.map((c) => c.type))].map((t) => cars.near(t)));
         field = cars.field(states);
         holder.add(field.group);

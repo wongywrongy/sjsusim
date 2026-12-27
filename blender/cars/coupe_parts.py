@@ -4,8 +4,9 @@ import numpy as np
 import coupe as C
 import coupe_lines as K
 import kit
+from hood import Hood, found
 from mesh import FRONT, REAR, SIDE, TOP, Part, box, components, face_normals, fine, grid, inside, join, lathe, outward, panel, pick, rot, soft, tube, unit
-from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink, sorted_line
+from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink, sorted_line, tipped
 from surface import smooth
 
 SK = C.SKIN
@@ -75,7 +76,7 @@ def on(view, pts, out=0.0):
 # ---------------------------------------------------------------- outside
 def shell(d):
     """Painted body without the doors, black trim, glass and lamps; half the car."""
-    body = join([panel(d, k, "paint", edge).set(tag=TAGS.get(k, 0)) for k in PAINT if (d.label == k).any()])
+    body = join([panel(d, k, "paint", edge).set(tag=TAGS.get(k, 0)) for k in PAINT if (d.label == k).any() and k != "hood"])
     trim = join([panel(d, k, "trim", trim_edge) for k in ("sill", "lip", "diffuser")]) + panel(d, "cowl", "under", trim_edge)
     seal = pick(d, "seal", "gloss", sink(0.0005))
     seal = faces(seal, ~door_seal(seal))
@@ -403,18 +404,18 @@ def wing(kind):
     sec = [(-0.105, 0.004), (-0.090, 0.013), (-0.030, 0.017), (0.045, 0.012), (0.095, 0.022), (0.098, 0.018), (0.045, 0.002), (-0.040, -0.004), (-0.095, -0.003)]
     c = np.stack([4.085 - 0.10 * (y / 0.70) ** 2.2, y, 1.135 - 0.028 * (y / 0.70) ** 3], -1)
     P = np.array([[(p[0] + a, p[1], p[2] + b) for a, b in sec] for p in c])
-    g = outward(grid(P, "gloss", wrap=True))
+    g = outward(grid(P, "trim", wrap=True))
     A, B, D = (g.P[g.F[:, j]] for j in range(3))
     n = np.cross(B - A, D - A)
     m = (A + B + D) / 3
     axis = np.stack([np.interp(m[:, 1], y, c[:, 0]), m[:, 1], np.interp(m[:, 1], y, c[:, 2]) + 0.006], -1)
     if (n * (m - axis)).sum() < 0:
         g.F, g.N = g.F[:, ::-1], -g.N
-    plate_ = box((c[-1][0] + 0.0, 0.704, c[-1][2] - 0.010), (0.235, 0.008, 0.090), 0.003, "gloss", 0)
+    plate_ = box((c[-1][0] + 0.0, 0.704, c[-1][2] - 0.010), (0.235, 0.008, 0.090), 0.003, "trim", 0)
     foot = float(on(TOP, [(4.06, 0.42)])[0, 2])
-    leg = box((4.075, 0.42, (foot + 1.13) / 2), (0.085, 0.010, 1.13 - foot + 0.01), 0.004, "gloss", 0).moved(fn=lambda p: p + np.stack([(1.13 - p[:, 2]) * -0.35, 0 * p[:, 0], 0 * p[:, 0]], -1))
-    base = box((4.030, 0.42, foot + 0.004), (0.120, 0.035, 0.010), 0.004, "gloss", 0)
-    return g + plate_ + leg + base
+    leg = box((4.075, 0.42, (foot + 1.13) / 2), (0.085, 0.010, 1.13 - foot + 0.01), 0.004, "trim", 0).moved(fn=lambda p: p + np.stack([(1.13 - p[:, 2]) * -0.35, 0 * p[:, 0], 0 * p[:, 0]], -1))
+    base = box((4.030, 0.42, foot + 0.004), (0.120, 0.035, 0.010), 0.004, "trim", 0)
+    return (g + plate_ + leg + base).moved(fn=tipped(4.085, 1.135, 0.70))
 
 
 def tape():
@@ -436,11 +437,23 @@ def tape():
     return out
 
 
-def stickers():
+def lid(d):
+    return Hood(d, found(d, "front"), on, 0.7060 - 0.235 / 2 - 0.070, "front", 1)
+
+
+def duck(d):
+    """The same upturned lip as on the other types, drawn by their code."""
+    import types
+
+    import parts
+    return parts.Parts.duck(types.SimpleNamespace(d=d, on=on))
+
+
+def stickers(most=3):
     """Three on the rear side glass and one on the rear bumper, left side only."""
     out = Part()
     L = kit.LAYERS.index("signs")
-    for view, c, w, h, box_, a in ((SIDE, (3.02, 1.000), 0.16, 0.080, (0.5, 0.25, 0.75, 0.375), 4), (SIDE, (3.17, 0.985), 0.075, 0.075, (0.75, 0.25, 0.875, 0.375), 8), (REAR, (0.46, 0.560), 0.20, 0.050, (0.5, 0.375, 0.75, 0.4375), 0)):
+    for view, c, w, h, box_, a in ((SIDE, (3.02, 1.000), 0.16, 0.080, (0.5, 0.25, 0.75, 0.375), 4), (SIDE, (3.17, 0.985), 0.075, 0.075, (0.75, 0.25, 0.875, 0.375), 8), (REAR, (0.46, 0.560), 0.20, 0.050, (0.5, 0.375, 0.75, 0.4375), 0))[:most]:
         x, y = np.meshgrid(np.linspace(-w / 2, w / 2, 7), np.linspace(-h / 2, h / 2, 4), indexing="ij")
         r = np.radians(a)
         p = np.stack([c[0] + x * np.cos(r) - y * np.sin(r), c[1] + x * np.sin(r) + y * np.cos(r)], -1)
@@ -454,7 +467,7 @@ def stickers():
         if (g.N @ n).mean() < 0:
             g = g.flipped()
         out = out + g
-    return out
+    return out.set(tag=8)
 
 
 # ---------------------------------------------------------------- inside
@@ -532,6 +545,13 @@ def door(d):
     sill_ = grid(np.stack([cap, cap * [1, 0, 1] + [0, 0.672, -0.012]], 1), "plastic")
     if sill_.N[0, 2] < 0:
         sill_ = sill_.flipped()
+    z = np.linspace(0.235, 0.904, 10)
+    # the ends of the door between its skin and the card: seen as soon as it is open
+    for w, way in ((np.stack([np.interp(z, *K.DOOR_REAR[np.argsort(K.DOOR_REAR[:, 1])].T[::-1]) - 0.010, z], -1), (1, 0, 0)), (np.stack([np.linspace(1.43, 2.77, 8), np.full(8, 0.245)], -1), (0, 0, -1))):
+        q = on(SIDE, w, -0.004)
+        g = grid(np.stack([q, q * [1, 0, 1] + [0, 0.680, 0]], 1), "paint").set(tag=2)
+        A, B, C = (g.P[g.F[:, j]] for j in range(3))
+        skin = skin + (g.flipped().set(tag=2) if (np.cross(B - A, C - A) @ np.array(way, float)).sum() < 0 else g)
     speaker = lathe([(0.0, 0.006), (0.075, 0.004), (0.082, 0.0)], 24, "trim", sharp=60, uv=lambda i, g: np.stack([np.cos(g) * i, np.sin(g) * i], -1)).moved(turn=[[1, 0, 0], [0, -1, 0], [0, 0, 1]], by=(1.72, 0.708, 0.36))
     return skin + frit, mirror(), handle(d).set(tag=2) + kit.layered(tuck(card + rest + pull + sill_ + speaker)), glass
 
@@ -557,7 +577,7 @@ def assemble(d):
     ds, dm, dc = kit.layered(ds), kit.layered(dm), kit.layered(dc)
     nodes = {
         # a number below 0: half of the car, mirrored once it is thinned out, so both sides are the same mesh
-        "body": dict(solid=[(skin, -5400), (lamps, -1100), (small, -620), (one, 760), (fin(), 126), (wells(), -150)], pane=(pane, -550)),
+        "body": dict(solid=[(skin, -4150), (lamps, -1100), (small, -620), (one, 760), (fin(), 126), (wells(), -150)], pane=(pane, -550)),
         "cabin": dict(solid=[(cabin(d), 1700)]),
         "door_L": dict(solid=[(ds, 1500), (dm, 620), (dc, 560)], pane=(dp, 180), at=HINGE),
         "seat_L": dict(solid=[(kit.layered(kit.seat()).moved(by=SEAT), 620)], at=SEAT),
@@ -568,8 +588,11 @@ def assemble(d):
         "lip_stock": dict(solid=[(kit.layered(splitter(0).both()), 200)]),
         "lip_blade": dict(solid=[(kit.layered(splitter(1).both()), 360)]),
         "spoiler_wing": dict(solid=[(wing(1).both(), 420)]),
+        "spoiler_duck": dict(solid=[(duck(d).both(), 220)]),
         "tape": dict(solid=[(tape(), 80)]),
         "stickers": dict(solid=[(stickers(), 80)]),
+        "sticker_one": dict(solid=[(stickers(1), 24)]),
+        **lid(d).nodes(panel(d, "hood", "paint", edge).set(tag=1)),
     }
     return nodes
 

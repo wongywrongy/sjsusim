@@ -3,8 +3,9 @@ for the closed shells. The coupe has its own (coupe_parts.py). What a type looks
 import numpy as np
 
 import kit
+from hood import Hood, found
 from mesh import FRONT, REAR, SIDE, TOP, Part, box, fine, grid, grow, join, lathe, outward, panel, pick, rot, soft, tube, unit
-from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink
+from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink, tipped
 from surface import smooth
 
 IN_FRONT, IN_BACK, IN_SIDE, DOWN = np.array([1.0, 0, 0]), np.array([-1.0, 0, 0]), np.array([0, -1.0, 0]), np.array([0, 0, -1.0])
@@ -12,6 +13,7 @@ PAINT = ["hood", "fender", "quarter", "rdoor", "bumper_front", "bumper_rear", "t
 TAGS = {"hood": 1, "door": 2, "bumper_front": 3, "bumper_rear": 4, "trunk": 5, "trunk_low": 5, "fender": 6}
 FLUSH = {"clad": "trim", "sill": "trim", "lip": "trim", "diffuser": "trim", "black": "gloss", "skid": "rim", "chrome": "chrome", "cowl": "under"}
 MIRROR_AT = np.array([1.872, 0.700, 0.888])            # where the coupe's mirror stands on its door
+STICKER = 8                                            # on every sticker, in place of a panel's number (src/cars/material.ts)
 SEAT0, STEER0 = np.array([2.400, 0.355, 0.420]), np.array([2.020, 0.355, 0.790])
 
 
@@ -45,6 +47,11 @@ class Parts:
         self.steer = self.hip + (STEER0 - SEAT0) * [1, 0, 1]
         self.floor = self.hip[2] - 0.300
         self.deep_lamp, self.deep_tail = D.get("deep_lamp", 0.075), D.get("deep_tail", 0.050)
+
+        self.lid = None
+        if D.get("opens"):                                              # "front": the hood; "middle": the cover over the engine behind the seats
+            self.opens = found(d, D["opens"])
+            self.lid = Hood(d, self.opens, self.on, self.inner(0 if D["opens"] == "front" else 1), D["opens"], 1 if D["opens"] == "front" else 5)
 
     # ------------------------------------------------------------ how a panel ends, by what lies beyond
     def edge(self, o):
@@ -80,6 +87,8 @@ class Parts:
 
     def on(self, view, pts, out=0.0):
         p = view.on(self.SK, np.asarray(pts, float))
+        if not out:
+            return p
         q = p.copy()
         q[:, 1] = np.abs(q[:, 1])
         n = self.SK.normal(q)
@@ -123,8 +132,15 @@ class Parts:
     def shell(self):
         d = self.d
         has = lambda k: (d.label == k).any()
-        body = join([panel(d, k, "paint", self.edge).set(tag=TAGS.get(k, 0)) for k in PAINT if has(k)])
+        lid = None if self.lid is None else "hood" if self.lid.kind == "front" else "trunk"
+        body = join([panel(d, k, "paint", self.edge).set(tag=TAGS.get(k, 0)) for k in PAINT if has(k) and k != lid])
         trim = join([panel(d, k, s, self.trim_edge) for k, s in FLUSH.items() if has(k)])
+        if lid:
+            self.lid_skin = panel(d, lid, "paint", self.edge).set(tag=TAGS[lid])
+            if lid == "trunk":                                          # the dark slats on the cover open with it
+                c, v = trim.P[trim.F].mean(1), d.P[np.unique(d.F[d.label == "trunk"])]
+                on = (trim.slot[trim.F[:, 0]] == FLUSH["black"]) & (c[:, 2] > 0.84) & (c[:, 0] > v[:, 0].min()) & (c[:, 0] < v[:, 0].max())
+                self.lid_skin, trim = self.lid_skin + faces(trim, on), faces(trim, ~on)
         seal = panel(d, "seal", self.D.get("seal", "gloss"), lambda o: (0.0010, 0.009, None, None) if o.startswith(("glass", "frit", "pillar")) else None)
         seal = faces(seal, ~self.door_seal(seal))
         rg, rf = self.split_side(False)
@@ -405,18 +421,18 @@ class Parts:
         return h, m
 
     def wing(self):
-        """An after-market blade on two legs over the deck."""
+        """An after-market blade on two legs over the deck, matt: a shining one mirrors the road and is gone from a few meters on."""
         w = self.D["wing"]
         u, z, half = w["at"][0], w["at"][1], w["half"]
         y = np.linspace(0, half, 18)
         sec = [(-0.105, 0.004), (-0.090, 0.013), (-0.030, 0.017), (0.045, 0.012), (0.095, 0.022), (0.098, 0.018), (0.045, 0.002), (-0.040, -0.004), (-0.095, -0.003)]
         c = np.stack([u - 0.10 * (y / half) ** 2.2, y, z - 0.028 * (y / half) ** 3], -1)
-        g = away_from(grid(np.array([[(p[0] + a, p[1], p[2] + b) for a, b in sec] for p in c]), "gloss", wrap=True), np.concatenate([c + [k, 0, 0.006 + 0.004 * (k > 0.05)] for k in np.linspace(-0.09, 0.085, 8)]))
-        end = box((c[-1][0], half + 0.004, c[-1][2] - 0.010), (0.235, 0.008, 0.090), 0.003, "gloss", 0)
+        g = away_from(grid(np.array([[(p[0] + a, p[1], p[2] + b) for a, b in sec] for p in c]), "trim", wrap=True), np.concatenate([c + [k, 0, 0.006 + 0.004 * (k > 0.05)] for k in np.linspace(-0.09, 0.085, 8)]))
+        end = box((c[-1][0], half + 0.004, c[-1][2] - 0.010), (0.235, 0.008, 0.090), 0.003, "trim", 0)
         yl = w.get("leg", 0.42)
         foot = float(self.on(TOP, [(u - 0.025, yl)])[0, 2])
-        leg = box((u - 0.010, yl, (foot + z - 0.005) / 2), (0.085, 0.010, z - 0.005 - foot + 0.01), 0.004, "gloss", 0).moved(fn=lambda p: p + np.stack([(z - 0.005 - p[:, 2]) * -0.35, 0 * p[:, 0], 0 * p[:, 0]], -1))
-        return g + end + leg + box((u - 0.055, yl, foot + 0.004), (0.120, 0.035, 0.010), 0.004, "gloss", 0)
+        leg = box((u - 0.010, yl, (foot + z - 0.005) / 2), (0.085, 0.010, z - 0.005 - foot + 0.01), 0.004, "trim", 0).moved(fn=lambda p: p + np.stack([(z - 0.005 - p[:, 2]) * -0.35, 0 * p[:, 0], 0 * p[:, 0]], -1))
+        return (g + end + leg + box((u - 0.055, yl, foot + 0.004), (0.120, 0.035, 0.010), 0.004, "trim", 0)).moved(fn=tipped(u, z, half))
 
     def tape(self):
         """Silver tape over a cracked bumper corner."""
@@ -432,11 +448,11 @@ class Parts:
             out = out + facing(grid(P, "decal", uv=uv, layer=kit.LAYERS.index("signs")), (-1, 0, 0))
         return out
 
-    def stickers(self):
+    def stickers(self, most=3):
         """Two on the last side glass and one on the tail, left side only."""
         out, L = Part(), kit.LAYERS.index("signs")
         (u, z), (y, zt) = self.D["stickers"]
-        for view, c, w, h, b, a in ((SIDE, (u, z), 0.16, 0.080, (0.5, 0.25, 0.75, 0.375), 4), (SIDE, (u + 0.14, z - 0.005), 0.070, 0.070, (0.75, 0.25, 0.875, 0.375), 8), (REAR, (y, zt), 0.20, 0.050, (0.5, 0.375, 0.75, 0.4375), 0)):
+        for view, c, w, h, b, a in ((SIDE, (u, z), 0.16, 0.080, (0.5, 0.25, 0.75, 0.375), 4), (SIDE, (u + 0.14, z - 0.005), 0.070, 0.070, (0.75, 0.25, 0.875, 0.375), 8), (REAR, (y, zt), 0.20, 0.050, (0.5, 0.375, 0.75, 0.4375), 0))[:most]:
             x, q = np.meshgrid(np.linspace(-w / 2, w / 2, 7), np.linspace(-h / 2, h / 2, 4), indexing="ij")
             r = np.radians(a)
             p = np.stack([c[0] + x * np.cos(r) - q * np.sin(r), c[1] + x * np.sin(r) + q * np.cos(r)], -1)
@@ -444,7 +460,25 @@ class Parts:
             s = np.linspace(0, 1, 7)
             uv = np.stack(np.broadcast_arrays((b[0] + (b[2] - b[0]) * (s if view is SIDE else 1 - s))[:, None], (b[3] - (b[3] - b[1]) * np.linspace(0, 1, 4))[None]), -1)
             out = out + facing(grid(P, "decal", uv=uv, layer=L), self.SK.normal(P[3, 1][None])[0])
-        return out
+        return out.set(tag=STICKER)
+
+    def duck(self):
+        """A lip that turns up at the end of the lid, in body color, low toward its ends."""
+        d = self.d
+        v = np.unique(d.F[d.label == "trunk"])
+        v = v[d.N[v][:, 2] > 0.55]
+        P = d.P[v]
+        half = P[:, 1].max() - 0.015
+        y = np.linspace(0, half, 15)
+        end = np.array([P[abs(P[:, 1] - b) < 0.03, 0].max() for b in y]) - 0.012
+        end = soft(np.stack([y, end], -1), 0.05)
+        end = np.interp(y, end[:, 0], end[:, 1])
+        k = 1 - 0.92 * smooth(0.55, 1.0, y / half)
+        rows = []
+        for a, h in ((-0.150, 0.0008), (-0.105, 0.006), (-0.060, 0.021), (-0.022, 0.044), (0.004, 0.058), (0.010, 0.055), (0.006, 0.030), (-0.010, -0.004)):
+            p = self.on(TOP, np.stack([end + min(a, -0.004), y], -1))
+            rows.append(np.stack([end + a, y, p[:, 2] + h * (k if h > 0.001 else 1)], -1))
+        return facing(grid(np.array(rows), "paint"), (0, 0, 1))
 
     # ------------------------------------------------------------ inside
     def cabin(self):
@@ -536,6 +570,12 @@ class Parts:
         t = np.linspace(u0 + 0.01, u1 - 0.02, 14)
         cap = self.on(SIDE, np.stack([t, car.belt_line(t) - 0.004], -1), -0.012)
         sill = facing(grid(np.stack([cap, cap * [1, 0, 1] + [0, self.yi - 0.018, -0.012]], 1), "plastic"), (0, 0, 1))
+        foot = max(self.floor, self.K.z0) + 0.02
+        z = np.linspace(foot, float(car.belt_line(u1)) - 0.012, 10)
+        # the ends of the door between its skin and the card: seen as soon as it is open
+        for w, way in ((np.stack([np.interp(z, *b[np.argsort(b[:, 1])].T[::-1]) - 0.010, z], -1), (1, 0, 0)), (np.stack([np.linspace(u0 + 0.02, u1 - 0.02, 8), np.full(8, foot + 0.01)], -1), (0, 0, -1))):
+            q = self.on(SIDE, w, -0.004)
+            skin = skin + facing(grid(np.stack([q, q * [1, 0, 1] + [0, self.yi - 0.010, 0]], 1), "paint").set(tag=2), way)
         speaker = lathe([(0.0, 0.006), (0.075, 0.004), (0.082, 0.0)], 24, "trim", sharp=60).moved(turn=[[1, 0, 0], [0, -1, 0], [0, 0, 1]], by=(self.hip[0] - 0.68, self.yi + 0.018, self.floor + 0.145))
         return skin + frit, self.mirror(), self.handle(0).set(tag=2) + kit.layered(self.tuck(card + rest + pull + sill + speaker)), glass
 
@@ -553,7 +593,16 @@ class Parts:
         half, mid = self.extra(0)
         rest = join([self.handle(i) for i in range(1, len(D["handles"]))])
         g = {"skin": 2950, "trim": 2120, "lamps": 950, "small": 650, "one": 700, "extra": 200, "cabin": 1600, "door": 1200, "mirror": 480, "card": 440, **D.get("goals", {})}
-        solid = [(L(body), -g["skin"]), (L(trim + frit + pf + pick(self.d, "under", "under")), -g["trim"]), (L(hl + tl + rs), -g["lamps"]), (L(self.face() + rest), -g["small"]), (L(pl + self.badges() + self.wipers()), g["one"]), (self.wells(), -150)]
+        badges, own = self.badges(), None
+        if self.lid is not None and self.lid.kind == "front":            # a badge that sits on the hood goes up with it
+            c = badges.P[badges.F].mean(1)
+            at = self.d.P[self.d.F].mean(1)
+            near = np.array([self.opens[((at - q) ** 2).sum(1).argmin()] for q in np.abs(c)]) & (c[:, 0] < self.car.L / 2)
+            on = near if near.mean() > 0.3 else np.zeros(len(c), bool)
+            own, badges = faces(badges, on), faces(badges, ~on)
+        if self.lid is not None:
+            g["skin"] -= 330
+        solid = [(L(body), -g["skin"]), (L(trim + frit + pf + pick(self.d, "under", "under")), -g["trim"]), (L(hl + tl + rs), -g["lamps"]), (L(self.face() + rest), -g["small"]), (L(pl + badges + self.wipers()), g["one"]), (self.wells(), -150)]
         if D.get("fin", 0.30):
             solid.append((self.fin(), 126))
         if len(half.F):
@@ -575,10 +624,15 @@ class Parts:
             nodes["lip_blade"] = dict(solid=[(L(self.splitter(1).both()), 360)])
         if D.get("wing"):
             nodes["spoiler_wing"] = dict(solid=[(self.wing().both(), 420)])
+        if D.get("duck"):
+            nodes["spoiler_duck"] = dict(solid=[(self.duck().both(), 220)])
+        if self.lid is not None:
+            nodes.update(self.lid.nodes(self.lid_skin, own))
         if D.get("tape"):
             nodes["tape"] = dict(solid=[(self.tape(), 80)])
         if D.get("stickers"):
             nodes["stickers"] = dict(solid=[(self.stickers(), 80)])
+            nodes["sticker_one"] = dict(solid=[(self.stickers(1), 24)])
         return nodes
 
     STOCK = ["body", "cabin", "door_L", "door_R", "seat_L", "seat_R", "steering", "exhaust_stock", "lip_stock"]
@@ -588,7 +642,7 @@ class Parts:
         d = self.far_skin(level)[0]
         slot = {"gap": "gap", "under": "under", "seal": "gloss", "head_seal": "gap", "tail_seal": "gap", "frit_side": "gloss", "frit_shield": "gloss", "frit_back": "gloss", "pillar": self.D.get("pillar", "gloss"), "plate": self.D["plate"].get("slot", "paint"), "reflector": "led_red",
                 "head": "gloss", "tail": "gloss", "glass_side": "glass", "glass_shield": "glass", "glass_back": "glass", "slit": "gap", **FLUSH, "cowl": "trim"}
-        slot.update({k: o.get("far", "under" if o.get("fill", "mesh") == "mesh" else o["fill"]) for k, o in self.K.open.items()})
+        slot.update({k: o.get("far%d" % level, o.get("far", "under" if o.get("fill", "mesh") == "mesh" else o["fill"])) for k, o in self.K.open.items()})
         if level == 3:                                                  # the black border costs more than it shows, the pillar stays
             slot.update(frit_side="glass", frit_shield="glass", frit_back="glass")
         out = Part()
@@ -653,13 +707,20 @@ class Parts:
             bars = [self.bar(*q[:4], -0.003, 0.004, 5) for o in self.D["openings"] for q in o.get("bars", [])]       # the grille stays a grille
             if bars:
                 out.append((join(bars), 16 * len(bars), True))
-        if level == 3 and self.D.get("far_grille"):                        # one flat black shape instead of teeth of the body's few triangles
+        if level > 1:                                                      # one flat black shape instead of teeth of the body's few triangles
             for o in self.D["openings"]:
-                if o["label"] in self.D["far_grille"]:
+                if o.get("flat") or (level == 3 and o["label"] in self.D.get("far_grille", ())):
                     p = np.array([(max(y, 0.0), z) for y, z in o["pts"]], float)
+                    if o.get("flat"):                                      # it bends round the corner: three strips
+                        k = np.linspace(0.04, 0.96, 4)[:, None]
+                        q = self.on(FRONT, np.concatenate([p[0] * (1 - k) + p[1] * k, p[3] * (1 - k) + p[2] * k]), 0.010 + 0.022 * (level - 1)).reshape(2, 4, 3)
+                        out.append((facing(grid(q, "gloss"), (-1, 0, 0)), 6, True))
+                        continue
                     P = self.on(FRONT, p) - [0.012, 0, 0]
                     n = len(P)
                     out.append((facing(Part(P, None, np.array([(0, i, i + 1) for i in range(1, n - 1)]), "gloss"), (-1, 0, 0)), n, True))
+        if self.lid is not None:
+            out += self.lid.far_small(level)
         if len(half.F):
             out.append((half, {1: 120, 3: min(len(half.F), 72)}.get(level, len(half.F)), True))
         if len(mid.F):
@@ -671,4 +732,4 @@ class Parts:
                 out.append((self.exhaust(self.D["tips"]).both(), 110, False))
             if self.D.get("lip_stock"):
                 out.append((self.splitter(0).both(), 110, False))
-        return [(kit.layered(p), n, h) for p, n, h in out]
+        return [(p if hasattr(p, "light") else kit.layered(p), n, h) for p, n, h in out]

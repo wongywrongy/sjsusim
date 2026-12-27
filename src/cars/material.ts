@@ -4,7 +4,7 @@
  * shows (z) and which body panel it is on (w). Each car brings its colors and wear as instance data.
  * Reflections, shadows and haze are the Light track's: its shader chunks stay in place.
  */
-import { DOOR, ROLLS, STEERS } from './model';
+import { DOOR, HOOD, OPEN_ONLY, ROLLS, STEERS } from './model';
 import { CustomBlending, MeshPhysicalMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type Texture, Vector3 } from 'three';
 
 /** The order of SLOTS in blender/cars/kit.py. Linear color, roughness, metalness, share of the usual shine. */
@@ -23,7 +23,7 @@ const SLOTS: [name: string, r: number, g: number, b: number, rough: number, meta
   ['amber', 0.3, 0.1, 0.012, 0.2, 0.1, 1],
   ['cloth', 0.05, 0.05, 0.053, 0.9, 0, 0.45],
   ['liner', 0.07, 0.068, 0.065, 0.95, 0, 0.45],
-  ['plastic', 0.034, 0.034, 0.036, 0.55, 0, 0.45],
+  ['plastic', 0.046, 0.046, 0.048, 0.55, 0, 0.45],
   ['decal', 1, 1, 1, 0.5, 0, 1],
   ['under', 0.006, 0.006, 0.006, 0.95, 0, 0.3],
   ['disc', 0.3, 0.3, 0.3, 0.34, 0.9, 1],
@@ -31,7 +31,7 @@ const SLOTS: [name: string, r: number, g: number, b: number, rough: number, meta
   ['led_white', 0.8, 0.82, 0.85, 0.25, 0, 1],
   ['led_red', 0.55, 0.012, 0.01, 0.25, 0, 1],
   ['mirror', 0.8, 0.8, 0.8, 0.03, 1, 1],
-  ['carpet', 0.014, 0.014, 0.014, 0.98, 0, 0.3],
+  ['carpet', 0.032, 0.032, 0.033, 0.98, 0, 0.3],
   ['exhaust', 0.5, 0.49, 0.47, 0.18, 1, 1],
 ];
 export const SLOT = Object.fromEntries(SLOTS.map((s, i) => [s[0], i])) as Record<string, number>;
@@ -42,6 +42,13 @@ const at = (name: string): number => {
 };
 const is = (...names: string[]) => names.map((n) => `slot == ${at(n)}`).join(' || ');
 
+/** How far a car sinks on a flat tire, meters. */
+const FLAT = '0.04';
+/** Its place among the layers of the sheet (LAYERS in pictures.ts). */
+const ENGINE = 9;
+/** The number on every sticker, in place of a panel's. */
+const STICKER = 8;
+
 /** Instance data. paint: rgb, flakes. second: rgb, where (0 none, 1..6 panel, 7 satin film, 8 stripe). state: dirt, tint, plate + 4 * lights, open sky. wear: dent, rim finish + 8 for red brakes + 16 * 0..7 for how faded the paint is, x and z of the door's hinge. wheels: z of both axles, radius of both. roll: rolled, steered, angle of the driver's door, x of the front wheels. Meshes without wheels don't have the last two: there they read 0, 0, 0, 1. */
 const VERT_PARS = /* glsl */ `#include <common>
 attribute vec4 _surf;
@@ -51,15 +58,41 @@ attribute vec4 carState;
 attribute vec4 carWear;
 attribute vec4 carWheels;
 attribute vec4 carRoll;
+attribute vec4 carHood; // how far it is open, radians; which tire is flat, 1..4; z and y of the hinge
 // a wheel of a driving car: rolls about its axle, the front ones steer about their middle. Cars that stand never get here. The driver's door turns about its hinge
 vec3 carTurned( vec3 p, float is ) {
 	int w = int( _surf.w + 0.5 );
+	if ( w >= ${OPEN_ONLY} && carHood.x == 0.0 ) return is * vec3( 0.0, 0.3, 0.0 );
+	w &= ${OPEN_ONLY - 1};
+	bool wheel = w >= ${ROLLS} && w < ${DOOR};
+	int flatOne = int( carHood.y + 0.5 ) - 1;
+	if ( is > 0.0 && flatOne >= 0 && ! wheel ) {
+		// the body leans toward the flat tire
+		float across = clamp( 0.5 + ( ( flatOne & 1 ) == 1 ? - 0.5 : 0.5 ) * p.x / carRoll.w, 0.0, 1.2 );
+		float along = clamp( ( p.z - carWheels.y ) / ( carWheels.x - carWheels.y ), - 0.2, 1.2 );
+		p.y -= ${FLAT} * across * ( flatOne < 2 ? along : 1.0 - along );
+	}
+	if ( w >= ${HOOD} ) {
+		if ( carHood.x == 0.0 ) return p;
+		vec3 h = is * vec3( 0.0, carHood.w, carHood.z );
+		float s = sin( carHood.x ), c = cos( carHood.x );
+		p -= h;
+		return vec3( p.x, c * p.y + s * p.z, c * p.z - s * p.y ) + h;
+	}
 	if ( w >= ${DOOR} ) {
 		if ( carRoll.z == 0.0 ) return p;
 		vec3 h = is * vec3( carWear.z, 0.0, carWear.w );
 		float s = sin( carRoll.z ), c = cos( carRoll.z );
 		p -= h;
 		return vec3( c * p.x - s * p.z, p.y, s * p.x + c * p.z ) + h;
+	}
+	if ( is > 0.0 && wheel && ( w & 3 ) == flatOne ) {
+		// the wheel sinks, its tire spreads over the ground
+		p.y -= ${FLAT};
+		float low = clamp( 1.0 - p.y / 0.11, 0.0, 1.0 );
+		p.x += ( abs( p.x ) > carRoll.w ? 0.016 : - 0.016 ) * ( p.x > 0.0 ? 1.0 : - 1.0 ) * low;
+		p.y = max( p.y, 0.003 );
+		return p;
 	}
 	if ( w < ${ROLLS} || ( carRoll.x == 0.0 && carRoll.y == 0.0 ) ) return p;
 	bool front = ( w & 3 ) < 2;
@@ -68,6 +101,12 @@ vec3 carTurned( vec3 p, float is ) {
 	if ( w < ${STEERS} ) { float s = sin( carRoll.x ), c = cos( carRoll.x ); p.yz = vec2( c * p.y - s * p.z, s * p.y + c * p.z ); }
 	if ( front ) { float s = sin( carRoll.y ), c = cos( carRoll.y ); p.xz = vec2( c * p.x + s * p.z, c * p.z - s * p.x ); }
 	return p + o;
+}
+// how much light the inside gets: measured with the doors shut, so an open one lets more in, most on its own side
+float carInside( float sky ) {
+	int slot = int( _surf.x + 0.5 );
+	if ( carRoll.z < 0.02 || ! ( ${is('cloth', 'liner', 'plastic', 'carpet')} ) ) return sky;
+	return max( sky, smoothstep( 0.0, 0.7, carRoll.z ) * mix( 0.25, 0.85, smoothstep( - 0.7, 0.75, position.x ) ) );
 }
 flat varying vec4 vCarSurf;
 varying vec2 vCarMix; // sky, how much of the baked normal
@@ -89,7 +128,7 @@ const VERT = /* glsl */ `#include <begin_vertex>
 transformed = carTurned( transformed, 1.0 );
 vCarSurf = vec4( _surf.xyz, mod( _surf.w, ${DOOR}.0 ) );
 vCarUv = uv;
-vCarMix = vec2( _surf.y / 255.0, _surf.x < 0.5 && abs( uv.x ) >= 1.0 ? 1.0 - _surf.z : 0.0 );
+vCarMix = vec2( carInside( _surf.y / 255.0 ), _surf.x < 0.5 && abs( uv.x ) >= 1.0 ? 1.0 - _surf.z : 0.0 );
 vCarAt = position;
 vCarN = normal;
 vCarPaint = carPaint;
@@ -101,10 +140,11 @@ vCarWear = carWear.xy;
 	#ifdef USE_INSTANCING
 		turn = turn * mat3( instanceMatrix );
 	#endif
-	bool door = _surf.w > ${DOOR}.0 - 0.5;
+	int w = int( _surf.w + 0.5 ) & ${OPEN_ONLY - 1};
+	bool door = w >= ${DOOR} && w < ${HOOD};
 	vCarX = turn * ( door ? carTurned( vec3( 1.0, 0.0, 0.0 ), 0.0 ) : vec3( 1.0, 0.0, 0.0 ) );
-	vCarY = turn[ 1 ];
-	vCarZ = turn * ( door ? carTurned( vec3( 0.0, 0.0, 1.0 ), 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
+	vCarY = turn * ( w >= ${HOOD} ? carTurned( vec3( 0.0, 1.0, 0.0 ), 0.0 ) : vec3( 0.0, 1.0, 0.0 ) );
+	vCarZ = turn * ( w >= ${DOOR} ? carTurned( vec3( 0.0, 0.0, 1.0 ), 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
 }
 `;
 
@@ -152,7 +192,7 @@ const FRAG = /* glsl */ `
 	int layer = int( vCarSurf.z + 0.5 );
 	vec3 c = carColors[ slot ];
 	vec3 s = carSurfs[ slot ];
-	int lights = int( vCarState.z * 0.25 );
+	int lights = int( vCarState.z * 0.25 ) & 63;
 	carGlow = vec3( 0.0 );
 	carCoat = 0.0;
 	carFlake = 0.0;
@@ -201,10 +241,14 @@ const FRAG = /* glsl */ `
 	if ( slot != ${at('paint')} && layer > 0 ) {
 		// four plates share the corner of the page of signs
 		if ( int( vCarSurf.w + 0.5 ) == 7 ) p += 0.25 * vec2( mod( vCarState.z, 2.0 ), 0.0 ) + 0.125 * vec2( 0.0, floor( mod( vCarState.z, 4.0 ) * 0.5 ) );
+		// and there are four sheets of stickers
+		if ( int( vCarSurf.w + 0.5 ) == ${STICKER} ) p += vec4[ 4 ]( vec4( 0.0 ), vec4( 0.0, 0.3125, 0.0, 0.0 ), vec4( - 0.5, 0.5, 0.0, 0.0 ), vec4( 0.0, 0.5, 0.0, 0.0 ) )[ int( vCarState.z / 256.0 ) & 3 ].xy;
 		vec4 t = texture( carColor, vec3( p, float( layer ) ) );
 		vec3 r = texture( carRelief, vec3( p, float( layer ) ) ).xyz;
 		c *= slot == ${at('decal')} ? t.rgb : 2.0 * t.rgb;
 		carSlope = r.xy * 2.0 - 1.0;
+		// an engine seen from afar is a flat picture: it goes dark toward the rim, so it reads as a hole
+		if ( CAR_FAR && layer == ${ENGINE} ) c *= vCarMix.x;
 		s.x = clamp( s.x * ( 0.5 + r.z ), 0.03, 1.0 );
 	}
 	if ( slot == ${at('led_white')} ) carGlow = vec3( 1.0, 0.98, 0.94 ) * ( ( lights & 1 ) != 0 ? 5.0 : 0.0 );
@@ -316,7 +360,8 @@ export function createCarMaterial(pictures: CarPictures, coat: boolean): MeshSta
     shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <beginnormal_vertex>', VERT_NORMAL).replace('#include <begin_vertex>', VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `${FRAG_PARS}\n#define CAR_BASE ${coat ? '0.3' : '1.0'}\n#define CAR_FAR ${coat ? 'false' : 'true'}`)
-      .replace('#include <color_fragment>', coat ? FRAG : `${FRAG}\nif ( carCoat > 0.0 ) carRough = mix( carRough, 0.16, carCoat );`)
+      .replace('#include <color_fragment>', coat ? FRAG : `${FRAG}\nif ( carCoat > 0.0 ) carRough = mix( carRough, vCarState.x == 0.0 ? 0.05 : 0.16, carCoat );
+if ( carCoat > 0.5 && vCarState.x == 0.0 ) carShine *= 2.4;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = carRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = carMetal;')
       .replace('#include <normal_fragment_maps>', NORMAL)
@@ -325,6 +370,7 @@ export function createCarMaterial(pictures: CarPictures, coat: boolean): MeshSta
 material.specularColor *= mix( carShine, 1.0, carMetal );
 #ifdef USE_CLEARCOAT
 	material.clearcoat *= carCoat;
+	if ( vCarState.x == 0.0 ) material.clearcoatF0 *= 2.4;                  // waxed
 #endif`)
       .replace('#include <aomap_fragment>', SHADE);
   };
@@ -344,7 +390,7 @@ export function createPaneMaterial(pictures: CarPictures): MeshStandardMaterial 
       .replace('#include <common>', FRAG_PARS)
       .replace('#include <color_fragment>', /* glsl */ `
 	int slot = int( vCarSurf.x + 0.5 );
-	int lights = int( vCarState.z * 0.25 );
+	int lights = int( vCarState.z * 0.25 ) & 63;
 	vec2 q = vCarAt.xz * 3.1 + vCarAt.y * vec2( 2.7, 1.3 ) + vCarPaint.rg * 57.0;
 	float d = vCarState.x * ( 0.10 + 0.32 * carNoise( q * 1.6 ) * carNoise( q * 6.0 + 9.0 ) );
 	diffuseColor.rgb = vec3( 0.235, 0.205, 0.17 ) * d;

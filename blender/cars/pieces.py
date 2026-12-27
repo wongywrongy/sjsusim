@@ -148,3 +148,11 @@ def far_strips(d, level, pillar="gloss", slots=None):
             d.label[own] = "glass_side" if k == "pillar" else "scrap"
     out.layer[out.slot == "paint"] = 1
     return d, out
+
+
+def tipped(u, z, half, k=0.2):
+    """Tips a wing's blade nose down, 11 degrees: at eye height a level one is only a line. Its legs stay."""
+    def fn(P):
+        a = P[:, 0] - u + 0.10 * (np.abs(P[:, 1]) / half) ** 2.2
+        return P + np.stack([0 * a, 0 * a, k * a * np.clip((P[:, 2] - z + 0.10) / 0.05, 0, 1)], -1)
+    return fn

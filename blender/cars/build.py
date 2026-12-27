@@ -139,11 +139,11 @@ def put_wheel(raw, name, rim, turn, cal, far, r):
 
 
 def shared_wheels():
-    """The coupe's rims and the after-market one, all at 0.325 m."""
+    """The coupe's rims and the after-market ones, all at 0.325 m."""
     raw = Raw()
     turn, cal = kit.tire() + kit.brake(), kit.caliper()
     for name, make in kit.RIMS.items():
-        put_wheel(raw, name, make(), turn, cal, kit.wheel_far(arms={"fan": 10, "disc": 9}.get(name, 5)), 0.325)
+        put_wheel(raw, name, make(), turn, cal, kit.wheel_far(arms={"fan": 10, "disc": 9, "six": 6}.get(name, 5)), 0.325)
     raw.save("wheels")
 
 
@@ -170,7 +170,7 @@ def build(car):
         at = v.get("at", (car.L / 2, 0, 0))
         for p, goal in v["solid"]:
             rest = [q.both() if g < 0 else q for q, g in v["solid"] if q is not p] + ([p.mirrored()] if goal < 0 else [])
-            raw.part(k, p, calm(p, sky([(p, near + rest)])[0]), at=at, goal=abs(goal), half=goal < 0, pane=False)
+            raw.part(k, p, p.light if hasattr(p, "light") else calm(p, sky([(p, near + rest)])[0]), at=at, goal=abs(goal), half=goal < 0, pane=False)
         if "pane" in v:
             p, goal = v["pane"]
             raw.part(k, p, np.ones(len(p.P)), at=at, goal=abs(goal), half=goal < 0, pane=True)
@@ -182,13 +182,19 @@ def build(car):
         q = P.far_lights(level)
         raw.part("far%d" % level, q, np.ones(len(q.P)), goal=len(q.F), half=True, pane=False, level=level)
         for q, goal, half in P.far_small(level):
-            raw.part("far%d" % level, q, calm(q, sky([(q, near + [p])])[0]), goal=goal, half=half, pane=False, level=level)
+            raw.part("far%d" % level, q, q.light if hasattr(q, "light") else calm(q, sky([(q, near + [p])])[0]), goal=goal, half=half, pane=False, level=level)
         say("far", level, len(p.F))
     for name in getattr(car, "rims", ()):
         rim, turn, cal = kit.wheel(car, name)
         n = car.d["rims"][name]
         put_wheel(raw, name, rim, turn, cal, kit.wheel_far(12, car.radii[0], car.tw[0], car.radii[0] - 0.098, n.get("far", n.get("n", 5))), car.radii[0])
-    raw.save(car.file, axles=[[round(car.L / 2 - x, 4), round(t, 4), r, w] for x, t, r, w in zip(car.A, T, car.radii, car.tw)], radius=car.radii[0], length=car.L, tire=car.tw[0])
+    lid = getattr(P, "lid", None)
+    if lid is not None:
+        f = lid.facts()
+        more = {"hood": [f["hinge"][1], round(car.L / 2 - f["hinge"][0], 4), f["angle"]], "edge": f["edge"]}
+    else:
+        more = {}
+    raw.save(car.file, **more, axles=[[round(car.L / 2 - x, 4), round(t, 4), r, w] for x, t, r, w in zip(car.A, T, car.radii, car.tw)], radius=car.radii[0], length=car.L, tire=car.tw[0])
 
 
 if __name__ == "__main__":

@@ -202,7 +202,7 @@ function colored(p, dense) {
   return { ...weld(r, index), reversed: p.reversed, recolored: changed };
 }
 
-function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
+function thin(p, goal, { hard = false, normal = 0.35, paint = 1, limit = 0 } = {}) {
   p = parted(p);
   const q = weld(p, p.index);
   if (q.index.length / 3 <= goal) return { ...q, error: 0 };
@@ -218,12 +218,12 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
     a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 2 : 1.2) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
   }
   const w = [normal, normal, normal, 0.02, 0.02, 0.12, 1];
-  const flags = ['Prune'];
+  const flags = ['Prune'], far = limit ? limit / MeshoptSimplifier.getScale(q.position, 3) : 1;                // limit: meters it may move at most, whatever the goal
   if (hard) flags.push('Permissive');
-  let [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, q.half && !q.level ? kept(q) : null, goal * 3, 1, flags);
-  if (index.length / 3 > goal * 1.25 && !hard) return thin(p, goal, { hard: true, normal: normal * 0.6, paint });
+  let [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, q.half && !q.level ? kept(q) : null, goal * 3, far, flags);
+  if (index.length / 3 > goal * 1.25 && !hard) return thin(p, goal, { hard: true, normal: normal * 0.6, paint, limit });
   // pruning must never drop a whole part (a mirror, a wheel well): then it stays, a little heavier
-  if (!index.length || error * MeshoptSimplifier.getScale(q.position, 3) > 0.12) [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, null, goal * 3, 1, flags.filter((f) => f !== 'Prune'));
+  if (!index.length || error * MeshoptSimplifier.getScale(q.position, 3) > 0.12) [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, null, goal * 3, far, flags.filter((f) => f !== 'Prune'));
   const thinned = flat(weld(q, index));
   const done = mended(q.level && q.half ? colored(thinned, q) : thinned);
   if (q.half && q.level) closed(done);
@@ -294,16 +294,16 @@ function pack(name) {
     const mine = body.filter((p) => p.name === n);
     const glb = mine[0].level ? far : near;
     const done = mine.map((p) => {
-      const q = thin(p, p.level ? p.goal : Math.round(p.goal * NEAR_SHARE), { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : NEAR_PAINT });
+      const q = thin(p, p.level ? p.goal : Math.round(p.goal * NEAR_SHARE), { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : NEAR_PAINT, limit: p.name === 'hood' ? 0.03 : 0 });
       return [p.half ? { ...join_([q, mirrored(q)]), error: q.error, reversed: q.reversed, recolored: q.recolored } : q, p.pane ? 1 : 0];
     });
     const groups = [0, 1].map((m) => done.filter((d) => d[1] === m).map((d) => d[0])).filter((g) => g.length);
     // the wing stands out against the sky, so the lighter levels wear it too
-    for (const file of n === 'spoiler_wing' ? [near, far] : [glb]) file.node(n, groups.map((g) => file.primitive(join_(g), done.find((d) => d[0] === g[0])[1])), mine[0].origin);
+    for (const file of n === 'spoiler_wing' || n === 'spoiler_duck' ? [near, far] : [glb]) file.node(n, groups.map((g) => file.primitive(join_(g), done.find((d) => d[0] === g[0])[1])), mine[0].origin);
     if (n.endsWith('_L') && !names.includes(n.replace('_L', '_R'))) glb.node(n.replace('_L', '_R'), groups.map((g) => glb.primitive(mirrored(join_(g)), done.find((d) => d[0] === g[0])[1])), [-mine[0].origin[0], mine[0].origin[1], mine[0].origin[2]]);
     done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed, q.recolored]));
   }
-  if (names.length) for (const glb of [near, far]) glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, tire: raw.tire, slots: raw.slots, layers: raw.layers };
+  if (names.length) for (const glb of [near, far]) glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, tire: raw.tire, ...(raw.hood ? { hood: raw.hood, edge: raw.edge } : {}), slots: raw.slots, layers: raw.layers };
   const save = (glb, file) => console.log(`${file}.glb ${(glb.write(join(root, process.env.CARS_OUT ?? 'public/models/cars', `${file}.glb`)) / 1048576).toFixed(2)} MB`);
   save(near, name);
   if (far.parts.length) save(far, `${name}_far`);

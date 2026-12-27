@@ -5,7 +5,7 @@ import numpy as np
 from mesh import Part, box, face_normals, grid, join, lathe, outward, rot, tube, unit
 
 SLOTS = ["paint", "gloss", "trim", "gap", "rubber", "rim", "chrome", "glass", "cover", "red", "bucket", "amber", "cloth", "liner", "plastic", "decal", "under", "disc", "caliper", "led_white", "led_red", "mirror", "carpet", "exhaust"]
-LAYERS = ["plain", "sidewall", "tread", "mesh", "facets", "cloth", "grain", "rotor", "signs"]
+LAYERS = ["plain", "sidewall", "tread", "mesh", "facets", "cloth", "grain", "rotor", "signs", "engine"]
 LAYER_OF = {"cloth": "cloth", "plastic": "grain", "trim": "grain", "carpet": "cloth", "liner": "cloth"}
 
 
@@ -278,6 +278,14 @@ def rim_fan():
     return barrel(face=0.07) + around(a, 10, 90) + lip + rivets + center(h=0.044)
 
 
+def rim_six():
+    """After market, the other one: six thick arms that fall in toward the hub, each with a groove, a deep polished lip."""
+    a = spoke([(0.050, 0, 0.050, 0.030, 0.005), (0.095, 0, 0.040, 0.034, 0.005), (0.150, 0, 0.034, 0.048, 0.005), (0.190, 0, 0.038, 0.058, 0.004), (0.212, 0, 0.060, 0.062, 0.003)], deep=0.034)
+    groove = spoke([(0.080, 0, 0.012, 0.0345, 0.001), (0.150, 0, 0.011, 0.0495, 0.001), (0.195, 0, 0.010, 0.0600, 0.001)], slot="gloss", deep=0.004)
+    lip = lathe([(0.204, 0.056), (0.211, 0.060), (0.217, 0.058), (0.227, 0.092), (0.2385, 0.102), (0.236, 0.107)], 48, "chrome", sharp=40)
+    return barrel(face=0.066) + around(a + groove, 6, 90) + lip + center(h=0.042)
+
+
 def rim_disc():
     """Design C: a closed aero face with six slots folded into it."""
     face = lathe([(0.045, 0.070), (0.090, 0.074), (0.150, 0.082), (0.222, 0.090)], 60, "rim", sharp=80)
@@ -322,7 +330,7 @@ def fitted(make, k=1.028):
     return f
 
 
-RIMS = {"split": fitted(rim_split), "fan": fitted(rim_fan), "disc": fitted(rim_disc)}
+RIMS = {"split": fitted(rim_split), "fan": fitted(rim_fan), "six": fitted(rim_six), "disc": fitted(rim_disc)}
 
 
 def wheel(car, name):

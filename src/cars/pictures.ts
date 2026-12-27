@@ -1,9 +1,9 @@
-/** The shared sheet (nine layers of color and relief) and each car type's sheet of paint normals, joined for the graphics card. */
+/** The shared sheet (ten layers of color and relief) and each car type's sheet of paint normals, joined for the graphics card. */
 import { ClampToEdgeWrapping, CompressedArrayTexture, type CompressedPixelFormat, type CompressedTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture, UnsignedByteType } from 'three';
 import type { AppContext } from '../app/context';
 
 /** The order of LAYERS in blender/cars/kit.py. */
-export const LAYERS = ['plain', 'sidewall', 'tread', 'mesh', 'facets', 'cloth', 'grain', 'rotor', 'signs'] as const;
+export const LAYERS = ['plain', 'sidewall', 'tread', 'mesh', 'facets', 'cloth', 'grain', 'rotor', 'signs', 'engine'] as const;
 
 interface Level { data: Uint8Array; width: number; height: number }
 export interface Pictures { color: Texture; relief: Texture; bytes: number }

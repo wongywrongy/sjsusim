@@ -1,4 +1,4 @@
-"""The shared picture sheet of all cars: nine layers of 1024 px, drawn from height maps. Plain Python with Pillow.
+"""The shared picture sheet of all cars: ten layers of 1024 px, drawn from height maps. Plain Python with Pillow.
 
     python blender/cars/sheet_make.py            -> .tmp/cars/sheet/{color,relief}.png, layers stacked from top to bottom
 color: multiplies the material's own color, middle gray (0.5 linear) leaves it alone; signs are plain color.
@@ -233,18 +233,30 @@ def signs():
         d.text((x + 316, y + 34 + i * 34), t, font=font(20 if i else 17, i > 0), fill=(214, 220, 226))
     d.rounded_rectangle([x + 316, y + 170, x + 496, y + 180], 5, fill=(50, 56, 64))
     d.rounded_rectangle([x + 316, y + 170, x + 410, y + 180], 5, fill=(255, 122, 60))
-    # stickers: 256 x 128 wide, 128 x 128, then 256 x 64
-    x, y = 512, 256
-    d.rectangle([x, y, x + 255, y + 127], fill=(244, 242, 234))
-    d.text((x + 128, y + 46), "IT'S NOT EVEN", font=font(28), fill=(196, 40, 32), anchor="mm")
-    d.text((x + 128, y + 84), "TUNED YET", font=font(34), fill=(20, 22, 26), anchor="mm")
-    d.rectangle([x + 256, y, x + 383, y + 127], fill=(250, 196, 40))
-    d.ellipse([x + 268, y + 12, x + 371, y + 115], fill=(24, 24, 28))
-    d.text((x + 320, y + 64), "LVL 3", font=font(26), fill=(250, 196, 40), anchor="mm")
-    d.rectangle([x + 384, y, x + 511, y + 127], fill=(30, 110, 90))
-    d.text((x + 448, y + 64), "ROOF\nCLUB", font=font(26), fill=(240, 240, 230), anchor="mm", align="center")
-    d.rectangle([x, y + 128, x + 255, y + 191], fill=(24, 34, 74))
-    d.text((x + 128, y + 160), "my other car is a bike", font=font(18), fill=(240, 240, 240), anchor="mm")
+    # stickers, four sets: 256 x 128, two of 128 x 128, 256 x 64. The first car of a set shows the wide one
+    sets = (((512, 256), ("IT'S NOT EVEN", "TUNED YET"), "LVL 3", "ROOF\nCLUB", "my other car is a bike"),
+            ((512, 576), ("I BRAKE FOR", "TACO TRUCKS"), "0-60\nmaybe", "NO\nLOW\nBALLS", "still paying for this"),
+            ((0, 768), ("PASSED ON THE", "THIRD TRY"), "LOUD\nIS FAST", "TEAM\nSTOCK", "honk if parts fall off"),
+            ((512, 768), ("THIS IS MY", "GAS MONEY"), "CLUTCH\nIS FINE", "LOT 7\nLEGEND", "please merge, I am begging you"))
+    inks = (((244, 242, 234), (196, 40, 32), (20, 22, 26)), ((20, 70, 120), (244, 242, 234), (250, 196, 40)), ((250, 196, 40), (24, 24, 28), (24, 24, 28)), ((24, 24, 28), (244, 242, 234), (90, 210, 160)))
+    for ((x, y), wide, disc, square, thin), (bg, top, low) in zip(sets, inks):
+        d.rectangle([x, y, x + 255, y + 127], fill=bg)
+        d.text((x + 128, y + 46), wide[0], font=font(28), fill=top, anchor="mm")
+        d.text((x + 128, y + 84), wide[1], font=font(34 if len(wide[1]) < 10 else 30), fill=low, anchor="mm")
+        d.rectangle([x + 256, y, x + 383, y + 127], fill=(250, 196, 40))
+        d.ellipse([x + 268, y + 12, x + 371, y + 115], fill=(24, 24, 28))
+        d.text((x + 320, y + 64), disc, font=font(26 if len(disc) < 6 else 19), fill=(250, 196, 40), anchor="mm", align="center")
+        d.rectangle([x + 384, y, x + 511, y + 127], fill=(30, 110, 90))
+        d.text((x + 448, y + 64), square, font=font(26), fill=(240, 240, 230), anchor="mm", align="center")
+        d.rectangle([x, y + 128, x + 255, y + 191], fill=(24, 34, 74))
+        d.text((x + 128, y + 160), thin, font=font(18 if len(thin) < 24 else 14), fill=(240, 240, 240), anchor="mm")
+    # the inner side of a hood, for the lighter levels: a gray pad with two ribs, dark round the edge
+    d.rectangle([256, 576, 511, 767], fill=(52, 52, 54))
+    for x in (318, 450):
+        d.rectangle([x - 7, 576, x + 7, 767], fill=(112, 113, 116))
+        d.rectangle([x + 8, 576, x + 11, 767], fill=(26, 26, 27))
+    d.rectangle([256, 742, 511, 767], fill=(34, 34, 35))
+    d.rectangle([256, 576, 511, 590], fill=(34, 34, 35))
     # tape, silver with creases
     y0 = 512
     r = np.random.default_rng(8)
@@ -265,17 +277,42 @@ def signs():
     return lin, rel
 
 
+def engine():
+    """The two engine bays (engine.py bakes them): the front one above, the one behind the seats below. A few words, oil and dust."""
+    col = np.zeros((S, S, 3))
+    rough = np.full((S, S), 0.55)
+    words = {"front": [((1694, 203), "FUSES, MAYBE", 30, (30, 30, 30), 0), ((1527, 1200), "HOT. REALLY.", 30, (30, 30, 30), 0), ((1871, 830), "12 VOLTS\nOF HOPE", 36, (30, 30, 30), 0), ((908, 640), "SIXTEEN POPS", 52, (235, 225, 205), 90)],
+             "middle": [((1024, 598), "VERY FAST INDEED", 40, (30, 30, 30), 90)]}
+    for i, kind in enumerate(("front", "middle")):
+        im = Image.open(os.path.join(OUT, "..", "engine", kind + ".png")).convert("RGB")
+        for at, t, size, ink, turn in words[kind]:
+            f = font(size)
+            b = ImageDraw.Draw(im).multiline_textbbox((0, 0), t, font=f)
+            lay = Image.new("L", (b[2] + 8, b[3] + 8), 0)
+            ImageDraw.Draw(lay).multiline_text((4, 2), t, font=f, fill=255, align="center")
+            lay = lay.rotate(turn, expand=True)
+            im.paste(ink, (at[0] - lay.width // 2, at[1] - lay.height // 2), lay)
+        a = np.asarray(im.resize((S, S // 2), Image.LANCZOS), float) / 255
+        a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+        g = noise(6, 21 + i)[: S // 2], noise(40, 23 + i)[: S // 2]
+        dirt = np.clip(1.5 * g[0] + 0.5 * g[1] - 0.85, 0, 1)[..., None]
+        a = 0.86 * a * (1 - 0.45 * dirt) + 0.03 * dirt * np.array([1.0, 0.86, 0.68])
+        col[i * S // 2:(i + 1) * S // 2] = a
+        rough[i * S // 2:(i + 1) * S // 2] = 0.45 + 0.35 * dirt[..., 0]
+    return col, np.stack([np.full((S, S), 0.5), np.full((S, S), 0.5), rough], -1)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     plain = (np.full((S, S, 3), 0.5), np.full((S, S, 3), 0.5))
-    all_ = [plain, sidewall(), tread(), mesh(), facets(), cloth(), grain(), rotor(), signs()]
+    all_ = [plain, sidewall(), tread(), mesh(), facets(), cloth(), grain(), rotor(), signs(), engine()]
     col = np.concatenate([a for a, _ in all_])
     rel = np.concatenate([b for _, b in all_])
     Image.fromarray((srgb(col) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, "color.png"))
     Image.fromarray((np.clip(rel, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, "relief.png"))
-    big = Image.new("RGB", (3 * 512, 3 * 512))
+    big = Image.new("RGB", (4 * 512, 3 * 512))
     c = Image.open(os.path.join(OUT, "color.png"))
-    for i in range(9):
-        big.paste(c.crop((0, i * S, S, (i + 1) * S)).resize((512, 512)), ((i % 3) * 512, (i // 3) * 512))
+    for i in range(len(all_)):
+        big.paste(c.crop((0, i * S, S, (i + 1) * S)).resize((512, 512)), ((i % 4) * 512, (i // 4) * 512))
     big.save(os.path.join(OUT, "..", "sheet_overview.jpg"))
     print("layers", len(all_), file=sys.stderr)

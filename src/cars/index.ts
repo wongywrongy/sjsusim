@@ -21,12 +21,14 @@ export const SHARE: Record<QualityLevel, { reach: Each; most: Each; shade: numbe
   high: { reach: [10, 30, 80, 200, 480], most: [3, 8, 30, 90, 320], shade: 120 },
 };
 const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 4 } as const;
-/** Only for the levels whose wheels turn, and the near glass, for the door. */
-const WHEELS = { carWheels: 4, carRoll: 4 } as const;
+/** Only for the levels whose wheels turn, and the near glass, for the door and the hood. */
+const WHEELS = { carWheels: 4, carRoll: 4, carHood: 4 } as const;
 const WHERE = { ...PANELS, satin: 7, stripe: 8 } as const;
 
 /** How far a door opens, radians, and up to where one may be seen open, meters. */
 const DOOR_OPEN = 1.1, DOOR_SEEN = 12;
+/** Up to where the nearest open hood shows a real engine under it, meters. */
+const BAY_SEEN = 9;
 const fail = (why: string): never => { throw new Error(why); };
 const color = new Color();
 /** What one car tells the shader, in the order of ATTRIBUTES. */
@@ -35,7 +37,7 @@ export function look(s: CarState): number[][] {
   const lights = (head ? 1 : 0) + (tail ? 2 : 0) + (brake ? 4 : 0) + (left ? 8 : 0) + (right ? 16 : 0) + (reverse ? 32 : 0);
   const a = color.setHex(s.paint).toArray();
   const b = s.second ? color.setHex(s.second.color).toArray() : [0, 0, 0];
-  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights, s.open], [s.dent, FINISHES.indexOf(s.mods.finish) + (s.mods.redBrakes ? 8 : 0) + 16 * Math.round(7 * (s.faded ?? 0))]];
+  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights + 256 * (s.mods.words ?? 0), s.open], [s.dent, FINISHES.indexOf(s.mods.finish) + (s.mods.redBrakes ? 8 : 0) + 16 * Math.round(7 * (s.faded ?? 0))]];
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -152,9 +154,9 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     let sent: ({ m: Matrix4; v: number[][] } | null)[] = states.map(() => null);
     const send = (i: number): { m: Matrix4; v: number[][] } => (sent[i] ??= { m: standing(states[i]!), v: tell(states[i]!) });
     const tell = (s: CarState): number[][] => {
-      const { axles: [a, b], parts } = typeOf(s.type).model, v = look(s), hinge = parts.get('door_L')?.at;
+      const { axles: [a, b], parts, hood } = typeOf(s.type).model, v = look(s), hinge = parts.get('door_L')?.at;
       if (hinge) v[3]!.push(hinge.x, hinge.z);
-      return [...v, [a!.z, b!.z, a!.radius, b!.radius], [s.roll ?? 0, s.steer ?? 0, hinge ? (s.door ?? 0) * DOOR_OPEN : 0, a!.x]];
+      return [...v, [a!.z, b!.z, a!.radius, b!.radius], [s.roll ?? 0, s.steer ?? 0, hinge ? (s.door ?? 0) * DOOR_OPEN : 0, a!.x], [hood ? (s.hood ?? 0) * hood[2] : 0, s.flat ?? 0, hood?.[1] ?? 0, (hood?.[0] ?? 0) - STANCES[s.mods.stance].drop]];
     };
     /** Where each drawn car lies in the meshes. */
     let slots = new Map<number, [InstancedMesh, number][]>();
@@ -174,8 +176,8 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
         else if (levels[i] !== -1) (levels[i] = -1), (stale = true);
       });
       near_.sort((a, b) => a.d - b.d);
-      // a car with its door open is drawn as the near model, one more than the quality allows: only that one has an inside
-      const open = near_.find(({ i, d }) => d < DOOR_SEEN && (states[i]!.door ?? 0) > 0)?.i;
+      // a car with its door open is drawn as the near model, one more than the quality allows: only that one has an inside. If there is none, the nearest with its hood open
+      const open = (near_.find(({ i, d }) => d < DOOR_SEEN && (states[i]!.door ?? 0) > 0) ?? near_.find(({ i, d }) => d < BAY_SEEN && (states[i]!.hood ?? 0) > 0))?.i;
       let level = 0, count = 0;
       for (const { i, d } of near_) {
         while (level < LEVELS && (count >= most[level]! || d >= reach[level]!)) level++, (count = 0);
@@ -346,7 +348,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     };
   }
 
-  /** Separate parts under one group: body, door_L, door_R, seat_L, seat_R, steering, wheel_FL, wheel_FR, wheel_RL, wheel_RR. Doors turn about y, the steering wheel about its own axis, wheels about x. */
+  /** Separate parts under one group: body, door_L, door_R, seat_L, seat_R, steering, hood (not every type), wheel_FL, wheel_FR, wheel_RL, wheel_RR. Doors turn about y, the hood about x, the steering wheel about its own axis, wheels about x. */
   function createDriveable(s: CarState): Group {
     const { model, solid } = typeOf(s.type);
     if (!solid) return fail(`the near model of "${s.type}" is not here yet`);
@@ -369,13 +371,14 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       parent.add(g);
       return g;
     };
-    const fixed = partsOf(model, s.mods, 0).filter((n) => !(MOVING as readonly string[]).includes(n)).map((n) => model.parts.get(n)!);
+    const moving = [...MOVING, 'hood'].filter((n) => model.parts.has(n));
+    const fixed = partsOf(model, s.mods, 0).filter((n) => !moving.includes(n)).map((n) => model.parts.get(n)!);
     const body = node('body');
     body.position.y = down;
     const own = (kind: 'solid' | 'pane') => fixed.filter((p) => p[kind]).map((p) => ({ shape: p[kind]!, m: new Matrix4().makeTranslation(p.at) }));
     add(body, join(own('solid')), solid);
     add(body, join(own('pane')), pane);
-    for (const name of MOVING) {
+    for (const name of moving) {
       const p = model.parts.get(name)!;
       const g = node(name, body);
       g.position.copy(p.at);

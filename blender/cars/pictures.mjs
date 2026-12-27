@@ -14,7 +14,7 @@ import { encodePicture } from '../../tools/assets/optimize.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const from = join(root, '.tmp/cars/sheet'), to = join(root, 'public/textures/cars');
 /** The order of LAYERS in kit.py. */
-const LAYERS = ['plain', 'sidewall', 'tread', 'mesh', 'facets', 'cloth', 'grain', 'rotor', 'signs'];
+const LAYERS = ['plain', 'sidewall', 'tread', 'mesh', 'facets', 'cloth', 'grain', 'rotor', 'signs', 'engine'];
 mkdirSync(to, { recursive: true });
 const save = (name, bytes) => { writeFileSync(join(to, `${name}.ktx2`), bytes); console.log(`${name}.ktx2 ${(bytes.length / 1024).toFixed(0)} KB`); };
 const jobs = ['color', 'relief'].flatMap((kind) => LAYERS.map((name) => `${kind}_${name}`));

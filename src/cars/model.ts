@@ -9,11 +9,13 @@ export interface CarModel {
   parts: Map<string, { solid: BufferGeometry | null; pane: BufferGeometry | null; at: Vector3 }>;
   wheels: Map<string, BufferGeometry>;
   axles: Axle[];
+  /** Where the hood turns: height and place of its hinge, and how far it opens, radians; below 0 for a cover that is hinged at its front. */
+  hood: [y: number, z: number, angle: number] | null;
   /** Is the near model here, or only the lighter levels? */
   near: boolean;
 }
 /** What a car's file says about itself. */
-export interface CarFacts { axles: [z: number, x: number, radius: number, width?: number][]; radius: number; tire: number }
+export interface CarFacts { axles: [z: number, x: number, radius: number, width?: number][]; radius: number; tire: number; hood?: [y: number, z: number, angle: number] }
 
 /** Nodes the player can move. Their names stay. */
 export const MOVING = ['door_L', 'door_R', 'seat_L', 'seat_R', 'steering'] as const;
@@ -29,6 +31,10 @@ const KEEP = { position: [Float32Array, 3, false], normal: [Int16Array, 4, true]
 export const ROLLS = 16, STEERS = 20;
 /** Added to the panel number of everything on the driver's door of a whole near car. */
 export const DOOR = 32;
+/** Added to everything on the hood. */
+export const HOOD = 64;
+/** Added to what is only there while the hood is open: its prop, and in the lighter levels the lid and the opening under it. */
+export const OPEN_ONLY = 128;
 
 /** Joins shapes, each moved by its matrix: turns and even scaling. `panel` replaces the panel number of a shape, `plus` is added to it. */
 export function join(list: { shape: BufferGeometry; m?: Matrix4; panel?: number; plus?: number }[]): BufferGeometry {
@@ -72,7 +78,7 @@ export function readWheels(root: Object3D, out: CarModel['wheels'] = new Map()):
 
 /** Adds what a file holds to the car: the lighter levels first, the near model when somebody comes close. */
 export function readModel(file: Object3D, info: CarFacts, shared: CarModel['wheels'], model?: CarModel): CarModel {
-  const into: CarModel = model ?? { parts: new Map(), wheels: new Map(shared), near: false, axles: info.axles.map(([z, x, radius, width]) => ({ z, x, radius, width: width ?? info.tire })) };
+  const into: CarModel = model ?? { parts: new Map(), wheels: new Map(shared), near: false, hood: info.hood ?? null, axles: info.axles.map(([z, x, radius, width]) => ({ z, x, radius, width: width ?? info.tire })) };
   for (const o of file.children) {
     if (/_(spin|still|stillR|far)_\d$/.test(o.name)) continue;
     const got = { solid: [] as { shape: BufferGeometry }[], pane: [] as { shape: BufferGeometry }[] };
@@ -94,20 +100,22 @@ const SHARED = { radius: 0.325, width: 0.235 };
 export function wheelAt(model: CarModel, mods: CarMods, i: number): Matrix4 {
   const { camber, inset } = STANCES[mods.stance];
   const { z, x, radius, width } = model.axles[i >> 1]!;
-  const drawn = mods.rim === AFTERMARKET ? SHARED : model.axles[0]!;
+  const drawn = AFTERMARKET.includes(mods.rim) ? SHARED : model.axles[0]!;
   const k = radius / drawn.radius, s = i & 1 ? -1 : 1;
   const m = new Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).multiply(new Matrix4().makeRotationZ((camber * Math.PI) / 180)).multiply(new Matrix4().makeScale(k, k, k));
   return m.setPosition(s * (x + (width - drawn.width * k) / 2 - inset), radius, z);      // its outside stays flush with the fender
 }
 
+const wingOf = (m: CarMods) => (m.wing === 'duck' ? 'spoiler_duck' : m.wing ? 'spoiler_wing' : '');
+const stickersOf = (m: CarMods) => (m.stickers === 'one' ? 'sticker_one' : m.stickers ? 'stickers' : '');
 const rims = (m: CarMods) => (m.odd ? `${m.rim}+${m.odd.rim}${m.odd.at}` : m.rim);
 /** Cars with the same key share one shape. */
 export const keyOf = (m: CarMods, level = 0) =>
-  level >= 3 ? '' : (level ? [rims(m), m.stance, m.wing ? 'wing' : ''] : [rims(m), m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
+  level >= 3 ? '' : (level ? [rims(m), m.stance, wingOf(m)] : [rims(m), m.stance, m.lip, m.exhaust, wingOf(m), m.tape ? 'tape' : '', stickersOf(m)]).join('|');
 
 /** Names of the parts a car shows at a level, without its wheels. Not every type has every part. */
 export function partsOf(model: CarModel, m: CarMods, level: number): string[] {
-  const extra = level ? (m.wing && level < 3 ? ['spoiler_wing'] : []) : [`lip_${m.lip}`, `exhaust_${m.exhaust}`, ...(m.wing ? ['spoiler_wing'] : []), ...(m.tape ? ['tape'] : []), ...(m.stickers ? ['stickers'] : [])];
+  const extra = level ? (level < 3 ? [wingOf(m)] : []) : [`lip_${m.lip}`, `exhaust_${m.exhaust}`, 'hood', 'bay', wingOf(m), stickersOf(m), ...(m.tape ? ['tape'] : [])];
   return [...(level ? [`far${level}`] : ALWAYS), ...extra.filter((n) => model.parts.has(n))];
 }
 
@@ -122,7 +130,7 @@ export function wheelParts(model: CarModel, m: CarMods, level: number, i: number
 /** A whole parked car. */
 export function assemble(model: CarModel, own: CarMods, level: number): { solid: BufferGeometry; pane: BufferGeometry | null } {
   // far away all cars of a type share one shape: its first wheels, its height as sold
-  const first = [...model.wheels.keys()].find((k) => k.endsWith('_far_3') && !k.startsWith(AFTERMARKET))!.split('_')[0]!;
+  const first = [...model.wheels.keys()].find((k) => k.endsWith('_far_3') && !AFTERMARKET.some((a) => k.startsWith(`${a}_`)))!.split('_')[0]!;
   const mods: CarMods = level >= 3 ? { ...own, rim: first, stance: 'stock', wing: false, odd: undefined } : own;
   const down = -STANCES[mods.stance].drop;
   const solid: Parameters<typeof join>[0] = [], pane: Parameters<typeof join>[0] = [];
@@ -130,7 +138,7 @@ export function assemble(model: CarModel, own: CarMods, level: number): { solid:
     const p = model.parts.get(name);
     if (!p) throw new Error(`the car has no part "${name}"`);
     const m = new Matrix4().makeTranslation(p.at.x, p.at.y + down, p.at.z);
-    const plus = name === 'door_L' ? DOOR : 0;
+    const plus = name === 'door_L' ? DOOR : name === 'hood' ? HOOD : 0;
     if (p.solid) solid.push({ shape: p.solid, m, plus });
     if (p.pane) pane.push({ shape: p.pane, m, plus });
   }
