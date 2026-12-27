@@ -37,13 +37,18 @@ for (;;) {
   else break;
 }
 const [script, ...rest] = args;
+// Half load (tools/load.mjs): Cycles on the graphics card takes all of it, so those jobs run on the second machine or not at all.
+if (gpu) {
+  if (force === 'here') { console.error('[load] no Blender jobs on this PC\'s graphics card (owner\'s order, half load). Use the second machine.'); process.exit(75); }
+  force = 'atlas';
+}
 // Quiet hours (tools/quiet.mjs): only the second machine, unless a job without the graphics card must run here.
 if (!force && quietUntil()) force = 'atlas';
 if (!script && !status) { console.error('usage: node tools/blender.mjs [--gpu] [--here | --atlas] [--open file.blend] <script.py> [-- args]'); process.exit(2); }
 
 const blenderArgs = ['--background', '--factory-startup', ...blend, '--python-exit-code', '1', '--python', script, ...rest];
 // CPU runs share a few slots that open only while RAM is free, so a big swarm can't run the PC out of memory.
-const lock = gpu ? 'gpu' : `heavy:${process.env.HEAVY_SLOTS ?? 6}`;
+const lock = gpu ? 'gpu' : `heavy:${2}`;
 
 /** Start the job on this PC. With `claim` it runs only if nobody else created that folder first. */
 function here(claim) {

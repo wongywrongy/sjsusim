@@ -6,9 +6,14 @@ Repo root is this folder. Use absolute paths; the shell may start elsewhere.
 ## What we are building now (owner, Dec 25, the last word; replaces every earlier order)
 
 If `docs/LEAN.md`, `docs/LIFE.md` or `docs/STATUS.md` disagree with this, this wins. Finish what is half done, don't redo finished work.
-**Up to five subagents at once (owner, Dec 26 afternoon: "probably faster to work this with subagents max 5"; replaces "one job at a time").** Each agent
+**Subagents (up to five by the owner's word, three since the half load rule below) (owner, Dec 26 afternoon: "probably faster to work this with subagents max 5"; replaces "one job at a time").** Each agent
 owns its folders and one job, then takes the next one of its lane. Where a job below says "stop for approval", post the pictures and go on; the owner corrects
 afterwards. The Mac result still has to come from the owner.
+
+**Never more than half of this PC (owner, Dec 27: "don't go more than 50% of this pc ... so don't stress test this pc"; it crashed hard twice). This wins over every
+older line about slots and speed.** `tools/load.mjs` enforces it: jobs are pinned to half of the processor, one graphics card job at a time, at most two heavy jobs, and a job
+waits while the PC is over the limit or has under 9 GB free. Never go around the locks, never raise the limits. Big Blender work and every Cycles job on a graphics card run on
+the second machine only. No benchmark loops here (`?bench=10`), no parallel test runs with full workers. At most three subagents at once.
 
 **Names are close parodies (owner, Dec 26), as in the GTA games:** a car brand or shop may sound like the real one with a few letters changed, so the joke is obvious
 (Fjord, Merced-Benz). Never the exact real name. Badges, signs, colors and layouts stay our own drawings, no copied or traced logos. SJSU's own logos, seals and mascot stay out.
@@ -100,7 +105,7 @@ More rules that still hold:
   faults in another track: tell its owner once and go on.
 - Skip credits files, guides, lab polish and extra test suites. Only note the source URL and license of anything downloaded, one line.
 - Hand over the first version that works and looks right, in 15 lines or fewer, with numbers.
-- Pictures are the bottleneck: several views per job, and use the RTX 4090 freely, up to four jobs share it.
+- Pictures are the bottleneck: several views per job, one job at a time on the RTX 4090.
 
 ## Shared rules (lead-owned; ask the lead to change them)
 
@@ -113,7 +118,7 @@ More rules that still hold:
 - **Folders.** Write only inside your own folders (table below). Read anything.
 - **Git.** Only the lead runs git. Don't commit, stash, checkout or reset.
 - **npm.** Add packages only with `node tools/lock-run.mjs npm -- npm install <pkg>`.
-- **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. Up to four jobs run on the RTX 4090 at once while 4.5 GB of RAM are free; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
+- **GPU. NVIDIA cards only, shared.** The integrated AMD chip is off limits (owner's order); `igpu` now means the same line as `gpu`. One job at a time runs on the RTX 4090, and only while the PC is under half load; the lock sorts that out. Every Cycles render or bake and every browser screenshot runs through the lock:
   `node tools/lock-run.mjs gpu -- <command>`. Blender scripts enable only the card named in `SJSU_GPU_NAME`, by default the RTX 4090 (`tools/blender.mjs` sets it on the second machine). Screenshots use `tools/shot.mjs`, which fails if WebGL isn't on the 4090. Keep each GPU job short and release the lock.
 - **Performance.** Never judge frame rate on the 4090. The target is a MacBook Air at 1080p medium and a recent phone. Report draw calls, triangles, texture memory and download bytes instead.
 - **Light baking.** Bake only what holds at any hour: occlusion and sky visibility, plus a separate lamp layer that fades in at night. Sun and sky stay live.
@@ -196,7 +201,7 @@ The owner may turn this into a full game: a grounded, realistic open world with 
 ## Two machines for Blender
 
 The command stays `node tools/blender.mjs [--gpu] <script.py> [-- args]`. It sends each job to Atlas, a Linux machine with an NVIDIA GPU, reached over SSH. Browser screenshots stay on this PC.
-- **Where a job runs:** Atlas first, up to 6 CPU jobs and 3 GPU jobs at once, fewer when its other services are busy. After 3 minutes without a slot a job also lines up here. It runs here at once if Atlas is away, if the connection drops, or if it needs a file that may not leave this PC.
+- **Where a job runs:** Atlas first, up to 6 CPU jobs and 3 GPU jobs at once, fewer when its other services are busy. After 3 minutes without a slot a job also lines up here. CPU jobs run here if Atlas is away, if the connection drops, or if they need a file that may not leave this PC. Graphics card jobs (`--gpu`) never run here.
 - **Force one machine:** `--here` or `--atlas` before the script. Switch Atlas off for everyone: create the file `.tmp/atlas/off`. For one shell: `SJSU_REMOTE=off`.
 - **Inputs** travel by themselves when the script opens them. `refs/` and files in `.tmp/` with `ref` in the name are never sent, so scripts that read them run here.
 - **Outputs** come back only from the script's own folders: its folder under `blender/`, `public/{models,textures,data}/<its kind>/` and `.tmp/`. Anything else lands in `.tmp/atlas/held/` with a note. If a script fails, only its `.tmp/` files come back. `SJSU_HOLD=1` is a trial run: all results go to `.tmp/atlas/held/`.

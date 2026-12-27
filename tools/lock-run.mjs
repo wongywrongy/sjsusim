@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Run a command while holding a machine-wide lock, so agents don't fight over shared resources.
-//   node tools/lock-run.mjs gpu -- <command>       RTX 4090: up to GPU_SLOTS (4) at once while RAM is free
-//   node tools/lock-run.mjs heavy:3 -- <command>   up to 3 at once, and only while enough RAM is free
+//   node tools/lock-run.mjs gpu -- <command>       RTX 4090: one at a time
+//   node tools/lock-run.mjs heavy:3 -- <command>   heavy jobs: at most 2 at once, whatever number is asked for
 //   node tools/lock-run.mjs npm -- npm install earcut   one at a time, first come first served
 // The integrated AMD chip is off limits (owner's order), so "igpu" is the same line as "gpu".
 // "gpu" jobs also get the dev server on http://127.0.0.1:45170 for as long as they run.
-// LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. LOCK_MIN_FREE_GB (default 2) is the RAM a new
-// "heavy" job needs to find free; one job may always run. Locks and tickets of dead processes are cleared.
+// LOCK_WAIT_MIN (default 45) limits the wait; giving up exits with 75. Half load, the owner's order (tools/load.mjs): jobs
+// are pinned to half of the processor and start only while the PC is under half load with enough free memory. Locks and tickets of dead processes are cleared.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { freemem, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { needGpu, quietUntil, stepAside } from './quiet.mjs';
+import { noRoom, pin } from './load.mjs';
 
 const [spec, sep, ...cmd] = process.argv.slice(2);
 const [, asked, slotText] = /^([a-z0-9-]+)(?::(\d+))?$/i.exec(spec ?? '') ?? [];
@@ -24,8 +25,7 @@ if (!name || sep !== '--' || cmd.length === 0) {
 if (name === 'gpu') needGpu(cmd.join(' ').slice(0, 120));
 const quiet = quietUntil();
 if (quiet) stepAside();
-const slots = quiet ? 1 : Math.max(1, Number(name === 'gpu' ? process.env.GPU_SLOTS ?? 4 : slotText ?? 1));
-const minFree = slots > 1 ? Number(process.env.LOCK_MIN_FREE_GB ?? (name === 'gpu' ? 4.5 : 2)) * 2 ** 30 : 0;
+const slots = quiet ? 1 : Math.max(1, Math.min(name === 'gpu' ? 1 : 2, Number(slotText ?? 1)));
 const waitMs = Number(process.env.LOCK_WAIT_MIN ?? 45) * 60_000;
 const base = join(tmpdir(), `sjsu-campus-${name}`);
 const queue = `${base}.queue`;
@@ -53,11 +53,7 @@ const line = () => {
 // ---------- take a slot ----------
 const ownerless = new Map(); // lock folder without an owner file: a crash between the two steps
 function take() {
-  if (minFree) {
-    const running = lockDirs.map(owner).filter((o) => o && alive(o.pid));
-    if (running.length > 0 && freemem() < minFree) return null;
-    if (running.some((o) => Date.now() - Date.parse(o.since) < (name === 'gpu' ? 20_000 : 5000))) return null; // let the last one show its RAM use
-  }
+  if (slots > 1 && lockDirs.map(owner).some((o) => o && alive(o.pid) && Date.now() - Date.parse(o.since) < 8000)) return null; // let the last one show its load
   for (const dir of lockDirs) {
     try {
       mkdirSync(dir); // atomic: fails if someone else holds it
@@ -79,21 +75,25 @@ const release = () => { remove(join(queue, ticket)); if (held) { remove(held); h
 process.on('exit', release);
 
 const start = Date.now();
-let told = Date.now() - 45_000;
+let told = Date.now() - 45_000, full = null;
 for (;;) {
   const place = line().indexOf(ticket);
-  if (place <= 0) held = take();
+  if (place <= 0) {
+    full = name === 'npm' ? null : await noRoom(name);
+    if (!full) held = take();
+  }
   if (held) break;
   if (Date.now() - start > waitMs) { console.error(`[lock:${name}] gave up waiting (${place} ahead)`); process.exit(75); }
   if (Date.now() - told > 60_000) {
     told = Date.now();
-    console.error(`[lock:${name}] waiting, ${Math.max(0, place)} ahead, held by`, lockDirs.map(owner).filter(Boolean).map((o) => o.cmd));
+    console.error(`[lock:${name}] waiting, ${Math.max(0, place)} ahead, ${full ? `${full}, ` : ''}held by`, lockDirs.map(owner).filter(Boolean).map((o) => o.cmd));
   }
-  await sleep(place <= 0 ? 250 : 1000);
+  await sleep(place <= 0 ? (full ? 3000 : 500) : 1000);
 }
 remove(join(queue, ticket));
 
 // ---------- run ----------
+if (name !== 'npm') pin();
 // Real programs start directly. Only .cmd shims (npm, npx) need a shell on Windows; quote arguments so they survive it.
 const win = process.platform === 'win32';
 if (name === 'gpu') Object.assign(process.env, { SJSU_GPU_LOCKED: '1', SHOT_LOCKED: asked }); // tools started inside don't get in line again
