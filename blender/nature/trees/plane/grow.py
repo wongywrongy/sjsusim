@@ -236,8 +236,8 @@ def attempt(S, spec):
             mass = r.uniform(0.70, 1.12) if i % 3 else r.uniform(1.0, 1.18)
             reach = max(0.8, (R * wide * np.clip(mass, 0.78, 1.06) - 0.85 * size) / np.sin(steep) * 0.96)
             lift = T["lift"][0] if f < 0.5 else T["lift"][1]
-            if "aim" in T:                # a vase: each limb goes to its own place on the outline, first up, then out
-                z0, z1, x0, x1 = T["aim"]
+            if "aim" in T or "aim" in spec:                # a vase: each limb goes to its own place on the outline, first up, then out
+                z0, z1, x0, x1 = spec.get("aim", T.get("aim"))
                 x, y = R * (x0 + (x1 - x0) * f) * np.clip(mass, 0.80, 1.06) - 0.6 * size, H * (z0 + (z1 - z0) * f) * r.uniform(0.94, 1.03) - start[2]
                 reach, steep = np.hypot(x, y), np.arctan2(x, y) - np.radians(T["arch"])
             d0 = unit(out * np.sin(steep) + UP * np.cos(steep))

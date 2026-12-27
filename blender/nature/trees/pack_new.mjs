@@ -29,6 +29,7 @@ import sharp from 'sharp';
 const SPECIES = {
   plane: { twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.84, 0.755, 0.82], gain: [1.18, 1.55], green: 0.096 },
   elm: { twig: 'elmtwig', bough: 'elmbough', wood: 'fissured', tone: [1, 1, 1], gain: [1.09, 1.58], green: 0.082 },
+  mulberry: { twig: 'mulberrytwig', wood: 'fissured', tone: [1, 1, 1], gain: [1.02, 1.62], green: 0.09 },
   fan_palm: { slope: 0.05, raw: 'palms', twig: 'palmfan', wood: 'palmbark', wood2: 'boots', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
   date_palm: { slope: 0.03, raw: 'palms', twig: 'palmfeather', wood: 'date', tone: [1, 1, 1], gain: [1, 0.94], green: 0.1 },
   clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
@@ -226,12 +227,15 @@ for (const v of fresh) {
 }
 
 // ---------- pages of the other trees, and everybody's shadow ----------
-// Laid out as in pack.mjs: four level pages to a file at half their size, then the raised ones.
+// Laid out as in pack.mjs: four level pages to a file at half their size, then the raised ones. But the raised ones
+// first use up what the last file of level pages has left (its quarters hold four each), which often saves a whole file.
 const list = JSON.parse(readFileSync(resolve('public/models/nature/trees/old.json'), 'utf8'));
 const rest = list.variants.filter((v) => !(v.kind in SPECIES));
 const levelPages = Math.ceil(rest.length / 4);
-const raisedPages = Math.ceil(rest.length / 16);
 const levelFiles = Math.ceil(levelPages / 4);
+const spare = [];
+for (let q = levelPages; q < levelFiles * 4; q++) for (let k = 0; k < 4; k++) spare.push([levelPages - 1, (q & 1) * 512, ((q >> 1) & 1) * 512 + k * 128]);
+const raisedPages = Math.ceil(Math.max(0, rest.length - spare.length) / 16);
 const files = levelFiles + raisedPages;
 const sheet = (px) => ({ data: new Uint8Array(px * px * 4), width: px, height: px });
 function paste(to, from, x, y) {
@@ -241,7 +245,8 @@ const color = Array.from({ length: files }, () => sheet(2048));
 const vis = Array.from({ length: files }, () => sheet(1024));
 for (const [i, v] of rest.entries()) {
   const level = [i >> 2, 0, (i & 3) * 256];
-  const raised = [levelPages + (i >> 4), (i & 1) * 512, ((i >> 1) & 7) * 128];
+  const j = i - spare.length;
+  const raised = spare[i] ?? [levelPages + (j >> 4), (j & 1) * 512, ((j >> 1) & 7) * 128]; // page levelPages - 1 + n is file levelFiles - 1 + n
   v.at = { level, raised };
   const [x0, y0] = [(level[0] & 1) * 512, ((level[0] >> 1) & 1) * 512];
   paste(color[level[0] >> 2], half(await pixels(join(first, `far_${v.name}_level.png`)), true), x0 * 2, (y0 + level[2] / 2) * 2);

@@ -91,11 +91,11 @@ Limits per quality level are in `PLANS` (`index.ts`); `window.__stats.trees` sho
 
 ## Trees of the new kind
 
-`public/models/nature/trees/trees.json` is the list the game reads: trees of the new kind (London plane, elm and all palms so far) and, for every other species,
+`public/models/nature/trees/trees.json` is the list the game reads: trees of the new kind (London plane, elm, mulberry and all palms so far) and, for every other species,
 the first build. `?trees=old` shows the first build of all of them (`old.json`), to compare.
 
 - `blender/nature/trees/plane/`: every broadleaf tree. `leafy.py` holds the species as numbers, `grow.py` grows every leaf and twig, `high.py` renders it, `cards.py` writes the
-  game models, `build.py -- --species elm` runs it all (plane 9 minutes, elm 20). `look.py -- elm_0` renders the full tree in half a minute: get the shape right there first.
+  game models, `build.py -- --species elm` runs it all (plane 9 minutes, elm 20). `one_sheet=True` puts twigs and boughs on one sheet (1.75 MB less at medium; the mulberry). `look.py -- elm_0` renders the full tree in half a minute: get the shape right there first.
   A new species is an entry in `leafy.py`, leaf pictures in `sources/leaves/` and a line in `pack_new.mjs`.
 - `blender/nature/trees/plane/pictures.py`: the part every species shares: sheets, and the distant pictures and shadows from all sides.
 - `blender/nature/trees/palms/`: `spec.py` holds the palms as numbers, `fronds.py` models whole leaves, `shape.py` hangs them, `build.py` runs it (2 minutes).

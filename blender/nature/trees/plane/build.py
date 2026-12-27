@@ -50,8 +50,17 @@ def calm(L, share=0.4):
     return {**L, "hue": np.where(back, 0.04, L["hue"])}
 
 
+def cells(one):
+    """Where twig k and bough picture j sit: each kind on a sheet of its own, or the boughs smaller below the twigs."""
+    if one:                                   # a bough is under 50 pixels wide where the middle version takes over
+        return lambda k: ((k % 4) / 4, (k // 4) * 5 / 16, 1 / 4, 5 / 16), lambda j: ((j % 8) / 8, 5 / 8 + (j // 8) * 3 / 16, 1 / 8, 3 / 16)
+    return lambda k: ((k % 4) / 4, (k // 4) / 2, 1 / 4, 1 / 2), lambda j: ((j % 4) / 4, (j // 4) / 4, 1 / 4, 1 / 4)
+
+
 def sheets(twigs, boughs, parts, atlas, shape):
     """The near sheet (8 twigs) and the middle sheet (5 boughs from 3 sides). Returns where everything is."""
+    one = S.get("one_sheet", False)
+    twig_at, bough_at = cells(one)
     mats = high.materials(atlas)
     info = {"twig": [], "bough": []}
     color, data = np.zeros((SIZE, SIZE, 4)), np.zeros((SIZE, SIZE, 4))
@@ -65,14 +74,15 @@ def sheets(twigs, boughs, parts, atlas, shape):
         high.add_object("stems", s, mats["wood"], {"albedo": np.tile(wood_color, (len(s["pos"]), 1))})
         axes = cards.VIEWS[0]
         win = window_of(np.concatenate([m["pos"], s["pos"]]), axes)
-        cell = ((k % 4) / 4, (k // 4) / 2, 1 / 4, 1 / 2)
-        got = picture(mats, axes, win, SIZE // 4, SIZE // 2, 0.10)
+        cell = twig_at(k)
+        got = picture(mats, axes, win, round(SIZE * cell[2]), round(SIZE * cell[3]), 0.10)
         paste_cell(color, data, cell, *got)
         info["twig"].append(dict(window=win, cell=cell, outline=cards.tight(got[1], 5).tolist(), depth=float(np.mean(m["pos"] @ axes[2])), cover=float(got[1].mean())))
-    save(RAW, f"leaf_{KIND}twig", color, data)
+    if not one:
+        save(RAW, f"leaf_{KIND}twig", color, data)
+        color, data = np.zeros((SIZE, SIZE, 4)), np.zeros((SIZE, SIZE, 4))
+        data[..., :2] = 0.5
     log("twig sheet")
-    color, data = np.zeros((SIZE, SIZE, 4)), np.zeros((SIZE, SIZE, 4))
-    data[..., :2] = 0.5
     for k, b in enumerate(boughs):
         high.clear_objects()
         m = high.leaf_mesh(parts[k], shape, LEAF["grid"][1])
@@ -86,11 +96,11 @@ def sheets(twigs, boughs, parts, atlas, shape):
         for v, axes in enumerate(cards.VIEWS):
             j = k * 3 + v
             win = window_of(np.concatenate([m["pos"], s["pos"]]), axes, 0.02)
-            cell = ((j % 4) / 4, (j // 4) / 4, 1 / 4, 1 / 4)
-            got = picture(mats, axes, win, SIZE // 4, SIZE // 4, 0.35)
+            cell = bough_at(j)
+            got = picture(mats, axes, win, round(SIZE * cell[2]), round(SIZE * cell[3]), 0.35)
             paste_cell(color, data, cell, *got)
             info["bough"].append(dict(window=win, cell=cell, outline=cards.tight(got[1], 7, 0.12).tolist(), depth=float(np.mean(m["pos"] @ axes[2])), cover=float(got[1].mean())))
-    save(RAW, f"leaf_{KIND}bough", color, data)
+    save(RAW, f"leaf_{KIND}twig" if one else f"leaf_{KIND}bough", color, data)
     log("bough sheet")
     return info
 
