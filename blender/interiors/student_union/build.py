@@ -25,6 +25,7 @@ def make():
     ballroom.build(B)
     doors.outside(B)
     old_front(B)
+    lower.closed(B)
     return B
 
 

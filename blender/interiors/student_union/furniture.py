@@ -144,7 +144,6 @@ def pool_table():
             m.lathe((0.62 + row * 0.0497, (i - row / 2) * 0.0574, h - 0.04 + r), [(max(0.0005, math.sin(math.pi * k / 5) * r), -math.cos(math.pi * k / 5) * r) for k in range(6)], ("backglass", kinds[n]), 8)
             n += 1
     m.lathe((-0.64, 0.08, h - 0.04 + r), [(max(0.0005, math.sin(math.pi * k / 5) * r), -math.cos(math.pi * k / 5) * r) for k in range(6)], ("backglass", "#f6f3ea"), 8)
-    m.cyl((-1.30, -0.62, h + 0.013), (0.12, -0.80 + 0.12, h + 0.013), 0.013, ("oak", "#ffe6c0"), 7, r2=0.006, caps=True)
     return dict(mesh={"": m, "_lod1": f}, size=[2.84, 1.57, 0.8], solid=[[-X, -Y, X, Y, 0, h]], lod=11,
                 spots=[dict(kind="stand", p=[-1.9, 0], yawDeg=0), dict(kind="stand", p=[0.5, -1.25], yawDeg=90), dict(kind="stand", p=[-0.5, 1.25], yawDeg=-90)])
 
@@ -315,3 +314,6 @@ ITEMS.update(_shop)
 
 from .grocer import ITEMS as _grocer  # noqa: E402  the market's
 ITEMS.update(_grocer)
+
+from .screens import ITEMS as _screens  # noqa: E402  what is on the wall screens
+ITEMS.update(_screens)

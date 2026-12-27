@@ -69,7 +69,7 @@ Rooms are added here as they are checked against the owner's reference videos (l
 | King Library, 8 | Stairs, lifts, toilets, east half, south side | invented | repeats floor 6 | everything |
 | Student Union, lower | Bowling: 14 lanes, waiting seats, shoe desk, walls | real layout, estimated sizes | video 2025, floor plan for the outline and columns | west wall; exact places on the south wall; height of the low ceiling, about 0.2 m |
 | Student Union, lower | Snack room | real look, estimated sizes | video 2025 | size of the kitchen; what stands behind the counter; two coolers stand in for a vending machine |
-| Student Union, lower | Billiards: 8 tables, shelves, window to the coffee shop | real layout, estimated sizes | video 2025 | distance between tables, about 0.4 m; carpet pattern |
+| Student Union, lower | Billiards: 8 tables, shelves, window to the coffee shop | real layout, estimated sizes | video 2025 | distance between tables, about 0.4 m; which way each carpet block turns |
 | Student Union, lower | Coffee shop | real look and counter side, invented sizes | video 2025, through the window | everything away from the window |
 | Student Union, ground | Bookstore: front, soffit with ring lamps, slanted braces, slat walls, tills, stair down | real layout, estimated sizes | video 2024, floor plan for the outline and glass front | exact place of the stair; furniture places, frosted east windows, help desk and the whole textbook room below are invented |
 | Student Union, ground | Market west of the food court: wall coolers, till island with freezers, curved counter, bakery case, tile floor | real layout, estimated sizes | video 2024 | its place in the building; prices, goods and what is behind the counter are invented |

@@ -53,7 +53,7 @@ def piers(B):
     slats(B)
     # screen on the south pier, conduits below it, room number plate
     yf = -10.10
-    B.prop("screen_70", 36.69, yf + 0.06, -2.0, 90)
+    B.prop("screen_weather", 36.69, yf + 0.06, -2.0, 90)
     for u in (36.62, 36.70, 36.86):
         m.cyl((u, yf + 0.025, -2.97), (u, yf + 0.025, -1.95), 0.012, "steel", 6)
     m.box(38.95, yf, -2.23, 39.22, yf + 0.006, -2.15, ("satin", "#35626b"), skip="S")

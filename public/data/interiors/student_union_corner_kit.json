@@ -333,6 +333,11 @@
   "box_sign": {"size": [0.34, 0.48, 1.3], "solid": [[-0.17, -0.24, 0.17, 0.24, 0, 1.3]]},
   "lamp_amber": {"size": [0.11, 0.11, 1.06], "lights": [{"kind": "globe", "p": [0, 0, -1.1], "lm": 350, "k": 2700}], "lod": 9},
   "lamp_shade": {"size": [0.32, 0.32, 0.84], "lights": [{"kind": "globe", "p": [0, 0, -0.9], "lm": 450, "k": 2800}]},
+  "screen_strike": {"size": [0.05, 1.58, 0.91], "lod": 9},
+  "screen_rack": {"size": [0.05, 1.58, 0.91], "lod": 9},
+  "screen_news": {"size": [0.05, 1.58, 0.91], "lod": 9},
+  "screen_game": {"size": [0.05, 1.58, 0.91], "lod": 9},
+  "screen_weather": {"size": [0.05, 1.58, 0.91], "lod": 9},
   "fc_chair_ply": {"size": [0.5, 0.46, 0.84], "solid": [[-0.24, -0.2, 0.2, 0.2, 0, 0.83]], "lod": 7, "tints": ["#dfe8f6", "#c6cddc", "#a7a8b1", "#76727a"]},
   "fc_chair_poly": {
    "size": [0.5, 0.46, 0.83],

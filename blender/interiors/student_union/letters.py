@@ -35,10 +35,11 @@ def layout(text, size, font="serif", gap=0.0):
     return out, x - gap
 
 
-def word(m, a, b, z, size, text, color, font="serif", gap=0.0, off=0.002, depth=0.0, edge=None, align="c", arc=0.0, surf="satin"):
+def word(m, a, b, z, size, text, color, font="serif", gap=0.0, off=0.002, depth=0.0, edge=None, align="c", arc=0.0, surf="satin", uv=None):
     """A word on a wall seen from the right-hand side of a -> b, capitals `size` high, base line at z. depth > 0: raised that far, with
-    sides of `edge`. off: how far its face (its foot, when raised) stands before the wall. arc: how much higher the middle stands."""
-    from ..kit.mesh import area2, tint_of, triangulate
+    sides of `edge`. off: how far its face (its foot, when raised) stands before the wall. arc: how much higher the middle stands.
+    uv: one spot of the picture for all of it, as in Mesh.face (letters that glow on a screen)."""
+    from ..kit.mesh import REPEAT, area2, tint_of, triangulate
     L = math.dist(a[:2], b[:2])
     d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
     r = (d[1], -d[0])                                        # towards the viewer
@@ -50,7 +51,7 @@ def word(m, a, b, z, size, text, color, font="serif", gap=0.0, off=0.002, depth=
     e = c if edge is None else edge if isinstance(edge, tuple) else (surf, edge)
     for ring, holes in parts:
         q, tri = triangulate(ring, holes)
-        m._bucket(c).add([P(p, off + depth) for p in q], (r[0], r[1], 0), q, q, tint_of(c), tri)
+        m._bucket(c).add([P(p, off + depth) for p in q], (r[0], r[1], 0), q if uv is None else [(uv[0] * REPEAT[c[0]], uv[1] * REPEAT[c[0]])] * len(q), q, tint_of(c), tri)
         if depth:
             for loop, out in [(ring, 1)] + [(h, -1) for h in holes]:
                 loop = loop if area2(loop) * out > 0 else loop[::-1]

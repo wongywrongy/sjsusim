@@ -95,6 +95,8 @@ export interface InteriorData {
   cutExterior?: CutBox[];
   /** Cut out of the exterior along the sides of these boxes, through whatever is there: doorways in a wall that is one large surface, rooms. */
   openExterior?: CutBox[];
+  /** Rooms nothing outdoors can be seen from, through no door and no window: the campus is not drawn while the camera is in one (closed.ts). */
+  closed?: string[];
 }
 
 export type CutBox = [u0: number, v0: number, h0: number, u1: number, v1: number, h1: number];

@@ -108,6 +108,16 @@ def build(B):
     coffee(B)
 
 
+# Nothing outdoors can be seen from these, so the game leaves the campus out of the picture there.
+CLOSED = ["bowling", "snack", "billiards"]
+
+
+def closed(B):
+    """Adds the list to what the building writes."""
+    data = B.data
+    B.data = lambda *a, **k: dict(data(*a, **k), closed=CLOSED)
+
+
 def bowling(B):
     B.zone("bowling", sees=["atrium", "coffee"])
     dark = len(B.lights)
@@ -382,15 +392,15 @@ def waiting(B):
             a = math.radians(90 * k + 4 * i)
             B.prop("chair_sled", u + 0.72 * math.cos(a), -28.1 + 0.72 * math.sin(a), h, 90 * k + 4 * i + 180, 1)
     # south wall: boards, a screen, a window with shirts and balls, lockers in the corner
-    for u in (10.9, 9.5):
-        m.box(u - 0.62, S0, h + 1.05, u + 0.62, S0 + 0.03, h + 2.0, ("oak", "#e8c48c"), skip="S")
-        q = Paint(m, (u + 0.57, S0 + 0.03), (u - 0.57, S0 + 0.03), h)
-        q.box(0, 1.10, 1.14, 1.95, "#1f4f8f", "fabric")
+    for u in (10.1, 9.0):
+        m.box(u - 0.50, S0, h + 1.05, u + 0.50, S0 + 0.03, h + 2.0, ("oak", "#e8c48c"), skip="S")
+        q = Paint(m, (u + 0.45, S0 + 0.03), (u - 0.45, S0 + 0.03), h)
+        q.box(0, 1.10, 0.90, 1.95, "#1f4f8f", "fabric")
         q.layer()
         for i in range(6):
-            x, z = 0.08 + 0.36 * (i % 3), 1.16 + 0.40 * (i // 2 % 2)
-            q.box(x, z, x + 0.24, z + 0.31, ["#f1eee4", "#e9b417", "#dfe7ec", "#f1eee4", "#d98a7a", "#f1eee4"][i])
-    B.prop("screen_70", 12.0 - 0.05, S0 + 0.05, h + 1.98 - 0.0, 90)
+            x, z = 0.06 + 0.28 * (i % 3), 1.16 + 0.40 * (i // 2 % 2)
+            q.box(x, z, x + 0.22, z + 0.29, ["#f1eee4", "#e9b417", "#dfe7ec", "#f1eee4", "#d98a7a", "#f1eee4"][i])
+    B.prop("screen_strike", 11.50, S0 + 0.05, h + 1.98, 90)
     q = Paint(m, (6.7, S0), (1.7, S0), h)
     q.box(0, 0.86, 5.0, 2.12, "#e4e6e4")
     q.layer()
@@ -534,8 +544,8 @@ def snack(B):
     m.box(KW + 0.12, KN - 0.85, h, KE, KN - 0.36, h + 0.90, ("satin", "#d9dad6"), skip="BWE", top="steel")
     m.box(KE - 1.35, KN - 0.30, h + 1.09, KE - 0.75, KN + 0.20, h + 1.36, ("satin", "#23262a"), skip="B")      # napkins, straws
     B.stop((KW, KN + 0.30), (KE, KN + 0.30), h - 0.2, h + 1.09)
-    for i in range(8):
-        B.prop("bar_stool", 32.35 + 0.72 * i, KN + 0.78, h, 270)
+    for i in range(6):                                       # a metre apart: people get off sideways
+        B.prop("bar_stool", 32.35 + 1.0 * i, KN + 0.78, h, 270)
     B.spot("snack.order", "order", KE - 0.35, KN + 0.75, 270, "snack", h)
     for i in range(1, 6):
         B.spot("line.snack.%d" % i, "queue", KE - 0.35, KN + 0.75 + 0.7 * i, 270, "snack", h, of="snack.order", n=i)
@@ -591,15 +601,15 @@ def snack(B):
     exit_sign(B, SN - 0.35, (d0 + d1) / 2, top, 0)
     # furniture
     for i in range(6):
-        u = 32.3 + 1.72 * i
-        B.prop("table_small", u, N1 - 0.72, h, 0)
-        B.prop("chair_sled", u - 0.62, N1 - 0.72, h, 4 - 3 * (i % 3), 1)
-        B.prop("chair_sled", u + 0.62, N1 - 0.72, h, 178 + 4 * (i % 2), 1)
+        u, v = 32.3 + 1.72 * i, N1 - 1.08                    # off the wall, so that a person fits behind the chairs
+        B.prop("table_small", u, v, h, 0)
+        B.prop("chair_sled", u - 0.62, v, h, 4 - 3 * (i % 3), 1)
+        B.prop("chair_sled", u + 0.62, v, h, 178 + 4 * (i % 2), 1)
     for u, v in ((41.9, -24.45), (39.3, -24.1)):
         B.prop("table_bar", u, v, h, 0)
         for a in (40, 130, 220, 310):
             B.prop("bar_stool", u + 0.74 * math.cos(math.radians(a)), v + 0.74 * math.sin(math.radians(a)), h, a + 180 + (8 if a > 200 else -6))
-    for u in (40.55, 43.05):                                 # one at either side, the way to the coolers between them
+    for u in (40.85, 43.05):                                 # one at either side, the way to the coolers between them
         B.prop("table_small", u, -26.95, h, 90)
         for sg in (-1, 1):
             B.prop("chair_sled", u, -26.95 + 0.60 * sg, h, 180 + 90 * sg, 1)
@@ -624,7 +634,7 @@ def snack(B):
 def billiards(B):
     """Eight tables in two rows under the cream beams."""
     m, h = B.m, LO
-    m.flat(rect(SN, S2, E1, N1), h, CARPET)
+    carpet(m, SN, S2, E1, N1, h)
     m.flat(rect(SN, S1, SN + 0.16, -24.30), h + 0.001, ("rubber", "#3a3c3c"))
     beams(B, SN + 0.45, S1, E1, N1)
     # south: a recess under a low beam, a pier standing out of it with two panels
@@ -651,7 +661,7 @@ def billiards(B):
             B.prop("stool_high", a + (b - a) * (i + 0.5) / n, S2 + 0.66, h, 270, 2)
         B.stop((a, S2 + 0.34), (b, S2 + 0.34), h + 0.2, h + 1.05)
     for u, s in ((47.3, 1), (56.8, 2)):
-        B.prop("screen_70", u, S2 + 0.04, h + 1.75, 90)
+        B.prop("screen_rack" if s == 1 else "screen_game", u, S2 + 0.04, h + 1.75, 90)
         strip_light(B, (u - 2.2, -29.8, LOW - 0.05), (u + 2.2, -29.8, LOW - 0.05), r=0.035, lm=700, k=3800)
     # west: the box in the corner, the half wall in front of it
     bx, bv = 48.10, -22.40
@@ -679,7 +689,7 @@ def billiards(B):
     for i in range(3):
         B.prop("stool_high", a + 1.0 + 1.85 * i, N1 - 0.68, h, 90, 2)
     m.box(55.85, N1 - 0.10, h, 56.50, N1, TOP - 0.55, GREY, skip="BNT")
-    B.prop("screen_70", 56.17, N1 - 0.16, h + 2.62, 270)
+    B.prop("screen_news", 56.17, N1 - 0.16, h + 2.62, 270)
     c0, c1 = 57.15, 59.05                                    # the doors stand open, a pane at either side
     m.flat(rect(d0, N1, d1, COFFEE[1]), h + 0.001, T_GREY)
     B.walk("coffee.billiards", rect(d0, N1 - 0.05, d1, COFFEE[1] + 0.05), h)
@@ -708,6 +718,38 @@ def billiards(B):
     for v in (-22.2, -24.9, -27.7):
         for u in (45.2, 50.6, 55.9):
             strip_light(B, (u, v, TOP - 0.62), (u + 4.4, v, TOP - 0.62), r=0.034, lm=950, k=3800, tubes=2, gap=0.16, seg=1.45)
+
+
+def carpet(m, u0, v0, u1, v1, h):
+    """The maze pattern: rows of ochre and taupe blocks, dark lines in them that turn from block to block. Read off the video by eye
+    (blocks about 0.3 m, lines about 2 cm); which way each block turns is our own throw of the dice."""
+    rng = np.random.default_rng(29)
+    k = 0.32
+    dark = ("carpet", "#5b524a")
+    tones = [("carpet", c) for c in ("#877a66", "#7b736a", "#8d7d63", "#746e69", "#817462", "#706961")]
+    nu, nv = math.ceil((u1 - u0) / k), math.ceil((v1 - v0) / k)
+    for j in range(nv):
+        a, b = v0 + k * j, min(v1, v0 + k * (j + 1))
+        i, last = 0, -1
+        while i < nu:                                       # a run of one colour, two to five blocks long
+            n, c = int(rng.integers(2, 6)), int(rng.integers(len(tones)))
+            c = (c + 1) % len(tones) if c == last else c
+            m.flat(rect(u0 + k * i, a, min(u1, u0 + k * (i + n)), b), h, tones[c])
+            i, last = i + n, c
+        for i in range(nu):
+            x0, x1 = u0 + k * i, min(u1, u0 + k * (i + 1))
+            if x1 - x0 < 0.2 or b - a < 0.2:
+                continue
+            w, z, how = 0.011, h + 0.0022, int(rng.integers(5))
+            for s in (0.17, 0.39, 0.61, 0.83):
+                if how < 2:                                 # along the row
+                    m.flat(rect(x0 + 0.02, a + (b - a) * s - w, x1 - 0.02 * (how + 1), a + (b - a) * s + w), z, dark)
+                elif how < 4:                               # across it
+                    m.flat(rect(x0 + (x1 - x0) * s - w, a + 0.02, x0 + (x1 - x0) * s + w, b - 0.02 * (how - 1)), z, dark)
+                elif s < 0.7:                               # nested corners
+                    x, y = x0 + (x1 - x0) * s, a + (b - a) * s
+                    m.flat(rect(x - w, y - w, x + w, b - 0.02), z, dark)
+                    m.flat(rect(x + w, y - w, x1 - 0.02, y + w), z, dark)
 
 
 def table(B, u, v, yaw, n):
@@ -839,8 +881,8 @@ def coffee(B):
         B.prop("shelf_low", 58.9 - 1.0 * i + 0.5, v1 - 0.17, h, 270)
     B.prop("planter", 44.5, -0.8, h, 0)
     B.prop("planter", 52.3, -0.7, h, 0)
-    for u in (47.6, 51.6, 55.6):
-        B.prop("screen_70", u, v1 - 0.04, h + 2.35, 270)
+    for u, s in ((47.6, "screen_weather"), (51.6, "screen_news"), (55.6, "screen_game")):
+        B.prop(s, u, v1 - 0.04, h + 2.35, 270)
     for u in (47.0, 51.4, 55.8):
         for v in (-18.2, -14.2, -9.6, -4.6):
             downlight(B, u, v, top - 0.55, 0.14, 1700, 2900, square=False)

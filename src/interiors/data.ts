@@ -98,6 +98,7 @@ export function checkInterior(json: unknown): InteriorData {
   }
   for (const r of d.rooms) p.need(ring(r.ring) && r.hi > r.lo && zones.has(r.zone) && levels.has(r.level) && str(r.use), `room ${r.id}: bad outline, heights, level, use or zone`);
   for (const s of d.spots) p.need(s.p?.length === 3 && s.p.every(num) && num(s.yawDeg) && rooms.has(s.room), `spot ${s.id}: needs p, yawDeg and a room that exists`);
+  for (const r of d.closed ?? []) p.need(rooms.has(r), `closed: unknown room ${r}`);
   for (const z of d.zones) for (const s of z.sees) p.need(zones.has(s), `zone ${z.id}: sees unknown zone ${s}`);
   p.throwIfAny(name);
   return d;

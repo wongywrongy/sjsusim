@@ -79,12 +79,12 @@ def rack_bar():
         m.box(-0.27, y - 0.016, 0.03, 0.27, y + 0.016, 0.06, IRON)
         f.box(-0.02, y - 0.02, 0.0, 0.02, y + 0.02, 1.5, IRON, skip="BT")
     m.cyl((0, -0.76, 1.48), (0, 0.76, 1.48), 0.013, CHROME, 7)
-    for i in range(19):
-        y = -0.68 + 0.0755 * i
-        hang(m, y, 1.42, tinted([1.0, 0.86, 0.94][i % 3]))
+    for i in range(27):
+        y = -0.69 + 0.053 * i
+        hang(m, y, 1.42, tinted([1.0, 0.82, 0.92, 0.87][i % 4]), t=0.044, k=[1.0, 0.95, 1.03][i % 3])
         m.cyl((0, y, 1.41), (0, y, 1.49), 0.003, CHROME, 3)
     for i in range(9):
-        hang(f, -0.64 + 0.16 * i, 1.42, tinted([1.0, 0.88][i % 2]), t=0.09)
+        hang(f, -0.64 + 0.16 * i, 1.42, tinted([1.0, 0.86][i % 2]), t=0.14)
     return dict(mesh={"": m, "_lod1": f}, size=[0.56, 1.56, 1.52], solid=[[-0.27, -0.78, 0.27, 0.78, 0, 1.5]], lod=13, tints=CLOTHS,
                 spots=[dict(kind="stand", p=[0.65, 0], yawDeg=180), dict(kind="stand", p=[-0.65, 0], yawDeg=0)])
 
@@ -99,13 +99,13 @@ def rack_four():
         z = 1.52 - 0.16 * (q % 2)
         part = Mesh()
         part.cyl((0, 0, z), (0.44, 0, z), 0.010, CHROME, 6, caps=True)
-        for i in range(5):
-            x = 0.16 + 0.062 * i
-            front(part, x, 0, z - 0.05, tinted([1.0, 0.88][i % 2]), 0.92, ((0.09, 0.12, 0.06), "#e8e2d0") if i == 4 and q % 2 == 0 else None)
+        for i in range(9):
+            x = 0.10 + 0.041 * i
+            front(part, x, 0, z - 0.05, tinted([1.0, 0.84, 0.93][i % 3]), [0.92, 0.97, 0.90][i % 3] if i < 8 else 0.94, ((0.09, 0.12, 0.06), "#e8e2d0") if i == 8 and q % 2 == 0 else None)
         m.stamp(part, yaw=90 * q)
     for q in range(4):
         part = Mesh()
-        for x in (0.22, 0.41):
+        for x in (0.14, 0.24, 0.34, 0.43):
             front(part, x, 0, 1.47 - 0.16 * (q % 2), tinted(0.94), 0.92)
         f.stamp(part, yaw=90 * q)
     f.box(-0.03, -0.03, 0, 0.03, 0.03, 0.8, IRON, skip="BT")
@@ -131,8 +131,8 @@ def rack_cap():
             y = -0.58 + 0.15 * i
             m.box(*sorted((s * 0.08, s * 0.22))[:1], y - 0.055, 1.265, sorted((s * 0.08, s * 0.22))[1], y + 0.055, 1.265 + (0.18 if i < 3 else 0.12), tinted([1.0, 0.8, 0.9, 1.0][i]), skip="B")
         m.cyl((s * 0.20, -0.70, 1.16), (s * 0.20, 0.70, 1.16), 0.011, CHROME, 6)
-        for i in range(12):
-            y = -0.63 + 0.066 * i
+        for i in range(17):
+            y = -0.65 + 0.048 * i
             part = Mesh()
             hang(part, y, 1.11, tinted([0.9, 1.0, 0.8][i % 3]), k=0.98)
             m.stamp(part, at=(s * 0.20, 0, 0))

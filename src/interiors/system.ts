@@ -13,6 +13,7 @@ import type { GameContext, GameSystem } from '../../shared/types';
 import { CORNER, cornerOn } from '../../shared/corner';
 import type { AppContext } from '../app/context';
 import { setGlassCasts } from '../stream/shadow';
+import { hideOutdoors } from './closed';
 import { checkIndex, checkKit } from './data';
 import { Indoors } from './indoors';
 import { type FloorSource, createWorldQuery, installStoreys } from './player/storeys';
@@ -59,6 +60,8 @@ const ME = 'player view';
 /** The same building with Union Square and the south entrance at final quality (blender/interiors/student_union/build_corner.py). */
 const CORNER_DATA = 'data/interiors/student_union_corner.json';
 
+const ASIDE = [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const;
+
 const OPEN_AT = 3.2;
 const OPEN_TIME = 0.65;
 
@@ -86,6 +89,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
   let app: AppContext;
   const buildings: Building[] = [];
   const visuals = new Map<string, InteriorVisual>();
+  let showOutdoors: (() => void) | null = null;
 
   const self: InteriorSystem = {
     id: 'interiors',
@@ -116,6 +120,7 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
         const doors = entry.doors.filter((d) => d.opens).map((d) => [d.x, d.z] as [number, number]);
         buildings.push({ entry, stream: new Stream(doors, entry.outline), space: null, visual: null, turn: 0, held: false, leaves: {}, drawn: {}, hidden: [], ground: new Map(), look: 0, started: 0, readyMs: 0, waiting: [] });
       }
+      showOutdoors = hideOutdoors(app.scene, inClosedRoom, () => window.__game?.busy() ?? false);
       // Start with the building the player stands in or next to, so the first picture has it.
       const p = app.player.position;
       await Promise.all(buildings.filter((b) => b.stream.update(p.x, p.z) === 'load').map((b) => app.track(load(b))));
@@ -191,6 +196,8 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     dispose() {
       for (const b of buildings) unload(b);
       buildings.length = 0;
+      showOutdoors?.();
+      showOutdoors = null;
     },
   };
 
@@ -241,6 +248,19 @@ export function createInteriorSystem(options: InteriorOptions = {}): InteriorSys
     b.drawn = {};
     b.space = null;
     self.indoors?.leave(b.entry.id, ME);
+  }
+
+  /** In a room that nothing outdoors can be seen from? */
+  function inClosedRoom(x: number, y: number, z: number): boolean {
+    for (const { space, visual } of buildings) {
+      if (!visual || !space?.data.closed || !space.near(x, z)) continue;
+      const { closed } = space.data;
+      const room = space.roomAt(x, y, z);
+      if (!room || !closed.includes(room.id)) continue;
+      // In the opening to another room one still sees out through its windows: a step away from it one doesn't.
+      return ASIDE.every(([dx, dz]) => closed.includes(space.roomAt(x + dx, y, z + dz)?.id ?? room.id));
+    }
+    return false;
   }
 
   /** Part of another building's model? Models name their doors alike ("door_main"). Streaming calls a model's group "model:<id>". */

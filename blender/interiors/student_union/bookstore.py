@@ -302,7 +302,8 @@ def lights(B):
             m.flat(rect(u - s - 0.03, v - s - 0.03, u + s + 0.03, v + s + 0.03), CEIL - 0.003, ("satin", "#c9c3b4"), up=False)
             n += 1
             if n % 2:
-                B.light("panel", (u, v, CEIL - 0.08), 4300, 3500)
+                q = u - 1.1 if u == 53.2 else u + 0.9 if u == 58.5 else u     # the light of the panels beside the soffit comes from further off: no blotches on its side
+                B.light("panel", (q, v, CEIL - 0.08), 4300, 3500)
     for i in range(3):
         u = 47.2 + 2.3 * i
         m.flat(rect(u - s, 28.4, u + s, 29.0), SOFFIT - 0.006, "lamp_soft", up=False)

@@ -36,6 +36,7 @@ def make():
     ballroom.build(B)
     doors.outside(B)
     old_front(B)
+    lower.closed(B)
     fine = surfaces.INDEX["terrazzo_fine"]                   # smaller chips than the shared floor has
     for z in OURS:
         for t in B.zones[z].b["solid"].t:
