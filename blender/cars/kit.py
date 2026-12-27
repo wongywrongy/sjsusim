@@ -60,6 +60,16 @@ def wheel_far(n=12, r=0.325, width=0.235, rim=0.243, arms=5, slot="rim"):
 SIGNS = {"plate": (0.0, 0.0, 0.25, 0.125), "cluster": (0.5, 0.0, 1.0, 0.25), "screen": (0.0, 0.25, 0.5, 0.5), "stickers": (0.5, 0.25, 1.0, 0.5), "tape": (0.0, 0.5, 1.0, 0.5625), "vent": (0.0, 0.5625, 0.25, 0.6875), "small": (0.25, 0.5625, 0.5, 0.6875)}
 
 
+def flat_plate(c, n, out):
+    """The number plate for the lighter levels: a picture on the skin at c, `out` meters in front of it."""
+    n = np.asarray(n, float) * [1, 0, 1]
+    n = n / np.linalg.norm(n)
+    up = np.array([0, 0, 1]) - n * n[2]
+    up = up / np.linalg.norm(up)
+    q = lambda y, z: np.array([c[0], y, c[2]]) + up * z + n * out
+    return sign("plate", [q(0.145, 0.075), q(-0.145, 0.075), q(-0.145, -0.075), q(0.145, -0.075)]).set(tag=7)
+
+
 def sign(name, corners, slot="decal"):
     """A flat picture between four corners: top left, top right, bottom right, bottom left, seen from the front."""
     # a grid, not one quad: shade is measured at corners, and the outer ones often sit against a frame
@@ -134,7 +144,7 @@ def steering(make="Hyunday", r=0.182):
 
 
 def emblem(size, slot="chrome", deep=0.0025, make="Hyunday"):
-    """The badge of a make, our own drawings (spec.py, MAKES). Flat in the y z plane, facing +u, `size` wide; from +u, +y is right.
+    """The badge of a make, our own drawings (spec.py, MAKES). Flat in the y z plane, facing +u, `size` wide; drawn with y to the reader's right.
     Hyunday: two upright bands and between them a third one folded like a paper roof. Toyoga: half a disc on a straight bar, the
     sun on the horizon. Merced-Benz: a narrow shield split by one diagonal. Fjord: an F in a hexagonal nut. Tezla: a flat ring
     open at the bottom with a small ripple in the gap."""
@@ -179,7 +189,7 @@ def emblem(size, slot="chrome", deep=0.0025, make="Hyunday"):
             slab([(a, -0.36), (b, -0.36), (b, 0.36), (a, 0.36)])
             q, h = [(-0.285, -0.30), (0.0, 0.02), (0.0, 0.30), (-0.285, -0.02)], [0.5, 2.2, 2.2, 0.5]
             slab(q if s < 0 else [(-y, z) for y, z in q[::-1]], h if s < 0 else h[::-1])
-    return out
+    return out.moved(turn=[[1, 0, 0], [0, -1, 0], [0, 0, 1]])                 # drawn as it is read; y grows to the reader's left
 
 
 # ---------------------------------------------------------------- wheels: hub at 0, axle along y, outside toward +y

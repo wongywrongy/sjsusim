@@ -11,12 +11,14 @@ import { type CarFacts, type CarModel, LEVELS, MOVING, assemble, join, keyOf, pa
 import { loadShape, loadSheet } from './pictures';
 import { createContactMaterial } from '../streets/cars/material';
 
-type Four = [number, number, number, number];
+type Each = [number, number, number, number, number];
+/** The lightest level: also what throws every car's shadow. */
+const LAST = LEVELS - 1;
 /** Meters up to which each level is drawn, how many cars get it at most, and how many get a patch of shade. */
-export const SHARE: Record<QualityLevel, { reach: Four; most: Four; shade: number }> = {
-  low: { reach: [3, 8, 22, 100], most: [1, 2, 6, 40], shade: 20 },
-  medium: { reach: [6, 16, 42, 220], most: [1, 3, 10, 90], shade: 40 },
-  high: { reach: [10, 30, 80, 480], most: [3, 8, 30, 400], shade: 120 },
+export const SHARE: Record<QualityLevel, { reach: Each; most: Each; shade: number }> = {
+  low: { reach: [3, 8, 22, 50, 100], most: [1, 2, 6, 12, 40], shade: 20 },
+  medium: { reach: [6, 16, 42, 90, 220], most: [1, 3, 10, 26, 120], shade: 40 },
+  high: { reach: [10, 30, 80, 200, 480], most: [3, 8, 30, 90, 320], shade: 120 },
 };
 const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 2 } as const;
 const WHERE = { ...PANELS, satin: 7, stripe: 8 } as const;
@@ -134,11 +136,14 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     const pools = new Map<string, Pool>();
     const levels = states.map(() => -1);
     const roofed = states.map(() => false);
+    /** Behind the camera: only its shadow is drawn. */
+    const hidden = states.map(() => false);
+    const ahead = new Vector3(0, 0, 0), now = new Vector3();
     const values = states.map(look);
     const matrices = states.map((s) => standing(s));
     const seen = new Vector3(Infinity, 0, 0);
     let forced = -1, stale = true, gone = false;
-    let numbers: CarNumbers = { cars: states.length, shown: [0, 0, 0, 0], draws: 0, triangles: 0, textureMB: 0, geometryMB: 0 };
+    let numbers: CarNumbers = { cars: states.length, shown: [0, 0, 0, 0, 0], draws: 0, triangles: 0, textureMB: 0, geometryMB: 0 };
 
     /** The nearest cars get the fine levels, as many as the quality allows. A car keeps its level until another is clearly nearer, so nothing flickers. */
     function deal(eye: Vector3): void {
@@ -146,7 +151,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       states.forEach((s, i) => {
         const p = place(i, eye), d = Math.hypot(s.x - eye.x, s.z - eye.z, eye.y - s.y - 1.2);
         roofed[i] = p.roofed;
-        if (d < Math.min(p.reach, reach[3]) * (levels[i]! >= 0 ? 1.05 : 1)) near_.push({ i, d: levels[i]! >= 0 && levels[i]! < 3 ? d * (0.94 - 0.02 * (3 - levels[i]!)) : d });
+        if (d < Math.min(p.reach, reach[LAST]!) * (levels[i]! >= 0 ? 1.05 : 1)) near_.push({ i, d: levels[i]! >= 0 && levels[i]! < LAST ? d * (0.96 - 0.02 * (LAST - levels[i]!)) : d });
         else if (levels[i] !== -1) (levels[i] = -1), (stale = true);
       });
       near_.sort((a, b) => a.d - b.d);
@@ -159,8 +164,22 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
         if (l !== levels[i]) (levels[i] = l), (stale = true);
       }
     }
+    /** An instanced mesh is drawn whole, so cars that no turn of a few degrees could bring into the picture are left out of it. */
+    function turn(eye: Vector3, moved: boolean): void {
+      const { camera } = ctx;
+      camera.getWorldDirection(now);
+      if (!moved && now.dot(ahead) > 0.9945) return; // 6 degrees
+      ahead.copy(now);
+      const half = Math.atan(Math.tan((camera.getEffectiveFOV() * Math.PI) / 360) * Math.hypot(1, camera.aspect)) + 0.12;
+      states.forEach((s, i) => {
+        if (levels[i]! < 0) return;
+        const x = s.x - eye.x, y = s.y + 0.8 - eye.y, z = s.z - eye.z, d = Math.hypot(x, y, z);
+        const off = d > 7 && Math.acos(Math.max(-1, Math.min(1, (x * now.x + y * now.y + z * now.z) / d))) > half + Math.atan(3.2 / d);
+        if (off !== hidden[i]) (hidden[i] = off), (stale = true);
+      });
+    }
     function pool(s: CarState, level: number, roof: boolean, size: number): Pool {
-      const k = `${s.type}|${keyOf(s.mods, level)}|${level}${level === 3 && roof ? '|roofed' : ''}`;
+      const k = `${s.type}|${keyOf(s.mods, level)}|${level}${level === LAST && roof ? '|roofed' : ''}`;
       let p = pools.get(k);
       if (p && p.size < size) {
         for (const m of [p.solid, p.pane]) if (m) group.remove(m), m.geometry.dispose(), m.dispose();
@@ -169,7 +188,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       if (!p) {
         const g = shapeOf(s, level), n = Math.min(states.length, Math.max(4, Math.ceil(size * 1.5)));
         p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`) : null, size: n };
-        if (level === 3 && !roof) {
+        if (level === LAST && !roof) {
           // all cars throw the shadow of the lightest shape: the ones drawn finer stand at the end of its list, for the sun only
           const m = p.solid;
           m.castShadow = true;
@@ -184,14 +203,14 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     }
     function fill(): void {
       for (const p of pools.values()) (p.solid.count = 0), (p.solid.userData = { own: 0, all: 0 }), p.pane && (p.pane.count = 0);
-      const shown = [0, 0, 0, 0], under = new Matrix4(), size = new Vector3();
+      const shown = [0, 0, 0, 0, 0], under = new Matrix4(), size = new Vector3();
       contact.count = 0;
       const lists = new Map<string, number[]>();
       states.forEach((s, i) => {
         const level = levels[i]!;
-        if (level < 0) return;
+        if (level < 0 || hidden[i]) return;
         shown[level]!++;
-        const k = `${s.type}|${keyOf(s.mods, level)}|${level}|${level === 3 && roofed[i] ? 1 : 0}`;
+        const k = `${s.type}|${keyOf(s.mods, level)}|${level}|${level === LAST && roofed[i] ? 1 : 0}`;
         (lists.get(k) ?? lists.set(k, []).get(k)!).push(i);
         if (level < 3 && contact.count < contact.instanceMatrix.count) {
           const { width, length } = TYPES[s.type];
@@ -208,13 +227,13 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
         }
         p.solid.userData = { own: list.length, all: list.length };
       }
-      // the shadows of the finer ones
+      // the shadows of the finer ones and of those behind the camera
       const fine = new Map<CarType, number[]>();
-      states.forEach((s, i) => { if (levels[i]! >= 0 && levels[i]! < 3 && !roofed[i]) (fine.get(s.type) ?? fine.set(s.type, []).get(s.type)!).push(i); });
+      states.forEach((s, i) => { if (levels[i]! >= 0 && (levels[i]! < LAST || hidden[i]) && !roofed[i]) (fine.get(s.type) ?? fine.set(s.type, []).get(s.type)!).push(i); });
       for (const [type, list] of fine) {
-        const own = pools.get(`${type}||3`)?.solid.userData.own as number | undefined ?? 0;
-        const before = pools.get(`${type}||3`), p = pool(states[list[0]!]!, 3, false, own + list.length);
-        if (p !== before && own) states.forEach((s, i) => { if (s.type === type && levels[i] === 3 && !roofed[i]) put(p.solid, p.solid.count++, matrices[i]!, values[i]!); });
+        const own = pools.get(`${type}||${LAST}`)?.solid.userData.own as number | undefined ?? 0;
+        const before = pools.get(`${type}||${LAST}`), p = pool(states[list[0]!]!, LAST, false, own + list.length);
+        if (p !== before && own) states.forEach((s, i) => { if (s.type === type && levels[i] === LAST && !roofed[i] && !hidden[i]) put(p.solid, p.solid.count++, matrices[i]!, values[i]!); });
         let n = own;
         for (const i of list) put(p.solid, n++, matrices[i]!, values[i]!);
         p.solid.userData = { own, all: n };
@@ -249,8 +268,12 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       /** `force`: one level for all, for looking at it. */
       update(eye: Vector3, force = -1) {
         if (force >= 0) {
-          if (force !== forced || stale) levels.fill(force), (stale = true);
-        } else if (!(seen.distanceToSquared(eye) < 0.25)) seen.copy(eye), deal(eye);
+          if (force !== forced || stale) levels.fill(force), hidden.fill(false), (stale = true);
+        } else {
+          const moved = !(seen.distanceToSquared(eye) < 0.25);
+          if (moved) seen.copy(eye), deal(eye);
+          turn(eye, moved);
+        }
         forced = force;
         if (stale) fill(), (stale = false);
       },

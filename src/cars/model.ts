@@ -18,7 +18,7 @@ export interface CarFacts { axles: [z: number, x: number, radius: number, width?
 /** Nodes the player can move. Their names stay. */
 export const MOVING = ['door_L', 'door_R', 'seat_L', 'seat_R', 'steering'] as const;
 const ALWAYS = ['body', 'cabin', ...MOVING];
-export const LEVELS = 4;
+export const LEVELS = 5;
 
 const NAMES = ['position', 'normal', 'uv', '_surf'] as const;
 const KEEP = { position: [Float32Array, 3, false], normal: [Int16Array, 4, true], uv: [Float32Array, 2, false], _surf: [Uint8Array, 4, false] } as const;
@@ -95,7 +95,7 @@ export function wheelAt(model: CarModel, mods: CarMods, i: number): Matrix4 {
 
 /** Cars with the same key share one shape. */
 export const keyOf = (m: CarMods, level = 0) =>
-  level === 3 ? '' : (level ? [m.rim, m.stance, m.wing ? 'wing' : ''] : [m.rim, m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
+  level >= 3 ? '' : (level ? [m.rim, m.stance, m.wing ? 'wing' : ''] : [m.rim, m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
 
 /** Names of the parts a car shows at a level, without its wheels. Not every type has every part. */
 export function partsOf(model: CarModel, m: CarMods, level: number): string[] {
@@ -114,7 +114,7 @@ export function wheelParts(model: CarModel, m: CarMods, level: number, right: bo
 export function assemble(model: CarModel, own: CarMods, level: number): { solid: BufferGeometry; pane: BufferGeometry | null } {
   // far away all cars of a type share one shape: its first wheels, its height as sold
   const first = [...model.wheels.keys()].find((k) => k.endsWith('_far_3') && !k.startsWith(AFTERMARKET))!.split('_')[0]!;
-  const mods: CarMods = level === 3 ? { ...own, rim: first, stance: 'stock', wing: false } : own;
+  const mods: CarMods = level >= 3 ? { ...own, rim: first, stance: 'stock', wing: false } : own;
   const down = -STANCES[mods.stance].drop;
   const solid: Parameters<typeof join>[0] = [], pane: Parameters<typeof join>[0] = [];
   for (const name of partsOf(model, mods, level)) {

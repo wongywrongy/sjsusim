@@ -27,7 +27,7 @@ def outlines(car, P):
     u, y, z = (P[..., k].ravel() for k in range(3))
     out = {}
     us = np.arange(0.02, L - 0.02, 0.02)
-    top = np.array([z[np.abs(u - k) < 0.013].max() for k in us])
+    top = np.array([z[np.abs(u - k) < 0.02].max() for k in us])
     out["roof and hood line"] = (us, top, off(np.stack([us, top], -1), b.upper_pts))
     zs = np.arange(b.upper_pts[0, 1] + 0.02, belt, 0.02)
     for name, pick in (("nose", np.min), ("tail", np.max)):
@@ -52,7 +52,7 @@ def outlines(car, P):
 if __name__ == "__main__":
     for name in sys.argv[1:] or ["coupe"]:
         car = fleet.load(name)
-        P = even(car.SKIN, 260, 60, 130)[0]
+        P = even(car.SKIN, int(60 * car.L), 60, 130)[0]
         print("%s: length %.3f..%.3f, width %.3f of %.3f, height %.3f of %.3f, track %.3f %.3f" % (name, P[..., 0].min(), P[..., 0].max(), 2 * P[..., 1].max(), car.W, P[..., 2].max(), car.H, *car.track()))
         for k, (at, v, d) in outlines(car, P).items():
             i = np.argsort(-d)[:4]

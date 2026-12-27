@@ -1,12 +1,13 @@
 /**
- * Draws the parked cars: one BatchedMesh for every body at every level of detail, a second for the clear glass of the
+ * Draws the parked cars that have no new model yet (those: fleet.ts): one BatchedMesh for every body at every level of detail, a second for the clear glass of the
  * nearest ones, and one instanced patch of shade under each. The shapes come from public/models/streets/cars.glb
  * (blender/streets/build_cars.py). Cars in a garage are drawn only where they can be seen.
  */
 import { BatchedMesh, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, type Mesh, type OrthographicCamera, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
 import type { GameContext, QualityLevel } from '../../../shared/types';
 import { fileUrl } from '../data';
-import { type ParkedCar, SHAPES, SIZE } from './layout';
+import { type CarShape, type ParkedCar, SHAPES, SIZE } from './layout';
+import { openSky, sight, under } from './sight';
 import { createCarMaterial, createContactMaterial, createPaneMaterial } from './material';
 
 /** Meters up to which each level of detail is drawn; 0 leaves the level out. */
@@ -14,20 +15,15 @@ const REACH: Record<QualityLevel, [number, number, number, number]> = { low: [0,
 const PATCHES: Record<QualityLevel, [count: number, reach: number]> = { low: [24, 25], medium: [90, 60], high: [260, 130] };
 /** A sun view wider than this has shadow dots the size of a hand and more. Meters. */
 const WIDE = 100;
-/** Feet to eye, and a slope's worth: cars this far below the eye are on its deck. */
-const DECK: [number, number] = [-1.2, 3.3];
-/** How far cars on the player's own deck and between the decks (from the street) are drawn, times REACH's scale. */
-const ON_DECK = 85;
 
 export interface CarStats {
   cars: number;
-  shown: [number, number, number, number];
-  bytes: number;
+  shown: number[];
 }
 
 export interface Cars {
   group: Group;
-  stats: CarStats;
+  readonly stats: CarStats;
   update(eye: Vector3): void;
   dispose(): void;
 }
@@ -63,7 +59,9 @@ function batch(name: string, count: number, shapes: BufferGeometry[], material: 
   return { mesh, ids, bytes: v * 20 + i * 4 };
 }
 
-export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<Cars> {
+/** `all`: every parked car; the ones with a new model are left out. */
+export async function createCars(ctx: GameContext, all: readonly ParkedCar[]): Promise<Cars> {
+  const cars = all.filter((c) => !c.car);
   const [bytes, { parseGLB }] = await Promise.all([
     fetch(fileUrl(ctx, 'models/streets/cars.glb')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`cars.glb: HTTP ${r.status}`)))),
     import('../../app/gltf'),
@@ -96,15 +94,14 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
   const color = new Color();
   const paint = new Vector4();
   const list = cars.map((c) => {
-    const s = SHAPES.indexOf(c.shape);
+    const s = SHAPES.indexOf(c.shape as CarShape);
     const normal = new Vector3(-c.slope[0], 1, -c.slope[1]).normalize();
     const turn = new Quaternion().setFromUnitVectors(up, normal).multiply(new Quaternion().setFromAxisAngle(up, c.yaw));
     const matrix = new Matrix4().compose(new Vector3(c.x, c.y, c.z), turn, new Vector3(1, 1, 1));
     const id = body.mesh.addInstance(idOf[s]![3]!);
     body.mesh.setMatrixAt(id, matrix);
     color.setHex(c.color);
-    // under a deck a car sees the sky only through the open sides: the deeper in, the less
-    const roof = c.garage && !c.garage.roof ? Math.round(8 * (0.74 - 0.44 * Math.exp(-Math.max(0, c.garage.edge) / 6))) : 0;
+    const roof = Math.round(8 * (1 - openSky(c)));
     body.mesh.setColorAt(id, paint.set(color.r, color.g, color.b, 2 * roof + (c.metallic ? 1 : 0) + Math.min(0.94, Math.max(0.03, c.dirt))));
     body.mesh.setVisibleAt(id, false);
     const [L, W] = SIZE[c.shape];
@@ -122,13 +119,7 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
   shade.count = 0;
   group.add(shade);
 
-  /** Box around each garage's cars: x, z and the roof's height. */
-  const halls = new Map<string, [number, number, number, number, number]>();
-  for (const { garage: g, x, y, z } of cars) {
-    if (!g) continue;
-    const b = halls.get(g.id) ?? [x, x, z, z, y];
-    halls.set(g.id, [Math.min(b[0], x - 4), Math.max(b[1], x + 4), Math.min(b[2], z - 4), Math.max(b[3], z + 4), Math.max(b[4], y)]);
-  }
+  const seenFrom = sight(all, ctx.quality);
 
   // Cars under a deck have no sun to keep off the ground: they stay out of the shadow passes.
   let roofed: typeof list = [];
@@ -150,7 +141,7 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
 
   const paneIds: number[] = [];
   const seen = new Vector3(Infinity, 0, 0);
-  const stats: CarStats = { cars: cars.length, shown: [0, 0, 0, 0], bytes: body.bytes + (panes?.bytes ?? 0) };
+  const stats: CarStats = { cars: cars.length, shown: [0, 0, 0, 0] };
   return {
     group,
     stats,
@@ -166,21 +157,13 @@ export async function createCars(ctx: GameContext, cars: ParkedCar[]): Promise<C
         const { c } = p;
         const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y - c.y - 1.2);
         p.d = d;
-        let far = reach[3];
-        if (c.garage) {
-          const over = eye.y - c.y;
-          const b = halls.get(c.garage.id)!;
-          const within = eye.x > b[0] && eye.x < b[1] && eye.z > b[2] && eye.z < b[3] && eye.y < b[4] + 14;
-          if (within) far = over > DECK[0] && over < DECK[1] ? Math.min(far, ON_DECK) : 0;
-          else if (c.garage.roof) far = over > 0 || c.garage.edge < 5 ? far : 0;
-          else far = c.garage.edge < 7 ? Math.min(far, ctx.quality === 'high' ? 160 : 95) : 0; // between two decks, from the street
-        }
+        const far = Math.min(reach[3], seenFrom(c, eye));
         let level = d > far ? -1 : reach[0] && d < reach[0] * (p.level === 0 ? 1.12 : 1) ? 0 : d < reach[1] * (p.level === 1 ? 1.08 : 1) ? 1 : d < reach[2] * (p.level === 2 ? 1.05 : 1) ? 2 : 3;
         if (level >= 0) {
-          stats.shown[level as 0 | 1 | 2 | 3]++;
+          stats.shown[level]!++;
           if (level === 0) near.push(p);
           if (level < 3) detailed.push(p);
-          if (c.garage && !c.garage.roof) roofed.push(p);
+          if (under(c)) roofed.push(p);
           if (d < patchReach) patches.push(p);
         }
         if (level === p.level) continue;

@@ -93,8 +93,10 @@ class Shape:
         # ---- the lower body: outline up to the cowl, the belt under the glass, outline from the foot of the rear glass on
         front, back = points(beziers([*N[:i], (*N[i][:2], 0, 0)])), points(beziers([(*N[j][:2], 0, N[j][3]), *N[j + 1:]]))
         a, b = self.cowl[0] + 0.16, self.foot[0] - d.get("belt_end", 0.16)
+        under = B.under_pts                                                 # it starts at the tail and ends at the nose, half way up: the rest is not drawn twice
+        front, back = front[np.argmin(((front - under[-1]) ** 2).sum(1)) + 1:], back[:np.argmin(((back - under[0]) ** 2).sum(1))]
         u = np.linspace(a, b, 60)
-        self.body_line = np.concatenate([front, np.stack([u, self.belt_line(u) - d["belt_drop"]], -1), back, B.under_pts[1:-1]])
+        self.body_line = np.concatenate([front, np.stack([u, self.belt_line(u) - d["belt_drop"]], -1), back, under])
         self.low = Profile(self.body_line, calm=d.get("calm", 1.0))
         # ---- the cabin: windshield, roof, rear glass, both ends drawn on down into the body
         c = points(beziers([(*N[i][:2], 0, N[i][3]), *N[i + 1:j], (*N[j][:2], 0, 0)]), 40)
@@ -102,7 +104,7 @@ class Shape:
         s0, s1 = c[0] - c[4], c[-1] - c[-5]
         deep = min(self.cowl[1], self.foot[1]) - 0.30
         k0, k1 = (c[0, 1] - deep) / max(-s0[1], 1e-6), (c[-1, 1] - deep) / max(-s1[1], 1e-6)
-        k0, k1 = min(k0, 0.9 / abs(s0[0])), min(k1, 0.9 / max(abs(s1[0]), 1e-6))
+        k0, k1 = min(k0, 0.9 / abs(s0[0])), min(k1, 0.9 / max(abs(s1[0]), 1e-6), max(self.L - 0.12 - c[-1, 0], 0.03) / max(abs(s1[0]), 1e-6))     # not out through the tail
         self.high = Profile(np.concatenate([[c[0] + s0 * k0], c, [c[-1] + s1 * k1]]), calm=d.get("calm", 1.0))
         # ---- sides
         s = self.spec["section"]

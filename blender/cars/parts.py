@@ -550,7 +550,7 @@ class Parts:
         ds, dm, dc, dp = self.door()
         half, mid = self.extra(0)
         rest = join([self.handle(i) for i in range(1, len(D["handles"]))])
-        g = {"skin": 3600, "trim": 2700, "lamps": 1000, "small": 800, "one": 760, "extra": 200, **D.get("goals", {})}
+        g = {"skin": 2950, "trim": 2120, "lamps": 950, "small": 650, "one": 700, "extra": 200, "cabin": 1600, "door": 1200, "mirror": 480, "card": 440, **D.get("goals", {})}
         solid = [(L(body), -g["skin"]), (L(trim + frit + pf + pick(self.d, "under", "under")), -g["trim"]), (L(hl + tl + rs), -g["lamps"]), (L(self.face() + rest), -g["small"]), (L(pl + self.badges() + self.wipers()), g["one"]), (self.wells(), -150)]
         if D.get("fin", 0.30):
             solid.append((self.fin(), 126))
@@ -558,8 +558,8 @@ class Parts:
             solid.append((L(half), -g["extra"]))
         if len(mid.F):
             solid.append((L(mid), 420))
-        nodes = {"body": dict(solid=solid, pane=(glass + hc + tc + rc, -640)), "cabin": dict(solid=[(cab, 1900)]),
-                 "door_L": dict(solid=[(L(ds), 1400), (L(dm), 620), (L(dc), 560)], pane=(dp, 160), at=np.array([self.K.shuts[0][:, 0].min() + 0.06, self.car.W / 2 - 0.15, self.car.belt_line(self.K.shuts[0][-1, 0]) - 0.4])),
+        nodes = {"body": dict(solid=solid, pane=(glass + hc + tc + rc, -640)), "cabin": dict(solid=[(cab, g["cabin"])]),
+                 "door_L": dict(solid=[(L(ds), g["door"]), (L(dm), g["mirror"]), (L(dc), g["card"])], pane=(dp, 160), at=np.array([self.K.shuts[0][:, 0].min() + 0.06, self.car.W / 2 - 0.15, self.car.belt_line(self.K.shuts[0][-1, 0]) - 0.4])),
                  "steering": dict(solid=[(L(kit.steering(self.car.spec["make"])).moved(turn=rot("y", 22), by=self.steer), 620)], at=self.steer)}
         for k, s in (("seat_L", 1), ("seat_R", -1)):
             nodes[k] = dict(solid=[(L(kit.seat()).moved(by=self.hip * [1, s, 1]), 620)], at=self.hip * [1, s, 1])
@@ -634,6 +634,14 @@ class Parts:
         """[(Part, triangles, half of the car?)]: mirrors, fin, exhaust and whatever else the outline needs."""
         half, mid = self.extra(level)
         out = [(self.mirror(), (110, 40, 16)[level - 1], True)]
+        if level < 3:
+            z = float(np.mean([p[1] for p in self.D["plate"]["pts"]])) - 0.002
+            out.append((kit.flat_plate(self.on(REAR, [(0, z)])[0], self.SK.normal(self.on(REAR, [(0.02, z)]))[0], 0.003 * level), (8, 2)[level - 1], False))
+        if level == 1:
+            out.append((self.badges(), 220, False))
+            bars = [self.bar(*q[:4], -0.003, 0.004, 5) for o in self.D["openings"] for q in o.get("bars", [])]       # the grille stays a grille
+            if bars:
+                out.append((join(bars), 16 * len(bars), True))
         if len(half.F):
             out.append((half, len(half.F) if level > 1 else 120, True))
         if len(mid.F):

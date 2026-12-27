@@ -6,22 +6,28 @@
  * code keeps clear: crossings, corners, hydrants, driveways, bus stops, red curbs.
  */
 import type { ParkingSpot, RoadGraph, WalkGraph, XZ } from '../../../shared/types';
+import { type CarState, type CarType, TYPES, dealCar } from '../../cars/catalog';
 import { seeded } from '../line';
 import { stall } from '../paint';
 import { STREET_KINDS } from '../surface';
+import { openSky } from './sight';
 
+/** The simple shapes from before, for the kinds of car that have no new model yet. */
 export const SHAPES = ['sedan', 'hatch', 'crossover', 'suv', 'pickup', 'minivan'] as const;
 export type CarShape = (typeof SHAPES)[number];
-/** Length and width in meters, mirrors not counted (blender/streets/cars_spec.py). */
-export const SIZE: Record<CarShape, [length: number, width: number]> = {
+/** Length and width in meters, mirrors not counted (blender/streets/cars_spec.py, blender/cars/spec.py). */
+export const SIZE = {
+  ...Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, [t.length, t.width]])),
   sedan: [4.86, 1.84], hatch: [4.3, 1.79], crossover: [4.68, 1.88], suv: [5.05, 1.98], pickup: [5.82, 2.03], minivan: [5.2, 1.99],
-};
+} as Record<CarShape | CarType, [length: number, width: number]>;
 
 export interface ParkedCar {
   id: string;
   /** Id of the parking space it stands on. */
   spot: string;
-  shape: CarShape;
+  shape: CarShape | CarType;
+  /** Everything about a car with a new model; the fields here say the same. */
+  car?: CarState;
   /** sRGB. */
   color: number;
   /** Has flakes in its paint. */
@@ -60,12 +66,17 @@ export interface CarInput {
   garages: GarageSpots;
 }
 
-const MIX: [CarShape, number][] = [['sedan', 0.3], ['crossover', 0.3], ['hatch', 0.13], ['suv', 0.1], ['pickup', 0.09], ['minivan', 0.08]];
+/** What stands in San José's parking lots, by how often. */
+const MIX: [CarShape | CarType, number][] = [
+  ['compact_sedan', 0.26], ['compact_crossover', 0.27], ['electric_sedan', 0.1], ['pickup', 0.09], ['rear_drive_coupe', 0.04], ['hatch', 0.08], ['suv', 0.09], ['minivan', 0.07],
+];
 /** Colors by how often they are seen on California streets: [sRGB, share, metallic]. */
 const PAINTS: [number, number, boolean][] = [
   [0xe9eae8, 0.17, false], [0xdedcd4, 0.09, true], [0x0a0b0d, 0.14, false], [0x15171b, 0.08, true], [0x4a4e53, 0.11, true], [0x6b6e71, 0.05, true], [0x33363b, 0.05, true],
   [0xa7abae, 0.11, true], [0x1c3557, 0.04, true], [0x2b5286, 0.03, true], [0x141f33, 0.02, true], [0x86171b, 0.05, true], [0x4c0e14, 0.02, true], [0x2b3d31, 0.012, true], [0x8f8471, 0.012, true], [0x7d3b1b, 0.008, true], [0x6d8da1, 0.01, true],
 ];
+
+const isNew = (shape: ParkedCar['shape']): shape is CarType => shape in TYPES;
 
 function pick<T extends [unknown, number, ...unknown[]]>(list: T[], k: number): T {
   let r = k * list.reduce((n, o) => n + o[1], 0);
@@ -133,7 +144,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
   // cars already standing, by 8 m squares
   const taken = new Map<string, [number, number, number][]>();
   const cell = (x: number, z: number, g: string): string => `${g}${Math.floor(x / 8)},${Math.floor(z / 8)}`;
-  const circles = (x: number, z: number, yaw: number, shape: CarShape): [number, number, number][] => {
+  const circles = (x: number, z: number, yaw: number, shape: ParkedCar['shape']): [number, number, number][] => {
     const [L, W] = SIZE[shape];
     const s = L / 2 - W / 2;
     return [-s, 0, s].map((d) => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, W / 2]);
@@ -144,10 +155,14 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
       return true;
     });
 
-  const look = (key: string): Pick<ParkedCar, 'shape' | 'color' | 'metallic' | 'dirt'> => {
+  const look = (key: string): Pick<ParkedCar, 'shape' | 'color' | 'metallic' | 'dirt' | 'car'> => {
     const p = pick(PAINTS, seeded(`${key} color`));
     const d = seeded(`${key} dirt`);
-    return { shape: pick(MIX, seeded(`${key} shape`))[0], color: p[0], metallic: p[2], dirt: d < 0.12 ? 0.75 + d * 2 : 0.12 + 0.55 * d * d + 0.1 * d };
+    const dirt = d < 0.12 ? 0.75 + d * 2 : 0.12 + 0.55 * d * d + 0.1 * d;
+    const shape = pick(MIX, seeded(`${key} shape`))[0];
+    if (!isNew(shape)) return { shape, color: p[0], metallic: p[2], dirt };
+    const car = { ...dealCar(`car:${key}`, Math.floor(seeded(`${key} car`) * 2 ** 32), shape), dirt };
+    return { shape, color: car.paint, metallic: car.metallic, dirt, car };
   };
   const stand = (key: string, spot: string, x: number, z: number, yaw: number, extra?: Partial<ParkedCar>): void => {
     const l = look(key);
@@ -172,11 +187,13 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
       const k = cell(o[0], o[1], g);
       (taken.get(k) ?? taken.set(k, []).get(k)!).push(o);
     }
-    cars.push({ id: `car:${spot}`, spot, ...l, x, y, z, yaw, slope, ...(extra?.garage ? { garage: extra.garage } : {}) });
+    const at = { x, y, z, yaw, slope };
+    const car = l.car && { ...l.car, ...at, open: openSky(extra ?? {}) };
+    cars.push({ id: `car:${spot}`, spot, ...l, ...at, ...(car ? { car } : {}), ...(extra?.garage ? { garage: extra.garage } : {}) });
   };
 
   /** Where a car at the curb stands: beside the measured curb, along it. */
-  const atCurb = (p: ParkingSpot, shape: CarShape): { x: number; z: number; yaw: number; kerb: XZ } | null => {
+  const atCurb = (p: ParkingSpot, shape: ParkedCar['shape']): { x: number; z: number; yaw: number; kerb: XZ } | null => {
     const f = stall(p);
     const [L, W] = SIZE[shape];
     const [rx, rz] = [-f.dz, f.dx];
@@ -282,6 +299,6 @@ export function carOutline(c: ParkedCar): XZ[] {
 }
 
 /** Bottom and top of what stops a walker. */
-export const carHeight = (c: ParkedCar): { lo: number; hi: number } => ({ lo: c.y - 0.4, hi: c.y + 1.45 });
+export const carHeight = (c: ParkedCar): { lo: number; hi: number } => ({ lo: c.y - 0.4, hi: c.y + (isNew(c.shape) ? TYPES[c.shape].height : 1.45) });
 
 

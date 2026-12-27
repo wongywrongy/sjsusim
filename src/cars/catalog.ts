@@ -83,7 +83,7 @@ function pick<T>(r: () => number, list: readonly (readonly [number, T])[]): T {
 }
 
 /** Types people modify, by how often: a crossover is driven as it came. */
-const TUNED: Partial<Record<CarType, number>> = { rear_drive_coupe: 0.35 };
+const TUNED: Partial<Record<CarType, number>> = { rear_drive_coupe: 0.5, compact_sedan: 0.22 };
 
 /** `tuned` 0..1: how far its owner went. Left out, about one car in twelve is modified, more often the types people do that to. */
 export function dealCar(id: string, seed: number, type: CarType = 'rear_drive_coupe', tuned?: number): CarState {

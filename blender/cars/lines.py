@@ -139,8 +139,8 @@ class Lines:
         car, d = self.car, self.d
         z0 = d.get("door_low", car.spec["dims"]["clearance"] + 0.10)
         belt = lambda u: float(car.belt_line(u)) + 0.016
-        f = car.A0 + self.arch[0] + 0.115
-        a = d.get("door_front") or [(f + 0.01, z0), (f, z0 + 0.22), (f + 0.02, float(car.crease(f)) - 0.05), (min(self.belt_front + 0.02, f + 0.30), belt(self.belt_front + 0.02))]
+        f = d.get("door_at", car.A0 + self.arch[0] + 0.115)
+        a = d.get("door_front") or [(f + 0.01, z0), (f, z0 + 0.22), (f + 0.02, float(car.crease(f)) - 0.05), (self.belt_front + 0.02, belt(self.belt_front + 0.02))]
         b_ = d["pillars"][0][0]
         two = d.get("doors", 4) == 2
         r0 = car.A1 - self.arch[1]
@@ -158,7 +158,7 @@ class Lines:
         u = np.linspace(h["front"] + 0.02, corner[0] + 0.03, 40)
         zz = height_at(car.B.upper_pts, np.minimum(u, car.cowl[0] - 0.02)) - 0.05
         y = car.side(u, zz) - h["inset"][0]
-        y = y + (corner[1] + 0.040 - y[-1]) * smooth(0.35, 1.0, (u - u[0]) / (u[-1] - u[0]))
+        y = y + (corner[1] + 0.060 - y[-1]) * smooth(0.35, 1.0, (u - u[0]) / (u[-1] - u[0]))
         for _ in range(3):
             u0 = h["front"] + sn(y[0]) * 0.9
             y[0] = float(np.interp(u0, u, y))
@@ -176,6 +176,16 @@ class Lines:
         y_end = low[-1, 1] + 0.05
         lo = np.concatenate([low[i][:, :2], [[low[-1, 0] + 0.045, y_end]]])
         self.cowl = np.concatenate([lo + [0.02, 0], (lo - [w, 0])[::-1]])
+        # and its end, seen from the side: down the pillar's foot to the hood's last point, back to the door
+        c, e = self.shield3[0][-1], self.shuts[0][-1]
+        s0 = self.shuts[0]
+        u = np.array([c[0] - w - 0.02, c[0], e[0] + 0.02])
+        z = TOP.on(self.SK, np.stack([u, np.full(3, c[1] + 0.075)], -1))[:, 2] + 0.004      # the fender's top beside it
+        self.shelf = lambda v: np.interp(v, u, z)
+        up = s0[(s0[:, 1] > self.shelf(s0[:, 0])) & (s0[:, 0] > s0[-1, 0] - 0.12)]
+        up = up if len(up) else e[None]
+        self.foot_line = np.array([(c[0] + 0.02, c[2] - 0.02), (0.5 * (c[0] + e[0]), 0.5 * (c[2] + e[1]) - 0.012), (e[0], e[1] - 0.004)])
+        self.foot = np.concatenate([[(u[0], z[0]), (c[0] - w, c[2])], self.foot_line, up[::-1] - [0.002, 0], [(up[0][0] - 0.002, self.shelf(up[0][0])), (u[1], z[1])]])
 
     # ------------------------------------------------------------ both ends
     def face_lines(self):
@@ -199,15 +209,19 @@ class Lines:
     def cuts(self):
         car, d, g, s = self.car, self.d, GAP, []
         L = car.L
-        front, rear = (lambda u, y, z: u < 1.1), (lambda u, y, z: u > L - 1.3)
+        front, rear = (lambda u, y, z: u < 1.1), (lambda u, y, z: u > max(L - 1.3, car.A1))
         belt = lambda u, z, m=0.030: z < car.belt_line(u) + m
         roof = lambda u, y, z: z > car.belt_line(np.clip(u, car.cowl[0], car.foot[0])) - 0.02
         for line in self.shuts:
             s.append(Cut("gap", SIDE, strip(fine(line, 0.01), g), lambda u, y, z: belt(u, z) & (y > 0.3)))
         s.append(Cut("gap", SIDE, strip(fine(self.bottom, 0.01), g), lambda u, y, z: y > 0.3))
         s.append(Cut("gap", TOP, strip(fine(self.hood, 0.01), g), lambda u, y, z: z > self.hood_z))
-        c, e = self.shield3[0][-1], self.shuts[0][-1]                              # from the windshield's corner to the door
-        s.append(Cut("gap", SIDE, strip(fine(np.array([(c[0] + 0.02, c[2] - 0.02), (0.5 * (c[0] + e[0]), 0.5 * (c[2] + e[1]) - 0.012), (e[0], e[1] - 0.004)]), 0.01), g), lambda u, y, z: y > 0.4))
+        s.append(Cut("gap", TOP, strip(fine(np.array([self.hood[-1], self.hood[-1] - [0.004, 0.060]]), 0.005), g), lambda u, y, z: (z > self.hood_z) & (z < self.shield3[0][-1, 2] - 0.03)))      # in under the black corner
+        s.append(Cut("cowl", SIDE, self.foot, lambda u, y, z: y > 0.4, facing=0.5))
+        s.append(Cut("gap", SIDE, strip(fine(self.foot_line, 0.01), g), lambda u, y, z: y > 0.4))       # from the windshield's corner to the door
+        for q in d.get("seams", []):                                       # straight seams across an end: a bumper's top, the rim of a tailgate
+            (u0, u1), (z0, z1) = q.get("u", (-1, 9)), q.get("z", (-1, 9))
+            s.append(Cut("gap", VIEW[q["view"]], strip(fine(np.array(q["pts"], float), 0.01), g), lambda u, y, z, a=u0, b=u1, c=z0, e=z1: (u > a) & (u < b) & (z > c) & (z < e) & (y > -1), facing=q.get("facing", 0.0)))
         for at, line in zip([q["at"] for q in d["joints"]] + ["front"], self.joints):
             s.append(Cut("gap", self.lamp if at == "front" else self.back, strip(fine(line, 0.01), g), front if at == "front" else rear, facing=0.0))
         s.append(Cut("gap", self.lid if d.get("trunk") else REAR, strip(fine(self.gate, 0.01), g), (lambda u, y, z: u > car.roof_end[0] - 0.25), facing=-0.02))
@@ -224,7 +238,7 @@ class Lines:
         for p in self.patches:                                             # black panels, cladding, painted-in lines
             at = {"front": front, "rear": rear}.get(p.get("at"), lambda u, y, z: y > -1)
             s.append(Cut(p["label"], VIEW[p["view"]], p["poly"], at, facing=p.get("facing", 0.10)))
-        s.append(Cut("cowl", TOP, self.cowl, lambda u, y, z: z > car.cowl[1] - 0.12))
+        s.append(Cut("cowl", TOP, self.cowl, lambda u, y, z: (z > car.cowl[1] - 0.16) & ((y < self.shield3[0][-1, 1] - 0.03) | (z > self.shelf(u)))))
         if d.get("slit"):                                                  # the gap between a pickup's cab and its bed
             s.append(Cut("slit", SIDE, np.array(d["slit"], float), lambda u, y, z: y > -1))
         if d.get("bed"):

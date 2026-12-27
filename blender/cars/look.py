@@ -1,6 +1,7 @@
 """Early look at the bare surfaces: zebra stripes and clay, Cycles on the second machine.
 
-    node tools/blender.mjs --gpu blender/cars/look.py -- crossover
+    node tools/blender.mjs --gpu blender/cars/look.py -- crossover          the surface
+    node tools/blender.mjs --gpu blender/cars/look.py -- crossover cuts     where the lines run: every cut area in a flat color
 """
 import math
 import os
@@ -98,7 +99,66 @@ def shots(names, mat, objs, tag, size=(1100, 620), samples=48):
 
 
 VIEWS = {"front34": (40, 6.6, 1.55, 50, (0, 0, 0.55)), "side": (90, 8.2, 1.05, 60, (0, 0, 0.62)), "rear34": (142, 6.6, 1.6, 50, (0, 0, 0.6)), "front": (2, 7, 1.0, 62, (0, 0, 0.6)), "rear": (178, 7, 1.1, 62, (0, 0, 0.6)), "top": (62, 5.6, 4.6, 45, (0, 0, 0.5))}
-if __name__ == "__main__":
+COLORS = {"gap": "#050505", "glass": "#274b70", "frit": "#101820", "pillar": "#3a3f45", "seal": "#ff00ff", "head": "#ffffff", "tail": "#ff1010", "hood": "#4f9d4f", "fender": "#c9a227", "door": "#5b8def", "rdoor": "#93b6f5", "quarter": "#d98f3a", "trunk": "#7fd07f",
+          "bumper_front": "#b06bd6", "bumper_rear": "#8a4bb0", "roof": "#9fb7a0", "cab": "#c0c0c0", "scrap": "#ff66cc", "well": "#201008", "under": "#303030", "plate": "#ffff66", "reflector": "#ff8080", "clad": "#606060", "sill": "#606060", "lip": "#505050", "diffuser": "#505050", "black": "#111111", "skid": "#a0b0b0"}
+
+
+def cuts():
+    d = CAR.dense(even(CAR.SKIN, 230, 60, 110))
+    me = bpy.data.meshes.new("cuts")
+    v = np.stack([d.P[:, 1], d.P[:, 0] - L / 2, d.P[:, 2]], -1)
+    k = len(v)
+    me.from_pydata(np.concatenate([v, v * [-1, 1, 1]]).tolist(), [], np.concatenate([d.F, d.F[:, ::-1] + k]).tolist())
+    names = sorted(set(d.label))
+    print("[cuts]", names)
+    slot = {}
+    for i, n in enumerate(names):
+        key = n if n in COLORS else n.split("_")[0]
+        c = COLORS.get(key, "#00e0c0").lstrip("#")
+        m = bpy.data.materials.new(n)
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        em, out, geo, dot = (t.nodes.new("ShaderNode" + q) for q in ("Emission", "OutputMaterial", "NewGeometry", "VectorMath"))
+        em.inputs[0].default_value = (*[(int(c[j:j + 2], 16) / 255) ** 2.2 for j in (0, 2, 4)], 1)
+        dot.operation = "DOT_PRODUCT"
+        t.links.new(geo.outputs["Normal"], dot.inputs[0]); t.links.new(geo.outputs["Incoming"], dot.inputs[1]); t.links.new(dot.outputs["Value"], em.inputs[1]); t.links.new(em.outputs[0], out.inputs[0])
+        me.materials.append(m)
+        slot[n] = i
+    f = np.array([slot[x] for x in d.label], dtype=np.int32)
+    me.polygons.foreach_set("material_index", np.concatenate([f, f]))
+    o = bpy.data.objects.new("cuts", me)
+    bpy.context.scene.collection.objects.link(o)
+    for i, a in enumerate(CAR.A):
+        for s in (-1, 1):
+            wheel(s * CAR.track()[i], a - L / 2, CAR.radii[i], CAR.tw[i])
+
+
+def shot_cuts():
+    k = max(1.0, L / 4.4)
+    c, e = CAR.K.shield3[0][-1], CAR.K.lay([CAR.d["tail_lamp"][0]["pts"][2]])[0]
+    near = {"cowl": (c + [-0.55, 0.75, 0.55], c), "door": (c + [0.1, 1.3, 0.35], c + [0.15, 0, 0]), "tail": (e + [0.8, 0.45, 0.45], e)}
+    out = []
+    for n, (az, dist, h, lens, at) in {"front34": (40, 6.6, 1.5, 50, 0.55), "side": (90, 8.2, 0.9, 56, 0.6), "front": (0, 7, 0.8, 90, 0.6), "rear34": (142, 6.6, 1.6, 50, 0.6), "top": (90, 3.0, 9.0, 56, 0.5), "rear": (180, 7, 1.0, 90, 0.6), **{n: (None, *v, 38, 0) for n, v in near.items()}}.items():
+        a = math.radians(az or 0)
+        f = paths.scratch("cars", "%s_cuts_%s.png" % (CAR.file, n))
+        s = bpy.context.scene
+        put_ = lambda q: (q[1], q[0] - L / 2, q[2])
+        s.camera = render.camera("cuts" + n, put_(dist), put_(h), lens=lens) if az is None else render.camera("cuts" + n, (math.sin(a) * dist * k, -math.cos(a) * dist * k, h * k), (0, 0, at * CAR.H / 1.4), lens=lens)
+        s.render.resolution_x, s.render.resolution_y, s.render.filepath = 1200, 680, f
+        s.cycles.samples, s.cycles.use_denoising = 16, False
+        s.view_settings.view_transform = "Standard"
+        bpy.ops.render.render(write_still=True)
+        out.append(f)
+    render.sheet(out, paths.scratch("cars", CAR.file + "_cuts.jpg"), cols=3)
+
+
+if __name__ == "__main__" and "cuts" in ARGS:
+    scene.reset()
+    gpu.enable_optix()
+    cuts()
+    shot_cuts()
+elif __name__ == "__main__":
     scene.reset()
     gpu.enable_optix()
     p, n = even(CAR.SKIN)[:2]

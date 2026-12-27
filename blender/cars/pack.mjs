@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Thins out what blender/cars/build.py made (.tmp/cars/raw) into the files the game loads: public/models/cars/<name>.glb
-// with the near model and <name>_far.glb with the three lighter levels. A type's own wheels go into the same two files;
+// with the near model and <name>_far.glb with the four lighter levels. A type's own wheels go into the same two files;
 // wheels.glb holds the coupe's and the after-market ones.
 //
 //   node blender/cars/pack.mjs coupe crossover wheels
@@ -17,9 +17,11 @@ await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true;
 /** How much the turn of the paint's normals counts in the near model, beside its outline: its real normals come from the baked sheet. */
 const NEAR_PAINT = Number(process.env.NEAR_PAINT ?? 0.7);
+/** All near parts together stay under 30,000 triangles. */
+const NEAR_SHARE = 0.945;
 const TYPES = { f4: Float32Array, u1: Uint8Array, u4: Uint32Array };
 /** Triangles of a wheel at each level. */
-const WHEEL = { spin: [1800, 700, 220, 0], far: [0, 0, 0, 999], still: [240, 0, 0, 0], stillR: [240, 0, 0, 0] };
+const WHEEL = { spin: [1600, 700, 220, 0], far: [0, 0, 0, 999, 28], still: [240, 0, 0, 0], stillR: [240, 0, 0, 0] };
 
 function read(name) {
   const info = JSON.parse(readFileSync(join(root, `.tmp/cars/raw/${name}.json`), 'utf8'));
@@ -128,6 +130,78 @@ function flat(p) {
   return { ...weld(p, Uint32Array.from(keep)), reversed: wrong };
 }
 
+/** Thinning may pull the corner of a flat triangle onto the wall of a gap, and the wall's normal then draws a dark wedge on the panel. Such a corner gets the panel's own normal and place on the sheet back. */
+function mended(p) {
+  const index = p.index.slice(), P = p.position, N = p.normal, more = [], normals = [], n = p.slot.length;
+  const dot = (f, v) => f[0] * N[v * 3] + f[1] * N[v * 3 + 1] + f[2] * N[v * 3 + 2];
+  for (let t = 0; t < index.length; t += 3) {
+    const v = [index[t], index[t + 1], index[t + 2]];
+    if (v.some((i) => p.slot[i] !== 0)) continue;
+    const [a, b, c] = v.map((i) => i * 3);
+    const u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], w = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...f) || 1;
+    for (let k = 0; k < 3; k++) f[k] /= l;
+    const good = v.filter((i) => dot(f, i) > 0.93);
+    if (!good.length || good.length === 3) continue;
+    for (let k = 0; k < 3; k++) if (dot(f, v[k]) < 0.6) { more.push(v[k]); normals.push(f); index[t + k] = n + more.length - 1; }
+  }
+  if (!more.length) return { ...p, mended: 0 };
+  const grow = (a, w) => { const r = new a.constructor(a.length + more.length * w); r.set(a); more.forEach((v, i) => { for (let k = 0; k < w; k++) r[a.length + i * w + k] = a[v * w + k]; }); return r; };
+  const r = { ...p, position: grow(p.position, 3), normal: grow(p.normal, 3), uv: grow(p.uv, 2), slot: grow(p.slot, 1), layer: grow(p.layer, 1), tag: grow(p.tag, 1), sky: grow(p.sky, 1), index };
+  normals.forEach((f, i) => { r.normal.set(f, (n + i) * 3); if (r.uv[(n + i) * 2] >= 1) r.layer[n + i] = 0; });
+  return { ...r, mended: more.length };
+}
+
+/** Half a car ends at its middle. Thinning may pull that edge aside; back it goes, or a crack shows between the halves. */
+function closed(p) {
+  const key = (v) => `${p.position[v * 3].toFixed(5)},${p.position[v * 3 + 1].toFixed(5)},${p.position[v * 3 + 2].toFixed(5)}`;
+  const names = Array.from(p.slot, (_, v) => key(v)), used = new Map(), rim = new Set();
+  for (let t = 0; t < p.index.length; t++) {
+    const a = names[p.index[t]], b = names[p.index[t % 3 === 2 ? t - 2 : t + 1]], k = a < b ? `${a} ${b}` : `${b} ${a}`;
+    used.set(k, [(used.get(k)?.[0] ?? 0) + 1, a, b]);
+  }
+  for (const [n, a, b] of used.values()) if (n === 1) rim.add(a), rim.add(b);
+  names.forEach((k, v) => { if (rim.has(k) && Math.abs(p.position[v * 3]) < 0.12) p.position[v * 3] = 0; });
+}
+
+/** In the lighter levels a border between two colors may move or a triangle may span it. Each triangle then takes the color that lies under most of it in the dense model, all three corners. */
+function colored(p, dense) {
+  const CELL = 0.03, cells = new Map(), D = dense.position, id = (x, y, z) => (Math.round(x / CELL) + 512) * 4194304 + (Math.round(y / CELL) + 512) * 2048 + Math.round(z / CELL) + 512;
+  const face = (P, a, b, c) => { const u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); return [n.map((k) => k / (l || 1)), l / 2]; };
+  for (let t = 0; t < dense.index.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => dense.index[t + k] * 3), [n, area] = face(D, a, b, c);
+    if (area < 1e-9) continue;
+    const m = [0, 1, 2].map((k) => (D[a + k] + D[b + k] + D[c + k]) / 3), i = id(...m), v = dense.index[t];
+    if (!cells.has(i)) cells.set(i, []);
+    cells.get(i).push([m, n, dense.slot[v] * 65536 + dense.layer[v] * 256 + dense.tag[v]]);
+  }
+  const index = p.index.slice(), P = p.position, more = [], looks = [], n0 = p.slot.length;
+  let changed = 0;
+  for (let t = 0; t < index.length; t += 3) {
+    const v = [index[t], index[t + 1], index[t + 2]], [a, b, c] = v.map((k) => k * 3), [n, area] = face(P, a, b, c);
+    const own = v.map((k) => p.slot[k] * 65536 + p.layer[k] * 256 + p.tag[k]), votes = new Map();
+    const N = Math.min(12, Math.max(3, Math.ceil(Math.sqrt(area) / 0.02)));
+    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) {
+      const s = (i + 1 / 3) / N, r = (j + 1 / 3) / N, q = [0, 1, 2].map((k) => P[a + k] * (1 - s - r) + P[b + k] * s + P[c + k] * r);
+      let best = 0.09, look = -1;
+      for (let x = -2; x < 3; x++) for (let y = -2; y < 3; y++) for (let z = -2; z < 3; z++) for (const [m, dn, l] of cells.get(id(q[0] + x * CELL, q[1] + y * CELL, q[2] + z * CELL)) ?? []) {
+        const e = Math.hypot(m[0] - q[0], m[1] - q[1], m[2] - q[2]) + (dn[0] * n[0] + dn[1] * n[1] + dn[2] * n[2] < 0.4 ? 0.05 : 0);
+        if (e < best) { best = e; look = l; }
+      }
+      if (look >= 0) votes.set(look, (votes.get(look) ?? 0) + 1);
+    }
+    const most = votes.size ? [...votes].sort((x, y) => y[1] - x[1])[0][0] : own[0];
+    if (own.every((k) => k === most)) continue;
+    changed++;
+    v.forEach((k, i) => { if (own[i] !== most) { more.push(k); looks.push(most); index[t + i] = n0 + more.length - 1; } });
+  }
+  if (!more.length) return p;
+  const grow = (a, w) => { const r = new a.constructor(a.length + more.length * w); r.set(a); more.forEach((v, i) => { for (let k = 0; k < w; k++) r[a.length + i * w + k] = a[v * w + k]; }); return r; };
+  const r = { ...p, position: grow(p.position, 3), normal: grow(p.normal, 3), uv: grow(p.uv, 2), slot: grow(p.slot, 1), layer: grow(p.layer, 1), tag: grow(p.tag, 1), sky: grow(p.sky, 1), index };
+  looks.forEach((l, i) => { r.slot[n0 + i] = l >> 16; r.layer[n0 + i] = (l >> 8) & 255; r.tag[n0 + i] = l & 255; });
+  return { ...weld(r, index), reversed: p.reversed, recolored: changed };
+}
+
 function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
   p = parted(p);
   const q = weld(p, p.index);
@@ -140,7 +214,8 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
     for (let c = 0; c < 3; c++) a[i * 7 + c] = q.normal[i * 3 + c] * k;
     a.set(q.uv.subarray(i * 2, i * 2 + 2), i * 7 + 3);
     a[i * 7 + 5] = q.sky[i] / 255;
-    a[i * 7 + 6] = q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
+    // in the lighter levels: paint, glass and black trim keep to their own areas
+    a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 1 : 0.7) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
   }
   const w = [normal, normal, normal, 0.02, 0.02, 0.12, 1];
   const flags = ['Prune'];
@@ -149,7 +224,9 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
   if (index.length / 3 > goal * 1.25 && !hard) return thin(p, goal, { hard: true, normal: normal * 0.6, paint });
   // pruning must never drop a whole part (a mirror, a wheel well): then it stays, a little heavier
   if (!index.length || error * MeshoptSimplifier.getScale(q.position, 3) > 0.12) [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, null, goal * 3, 1, flags.filter((f) => f !== 'Prune'));
-  const done = flat(weld(q, index));
+  const thinned = flat(weld(q, index));
+  const done = mended(q.level && q.half ? colored(thinned, q) : thinned);
+  if (q.half && q.level) closed(done);
   return { ...done, error: error * MeshoptSimplifier.getScale(q.position, 3) };
 }
 
@@ -210,24 +287,26 @@ function pack(name) {
     });
   }
   const body = raw.parts.filter((p) => !p.wheel);
+  // the lightest level comes from the same dense model as the one before: hull, lamps, mirrors
+  body.push(...body.filter((p) => p.level === 3).slice(0, 3).map((p, i) => ({ ...p, name: 'far4', level: 4, goal: i ? p.goal : 210 })));
   const names = [...new Set(body.map((p) => p.name))];
   for (const n of names) {
     const mine = body.filter((p) => p.name === n);
     const glb = mine[0].level ? far : near;
     const done = mine.map((p) => {
-      const q = thin(p, p.goal, { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : NEAR_PAINT });
-      return [p.half ? { ...join_([q, mirrored(q)]), error: q.error, reversed: q.reversed } : q, p.pane ? 1 : 0];
+      const q = thin(p, p.level ? p.goal : Math.round(p.goal * NEAR_SHARE), { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : NEAR_PAINT });
+      return [p.half ? { ...join_([q, mirrored(q)]), error: q.error, reversed: q.reversed, recolored: q.recolored } : q, p.pane ? 1 : 0];
     });
     const groups = [0, 1].map((m) => done.filter((d) => d[1] === m).map((d) => d[0])).filter((g) => g.length);
     // the wing stands out against the sky, so the lighter levels wear it too
     for (const file of n === 'spoiler_wing' ? [near, far] : [glb]) file.node(n, groups.map((g) => file.primitive(join_(g), done.find((d) => d[0] === g[0])[1])), mine[0].origin);
     if (n.endsWith('_L') && !names.includes(n.replace('_L', '_R'))) glb.node(n.replace('_L', '_R'), groups.map((g) => glb.primitive(mirrored(join_(g)), done.find((d) => d[0] === g[0])[1])), [-mine[0].origin[0], mine[0].origin[1], mine[0].origin[2]]);
-    done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed]));
+    done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed, q.recolored]));
   }
   if (names.length) for (const glb of [near, far]) glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, tire: raw.tire, slots: raw.slots, layers: raw.layers };
   const save = (glb, file) => console.log(`${file}.glb ${(glb.write(join(root, `public/models/cars/${file}.glb`)) / 1048576).toFixed(2)} MB`);
   save(near, name);
   if (far.parts.length) save(far, `${name}_far`);
-  for (const [n, t, e, wrong, back] of report) console.log(`  ${n.padEnd(20)} ${String(t).padStart(6)} triangles, off by ${(1000 * e).toFixed(2)} mm${wrong > 0.01 ? `, ${(100 * wrong).toFixed(1)}% of faces against their normal` : ''}${back ? `, ${back} reversed` : ''}`);
+  for (const [n, t, e, wrong, back, colors] of report) console.log(`  ${n.padEnd(20)} ${String(t).padStart(6)} triangles, off by ${(1000 * e).toFixed(2)} mm${wrong > 0.01 ? `, ${(100 * wrong).toFixed(1)}% of faces against their normal` : ''}${back ? `, ${back} reversed` : ''}${colors ? `, ${colors} recolored` : ''}`);
 }
 for (const n of process.argv.slice(2)) pack(n);

@@ -175,7 +175,7 @@ def build(car):
             p, goal = v["pane"]
             raw.part(k, p, np.ones(len(p.P)), at=at, goal=abs(goal), half=goal < 0, pane=True)
         say("sky", k)
-    for level, goal in ((1, 9000), (2, 2900), (3, 760)):
+    for level, goal in ((1, 9000), (2, 2900), (3, 860)):
         p = P.far(level)
         near = [p.mirrored(), stand]
         raw.part("far%d" % level, p, calm(p, sky([(p, near)])[0]), goal=goal // 2, half=True, pane=False, level=level)

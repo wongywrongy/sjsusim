@@ -11,6 +11,7 @@
  */
 import type { GameContext, GameSystem, XZ } from '../../shared/types';
 import { type ParkedCar, carHeight, carOutline } from './cars/layout';
+import type { AppContext } from '../app/context';
 import type { Cars } from './cars/draw';
 import { hasFile, loadExits, loadPoints, track } from './data';
 import type { Flat } from './flat';
@@ -44,7 +45,7 @@ export function createStreetsSystem(): GameSystem {
   let flat: Flat | null = null;
   let props: Props | null = null;
   let signals: Signals | null = null;
-  let cars: Cars | null = null;
+  let cars: Cars[] = [];
   let gone = false;
   const seconds = (ctx: GameContext): number => {
     const c = (ctx as Shell).clock;
@@ -86,8 +87,8 @@ export function createStreetsSystem(): GameSystem {
     ctx.scene.add(props.group);
 
     if (!hasFile(ctx, 'models/streets/cars.glb')) return;
-    const [{ parkedCars }, { createCars }, { default: curbPaint }, { default: garages }, points] = await Promise.all([
-      import('./cars/layout'), import('./cars/draw'), import('./curb-paint.json'), import('./garage-spots.json'), loadPoints(ctx),
+    const [{ parkedCars }, { createCars }, { createFleet }, { default: curbPaint }, { default: garages }, points] = await Promise.all([
+      import('./cars/layout'), import('./cars/draw'), import('./cars/fleet'), import('./curb-paint.json'), import('./garage-spots.json'), loadPoints(ctx),
     ]);
     const spots = (kind: Item['kind']): XZ[] => items.filter((i) => i.kind === kind).map((i): XZ => [i.x, i.z]);
     const parked = parkedCars({
@@ -98,13 +99,15 @@ export function createStreetsSystem(): GameSystem {
     // cars on a deck stop only who stands there; the building around them is somebody else's outline
     const decks = collision?.group?.('streets:garages');
     for (const c of parked) (c.garage ? decks : collision)?.addRing?.(`streets:${c.id}`, carOutline(c), carHeight(c));
-    const drawn = await createCars(ctx, parked);
-    if (gone) return drawn.dispose();
     standing = parked;
-    cars = drawn;
-    cars.group.userData = cars.stats;
-    cars.update(ctx.camera.position);
-    ctx.scene.add(cars.group);
+    await Promise.all([createCars(ctx, parked), createFleet(ctx as AppContext, parked)].map(async (made) => {
+      const drawn = await made;
+      if (gone) return drawn.dispose();
+      cars.push(drawn);
+      Object.defineProperty(drawn.group.userData, 'stats', { get: () => drawn.stats, enumerable: true });
+      drawn.update(ctx.camera.position);
+      ctx.scene.add(drawn.group);
+    }));
   }
 
   return {
@@ -119,15 +122,14 @@ export function createStreetsSystem(): GameSystem {
     update(_dt, ctx) {
       flat?.update(ctx.camera.position);
       props?.update(ctx.camera.position, ctx.time.night, seconds(ctx));
-      cars?.update(ctx.camera.position);
+      for (const c of cars) c.update(ctx.camera.position);
     },
     dispose() {
       gone = true;
       flat?.dispose();
       props?.dispose();
-      if (cars) standing = [];
-      cars?.dispose();
-      cars = null;
+      if (cars.length) standing = [];
+      for (const c of cars.splice(0)) c.dispose();
       void import('./signals').then((m) => m.currentSignals() === signals && m.setCurrentSignals(null));
       flat = null;
       props = null;
