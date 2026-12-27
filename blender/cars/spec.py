@@ -50,7 +50,7 @@ CARS = [
      "traits": "upright tail with the spare wheel from Land Rover, flat hood and bumper that sticks out from Bronco, tall straight cabin from Toyota",
      "upper": [(0.10, 0.43, 0.05), (0.0, 0.48, 0.05), (0.0, 0.70, 0.04), (0.11, 0.735, 0.03), (0.10, 1.13, 0.06, 0.006), (1.38, 1.185, 0.05), (1.75, 1.79, 0.09, 0.02), (4.42, 1.80, 0.09, 0.008),
                (4.47, 0.75, 0.03), (4.56, 0.73, 0.04), (4.56, 0.52, 0.05), (4.44, 0.44, 0.05)],
-     "arch": "square", "arch_gap": 0.045, "roof_z": 1.87,
+     "arch": "square", "arch_gap": 0.045, "roof_z": 1.87, "front_low": 0.385, "rear_low": 0.375,
      "extras": [{"what": "spare", "path": [(4.53, 0.80, 0.05), (4.53, 1.55, 0.05), (4.78, 1.55, 0.06), (4.78, 0.80, 0.06)], "ring": (1.175, 0.385)}, {"what": "mount", "path": [(4.40, 1.05), (4.40, 1.30), (4.60, 1.30), (4.60, 1.05)]}],
      "belt": [(1.38, 1.155), (3.0, 1.16, 0.4), (4.46, 1.165)], "section": sec(zw=0.85, zf=0.72, tuck=0.05, turn=0.02, shelf=0.03, lean=0.10, roof_n=9, hood_n=12, flare=(0.05, 0.05), taper=(0.93, 0.93))},
     {"id": 6, "key": "pickup", "name": "Pickup", "make": "Fjord",

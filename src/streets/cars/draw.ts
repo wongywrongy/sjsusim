@@ -1,5 +1,5 @@
 /**
- * Draws the parked cars that have no new model yet (those: fleet.ts): one BatchedMesh for every body at every level of detail, a second for the clear glass of the
+ * Draws the parked cars that have no new model (the others: fleet.ts); since every kind has one, only the lab still shows these: one BatchedMesh for every body at every level of detail, a second for the clear glass of the
  * nearest ones, and one instanced patch of shade under each. The shapes come from public/models/streets/cars.glb
  * (blender/streets/build_cars.py). Cars in a garage are drawn only where they can be seen.
  */

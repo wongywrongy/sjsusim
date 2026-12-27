@@ -17,8 +17,8 @@ export const SHAPES = ['sedan', 'hatch', 'crossover', 'suv', 'pickup', 'minivan'
 export type CarShape = (typeof SHAPES)[number];
 /** Length and width in meters, mirrors not counted (blender/streets/cars_spec.py, blender/cars/spec.py). */
 export const SIZE = {
-  ...Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, [t.length, t.width]])),
   sedan: [4.86, 1.84], hatch: [4.3, 1.79], crossover: [4.68, 1.88], suv: [5.05, 1.98], pickup: [5.82, 2.03], minivan: [5.2, 1.99],
+  ...Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, [t.length, t.width]])),
 } as Record<CarShape | CarType, [length: number, width: number]>;
 
 export interface ParkedCar {
@@ -68,7 +68,7 @@ export interface CarInput {
 
 /** What stands in San José's parking lots, by how often. */
 const MIX: [CarShape | CarType, number][] = [
-  ['compact_sedan', 0.26], ['compact_crossover', 0.27], ['electric_sedan', 0.1], ['pickup', 0.09], ['rear_drive_coupe', 0.04], ['hatch', 0.08], ['suv', 0.09], ['minivan', 0.07],
+  ['compact_sedan', 0.19], ['compact_crossover', 0.25], ['midsize_sedan', 0.12], ['electric_sedan', 0.09], ['pickup', 0.09], ['rear_drive_coupe', 0.04], ['hot_hatch', 0.06], ['boxy_suv', 0.08], ['minivan', 0.08],
 ];
 /** Colors by how often they are seen on California streets: [sRGB, share, metallic]. */
 const PAINTS: [number, number, boolean][] = [

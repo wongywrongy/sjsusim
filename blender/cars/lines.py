@@ -216,7 +216,7 @@ class Lines:
             s.append(Cut("gap", SIDE, strip(fine(line, 0.01), g), lambda u, y, z: belt(u, z) & (y > 0.3)))
         s.append(Cut("gap", SIDE, strip(fine(self.bottom, 0.01), g), lambda u, y, z: y > 0.3))
         s.append(Cut("gap", TOP, strip(fine(self.hood, 0.01), g), lambda u, y, z: z > self.hood_z))
-        s.append(Cut("gap", TOP, strip(fine(np.array([self.hood[-1], self.hood[-1] - [0.004, 0.060]]), 0.005), g), lambda u, y, z: (z > self.hood_z) & (z < self.shield3[0][-1, 2] - 0.03)))      # in under the black corner
+        s.append(Cut("gap", TOP, strip(fine(np.array([self.hood[-1], self.hood[-1] - [0.004, self.d.get("hood", {}).get("in", 0.060)]]), 0.005), g), lambda u, y, z: (z > self.hood_z) & (z < self.shield3[0][-1, 2] - (0.0 if "in" in d.get("hood", {}) else 0.03))))      # in under the black corner
         s.append(Cut("cowl", SIDE, self.foot, lambda u, y, z: y > 0.4, facing=0.5))
         s.append(Cut("gap", SIDE, strip(fine(self.foot_line, 0.01), g), lambda u, y, z: y > 0.4))       # from the windshield's corner to the door
         for q in d.get("seams", []):                                       # straight seams across an end: a bumper's top, the rim of a tailgate

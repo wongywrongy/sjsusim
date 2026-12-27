@@ -87,6 +87,8 @@ class Shape:
         tw = self.spec["dims"]["tire_width"]
         self.tw = tw if isinstance(tw, tuple) else (tw, tw)
         N = self.N = [tuple(n) for n in B.upper_nodes]
+        for at, node in d.get("insert", []):                               # a point on a straight stretch, where glass ends and body begins
+            N.insert(at, tuple(node))
         i, j = d["cowl"], d["foot"]
         self.cowl, self.header, self.roof_end, self.foot = (np.array(N[k][:2]) for k in (i, i + 1, j - 1, j))
         self.belt_line = Line([tuple(p) for p in B.belt_pts[::3]], 0.03)

@@ -17,7 +17,7 @@ export interface Shown {
 interface Place { x: number; y: number; z: number; yaw: number; slope: [number, number]; garage?: ParkedCar['garage'] }
 const DEG = Math.PI / 180;
 /** The old shape next to each new type. */
-const OLD: Partial<Record<CarType, ParkedCar['shape']>> = { rear_drive_coupe: 'hatch', compact_crossover: 'crossover', compact_sedan: 'sedan', electric_sedan: 'sedan', pickup: 'pickup' };
+const OLD: Partial<Record<CarType, ParkedCar['shape']>> = { rear_drive_coupe: 'hatch', compact_crossover: 'crossover', compact_sedan: 'sedan', electric_sedan: 'sedan', pickup: 'pickup', midsize_sedan: 'sedan', sport_sedan: 'sedan', hot_hatch: 'hatch', boxy_suv: 'suv', minivan: 'minivan' };
 const ALL = Object.keys(TYPES) as CarType[];
 /** The right-hand lane of East San Fernando Street beside the Engineering Building, driving away from 7th Street. */
 const STREET = { x: -10.4, z: -206.7, yaw: Math.atan2(-70.66, 40.95) };

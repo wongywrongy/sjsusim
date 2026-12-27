@@ -288,7 +288,7 @@ function pack(name) {
   }
   const body = raw.parts.filter((p) => !p.wheel);
   // the lightest level comes from the same dense model as the one before: hull, lamps, mirrors
-  body.push(...body.filter((p) => p.level === 3).slice(0, 3).map((p, i) => ({ ...p, name: 'far4', level: 4, goal: i ? p.goal : 210 })));
+  body.push(...body.filter((p) => p.level === 3).map((p, i) => ({ ...p, name: 'far4', level: 4, goal: i ? p.goal : Math.round(p.goal * 0.49) })));
   const names = [...new Set(body.map((p) => p.name))];
   for (const n of names) {
     const mine = body.filter((p) => p.name === n);

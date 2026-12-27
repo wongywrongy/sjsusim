@@ -19,7 +19,7 @@ if __name__ == "__main__":
     rows = []
     for c in CARS:
         d = COUPE if c["key"] == "rear_drive_coupe" else DESIGNS.get(c["key"])
-        if d is None:
+        if d is None or not all(os.path.exists(os.path.join(HERE, "../../public/models/cars", d["file"] + end)) for end in (".glb", "_far.glb")):      # drawn, not built yet
             continue
         q = c["dims"]
         rows.append("  %s: { file: %s, name: %s, make: %s, length: %s, width: %s, height: %s, rims: %s, kit: %s }," % (

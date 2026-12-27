@@ -104,7 +104,7 @@ class Body:
         self.upper_nodes = [[round(v, 4) for v in q] for q in upper]
         first = self.upper_nodes[0]
         gc, ra, rb = d["clearance"], self.tires[0] / 2, self.tires[1] / 2
-        u = [[self.axles[1] + rb + 0.10, gc + 0.04, 0.10, 0], [self.axles[1] - rb - 0.05, gc, 0.10, 0], [self.axles[0] + ra + 0.05, gc, 0.10, 0], [self.axles[0] - ra - 0.02, min(gc + 0.03, first[1]), 0.08, 0]]
+        u = [[self.axles[1] + rb + 0.10, c.get("rear_low", gc + 0.04), 0.10, 0], [self.axles[1] - rb - 0.05, gc, 0.10, 0], [self.axles[0] + ra + 0.05, gc, 0.10, 0], [self.axles[0] - ra - 0.02, min(c.get("front_low", gc + 0.03), first[1]), 0.08, 0]]
         self.loop = beziers(self.upper_nodes + u, closed=True)      # the whole side outline in one closed path
         self.loop_pts = points(self.loop)
         p = self.loop_pts[:-1]

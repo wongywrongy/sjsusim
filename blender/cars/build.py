@@ -178,7 +178,7 @@ def build(car):
     for level, goal in ((1, 9000), (2, 2900), (3, 860)):
         p = P.far(level)
         near = [p.mirrored(), stand]
-        raw.part("far%d" % level, p, calm(p, sky([(p, near)])[0]), goal=goal // 2, half=True, pane=False, level=level)
+        raw.part("far%d" % level, p, calm(p, sky([(p, near)])[0]), goal=(car.d.get("goals", {}).get("far%d" % level, goal)) // 2, half=True, pane=False, level=level)
         q = P.far_lights(level)
         raw.part("far%d" % level, q, np.ones(len(q.P)), goal=len(q.F), half=True, pane=False, level=level)
         for q, goal, half in P.far_small(level):

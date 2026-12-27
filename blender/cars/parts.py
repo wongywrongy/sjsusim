@@ -381,14 +381,14 @@ class Parts:
         l[:, 2] += (r.get("up", 0.036) + 0.012) * smooth(0, foot, np.minimum(u - u0, u1 - u)) - 0.012        # the bar keeps its height over the roof
         return tube(l, r.get("r", 0.015), r.get("slot", "rim"), k, flat=1.25, up=(0, 1, 0))
 
-    def spare(self, n=40):
+    def spare(self, n=40, plain=False):
         """The spare wheel on the tail, in a hard cover."""
         u0, u1, z, r = self.D["spare"]
         w = u1 - u0
-        a = lathe([(0.0, w), (r * 0.55, w - 0.004), (r * 0.80, w - 0.020), (r * 0.86, w - 0.034), (r * 0.93, w - 0.030), (r - 0.012, w - 0.045), (r, w - 0.075), (r, 0.03), (r - 0.03, 0.0), (0.0, 0.0)], n, "trim", sharp=40)
+        a = lathe([(0.0, w - 0.012), (r * 0.80, w - 0.018), (r, w - 0.065), (r, 0.02)], n, "trim", sharp=30) if plain else lathe([(0.0, w), (r * 0.55, w - 0.004), (r * 0.80, w - 0.020), (r * 0.86, w - 0.034), (r * 0.93, w - 0.030), (r - 0.012, w - 0.045), (r, w - 0.075), (r, 0.03), (r - 0.03, 0.0), (0.0, 0.0)], n, "trim", sharp=40)
         a.slot[np.hypot(a.P[:, 0], a.P[:, 2]) < r * 0.80 + 1e-4] = "paint"
         a = a.moved(turn=[[0, 1, 0], [-1, 0, 0], [0, 0, 1]], by=(u0, 0, z))
-        return a + box((u0 - 0.05, 0, z), (0.16, 0.24, 0.24), 0.02, "trim", 0)
+        return a if plain else a + box((u0 - 0.05, 0, z), (0.16, 0.24, 0.24), 0.02, "trim", 0)
 
     def extra(self, level):
         """(half of the car's extra shapes, shapes in the middle)."""
@@ -399,7 +399,7 @@ class Parts:
             s = D["spoiler"]
             h = h + self.extruded(s["path"], s["half"], s.get("slot", "gloss"), s.get("sweep", 0.05), s.get("drop", 0.01), (14, 8, 4, 3)[level])
         if D.get("spare"):
-            m = m + self.spare((40, 24, 14, 10)[level])
+            m = m + self.spare((30, 26, 18, 12)[level], level > 0)
         return h, m
 
     def wing(self):
@@ -557,7 +557,7 @@ class Parts:
         if len(half.F):
             solid.append((L(half), -g["extra"]))
         if len(mid.F):
-            solid.append((L(mid), 420))
+            solid.append((L(mid), 700))
         nodes = {"body": dict(solid=solid, pane=(glass + hc + tc + rc, -640)), "cabin": dict(solid=[(cab, g["cabin"])]),
                  "door_L": dict(solid=[(L(ds), g["door"]), (L(dm), g["mirror"]), (L(dc), g["card"])], pane=(dp, 160), at=np.array([self.K.shuts[0][:, 0].min() + 0.06, self.car.W / 2 - 0.15, self.car.belt_line(self.K.shuts[0][-1, 0]) - 0.4])),
                  "steering": dict(solid=[(L(kit.steering(self.car.spec["make"])).moved(turn=rot("y", 22), by=self.steer), 620)], at=self.steer)}
@@ -642,10 +642,17 @@ class Parts:
             bars = [self.bar(*q[:4], -0.003, 0.004, 5) for o in self.D["openings"] for q in o.get("bars", [])]       # the grille stays a grille
             if bars:
                 out.append((join(bars), 16 * len(bars), True))
+        if level == 3 and self.D.get("far_grille"):                        # one flat black shape instead of teeth of the body's few triangles
+            for o in self.D["openings"]:
+                if o["label"] in self.D["far_grille"]:
+                    p = np.array([(max(y, 0.0), z) for y, z in o["pts"]], float)
+                    P = self.on(FRONT, p) - [0.012, 0, 0]
+                    n = len(P)
+                    out.append((facing(Part(P, None, np.array([(0, i, i + 1) for i in range(1, n - 1)]), "gloss"), (-1, 0, 0)), n, True))
         if len(half.F):
-            out.append((half, len(half.F) if level > 1 else 120, True))
+            out.append((half, {1: 120, 3: min(len(half.F), 72)}.get(level, len(half.F)), True))
         if len(mid.F):
-            out.append((mid, (160, 70, 40)[level - 1], False))
+            out.append((mid, len(mid.F), False))
         if level == 1:
             if self.D.get("fin", 0.30):
                 out.append((self.fin(), 50, False))

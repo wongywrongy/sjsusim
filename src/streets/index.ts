@@ -87,8 +87,8 @@ export function createStreetsSystem(): GameSystem {
     ctx.scene.add(props.group);
 
     if (!hasFile(ctx, 'models/streets/cars.glb')) return;
-    const [{ parkedCars }, { createCars }, { createFleet }, { default: curbPaint }, { default: garages }, points] = await Promise.all([
-      import('./cars/layout'), import('./cars/draw'), import('./cars/fleet'), import('./curb-paint.json'), import('./garage-spots.json'), loadPoints(ctx),
+    const [{ parkedCars }, { createFleet }, { default: curbPaint }, { default: garages }, points] = await Promise.all([
+      import('./cars/layout'), import('./cars/fleet'), import('./curb-paint.json'), import('./garage-spots.json'), loadPoints(ctx),
     ]);
     const spots = (kind: Item['kind']): XZ[] => items.filter((i) => i.kind === kind).map((i): XZ => [i.x, i.z]);
     const parked = parkedCars({
@@ -100,7 +100,9 @@ export function createStreetsSystem(): GameSystem {
     const decks = collision?.group?.('streets:garages');
     for (const c of parked) (c.garage ? decks : collision)?.addRing?.(`streets:${c.id}`, carOutline(c), carHeight(c));
     standing = parked;
-    await Promise.all([createCars(ctx, parked), createFleet(ctx as AppContext, parked)].map(async (made) => {
+    // the simple shapes from before are only loaded while some kind of car still needs them
+    const simple = parked.some((c) => !c.car) ? [import('./cars/draw').then((d) => d.createCars(ctx, parked))] : [];
+    await Promise.all([...simple, createFleet(ctx as AppContext, parked)].map(async (made) => {
       const drawn = await made;
       if (gone) return drawn.dispose();
       cars.push(drawn);
