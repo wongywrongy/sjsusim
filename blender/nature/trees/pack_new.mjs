@@ -19,13 +19,21 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 
 /**
- * Trees of the new kind. leaf, bark: the sheets of the first build they replace. twig, bough, wood: their own.
+ * Trees of the new kind. twig, bough: their leaf sheets, near and middle (one sheet for both if there is no bough). wood:
+ * their bark, wood2 the other bark of a palm; a name without its own file is a bark of the first build. raw: folder of the
+ * sheets, if several species share them.
  * tone: color of the leaves in the game next to their pictures. gain: brightness of the near model and the far pictures
  * against the middle model, measured where they change over (see README.md). green: mean green of the far pictures, linear.
+ * slope: at least this much (see `limits`), for sheets whose leaves end in loose tips.
  */
 const SPECIES = {
-  plane: { leaf: 'plane', bark: 'sycamore', twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.92, 0.83, 0.9], gain: [1.18, 1.55], green: 0.096 },
+  plane: { twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.84, 0.755, 0.82], gain: [1.18, 1.55], green: 0.096 },
+  fan_palm: { slope: 0.05, raw: 'palms', twig: 'palmfan', wood: 'palmbark', wood2: 'boots', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
+  date_palm: { slope: 0.03, raw: 'palms', twig: 'palmfeather', wood: 'date', tone: [1, 1, 1], gain: [1, 0.94], green: 0.1 },
+  clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
 };
+/** Leaf sheets whose gaps are the pattern of light under every crown. */
+const FLECKS = ['elm', 'oak'];
 const first = resolve('.tmp/trees/build');
 const rawOf = (kind) => resolve('.tmp/trees', kind);
 const models = resolve('public/models/nature/trees/new');
@@ -66,10 +74,20 @@ function half(im, color) {
   return { data: out, width: w, height: h };
 }
 const sizes = {};
+/** Is this a whole KTX2 file? A crash can leave one full of zeros or cut short. */
+function whole(file) {
+  if (!existsSync(file)) return false;
+  const b = readFileSync(file);
+  if (b.length < 104 || b.readUInt32LE(0) !== 0x58544bab) return false;
+  const levels = Math.max(1, b.readUInt32LE(40));
+  let end = 0;
+  for (let i = 0; i < levels; i++) end = Math.max(end, Number(b.readBigUInt64LE(80 + i * 24)) + Number(b.readBigUInt64LE(88 + i * 24)));
+  return end <= b.length && b.subarray(-512).some((v) => v !== 0);
+}
 async function texture(name, im, options) {
   const key = createHash('sha256').update(JSON.stringify([options, im.width, im.height])).update(im.data).digest('hex').slice(0, 32);
   const hit = join(cache, `${key}.ktx2`);
-  if (!existsSync(hit)) {
+  if (!whole(hit)) {
     const { log } = console;
     console.log = () => {};
     try {
@@ -127,14 +145,18 @@ function limits(im) {
 
 // ---------- leaves and bark ----------
 const slope = {};
+const own = new Set(); // sheets of the new kind
 for (const [kind, k] of Object.entries(SPECIES)) {
-  const raw = rawOf(kind);
+  const raw = rawOf(k.raw ?? kind);
   for (const s of [k.twig, k.bough]) {
+    if (!s || s in slope) continue;
     const im = await pixels(join(raw, `leaf_${s}.png`));
-    slope[s] = limits(im);
+    slope[s] = Math.max(limits(im), k.slope ?? 0);
     await family(`leaf_${s}`, im, true, COLOR, ['', '_1024', null, '_256']);
     await family(`leaf_${s}_data`, await pixels(join(raw, `leaf_${s}_data.png`)), false, DATA, ['', '_512', '_256']);
   }
+  if (own.has(k.wood) || !existsSync(join(raw, `bark_${k.wood}.png`))) continue;
+  own.add(k.wood);
   await family(`bark_${k.wood}`, await pixels(join(raw, `bark_${k.wood}.png`)), true, COLOR, ['', '_1024', null, '_256']);
   await family(`bark_${k.wood}_data`, await pixels(join(raw, `bark_${k.wood}_data.png`)), false, DATA, ['', '_512', '_256']);
 }
@@ -237,24 +259,33 @@ for (const [p, im] of shade.entries()) await family(`shade_${p}`, im, false, DAT
 
 // ---------- list ----------
 list.about = 'Written by blender/nature/trees/pack_new.mjs. Do not edit.';
-const layers = {};
-for (const [kind, k] of Object.entries(SPECIES)) {
-  const [leaf, bark] = [list.leaf.sheets.indexOf(k.leaf), list.bark.sheets.indexOf(k.bark)];
-  if (rest.some((v) => v.leaf === leaf || v.bark === bark || v.bark2 === bark)) throw new Error(`another tree uses the leaves or bark that ${kind} replaces`);
-  list.leaf.sheets[leaf] = `new/${k.twig}`;
-  list.bark.sheets[bark] = `new/${k.wood}`;
-  layers[kind] = { leaf, bark, leaf2: list.leaf.sheets.push(`new/${k.bough}`) - 1 };
+// Sheets: those of the first build that somebody still wears keep their order, the new ones follow.
+const wears = fresh.map((v) => {
+  const k = SPECIES[v.kind];
+  const bark = own.has(k.wood) ? `new/${k.wood}` : k.wood;
+  return { leaf: `new/${k.twig}`, leaf2: `new/${k.bough ?? k.twig}`, bark, bark2: v.second ? k.wood2 : bark };
+});
+const [oldLeaf, oldBark] = [list.leaf.sheets, list.bark.sheets];
+const leafNames = [...new Set([...oldLeaf.filter((_, i) => rest.some((v) => v.leaf === i)), ...wears.flatMap((w) => [w.leaf, w.leaf2])])];
+const barkNames = [...new Set([...oldBark.filter((n, i) => rest.some((v) => v.bark === i || v.bark2 === i) || wears.some((w) => w.bark === n || w.bark2 === n)), ...wears.flatMap((w) => [w.bark, w.bark2])])];
+for (const v of rest) {
+  v.leaf = leafNames.indexOf(oldLeaf[v.leaf]);
+  v.bark = barkNames.indexOf(oldBark[v.bark]);
+  v.bark2 = barkNames.indexOf(oldBark[v.bark2]);
 }
+list.flecks = FLECKS.map((n) => leafNames.indexOf(n));
+if (list.flecks.includes(-1)) throw new Error('the pattern of light under the crowns needs a sheet that is gone');
+list.leaf.sheets = leafNames;
+list.bark.sheets = barkNames;
 list.far = { pages: levelPages + raisedPages, levelPages, width: list.far.width, folder: 'new/', shades: shade.length };
 list.views = { files: fresh.map((v) => `new/far_${v.name}`), level: 12, raised: 4 };
 list.variants = [
   ...fresh.map((v, i) => {
     const k = SPECIES[v.kind];
-    const { leaf, leaf2, bark } = layers[v.kind];
     return {
-      name: `new/${v.name}`, kind: v.kind, leaf, leaf2, bark, bark2: bark,
-      height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, limits: [slope[k.twig], slope[k.bough]],
-      far: v.new.shade, at: { level: [0, 0, 0], raised: [0, 0, 0] }, shadeAt: v.shadeAt, view: { layer: i, half: v.new.half, windows: v.new.rows, mid: v.new.mid },
+      name: `new/${v.name}`, kind: v.kind, leaf: leafNames.indexOf(wears[i].leaf), leaf2: leafNames.indexOf(wears[i].leaf2), bark: barkNames.indexOf(wears[i].bark), bark2: barkNames.indexOf(wears[i].bark2),
+      height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, limits: [slope[k.twig], slope[k.bough ?? k.twig]],
+      far: v.new.shade, at: { level: [0, 0, 0], raised: [0, 0, 0] }, shadeAt: v.shadeAt, view: { layer: i, half: v.new.half, windows: v.new.rows, mid: v.new.mid, ...(v.new.palm && { palm: v.new.palm }) },
       look: { tone: k.tone, gain: k.gain, green: k.green },
     };
   }),

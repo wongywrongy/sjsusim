@@ -241,7 +241,7 @@ def set_pass(mats, what, axes, ao=0.25, depth=(0.0, 1.0)):
                 pale = new("ShaderNodeVectorMath")
                 pale.operation = "MULTIPLY"
                 link(mul.outputs[0], pale.inputs[0])
-                pale.inputs[1].default_value = (1.28, 1.22, 1.55)
+                pale.inputs[1].default_value = (1.28, 1.22, 1.55) if mats["leaf"].get("pale", 1) else (1, 1, 1)
                 vec = [i for i in mix.inputs if i.type == "VECTOR" and i.name in ("A", "B")]
                 link(mul.outputs[0], vec[0])
                 link(pale.outputs[0], vec[1])

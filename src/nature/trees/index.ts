@@ -88,6 +88,8 @@ export interface TreeSystem extends GameSystem {
   readonly root: Group;
   /** Lab only: draw every tree at one level (NEAR, MID, FAR), null = back to normal. */
   force(level: number | null): void;
+  /** Where tree i changes its level, see LevelPicker. */
+  changes(i: number): { far: number; near: number };
 }
 
 interface Model {
@@ -111,6 +113,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     uTrees: { value: null }, uVariants: { value: null }, uColor: { value: null }, uData: { value: null }, uFar: { value: null }, uFarVis: { value: null }, uShade: { value: null }, uViews: { value: null }, uViewsData: { value: null }, uSun: { value: new Vector3(0.3, 0.8, 0.5).normalize() },
   };
   let forced: number | null = null;
+  let pickerOf: LevelPicker | null = null;
   let gone = false;
   let run: ((dt: number, ctx: GameContext) => void) | null = null;
   const cleanup: (() => void)[] = [];
@@ -143,6 +146,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       4,
       plan,
     );
+    pickerOf = picker;
     const uses = new Uint32Array(manifest.variants.length);
     for (const v of variant) uses[v]!++;
     const used = manifest.variants.map((_, i) => i).filter((i) => uses[i]! > 0);
@@ -163,7 +167,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     }
     uniforms.uVariants.value = variantTexels(manifest);
     const smooth = (renderer.getContextAttributes()?.antialias ?? false) === true;
-    const materials: TreeMaterials = createTreeMaterials(uniforms, smooth, manifest.views && { level: manifest.views.level, raised: manifest.views.raised, anisotropy: app.settings.anisotropy });
+    const materials: TreeMaterials = createTreeMaterials(uniforms, smooth, manifest.views && { level: manifest.views.level, raised: manifest.views.raised, anisotropy: app.settings.anisotropy }, manifest.flecks);
     cleanup.push(() => {
       uniforms.uTrees.value?.dispose();
       uniforms.uVariants.value?.dispose();
@@ -304,7 +308,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
     });
     // 2. Leaves and bark, then the middle models of whatever stands closest. The elm and oak leaves are always needed:
     //    they are also the pattern of light under any crown.
-    const wanted = new Set<number>([1, 3]);
+    const wanted = new Set<number>(manifest.flecks ?? [1, 3]);
     for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.variants[v]!.leaf2 ?? manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark2);
     const surfaces: Promise<void>[] = [];
     for (const layer of [...wanted].sort((a, b) => a - b)) {
@@ -456,6 +460,7 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       advanceWind(dt, root);
       run?.(dt, ctx);
     },
+    changes: (i) => pickerOf?.changes(i) ?? { far: 0, near: 0 },
     force(level) {
       forced = level;
     },

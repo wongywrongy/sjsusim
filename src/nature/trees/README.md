@@ -91,15 +91,18 @@ Limits per quality level are in `PLANS` (`index.ts`); `window.__stats.trees` sho
 
 ## Trees of the new kind
 
-`public/models/nature/trees/trees.json` is the list the game reads: trees of the new kind (London plane so far) and, for every other species, the
-first build. `?trees=old` shows the first build of all of them (`old.json`), to compare.
+`public/models/nature/trees/trees.json` is the list the game reads: trees of the new kind (London plane and all palms so far) and, for every other species,
+the first build. `?trees=old` shows the first build of all of them (`old.json`), to compare.
 
 - `blender/nature/trees/plane/`: `grow.py` grows every leaf and twig, `high.py` renders it, `cards.py` writes the game models, `build.py` runs it all (9 minutes).
+- `blender/nature/trees/plane/pictures.py`: the part every species shares: sheets, and the distant pictures and shadows from all sides.
+- `blender/nature/trees/palms/`: `spec.py` holds the palms as numbers, `fronds.py` models whole leaves, `shape.py` hangs them, `build.py` runs it (2 minutes).
+  Near, middle and far wear the same frond sheet. A palm's crown keeps its size while the trunk takes the height, also in the distant pictures (`PalmView`).
 - `node blender/nature/trees/pack_new.mjs` then writes the game files. Its table `SPECIES` says which species are of the new kind.
 - Near: one card per twig. Middle: whole branches as pictures from three sides. Far: 12 sides at eye level and 4 from above, with facing, depth and light.
   Between two sides the picture changes patch by patch, moved by depth, so it neither blurs nor jumps.
 - `tone` and `gain` in `SPECIES` set the color of the leaves and match the three versions in brightness. After a change, measure again:
-  `/labs/trees/?scene=garden&wind=0`, then `__walk([180, 147, 120, 38, 30, 5])`.
+  `/labs/trees/?scene=garden&wind=0`, then `__walk([142, 113, 60, 36, 20], 'fan_palm_3')` (one short walk per species; numbers under `levels`).
 
 ## Looking at them
 

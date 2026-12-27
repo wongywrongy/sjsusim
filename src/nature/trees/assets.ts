@@ -16,6 +16,16 @@ import type { VariantSize } from './placement';
 export const MODELS = 'models/nature/trees/';
 export const TEXTURES = 'textures/nature/trees/';
 
+/** A palm's crown keeps its size while the trunk takes the height, so its pictures are stretched in two parts. Meters. */
+export interface PalmView {
+  /** Height of the top of the trunk. */
+  neck: number;
+  /** Where crown and trunk part in the pictures: seen level, seen from above. */
+  cut: [number, number];
+  /** Width of the trunk's part as a share of the crown's. */
+  strip: number;
+}
+
 /** One built tree, as listed in trees.json. */
 export interface TreeVariant extends VariantSize {
   name: string;
@@ -40,12 +50,14 @@ export interface TreeVariant extends VariantSize {
   /** Color of its leaves next to their pictures; brightness of the near model and of the distant pictures against the middle model; mean green of the latter. */
   look?: { tone: [number, number, number]; gain: [near: number, far: number]; green: number };
   /** Distant pictures from all sides: layer, half width in meters, window (half width, low, high) level and raised. */
-  view?: { layer: number; half: number; windows: [number[], number[]]; mid: number };
+  view?: { layer: number; half: number; windows: [number[], number[]]; mid: number; palm?: PalmView };
   /** Where its pictures are: page, x, y in pixels of a 1024 page. See `pictureCorners` for where that is in the files. */
   at: { level: [number, number, number]; raised: [number, number, number] };
 }
 
 export interface TreeManifest {
+  /** The two leaf sheets whose gaps are the pattern of light under any crown. */
+  flecks?: [number, number];
   leaf: { sheets: string[] };
   bark: { sheets: string[] };
   /** width: pixels of one level picture. folder: where the pages are. shades: files with shadow pictures, if not only of these pages. */

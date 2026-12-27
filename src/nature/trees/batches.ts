@@ -57,17 +57,18 @@ export function variantTexels(manifest: TreeManifest): DataTexture {
   const leaves = manifest.leaf.sheets.length;
   manifest.variants.forEach((v, i) => {
     const { level, raised } = pictureCorners(v, manifest);
+    const palm = v.view?.palm;
     const row = [
-      [v.height, v.radius, v.base, 0],
+      [v.height, v.radius, v.base, palm?.strip ?? 0.13],
       ...v.far.map((f) => [...f, 0]),
       [...level, manifest.far.width / 2048],
-      [...raised, 0],
+      [...raised, palm?.cut[1] ?? 0],
       [v.leaf, leaves + v.bark, ROUGHNESS[v.kind], PALMS.has(v.kind) ? 1 : 0],
       [leaves + v.bark2, v.leaf2 ?? v.leaf, ...(v.limits ?? [-1, -1])],
     ];
     if (v.view) {
       const [[w = 1, low = 0, high = 1] = [], [w2 = 1, low2 = 0, high2 = 1] = []] = v.view.windows;
-      row.push([w, low, high, v.view.layer], [w2, low2, high2, v.view.half / w], [v.view.mid, ...(v.look?.tone ?? [1, 1, 1])], [...(v.look?.gain ?? [1, 1]), v.look?.green ?? 0.1, 0]);
+      row.push([w, low, high, v.view.layer], [w2, low2, high2, v.view.half / w], [palm?.cut[0] ?? 0, ...(v.look?.tone ?? [1, 1, 1])], [...(v.look?.gain ?? [1, 1]), v.look?.green ?? 0.1, palm?.neck ?? 0]);
     }
     d.set(row.flat(), i * wide * 4);
   });

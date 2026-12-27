@@ -74,7 +74,7 @@ function translate(query: Record<string, string>): string {
         out.set('look', '0,8');
       }
     } else {
-      const i = Math.max(0, variants.findIndex((v) => v.name === (tree ?? 'plane_0')));
+      const i = Math.max(0, variants.findIndex((v) => v.name.split('/').at(-1) === (tree ?? 'plane_0')));
       const v = variants[i]!;
       const x = PLOT.x + i * PLOT.step;
       const place = (distance: number, height: number, target: number, bearing = 0) => {
@@ -100,8 +100,12 @@ Object.assign(window, {
   __trees: trees,
   /** Leaf layers behind each other in the view as it stands, see layers.ts. */
   __layers: () => countLayers(game.ctx.renderer, game.ctx.scene, game.ctx.camera, trees.root),
-  /** Walks up to plane_0 and shows it at these distances, see walk.ts. */
-  __walk: (stops: number[], far = 147, near = 38, stall = 0) => walkUp(game, trees, { x: PLOT.x, z: PLOT.z, height: variants[0]!.height, far, near }, stops, 20, 0.1, stall),
+  /** Walks up to one tree and shows it at these distances, see walk.ts. far, near: where its levels change; by default asked from the level picker. */
+  __walk: (stops: number[], tree = 'plane_0', far = 0, near = 0, stall = 0) => {
+    const i = Math.max(0, variants.findIndex((v) => v.name.split('/').at(-1) === tree));
+    const at = trees.changes(i);
+    return walkUp(game, trees, { x: PLOT.x + i * PLOT.step, z: PLOT.z, height: variants[i]!.height, far: far || at.far, near: near || at.near }, stops, 20, 0.1, stall);
+  },
   /** For tools/qa/shots.mjs: a new view without a page load. */
   __shot: async (query: Record<string, string>) => {
     await game.goto(translate(query));

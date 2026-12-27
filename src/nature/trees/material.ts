@@ -113,7 +113,7 @@ varying vec2 vTrAt;           // place in the picture, -1..1 and 0..1
 flat varying vec4 vTrSides;    // the two nearest sides (cells), share of the second, layer
 flat varying vec3 vTrTone;     // color of the leaves next to their pictures
 flat varying vec2 vTrGain;     // brightness against the middle model, 1 / mean green
-flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = raised
+flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = trunk of a palm
 #endif
 varying vec4 vTrUV;
 flat varying vec4 vTrPage;     // page, blend, mirror signs
@@ -168,18 +168,29 @@ const VERTEX_MAIN = /* glsl */ `
 		vTrTone = trModel( trD.w, 10 ).yzw;
 		vec4 trG = trModel( trD.w, 11 );
 		vTrGain = vec2( trG.y, 1.0 / trG.z );
-		vTrShift = vec4( sin( f * step_ ), sin( ( f - 1.0 ) * step_ ), trModel( trD.w, 9 ).w, raised ? 1.0 : 0.0 );
+		vTrShift = vec4( sin( f * step_ ), sin( ( f - 1.0 ) * step_ ), trModel( trD.w, 9 ).w, trG.w > 0.0 ? position.z : 0.0 );
 		float flatD = max( length( d.xz ), 1e-4 );
 		vTrRight = vec3( d.z, 0.0, - d.x ) / flatD;
 		vTrToward = raised ? d : vec3( d.x, 0.0, d.z ) / flatD;
 		vec3 up = cross( vTrToward, vTrRight );
 		float modelBase = trModel( trD.w, 0 ).z, cut = raised ? W.y : 0.72 * modelBase;
 		float y = position.y < 0.5 ? W.y : position.y < 1.5 ? cut : W.z;
-		float x = position.x * ( position.z > 0.5 ? 0.13 : 1.0 );
+		float neck = trG.w;                                 // height of a palm's trunk, 0 for other trees
+		if ( neck > 0.0 ) {
+			cut = raised ? trModel( trD.w, 5 ).w : trModel( trD.w, 10 ).x;
+			y = position.y < 0.5 ? ( raised ? - 0.3 : W.y ) : position.y < 1.5 ? cut : W.z;
+		}
+		float x = position.x * ( position.z > 0.5 ? trModel( trD.w, 0 ).w : 1.0 );
 		vTrAt = vec2( x, ( W.z - y ) / ( W.z - W.y ) );
 		// stretched like the models: the trunk up to the lowest leaves, and the crown
 		float yy = raised ? y * trH / trModel( trD.w, 0 ).x : min( y, modelBase ) * trB.y + max( 0.0, y - modelBase ) * trB.z;
-		trW = trA.xyz + vTrRight * ( x * W.x * trB.x ) + up * yy;
+		float wide = trB.x;
+		if ( neck > 0.0 ) {
+			// the crown keeps its shape and sits on top of a longer or shorter trunk
+			wide = position.z > 0.5 ? trC.x : trB.w;
+			yy = position.y < 0.5 ? y : neck * trB.y * ( raised ? flatD : 1.0 ) + ( y - neck * ( raised ? 0.70711 : 1.0 ) ) * trB.w;
+		}
+		trW = trA.xyz + vTrRight * ( x * W.x * wide ) + up * yy;
 		trW.xz += trOff * trBend( max( 0.0, trW.y - trA.y ), 0.5 * ( trH + trBase * trB.y ) );
 		objectNormal = vTrToward;
 		vTrUV = vec4( 0.0 );
@@ -341,7 +352,7 @@ const FRAGMENT_COLOR = /* glsl */ `
 		vec4 c1 = textureGrad( uViews, trCell( vTrSides.y, vec2( x1, vTrAt.y ) ), gx, gy );
 		// The change from one side to the next runs through the crown in patches, so leaves stay sharp at every angle.
 		float w = 0.5 + 0.25 * ( sin( vTrAt.x * 31.0 + 2.0 * sin( vTrAt.y * 47.0 ) ) + sin( vTrAt.y * 83.0 + 2.0 * sin( vTrAt.x * 19.0 ) ) );
-		w = smoothstep( w - 0.14, w + 0.14, mix( - 0.14, 1.14, vTrSides.z ) );
+		w = vTrShift.w > 0.5 ? vTrSides.z : smoothstep( w - 0.14, w + 0.14, mix( - 0.14, 1.14, vTrSides.z ) );  // a palm's trunk looks the same from all sides
 		float a0 = c0.a * ( 1.0 - w ), a1 = c1.a * w;
 		diffuseColor.a = a0 + a1;
 		#ifdef ALPHA_TO_COVERAGE
@@ -443,8 +454,8 @@ const FRAGMENT_COLOR = /* glsl */ `
 		vec2 q = vec2( dot( vTrFoot.xyz, ax ), dot( vTrFoot.xyz, cross( uSun, ax ) ) );
 		float size = float( textureSize( uColor, 0 ).x );
 		float lod = log2( size / 512.0 ) + max( 3.4, log2( max( length( vViewPosition ) * 0.27, 1.0 ) ) );
-		float a = textureLod( uColor, vec3( q * 0.47 + vTrLook.xy, 1.0 ), lod ).a;
-		float b = textureLod( uColor, vec3( q.yx * 0.171 + 0.37, 3.0 ), lod - 0.6 ).a;
+		float a = textureLod( uColor, vec3( q * 0.47 + vTrLook.xy, TR_FLECKS.x ), lod ).a;
+		float b = textureLod( uColor, vec3( q.yx * 0.171 + 0.37, TR_FLECKS.y ), lod - 0.6 ).a;
 		trFleck = mix( 0.5, a * 0.62 + b * 0.38, 0.92 ) + ( vTrUV.w - 0.5 ) * 0.22 * trLeaf;
 	}
 #endif
@@ -538,7 +549,7 @@ export interface ViewSettings {
   anisotropy: number;
 }
 
-function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, views?: ViewSettings, sides = false): MeshStandardMaterial {
+function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, flecks: readonly [number, number], views?: ViewSettings, sides = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: DoubleSide });
   m.name = far ? 'trees:pictures' : 'trees:models';
   m.alphaToCoverage = smooth;
@@ -546,6 +557,7 @@ function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, views?:
   // light that finds its way between the leaves: the crowns of the new kind are open
   const kind = (old: string, fresh: string): string => (!views || (far && !sides) ? old : sides ? fresh : `( vTrLimit < 0.0 ? ${old} : ${fresh} )`);
   m.defines = { ...m.defines, TR_FLOOR: kind('0.07', '0.30'), TR_DEEP: kind('0.35', '0.55'), TR_HANDED: kind('0.10', '0.20') };
+  m.defines.TR_FLECKS = `vec2( ${flecks[0].toFixed(1)}, ${flecks[1].toFixed(1)} )`;
   if (far) m.defines = { ...m.defines, TR_FAR: '' };
   if (views && !far) m.defines = { ...m.defines, TR_NEW: '', TR_FINE: (1 / (views.anisotropy * views.anisotropy)).toFixed(5) };
   if (views && sides) {
@@ -567,10 +579,10 @@ export interface TreeMaterials {
 }
 
 /** smooth: the picture is anti-aliased (several samples per pixel), so leaf edges can be partly covered. */
-export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean, settings?: ViewSettings): TreeMaterials {
-  const models = standard(uniforms, smooth, false, settings);
-  const pictures = standard(uniforms, smooth, true);
-  const views = settings ? standard(uniforms, smooth, true, settings, true) : null;
+export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean, settings?: ViewSettings, flecks: readonly [number, number] = [1, 3]): TreeMaterials {
+  const models = standard(uniforms, smooth, false, flecks, settings);
+  const pictures = standard(uniforms, smooth, true, flecks);
+  const views = settings ? standard(uniforms, smooth, true, flecks, settings, true) : null;
   const shadows = new ShaderMaterial({
     name: 'trees:shadows',
     side: DoubleSide,

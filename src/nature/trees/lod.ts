@@ -134,6 +134,14 @@ export class LevelPicker {
     this.closest = new Float32Array(costs.length).fill(Infinity);
   }
 
+  /** Meters from the trunk at which a tree changes to the middle model and to the near one, at full scale, seen from eye height. */
+  changes(i: number): { far: number; near: number } {
+    const { trees: t, settings: s } = this;
+    const [r, up] = [t.radius[i]!, Math.max(0, t.base[i]! - 1.7)];
+    const flat = (d: number) => r + Math.sqrt(Math.max(0, d * d - up * up));
+    return { far: flat(Math.min(s.midRange[1], Math.max(s.midRange[0], s.mid * t.height[i]!))), near: Math.max(s.near / 2.2, flat(s.near)) };
+  }
+
   /** Forget the last picture: the camera jumped, so nothing should fade. */
   reset(): void {
     this.started = false;
