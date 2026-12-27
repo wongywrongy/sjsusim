@@ -80,6 +80,13 @@ def build(lod):
             S.ground("south garage floor, " + name, r, slope=sl)
         else:
             S.ground("south garage floor, " + name, r, E[0] - 0.35 if sl is None else sl)
+    # the ways out through the north and south walls: the ground stays under the deck right up to the wall, and meets it outside
+    (a, b), (c, d) = CARS["N"], CARS["S"]
+    south = lambda dz: ((c, -9), zf(0)(c, -9) + dz, (d, -9), zf(0)(d, -9) + dz)      # noqa: E731
+    S.ground("south garage way out to 7th Street, inside", (a - 0.8, b + 0.8, V1 - 1, V1 + 0.1), E[0] - 0.35)
+    S.ground("south garage way out to 7th Street, outside", (a - 0.8, b + 0.8, V1 + 0.1, V1 + 1.2), E[0] - 0.02)
+    S.ground("south garage way out to San Salvador Street, inside", (c - 0.8, d + 0.8, V0 - 0.1, V0 + 1), slope=south(-0.35))
+    S.ground("south garage way out to San Salvador Street, outside", (c - 0.8, d + 0.8, V0 - 1.2, V0 - 0.1), slope=south(-0.02))
     # ---- street fronts
     def front(k, side, p, q, z):
         """Parapet with rails along p -> q at deck heights z (pair); left out where cars or stairs pass."""

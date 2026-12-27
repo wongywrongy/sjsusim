@@ -1223,5 +1223,6 @@
 {"id":"photo_joewest_door","kind":"footway","points":[[374.96,142.49],[368.49,150.4]],"surface":"concrete","tags":{"highway":"footway","source":"aerial 2026","surface":"concrete"},"width":2.2},
 {"id":"photo_joewest_east","kind":"footway","points":[[369.75,133.72],[394.37,175.16]],"surface":"concrete","tags":{"highway":"footway","source":"aerial 2026","surface":"concrete"},"width":2.4},
 {"id":"photo_joewest_south","kind":"footway","points":[[331.57,200.83],[352.62,209.84]],"surface":"concrete","tags":{"highway":"footway","source":"aerial 2026","surface":"concrete"},"width":2.2},
-{"id":"photo_middle_walk_1","kind":"footway","points":[[121.7,40.4],[117.2,33.2]],"surface":"concrete","tags":{"highway":"footway","source":"aerial 2026","surface":"concrete"},"width":2.2}
+{"id":"photo_middle_walk_1","kind":"footway","points":[[121.7,40.4],[117.2,33.2]],"surface":"concrete","tags":{"highway":"footway","source":"aerial 2026","surface":"concrete"},"width":2.2},
+{"id":"photo_south_garage_exit","kind":"service","points":[[243.5,170.77],[242.07,168.36],[245.76,166.16],[251.45,163.01],[257.42,161.32],[260.06,161.59]],"surface":"asphalt","tags":{"highway":"service","oneway":"yes","service":"driveway"},"width":5.0}
 ]
