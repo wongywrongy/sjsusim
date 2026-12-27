@@ -21,7 +21,7 @@ import { LoadQueue, loadModel, MODELS, pictureFiles, PictureLoader, PictureStack
 import { Batch, cardShape, treeTexels, variantTexels, viewShape } from './batches';
 import { readPlanes, sunFinder } from './frame';
 import { FAR, InstanceList, type LevelSettings, LevelPicker, MID, NEAR } from './lod';
-import { createTreeMaterials, type TreeMaterials, type TreeUniforms } from './material';
+import { createTreeMaterials, FIRST_FLECKS, type TreeMaterials, type TreeUniforms } from './material';
 import { insideRing, type PlacedTree, type Placement, placeTrees } from './placement';
 
 export { KINDS, type Kind, type PlacedTree, type VariantSize } from './placement';
@@ -130,8 +130,10 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       return;
     }
     // ?trees=old: everything as first built, to compare. (Trunks stop a body where the new trees stand, in both.)
-    const old = (options.old ?? new URLSearchParams(globalThis.location?.search ?? '').get('trees') === 'old') && assets.has(`${MODELS}old.json`);
-    const manifest = await assets.json<TreeManifest>(`${MODELS}${old ? 'old' : 'trees'}.json`);
+    // ?trees=trial: trees still being worked on, from pack_new.mjs --trial; only where those files exist.
+    const asked = options.old ? 'old' : options.old === undefined ? new URLSearchParams(globalThis.location?.search ?? '').get('trees') : null;
+    const list = (asked === 'old' || asked === 'trial') && assets.has(`${MODELS}${asked}.json`) ? asked : 'trees';
+    const manifest = await assets.json<TreeManifest>(`${MODELS}${list}.json`);
     const { trees, ...found } = options.place ? { trees: options.place(manifest.variants, app), kinds: {}, adjusted: 0, stretched: 0, leaning: 0, inside: 0 } : await mapped(app, manifest.variants);
     if (gone || trees.length === 0) return;
     Object.assign(stats, found, { trees: trees.length });
@@ -306,9 +308,10 @@ export function createTreeSystem(options: TreeOptions = {}): TreeSystem {
       uniforms.uViewsData.value = stacks.viewsData?.texture ?? null;
       farReady = true;
     });
-    // 2. Leaves and bark, then the middle models of whatever stands closest. The elm and oak leaves are always needed:
-    //    they are also the pattern of light under any crown.
-    const wanted = new Set<number>(manifest.flecks ?? [1, 3]);
+    // 2. Leaves and bark, then the middle models of whatever stands closest. The leaves that are
+    //    also the pattern of light under any crown are always needed.
+    const [fleck, fleck2] = manifest.flecks ?? FIRST_FLECKS;
+    const wanted = new Set<number>([fleck, fleck2]);
     for (const v of used) wanted.add(manifest.variants[v]!.leaf).add(manifest.variants[v]!.leaf2 ?? manifest.variants[v]!.leaf).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark).add(manifest.leaf.sheets.length + manifest.variants[v]!.bark2);
     const surfaces: Promise<void>[] = [];
     for (const layer of [...wanted].sort((a, b) => a - b)) {

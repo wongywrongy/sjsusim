@@ -2,7 +2,7 @@
  * A lawn far away from the campus with every built tree on a plot of its own, a person-high marker beside each, and
  * streets of trees at real spacing. Made up: real trees stand only where trees.json says.
  */
-import { CanvasTexture, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace } from 'three';
+import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from 'three';
 import type { GameSystem, TreeRecord } from '../../shared/types';
 import type { AppContext } from '../../src/app/context';
 import type { TreeVariant } from '../../src/nature/trees';
@@ -46,20 +46,8 @@ export function createGarden(count: () => number): GameSystem {
     id: 'garden',
     init(ctx) {
       (ctx as AppContext).world.groundAt = () => 0;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 256;
-      const c = canvas.getContext('2d')!;
-      const im = c.createImageData(256, 256);
-      for (let i = 0; i < 65536; i++) {
-        const n = 0.8 + 0.4 * unit(seedAt(i % 256, i >> 8, 5));
-        im.data.set([86 * n, 98 * n, 52 * n, 255], i * 4);
-      }
-      c.putImageData(im, 0, 0);
-      const map = new CanvasTexture(canvas);
-      map.colorSpace = SRGBColorSpace;
-      map.wrapS = map.wrapT = RepeatWrapping;
-      map.repeat.set(2000, 1000);
-      const ground = new Mesh(new PlaneGeometry(4000, 2000), new MeshStandardMaterial({ map, roughness: 1 }));
+      // One plain color: a fine pattern on so large a lawn flickers, and then the measurements of the trees see that.
+      const ground = new Mesh(new PlaneGeometry(4000, 2000), new MeshStandardMaterial({ color: 0x566234, roughness: 1 }));
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(3000, 0, 2200);
       ground.receiveShadow = true;

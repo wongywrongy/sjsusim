@@ -1,4 +1,5 @@
-"""How a London plane grows: twigs with every leaf, boughs made of twigs, and trees made of limbs that carry boughs.
+"""How a broadleaf tree grows: twigs with every leaf, boughs made of twigs, and trees made of limbs that carry boughs.
+The numbers of each species are in leafy.py.
 
 Everything is data (numpy), so the same tree is rendered in full detail for the bakes (high.py) and written as cards for
 the game (cards.py). Blender axes, meters. A twig or bough lies along +y from its foot, z is its upper side.
@@ -14,18 +15,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from treegen.core import GOLDEN, UP, rng, unit  # noqa: E402
 
-LEAVES = 4   # leaf pictures (Leaf Set 010)
 TWIGS = 8    # different twigs, one picture each in the near sheet
 BOUGHS = 5   # different boughs, three pictures each in the middle sheet
-
-# height, crown radius, bare trunk, breast-height diameter, limbs, how round (0 = tall, 1 = spreading), lean
-SHAPES = [
-    dict(name="plane_0", height=13.2, radius=4.3, base=3.3, dbh=0.36, limbs=8, spread=0.55, lean=0.02),
-    dict(name="plane_1", height=17.0, radius=5.2, base=4.4, dbh=0.48, limbs=10, spread=0.40, lean=0.05),
-    dict(name="plane_2", height=8.6, radius=2.7, base=2.6, dbh=0.19, limbs=7, spread=0.45, lean=0.03),
-    dict(name="plane_3", height=21.0, radius=6.6, base=5.6, dbh=0.64, limbs=11, spread=0.45, lean=0.03),
-    dict(name="plane_4", height=12.0, radius=5.0, base=3.0, dbh=0.42, limbs=7, spread=0.95, lean=0.07),
-]
 
 
 def frame(d, up=UP):
@@ -58,56 +49,103 @@ def along(pts, t):
 
 # ---------- twigs ----------
 
-def twig(k):
-    """leaves: foot of the blade, frame, width, picture, hue (0 green, 1 yellow, 2 brown), light; stems: lines."""
-    r = rng("plane twig", k)
-    length = r.uniform(0.44, 0.56)
-    n = int(r.integers(16, 20))
+def spray(S, k):
+    """A twig with small leaves: side shoots left and right in one flat plane, each with leaves left and right. Same form as `twig`."""
+    T = S["twig"]
+    H = T["shoots"]
+    r = rng(f"{S['kind']} twig", k)
+    length = r.uniform(*T["length"])
     s = np.linspace(0, 1, 9)
-    bow = r.uniform(-0.05, 0.05)
+    bow = r.uniform(-T["bow"], T["bow"])
+    stem = np.stack([bow * np.sin(s * 3.0) + 0.010 * np.sin(s * 17 + k), s * length, 0.05 * s - 0.11 * s**2], 1)
+    lines, stems = [(stem, 0.10)], [(stem, *T["stem"])]
+    n = int(r.integers(*H["count"]))
+    for i, t in enumerate(np.linspace(0.10, 0.90, n) + r.uniform(-0.02, 0.02, n)):
+        p, d = along(stem, t)
+        F = frame(d)[0]
+        a = np.radians(r.uniform(*H["angle"]))
+        out = unit(d[0] * np.cos(a) + F[:, 0] * (1 if i % 2 else -1) * np.sin(a) + F[:, 2] * r.normal(0, H["lift"]))
+        long = length * (H["length"][0] + (H["length"][1] - H["length"][0]) * t) * r.uniform(0.80, 1.15)
+        q = np.linspace(0, 1, 5)[:, None]
+        line = p[0] + out * q * long + (d[0] * 0.10 * q**2 - UP * 0.10 * q**2) * long
+        lines.append((line, 0.12))
+        stems.append((line, *T["side"]))
+    out = {key: [] for key in ("foot", "frame", "width", "hue")}
+    for line, first in lines:
+        long = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+        m = max(3, int(round(long * (1 - first) / H["gap"])))
+        t = np.linspace(first, 1.0, m)
+        p, d = along(line, t)
+        side = np.where(np.arange(m) % 2 == 0, 1.0, -1.0)
+        ang = np.radians(r.uniform(*T["angle"], m)) * np.where(np.arange(m) == m - 1, 0.15, 1.0)
+        F = frame(d)
+        go = unit(F[..., 1] * np.cos(ang)[:, None] + F[..., 0] * (side * np.sin(ang))[:, None])
+        foot = p + go * r.uniform(*T["stalk"], m)[:, None]
+        blade = unit(go - UP * r.uniform(*T["droop"], m)[:, None] + r.normal(0, 0.12, (m, 3)))
+        out["foot"].append(foot)
+        out["frame"].append(frame(blade, unit(UP + r.normal(0, T["face"], (m, 3)))))
+        out["width"].append(r.uniform(*T["width"], m) * (1.05 - T["taper"] * t) * np.where(t < 0.2, 0.85, 1.0))
+        # a shoot turns as a whole
+        gone = r.random() < T["turned"][k]
+        out["hue"].append(r.uniform(0.5, 1.5, m) if gone else np.clip(r.normal(0.02, 0.05, m), 0, 0.2))
+        stems += [(np.stack([p[i], foot[i]]), *T["stalks"]) for i in range(m)]
+    out = {key: np.concatenate(v) for key, v in out.items()}
+    n = len(out["foot"])
+    return dict(**out, picture=r.integers(0, len(S["leaf"]["files"]), n), light=np.exp(r.normal(0, 0.13, n)), curl=r.uniform(0.0, 1.0, n), stems=stems, length=length)
+
+
+def twig(S, k):
+    """leaves: foot of the blade, frame, width, picture, hue (0 green, 1 yellow, 2 brown), light; stems: lines."""
+    T = S["twig"]
+    r = rng(f"{S['kind']} twig", k)
+    length = r.uniform(*T["length"])
+    n = int(r.integers(*T["leaves"]))
+    s = np.linspace(0, 1, 9)
+    bow = r.uniform(-T["bow"], T["bow"])
     stem = np.stack([bow * np.sin(s * 3.0) + 0.012 * np.sin(s * 17 + k), s * length, 0.05 * s - 0.10 * s**2], 1)
     t = np.linspace(0.10, 1.0, n) ** 0.92
     p, d = along(stem, t)
     side = np.where(np.arange(n) % 2 == 0, 1.0, -1.0)
-    ang = np.radians(r.uniform(42, 78, n)) * (1 - 0.8 * (t > 0.97))
+    ang = np.radians(r.uniform(*T["angle"], n)) * (1 - 0.8 * (t > 0.97))
     F = frame(d)
     stalk_dir = unit(F[..., 1] * np.cos(ang)[:, None] + F[..., 0] * (side * np.sin(ang))[:, None] + F[..., 2] * r.uniform(0.0, 0.5, n)[:, None])
-    stalk = r.uniform(0.040, 0.100, n) * (1 - 0.3 * t)
+    stalk = r.uniform(*T["stalk"], n) * (1 - 0.3 * t)
     foot = p + stalk_dir * stalk[:, None]
     # blades hang from the end of the stalk: the tip falls, the face looks up and out
-    blade = unit(stalk_dir * [1, 1, 0.3] - UP * r.uniform(0.10, 0.75, n)[:, None] + r.normal(0, 0.16, (n, 3)))
-    face = unit(UP + r.normal(0, 0.34, (n, 3)))
-    width = r.uniform(0.150, 0.232, n) * (1.08 - 0.36 * t)
+    blade = unit(stalk_dir * [1, 1, 0.3] - UP * r.uniform(*T["droop"], n)[:, None] + r.normal(0, 0.16, (n, 3)))
+    face = unit(UP + r.normal(0, T["face"], (n, 3)))
+    width = r.uniform(*T["width"], n) * (1.08 - T["taper"] * t)
     # a few leaves have turned, more on some twigs than on others
-    turned = [0.0, 0.04, 0.0, 0.07, 0.0, 0.0, 0.34, 0.04][k]
+    turned = T["turned"][k]
     u = r.random(n)
     hue = np.where(u < turned * 0.3, r.uniform(1.4, 2.0, n), np.where(u < turned, r.uniform(0.6, 1.2, n), np.clip(r.normal(0.02, 0.05, n), 0, 0.2)))
-    stems = [(stem, 0.0042, 0.0016)] + [(np.stack([p[i], (p[i] + foot[i]) / 2 + [0, 0, 0.004], foot[i]]), 0.0013, 0.0011) for i in range(n)]
-    return dict(foot=foot, frame=frame(blade, face), width=width, picture=r.integers(0, LEAVES, n), hue=hue, light=np.exp(r.normal(0, 0.13, n)), curl=r.uniform(0.0, 1.0, n), stems=stems, length=length)
+    stems = [(stem, *T["stem"])] + [(np.stack([p[i], (p[i] + foot[i]) / 2 + [0, 0, 0.004], foot[i]]), *T["stalks"]) for i in range(n)]
+    return dict(foot=foot, frame=frame(blade, face), width=width, picture=r.integers(0, len(S["leaf"]["files"]), n), hue=hue, light=np.exp(r.normal(0, 0.13, n)), curl=r.uniform(0.0, 1.0, n), stems=stems, length=length)
 
 
 # ---------- boughs ----------
 
-def bough(k):
+def bough(S, k):
     """twigs: foot, frame, scale, kind, light; stems. About 1.7 m long, 1.3 m wide, with some depth of its own."""
-    r = rng("plane bough", k)
-    length = [1.45, 1.65, 1.30, 1.75, 1.50][k]
+    B = S["bough"]
+    r = rng(f"{S['kind']} bough", k)
+    length = B["lengths"][k]
     s = np.linspace(0, 1, 12)
-    stem = np.stack([0.06 * np.sin(s * 4 + k), s * length * 0.86, 0.10 * s + 0.03 * np.sin(s * 9 + k) - 0.16 * s**2], 1)
-    stems = [(stem, 0.013, 0.004)]
+    stem = np.stack([0.06 * np.sin(s * 4 + k), s * length * 0.86, 0.10 * s + 0.03 * np.sin(s * 9 + k) - B["sag"] * s**2], 1)
+    stems = [(stem, *B["stem"])]
     feet, dirs, size = [], [], []
-    n = 7
+    n = B["sides"]
     for i, t in enumerate(np.linspace(0.12, 0.88, n)):
         p, d = along(stem, t)
         F = frame(d)[0]
-        a = np.radians(r.uniform(38, 62))
-        turn = (1 if i % 2 else -1) * np.radians(r.uniform(52, 112))  # around the stem, 90 = flat to the side
+        a = np.radians(r.uniform(*B["angle"]))
+        turn = (1 if i % 2 else -1) * np.radians(r.uniform(*B["turn"]))  # around the stem, 90 = flat to the side
         out = F[:, 0] * np.sin(turn) + F[:, 2] * np.cos(turn)
         long = length * (0.46 - 0.26 * abs(t - 0.35)) * r.uniform(0.75, 1.12)
         q = np.linspace(0, 1, 5)[:, None]
         dir2 = unit(d[0] * np.cos(a) + out * np.sin(a))
         line = p[0] + dir2 * q * long * 0.62 + UP * (0.05 * q - 0.10 * q**2)
-        stems.append((line, 0.006, 0.0035))
+        stems.append((line, *B["side"]))
         tip, dt = along(line, 1.0)
         feet.append(tip[0]); dirs.append(dt[0]); size.append(r.uniform(0.88, 1.12))
         m, dm = along(line, 0.45)
@@ -119,9 +157,9 @@ def bough(k):
     m = len(feet)
     # turned leaves sit together: one kind of bough carries most of them, another a few, the rest none
     kinds = r.permutation(np.arange(m) % TWIGS)
-    turned = np.nonzero(kinds == 6)[0]
+    turned = np.nonzero(kinds == B["yellow"])[0]
     for i in turned[[0, 1, 1, 0, 9][k]:]:
-        kinds[i] = [2, 4, 5, 7][i % 4]
+        kinds[i] = B["others"][i % len(B["others"])]
     return dict(foot=np.array(feet), frame=roll(frame(np.array(dirs)), np.where(np.arange(m) % 2 == 0, 1, -1) * r.uniform(0.15, 1.05, m)), scale=np.array(size), kind=kinds, light=np.exp(r.normal(0, 0.08, m)), stems=stems, length=length)
 
 
@@ -140,26 +178,26 @@ def grow_line(r, start, d, length, lift, crook, steps):
     return np.array(pts)
 
 
-def tree(spec, parts):
+def tree(S, spec, parts):
     """The tree of a spec: grown a few times until its leaves reach the wanted height and radius."""
     tall, wide = spec["height"], spec["radius"]
     for _ in range(4):
-        lines, b = attempt({**spec, "height": tall, "radius": wide})
+        lines, b = attempt(S, {**spec, "height": tall, "radius": wide})
         L = leaves_of_tree(b, parts)
-        tip = L["foot"] + L["frame"][..., 1] * L["width"][:, None] * 0.6
+        tip = L["foot"] + L["frame"][..., 1] * L["width"][:, None] * S["leaf"]["reach"]
         tall *= spec["height"] / np.percentile(tip[:, 2], 99.8)
         wide *= spec["radius"] / np.percentile(np.hypot(tip[:, 0], tip[:, 1]), 97)
     return lines, b
 
 
-def attempt(spec):
+def attempt(S, spec):
     """lines: list of dict(pts, rad, order, flex, phase); boughs: foot, frame, scale, kind, light, phase, flex."""
-    r = rng(spec["name"], 7)
+    r, T = rng(spec["name"], 7), S["tree"]
     H, R, base, dbh = spec["height"], spec["radius"], spec["base"], spec["dbh"]
     lines, B = [], {k: [] for k in ("foot", "dir", "scale", "kind", "light", "phase", "flex")}
 
     # trunk and leader, slightly crooked
-    top = H * (0.78 - 0.20 * spec["spread"])
+    top = H * (T["top"][0] - T["top"][1] * spec["spread"])
     z = np.r_[np.linspace(0, 0.5, 6), np.linspace(0.5, top, 16)[1:]]
     a = r.uniform(0, 6.28)
     off = spec["lean"] * z[:, None] * [np.cos(a), np.sin(a)] + 0.012 * H * np.stack([np.sin(z / H * 7 + a) - np.sin(a), np.cos(z / H * 6) - 1], 1) * np.clip(z / H * 2, 0, 1)[:, None]
@@ -175,7 +213,7 @@ def attempt(spec):
             B["foot"].append(p[i]); B["dir"].append(d[i] + UP * tilt); B["scale"].append(scale * r.uniform(0.86, 1.14))
             B["kind"].append(int(r.integers(0, BOUGHS))); B["light"].append(np.exp(r.normal(0, 0.10))); B["phase"].append(limb_phase); B["flex"].append(0.55 + 0.3 * r.random())
 
-    size = 1.10 * np.clip(0.35 + 0.65 * H / 13.0, 0.78, 1.38)  # small trees carry smaller boughs
+    size = T["size"] * np.clip(0.35 + 0.65 * H / 13.0, 0.78, 1.38)  # small trees carry smaller boughs
     n = spec["limbs"]
     az = r.uniform(0, 6.28)
     for i in range(n + 1):
@@ -189,23 +227,27 @@ def attempt(spec):
             mass = 0.85
         else:
             az += GOLDEN + r.normal(0, 0.28)
-            h = base + (top - base) * (0.02 + 0.86 * f ** 0.9)
+            h = base + (top - base) * (T["fork"][0] + T["fork"][1] * f ** T["fork"][2])
             start = along(trunk, h / top)[0][0]
-            steep = np.radians(62 - 22 * f - 14 * (1 - spec["spread"]) + r.normal(0, 5))   # from upright
+            steep = np.radians(T["rise"][0] - T["rise"][1] * f - T["rise"][2] * (1 - spec["spread"]) + r.normal(0, 5))   # from upright
             out = np.array([np.cos(az), np.sin(az), 0.0])
-            d0 = unit(out * np.sin(steep) + UP * np.cos(steep))
             # crown outline: widest a third up, uneven from limb to limb
-            wide = (0.92 + 0.16 * spec["spread"]) * (1 - 0.42 * max(0.0, (f - 0.35) / 0.65) ** 1.6) * (0.86 if f < 0.05 else 1.0)
+            wide = (0.92 + 0.16 * spec["spread"]) * (1 - T["outline"][1] * max(0.0, (f - T["outline"][0]) / (1 - T["outline"][0])) ** 1.6) * (T["first"] if f < 0.05 else 1.0)
             mass = r.uniform(0.70, 1.12) if i % 3 else r.uniform(1.0, 1.18)
             reach = max(0.8, (R * wide * np.clip(mass, 0.78, 1.06) - 0.85 * size) / np.sin(steep) * 0.96)
-            lift = 0.10 if f < 0.5 else 0.04
+            lift = T["lift"][0] if f < 0.5 else T["lift"][1]
+            if "aim" in T:                # a vase: each limb goes to its own place on the outline, first up, then out
+                z0, z1, x0, x1 = T["aim"]
+                x, y = R * (x0 + (x1 - x0) * f) * np.clip(mass, 0.80, 1.06) - 0.6 * size, H * (z0 + (z1 - z0) * f) * r.uniform(0.94, 1.03) - start[2]
+                reach, steep = np.hypot(x, y), np.arctan2(x, y) - np.radians(T["arch"])
+            d0 = unit(out * np.sin(steep) + UP * np.cos(steep))
         phase = (i * 0.381966) % 1
-        limb = grow_line(r, start, d0, reach, lift, 0.055, 9)
-        r0 = np.interp(start[2], z, rad) * (0.92 if lead else r.uniform(0.44, 0.58))
+        limb = grow_line(r, start, d0, reach, lift, T["crook"], 9)
+        r0 = np.interp(start[2], z, rad) * (0.92 if lead else r.uniform(*T["thick"]))
         q = np.linspace(0, 1, len(limb))
         lines.append(dict(pts=limb, rad=r0 * (1 - 0.72 * q ** 0.9), order=1, phase=phase, flex=0.12))
         # side branches along the outer part; each limb is a mass of its own
-        m = max(3, int(round(reach * 2.35 * mass / size ** 1.6 + 1.8)))
+        m = max(3, int(round(reach * T["side"] * mass / size ** 1.6 + 1.8)))
         turn = r.uniform(0, 6.28)
         for j, t in enumerate(np.linspace(0.24 if not lead else 0.12, 0.94, m)):
             p, d = along(limb, t)
@@ -214,7 +256,7 @@ def attempt(spec):
             o = F[:, 0] * np.cos(turn) + F[:, 2] * np.sin(turn) * 0.85 + UP * 0.10
             aa = np.radians(r.uniform(42, 66))
             long = (0.55 + 0.95 * np.sin(np.pi * min(1.0, 0.25 + 0.75 * t)) ** 0.8) * mass * size * r.uniform(0.75, 1.15)
-            line = grow_line(r, p[0], unit(d[0] * np.cos(aa) + o * np.sin(aa)), long, 0.12, 0.07, 5)
+            line = grow_line(r, p[0], unit(d[0] * np.cos(aa) + o * np.sin(aa)), long, T["lift2"], 0.07, 5)
             r1 = max(0.010, np.interp(t, q, r0 * (1 - 0.72 * q ** 0.9)) * 0.42)
             lines.append(dict(pts=line, rad=r1 * (1 - 0.6 * np.linspace(0, 1, 6)), order=2, phase=phase, flex=0.3))
             leafy(line, phase, [0.99], 0.98 * size)
@@ -266,7 +308,7 @@ def leaves_of_tree(boughs, parts):
     return {k: np.concatenate(v) for k, v in out.items()}
 
 
-def grown():
-    twigs = [twig(k) for k in range(TWIGS)]
-    boughs = [bough(k) for k in range(BOUGHS)]
+def grown(S):
+    twigs = [(spray if "shoots" in S["twig"] else twig)(S, k) for k in range(TWIGS)]
+    boughs = [bough(S, k) for k in range(BOUGHS)]
     return twigs, boughs, [leaves_of_bough(b, twigs) for b in boughs]

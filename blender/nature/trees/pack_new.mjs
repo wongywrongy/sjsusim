@@ -2,7 +2,7 @@
  * The game's tree files: trees of the new kind (SPECIES below) from their raw models and pictures, all others from the
  * first build, in one list.
  *
- *   node blender/nature/trees/pack_new.mjs
+ *   node blender/nature/trees/pack_new.mjs             ... --trial: into trial/ and trial.json, seen with ?trees=trial only
  *
  * Reads .tmp/trees/<species>/ (from <species>/build.py), .tmp/trees/build/ (from build.py) and models/nature/trees/old.json.
  * Writes public/models/nature/trees/trees.json, and new/ beside it and in public/textures/nature/trees/. The pages of
@@ -28,16 +28,24 @@ import sharp from 'sharp';
  */
 const SPECIES = {
   plane: { twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.84, 0.755, 0.82], gain: [1.18, 1.55], green: 0.096 },
+  elm: { twig: 'elmtwig', bough: 'elmbough', wood: 'fissured', tone: [1, 1, 1], gain: [1.09, 1.58], green: 0.082 },
   fan_palm: { slope: 0.05, raw: 'palms', twig: 'palmfan', wood: 'palmbark', wood2: 'boots', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
   date_palm: { slope: 0.03, raw: 'palms', twig: 'palmfeather', wood: 'date', tone: [1, 1, 1], gain: [1, 0.94], green: 0.1 },
   clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
 };
-/** Leaf sheets whose gaps are the pattern of light under every crown. */
-const FLECKS = ['elm', 'oak'];
+/**
+ * Leaf sheets whose gaps are the pattern of light under every crown, and how often they repeat. At half the scale the
+ * plane's sheets give the same mean, contrast and size of patches as the elm and oak leaves of the first build did.
+ */
+const FLECKS = ['planebough', 'planetwig'];
+const FLECK_SCALE = 0.5;
 const first = resolve('.tmp/trees/build');
 const rawOf = (kind) => resolve('.tmp/trees', kind);
-const models = resolve('public/models/nature/trees/new');
-const textures = resolve('public/textures/nature/trees/new');
+/** Work in progress goes beside the game's files, never into them: others play and take pictures meanwhile. */
+const TRIAL = process.argv.includes('--trial');
+const DIR = TRIAL ? 'trial' : 'new';
+const models = resolve('public/models/nature/trees', DIR);
+const textures = resolve('public/textures/nature/trees', DIR);
 const cache = resolve('.tmp/trees/pack-cache');
 for (const d of [models, textures, cache]) mkdirSync(d, { recursive: true });
 const kept = new Set();
@@ -262,8 +270,8 @@ list.about = 'Written by blender/nature/trees/pack_new.mjs. Do not edit.';
 // Sheets: those of the first build that somebody still wears keep their order, the new ones follow.
 const wears = fresh.map((v) => {
   const k = SPECIES[v.kind];
-  const bark = own.has(k.wood) ? `new/${k.wood}` : k.wood;
-  return { leaf: `new/${k.twig}`, leaf2: `new/${k.bough ?? k.twig}`, bark, bark2: v.second ? k.wood2 : bark };
+  const bark = own.has(k.wood) ? `${DIR}/${k.wood}` : k.wood;
+  return { leaf: `${DIR}/${k.twig}`, leaf2: `${DIR}/${k.bough ?? k.twig}`, bark, bark2: v.second ? k.wood2 : bark };
 });
 const [oldLeaf, oldBark] = [list.leaf.sheets, list.bark.sheets];
 const leafNames = [...new Set([...oldLeaf.filter((_, i) => rest.some((v) => v.leaf === i)), ...wears.flatMap((w) => [w.leaf, w.leaf2])])];
@@ -273,17 +281,17 @@ for (const v of rest) {
   v.bark = barkNames.indexOf(oldBark[v.bark]);
   v.bark2 = barkNames.indexOf(oldBark[v.bark2]);
 }
-list.flecks = FLECKS.map((n) => leafNames.indexOf(n));
+list.flecks = [...FLECKS.map((n) => leafNames.indexOf(`${DIR}/${n}`)), FLECK_SCALE];
 if (list.flecks.includes(-1)) throw new Error('the pattern of light under the crowns needs a sheet that is gone');
 list.leaf.sheets = leafNames;
 list.bark.sheets = barkNames;
-list.far = { pages: levelPages + raisedPages, levelPages, width: list.far.width, folder: 'new/', shades: shade.length };
-list.views = { files: fresh.map((v) => `new/far_${v.name}`), level: 12, raised: 4 };
+list.far = { pages: levelPages + raisedPages, levelPages, width: list.far.width, folder: `${DIR}/`, shades: shade.length };
+list.views = { files: fresh.map((v) => `${DIR}/far_${v.name}`), level: 12, raised: 4 };
 list.variants = [
   ...fresh.map((v, i) => {
     const k = SPECIES[v.kind];
     return {
-      name: `new/${v.name}`, kind: v.kind, leaf: leafNames.indexOf(wears[i].leaf), leaf2: leafNames.indexOf(wears[i].leaf2), bark: barkNames.indexOf(wears[i].bark), bark2: barkNames.indexOf(wears[i].bark2),
+      name: `${DIR}/${v.name}`, kind: v.kind, leaf: leafNames.indexOf(wears[i].leaf), leaf2: leafNames.indexOf(wears[i].leaf2), bark: barkNames.indexOf(wears[i].bark), bark2: barkNames.indexOf(wears[i].bark2),
       height: v.height, radius: v.radius, base: v.base, dbh: v.dbh, reach: v.reach, low: v.low, triangles: v.triangles, limits: [slope[k.twig], slope[k.bough ?? k.twig]],
       far: v.new.shade, at: { level: [0, 0, 0], raised: [0, 0, 0] }, shadeAt: v.shadeAt, view: { layer: i, half: v.new.half, windows: v.new.rows, mid: v.new.mid, ...(v.new.palm && { palm: v.new.palm }) },
       look: { tone: k.tone, gain: k.gain, green: k.green },
@@ -291,7 +299,7 @@ list.variants = [
   }),
   ...rest,
 ];
-writeFileSync(resolve('public/models/nature/trees/trees.json'), `${JSON.stringify(list)}\n`);
+writeFileSync(resolve('public/models/nature/trees', TRIAL ? 'trial.json' : 'trees.json'), `${JSON.stringify(list)}\n`);
 for (const dir of [models, textures]) for (const f of readdirSync(dir)) if (!kept.has(f)) rmSync(join(dir, f));
 const sum = (test) => (Object.entries(sizes).reduce((n, [k, b]) => n + (test(k) ? b : 0), 0) / 1e6).toFixed(2);
 console.log(`[pack] ${fresh.length} trees of the new kind, ${rest.length} others on ${files} files, ${shade.length} for shadows. MB: near ${sum((k) => k.endsWith('_near.glb'))}, middle ${sum((k) => k.endsWith('_lod1.glb'))}, pictures at medium ${sum((k) => /_1024$|_data_512$|_vis_512$|^shade_\d+$/.test(k) && !/^shade_\d+_1024$/.test(k))}, all ${sum(() => true)}`);

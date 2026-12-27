@@ -1,4 +1,4 @@
-"""The game versions of a plane: trunk and limbs as tubes, leaves as flat pictures cut tightly around what is in them.
+"""The game versions of a broadleaf tree: trunk and limbs as tubes, leaves as flat pictures cut tightly around what is in them.
 
 near    every twig is one card of 5 corners, bent; inner boughs are single cards
 middle  every bough is 2 or 3 cards of 7 corners, seen from above, from the side and from its tip
@@ -14,7 +14,6 @@ from treegen import light  # noqa: E402
 from treegen.core import UP, rng, unit  # noqa: E402
 from treegen.mesh import Mesh, simplify, tube  # noqa: E402
 
-TILE = (1.1, 2.2)
 TWIG, BOUGH = 1.0, 0.75   # first number of `data`: which of the two leaf sheets
 # picture axes in a bough's own space: right, up, towards the viewer
 VIEWS = [np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1.0]]), np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]]), np.array([[-1.0, 0, 0], [0, 0, 1], [0, 1, 0]])]
@@ -123,8 +122,8 @@ def foot_shape(key, dbh):
     return around
 
 
-def wood(mesh, spec, lines, boughs, kinds, level, thin=0.0):
-    """Bark tubes. level 0 near, 1 middle."""
+def wood(mesh, spec, lines, boughs, kinds, level, tile, thin=0.0):
+    """Bark tubes. level 0 near, 1 middle. tile: meters one bark picture covers, around and along."""
     around = foot_shape(spec["name"], spec["dbh"])
     for ln in lines:
         pts, rad, order = ln["pts"], ln["rad"], ln["order"]
@@ -135,7 +134,7 @@ def wood(mesh, spec, lines, boughs, kinds, level, thin=0.0):
             q = np.r_[zz, rest[rest > zz[-1] + 0.3]]
             p = np.stack([np.interp(q, z, pts[:, 0]), np.interp(q, z, pts[:, 1]), q], 1)
             r = np.interp(q, z, rad)
-            tube(mesh, p, r, 30 if level == 0 else 9, TILE, ln["flex"] * np.clip(q / z[-1], 0, 1) ** 2, ln["phase"], shape=lambda th, i, q=q: around(th, q), v0=0.0)
+            tube(mesh, p, r, 30 if level == 0 else 9, tile, ln["flex"] * np.clip(q / z[-1], 0, 1) ** 2, ln["phase"], shape=lambda th, i, q=q: around(th, q), v0=0.0)
             continue
         if order == 2 and level == 1 and rad[0] < thin:
             continue
@@ -143,7 +142,7 @@ def wood(mesh, spec, lines, boughs, kinds, level, thin=0.0):
         p, r = pts[keep], rad[keep]
         sides = ([0, 9, 5] if level == 0 else [0, 5, 3])[order]
         s = np.linspace(0, 1, len(p))
-        tube(mesh, p, r, sides, TILE, ln["flex"] * s, ln["phase"], tint=0.52 + 0.06 * s, v0=ln["phase"] * 1.7, turn=ln["phase"] * 6)
+        tube(mesh, p, r, sides, tile, ln["flex"] * s, ln["phase"], tint=0.52 + 0.06 * s, v0=ln["phase"] * 1.7, turn=ln["phase"] * 6)
     if level == 0:   # the boughs' own stems, which carry the twig cards
         for i in np.nonzero(boughs["fine"])[0]:
             for j, (p, r0, r1) in enumerate(kinds[boughs["kind"][i]]["stems"]):
@@ -152,7 +151,7 @@ def wood(mesh, spec, lines, boughs, kinds, level, thin=0.0):
                 q = p[[0, len(p) // 2, -1]] if j == 0 else p[[0, -1]]
                 w = boughs["foot"][i] + boughs["scale"][i] * q @ boughs["frame"][i].T
                 k = len(mesh.pos)
-                tube(mesh, w, np.linspace(r0, r1, len(w)) * boughs["scale"][i], 3, TILE, boughs["flex"][i] * 0.6, boughs["phase"][i], tint=0.42)
+                tube(mesh, w, np.linspace(r0, r1, len(w)) * boughs["scale"][i], 3, tile, boughs["flex"][i] * 0.6, boughs["phase"][i], tint=0.42)
                 mesh.pivot[k] = np.broadcast_to(boughs["foot"][i], mesh.pivot[k].shape)
 
 
@@ -161,10 +160,10 @@ def tint_of(light_factor):
     return np.clip((light_factor - 0.84) / 0.32, 0, 1)
 
 
-def build(spec, lines, boughs, twigs, kinds, leaves, sheets, limits=(14_400, 2_950)):
+def build(S, spec, lines, boughs, twigs, kinds, leaves, sheets):
     """Vertex arrays of the near and the middle version. leaves: every single leaf, for the light through the crown."""
-    limits = [int(v * np.clip(spec["height"] / 13.2, 0.8, 1.45)) for v in limits]   # a tall tree fills more of the picture
-    area = 0.62 * leaves["width"] ** 2
+    limits = [int(v * np.clip(spec["height"] / 13.2, 0.8, 1.45)) for v in S["limits"]]   # a tall tree fills more of the picture
+    area = S["leaf"]["area"] * leaves["width"] ** 2
     c = leaves["foot"] + leaves["frame"][..., 1] * leaves["width"][:, None] * 0.5
     vol = light.Leafiness(c, area)
     n = len(boughs["foot"])
@@ -179,7 +178,7 @@ def build(spec, lines, boughs, twigs, kinds, leaves, sheets, limits=(14_400, 2_9
             m = Mesh()
             fine = rank < share if level == 0 else np.zeros(n, bool)
             b = {**boughs, "fine": fine}
-            wood(m, spec, lines, b, kinds, level, thin=0.007 if level == 0 else 0.016 + 0.02 * (1 - share))
+            wood(m, spec, lines, b, kinds, level, S["bark"]["tile"], thin=0.007 if level == 0 else 0.016 + 0.02 * (1 - share))
             for k in range(grow.BOUGHS):
                 here = boughs["kind"] == k
                 if level == 0:
@@ -202,7 +201,7 @@ def build(spec, lines, boughs, twigs, kinds, leaves, sheets, limits=(14_400, 2_9
         a["vis"] = vol.visibility_at(a["pos"], dirs=96)
         soften(a, 0.70)
         out.append(a)
-        print(f"[plane] {spec['name']} {'near' if level == 0 else 'middle'}: {total} triangles, {sum(len(t) for t in m.tri[:1])} trunk, {n} boughs, share {share:.2f}", flush=True)
+        print(f"[tree] {spec['name']} {'near' if level == 0 else 'middle'}: {total} triangles, {sum(len(t) for t in m.tri[:1])} trunk, {n} boughs, share {share:.2f}", flush=True)
     return out, vol
 
 

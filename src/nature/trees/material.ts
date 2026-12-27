@@ -114,6 +114,7 @@ flat varying vec4 vTrSides;    // the two nearest sides (cells), share of the se
 flat varying vec3 vTrTone;     // color of the leaves next to their pictures
 flat varying vec2 vTrGain;     // brightness against the middle model, 1 / mean green
 flat varying vec4 vTrShift;    // sine of the angle to each side, width of the tree in its cell, 1 = trunk of a palm
+flat varying float vTrBare;    // where the lowest leaves are in the picture, 0..1 from the top
 #endif
 varying vec4 vTrUV;
 flat varying vec4 vTrPage;     // page, blend, mirror signs
@@ -182,6 +183,7 @@ const VERTEX_MAIN = /* glsl */ `
 		}
 		float x = position.x * ( position.z > 0.5 ? trModel( trD.w, 0 ).w : 1.0 );
 		vTrAt = vec2( x, ( W.z - y ) / ( W.z - W.y ) );
+		vTrBare = raised || neck > 0.0 ? 9.0 : ( W.z - modelBase ) / ( W.z - W.y );
 		// stretched like the models: the trunk up to the lowest leaves, and the crown
 		float yy = raised ? y * trH / trModel( trD.w, 0 ).x : min( y, modelBase ) * trB.y + max( 0.0, y - modelBase ) * trB.z;
 		float wide = trB.x;
@@ -344,10 +346,12 @@ const FRAGMENT_COLOR = /* glsl */ `
 		// Two neighboring sides. Each spot is moved to where its depth puts it from this angle, so both show the same crown.
 		vec4 d0 = texture( uViewsData, trCell( vTrSides.x, vTrAt ), 1.0 );
 		vec4 d1 = texture( uViewsData, trCell( vTrSides.y, vTrAt ), 1.0 );
+		// A bare trunk stands on the axis and stays put; the soft depth of the crown must not reach down into it.
+		vec2 deep = ( vec2( d0.z, d1.z ) * 2.0 - 1.0 ) * vTrShift.z * ( 1.0 - smoothstep( vTrBare - 0.03, vTrBare + 0.05, vTrAt.y ) );
 		vec2 cs = sqrt( 1.0 - vTrShift.xy * vTrShift.xy );
 		vec2 gx = dFdx( vTrAt ) * vec2( 0.0625, 0.5 ) * 0.6, gy = dFdy( vTrAt ) * vec2( 0.0625, 0.5 ) * 0.6;  // as sharp as if nothing were moved
-		float x0 = ( vTrAt.x + ( d0.z * 2.0 - 1.0 ) * vTrShift.z * vTrShift.x ) / cs.x;
-		float x1 = ( vTrAt.x + ( d1.z * 2.0 - 1.0 ) * vTrShift.z * vTrShift.y ) / cs.y;
+		float x0 = ( vTrAt.x + deep.x * vTrShift.x ) / cs.x;
+		float x1 = ( vTrAt.x + deep.y * vTrShift.y ) / cs.y;
 		vec4 c0 = textureGrad( uViews, trCell( vTrSides.x, vec2( x0, vTrAt.y ) ), gx, gy );
 		vec4 c1 = textureGrad( uViews, trCell( vTrSides.y, vec2( x1, vTrAt.y ) ), gx, gy );
 		// The change from one side to the next runs through the crown in patches, so leaves stay sharp at every angle.
@@ -453,9 +457,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 		vec3 ax = normalize( vec3( uSun.z + 1e-4, 0.0, - uSun.x ) );
 		vec2 q = vec2( dot( vTrFoot.xyz, ax ), dot( vTrFoot.xyz, cross( uSun, ax ) ) );
 		float size = float( textureSize( uColor, 0 ).x );
-		float lod = log2( size / 512.0 ) + max( 3.4, log2( max( length( vViewPosition ) * 0.27, 1.0 ) ) );
-		float a = textureLod( uColor, vec3( q * 0.47 + vTrLook.xy, TR_FLECKS.x ), lod ).a;
-		float b = textureLod( uColor, vec3( q.yx * 0.171 + 0.37, TR_FLECKS.y ), lod - 0.6 ).a;
+		float lod = log2( size / 512.0 ) + max( 3.4, log2( max( length( vViewPosition ) * 0.27, 1.0 ) ) ) + log2( TR_FLECKS.z );
+		float a = textureLod( uColor, vec3( q * 0.47 * TR_FLECKS.z + vTrLook.xy, TR_FLECKS.x ), lod ).a;
+		float b = textureLod( uColor, vec3( q.yx * 0.171 * TR_FLECKS.z + 0.37, TR_FLECKS.y ), lod - 0.6 ).a;
 		trFleck = mix( 0.5, a * 0.62 + b * 0.38, 0.92 ) + ( vTrUV.w - 0.5 ) * 0.22 * trLeaf;
 	}
 #endif
@@ -549,7 +553,11 @@ export interface ViewSettings {
   anisotropy: number;
 }
 
-function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, flecks: readonly [number, number], views?: ViewSettings, sides = false): MeshStandardMaterial {
+type Flecks = readonly [first: number, second: number, scale?: number];
+/** The first build: its elm and oak leaves. */
+export const FIRST_FLECKS: Flecks = [1, 3];
+
+function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, flecks: Flecks, views?: ViewSettings, sides = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: DoubleSide });
   m.name = far ? 'trees:pictures' : 'trees:models';
   m.alphaToCoverage = smooth;
@@ -557,7 +565,7 @@ function standard(uniforms: TreeUniforms, smooth: boolean, far: boolean, flecks:
   // light that finds its way between the leaves: the crowns of the new kind are open
   const kind = (old: string, fresh: string): string => (!views || (far && !sides) ? old : sides ? fresh : `( vTrLimit < 0.0 ? ${old} : ${fresh} )`);
   m.defines = { ...m.defines, TR_FLOOR: kind('0.07', '0.30'), TR_DEEP: kind('0.35', '0.55'), TR_HANDED: kind('0.10', '0.20') };
-  m.defines.TR_FLECKS = `vec2( ${flecks[0].toFixed(1)}, ${flecks[1].toFixed(1)} )`;
+  m.defines.TR_FLECKS = `vec3( ${[flecks[0], flecks[1], flecks[2] ?? 1].map((v) => v.toFixed(3)).join(', ')} )`;
   if (far) m.defines = { ...m.defines, TR_FAR: '' };
   if (views && !far) m.defines = { ...m.defines, TR_NEW: '', TR_FINE: (1 / (views.anisotropy * views.anisotropy)).toFixed(5) };
   if (views && sides) {
@@ -579,7 +587,7 @@ export interface TreeMaterials {
 }
 
 /** smooth: the picture is anti-aliased (several samples per pixel), so leaf edges can be partly covered. */
-export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean, settings?: ViewSettings, flecks: readonly [number, number] = [1, 3]): TreeMaterials {
+export function createTreeMaterials(uniforms: TreeUniforms, smooth: boolean, settings?: ViewSettings, flecks: Flecks = FIRST_FLECKS): TreeMaterials {
   const models = standard(uniforms, smooth, false, flecks, settings);
   const pictures = standard(uniforms, smooth, true, flecks);
   const views = settings ? standard(uniforms, smooth, true, flecks, settings, true) : null;

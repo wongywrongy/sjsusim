@@ -1,6 +1,6 @@
 """How the full-detail tree looks under a sun: the goal for the game versions. Pictures only, nothing is kept.
 
-    node tools/blender.mjs --gpu blender/nature/trees/plane/look.py -- plane_0 [plane_4 ...]
+    node tools/blender.mjs --gpu blender/nature/trees/plane/look.py -- plane_0 [elm_1 ...]      trees of one species at a time
 """
 import sys
 from pathlib import Path
@@ -12,14 +12,16 @@ import numpy as np  # noqa: E402
 
 import grow  # noqa: E402
 import high  # noqa: E402
+from leafy import LEAFY  # noqa: E402
 
-names = [a for a in sys.argv[sys.argv.index("--") + 1:] if a.startswith("plane")] if "--" in sys.argv else ["plane_0"]
-twigs, boughs, parts = grow.grown()
+names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["plane_0"]
+S = LEAFY[names[0].rsplit("_", 1)[0]]
+twigs, boughs, parts = grow.grown(S)
 s = high.start(96)
 s.render.film_transparent = False
 s.cycles.use_denoising = True
 s.view_settings.view_transform = "AgX"
-atlas, shape = high.leaf_atlas()
+atlas, shape = high.leaf_atlas(S["leaf"]["files"])
 bg = s.world.node_tree.nodes.get("Background") or s.world.node_tree.nodes.new("ShaderNodeBackground")
 if not any(n.type == "OUTPUT_WORLD" for n in s.world.node_tree.nodes):
     o = s.world.node_tree.nodes.new("ShaderNodeOutputWorld")
@@ -69,14 +71,14 @@ s.camera = cam
 cam.data.lens_unit = "FOV"
 cam.data.angle = np.radians(60)
 s.render.resolution_x, s.render.resolution_y = 1000, 1100
-for spec in grow.SHAPES:
+for spec in S["shapes"]:
     if spec["name"] not in names:
         continue
     high.clear_objects()
-    lines, b = grow.tree(spec, parts)
+    lines, b = grow.tree(S, spec, parts)
     L = grow.leaves_of_tree(b, parts)
-    m = high.leaf_mesh(L, shape, 4)
-    high.add_object("leaves", m, mats["leaf"], {"albedo": high.leaf_colors(L)[m["leaf"]]})
+    m = high.leaf_mesh(L, shape, S["leaf"]["grid"][2] + 1)
+    high.add_object("leaves", m, mats["leaf"], {"albedo": high.leaf_colors(L, S["leaf"])[m["leaf"]]})
     stems = [(ln["pts"], ln["rad"]) for ln in lines]
     for i in range(len(b["foot"])):
         for p, r0, r1 in boughs[b["kind"][i]]["stems"]:
@@ -90,4 +92,4 @@ for spec in grow.SHAPES:
     cam.rotation_euler = (Vector((0, 0, spec["height"] * 0.5)) - at).to_track_quat("-Z", "Y").to_euler()
     s.render.filepath = str(out_dir / f"high_{spec['name']}.png")
     bpy.ops.render.render(write_still=True)
-    print("[plane] looked at", spec["name"], len(L["foot"]), "leaves", flush=True)
+    print("[look]", spec["name"], len(L["foot"]), "leaves", flush=True)

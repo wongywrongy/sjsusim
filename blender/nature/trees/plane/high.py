@@ -1,4 +1,4 @@
-"""The full-detail plane in Blender, and flat pictures of it: every leaf is a bent mesh, every twig a tube.
+"""A full-detail tree in Blender, and flat pictures of it: every leaf is a bent mesh, every twig a tube.
 
 Pictures hold data, never light: color, facing, how deep a spot sits between leaves (shade), how much light gets through
 (1 leaf, 2 leaves, ...), distance. Cycles draws them as plain emission, so the live sun of the game can do the lighting.
@@ -22,8 +22,6 @@ from treegen.mesh import Mesh, frames  # noqa: E402
 SOURCES = HERE.parent / "sources" / "leaves"
 TMP = Path(tempfile.mkdtemp(prefix="plane_"))
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
-# albedo of a leaf, sRGB: green, turned yellow, turned brown
-GREEN, YELLOW, BROWN = [srgb_to_linear(np.array(c) / 255) for c in ((76, 111, 47), (178, 156, 54), (124, 88, 52))]
 
 
 def start(samples=48):
@@ -66,13 +64,14 @@ def start(samples=48):
     return s
 
 
-def leaf_atlas():
-    """Four leaves side by side in one image: brightness relative to the leaf's own mean (veins, spots), and coverage."""
+def leaf_atlas(files):
+    """The leaves side by side in one image: brightness relative to the leaf's own mean (veins, spots), and coverage."""
     size = 512
-    out = np.zeros((size, size * 4, 4), np.float32)
+    count = len(files)
+    out = np.zeros((size, size * count, 4), np.float32)
     shape = []
-    for i in range(4):
-        im = read_rgba(SOURCES / f"leafset010_{i}.png").astype(np.float64)
+    for i, name in enumerate(files):
+        im = read_rgba(SOURCES / f"{name}.png").astype(np.float64)
         rgb, a = srgb_to_linear(im[..., :3]), im[..., 3]
         h, w = a.shape
         rel = rgb / np.average(rgb.reshape(-1, 3), 0, a.ravel() + 1e-6)
@@ -86,7 +85,7 @@ def leaf_atlas():
         out[:, i * size:(i + 1) * size] = big
         row = a[-12:].sum(0)                          # where the stalk leaves the picture
         shape.append((w / h, x / 256 + (np.average(np.arange(w), weights=row + 1e-6) / 256)))
-    img = bpy.data.images.new("leaves", size * 4, size, alpha=True, float_buffer=True)
+    img = bpy.data.images.new("leaves", size * count, size, alpha=True, float_buffer=True)
     img.colorspace_settings.name = "Non-Color"
     img.alpha_mode = "CHANNEL_PACKED"
     img.pixels.foreach_set(out[::-1].ravel())
@@ -112,7 +111,7 @@ def leaf_mesh(L, shape, grid=6):
     z = height[:, None] * ((0.30 + 0.35 * curl) * r - (0.55 + 0.7 * curl) * r**2 - (0.16 + 0.34 * curl) * v[None] ** 2 + 0.035 * np.sin(v[None] * 9 + curl * 20) * np.sign(x))
     P = np.stack([x, y, z], 2)
     P = np.einsum("nij,nqj->nqi", L["frame"], P) + L["foot"][:, None]
-    uv = np.stack([(u[None] + L["picture"][:, None]) / 4, np.broadcast_to(v, (n, q))], 2)
+    uv = np.stack([(u[None] + L["picture"][:, None]) / len(shape), np.broadcast_to(v, (n, q))], 2)
     k = grid + 1
     i, j = np.meshgrid(np.arange(grid), np.arange(grid))
     a = (j * k + i).ravel()
@@ -124,9 +123,11 @@ def leaf_mesh(L, shape, grid=6):
     return dict(pos=P.reshape(-1, 3), uv=uv.reshape(-1, 2), leaf=np.repeat(np.arange(n), q), tri=T, nrm=N)
 
 
-def leaf_colors(L):
+def leaf_colors(L, leaf):
+    """leaf: green, turned yellow, turned brown, sRGB."""
+    green, yellow, brown = [srgb_to_linear(np.array(leaf[k]) / 255) for k in ("green", "yellow", "brown")]
     h = L["hue"][:, None]
-    c = GREEN + (YELLOW - GREEN) * np.clip(h, 0, 1) + (BROWN - YELLOW) * np.clip(h - 1, 0, 1)
+    c = green + (yellow - green) * np.clip(h, 0, 1) + (brown - yellow) * np.clip(h - 1, 0, 1)
     return c * L["light"][:, None]
 
 

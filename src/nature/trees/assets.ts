@@ -56,8 +56,8 @@ export interface TreeVariant extends VariantSize {
 }
 
 export interface TreeManifest {
-  /** The two leaf sheets whose gaps are the pattern of light under any crown. */
-  flecks?: [number, number];
+  /** The two leaf sheets whose gaps are the pattern of light under any crown, and how often they repeat (1 = as in the first build, 0.5 = half as often). */
+  flecks?: [first: number, second: number, scale?: number];
   leaf: { sheets: string[] };
   bark: { sheets: string[] };
   /** width: pixels of one level picture. folder: where the pages are. shades: files with shadow pictures, if not only of these pages. */
