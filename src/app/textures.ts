@@ -33,7 +33,7 @@ type Shares = Record<TextureTrack, number>;
 /** MB. A copy of `limits.textureMB` in tools/assets/budgets.json (textures.test.ts compares them). */
 export const LIMITS: Record<QualityLevel | 'start', Shares> = {
   low: { landmarks: 33, facade: 10, surfaces: 0, ground: 16, nature: 22, light: 12, 'ride+player': 8, 'people+cars': 13, backdrop: 6 },
-  start: { landmarks: 230, facade: 45, surfaces: 60, ground: 100, nature: 140, light: 50, 'ride+player': 15, 'people+cars': 45, backdrop: 15 },
+  start: { landmarks: 230, facade: 45, surfaces: 60, ground: 110, nature: 130, light: 50, 'ride+player': 15, 'people+cars': 45, backdrop: 15 },
   medium: { landmarks: 430, facade: 110, surfaces: 120, ground: 140, nature: 260, light: 50, 'ride+player': 15, 'people+cars': 60, backdrop: 15 },
   high: { landmarks: 1000, facade: 200, surfaces: 300, ground: 400, nature: 600, light: 200, 'ride+player': 50, 'people+cars': 200, backdrop: 50 },
 };
