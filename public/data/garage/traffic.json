@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "about": "Who drives to South Garage and when. Read by src/garage/traffic/. `full` is an ESTIMATE of the share of all spaces that are taken, by hour: replace it with real counts and everything else follows. Everybody on campus whose day (public/data/people/schedule.json) begins at this garage comes by car at their own time; the rest of the cars are more people of the same kind, as many as the curve asks for.",
+  "garage": "south",
+  "seed": 4207,
+  "full": [[0, 0.015], [6, 0.015], [7, 0.06], [8, 0.27], [9, 0.62], [10, 0.85], [10.5, 0.91], [12, 0.93], [13.5, 0.92], [15, 0.84], [16.5, 0.62], [18, 0.44], [19.5, 0.27], [21, 0.1], [22.5, 0.035], [24, 0.015]],
+  "classes": { "weightOfNext": [0.3, 0.34, 0.24, 0.12], "early": [6, 26], "after": [3, 13], "work": 0.16 },
+  "floors": { "up": 1, "near": 0.35, "luck": 0.45 },
+  "types": {
+    "wide": { "compact_sedan": 0.19, "compact_crossover": 0.27, "midsize_sedan": 0.15, "electric_sedan": 0.11, "boxy_suv": 0.1, "hot_hatch": 0.05, "rear_drive_coupe": 0.03 },
+    "narrow": { "compact_sedan": 0.4, "compact_crossover": 0.45, "hot_hatch": 0.1, "rear_drive_coupe": 0.05 },
+    "short": { "hot_hatch": 0.6, "rear_drive_coupe": 0.4 },
+    "end": { "pickup": 0.46, "minivan": 0.4, "boxy_suv": 0.08, "compact_crossover": 0.06 }
+  },
+  "streets": [
+    { "id": "7th-in", "way": "in", "gate": "gate-east", "lanes": ["w749674494.3678414578b0"], "weight": 4 },
+    { "id": "salvador-in-east", "way": "in", "gate": "gate-south", "lanes": ["w8944567.3678414579b0", "w8944567.7010403361b0"], "weight": 2 },
+    { "id": "salvador-in-west", "way": "in", "gate": "gate-south", "lanes": ["w8944567.7804671920f0", "w8944567.3614216338f0", "w8944567.12555923995f0"], "weight": 2 },
+    { "id": "7th-out", "way": "out", "gate": "gate-north", "via": [[57.6, 46.2], [70, 45.4], [82.5, 41.7]], "lanes": ["w1078136770.9884568337f0", "w1078136770.7161537239f0", "w749674494.3035992973f0"], "weight": 4 },
+    { "id": "salvador-out-west", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240b0", "w8944567.12555923995b0", "w8944567.3614216338b0"], "weight": 2 },
+    { "id": "salvador-out-east", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240f0", "w8944567.7010403361f0"], "weight": 2 },
+    { "id": "6th-out", "way": "out", "gate": "gate-west", "lanes": ["w836189643.9760782984f0", "w8944567.7804671920b0"], "weight": 2 }
+  ]
+}

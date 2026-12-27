@@ -4,7 +4,7 @@ import numpy as np
 
 import kit
 from mesh import FRONT, REAR, SIDE, TOP, Part, box, fine, grid, grow, join, lathe, outward, panel, pick, rot, soft, tube, unit
-from pieces import corners, faces, mesh_uv, mirror_shape, push, ribbon, sink
+from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink
 from surface import smooth
 
 IN_FRONT, IN_BACK, IN_SIDE, DOWN = np.array([1.0, 0, 0]), np.array([-1.0, 0, 0]), np.array([0, -1.0, 0]), np.array([0, 0, -1.0])
@@ -112,6 +112,8 @@ class Parts:
     def split_side(self, front):
         q = pick(self.d, ["glass_side"], "glass", sink(0.004), normals=False)
         f = pick(self.d, ["frit_side", "pillar"], "gloss", sink(0.0036), normals=False)
+        if "pillar" in self.D:                                          # painted, not black
+            f = pick(self.d, ["frit_side"], "gloss", sink(0.0036), normals=False) + pick(self.d, ["pillar"], self.D["pillar"], sink(0.0036), normals=False)
         r = []
         for p in (q, f):
             m = self.in_door(p.P[p.F].mean(1))
@@ -583,10 +585,12 @@ class Parts:
 
     def far(self, level):
         """The closed car for a few meters and more: no turned edges, gaps as dark lines, then not even those."""
-        d = self.d
-        slot = {"gap": "gap", "under": "under", "seal": "gloss", "head_seal": "gap", "tail_seal": "gap", "frit_side": "gloss", "frit_shield": "gloss", "frit_back": "gloss", "pillar": "gloss", "plate": self.D["plate"].get("slot", "paint"), "reflector": "led_red",
-                "head": "gloss", "tail": "gloss", "glass_side": "gloss", "glass_shield": "gloss", "glass_back": "gloss", "slit": "gap", **FLUSH, "cowl": "trim"}
+        d = self.far_skin(level)[0]
+        slot = {"gap": "gap", "under": "under", "seal": "gloss", "head_seal": "gap", "tail_seal": "gap", "frit_side": "gloss", "frit_shield": "gloss", "frit_back": "gloss", "pillar": self.D.get("pillar", "gloss"), "plate": self.D["plate"].get("slot", "paint"), "reflector": "led_red",
+                "head": "gloss", "tail": "gloss", "glass_side": "glass", "glass_shield": "glass", "glass_back": "glass", "slit": "gap", **FLUSH, "cowl": "trim"}
         slot.update({k: o.get("far", "under" if o.get("fill", "mesh") == "mesh" else o["fill"]) for k, o in self.K.open.items()})
+        if level == 3:                                                  # the black border costs more than it shows, the pillar stays
+            slot.update(frit_side="glass", frit_shield="glass", frit_back="glass")
         out = Part()
         for k in sorted(set(d.label)):
             if k == "well" or k == "bed" or (k == "slit" and level < 3):
@@ -609,6 +613,10 @@ class Parts:
             out = out + p
         out.layer[out.slot == "paint"] = 1                              # the baked correction belongs to the near model
         return out
+
+    def far_skin(self, level):
+        """The skin of a lighter level, and the narrow strips that lie on it."""
+        return (self.d, Part()) if level == 1 else far_strips(self.d, level, self.D.get("pillar", "gloss"), {k: FLUSH[k] for k in ("clad", "black", "chrome")})
 
     def far_lights(self, level):
         """The bands of light lie on the dark lamps as flat strips, so a car is known by its lamps far away."""
@@ -634,6 +642,9 @@ class Parts:
         """[(Part, triangles, half of the car?)]: mirrors, fin, exhaust and whatever else the outline needs."""
         half, mid = self.extra(level)
         out = [(self.mirror(), (110, 40, 16)[level - 1], True)]
+        flat = self.far_skin(level)[1]
+        if len(flat.F):
+            out.append((flat, len(flat.F), True))
         if level < 3:
             z = float(np.mean([p[1] for p in self.D["plate"]["pts"]])) - 0.002
             out.append((kit.flat_plate(self.on(REAR, [(0, z)])[0], self.SK.normal(self.on(REAR, [(0.02, z)]))[0], 0.003 * level), (8, 2)[level - 1], False))

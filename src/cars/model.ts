@@ -19,12 +19,17 @@ export interface CarFacts { axles: [z: number, x: number, radius: number, width?
 export const MOVING = ['door_L', 'door_R', 'seat_L', 'seat_R', 'steering'] as const;
 const ALWAYS = ['body', 'cabin', ...MOVING];
 export const LEVELS = 5;
+/** The last level whose wheels are seen turning. */
+export const WHEELS_TURN = 2;
 
 const NAMES = ['position', 'normal', 'uv', '_surf'] as const;
 const KEEP = { position: [Float32Array, 3, false], normal: [Int16Array, 4, true], uv: [Float32Array, 2, false], _surf: [Uint8Array, 4, false] } as const;
 
-/** Joins shapes, each moved by its matrix: turns and even scaling. */
-export function join(list: { shape: BufferGeometry; m?: Matrix4 }[]): BufferGeometry {
+/** What a wheel's corners carry instead of a panel number, plus 0..3 for which wheel: what rolls, and what only steers. */
+export const ROLLS = 16, STEERS = 20;
+
+/** Joins shapes, each moved by its matrix: turns and even scaling. `panel` replaces the panel number of a shape. */
+export function join(list: { shape: BufferGeometry; m?: Matrix4; panel?: number }[]): BufferGeometry {
   const count = list.reduce((n, l) => n + l.shape.getAttribute('position').count, 0);
   const out = new BufferGeometry();
   const v = new Vector3();
@@ -32,12 +37,12 @@ export function join(list: { shape: BufferGeometry; m?: Matrix4 }[]): BufferGeom
     const [Kind, size, unit] = KEEP[name];
     const data = new Kind(count * size);
     let i = 0;
-    for (const { shape, m } of list) {
+    for (const { shape, m, panel } of list) {
       const a = shape.getAttribute(name);
       for (let k = 0; k < a.count; k++, i += size) {
         if (name === 'position') v.fromBufferAttribute(a as BufferAttribute, k), m && v.applyMatrix4(m), data.set([v.x, v.y, v.z], i);
         else if (name === 'normal') v.fromBufferAttribute(a as BufferAttribute, k), m && v.transformDirection(m), data.set([Math.round(v.x * 32767), Math.round(v.y * 32767), Math.round(v.z * 32767)], i);
-        else for (let c = 0; c < size; c++) data[i + c] = a.getComponent(k, c);
+        else for (let c = 0; c < size; c++) data[i + c] = c === 3 && panel !== undefined ? panel : a.getComponent(k, c);
       }
     }
     out.setAttribute(name, new BufferAttribute(data, size, unit));
@@ -93,9 +98,10 @@ export function wheelAt(model: CarModel, mods: CarMods, i: number): Matrix4 {
   return m.setPosition(s * (x + (width - drawn.width * k) / 2 - inset), radius, z);      // its outside stays flush with the fender
 }
 
+const rims = (m: CarMods) => (m.odd ? `${m.rim}+${m.odd.rim}${m.odd.at}` : m.rim);
 /** Cars with the same key share one shape. */
 export const keyOf = (m: CarMods, level = 0) =>
-  level >= 3 ? '' : (level ? [m.rim, m.stance, m.wing ? 'wing' : ''] : [m.rim, m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
+  level >= 3 ? '' : (level ? [rims(m), m.stance, m.wing ? 'wing' : ''] : [rims(m), m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
 
 /** Names of the parts a car shows at a level, without its wheels. Not every type has every part. */
 export function partsOf(model: CarModel, m: CarMods, level: number): string[] {
@@ -103,18 +109,19 @@ export function partsOf(model: CarModel, m: CarMods, level: number): string[] {
   return [...(level ? [`far${level}`] : ALWAYS), ...extra.filter((n) => model.parts.has(n))];
 }
 
-/** Nodes of one wheel at a level: what turns, and what stays still behind it. */
-export function wheelParts(model: CarModel, m: CarMods, level: number, right: boolean): { spin: BufferGeometry; still: BufferGeometry | null } {
-  const spin = model.wheels.get(`${m.rim}_spin_${level}`) ?? model.wheels.get(`${m.rim}_far_${level}`);
-  if (!spin) throw new Error(`no wheel ${m.rim} at level ${level}`);
-  return { spin, still: model.wheels.get(`${m.rim}_still${right ? 'R' : ''}_${level}`) ?? null };
+/** Nodes of wheel `i` at a level: what turns, and what stays still behind it. */
+export function wheelParts(model: CarModel, m: CarMods, level: number, i: number): { spin: BufferGeometry; still: BufferGeometry | null } {
+  const rim = m.odd?.at === i ? m.odd.rim : m.rim;
+  const spin = model.wheels.get(`${rim}_spin_${level}`) ?? model.wheels.get(`${rim}_far_${level}`);
+  if (!spin) throw new Error(`no wheel ${rim} at level ${level}`);
+  return { spin, still: model.wheels.get(`${rim}_still${i & 1 ? 'R' : ''}_${level}`) ?? null };
 }
 
 /** A whole parked car. */
 export function assemble(model: CarModel, own: CarMods, level: number): { solid: BufferGeometry; pane: BufferGeometry | null } {
   // far away all cars of a type share one shape: its first wheels, its height as sold
   const first = [...model.wheels.keys()].find((k) => k.endsWith('_far_3') && !k.startsWith(AFTERMARKET))!.split('_')[0]!;
-  const mods: CarMods = level >= 3 ? { ...own, rim: first, stance: 'stock', wing: false } : own;
+  const mods: CarMods = level >= 3 ? { ...own, rim: first, stance: 'stock', wing: false, odd: undefined } : own;
   const down = -STANCES[mods.stance].drop;
   const solid: Parameters<typeof join>[0] = [], pane: Parameters<typeof join>[0] = [];
   for (const name of partsOf(model, mods, level)) {
@@ -126,8 +133,10 @@ export function assemble(model: CarModel, own: CarMods, level: number): { solid:
   }
   for (let i = 0; i < 4; i++) {
     const m = wheelAt(model, mods, i);
-    const w = wheelParts(model, mods, level, (i & 1) === 1);
-    for (const shape of [w.spin, w.still]) if (shape) solid.push({ shape, m });
+    const w = wheelParts(model, mods, level, i);
+    const turns = level <= WHEELS_TURN;
+    solid.push({ shape: w.spin, m, ...(turns ? { panel: ROLLS + i } : {}) });
+    if (w.still) solid.push({ shape: w.still, m, ...(turns ? { panel: STEERS + i } : {}) });
   }
   return { solid: join(solid), pane: pane.length ? join(pane) : null };
 }

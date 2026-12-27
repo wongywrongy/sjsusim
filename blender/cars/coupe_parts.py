@@ -5,7 +5,7 @@ import coupe as C
 import coupe_lines as K
 import kit
 from mesh import FRONT, REAR, SIDE, TOP, Part, box, components, face_normals, fine, grid, inside, join, lathe, outward, panel, pick, rot, soft, tube, unit
-from pieces import corners, faces, mesh_uv, mirror_shape, push, ribbon, sink, sorted_line
+from pieces import corners, faces, far_strips, mesh_uv, mirror_shape, push, ribbon, sink, sorted_line
 from surface import smooth
 
 SK = C.SKIN
@@ -582,7 +582,11 @@ def side_faces(d, frit):
 def far(d, level):
     """The closed car for 10 m and more: no turned edges, gaps as dark lines, then not even those."""
     slot = {"gap": "gap", "well": None, "under": "under", "seal": "gloss", "head_seal": "gap", "tail_seal": "gap", "frit_side": "gloss", "frit_shield": "gloss", "frit_back": "gloss", "pillar": "gloss", "sill": "trim", "lip": "trim",
-            "diffuser": "trim", "cowl": "trim", "mouth": "under", "intake": "under", "slot": "gap", "plate": "paint", "handle": "paint", "reflector": "led_red", "head": "gloss", "tail": "gloss", "glass_side": "gloss", "glass_shield": "gloss", "glass_back": "gloss"}
+            "diffuser": "trim", "cowl": "trim", "mouth": "under", "intake": "under", "slot": "gap", "plate": "paint", "handle": "paint", "reflector": "led_red", "head": "gloss", "tail": "gloss", "glass_side": "glass", "glass_shield": "glass", "glass_back": "glass"}
+    if level > 1:
+        d = far_strips(d, level)[0]
+    if level == 3:
+        slot.update(frit_side="glass", frit_shield="glass", frit_back="glass")
     out = Part()
     for k in sorted(set(d.label)):
         s = slot.get(k, "paint")

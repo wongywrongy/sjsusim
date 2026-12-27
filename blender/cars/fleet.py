@@ -67,6 +67,9 @@ class Coupe:
 
             def far_small(self, level):
                 out = [(kit.layered(C.mirror() + (C.fin() if level == 1 else Part())), (110, 40, 16)[level - 1], True)]
+                if level > 1:
+                    flat = C.far_strips(d, level)[1]
+                    out.append((flat, len(flat.F), True))
                 if level < 3:
                     from mesh import REAR
                     out.append((kit.layered(kit.flat_plate(C.on(REAR, [(0, 0.743)])[0], C.SK.normal(C.on(REAR, [(0.02, 0.743)]))[0], 0.003 * level)), (8, 2)[level - 1], False))

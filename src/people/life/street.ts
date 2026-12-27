@@ -191,11 +191,12 @@ export class Street {
     const bike = rest && surfaceAt(c.world, rest.x, rest.z) === 'grass' ? ([rest.x, rest.z] as const) : null;
     this.patrol.step(dt, { x, z, open: outdoors && mode === 'walk', bike }, this.cars());
   }
+  /** Buildings whose cars come and go: an officer in the street leaves those alone too. */
   private street: { from: readonly unknown[]; cars: { id: string; x: number; y: number; z: number; yaw: number }[] } = { from: [], cars: [] };
   /** Those in the streets. In a garage they are safe, for now. */
   private cars(): Street['street']['cars'] {
     const from = currentCars();
-    if (from !== this.street.from) this.street = { from, cars: from.filter((c) => !c.garage) };
+    if (from !== this.street.from) this.street = { from, cars: from.filter((c) => !c.garage && !c.id.startsWith('car:stay:')) };
     return this.street.cars;
   }
 

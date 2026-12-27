@@ -3,10 +3,9 @@
  * The same seed always gives the same car.
  */
 
-import { TYPES } from './types';
+import { type CarType, TYPES } from './types';
 
-export { TYPES };
-export type CarType = keyof typeof TYPES;
+export { type CarType, TYPES };
 
 /** The after-market wheel that fits every type; each type has two designs of its own (TYPES[type].rims). */
 export const AFTERMARKET = 'fan';
@@ -32,6 +31,8 @@ export interface CarMods {
   wing: boolean;
   tape: boolean;
   stickers: boolean;
+  /** One wheel with another rim: a lost hubcap. 0 front left, 1 front right, 2 rear left, 3 rear right. */
+  odd?: { at: 0 | 1 | 2 | 3; rim: string };
 }
 
 export interface CarState {
@@ -50,8 +51,14 @@ export interface CarState {
   /** 0: light glass as sold, 1: nearly black film. */
   tint: number;
   dent: number;
+  /** 0..1: clear coat burnt off by the sun on what looks up, dull paint, a little rust near the ground. */
+  faded?: number;
   plate: 0 | 1 | 2 | 3;
-  lights: { head: boolean; tail: boolean; brake: boolean };
+  /** `left`, `right`: a blinker that is lit right now; whoever keeps the car switches it on and off. */
+  lights: { head: boolean; tail: boolean; brake: boolean; left?: boolean; right?: boolean; reverse?: boolean };
+  /** For a car that drives, radians: how far its wheels have rolled forward, and how far the front ones point to the left. Drawn within about 40 m. */
+  roll?: number;
+  steer?: number;
   /** Share of the open sky the car stands under. */
   open: number;
   mods: CarMods;
@@ -82,8 +89,11 @@ function pick<T>(r: () => number, list: readonly (readonly [number, T])[]): T {
   return list[list.length - 1]![1];
 }
 
+/** The same color after twenty summers: a third of the way to a light gray. */
+const faded = (c: number): number => [16, 8, 0].reduce((n, s) => n | (Math.round(((c >> s) & 255) * 0.7 + 150 * 0.3) << s), 0);
+
 /** Types people modify, by how often: a crossover is driven as it came. */
-const TUNED: Partial<Record<CarType, number>> = { rear_drive_coupe: 0.5, compact_sedan: 0.22, hot_hatch: 0.3, sport_sedan: 0.25 };
+const TUNED: Partial<Record<CarType, number>> = { rear_drive_coupe: 0.5, compact_sedan: 0.22, hot_hatch: 0.3, sport_sedan: 0.25, muscle_coupe: 0.35, tuner_coupe: 0.6 };
 
 /** `tuned` 0..1: how far its owner went. Left out, about one car in twelve is modified, more often the types people do that to. */
 export function dealCar(id: string, seed: number, type: CarType = 'rear_drive_coupe', tuned?: number): CarState {
@@ -105,13 +115,20 @@ export function dealCar(id: string, seed: number, type: CarType = 'rear_drive_co
     stickers: r() < 0.1 + 0.4 * t && has('stickers'),
     redBrakes: does(0.6),
   };
-  const worn = r();
+  const old = type === 'first_car';                                       // years in the sun: dull paint, dents, a panel from another car
+  const worn = old ? 0.7 + 0.25 * r() : r();
+  // only the coupe's fender ends at a joint; on the others fender, sill and roof are one piece, on the boxy SUV the hood too
   const others = PAINTS.filter((p) => p[1] !== paint);
   const second = does(0.35) ? { color: pick(r, [[2, 0x15171b], [1, 0x3d4a44], [1, 0x6a5a86], [1, 0xe9eae7]]), on: pick(r, [[2, 'satin'], [1, 'stripe']] as const) }
-    : worn > 0.95 ? { color: others[Math.floor(r() * others.length)]![1], on: pick(r, [[3, 'fender'], [2, 'door'], [2, 'hood'], [2, 'bumper_front'], [1, 'trunk']] as const) } : null;
-  return {
-    id, type, x: 0, y: 0, z: 0, yaw: 0, slope: [0, 0], paint, metallic, second,
-    dirt: 0.08 + 0.12 * worn + 0.5 * worn ** 4, tint: pick(r, [[5, 0.1], [3, 0.45], [1 + 3 * t, 0.85]]), dent: r() < 0.12 ? 0.4 + 0.6 * r() : 0, plate: Math.floor(r() * 4) as CarState['plate'],
+    : worn > (old ? 0.87 : 0.95) ? { color: others[Math.floor(r() * others.length)]![1], on: pick(r, [[type === 'rear_drive_coupe' ? 3 : 0, 'fender'], [2, 'door'], [type === 'boxy_suv' ? 0 : 2, 'hood'], [2, 'bumper_front'], [1, 'trunk']] as const) } : null;
+  const car: CarState = {
+    id, type, x: 0, y: 0, z: 0, yaw: 0, slope: [0, 0], paint: old ? faded(paint) : paint, metallic: metallic && !old, second,
+    dirt: 0.08 + 0.12 * worn + 0.5 * worn ** 4, tint: pick(r, [[5, 0.1], [3, 0.45], [1 + 3 * t, 0.85]]), dent: r() < (old ? 0.6 : 0.12) ? 0.4 + 0.6 * r() : 0, plate: Math.floor(r() * 4) as CarState['plate'],
     lights: { head: false, tail: false, brake: false }, open: 1, mods,
   };
+  if (old) {
+    car.faded = 0.45 + 0.55 * r();
+    if (r() < 0.45 && mods.rim === a) mods.odd = { at: r() < 0.5 ? 1 : 2, rim: b };
+  }
+  return car;
 }

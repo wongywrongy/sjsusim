@@ -70,7 +70,7 @@ DEFAULT = dict(
     glass=(0.20, 0.14), roof_crown=0.030, r_roof=0.085, r_pillar=0.060, r_join=(0.012, 0.030), belt_drop=0.012,
     crease=None, under=0.018, reach=0.075, lean_up=0.22, bend=0.8, sharp=0.006, sill_out=0.012,
     fender=((0.030, 0.36), (0.032, 0.40)), lip=0.005, shelf=0.045, lean=None, curve=0.25, calm_top=0.85, door_run=(0.22, 1.05, 1.15, 0.22), front_in=0.045, back_in=0.09,
-    ledge=None, chin=None, hood_line=None, plan_soft=0.10, tuck=None, clad=0.0,
+    ledge=None, chin=None, middle=None, hood_line=None, plan_soft=0.10, tuck=None, clad=0.0,
 )
 
 
@@ -100,6 +100,12 @@ class Shape:
         u = np.linspace(a, b, 60)
         self.body_line = np.concatenate([front, np.stack([u, self.belt_line(u) - d["belt_drop"]], -1), back, under])
         self.low = Profile(self.body_line, calm=d.get("calm", 1.0))
+        # ---- a scoop or a lower hood: another outline in the middle than beside it, blended over y
+        self.low2 = None
+        if d["middle"]:
+            f2 = points(beziers([*(d["middle"].get("inner") or d["middle"]["outer"]), (*N[i][:2], 0, 0)]))
+            f2 = f2[np.argmin(((f2 - under[-1]) ** 2).sum(1)) + 1:]
+            self.low2 = Profile(np.concatenate([f2, self.body_line[len(front):]]), calm=d.get("calm", 1.0))
         # ---- the cabin: windshield, roof, rear glass, both ends drawn on down into the body
         c = points(beziers([(*N[i][:2], 0, N[i][3]), *N[i + 1:j], (*N[j][:2], 0, 0)]), 40)
         self.cabin_line = c
@@ -180,6 +186,10 @@ class Shape:
         y = np.abs(y)
         U, Z = self.ends(u, y, z)
         p = self.low(U, Z)
+        if self.low2 is not None:
+            m = smooth(*d["middle"]["y"], y)
+            m = 1 - m if "inner" in d["middle"] else m
+            p = p * (1 - m) + self.low2(U, Z) * m
         front, back = 1 - smooth(0.10, 0.75, u), smooth(self.L - 0.60, self.L - 0.08, u)
         mid = smooth(self.cowl[0], self.cowl[0] + 0.5, u)
         rt = (d["r_top"][0] * (1 - mid) + d["r_top"][1] * mid) * (1 - back) + d["r_top"][2] * back

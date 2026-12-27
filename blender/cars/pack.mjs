@@ -214,8 +214,8 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
     for (let c = 0; c < 3; c++) a[i * 7 + c] = q.normal[i * 3 + c] * k;
     a.set(q.uv.subarray(i * 2, i * 2 + 2), i * 7 + 3);
     a[i * 7 + 5] = q.sky[i] / 255;
-    // in the lighter levels: paint, glass and black trim keep to their own areas
-    a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 1 : 0.7) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
+    // in the lighter levels: paint, glass and black trim keep to their own areas, so the pillars stay between the windows
+    a[i * 7 + 6] = q.level ? (q.slot[i] === 0 ? 0 : shiny.has(q.slot[i]) ? 1.7 : 0.7) : q.slot[i] === 0 ? q.layer[i] : 0;        // faces and the walls of their edges stay apart
   }
   const w = [normal, normal, normal, 0.02, 0.02, 0.12, 1];
   const flags = ['Prune'];

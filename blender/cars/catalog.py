@@ -27,6 +27,6 @@ if __name__ == "__main__":
             json.dumps(list(d["rims"])).replace('"', "'"), json.dumps([n for k, n in KIT.items() if d.get(k)]).replace('"', "'")))
     text = "// Written by blender/cars/catalog.py from spec.py and designs.py. Don't edit.\n" \
            "/** The finished types. rims: their own wheel designs; kit: swappable parts the model has. Meters, mirrors not counted. */\n" \
-           "export const TYPES = {\n" + "\n".join(rows) + "\n} as const;\n"
+           "export const TYPES = {\n" + "\n".join(rows) + "\n} as const;\nexport type CarType = keyof typeof TYPES;\n"
     open(os.path.join(HERE, "../../src/cars/types.ts"), "w", encoding="utf-8", newline="\n").write(text)
     print(len(rows), "types")

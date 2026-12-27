@@ -20,7 +20,9 @@ import type { MoveFile } from '../life/moves';
 import { Scene } from '../life/scene';
 import { Speech } from '../life/speech';
 import { Fun, type FunFile } from '../life/fun';
+import { DRIVERS, Drivers } from '../life/drivers';
 import { Street, type StreetFile, TROUPE } from '../life/street';
+import { link } from '../../garage/traffic/link';
 import { CampusTrails, cutNear, keepClear } from '../life/trails';
 import { LifeView, type RoomShown, rowsOf } from '../life/view';
 import { Wardrobe } from '../life/wardrobe';
@@ -75,6 +77,8 @@ export class CampusPeople {
   private get solid(): CollisionWorld | undefined {
     return (this.ctx as { world?: { collision?: CollisionWorld } }).world?.collision;
   }
+  /** To and from their cars in the garage. */
+  drivers: Drivers | null = null;
   private lessons: { play: Lessons; now: number; life: Life }[] = [];
   /** Milliseconds of the last frames, smoothed: for the budget. */
   readonly ms = { step: 0, update: 0, life: 0, lifeView: 0 };
@@ -137,6 +141,8 @@ export class CampusPeople {
     if (zones && moves && characters) {
       const places = goals.map((g) => ({ building: buildingOf.get(g)!, x: graph.x[g]!, z: graph.z[g]! }));
       const days = new Days(await ctx.assets.json<ScheduleFile>('data/people/schedule.json'), places);
+      link.days = days;
+      link.walkers = this.walkers;
       await this.settle(zones, moves, characters, days, new CampusTrails(graph, goals, ways, ctx.query, ctx.groundAt), motions, models, plan.rooms[level], breathe, (i) => buildingOf.get(goals[i]!));
     }
   }
@@ -165,7 +171,7 @@ export class CampusPeople {
     const life = new Life(scene, moves, trails, days.file.seed, 700, 0, shown.people + 8);
     const cast = new Life(outside, moves, trails, days.file.seed, CAST, 700, shown.people + 8);
     this.lives.push(life, cast);
-    const first = 700 + CAST + TROUPE;
+    const first = 700 + CAST + TROUPE + DRIVERS;
     const view = new LifeView(this.lives, this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query, first + classes.buildings.length * CLASS + Object.keys(hangouts.places).length * HANGOUT);
     await view.learn(motions, models, breathe);
     if (this.gone) return view.dispose();
@@ -192,6 +198,10 @@ export class CampusPeople {
     const troupe = new Life(this.street.troupe, moves, trails, days.file.seed, TROUPE, 700 + CAST, shown.people + 8);
     this.street.join(troupe);
     this.lives.push(troupe);
+    this.drivers = new Drivers((list) => wardrobe.deal(list), (who) => days.typeOf(who), ctx.groundAt, days.file.seed);
+    const drivers = new Life(this.drivers, moves, this.drivers.trails, days.file.seed, DRIVERS, 700 + CAST + TROUPE, shown.people + 8);
+    this.drivers.join(drivers);
+    this.lives.push(drivers);
     this.fun = new Fun({
       ctx, crowd: this.crowd!, view: this.view!, lives: this.lives, trails, troupe: this.street.troupe, pair: this.street.pair, speech: () => this.speech, lessons: () => this.lessons, buildingOf: doorOf, classes: new Set(classes.buildings.map((b) => b.building)),
     }, await ctx.assets.json<FunFile>('data/people/fun.json'), days.file.seed);
@@ -243,6 +253,13 @@ export class CampusPeople {
   };
   private readonly open = new Map<string, { key: string; light: RoomLightSource; zones: ReadonlySet<number> }>();
 
+  /** Everybody on foot near a place, for the cars there. */
+  private readonly walkers = (out: { x: number; y: number; z: number }[], x: number, z: number, r: number): void => {
+    const near = (p: { x: number; z: number }) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r;
+    for (const p of this.crowd?.people ?? []) if (p.doing !== 'inside' && near(p)) out.push({ x: p.x, y: this.ctx.groundAt(p.x, p.z), z: p.z });
+    for (const l of this.lives) if (!l.scene.stage.indoors) for (const a of l.people) if (a.act >= 0 && a.seen > 0.3 && near(a)) out.push(a);
+  };
+
   private who(): Someone[] {
     const me = this.ctx.controller?.state;
     const p = this.players[0]!;
@@ -276,6 +293,7 @@ export class CampusPeople {
     const players = this.who();
     if (this.tick++ % 10 === 0) for (const p of players) p.room = this.room(p);
     for (const l of this.lives) l.step(dt, this.ctx.time.hours, players);
+    this.drivers?.step(dt);
     if (!hud.paused) this.street?.step(dt, players[0] as Someone & { y: number });
     if (!hud.paused && this.street) this.fun?.step(dt, players[0] as Someone & { y: number }, this.street.where);
     if (!hud.paused) this.speech?.step(dt, this.lives, this.players[0]);
@@ -307,6 +325,8 @@ export class CampusPeople {
 
   dispose(): void {
     this.gone = true;
+    link.days = link.walkers = null;
+    this.drivers = null;
     this.lifeView?.dispose();
     this.lifeView = null;
     this.life = this.cast = null;

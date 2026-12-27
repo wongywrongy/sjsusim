@@ -6,6 +6,7 @@
  *   light.ts   the light on the building, the cars and whoever else asks for it
  *   fittings.ts lamps, signs and column marks, one draw call
  *   levels.ts  floors nobody can see are not drawn
+ *   traffic/   its cars: who comes and goes, and those that drive
  *
  * Another garage: a plan in blender/landmarks/parking_garages/plan.py, `node blender/landmarks/parking_garages/light.mjs <name>`,
  * and a line in GARAGES.
@@ -18,6 +19,7 @@ import { type GarageData, type GaragePictures, levelsSeen, loadPictures, seenBit
 import { buildFittings, type Fittings } from './fittings';
 import { Layers, levelsOf, swapColors, withoutShade } from './levels';
 import { type GarageUniforms, garageUniforms, rehearsal, setGarage, setMoment, shared, takeGarageLight } from './light';
+import { GarageTraffic } from './traffic';
 
 export { shared as garageLight, takeGarageLight } from './light';
 
@@ -212,6 +214,7 @@ export function createGarageSystem(): GameSystem {
   let clock = 0;
   let cars = false;
   let app: AppContext;
+  let traffic: GarageTraffic | null = null;
 
   /** Parked cars, once they are there: any mesh with a material of theirs. */
   const findCars = (): void => {
@@ -232,10 +235,16 @@ export function createGarageSystem(): GameSystem {
       app = ctx as AppContext;
       compiler = new Compiler(app.renderer, app.scene, app.camera);
       garages = GARAGES.map((g) => new Garage(app, compiler!, g));
+      traffic = new GarageTraffic(app, GARAGES[0]!);
+      if (window.__stats) Object.defineProperty(window.__stats, 'traffic', { value: traffic, configurable: true });
+    },
+    step(dt: number) {
+      traffic?.step(dt);
     },
     update(dt: number) {
       tick++;
       clock += dt;
+      traffic?.update(app.clock.alpha);
       // A tube on its way out: mostly on, now and then a stutter.
       const slow = Math.sin(clock * 0.9) + Math.sin(clock * 2.3 + 1.7) + Math.sin(clock * 0.37);
       const flicker = slow > 1.35 ? (Math.sin(clock * 47) + Math.sin(clock * 31) > 0.1 ? 0.95 : 0.12) : 1;
@@ -245,6 +254,8 @@ export function createGarageSystem(): GameSystem {
     dispose() {
       for (const g of garages) g.dispose();
       garages = [];
+      traffic?.dispose();
+      traffic = null;
       compiler?.dispose();
     },
   };

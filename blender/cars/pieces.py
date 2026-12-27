@@ -1,8 +1,10 @@
 """Small shapes and helpers every car's parts are made of; nothing here knows which car it is for."""
+from copy import copy
+
 import numpy as np
 
 import kit
-from mesh import Part, box, face_normals, grid, outward, tube, unit
+from mesh import Part, box, components, face_normals, grid, outward, tube, unit
 
 
 def push(v, d):
@@ -106,3 +108,38 @@ def mirror_shape():
     foot = outward(tube(kit.spline([(1.872, 0.664, 0.888), (1.880, 0.710, 0.896), (1.893, 0.755, 0.910), (1.905, 0.805, 0.930)], 9), np.array([0.042, 0.038, 0.034, 0.031, 0.029, 0.029, 0.030, 0.032, 0.033]), "gloss", 12, flat=0.52))
     pad = box((1.868, 0.688, 0.876), (0.128, 0.030, 0.040), 0.013, "gloss", 2)
     return upper + lower + rim + glass + foot + pad
+
+
+def far_strips(d, level, pillar="gloss", slots=None):
+    """Narrow strips on the side (the pillars between the windows, rubbing strips) don't survive the thinning of the
+    lighter levels: they turn into spikes. So the skin loses them, and flat strips with the same edges lie on top.
+    -> the mesh without them, the strips."""
+    d, out = copy(d), Part()
+    d.label = d.label.copy()
+    lift, n = ((0.016, 4), (0.028, 3))[level - 2]
+    for k, slot in {"pillar": pillar, **(slots or {})}.items():
+        at = np.flatnonzero(d.label == k)
+        if not len(at):
+            continue
+        comp = components(d.F[at], len(d.P))
+        for c in np.unique(comp):
+            own = at[comp == c]
+            v = np.unique(d.F[own])
+            P, N = d.P[v], d.N[v]
+            size = np.ptp(P, axis=0)
+            along, across = (2, 0) if k == "pillar" else (0, 2)
+            if size[along] < 0.2 or (k != "pillar" and (size[2] > 0.09 or abs(N[:, 1]).mean() < 0.8)):
+                continue
+            rows = []
+            for t in np.linspace(P[:, along].min() + 0.004, P[:, along].max() - 0.004, n):
+                near = np.flatnonzero(abs(P[:, along] - t) < max(0.020, np.sort(abs(P[:, along] - t))[min(5, len(P) - 1)] + 1e-6))
+                rows.append([P[i] + N[i] * lift for i in (near[P[near, across].argmin()], near[P[near, across].argmax()])])
+            g = grid(np.array(rows), slot)
+            a, b, e = (g.P[g.F[:, j]] for j in range(3))
+            if np.cross(b - a, e - a)[:, 1].sum() < 0:
+                g.F = g.F[:, ::-1]
+            g.N[:] = N.mean(0) / np.linalg.norm(N.mean(0))
+            out = out + g
+            d.label[own] = "glass_side" if k == "pillar" else "scrap"
+    out.layer[out.slot == "paint"] = 1
+    return d, out

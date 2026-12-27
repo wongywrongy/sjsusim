@@ -7,7 +7,7 @@ import type { AppContext } from '../app/context';
 import type { QualityLevel } from '../../shared/types';
 import { type CarState, type CarType, FINISHES, PANELS, STANCES, TYPES } from './catalog';
 import { createCarMaterial, createPaneMaterial } from './material';
-import { type CarFacts, type CarModel, LEVELS, MOVING, assemble, join, keyOf, partsOf, readModel, readWheels, triangles, weight, wheelAt, wheelParts } from './model';
+import { type CarFacts, type CarModel, LEVELS, MOVING, WHEELS_TURN, assemble, join, keyOf, partsOf, readModel, readWheels, triangles, weight, wheelAt, wheelParts } from './model';
 import { loadShape, loadSheet } from './pictures';
 import { createContactMaterial } from '../streets/cars/material';
 
@@ -21,16 +21,19 @@ export const SHARE: Record<QualityLevel, { reach: Each; most: Each; shade: numbe
   high: { reach: [10, 30, 80, 200, 480], most: [3, 8, 30, 90, 320], shade: 120 },
 };
 const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 2 } as const;
+/** Only for the levels whose wheels turn. */
+const WHEELS = { carWheels: 4, carRoll: 3 } as const;
 const WHERE = { ...PANELS, satin: 7, stripe: 8 } as const;
 
 const fail = (why: string): never => { throw new Error(why); };
 const color = new Color();
 /** What one car tells the shader, in the order of ATTRIBUTES. */
 export function look(s: CarState): number[][] {
-  const lights = (s.lights.head ? 1 : 0) + (s.lights.tail ? 2 : 0) + (s.lights.brake ? 4 : 0);
+  const { head, tail, brake, left, right, reverse } = s.lights;
+  const lights = (head ? 1 : 0) + (tail ? 2 : 0) + (brake ? 4 : 0) + (left ? 8 : 0) + (right ? 16 : 0) + (reverse ? 32 : 0);
   const a = color.setHex(s.paint).toArray();
   const b = s.second ? color.setHex(s.second.color).toArray() : [0, 0, 0];
-  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights, s.open], [s.dent, FINISHES.indexOf(s.mods.finish) + (s.mods.redBrakes ? 8 : 0)]];
+  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights, s.open], [s.dent, FINISHES.indexOf(s.mods.finish) + (s.mods.redBrakes ? 8 : 0) + 16 * Math.round(7 * (s.faded ?? 0))]];
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -40,21 +43,23 @@ export function standing(s: CarState, out = new Matrix4()): Matrix4 {
 }
 
 /** A shape drawn many times. Its geometry shares the arrays of `shape` and brings its own instance data. */
-function many(shape: BufferGeometry, material: Material, count: number, name: string): InstancedMesh {
+function many(shape: BufferGeometry, material: Material, count: number, name: string, wheels = false): InstancedMesh {
   const g = shape.clone();
   for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k));
   g.setIndex(shape.index);
-  for (const [k, size] of Object.entries(ATTRIBUTES)) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage));
+  for (const [k, size] of Object.entries(wheels ? { ...ATTRIBUTES, ...WHEELS } : ATTRIBUTES)) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage));
   const mesh = new InstancedMesh(g, material, count);
   mesh.name = name;
   mesh.receiveShadow = true;
   mesh.count = 0;
   return mesh;
 }
+const KEYS = [...Object.keys(ATTRIBUTES), ...Object.keys(WHEELS)];
 function put(mesh: InstancedMesh, i: number, m: Matrix4, values: number[][]): void {
   mesh.setMatrixAt(i, m);
-  Object.keys(ATTRIBUTES).forEach((k, n) => {
-    const a = mesh.geometry.getAttribute(k) as InstancedBufferAttribute;
+  KEYS.forEach((k, n) => {
+    const a = mesh.geometry.getAttribute(k) as InstancedBufferAttribute | undefined;
+    if (!a) return;
     a.set(values[n]!, i * a.itemSize);
     a.needsUpdate = true;
   });
@@ -70,8 +75,10 @@ export interface Place {
   roofed: boolean;
 }
 export interface FieldOptions {
-  /** Hides cars behind walls and decks. */
+  /** Hides cars behind walls and decks. `i`: the place in the list of states. */
   place?: (i: number, eye: Vector3) => Place;
+  /** How many cars there may be at most, if the list can change. */
+  room?: number;
 }
 type Shape = ReturnType<typeof assemble>;
 interface Type { model: CarModel; near: Promise<void> | null; solid: Material | null; shapes: Map<string, Shape> }
@@ -122,25 +129,34 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     driveable: (s: CarState) => createDriveable(s),
   };
 
-  function createField(states: CarState[], { place = () => OPEN }: FieldOptions) {
+  function createField(states: CarState[], { place = () => OPEN, room = states.length }: FieldOptions) {
     const group = new Group();
     group.name = 'cars';
     const { reach, most, shade } = SHARE[ctx.quality];
     // the shade under each car, which no shadow of the sun gives in the open shade or at night
-    const contact = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createContactMaterial(), Math.max(1, Math.min(states.length, shade)));
+    const contact = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createContactMaterial(), Math.max(1, Math.min(room, shade)));
     contact.name = 'cars:contact';
     contact.renderOrder = 2;
     contact.count = 0;
     group.add(contact);
     interface Pool { solid: InstancedMesh; pane: InstancedMesh | null; size: number }
     const pools = new Map<string, Pool>();
-    const levels = states.map(() => -1);
-    const roofed = states.map(() => false);
+    let levels = states.map(() => -1);
+    let roofed = states.map(() => false);
     /** Behind the camera: only its shadow is drawn. */
-    const hidden = states.map(() => false);
+    let hidden = states.map(() => false);
     const ahead = new Vector3(0, 0, 0), now = new Vector3();
-    const values = states.map(look);
-    const matrices = states.map((s) => standing(s));
+    /** What the shader gets for each car, worked out when it is first drawn and after it changed. */
+    let sent: ({ m: Matrix4; v: number[][] } | null)[] = states.map(() => null);
+    const send = (i: number): { m: Matrix4; v: number[][] } => (sent[i] ??= { m: standing(states[i]!), v: tell(states[i]!) });
+    const tell = (s: CarState): number[][] => {
+      const [a, b] = typeOf(s.type).model.axles;
+      return [...look(s), [a!.z, b!.z, a!.radius, b!.radius], [s.roll ?? 0, s.steer ?? 0, a!.x]];
+    };
+    /** Where each drawn car lies in the meshes. */
+    let slots = new Map<number, [InstancedMesh, number][]>();
+    /** Frames until the cars that drive get their levels again. */
+    let wait = 0;
     const seen = new Vector3(Infinity, 0, 0);
     let forced = -1, stale = true, gone = false;
     let numbers: CarNumbers = { cars: states.length, shown: [0, 0, 0, 0, 0], draws: 0, triangles: 0, textureMB: 0, geometryMB: 0 };
@@ -150,7 +166,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       const near_: { i: number; d: number }[] = [];
       states.forEach((s, i) => {
         const p = place(i, eye), d = Math.hypot(s.x - eye.x, s.z - eye.z, eye.y - s.y - 1.2);
-        roofed[i] = p.roofed;
+        if (roofed[i] !== p.roofed) (roofed[i] = p.roofed), (stale = true);
         if (d < Math.min(p.reach, reach[LAST]!) * (levels[i]! >= 0 ? 1.05 : 1)) near_.push({ i, d: levels[i]! >= 0 && levels[i]! < LAST ? d * (0.96 - 0.02 * (LAST - levels[i]!)) : d });
         else if (levels[i] !== -1) (levels[i] = -1), (stale = true);
       });
@@ -187,7 +203,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       }
       if (!p) {
         const g = shapeOf(s, level), n = Math.min(states.length, Math.max(4, Math.ceil(size * 1.5)));
-        p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`) : null, size: n };
+        p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`, level <= WHEELS_TURN), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`) : null, size: n };
         if (level === LAST && !roof) {
           // all cars throw the shadow of the lightest shape: the ones drawn finer stand at the end of its list, for the sun only
           const m = p.solid;
@@ -201,10 +217,23 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       }
       return p;
     }
+    const under = new Matrix4(), size = new Vector3();
+    function shadeUnder(i: number, at: number): void {
+      const { width, length } = TYPES[states[i]!.type];
+      under.copy(send(i).m).scale(size.set(width + 1.4, 1, length + 1.4));
+      under.elements[13] += 0.012;
+      contact.setMatrixAt(at, under);
+    }
     function fill(): void {
       for (const p of pools.values()) (p.solid.count = 0), (p.solid.userData = { own: 0, all: 0 }), p.pane && (p.pane.count = 0);
-      const shown = [0, 0, 0, 0, 0], under = new Matrix4(), size = new Vector3();
+      const shown = [0, 0, 0, 0, 0];
       contact.count = 0;
+      slots = new Map();
+      const lay = (mesh: InstancedMesh, at: number, i: number): void => {
+        const { m, v } = send(i);
+        put(mesh, at, m, v);
+        (slots.get(i) ?? slots.set(i, []).get(i)!).push([mesh, at]);
+      };
       const lists = new Map<string, number[]>();
       states.forEach((s, i) => {
         const level = levels[i]!;
@@ -213,17 +242,15 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
         const k = `${s.type}|${keyOf(s.mods, level)}|${level}|${level === LAST && roofed[i] ? 1 : 0}`;
         (lists.get(k) ?? lists.set(k, []).get(k)!).push(i);
         if (level < 3 && contact.count < contact.instanceMatrix.count) {
-          const { width, length } = TYPES[s.type];
-          under.copy(matrices[i]!).scale(size.set(width + 1.4, 1, length + 1.4));
-          under.elements[13] += 0.012;
-          contact.setMatrixAt(contact.count++, under);
+          shadeUnder(i, contact.count);
+          (slots.get(i) ?? slots.set(i, []).get(i)!).push([contact, contact.count++]);
         }
       });
       for (const list of lists.values()) {
         const s = states[list[0]!]!, level = levels[list[0]!]!, p = pool(s, level, roofed[list[0]!]!, list.length);
         for (const i of list) {
-          put(p.solid, p.solid.count++, matrices[i]!, values[i]!);
-          if (p.pane) put(p.pane, p.pane.count++, matrices[i]!, values[i]!);
+          lay(p.solid, p.solid.count++, i);
+          if (p.pane) lay(p.pane, p.pane.count++, i);
         }
         p.solid.userData = { own: list.length, all: list.length };
       }
@@ -233,9 +260,9 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       for (const [type, list] of fine) {
         const own = pools.get(`${type}||${LAST}`)?.solid.userData.own as number | undefined ?? 0;
         const before = pools.get(`${type}||${LAST}`), p = pool(states[list[0]!]!, LAST, false, own + list.length);
-        if (p !== before && own) states.forEach((s, i) => { if (s.type === type && levels[i] === LAST && !roofed[i] && !hidden[i]) put(p.solid, p.solid.count++, matrices[i]!, values[i]!); });
+        if (p !== before && own) states.forEach((s, i) => { if (s.type === type && levels[i] === LAST && !roofed[i] && !hidden[i]) lay(p.solid, p.solid.count++, i); });
         let n = own;
-        for (const i of list) put(p.solid, n++, matrices[i]!, values[i]!);
+        for (const i of list) lay(p.solid, n++, i);
         p.solid.userData = { own, all: n };
       }
       numbers = { cars: states.length, shown, draws: 0, triangles: 0, textureMB: textureBytes / 1e6, geometryMB: 0 };
@@ -257,13 +284,40 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
     }
     return {
       group,
-      states,
+      get states() { return states; },
       get numbers() { return numbers; },
       /** Call after changing a state. */
       changed() {
-        states.forEach((s, i) => { values[i] = look(s); standing(s, matrices[i]); });
+        sent.fill(null);
         stale = true;
         seen.x = Infinity;
+      },
+      /** Other cars, or more or fewer. Those that stay keep their level. */
+      list(next: CarState[]) {
+        const was = new Map(states.map((s, i) => [s, i]));
+        const keep = <T>(from: T[], none: T): T[] => next.map((s) => { const i = was.get(s); return i === undefined ? none : from[i]!; });
+        [levels, roofed, hidden, states] = [keep(levels, -1), keep(roofed, false), keep(hidden, false), next];
+        sent = next.map(() => null);
+        slots.clear();
+        stale = true;
+        seen.x = Infinity;
+      },
+      /** These cars drove, or switched a light: only their own few numbers are sent again. */
+      moved(which: readonly number[]) {
+        if (!which.length) return;
+        for (const i of which) {
+          sent[i] = null;
+          const mine = slots.get(i);
+          if (!mine || stale) continue;
+          const { m, v } = send(i), s = states[i]!;
+          for (const [mesh, at] of mine) {
+            if (mesh === contact) shadeUnder(i, at), (contact.instanceMatrix.needsUpdate = true);
+            else put(mesh, at, m, v);
+            const ball = mesh.boundingSphere;
+            if (ball) ball.radius = Math.max(ball.radius, Math.hypot(ball.center.x - s.x, ball.center.y - s.y, ball.center.z - s.z) + 4);
+          }
+        }
+        if (--wait < 0) (wait = 9), (seen.x = Infinity);
       },
       /** `force`: one level for all, for looking at it. */
       update(eye: Vector3, force = -1) {
@@ -323,7 +377,7 @@ export async function loadCars(ctx: AppContext, types: readonly CarType[] = Obje
       add(g, p.pane, pane);
     }
     ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].forEach((name, i) => {
-      const hub = node(`hub_${name.slice(6)}`), w = wheelParts(model, s.mods, 0, (i & 1) === 1);
+      const hub = node(`hub_${name.slice(6)}`), w = wheelParts(model, s.mods, 0, i);
       wheelAt(model, s.mods, i).decompose(hub.position, hub.quaternion, hub.scale);
       add(hub, w.still, solid);
       add(node(name, hub), w.spin, solid);

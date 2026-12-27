@@ -11,6 +11,7 @@ import { seeded } from '../line';
 import { stall } from '../paint';
 import { STREET_KINDS } from '../surface';
 import { openSky } from './sight';
+export { openSky };
 
 /** The simple shapes from before, for the kinds of car that have no new model yet. */
 export const SHAPES = ['sedan', 'hatch', 'crossover', 'suv', 'pickup', 'minivan'] as const;
@@ -68,7 +69,8 @@ export interface CarInput {
 
 /** What stands in San José's parking lots, by how often. */
 const MIX: [CarShape | CarType, number][] = [
-  ['compact_sedan', 0.19], ['compact_crossover', 0.25], ['midsize_sedan', 0.12], ['electric_sedan', 0.09], ['pickup', 0.09], ['rear_drive_coupe', 0.04], ['hot_hatch', 0.06], ['boxy_suv', 0.08], ['minivan', 0.08],
+  ['compact_sedan', 0.17], ['compact_crossover', 0.22], ['midsize_sedan', 0.11], ['electric_sedan', 0.08], ['electric_crossover', 0.05], ['pickup', 0.08], ['boxy_suv', 0.07], ['minivan', 0.07],
+  ['hot_hatch', 0.05], ['sport_sedan', 0.035], ['first_car', 0.045], ['rear_drive_coupe', 0.02], ['muscle_coupe', 0.015], ['tuner_coupe', 0.015], ['mid_engine', 0.005],
 ];
 /** Colors by how often they are seen on California streets: [sRGB, share, metallic]. */
 const PAINTS: [number, number, boolean][] = [
@@ -121,6 +123,17 @@ class Near {
   }
 }
 
+/** Which car belongs to a key: the same key always gives the same car. */
+export function dealLook(key: string): Pick<ParkedCar, 'shape' | 'color' | 'metallic' | 'dirt' | 'car'> {
+  const p = pick(PAINTS, seeded(`${key} color`));
+  const d = seeded(`${key} dirt`);
+  const dirt = d < 0.12 ? 0.75 + d * 2 : 0.12 + 0.55 * d * d + 0.1 * d;
+  const shape = pick(MIX, seeded(`${key} shape`))[0];
+  if (!isNew(shape)) return { shape, color: p[0], metallic: p[2], dirt };
+  const car = { ...dealCar(`car:${key}`, Math.floor(seeded(`${key} car`) * 2 ** 32), shape), dirt };
+  return { shape, color: car.paint, metallic: car.metallic, dirt, car };
+}
+
 /** Spaces inside the roadworks by North Garage (public/data/people/street.json, "works"): coned off. */
 const CONED = new Set(['r8', 'r9', 'r10', 'r11', 'r12'].map((k) => `w8928130.7785837771${k}`));
 
@@ -158,17 +171,8 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
       return true;
     });
 
-  const look = (key: string): Pick<ParkedCar, 'shape' | 'color' | 'metallic' | 'dirt' | 'car'> => {
-    const p = pick(PAINTS, seeded(`${key} color`));
-    const d = seeded(`${key} dirt`);
-    const dirt = d < 0.12 ? 0.75 + d * 2 : 0.12 + 0.55 * d * d + 0.1 * d;
-    const shape = pick(MIX, seeded(`${key} shape`))[0];
-    if (!isNew(shape)) return { shape, color: p[0], metallic: p[2], dirt };
-    const car = { ...dealCar(`car:${key}`, Math.floor(seeded(`${key} car`) * 2 ** 32), shape), dirt };
-    return { shape, color: car.paint, metallic: car.metallic, dirt, car };
-  };
   const stand = (key: string, spot: string, x: number, z: number, yaw: number, extra?: Partial<ParkedCar>): void => {
-    const l = look(key);
+    const l = dealLook(key);
     const c = circles(x, z, yaw, l.shape);
     const g = extra?.garage ? `${extra.garage.id}/${extra.garage.level}/` : '';
     if (!fits(c, g)) return void no('beside another car');
@@ -240,7 +244,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
   for (const p of roads.parking) {
     const key = p.id;
     if (CONED.has(key)) { no('roadworks'); continue; }
-    const l = look(key);
+    const l = dealLook(key);
     const L = SIZE[l.shape][0];
     let place: { x: number; z: number; yaw: number; kerb?: XZ } | null;
     let share = 0.5;
@@ -283,7 +287,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
       const a = (bearing * Math.PI) / 180;
       const [dx, dz] = [Math.sin(a), -Math.cos(a)];
       // Bays that end at the outer wall: a long car stands farther back, or its nose would stick out over the street.
-      const room = edge - SIZE[look(key).shape][0] / 2 - 0.42;
+      const room = edge - SIZE[dealLook(key).shape][0] / 2 - 0.42;
       const back = edge > 1.9 && room < 0 ? room : 0;
       const [side, fore] = [(seeded(`${key} side`) - 0.5) * 0.24, back ? back - 0.15 * seeded(`${key} fore`) : (seeded(`${key} fore`) - 0.5) * 0.3];
       const [ox, oz] = [-dz * side + dx * fore, dx * side + dz * fore];

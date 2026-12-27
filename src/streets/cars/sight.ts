@@ -23,8 +23,8 @@ export function sight(cars: readonly ParkedCar[], quality: QualityLevel): (c: Pa
   return (c, eye) => {
     if (!c.garage) return Infinity;
     const over = eye.y - c.y;
-    const b = halls.get(c.garage.id)!;
-    if (eye.x > b[0] && eye.x < b[1] && eye.z > b[2] && eye.z < b[3] && eye.y < b[4] + 14) return over > DECK[0] && over < DECK[1] ? ON_DECK : 0;
+    const b = halls.get(c.garage.id);
+    if (b && eye.x > b[0] && eye.x < b[1] && eye.z > b[2] && eye.z < b[3] && eye.y < b[4] + 14) return over > DECK[0] && over < DECK[1] ? ON_DECK : 0;
     if (c.garage.roof) return over > 0 || c.garage.edge < 5 ? Infinity : 0;
     return c.garage.edge < 7 ? (quality === 'high' ? 160 : 95) : 0; // between two decks, from the street
   };
