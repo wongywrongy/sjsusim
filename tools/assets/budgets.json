@@ -59,8 +59,8 @@
         "high": { "landmarks": 1000, "facade": 200, "surfaces": 300, "ground": 400, "nature": 600, "light": 200, "ride+player": 50, "people+cars": 200, "backdrop": 50 }
       },
       "start": {
-        "medium": { "landmarks": 230, "facade": 45, "surfaces": 60, "ground": 100, "nature": 140, "light": 50, "ride+player": 15, "people+cars": 45, "backdrop": 15 },
-        "why": "700 MB: what medium may hold until its frame time has been steady for 20 s, and what it goes back to for the rest of the session if that gets worse or the graphics context is lost."
+        "medium": { "landmarks": 230, "facade": 45, "surfaces": 60, "ground": 110, "nature": 130, "light": 50, "ride+player": 15, "people+cars": 45, "backdrop": 15 },
+        "why": "Wear (masks, relief, decals) counts as ground, trees, plants and grass as nature. 700 MB: what medium may hold until its frame time has been steady for 20 s, and what it goes back to for the rest of the session if that gets worse or the graphics context is lost."
       }
     },
     "geometryMB": {
