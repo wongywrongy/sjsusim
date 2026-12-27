@@ -15,6 +15,7 @@ import { Days, type ScheduleFile } from '../life/day';
 import { type HangoutFile, Hangouts } from '../life/hangout';
 import { type ClassFile, Ledger, Lessons } from '../life/lesson';
 import { Life } from '../life/life';
+import { RIDERS, Riders } from '../life/riders';
 import { Slides } from '../life/slides';
 import type { MoveFile } from '../life/moves';
 import { Scene } from '../life/scene';
@@ -38,7 +39,7 @@ import { cornerOn } from '../../../shared/corner';
 import { type WalkFile, WalkGraph } from './graph';
 import { type Door, goalsOf, phasesOf } from './goals';
 import { Crowd, type CrowdPlan, type Someone } from './sim';
-import { type LookPlan, dealClothes } from '../clothes';
+import { type LookPlan, clothesOf, dealClothes } from '../clothes';
 import type { RoomLightSource } from '../room-light';
 import { CrowdView, type Shown } from './view';
 
@@ -55,6 +56,8 @@ const CLASS = 150;
 const HANGOUT = 190;
 /** Places for people in scenes outdoors. */
 const CAST = 160;
+/** Skin of each body from afar, behind glass: about the middle of its picture. */
+const SKINS: Record<string, number> = { maya: 0xd3a586, jordan: 0x5e3d2b, priya: 0xa9754f, omar: 0xa9754f, leila: 0xb07d58, diego: 0xa9754f, grace: 0xd8b098, robert: 0x65422f, chloe: 0xdeb296, wei: 0xcda080, nia: 0x6b4532, sam: 0xd0a287 };
 const rest = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export class CampusPeople {
@@ -134,7 +137,7 @@ export class CampusPeople {
     if (this.gone) return;
     const { level, anisotropy } = ctx.settings;
     const crowd = new Crowd(graph, goals, ways, plan, 1857);
-    this.view = new CrowdView(crowd, motions, models, plan.looks, plan.shown[level], ctx.query, ctx.groundAt, { skip: level === 'high' ? 0 : level === 'medium' ? 1 : 2, anisotropy, guests: moves ? GUESTS : 0, rows: moves ? rowsOf(motions, moves, plan.looks) : 0 });
+    this.view = new CrowdView(crowd, motions, models, plan.looks, plan.shown[level], ctx.query, ctx.groundAt, { skip: level === 'high' ? 0 : level === 'medium' ? 1 : 2, anisotropy, guests: moves ? GUESTS + RIDERS : 0, rows: moves ? rowsOf(motions, moves, plan.looks) : 0 });
     this.crowd = crowd;
     ctx.scene.add(this.view.group);
     if (window.__stats) window.__stats.people = this.view.drawn;
@@ -198,6 +201,19 @@ export class CampusPeople {
     const troupe = new Life(this.street.troupe, moves, trails, days.file.seed, TROUPE, 700 + CAST, shown.people + 8);
     this.street.join(troupe);
     this.lives.push(troupe);
+    link.say = (from, text) => this.speech?.tell(from, text);
+    // the clothes they have on when they get out
+    const dressOf = (who: number): number => {
+      const p = { who, wear: null, among: [], dress: 0 };
+      wardrobe.deal([p]);
+      return p.dress;
+    };
+    const riders = new Riders(this.view!, this.crowd!.people.length + GUESTS, dressOf);
+    link.ride = (list, dt) => riders.update(list, dt);
+    link.look = (who) => {
+      const { looks } = this.view!, { look, tints } = clothesOf(looks, dressOf(who)), l = looks[look]!;
+      return { skin: SKINS[l.id] ?? 0xb08060, hair: l.id === 'leila' ? tints.plain : tints.hair, top: tints.top };
+    };
     this.drivers = new Drivers((list) => wardrobe.deal(list), (who) => days.typeOf(who), ctx.groundAt, days.file.seed);
     const drivers = new Life(this.drivers, moves, this.drivers.trails, days.file.seed, DRIVERS, 700 + CAST + TROUPE, shown.people + 8);
     this.drivers.join(drivers);
@@ -325,7 +341,7 @@ export class CampusPeople {
 
   dispose(): void {
     this.gone = true;
-    link.days = link.walkers = null;
+    link.days = link.walkers = link.look = link.say = link.ride = null;
     this.drivers = null;
     this.lifeView?.dispose();
     this.lifeView = null;

@@ -21,6 +21,8 @@ export interface Move {
   once?: boolean;
   seat?: boolean;
   social?: boolean;
+  /** Feet on pedals: [metres up, metres ahead], instead of on the floor under a chair. */
+  pedals?: [number, number];
   /** Weight from foot to foot: [when, metres to the left]. */
   hips?: [number, number][];
   lean?: [number, number][];
@@ -176,7 +178,8 @@ export function strike(motions: Motions, rig: Rig, m: Move, t: number, out: Pose
   if (feet)
     feet.forEach((f, i) => {
       const s = i ? 'r' : 'l', side = i ? -1 : 1;
-      if (m.seat) rig.reach(out, `foot_${s}`, side * 0.12, rig.rest[B[`foot_${s}`]! * 3 + 1]!, FEET + side * 0.03, 1, [side * 0.15, 1, 0.6]);
+      const [up, ahead] = m.pedals ?? [0, FEET];
+      if (m.seat) rig.reach(out, `foot_${s}`, side * 0.12, rig.rest[B[`foot_${s}`]! * 3 + 1]! + up, ahead + side * 0.03, 1, [side * 0.15, 1, 0.6]);
       else rig.reach(out, `foot_${s}`, f[0], f[1], f[2], 1, m.kneel ? (i ? [0, -0.6, 1] : [0, 0.8, 1]) : undefined);
     });
   rig.solve(out);

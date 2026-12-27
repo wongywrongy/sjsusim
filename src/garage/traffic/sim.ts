@@ -8,8 +8,8 @@
  * Times are seconds since midnight, places are on the garage's grid.
  */
 import { chance, word } from '../../people/life/chance';
-import type { Plan, Stay } from './plan';
-import { type Bay, type Box, PART, type Path, type Size, type Street, type Ways, boxAt, joined, meet, reversed, sizeOf } from './ways';
+import { type Plan, type Stay, leanIn } from './plan';
+import { type Bay, type Box, PART, type Path, type Size, type Street, type Ways, boxAt, head, joined, meet, reversed, sizeOf } from './ways';
 
 export interface Someone { u: number; v: number; /** Feet above the anchor. */ z: number }
 export interface Parked { stay: Stay; bay: Bay; u: number; v: number; a: number; since: number }
@@ -43,8 +43,12 @@ export interface Mover {
   person: boolean;
   /** Cannot get on because of somebody on foot: those behind have to let it back out. */
   jam: boolean;
+  /** Seconds until it honks again. */
+  honk: number;
   /** Backed out into somebody's way and pulls in again. */
   home: boolean;
+  /** Seconds at the end of its street, because somebody looks. */
+  rest: number;
   /** Up to this pose it squeezes past somebody. */
   close: number;
   /** Stands a moment: before it changes gear, before it starts. */
@@ -57,8 +61,20 @@ export interface Mover {
   look: number;
   detours: number;
   started: number;
+  /** What it is up to: follows somebody to their car and waits for the space, comes second for it, looks around first, needs several goes, gave up and goes to the roof. */
+  act: Act | null;
+  /** Whose space it waits for, for how long it has stood there. */
+  prey: string | null;
+  wait: number;
+  /** Second in line: up to this pose until the space is gone, or -1. */
+  linger: number;
+  /** Rather a bay near this one than near its own. */
+  like: Bay | null;
+  /** The way in without the goes: up to pose x, back to r, and in. `first`: its first pose on the path. */
+  goes: { plain: Path; first: number; x: number; r: number } | null;
 }
-export type Happening = { kind: 'parked' | 'left' | 'gone' | 'settled' | /** Pulled into its bay again. */ 'back'; stay: Stay; bay: Bay };
+export type Act = 'follow' | 'rival' | 'circle' | 'goes' | 'roof';
+export type Happening = { kind: 'parked' | 'left' | 'gone' | 'settled' | /** Pulled into its bay again. */ 'back' | /** At somebody on foot who stands in the way. */ 'honk' | /** Waits for the space of somebody. */ 'waits' | /** Somebody else got it. */ 'lost' | /** Has had enough of waiting. */ 'roof'; stay: Stay; bay: Bay };
 
 export const MOST = 12;
 /** Places kept for cars whose bay a player can see: those cannot appear or go away by themselves. */
@@ -68,6 +84,10 @@ const [FASTER, SLOWER, STOP] = [1.3, 1.5, 2.4];
 /** Seconds blocked before a car does something about it. */
 export const PATIENCE = 20;
 const SHUT = 90;
+/** Seconds behind somebody on foot until it honks, and until those who come after take another way. */
+const [HONK, TELL] = [3, 6];
+/** Longest one waits for a space, seconds. No more than so many follow or look around at a time. */
+const WAIT = 70, ACTS = 3;
 /** Levels are 3 m apart. */
 const SAME = 1.6;
 const K = { luck: word('garage luck'), start: word('garage start') };
@@ -81,6 +101,10 @@ export class Traffic {
   readonly news: Happening[] = [];
   /** Stays whose person is not in the car yet. */
   readonly held = new Set<string>();
+  /** Where they are, on the way to their car. */
+  readonly heels = new Map<string, Someone>();
+  /** How often each act was played to its end. */
+  readonly acts: Record<Act | 'over', number> = { follow: 0, rival: 0, circle: 0, goes: 0, roof: 0, over: 0 };
   now = Number.NaN;
   /** Changes whenever a car is parked, leaves its bay or is gone. */
   version = 0;
@@ -99,6 +123,8 @@ export class Traffic {
   get steps(): number {
     return this.tick;
   }
+  /** What a signal shows; null: none there. */
+  light: (junction: string, phase: number) => string | null = () => null;
   /** Is a player near enough to see any of it? */
   get watched(): boolean {
     return !!this.eye;
@@ -125,9 +151,15 @@ export class Traffic {
     const [u0, u1, v0, v1] = this.ways.d.bounds, d = Math.hypot(u - p.u, v - p.v), over = p.z + 1.6 - z;
     const inside = p.u > u0 && p.u < u1 && p.v > v0 && p.v < v1;
     if (inside && k >= 0) return over > -1.6 && over < 3.7 && d < 90;
-    if (k < 0) return d < (inside ? 60 : 110);
+    if (k < 0) return d < (inside ? 100 : 150);
     const edge = Math.min(u - u0, u1 - u, v - v0, v1 - v);
     return d < 100 && (edge < 8 || (k === this.ways.d.levels.length - 1 && over > 0));
+  }
+  /** The deck the player is on, or -1. */
+  deck(): number {
+    const p = this.eye, [u0, u1, v0, v1] = this.ways.d.bounds;
+    if (!p || p.u < u0 || p.u > u1 || p.v < v0 || p.v > v1) return -1;
+    return this.ways.d.levels.findIndex((_, k) => Math.abs(this.ways.height(k, p.u, p.v) - p.z) < 1.3);
   }
   /** Where somebody's car is parked. */
   bayAt(stay: string): Bay | null {
@@ -156,6 +188,7 @@ export class Traffic {
     this.shut.clear();
     this.jams.clear();
     this.held.clear();
+    this.heels.clear();
     this.later.clear();
     this.busy.clear();
     this.news.length = 0;
@@ -188,7 +221,7 @@ export class Traffic {
     return 45 + 62 * this.ways.bays[s.bay]!.level;
   }
   private put(stay: Stay, bay: Bay, since: number): void {
-    this.parked.set(bay.at, { stay, bay, ...this.ways.parked(bay, sizeOf(stay.type), stay.lean), since });
+    this.parked.set(bay.at, { stay, bay, ...this.ways.parked(bay, sizeOf(stay.type), leanIn(stay, bay)), since });
     this.bayOf.set(stay.id, bay.at);
     this.version++;
   }
@@ -221,7 +254,10 @@ export class Traffic {
 
   /** Who starts now, and who is simply there or gone. */
   private dispatch(): void {
-    const { now } = this;
+    const { now } = this, wanted = new Set(this.cars.flatMap((c) => (c.prey && this.bayOf.has(c.prey) ? [c.prey] : [])));
+    // whoever is waited for goes first, and there is always a place for them
+    const room = (s: Stay, seen: boolean) => this.cars.length < (wanted.has(s.id) ? this.most : (seen ? this.most : this.most - KEPT) - wanted.size);
+    if (wanted.size) this.going.sort((a, b) => Number(wanted.has(b.id)) - Number(wanted.has(a.id)));
     for (let i = 0; i < this.going.length; i++) {
       const s = this.going[i]!, at = this.bayOf.get(s.id);
       if (at === undefined) {
@@ -231,7 +267,7 @@ export class Traffic {
       }
       if (now - this.parked.get(at)!.since < 90 || this.held.has(s.id)) continue;
       const seen = this.seesBay(this.ways.bays[at]!);
-      if (this.cars.length < (seen ? this.most : this.most - KEPT) && this.may(s, 'out')) this.going.splice(i--, 1);
+      if (room(s, seen) && this.may(s, 'out')) this.going.splice(i--, 1);
       else if (!seen) {
         const bay = this.take(s)!;
         this.news.push({ kind: 'settled', stay: s, bay });
@@ -247,9 +283,9 @@ export class Traffic {
       }
       let bay = this.ways.bays[s.bay]!;
       const seen = this.seesBay(bay);
-      if (this.cars.length < (seen ? this.most : this.most - KEPT) && this.may(s, 'in')) this.coming.splice(i--, 1);
+      if (room(s, seen) && this.may(s, 'in')) this.coming.splice(i--, 1);
       else if (s.from <= now && !seen) {
-        if (this.taken(bay)) {
+        if (this.full(s, bay)) {
           const other = this.another(s, sizeOf(s.type), true);
           if (!other) {
             this.coming.splice(i--, 1);
@@ -264,25 +300,33 @@ export class Traffic {
     }
   }
   private taken(b: Bay): boolean {
-    return this.parked.has(b.at) || this.cars.some((c) => c.bay === b);
+    if (this.parked.has(b.at) || this.cars.some((c) => c.bay === b || (c.stay.over === b.at && c.bay.at === c.stay.bay))) return true;
+    // somebody beside it stands over the line
+    return [b.at - 1, b.at + 1].some((i) => { const p = this.parked.get(i); return p?.stay.over === b.at && p.stay.bay === i; });
+  }
+  /** For somebody: with room beside it, if they need that. */
+  private full(s: Stay, b: Bay): boolean {
+    return this.taken(b) || (b.at === s.bay && s.over !== undefined && this.taken(this.ways.bays[s.over]!));
   }
   /** Another free bay, as near to the one that was meant as possible. */
-  private another(s: Stay, size: Size, hidden = false, ok: (b: Bay) => boolean = () => true): Bay | null {
-    const like = this.ways.bays[s.bay]!, z = this.ways.height(like.level, like.u, like.v);
+  private another(s: Stay, size: Size, hidden = false, ok: (b: Bay) => boolean = () => true, like = this.ways.bays[s.bay]!): Bay | null {
+    const z = this.ways.height(like.level, like.u, like.v);
     let best: Bay | null = null, least = Infinity;
     for (const b of this.ways.bays) {
       if (this.parked.has(b.at) || (hidden && this.seesBay(b))) continue;
       const c = 12 * Math.abs(this.ways.height(b.level, b.u, b.v) - z) + Math.abs(b.u - like.u) + Math.abs(b.v - like.v) + 40 * chance(s.who, b.at, K.luck);
-      if (c < least && !this.taken(b) && this.ways.takes(b, size) && ok(b)) (best = b), (least = c);
+      if (c < least && !this.full(s, b) && this.ways.takes(b, size) && ok(b)) (best = b), (least = c);
     }
     return best;
   }
 
   /** Puts a car on the road, in its bay or in the street, or where it comes into view. `far`: share of the trip done already. */
-  private start(s: Stay, way: 'in' | 'out', far = 0): Mover | null {
+  private start(s: Stay, way: 'in' | 'out', far = 0, plain = false): Mover | null {
     const size = sizeOf(s.type), { ways } = this, shut = this.closed();
-    let bay = ways.bays[way === 'in' ? s.bay : this.bayOf.get(s.id)!]!, path: Path | null = null, street = -1;
-    if (way === 'in' && this.taken(bay)) {
+    let bay = ways.bays[way === 'in' ? s.bay : this.bayOf.get(s.id)!]!, path: Path | null = null, street = -1, linger = -1;
+    const idea = way === 'in' && !(far > 0) && !plain ? this.idea(s, size) : null, simply = () => (idea && this.now > s.from - 20 ? this.start(s, way, far, true) : null);
+    if (idea) bay = idea.bay;
+    else if (way === 'in' && this.full(s, bay)) {
       const b = this.another(s, size);
       if (!b) return null;
       bay = b;
@@ -290,13 +334,27 @@ export class Traffic {
     // the street that was meant, or another that leads there; not one that begins before the player's eyes
     const mine = s.way[way === 'in' ? 0 : 1], order = [mine, ...this.streets.map((_, i) => i).filter((i) => i !== mine && this.streets[i]!.way === way)];
     for (const i of order) {
-      const p = way === 'in' ? ways.wayIn(this.streets[i]!, bay, size, s.lean, shut) : ways.wayOut(bay, this.streets[i]!, size, s.lean, shut);
+      if (idea && idea.kind !== 'follow') {
+        const x = this.through(this.streets[i]!, idea, s, size, shut);
+        if (!x || this.sees(x.path.k[0]!, x.path.u[0]!, x.path.v[0]!, 0)) continue;
+        (path = x.path), (street = i);
+        if (idea.kind === 'rival' || idea.up) linger = x.at;
+        break;
+      }
+      // whoever is waited for joins a queue if there is no way around it
+      const p = way === 'in' ? ways.wayIn(this.streets[i]!, bay, size, leanIn(s, bay), shut) : ways.wayOut(bay, this.streets[i]!, size, leanIn(s, bay), shut) ?? (shut.size && this.cars.some((c) => c.prey === s.id) ? ways.wayOut(bay, this.streets[i]!, size, leanIn(s, bay), NONE) : null);
       if (!p) continue;
-      if (way === 'in' && this.eye && Math.hypot(p.u[0]! - this.eye.u, p.v[0]! - this.eye.v) < 38) continue;
+      // it comes from where nobody can see it, or not at all for now
+      if (way === 'in' && !(far > 0) && this.sees(p.k[0]!, p.u[0]!, p.v[0]!, 0)) continue;
       (path = p), (street = i);
       break;
     }
-    if (!path) return null;
+    if (!path || (idea?.kind === 'follow' && !this.stop(path, idea.prey!, bay))) return simply();
+    let goes: Mover['goes'] = null;
+    if (way === 'in' && s.habit === 'goes' && bay.aisle >= 0) {
+      const g = inGoes(path, 0.55 + 0.25 * chance(s.who, 3, K.luck));
+      if (g) (goes = { plain: path, first: 0, x: g.x, r: g.r }), (path = g.path);
+    }
     const seen = this.firstSeen(path);
     if (seen < 0) return null;
     let from = 0;
@@ -308,10 +366,18 @@ export class Traffic {
       for (let i = 0; i < path.n && path.s[i]! < at; i++) if (path.hold[i] && !this.sees(path.k[i]!, path.u[i]!, path.v[i]!, ways.height(path.k[i]!, path.u[i]!, path.v[i]!))) from = i;
     }
     if (from && way === 'out' && this.seesBay(bay)) from = 0;
+    if (idea?.prey) {
+      // there about when they leave
+      const early = idea.prey.to - this.now - (path.s[idea.kind === 'rival' ? linger : lastHold(path)]! - path.s[from]!) / 2.6;
+      if (early > 30 || early < -10) return simply();
+    }
     const m: Mover = {
       id: s.id, stay: s, size, way, street, bay, path, last: lastHold(path), top: tops(path), s: path.s[from]!, i: from, speed: 0, u: 0, v: 0, a: 0, k: 0, z: 0, to: from, claims: [], wish: null, asked: 0,
-      stuck: 0, person: false, jam: false, home: false, close: 0, pause: way === 'out' && !from ? 1.5 + 2 * chance(s.who, 1, K.start) : 0, turned: -1, steer: 0, roll: 0, braking: false, look: 2, detours: 0, started: this.now,
+      stuck: 0, person: false, jam: false, honk: 0, home: false, rest: 0, close: 0, pause: way === 'out' && !from ? 1.5 + 2 * chance(s.who, 1, K.start) : 0, turned: -1, steer: 0, roll: 0, braking: false, look: 2, detours: 0, started: this.now,
+      act: idea?.kind ?? (goes ? 'goes' : null), prey: idea?.prey?.id ?? null, wait: 0, linger, like: idea?.kind === 'rival' ? bay : null, goes,
     };
+    if (s.habit === 'late') for (let i = 0; i < path.n; i++) if (path.part[i] !== PART.bay && !path.bend[i]) m.top[i]! *= 1.3;
+    if (idea?.kind === 'circle' || idea?.kind === 'follow') for (let i = 0; i < path.n; i++) if (path.part[i] === PART.aisle) m.top[i] = Math.min(m.top[i]!, 2.3);
     if (from || way === 'in') m.speed = Math.min(2, m.top[from]!);
     this.pose(m);
     m.claims = this.claim(m, from, from);
@@ -323,6 +389,92 @@ export class Traffic {
     }
     this.cars.push(m);
     return m;
+  }
+  /** What somebody has in mind on the way in. */
+  private idea(s: Stay, size: Size): { kind: 'follow' | 'rival' | 'circle'; bay: Bay; prey?: Stay; up?: boolean } | null {
+    // whoever comes along while somebody waits for a space may want the same one
+    const hot = this.cars.some((c) => c.act === 'follow' && c.prey) && chance(s.who, 9, K.luck) < 0.8;
+    if ((s.habit !== 'follow' && s.habit !== 'circle' && !hot) || this.cars.filter((c) => c.act && c.act !== 'goes').length >= ACTS) return null;
+    const { bays } = this.ways;
+    if (s.habit === 'circle') {
+      const bay = this.full(s, bays[s.bay]!) ? this.another(s, size) : bays[s.bay]!;
+      // when it is full some of them have had enough after one row
+      const up = bay && bay.level < this.ways.d.levels.length - 1 && this.now > 9 * 3600 && this.now < 15 * 3600 && chance(s.who, 11, K.luck) < 0.5 ? this.roof(s, size) : null;
+      return up ? { kind: 'circle', bay: up, up: true } : bay && { kind: 'circle', bay };
+    }
+    const { leaving } = this.plan;
+    let best: { kind: 'follow' | 'rival'; bay: Bay; prey: Stay } | null = null, least = 60;
+    for (let i = this.leave; i < leaving.length && leaving[i]!.to < this.now + 480; i++) {
+      const prey = leaving[i]!, at = this.bayOf.get(prey.id), b = at === undefined ? null : bays[at]!;
+      if (!b || b.aisle < 0 || prey.to < this.now + 15 || prey.over !== undefined || !this.ways.takes(b, size) || !this.seesBay(b)) continue;
+      const after = this.cars.filter((c) => c.prey === prey.id), off = Math.abs(prey.to - this.now - 95 - 62 * b.level) - (after.length ? 40 : 0);
+      if (off >= least) continue;
+      if (!after.length && s.habit !== 'follow') continue;
+      if (!after.length) {
+        (best = { kind: 'follow', bay: b, prey }), (least = off);
+        continue;
+      }
+      // the second one has to be content with the roof
+      const roof = after.length < 2 && this.roof(s, size);
+      if (roof) (best = { kind: 'rival', bay: roof, prey }), (least = off);
+    }
+    return best;
+  }
+  private roof(s: Stay, size: Size): Bay | null {
+    const top = this.ways.d.levels.length - 1, like = this.ways.bays.find((b) => b.level === top && b.aisle >= 0 && b.kind === 'wide' && Math.abs(b.u) < 15);
+    return like ? this.another(s, size, false, (b) => b.level === top, like) : null;
+  }
+  /** Through an aisle first, up to a place where one can stand, and on to the bay. */
+  private through(street: Street, idea: { kind: 'rival' | 'circle' | 'follow'; bay: Bay; prey?: Stay; up?: boolean }, s: Stay, size: Size, shut: ReadonlySet<number>): { path: Path; at: number } | null {
+    const { ways } = this, first = this.cars.find((c) => idea.prey && c.prey === idea.prey.id);
+    const list = idea.kind === 'rival' ? [first?.bay.aisle ?? -1] : ways.aisles.flatMap((a, i) => (a.level === (idea.up ? ways.bays[s.bay]!.level : idea.bay.level) && i !== idea.bay.aisle && !shut.has(i) ? [i] : [])).sort((a, b) => chance(s.who, a, K.luck) - chance(s.who, b, K.luck));
+    for (const aisle of list) {
+      if (aisle < 0) continue;
+      const { dir, v } = ways.aisles[aisle]!, most = idea.kind === 'rival' ? first!.path.u[first!.last]! * dir - 7.6 : 30;
+      // some bay at its end leads through it
+      const end = ways.bays.filter((b) => b.aisle === aisle && b.u * dir > 24 && ways.takes(b, size)).sort((a, b) => b.u * dir - a.u * dir)[0];
+      const p = end && ways.wayIn(street, end, size, { side: 0, fore: 0, turn: 0 }, shut);
+      if (!p) continue;
+      let at = -1;
+      for (let i = 0; i < p.n; i++) if (p.hold[i] && p.aisle[i] === aisle && Math.abs(p.v[i]! - v) < 0.01 && p.u[i]! * dir < most) at = i;
+      const on = at >= 0 && ways.wayOn(aisle, p.u[at]!, p.v[at]!, { bay: idea.bay, size, lean: leanIn(s, idea.bay) }, shut);
+      if (on) return { path: joined([head(p, at), on]), at };
+    }
+    return null;
+  }
+  /** Lets a way end, for now, behind the place where somebody backs out of the bay it leads to. */
+  private stop(p: Path, prey: Stay, bay: Bay): boolean {
+    const size = sizeOf(prey.type), out = this.streets.map((t) => (t.way === 'out' ? this.ways.wayOut(bay, t, size, leanIn(prey, bay)) : null)).find((q) => q);
+    if (!out) return false;
+    const { dir, v } = this.ways.aisles[bay.aisle]!, turn = out.gear.findIndex((g) => g > 0), most = out.u[turn]! * dir - 1.4 - 0.5 - 4.6 - 0.8;
+    let at = -1;
+    for (let i = 0; i < p.n; i++) if (p.hold[i] && p.aisle[i] === bay.aisle && Math.abs(p.v[i]! - v) < 0.01 && p.u[i]! * dir < most) at = i;
+    if (at < 0) return false;
+    p.hold.fill(0, at + 1);
+    return true;
+  }
+  /** Stands and waits for a space: until its owner is gone, or somebody else is in it. */
+  private waiting(m: Mover): boolean {
+    if (!m.prey) return false;
+    if (m.linger < 0) return m.way === 'in' && m.to >= m.last && this.parked.has(m.bay.at);
+    if (m.to < m.linger) return false;
+    if (this.cars.some((c) => c.act === 'follow' && c.prey === m.prey && c.i <= c.last)) return true;
+    m.linger = -1;
+    if (m.wait > 1) (m.pause = 1.6), this.acts.rival++, this.news.push({ kind: 'lost', stay: m.stay, bay: m.bay });
+    m.prey = null;
+    return false;
+  }
+  /** Has had enough: up to the roof, where there is always room. */
+  private giveUp(m: Mover): void {
+    m.wait = WAIT - 12;
+    if (m.linger >= 0) return void ((m.linger = -1), (m.prey = null));
+    const here = m.path.aisle[m.i]!, roof = this.roof(m.stay, m.size);
+    if (here < 0 || !roof) return;
+    m.like = roof;
+    if (!this.replace(m, null, here, m.bay) && !this.replace(m, null, here, m.bay, undefined, -1, NONE)) return;
+    m.act = 'roof';
+    this.acts.roof++;
+    this.news.push({ kind: 'roof', stay: m.stay, bay: m.bay });
   }
   /** Aisles to keep out of. `jams`: only those where somebody on foot stands in the way, not those with a queue. */
   private closed(jams = false): ReadonlySet<number> {
@@ -377,8 +529,17 @@ export class Traffic {
   private extend(m: Mover): void {
     const { path: p } = m, need = m.s + (m.speed * m.speed) / (2 * SLOWER) + 5;
     while (m.to < p.n - 1 && p.s[m.to]! < need) {
+      // somebody is still in the space, or in line before it
+      if (m.way === 'in' && !m.home && m.to >= m.last && this.parked.has(m.bay.at)) break;
+      if (m.linger >= 0 && m.to >= m.linger) break;
       let next = m.to + 1;
       while (next < p.n - 1 && !p.hold[next]) next++;
+      if (this.red(m, next) >= 0) {
+        // keeps its place in the line for what comes after the signal
+        m.asked ||= this.now;
+        m.wish = null;
+        return;
+      }
       const want = this.claim(m, m.to + 1, next);
       if (this.blocked(m, want)) {
         if (!m.asked) m.asked = this.now;
@@ -390,6 +551,12 @@ export class Traffic {
     }
     m.wish = null;
     m.asked = 0;
+  }
+
+  /** The pose before a signal that is not green, between the car and pose `to`, or -1. Whoever has the junction already goes on: it is free, and all others wait for it. */
+  private red(m: Mover, to: number): number {
+    for (const l of m.path.lights ?? []) if (l.at >= m.to && l.at < to && (this.light(l.junction, l.phase) ?? 'green') !== 'green') return l.at;
+    return -1;
   }
 
   // ---------- driving ----------
@@ -411,7 +578,7 @@ export class Traffic {
   private clear(m: Mover, least = 3.5): number {
     const { path: p } = m, far = least + (m.speed * m.speed) / (2 * STOP), near = this.people.filter((q) => Math.abs(q.z - m.z) < SAME && Math.hypot(q.u - m.u, q.v - m.v) < far + 6);
     if (!near.length) return Infinity;
-    const here = m.i < m.close ? boxAt(m.u, m.v, m.a, m.size, 0.13, 0.16) : boxAt(m.u, m.v, m.a, m.size, 0.3, 0.3), dir = p.gear[m.i]!;
+    const here = m.i < m.close ? boxAt(m.u, m.v, m.a, m.size, 0.13, 0.16) : boxAt(m.u, m.v, m.a, m.size, 0.3, 0.55), dir = p.gear[m.i]!;
     const inside = (b: Box, q: Someone) => { const c = Math.cos(b.a), s = Math.sin(b.a), x = (q.u - b.u) * c + (q.v - b.v) * s, y = (q.v - b.v) * c - (q.u - b.u) * s; return Math.abs(x) < b.l && Math.abs(y) < b.w ? x : null; };
     // whoever stands at its side or behind it is no reason to stop
     const list = near.filter((q) => { const x = inside(here, q); return x === null || x * dir > here.l * 0.6; });
@@ -434,8 +601,17 @@ export class Traffic {
     let limit = p.s[m.to]!;
     const change = m.turned < 0 ? this.gear(p, m.i) : -1;
     if (change >= 0) limit = Math.min(limit, p.s[change]!);
+    const red = this.red(m, p.n);
+    if (red >= 0) limit = Math.min(limit, p.s[red]!);
     const free = this.clear(m);
     let want = Math.min(m.top[m.i]!, Math.sqrt(2 * SLOWER * Math.max(0, limit - m.s)) + (limit - m.s > 0.02 ? 0.12 : 0), Math.sqrt(2 * STOP * Math.min(1e3, free)));
+    // behind whoever leads the way, not at their heels
+    const heel = m.prey ? this.heels.get(m.prey) : undefined;
+    let behind = false;
+    if (heel && p.aisle[m.i]! >= 0 && Math.abs(heel.z - m.z) < SAME && Math.abs(heel.v - m.v) < 3) {
+      const gap = (heel.u - m.u) * this.ways.aisles[p.aisle[m.i]!]!.dir - m.size.length * 0.8;
+      if (gap > 0 && gap < 22) (want = Math.min(want, Math.max(0, (gap - 4.5) * 0.45))), (behind = gap < 7);
+    }
     if (m.pause > 0) (m.pause -= dt), (want = 0);
     const was = m.speed;
     m.speed = Math.max(0, m.speed + Math.max(-4 * dt, Math.min(FASTER * dt, want - m.speed)));
@@ -456,13 +632,35 @@ export class Traffic {
       m.turned = change;
     }
     if (m.turned >= 0 && m.i > m.turned) m.turned = -1;
-    if (m.s >= p.s[p.n - 1]! - 0.02) return this.finish(m);
+    if (m.s >= p.s[p.n - 1]! - 0.02) {
+      // out of sight first, for a while at least
+      if (m.way === 'out' && this.sees(m.k, m.u, m.v, m.z) && (m.rest += dt) < 40) return;
+      return this.finish(m);
+    }
+    if (red >= 0 && p.s[red]! - m.s < 1) return void (m.stuck = 0);
+    if (m.act === 'circle' && m.linger >= 0 && m.i >= m.linger) {
+      (m.linger = -1), (m.act = 'roof'), (m.pause = 1.2), this.acts.roof++;
+      this.news.push({ kind: 'roof', stay: m.stay, bay: m.bay });
+    }
+    if (m.prey && this.waiting(m) && p.s[m.to]! - m.s < 0.6) {
+      if (!m.wait) this.news.push({ kind: 'waits', stay: m.stay, bay: m.bay });
+      m.stuck = 0;
+      if ((m.wait += dt) > WAIT) this.giveUp(m);
+      return;
+    }
+    if (behind && m.speed < 0.2) return void (m.stuck = 0);
+    m.honk -= dt;
     if (m.speed > 0.15 || m.pause > 0) {
       if (m.speed > 0.4) (m.stuck = 0), (m.jam = false);
     } else {
       m.stuck += dt;
       m.person = free < 1;
-      if (m.stuck > PATIENCE || (m.stuck > 6 && (this.tick + m.stay.who) % 20 === 0 && this.behindJam(m))) this.detour(m);
+      if (m.person && m.stuck > HONK) {
+        if (m.honk <= 0) (m.honk = 14), this.news.push({ kind: 'honk', stay: m.stay, bay: m.bay });
+        const here = p.aisle[m.i]!;
+        if (m.stuck > TELL && here >= 0) (m.jam = true), this.jams.set(here, Math.max(this.jams.get(here) ?? 0, this.now + 15));
+      }
+      if (m.stuck > PATIENCE || (m.stuck > 4 && (this.tick + m.stay.who) % 20 === 0 && this.behindJam(m))) this.detour(m);
     }
   }
   /** Index where the gear changes next, or -1. */
@@ -479,6 +677,12 @@ export class Traffic {
     return true;
   }
   private finish(m: Mover, early = false): void {
+    if (m.way === 'in' && !m.home && this.parked.has(m.bay.at)) {
+      // nobody has seen that the space never became free
+      const b = this.another(m.stay, m.size, true);
+      if (!b) return;
+      m.bay = b;
+    }
     this.cars.splice(this.cars.indexOf(m), 1);
     if (m.home) {
       // tries again in a while
@@ -487,7 +691,11 @@ export class Traffic {
       this.news.push({ kind: 'back', stay: m.stay, bay: m.bay });
       return;
     }
-    if (m.way === 'in') this.put(m.stay, m.bay, this.now);
+    if (m.way === 'in') {
+      this.put(m.stay, m.bay, this.now);
+      if (!early && m.act && m.act !== 'roof' && m.act !== 'rival') this.acts[m.act]++;
+      if (!early && m.stay.over !== undefined && m.bay.at === m.stay.bay) this.acts.over++;
+    }
     this.version++;
     this.news.push({ kind: early ? 'settled' : m.way === 'in' ? 'parked' : 'gone', stay: m.stay, bay: m.bay });
   }
@@ -498,12 +706,13 @@ export class Traffic {
   private detour(m: Mover): void {
     this.onStuck?.(m);
     m.stuck = PATIENCE - 4;
+    m.jam ||= m.person;
     if (m.person && this.around(m)) return void this.count(m);
     const { path: p } = m, here = p.aisle[m.i]!;
     if (m.way === 'in' && m.i > m.last && m.last >= 0) {
       // somebody stands in the bay or in front of it: back out, and another one
       if (!m.person) return;
-      const back = reversed(p, m.last, m.i), from = p.aisle[m.last]!;
+      const back = m.goes ? reversed(m.goes.plain, m.last - m.goes.first, plainly(m)) : reversed(p, m.last, m.i), from = p.aisle[m.last]!;
       if (from < 0 ? this.atGate(m, back) : this.replace(m, back, from, m.bay) || this.replace(m, back, from, m.bay, undefined, -1, NONE)) this.count(m);
       return;
     }
@@ -573,11 +782,16 @@ export class Traffic {
     let r = m.i;
     const straight = (i: number) => p.aisle[i] === here && !p.bend[i] && Math.abs(Math.sin(p.a[i]! - head)) < 0.02;
     while (r > 0 && !straight(r) && p.gear[r - 1] === p.gear[m.i]) r--;
-    if (!straight(r) || p.gear[m.i] !== 1) return false;
-    for (const w of this.ways.before(here, r === m.i ? m.u : p.u[r]!, p.v[r]!, m.size)) {
+    if (p.gear[m.i] !== 1) return false;
+    if (straight(r)) for (const w of this.ways.before(here, r === m.i ? m.u : p.u[r]!, p.v[r]!, m.size)) {
       const back = reversed(w.path), all = r < m.i ? joined([reversed(p, r, m.i), back]) : back;
       // a bay or street that needs none of the shut aisles, or at least none with somebody standing in it
       if (this.clearBack(m, all) && (this.replace(m, all, w.aisle) || this.replace(m, all, w.aisle, null, undefined, -1, this.closed(true)))) return true;
+    }
+    // hardly in the aisle: back the way it came
+    for (r = m.i; r > 0 && p.gear[r - 1] === 1; r--) if (p.hold[r] && p.aisle[r]! >= 0 && p.aisle[r] !== here) {
+      const all = reversed(p, r, m.i), from = p.aisle[r]!;
+      return this.clearBack(m, all) && (this.replace(m, all, from) || this.replace(m, all, from, null, undefined, -1, this.closed(true)));
     }
     return false;
   }
@@ -595,14 +809,14 @@ export class Traffic {
     let on: Path | null = null, tries = 0;
     const bay = this.another(m.stay, m.size, false, (b) => {
       if (b === m.bay || tries++ > 40) return false;
-      const p = ways.wayIn(street, b, m.size, m.stay.lean, this.closed());
+      const p = ways.wayIn(street, b, m.size, leanIn(m.stay, b), this.closed());
       if (!p) return false;
       for (let i = 0; i < p.n; i++) if (Math.hypot(p.u[i]! - u, p.v[i]! - v) < 0.05) return this.open(m, (on = cut(p, i)));
       return false;
     });
     if (!bay || !on) return false;
     const path = joined([back, on]);
-    Object.assign(m, { path, last: lastHold(path), top: tops(path), s: 0, i: 0, speed: 0, to: back.n - 1, bay, turned: -1, wish: null, asked: 0, close: 0 });
+    Object.assign(m, { path, last: lastHold(path), top: tops(path), s: 0, i: 0, speed: 0, to: back.n - 1, bay, turned: -1, wish: null, asked: 0, close: 0, ...NOTHING });
     m.claims = this.claim(m, 0, back.n - 1);
     this.pose(m);
     return true;
@@ -642,21 +856,21 @@ export class Traffic {
         break;
       } else on = null;
     } else {
-      if (not !== bay && (only < 0 || bay.aisle === only)) on = ways.wayOn(aisle, at.u, at.v, { bay, size: m.size, lean: m.stay.lean }, shut);
+      if (not !== bay && !this.parked.has(bay.at) && (only < 0 || bay.aisle === only)) on = ways.wayOn(aisle, at.u, at.v, { bay, size: m.size, lean: leanIn(m.stay, bay) }, shut);
       if (!on || !free(on)) {
         let tries = 0;
         on = null;
-        const b = this.another(m.stay, m.size, false, (q) => q !== not && (only < 0 || q.aisle === only) && tries++ < 40 && !!(on = ways.wayOn(aisle, at.u, at.v, { bay: q, size: m.size, lean: m.stay.lean }, shut)) && free(on));
+        const b = this.another(m.stay, m.size, false, (q) => q !== not && (only < 0 || q.aisle === only) && tries++ < 40 && !!(on = ways.wayOn(aisle, at.u, at.v, { bay: q, size: m.size, lean: leanIn(m.stay, q) }, shut)) && free(on), m.like ?? undefined);
         if (!b) return false;
         bay = b;
-        on = ways.wayOn(aisle, at.u, at.v, { bay, size: m.size, lean: m.stay.lean }, shut);
+        on = ways.wayOn(aisle, at.u, at.v, { bay, size: m.size, lean: leanIn(m.stay, bay) }, shut);
       }
     }
     if (!on) return false;
     const path = back ? joined([back, on]) : on, old = { ...m };
     const far = back ? back.n - 1 : 0;
     if (back && !this.clearBack(m, back)) return false;
-    Object.assign(m, { path, last: lastHold(path), top: tops(path), s: 0, i: 0, speed: back ? 0 : m.speed, to: far, bay, street, turned: -1, wish: null, asked: 0, close: 0 });
+    Object.assign(m, { path, last: lastHold(path), top: tops(path), s: 0, i: 0, speed: back ? 0 : m.speed, to: far, bay, street, turned: -1, wish: null, close: 0, ...NOTHING });
     // keeps what it stands on; the rest is claimed again
     m.claims = this.claim(m, 0, far);
     if (Math.hypot(path.u[0]! - old.u, path.v[0]! - old.v) > 0.45) {
@@ -721,7 +935,7 @@ export class Traffic {
       const path = i0 < m.i ? joined([reversed(p, i0, m.i), on]) : on, far0 = i0 < m.i ? m.i - i0 : 0;
       const top = tops(path);
       for (let i = 0; i <= far0 + stop && i < path.n; i++) top[i] = Math.min(top[i]!, tight ? 0.7 : 1.3);
-      Object.assign(m, { path, last: lastHold(path), top, s: 0, i: 0, to: far0, turned: -1, wish: null, asked: 0, speed: 0, stuck: 0, pause: 0.5, close: tight ? far0 + stop : 0 });
+      Object.assign(m, { path, last: lastHold(path), top, s: 0, i: 0, to: far0, turned: -1, wish: null, asked: 0, speed: 0, stuck: 0, pause: 0.5, close: tight ? far0 + stop : 0, linger: -1, goes: m.goes && { ...m.goes, first: m.goes.first - i0 + (i0 < m.i ? m.i - i0 + 1 : 0) } });
       this.pose(m);
       m.claims = this.claim(m, 0, far0);
       return true;
@@ -737,6 +951,25 @@ export class Traffic {
 }
 
 const NONE: ReadonlySet<number> = new Set();
+/** Another way: whatever it had in mind is over. */
+const NOTHING = { act: null, prey: null, linger: -1, wait: 0, goes: null } as const;
+/** Into a bay in several goes: `share` of the way in, back to where the turn begins, and in. */
+function inGoes(p: Path, share: number): { path: Path; x: number; r: number } | null {
+  const last = lastHold(p), from = p.part.indexOf(PART.bay);
+  if (from < 0 || last < 0) return null;
+  const r = Math.max(last + 1, from - 2), end = p.s[p.n - 1]!;
+  let x = r;
+  while (x < p.n - 1 && p.s[x]! < p.s[r]! + (end - p.s[r]!) * share) x++;
+  if (p.s[x]! - p.s[r]! < 2) return null;
+  const path = joined([head(p, x), reversed(p, r, x), cut(p, r)]);
+  path.hold.fill(0, last + 1);
+  return { path, x, r };
+}
+/** The pose of the plain way in where it is now. */
+function plainly(m: Mover): number {
+  const { first, x, r } = m.goes!, i = m.i - first, back = x + 1 + (x - r);
+  return i <= x ? i : i <= back ? x - (i - x - 1) : r + (i - back - 1);
+}
 function lastHold(p: Path): number {
   for (let i = p.n - 1; i >= 0; i--) if (p.hold[i]) return i;
   return -1;
@@ -758,12 +991,13 @@ function tops(p: Path): Float32Array {
 function cut(p: Path, from: number): Path {
   const s = p.s.slice(from);
   for (let i = s.length - 1; i >= 0; i--) s[i]! -= s[0]!;
-  return { n: p.n - from, s, u: p.u.slice(from), v: p.v.slice(from), a: p.a.slice(from), k: p.k.slice(from), part: p.part.slice(from), gear: p.gear.slice(from), hold: p.hold.slice(from), bend: p.bend.slice(from), aisle: p.aisle.slice(from) };
+  return { n: p.n - from, s, u: p.u.slice(from), v: p.v.slice(from), a: p.a.slice(from), k: p.k.slice(from), part: p.part.slice(from), gear: p.gear.slice(from), hold: p.hold.slice(from), bend: p.bend.slice(from), aisle: p.aisle.slice(from), lights: p.lights?.filter((l) => l.at >= from).map((l) => ({ ...l, at: l.at - from })) };
 }
 
 /** Which way it blinks: before it turns into a bay and out of a street, and while it backs out. -1 right, 1 left. */
 export function blinks(m: Mover): -1 | 0 | 1 {
   const { path: p } = m;
+  if (m.linger >= 0 && m.wait > 0) return 1;
   for (let i = m.i; i < p.n && p.s[i]! - m.s < 16; i++) if (Math.abs(p.bend[i]!) > 0.08) return p.bend[i]! > 0 ? 1 : -1;
   return 0;
 }

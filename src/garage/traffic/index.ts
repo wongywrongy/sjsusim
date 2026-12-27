@@ -7,25 +7,36 @@
  *
  * The state is plain data (`sim`), moved in step(); update() only places cars between two states.
  */
+import { Matrix4 } from 'three';
 import type { RoadGraph } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
 import { dealCar } from '../../cars/catalog';
 import type { CollisionWorld } from '../../player/collision';
 import { type Guests, type ParkedCar, hostCars } from '../../streets';
+import { currentSignals } from '../../streets/signals';
 import { carHeight, carOutline } from '../../streets/cars/layout';
 import { chance, word } from '../../people/life/chance';
+import { RIDERS } from '../../people/life/riders';
 import type { ScheduleFile } from '../../people/life/day';
 import { type GarageData, toGrid, toWorld } from '../files';
-import { type Spot, link } from './link';
+import { doorRoom } from './door';
+import { type Inside, type Spot, type Voice, link } from './link';
 import { Plan, type Stay, type TrafficFile, commuters } from './plan';
 import { type Mover, type Someone, Traffic, blinks } from './sim';
-import { type BayTable, Ways, sizeOf } from './ways';
+import { type Look, Seated, type Sitter } from './seated';
+import { type BayTable, PART, Ways, sizeOf } from './ways';
 
 /** Seconds between two states. */
 const TICK = 0.1;
+/** Seconds the driver's door takes to open or shut. */
+const DOOR = 0.7;
 /** Seconds a change nobody can see may wait before the list of cars is made again. */
 const LAZY = 4, /** With nobody near. */ FAR = 30;
 const NEAR_WALLS = 14;
+/** Up to here one sees who sits in a car, meters. */
+const CLEAR = 11.5;
+/** From the top of a car's seat to the floor under a chair, where people of the campus have their origin. */
+const CHAIR = new Matrix4().makeTranslation(0, -0.45, 0.02);
 const DRIVING = 'garage:driving', STANDING = 'garage:cars';
 const K = { seed: word('garage car'), dust: word('garage dust'), blink: word('garage blink') };
 
@@ -51,6 +62,11 @@ export class GarageTraffic implements Guests {
   private readonly known = new Map<string, ParkedCar>();
   private readonly shown = new Map<string, Shown>();
   private readonly flashes = new Map<string, number>();
+  private readonly inside = new Map<string, Inside>();
+  /** Doors that stand open: was and is, how far they may, and how long they still stay. */
+  private readonly doors = new Map<string, { was: number; is: number; most: number; hold: number; at: readonly [u: number, v: number, z: number] }>();
+  private readonly heads = new Map<string, Sitter & { calls: number }>();
+  private readonly seated = new Seated();
   /** Cars that got their last pose or light since the last frame. */
   private last: ParkedCar[] = [];
   private stop: (() => void) | null = null;
@@ -87,8 +103,10 @@ export class GarageTraffic implements Guests {
     this.data = data;
     this.ways = ways;
     this.sim = new Traffic(ways, plan);
-    link.traffic = { sim: this.sim, ways, data, flash: (id) => void this.flashes.set(id, 0) };
+    this.sim.light = (junction, phase) => currentSignals()?.lightFor(junction, phase) ?? null;
+    link.traffic = { sim: this.sim, ways, data, flash: (id) => void this.flashes.set(id, 0), door: this.door, inside: this.inside, says: this.says };
     this.seat();
+    this.app.scene.add(this.seated.mesh);
     this.stop = hostCars(this);
   }
 
@@ -105,6 +123,8 @@ export class GarageTraffic implements Guests {
     this.shown.clear();
     this.last = [];
     this.flashes.clear();
+    this.inside.clear();
+    this.doors.clear();
     this.list();
     this.wall(null);
   }
@@ -146,6 +166,7 @@ export class GarageTraffic implements Guests {
 
   private tick(): void {
     const sim = this.sim!, d = this.data!, me = this.player();
+    this.played += TICK;
     const people: Someone[] = me ? [me] : [];
     if (sim.cars.length && link.walkers) {
       this.walkers.length = 0;
@@ -164,12 +185,17 @@ export class GarageTraffic implements Guests {
       else this.shown.set(m.id, new Shown(this.carOf(m.stay), pose));
       this.lights(m, this.carOf(m.stay));
     }
+    for (const v of this.voices.values()) this.speaks(v.id, v.voice);
     for (const n of sim.news) {
-      if (n.kind === 'left') this.wall(n.stay.id);
+      if (n.kind === 'honk' || n.kind === 'waits' || n.kind === 'lost' || n.kind === 'roof') this.says(n.kind, n.stay.id);
+      if (n.kind === 'parked' && (n.stay.habit === 'goes' || (n.stay.over !== undefined && n.bay.at === n.stay.bay))) this.says(n.stay.habit!, n.stay.id);
+      if (n.kind === 'left') this.wall(n.stay.id), this.inside.delete(n.stay.id);
       if (n.kind === 'gone') this.known.delete(n.stay.id);
       if (n.kind === 'parked' || n.kind === 'back') {
         const c = this.carOf(n.stay);
         c.car!.lights = { head: false, tail: false, brake: false };
+        // drivers.ts says when they get out
+        if (!this.inside.has(n.stay.id)) this.inside.set(n.stay.id, { until: this.now + 5, phone: 0 });
       }
     }
     for (const id of this.shown.keys()) if (!here.has(id)) this.shown.delete(id);
@@ -179,10 +205,68 @@ export class GarageTraffic implements Guests {
       if (t > 1 || !c) this.flashes.delete(id);
       else this.flashes.set(id, t + TICK);
     }
+    for (const [id, o] of this.doors) {
+      const c = this.known.get(id), step = (TICK / DOOR) * o.most;
+      if (!c?.car || here.has(id) || (o.hold <= 0 && o.is <= 0)) {
+        if (c?.car) (c.car.door = 0), this.last.push(c);
+        this.doors.delete(id);
+        continue;
+      }
+      // somebody drives in or out beside it
+      if (sim.cars.some((m) => Math.hypot(m.u - o.at[0], m.v - o.at[1]) < 6.5 && Math.abs(m.z - o.at[2]) < 1.6 && m.path.part[m.i] === PART.bay)) o.hold = 0;
+      o.was = o.is;
+      o.is = o.hold > 0 ? Math.min(o.most, o.is + step) : Math.max(0, o.is - step);
+      if (o.is === o.most) o.hold -= TICK;
+    }
     // what somebody sees at once, all else together
     this.since += TICK;
     if (sim.version !== this.listed && (this.since > (sim.watched ? LAZY : FAR) || sim.news.some((n) => n.kind !== 'settled'))) this.list();
     this.block();
+  }
+
+  /** One at a time, and only as far as the car beside it leaves room. */
+  private readonly door = (id: string, hold: number): void => {
+    const me = this.app.controller?.state, c = this.known.get(id), bay = this.sim?.bayAt(id), p = bay && this.sim!.parked.get(bay.at);
+    if (!me || !c || !p || this.doors.size || Math.hypot(c.x - me.x, c.z - me.z) > 14 || Math.abs(c.y - me.y) > 1.8) return;
+    const most = doorRoom(this.ways!, p, this.sim!.parked.values());
+    if (most > 0.1) this.doors.set(id, { was: 0, is: 0, most, hold, at: [p.u, p.v, this.ways!.height(p.bay.level, p.u, p.v)] });
+  };
+
+  // ---------- words over a car ----------
+
+  private readonly voices = new Map<string, { id: string; voice: Voice }>();
+  private readonly told = new Map<string, number>();
+  private counted = 0;
+  readonly says = (kind: string, from: string | Voice): void => {
+    const lines = this.sim?.plan.file.says[kind], me = this.app.controller?.state;
+    if (!lines || !me || !link.say) return;
+    let v: Voice;
+    if (typeof from === 'string') {
+      const known = this.voices.get(from);
+      v = known?.voice ?? { who: Number(from.slice(5)), here: true, turn: 0, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, put: 0.55, hears: null };
+      if (!this.speaks(from, v)) return;
+      this.voices.set(from, { id: from, voice: v });
+    } else v = from;
+    if (Math.hypot(v.x - me.x, v.z - me.z) > 9 || Math.abs(v.y - me.y) > 1.8) return;
+    // a car can only do one thing with its horn
+    const rest = kind === 'honk' ? 60 : 600;
+    for (let i = 0; i < lines.length; i++) {
+      const at = (this.counted + i) % lines.length, id = `${kind}.${at}`;
+      if (this.played - (this.told.get(id) ?? -1e9) < rest) continue;
+      this.told.set(id, this.played);
+      this.counted += i + 1;
+      return link.say(v, lines[at]!);
+    }
+  };
+  /** Seconds this has been running, whatever the time of day. */
+  private played = 0;
+  /** Keeps the words over the car while it moves. */
+  private speaks(id: string, v: Voice): boolean {
+    const c = this.known.get(id), s = this.shown.get(id);
+    if (!c) return (v.here = false), this.voices.delete(id), false;
+    const was = s?.was ?? c, is = s?.is ?? c;
+    [v.px, v.py, v.pz, v.x, v.y, v.z] = [was.x, was.y, was.z, is.x, is.y, is.z];
+    return true;
   }
 
   /** All cars there are now. */
@@ -297,8 +381,79 @@ export class GarageTraffic implements Guests {
       });
       this.moved.push(car);
     }
+    for (const [id, o] of this.doors) {
+      const c = this.known.get(id);
+      if (c?.car && !this.moved.includes(c)) (c.car.door = o.was + (o.is - o.was) * f), this.moved.push(c);
+    }
     for (const c of this.last) if (!this.moved.includes(c)) this.moved.push(c);
     this.last = [];
+    this.people(1 / 60);
+    this.clear();
+  }
+
+  /** Whoever sits in a car: those that drive, and some that are parked. */
+  private people(dt: number): void {
+    const { heads } = this, eye = this.app.camera.position, here = new Set<string>();
+    const sit = (id: string, who: number, car: ParkedCar, turn: number, calls: number): void => {
+      here.add(id);
+      let h = heads.get(id);
+      if (!h) heads.set(id, (h = { car, look: this.lookOf(who), turn, phone: calls, calls }));
+      const ease = Math.min(1, dt * 5);
+      h.car = car;
+      h.turn += (turn - h.turn) * ease;
+      h.phone += (calls - h.phone) * ease;
+    };
+    for (const m of this.sim!.cars) {
+      const s = this.shown.get(m.id);
+      // over the right shoulder in reverse, else into the turn
+      if (s) sit(m.id, m.stay.who, s.car, m.path.gear[m.i]! < 0 ? -1.25 : Math.max(-0.7, Math.min(0.7, s.car.car!.steer! * 1.1)), 0);
+    }
+    for (const [id, p] of this.inside) {
+      const c = this.known.get(id);
+      if (!c || this.now > p.until) this.inside.delete(id);
+      else if (!here.has(id) && Math.hypot(c.x - eye.x, c.z - eye.z) < 65) sit(id, Number(id.slice(5)), c, 0.25 * Math.sin(this.now * 0.7 + p.until), p.phone);
+    }
+    for (const id of heads.keys()) if (!here.has(id)) heads.delete(id);
+    this.ride(eye, dt);
+  }
+  /** The nearest ones are real people, as far as there are places for them; the others are a simple shape. */
+  private ride(eye: { x: number; y: number; z: number }, dt: number): void {
+    const away = ({ car: c }: Sitter) => Math.hypot(c.x - eye.x, c.z - eye.z, c.y + 1.2 - eye.y);
+    const near = [...this.heads].map(([id, h]) => ({ id, h, d: away(h) })).filter((x) => x.d < CLEAR + 1).sort((a, b) => a.d - b.d).slice(0, RIDERS);
+    // each keeps the place it has
+    for (const [i, s] of this.riding.entries()) if (!near.some((x) => x.id === s?.id)) this.riding[i] = null;
+    for (const x of near) if (!this.riding.some((s) => s?.id === x.id)) this.riding[this.riding.indexOf(null)] = { id: x.id, at: new Matrix4() };
+    const list = this.riding.map((s) => {
+      const h = s && this.heads.get(s.id);
+      return h ? { who: Number(s.id.slice(5)), at: Seated.seat(h.car, s.at).multiply(CHAIR), turn: h.turn, phone: h.phone } : null;
+    });
+    const real = link.ride?.(list, dt) ?? false;
+    this.seated.update(this.heads.values(), eye, new Set(real ? near.map((x) => x.h) : []));
+  }
+  private readonly riding: ({ id: string; at: Matrix4 } | null)[] = Array.from({ length: RIDERS }, () => null);
+
+  /** The car through whose glass one sees somebody: of all cars only one or two have clear glass, and next to the player those are parked ones. */
+  private through: ParkedCar | null = null;
+  /** The nearest car with somebody in it gets the near model too, the way one with an open door does (deal() in src/cars): its door is open by nothing one can see. */
+  private clear(): void {
+    const eye = this.app.camera.position, away = (c: ParkedCar) => Math.hypot(c.x - eye.x, c.z - eye.z, c.y + 1.2 - eye.y);
+    let best: ParkedCar | null = null, least = CLEAR;
+    if (!this.doors.size) for (const { car } of this.heads.values()) {
+      const d = away(car) - (car === this.through ? 1.5 : 0);
+      if (d < least) (best = car), (least = d);
+    }
+    if (best === this.through) return;
+    for (const [c, door] of [[this.through, 0], [best, 1e-4]] as const) if (c?.car && !this.doors.has(c.id.slice(4))) {
+      c.car.door = door;
+      if (!this.moved.includes(c)) this.moved.push(c);
+    }
+    this.through = best;
+  }
+  private readonly looks = new Map<number, Look>();
+  private lookOf(who: number): Look {
+    let l = this.looks.get(who);
+    if (!l) this.looks.set(who, (l = link.look?.(who) ?? { skin: 0xb08060, hair: 0x1e1816, top: 0x41566b }));
+    return l;
   }
 
   // ---------- what stops a walker ----------
@@ -340,6 +495,8 @@ export class GarageTraffic implements Guests {
     this.gone = true;
     this.stop?.();
     this.stop = null;
+    this.seated.dispose();
+    link.ride?.(this.riding.map(() => null), 0);
     if (link.traffic?.sim === this.sim) link.traffic = null;
     this.walls?.removeGroup(STANDING);
     this.walls?.removeGroup(DRIVING);

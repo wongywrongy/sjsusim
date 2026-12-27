@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { RoadGraph } from '../../../shared/types';
+import { Signals } from '../../streets/signals';
 import { Days, type ScheduleFile } from '../../people/life/day';
 import type { GarageData } from '../files';
 import { Plan, type TrafficFile, commuters } from './plan';
@@ -9,18 +10,22 @@ import { type BayTable, type Box, Ways, boxAt, meet, sizeOf } from './ways';
 
 const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 const file = json<TrafficFile>('public/data/garage/traffic.json'), garage = json<GarageData>('public/data/garage/south.json'), schedule = json<ScheduleFile>('public/data/people/schedule.json');
-const ways = new Ways(garage, json<RoadGraph>('public/data/nav/roads.json'), file.streets, json<BayTable>('public/data/garage/south-bays.json'));
+const roads = json<RoadGraph>('public/data/nav/roads.json');
+const ways = new Ways(garage, roads, file.streets, json<BayTable>('public/data/garage/south-bays.json'));
 const days = new Days(schedule, json<{ building: string; x: number; z: number }[]>('public/data/nav/doors.json').filter((d) => d.building));
 const plan = new Plan(file, ways, commuters(days, garage.building, file.seed), schedule.classes);
 const DT = 0.1;
 
 const at = (level: number, u: number, v: number): Someone => ({ u, v, z: level < 0 ? 0 : ways.height(level, u, v) });
 
-interface Report { /** Cars that drove into somebody on foot. */ hits: string[]; /** Longest time a car inside stood because of somebody on foot, with nobody behind it: a queue has to back out from its end. `kept`: with a queue. */ kept: number; held: number; heldAt: string; /** Not where the plan has them at the end. */ owed: number; worst: number; where: string; most: number; laps: string[]; stuck: string[]; pops: string[]; live: number; parked: number; gone: number; settled: number; detours: number; longest: number; trace: string }
+interface Report { /** Cars that drove into somebody on foot. */ hits: string[]; /** Longest time a car inside stood because of somebody on foot, with nobody behind it: a queue has to back out from its end. `kept`: with a queue. */ kept: number; /** The same but for the aisles that are the only way down. */ queue: number; queueAt: string; held: number; heldAt: string; /** Not where the plan has them at the end. */ owed: number; worst: number; where: string; most: number; laps: string[]; stuck: string[]; pops: string[]; live: number; parked: number; gone: number; settled: number; detours: number; longest: number; trace: string; acts: Record<string, number> }
 /** Plays from one hour to another and looks for everything that must not happen. */
 function play(hours: [number, number], eye: (t: number) => Someone, extra: (t: number) => Someone[] = () => [], jump = 0): Report {
-  const sim = new Traffic(ways, plan);
-  const r: Report = { hits: [], held: 0, kept: 0, heldAt: '', owed: 0, worst: 0, where: '', most: 0, laps: [], stuck: [], pops: [], live: 0, parked: 0, gone: 0, settled: 0, detours: 0, longest: 0, trace: '' };
+  const sim = new Traffic(ways, plan), signals = new Signals(roads);
+  sim.light = (j, p) => signals.lightFor(j, p);
+  /** Cars on the move, and where. */
+  let about = new Map<string, Mover>();
+  const r: Report = { hits: [], held: 0, kept: 0, queue: 0, queueAt: '', heldAt: '', owed: 0, worst: 0, where: '', most: 0, laps: [], stuck: [], pops: [], live: 0, parked: 0, gone: 0, settled: 0, detours: 0, longest: 0, trace: '', acts: {} };
   let t = hours[0] * 3600, n = 0, next = t + jump, before = new Map<number, string>(), version = -1;
   let cells = new Map<string, { box: Box; z: number; id: string }[]>();
   const cell = (u: number, v: number) => `${Math.floor(u / 8)}|${Math.floor(v / 8)}`;
@@ -43,9 +48,17 @@ function play(hours: [number, number], eye: (t: number) => Someone, extra: (t: n
       sim.seat(t, eye(t));
       version = -1;
       before = new Map();
+      about = new Map();
     }
     const me = eye(t), people = [me, ...extra(t)];
     sim.step(DT, t, me, people);
+    signals.step(DT);
+    if (process.env.SEE && n % 100 === 0) { const c = sim.cars.find((x) => x.id === process.env.SEE); if (c) console.log(`${t.toFixed(0)} ${JSON.stringify(signals.state['n3614216337'])} ${JSON.stringify(c.path.lights)} ${row(c)}\n    ` + sim.cars.filter((x) => x !== c && x.k < 1).map(row).join('\n    ')); }
+    // nobody may come from nowhere or go up in smoke while somebody looks; out of a bay and into one is seen
+    const now = new Map(sim.cars.map((m) => [m.id + m.way, m]));
+    for (const [id, m] of now) if (!about.has(id) && m.way === 'in' && !m.home && about.size && seen(m)) r.pops.push(`${t.toFixed(0)} appears ${row(m)}`);
+    for (const [id, m] of about) if (!now.has(id) && m.k < 0 && seen(m)) r.pops.push(`${t.toFixed(0)} gone ${row(m)}`);
+    about = now;
     stood = people.map((q, i) => (stood[i] && Math.hypot(stood[i]!.u - q.u, stood[i]!.v - q.v) < 0.01 ? stood[i]! : { u: q.u, v: q.v, t }));
     for (const m of sim.cars) if (m.speed > 0.2) for (const [i, q] of people.entries()) {
       if (Math.abs(q.z - m.z) > 1.6) continue;
@@ -74,6 +87,10 @@ function play(hours: [number, number], eye: (t: number) => Someone, extra: (t: n
       cells = new Map();
       for (const p of sim.parked.values()) {
         const box = boxAt(p.u, p.v, p.a, sizeOf(p.stay.type)), c = cell(box.u, box.v);
+        for (const by of [1, -1]) {
+          const q = sim.parked.get(p.bay.at + by);
+          if (q && q.bay.row === p.bay.row && meet(box, boxAt(q.u, q.v, q.a, sizeOf(q.stay.type)))) r.laps.push(`${t.toFixed(1)} parked ${p.stay.id} and ${q.stay.id} at ${p.bay.id}`);
+        }
         (cells.get(c) ?? cells.set(c, []).get(c)!).push({ box, z: ways.height(p.bay.level, p.u, p.v), id: p.stay.id });
       }
     }
@@ -91,6 +108,7 @@ function play(hours: [number, number], eye: (t: number) => Someone, extra: (t: n
         if (t - was.t > r.worst) (r.worst = t - was.t), (r.where = row(m));
         if (m.person && m.k >= 0) {
           r.kept = Math.max(r.kept, t - was.t);
+          if (Math.abs(m.v + 23.3) > 3 && t - was.t > r.queue) (r.queue = t - was.t), (r.queueAt = row(m));
           const [c, s] = [Math.cos(m.a), Math.sin(m.a)];
           if (sim.cars.some((o) => o !== m && Math.abs(o.z - m.z) < 2.5 && (o.u - m.u) * c + (o.v - m.v) * s < 0 && Math.hypot(o.u - m.u, o.v - m.v) < 60)) was.alone = t;
           else if (t - (was.alone ?? was.t) > r.held) (r.held = t - (was.alone ?? was.t)), (r.heldAt = row(m));
@@ -103,6 +121,7 @@ function play(hours: [number, number], eye: (t: number) => Someone, extra: (t: n
   r.detours = sim.detours;
   const there = new Set([...sim.parked.values()].map((p) => p.stay.id)), due = new Set(plan.at(t).map((s) => s.id));
   r.owed = [...due].filter((id) => !there.has(id)).length + [...there].filter((id) => !due.has(id)).length;
+  r.acts = { ...sim.acts };
   return r;
 }
 const show = (name: string, r: Report, ms: number) => console.log(name, `${(ms / 1000).toFixed(1)} s:`, JSON.stringify({ ...r, trace: undefined, hits: [r.hits.length, ...r.hits.slice(0, 6)], laps: [r.laps.length, ...r.laps.slice(0, 6)], stuck: [r.stuck.length, ...r.stuck.slice(0, 6)], pops: [r.pops.length, ...r.pops.slice(0, 5)] }, null, 1));
@@ -131,6 +150,9 @@ const scene = (name: string, run: () => Report, patience = 60) => {
     expect(r.held).toBeLessThan(patience);
     expect(r.pops).toEqual([]);
     if (TO === 24 && name.includes('day')) expect(r.owed).toBe(0);
+    // the queue behind somebody who stands in an aisle finds another way
+    expect(r.queue).toBeLessThan(90);
+    if (TO === 24 && name.includes('level 2')) for (const act of ['follow', 'rival', 'circle', 'goes', 'roof', 'over']) expect(r.acts[act], act).toBeGreaterThan(0);
     expect(r.worst).toBeLessThan(420);
     expect(r.most).toBeLessThanOrEqual(MOST);
   }, 200000);
@@ -142,8 +164,8 @@ describe('a day at South Garage: no two cars in one place, nobody stuck, and a s
   scene('all day, nobody near', () => play([FROM, TO], () => gone));
   scene('walking up and down an aisle', () => play([Math.max(FROM, 9), Math.min(TO, 10.5)], walk([[0, -40, -23.2], [0, 40, -23.2]], 1.3, 0)));
   // five minutes each: two aisles, over the decks, in front of bays, at the ramp up, in the gates, upstairs
-  const spots: [number, number, number][] = [[0, 10, 21], [0, 49, -20], [0, -15, -23.2], [1, 20, 35.2], [0, -48, 5], [1, -49, -20], [0, 38, -42], [0, 47, -37.5], [2, 0, 7.2], [0, 50, 40], [1, 49, 22], [0, -30, 7]];
-  scene('standing in the way', () => play([Math.max(FROM, 9.5), Math.min(TO, 12.5)], (t) => at(...spots[Math.floor(t / 300) % spots.length]!)));
+  const spots: [number, number, number][] = [[0, 10, 21], [0, 49, -20], [0, -15, -23.2], [1, 20, 35.2], [0, -48, 5], [1, -49, -20], [0, 38, -42], [0, 47, -37.5], [2, 0, 7.2], [0, 50, 40], [1, 49, 22], [0, -30, 7], [2, -37, 36.9], [1, 30, -7.4]];
+  scene('standing in the way', () => play([Math.max(FROM, 8.5), Math.min(TO, 12.5)], (t) => at(...spots[Math.floor(t / 300) % spots.length]!)));
   // every way down leads through this aisle: a wide car that has no room to get past can only wait until they leave
   scene('standing in the only way down', () => play([Math.max(FROM, 11), Math.min(TO, 12)], (t) => (t % 1200 < 300 ? at(2, 0, -23.2) : at(1, 57, 0.5))), 330);
   it('goes the same way every time', () => {

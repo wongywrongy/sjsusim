@@ -25,7 +25,8 @@ function broken(p: Path): string | null {
   for (let i = 1; i < p.n; i++) {
     const d = Math.hypot(p.u[i]! - p.u[i - 1]!, p.v[i]! - p.v[i - 1]!), a = Math.abs(((p.a[i]! - p.a[i - 1]! + 9 * Math.PI) % (2 * Math.PI)) - Math.PI);
     const at = `${i}/${p.n} (${p.u[i]!.toFixed(1)}, ${p.v[i]!.toFixed(1)}) level ${p.k[i]}`;
-    if (d > 0.45) return `jump of ${d.toFixed(2)} at ${at}`;
+    // the straight streets outside have poses twice as far apart
+    if (d > (p.k[i]! < 0 && p.k[i - 1]! < 0 && !p.part[i] ? 0.85 : 0.45)) return `jump of ${d.toFixed(2)} at ${at}`;
     if (a > d / (TIGHT - 0.2) + 1e-6) return `turn of ${a.toFixed(2)} in ${d.toFixed(2)} at ${at}`;
     const z = Math.abs(ways.height(p.k[i]!, p.u[i]!, p.v[i]!) - ways.height(p.k[i - 1]!, p.u[i - 1]!, p.v[i - 1]!));
     if (z > (p.k[i]! < 0 || p.k[i - 1]! < 0 ? 0.45 : 0.12)) return `step of ${z.toFixed(2)} at ${at}`;

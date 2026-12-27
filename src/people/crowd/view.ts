@@ -281,6 +281,11 @@ export class CrowdView {
     this.people.needsUpdate = true;
   }
 
+  /** Somebody else has written into `data`. */
+  touch(): void {
+    this.people.needsUpdate = true;
+  }
+
   dispose(): void {
     this.group.removeFromParent();
     this.batch.dispose();

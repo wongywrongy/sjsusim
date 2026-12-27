@@ -3,22 +3,34 @@
   "about": "Who drives to South Garage and when. Read by src/garage/traffic/. `full` is an ESTIMATE of the share of all spaces that are taken, by hour: replace it with real counts and everything else follows. Everybody on campus whose day (public/data/people/schedule.json) begins at this garage comes by car at their own time; the rest of the cars are more people of the same kind, as many as the curve asks for.",
   "garage": "south",
   "seed": 4207,
-  "full": [[0, 0.015], [6, 0.015], [7, 0.06], [8, 0.27], [9, 0.62], [10, 0.85], [10.5, 0.91], [12, 0.93], [13.5, 0.92], [15, 0.84], [16.5, 0.62], [18, 0.44], [19.5, 0.27], [21, 0.1], [22.5, 0.035], [24, 0.015]],
+  "full": [[0, 0.015], [6, 0.015], [7, 0.06], [8, 0.27], [9, 0.62], [10, 0.82], [10.5, 0.87], [12, 0.885], [13.5, 0.88], [15, 0.84], [16.5, 0.62], [18, 0.44], [19.5, 0.27], [21, 0.1], [22.5, 0.035], [24, 0.015]],
   "classes": { "weightOfNext": [0.3, 0.34, 0.24, 0.12], "early": [6, 26], "after": [3, 13], "work": 0.16 },
   "floors": { "up": 1, "near": 0.35, "luck": 0.45 },
+  "habits": { "over": 0.035, "goes": 0.08, "circle": 0.08, "follow": 0.14, "phone": 0.07, "lunch": 0.05, "late": 0.1, "lost": 0.08 },
+  "says": {
+    "honk": ["*honk*", "*honk honk*", "*HOOONK*", "*a very short honk*", "*honk* (politely)", "*honk* (less politely)"],
+    "waits": ["you leaving?", "i can wait. i have nothing else", "blinker's on. it's basically mine", "take your time. no really", "is that a buckle up or a scroll", "i followed you from the stairs. for the space", "i've been here since the blinker was invented", "just nod if you're going"],
+    "lost": ["my blinker was ON", "wow. ok. wow", "i was emotionally parked there", "that was my space in every way but one", "see you on the roof then", "i hope you like door dings", "it's fine. i didn't want a good life", "i have your plate memorized. i won't do anything. i just have it"],
+    "roof": ["fine. roof it is", "nobody ever left. they live here", "up we go. again", "i've had shorter relationships", "the roof has a view", "level five. where hope goes", "i could've walked from home by now", "new plan: sun damage"],
+    "goes": ["it fits. it FITS", "nobody saw that", "third time's a park", "the lines are too close together", "i passed the test. in a different car", "ok who moved the wall", "one more. for alignment", "this is how it's done. eventually"],
+    "over": ["i'm between two spaces right now", "it's an artistic park", "one of these lines has to be wrong", "i pay for a permit. a wide one", "that's a tomorrow problem", "it's straight if you tilt your head", "nobody was going to use that one", "i park how i feel"],
+    "late": ["it started ten minutes ago", "is it locked. it's locked. is it locked", "they don't take attendance. they take attendance", "i left the house on time", "tell them there was a bridge", "it's a midterm. it's a MIDTERM", "please be the kind of professor who's late", "i parked in another zip code"],
+    "lost_car": ["it was right here", "i parked by a pillar. they all have pillars", "honk if you're mine", "was it level three or section three", "i took a picture. of my thumb", "it's gray. oh no. they're all gray", "did i drive today", "this is not the first time this week"],
+    "wrong_floor": ["ok. so it's not this floor", "somebody has my exact space", "every floor is the same floor", "that's not my car seat", "one up. or one down", "i remember a fire extinguisher", "level two has a different echo", "i'm starting over from the stairs"]
+  },
   "types": {
-    "wide": { "compact_sedan": 0.19, "compact_crossover": 0.27, "midsize_sedan": 0.15, "electric_sedan": 0.11, "boxy_suv": 0.1, "hot_hatch": 0.05, "rear_drive_coupe": 0.03 },
-    "narrow": { "compact_sedan": 0.4, "compact_crossover": 0.45, "hot_hatch": 0.1, "rear_drive_coupe": 0.05 },
+    "wide": { "compact_sedan": 0.16, "compact_crossover": 0.21, "midsize_sedan": 0.13, "electric_sedan": 0.09, "electric_crossover": 0.09, "boxy_suv": 0.09, "sport_sedan": 0.06, "first_car": 0.05, "hot_hatch": 0.04, "muscle_coupe": 0.03, "tuner_coupe": 0.025, "rear_drive_coupe": 0.02, "mid_engine": 0.005 },
+    "narrow": { "compact_sedan": 0.33, "compact_crossover": 0.36, "first_car": 0.13, "hot_hatch": 0.08, "tuner_coupe": 0.05, "rear_drive_coupe": 0.04, "mid_engine": 0.01 },
     "short": { "hot_hatch": 0.6, "rear_drive_coupe": 0.4 },
     "end": { "pickup": 0.46, "minivan": 0.4, "boxy_suv": 0.08, "compact_crossover": 0.06 }
   },
   "streets": [
-    { "id": "7th-in", "way": "in", "gate": "gate-east", "lanes": ["w749674494.3678414578b0"], "weight": 4 },
-    { "id": "salvador-in-east", "way": "in", "gate": "gate-south", "lanes": ["w8944567.3678414579b0", "w8944567.7010403361b0"], "weight": 2 },
-    { "id": "salvador-in-west", "way": "in", "gate": "gate-south", "lanes": ["w8944567.7804671920f0", "w8944567.3614216338f0", "w8944567.12555923995f0"], "weight": 2 },
-    { "id": "7th-out", "way": "out", "gate": "gate-north", "via": [[57.6, 46.2], [70, 45.4], [82.5, 41.7]], "lanes": ["w1078136770.9884568337f0", "w1078136770.7161537239f0", "w749674494.3035992973f0"], "weight": 4 },
-    { "id": "salvador-out-west", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240b0", "w8944567.12555923995b0", "w8944567.3614216338b0"], "weight": 2 },
-    { "id": "salvador-out-east", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240f0", "w8944567.7010403361f0"], "weight": 2 },
-    { "id": "6th-out", "way": "out", "gate": "gate-west", "lanes": ["w836189643.9760782984f0", "w8944567.7804671920b0"], "weight": 2 }
+    { "id": "7th-in", "way": "in", "gate": "gate-east", "lanes": ["w28406664.28406664.0b0", "w505572728.3678414564b0", "w417915467.4183862740b1", "w749674494.3678414578b0"], "weight": 4 },
+    { "id": "salvador-in-east", "way": "in", "gate": "gate-south", "lanes": ["w28453211.5125133832b0", "w28453211.5288533714b0", "w28453211.7010403340b0", "w28453211.7785858252b0", "w8944567.3678414579b0", "w8944567.7010403361b0"], "weight": 2 },
+    { "id": "salvador-in-west", "way": "in", "gate": "gate-south", "lanes": ["w1058060840.1058060840.0f0", "w1067034944.3643625718f0", "w1067034944.6863957071f0", "w1067034944.7455648735f0", "w1067034945.9797599138f0", "w1067034961.3643625721f0", "w8944567.9797599168f0", "w8944567.7182399121f0", "w8944567.7804671920f0", "w8944567.3614216338f0", "w8944567.12555923995f0"], "weight": 2 },
+    { "id": "7th-out", "way": "out", "gate": "gate-north", "via": [[57.6, 46.2], [70, 45.4], [82.5, 41.7]], "lanes": ["w1078136770.9884568337f0", "w1078136770.7161537239f0", "w749674494.3035992973f0", "w28453211.5125133833f0", "w28453211.5288533709f0", "w28453211.7010403340f0", "w28453211.13388081288f0"], "weight": 4 },
+    { "id": "salvador-out-west", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240b0", "w8944567.12555923995b0", "w8944567.3614216338b0", "w8944567.7804671920b0", "w8944567.3614216340b0", "w1067034961.5288520669b0", "w1067034945.3643625720b0", "w1067034944.9797599138b0", "w1067034944.7455648735b0", "w1067034944.6863957071b0", "w1058060840.3643625716b0"], "weight": 2 },
+    { "id": "salvador-out-east", "way": "out", "gate": "gate-south", "lanes": ["w8944567.7143336240f0", "w8944567.7010403361f0", "w28453211.5125133833f0", "w28453211.5288533709f0", "w28453211.7010403340f0", "w28453211.13388081288f0"], "weight": 2 },
+    { "id": "6th-out", "way": "out", "gate": "gate-west", "lanes": ["w836189643.9760782984f0", "w8944567.7804671920b0", "w8944567.3614216340b0", "w1067034961.5288520669b0", "w1067034945.3643625720b0", "w1067034944.9797599138b0", "w1067034944.7455648735b0", "w1067034944.6863957071b0", "w1058060840.3643625716b0"], "weight": 2 }
   ]
 }

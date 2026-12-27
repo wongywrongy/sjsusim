@@ -16,7 +16,7 @@ export const sizeOf = (type: CarType): Size => ({ length: TYPES[type].length, wi
  * The largest car of each kind of bay: pickups and minivans only fit at the ends, where a whole deck is free to turn on; in
  * the aisle with the short bays there is only room for compacts. Whoever parks has to get in beside one of these.
  */
-const LARGEST = { end: sizeOf('pickup'), wide: sizeOf('midsize_sedan'), narrow: sizeOf('compact_crossover'), short: sizeOf('hot_hatch') };
+const LARGEST = { end: sizeOf('pickup'), wide: sizeOf('muscle_coupe'), narrow: sizeOf('compact_crossover'), short: sizeOf('hot_hatch') };
 
 export interface Bay {
   /** Index in Ways.bays. */
@@ -60,7 +60,10 @@ export interface Path {
   bend: Float32Array;
   /** Index in Ways.aisles of an aisle pose, else -1. */
   aisle: Int16Array;
+  /** Signals on the way: the last pose before the line, whose signal, and which of its phases lets this lane go. */
+  lights?: Light[];
 }
+export interface Light { at: number; junction: string; phase: number }
 interface Vertex { u: number; v: number; k: number; part: number; aisle?: number; r?: number }
 /** How to get into a bay: across which lane, how tight, driving which way. */
 export interface Fit { lane: number; r: number; dir: 1 | -1; /** Turns in this much too far (radians) and straightens up `late` meters before the end. */ over: number; late: number }
@@ -133,8 +136,9 @@ export class Ways {
   private readonly posts: Box[];
   private readonly floors: { z: number[] }[][];
   private readonly lanes = new Map<string, P2[]>();
+  private readonly crossings = new Map<string, { from: P2; to: P2; junction: string; phase: number }>();
 
-  constructor(readonly d: GarageData, roads: Pick<RoadGraph, 'lanes'>, readonly streets: readonly Street[], private readonly table: BayTable | null = null) {
+  constructor(readonly d: GarageData, roads: Pick<RoadGraph, 'lanes'> & Partial<Pick<RoadGraph, 'turns' | 'junctions'>>, readonly streets: readonly Street[], private readonly table: BayTable | null = null) {
     // west, east height of both halves of every level
     this.posts = d.posts.map((p): Box => ({ u: p.u, v: p.v, l: 0.35, w: 0.35, a: 0 }));
     this.floors = d.levels.map((_, k) => [0, 1].map((north) => {
@@ -175,6 +179,11 @@ export class Ways {
     }
     const used = new Set(streets.flatMap((s) => s.lanes));
     for (const l of roads.lanes) if (used.has(l.id)) this.lanes.set(l.id, l.points.map((p): P2 => { const [u, v] = toGrid(d, p[0], 0, p[1]!); return [u, v]; }));
+    const signals = new Set(roads.junctions?.filter((j) => j.control === 'signal').map((j) => j.id));
+    for (const s of streets) s.lanes.forEach((id, i) => {
+      const next = s.lanes[i + 1], t = next && roads.turns?.find((x) => x.from === id && x.to === next), a = this.lanes.get(id), b = next && this.lanes.get(next);
+      if (a && b) this.crossings.set(`${id}>${next}`, { from: a[a.length - 1]!, to: b[0]!, junction: t && signals.has(t.junction) ? t.junction : '', phase: t ? t.phase ?? -1 : -1 });
+    });
     for (const id of used) if (!this.lanes.has(id)) throw new Error(`garage traffic: no lane ${id} in the road graph`);
   }
 
@@ -348,6 +357,13 @@ export class Ways {
       if (p && this.clear(p, size, mine, margin) && (b.aisle < 0 || this.nears(b, f, p, size))) return f;
     }
     return null;
+  }
+  /** Does a car that stands far beside the middle of its bay, over the line to `free`, get in without touching anybody? */
+  roomy(b: Bay, size: Size, lean: Lean, free: Bay): boolean {
+    const f = this.fit(b, size), p = f && this.entry(b, f, this.parked(b, size, lean));
+    if (!p) return false;
+    const near = this.bays.filter((o) => o !== b && o !== free && o.level === b.level && Math.abs(o.u - b.u) < 14 && Math.abs(o.v - b.v) < 16).map((o) => this.standing(o));
+    return this.clear(p, size, [...near, ...this.solid[b.level]!.filter((o) => Math.hypot(o.u - b.u, o.v - b.v) < 16 + o.l)], 0.05);
   }
   /** Can one change from the middle of the aisle to the line that leads in, and back to it on the way out? */
   private nears(b: Bay, f: Fit, p: Path, size: Size): boolean {
@@ -585,6 +601,9 @@ export class Ways {
     if (!goal) return null;
     const list = this.search([[aisle, 0]], (a) => (a === aisle && to.bay.aisle === a && (to.bay.u - u) * dir < 12 ? null : goal.from(a)), without(shut, aisle));
     if (!list || (list.length > 1 && shut.has(list[1]!))) return null;
+    // back to the middle first: beside it there is no room all along the aisle
+    const mid = this.aisles[aisle]!.v, room = 40 - u * dir;
+    if (list.length > 1 && Math.abs(lane - mid) > 0.01 && room > 4) return this.trace([start, { ...this.inAisle(aisle, u + dir * 0.6, lane), r: 20 }, { ...this.inAisle(aisle, u + dir * (0.6 + Math.min(9, room - 1)), mid), r: 20 }, ...this.through(list, goal, mid)]);
     return this.trace([start, ...this.through(list, goal, lane)]);
   }
 
@@ -720,7 +739,7 @@ export class Ways {
     };
     for (let i = 0; i + 1 < n; i++) {
       const p = list[i]!, q = list[i + 1]!, a = dir[i]!, c = Math.cos(a), s = Math.sin(a), from = cut[i]!, to = long[i]! - cut[i + 1]!;
-      const m = Math.max(1, Math.ceil((to - from) / STEP));
+      const m = Math.max(1, Math.ceil((to - from) / (p.part === PART.street && p.k < 0 && q.k < 0 ? 2 * STEP : STEP)));
       const aisle = p.part === PART.aisle ? p.aisle! : -1;
       for (let j = i && from > 0 ? 1 : 0; j <= m; j++) {
         if (to - from < 1e-6 && j) break;
@@ -743,20 +762,44 @@ export class Ways {
     const N = U.length, hold = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (K[i]! <= 0 && Q[i] !== PART.bay && this.d.gates.some((g) => Math.abs(g.out[0] * (U[i]! - g.u) + g.out[1] * (V[i]! - g.v)) < 6 && Math.abs(g.out[1] * (U[i]! - g.u) - g.out[0] * (V[i]! - g.v)) < g.width / 2)) (Q[i] = PART.gate), (I[i] = -1);
     const [near, far] = [1.25, 4.6]; // tail and nose from the rear axle, a pickup's
+    const { cross, lights } = this.junctions(U, V, S, Q, near, far);
     for (let i = 0; i < N; i++) {
       if (B[i]) continue;
       if (Q[i] === PART.aisle) {
         const d = this.aisles[I[i]!]!.dir;
         hold[i] = U[i]! * d - near > -ROOM && U[i]! * d + far < ROOM ? 1 : 0;
       } else if (Q[i] === PART.street || Q[i] === PART.gate) {
-        if (K[i]! >= 0 || this.shared(U[i]!, V[i]!)) continue;
+        if (K[i]! >= 0 || cross[i] || this.shared(U[i]!, V[i]!)) continue;
         // not with the nose in a turn
         let ok = 1;
         for (let j = i; j < N && S[j]! - S[i]! < far + 0.5; j++) if (Math.abs(B[j]!) > 0.08 || Q[j]! > PART.gate) ok = 0;
         hold[i] = ok;
       }
     }
-    return { n: N, s: Float64Array.from(S), u: Float64Array.from(U), v: Float64Array.from(V), a: Float64Array.from(A), k: Int8Array.from(K), part: Uint8Array.from(Q), gear: new Int8Array(N).fill(1), hold, bend: Float32Array.from(B), aisle: Int16Array.from(I) };
+    return { n: N, s: Float64Array.from(S), u: Float64Array.from(U), v: Float64Array.from(V), a: Float64Array.from(A), k: Int8Array.from(K), part: Uint8Array.from(Q), gear: new Int8Array(N).fill(1), hold, bend: Float32Array.from(B), aisle: Int16Array.from(I), lights };
+  }
+  /** Which poses are over a junction, and where to wait for its signal. */
+  private junctions(U: number[], V: number[], S: number[], Q: number[], near: number, far: number): { cross: Uint8Array; lights: Light[] } {
+    const cross = new Uint8Array(U.length), lights: Light[] = [];
+    const nearest = (p: P2) => {
+      let at = -1, least = 3;
+      for (let i = 0; i < U.length; i++) if (Q[i] === PART.street) {
+        const d = Math.hypot(U[i]! - p[0], V[i]! - p[1]);
+        if (d < least) (least = d), (at = i);
+      }
+      return at;
+    };
+    for (const c of this.crossings.values()) {
+      if (Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]) < 6) continue;
+      const a = nearest(c.from), b = nearest(c.to);
+      if (a < 0 || b <= a) continue;
+      for (let i = 0; i < U.length; i++) if (S[i]! + far > S[a]! && S[i]! - near < S[b]!) cross[i] = 1;
+      if (!c.junction) continue;
+      let at = a;
+      while (at > 0 && S[at]! + far + 0.4 > S[a]!) at--;
+      if (at > 0) lights.push({ at, junction: c.junction, phase: c.phase });
+    }
+    return { cross, lights: lights.sort((p, q) => p.at - q.at) };
   }
 }
 const NONE: ReadonlySet<number> = new Set();
@@ -769,12 +812,19 @@ export function reversed(p: Path, from = 0, to = p.n - 1): Path {
   for (let i = 0; i < n; i++) s[i] = p.s[to]! - p.s[to - i]!;
   return { n, s, u: pick(p.u), v: pick(p.v), a: pick(p.a), k: pick(p.k), part: pick(p.part), gear: new Int8Array(n).fill(-1), hold: pick(p.hold), bend: pick(p.bend), aisle: pick(p.aisle) };
 }
+/** The first poses of a path. */
+export function head(p: Path, to: number): Path {
+  const n = to + 1;
+  return { n, s: p.s.slice(0, n), u: p.u.slice(0, n), v: p.v.slice(0, n), a: p.a.slice(0, n), k: p.k.slice(0, n), part: p.part.slice(0, n), gear: p.gear.slice(0, n), hold: p.hold.slice(0, n), bend: p.bend.slice(0, n), aisle: p.aisle.slice(0, n), lights: p.lights?.filter((l) => l.at < n) };
+}
 /** One after the other. The end of one is the start of the next. */
 export function joined(ps: readonly Path[]): Path {
   const n = ps.reduce((k, p) => k + p.n, 0);
   const out: Path = { n, s: new Float64Array(n), u: new Float64Array(n), v: new Float64Array(n), a: new Float64Array(n), k: new Int8Array(n), part: new Uint8Array(n), gear: new Int8Array(n), hold: new Uint8Array(n), bend: new Float32Array(n), aisle: new Int16Array(n) };
   let at = 0, far = 0;
+  out.lights = [];
   for (const p of ps) {
+    for (const l of p.lights ?? []) out.lights.push({ ...l, at: l.at + at });
     for (const key of ['u', 'v', 'a', 'k', 'part', 'gear', 'hold', 'bend', 'aisle'] as const) out[key].set(p[key], at);
     for (let i = 0; i < p.n; i++) out.s[at + i] = far + p.s[i]!;
     at += p.n;
