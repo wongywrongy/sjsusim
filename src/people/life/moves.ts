@@ -39,6 +39,8 @@ export interface Move {
   with?: { thing: string; at: [number, number, number]; tilt?: number };
   /** Feet wide apart: metres from the middle to each. */
   stance?: number;
+  /** On one knee, the right one. */
+  kneel?: boolean;
   /** Eyes shut. */
   shut?: boolean;
   /** Does not look at whom they are with. */
@@ -127,8 +129,13 @@ export function strike(motions: Motions, rig: Rig, m: Move, t: number, out: Pose
     });
     rig.solve(out);
   }
+  if (m.kneel) {
+    const hip = B.thigh_l! * 3;
+    out.hips[1]! += (0.51 * scale - rig.p[hip + 1]!) / rig.leg;
+    feet = [[0.1, rig.rest[B.foot_l! * 3 + 1]!, 0.4 * scale], [-0.1, 0.11, -0.4 * scale]];
+  }
   if (m.hips) out.hips[0]! += key(m.hips, t, (k) => k[1]) / rig.leg;
-  if (feet && !m.seat) {
+  if (feet && !m.seat && !m.kneel) {
     // Up until the leg that carries is nearly straight; the other one bends.
     rig.solve(out);
     let up = Infinity;
@@ -170,7 +177,7 @@ export function strike(motions: Motions, rig: Rig, m: Move, t: number, out: Pose
     feet.forEach((f, i) => {
       const s = i ? 'r' : 'l', side = i ? -1 : 1;
       if (m.seat) rig.reach(out, `foot_${s}`, side * 0.12, rig.rest[B[`foot_${s}`]! * 3 + 1]!, FEET + side * 0.03, 1, [side * 0.15, 1, 0.6]);
-      else rig.reach(out, `foot_${s}`, f[0], f[1], f[2]);
+      else rig.reach(out, `foot_${s}`, f[0], f[1], f[2], 1, m.kneel ? (i ? [0, -0.6, 1] : [0, 0.8, 1]) : undefined);
     });
   rig.solve(out);
   if (feet) for (const s of ['l', 'r'] as const) if (m.seat) rig.aim(out, `foot_${s}`, [0, s === 'l' ? 0.09 : -0.09, 0, 0.996]);

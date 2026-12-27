@@ -15,6 +15,8 @@ export const COUNTED = {
   given: 'Tickets handed on',
   classes: 'Classes sat in on',
   events: 'Campus events survived',
+  steals: 'Thefts seen, none solved',
+  near: 'Near misses',
 } as const;
 export type Counted = keyof typeof COUNTED;
 
@@ -22,6 +24,8 @@ export type Counted = keyof typeof COUNTED;
 export const RECORD = {
   title: 'Your record',
   tickets: 'Unpaid',
+  knocks: 'Knocks on the head',
+  knocksHint: 'Off: nobody gets bonked, and nobody bonks you.',
   none: 'No tickets. They are looking for you.',
   pay: 'Pay all tickets',
   down: [
@@ -37,6 +41,8 @@ export const RECORD = {
 const KEEP = 30;
 export interface LifeRecord {
   n: { [K in Counted]?: number };
+  /** Nobody knocks anybody on the head: not the player, and not them. */
+  gentle?: boolean;
   /** Reasons of the last tickets, newest first. */
   tickets: string[];
 }
@@ -49,7 +55,7 @@ export function clean(x: unknown): LifeRecord {
     const v = from[k];
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) n[k] = Math.floor(v);
   }
-  return { n, tickets: Array.isArray(raw.tickets) ? raw.tickets.filter((t): t is string => typeof t === 'string').slice(0, KEEP) : [] };
+  return { n, tickets: Array.isArray(raw.tickets) ? raw.tickets.filter((t): t is string => typeof t === 'string').slice(0, KEEP) : [], ...((raw as { gentle?: unknown }).gentle === true ? { gentle: true } : {}) };
 }
 
 export class Counters {
@@ -65,6 +71,14 @@ export class Counters {
   }
   get tickets(): readonly string[] {
     return this.now.tickets;
+  }
+  get gentle(): boolean {
+    return this.now.gentle === true;
+  }
+  set gentle(on: boolean) {
+    if (on) this.now.gentle = true;
+    else delete this.now.gentle;
+    this.store.setProgress('life', this.now);
   }
   add(what: Counted): number {
     const n = (this.now.n[what] = this.of(what) + 1);

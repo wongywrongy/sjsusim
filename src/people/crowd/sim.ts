@@ -3,6 +3,7 @@
  * reads the camera or a clock. Everybody walks from one door to another along the walkways, keeps to the right, slows down
  * behind others, waits at signals and makes room for players. How many are out follows public/data/people/crowd.json.
  */
+import { type Over, type Told, over } from '../life/over';
 import type { Edge, WalkGraph } from './graph';
 
 export interface CrowdPlan {
@@ -54,6 +55,11 @@ export interface Person {
   sees: number;
   /** 0..1: comes out of a door, goes in. */
   seen: number;
+  /** Interrupted, and what the pace is multiplied by. */
+  over: Over | null;
+  hurry: number;
+  /** Seconds left of that. */
+  rush: number;
 }
 
 export interface Someone {
@@ -83,6 +89,10 @@ export class Dice {
 
 export class Crowd {
   readonly people: Person[] = [];
+  private readonly goals: number[];
+  private readonly ways: Int16Array[];
+  /** How many of the goals are doors. */
+  readonly doors: number;
   private readonly dice: Dice;
   private readonly p = new Float64Array(4);
   private readonly stands: number[];
@@ -90,22 +100,28 @@ export class Crowd {
   private tick = 0;
   private hour = Number.NaN;
   private out = 0;
+  /** Where something is going on: people run there (gather), after the last of the doors in `goals`. */
+  private site: { node: number; x: number; z: number; x2: number; z2: number } | null = null;
+  private settled: Person[] = [];
 
   constructor(
     readonly graph: WalkGraph,
     /** Nodes people go to, and the way there from everywhere. */
-    private readonly goals: readonly number[],
-    private readonly ways: readonly Int16Array[],
+    goals: readonly number[],
+    ways: readonly Int16Array[],
     readonly plan: CrowdPlan,
     seed = 1,
   ) {
+    this.goals = [...goals];
+    this.ways = [...ways];
+    this.doors = goals.length;
     this.dice = new Dice(seed);
     this.stands = graph.edges.flatMap((e, i) => (this.goodToStand(e) ? [i] : []));
     for (let id = 0; id < plan.population; id++) {
       const luck = this.dice.next();
       this.people.push({
         id, luck, doing: 'inside', pace: 1.12 + 0.42 * this.dice.next(), goal: 0, edge: 0, dir: 1, s: 0, off: 0, side: 0.35 + 0.6 * this.dice.next(), dodge: 0,
-        wait: 0, speed: 0, allow: 1, x: 0, z: 0, px: 0, pz: 0, heading: 0, walked: this.dice.next() * 10, sees: -1, seen: 0,
+        wait: 0, speed: 0, allow: 1, x: 0, z: 0, px: 0, pz: 0, heading: 0, walked: this.dice.next() * 10, sees: -1, seen: 0, over: null, hurry: 1, rush: 0,
       });
     }
   }
@@ -145,8 +161,12 @@ export class Crowd {
   fill(hour: number): void {
     this.hour = hour;
     this.out = Math.round(this.share(hour) * this.people.length);
+    this.site = null;
+    this.settled = [];
     for (const p of this.people) {
       p.doing = 'inside';
+      p.over = null;
+      p.hurry = 1;
       p.seen = 0;
       p.wait = 5 + 60 * this.dice.next();
       if (!this.wantedOut(p)) continue;
@@ -181,8 +201,8 @@ export class Crowd {
 
   /** Out of a door toward another one. */
   private leave(p: Person): void {
-    const from = Math.floor(this.dice.next() * this.goals.length);
-    p.goal = (from + 1 + Math.floor(this.dice.next() * (this.goals.length - 1))) % this.goals.length;
+    const from = Math.floor(this.dice.next() * this.doors);
+    p.goal = (from + 1 + Math.floor(this.dice.next() * (this.doors - 1))) % this.doors;
     const node = this.goals[from]!;
     const k = this.ways[p.goal]![node]!;
     if (k < 0) {
@@ -206,6 +226,7 @@ export class Crowd {
     const e = this.graph.edges[p.edge]!;
     const node = p.dir > 0 ? e.b : e.a;
     if (node === this.goals[p.goal]) {
+      if (p.goal >= this.doors) return this.settle(p);
       p.doing = 'inside';
       p.wait = 15 + 90 * this.dice.next();
       return;
@@ -262,6 +283,11 @@ export class Crowd {
         continue;
       }
       p.seen = Math.min(1, p.seen + dt / 0.6);
+      if (p.rush > 0 && (p.rush -= dt) <= 0) p.hurry = 1;
+      if (p.over) {
+        this.held(p, dt, players);
+        continue;
+      }
       if (p.doing === 'stand') continue;
       this.walk(p, dt, mayCross);
     }
@@ -282,7 +308,8 @@ export class Crowd {
       const n = k < 0 ? null : graph.edges[k]!;
       if (n && n.kind === 'crossing' && n.junction && n.phase >= 0 && !mayCross(n.junction, n.phase)) stop = 0;
     }
-    const want = p.pace * Math.min(stop, p.allow);
+    if (p.goal >= this.doors && this.there(p)) return this.settle(p);
+    const want = p.pace * p.hurry * Math.min(stop, p.allow);
     p.speed += (want - p.speed) * (1 - Math.exp(-dt / 0.25));
     if (p.speed < 0.02) p.speed = 0;
     // The body cuts corners on its way to this place: the place waits when it is too far ahead.
@@ -359,6 +386,160 @@ export class Crowd {
     } else p.wait = Math.max(0, p.wait - 5 / 60);
     p.allow = allow;
     p.dodge += (dodge - p.dodge) * 0.35;
+  }
+
+  // ---------- something happens ----------
+
+  /** Who is out there and near, for whoever wants something from them. */
+  around(x: number, z: number, r: number): Person[] {
+    return this.people.filter((p) => p.doing !== 'inside' && p.seen > 0.9 && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r);
+  }
+
+  /** Stop, and do this for a moment. False: not now. */
+  interrupt(p: Person, told: Told): boolean {
+    if (p.over || p.doing === 'inside' || p.seen < 0.9) return false;
+    p.over = over(told);
+    return true;
+  }
+  private held(p: Person, dt: number, players: readonly Someone[]): void {
+    const o = p.over!;
+    o.t += dt;
+    p.speed = 0;
+    if (o.t >= o.long) {
+      p.over = null;
+      return;
+    }
+    if (o.look && !o.tip) p.heading = wrap(p.heading + wrap(Math.atan2(o.look[0] - p.x, -(o.look[1] - p.z)) - p.heading) * (1 - Math.exp(-dt / 0.18)));
+    const q = o.sway ? players[0] : undefined;
+    if (!q) return;
+    // The same side as the player, every time, half a moment too late.
+    const e = this.graph.edges[p.edge]!, [lo, hi] = this.room(e, p.dir);
+    this.graph.place(e, p.dir > 0 ? p.s : e.length - p.s, 0, this.p);
+    const [rx, rz] = [-this.p[3]! * p.dir, this.p[2]! * p.dir];
+    const at = (p.x - this.p[0]!) * rx + (p.z - this.p[1]!) * rz, to = Math.max(lo, Math.min(hi, (q.x - this.p[0]!) * rx + (q.z - this.p[1]!) * rz));
+    const by = Math.max(-1.1 * dt, Math.min(1.1 * dt, (to - at) * dt * 4));
+    p.x += rx * by;
+    p.z += rz * by;
+    p.off = at + by;
+    p.speed = Math.abs(by) / dt;
+    p.walked += Math.abs(by);
+    p.heading = wrap(p.heading + wrap(Math.atan2(q.x - p.x, -(q.z - p.z)) - p.heading) * (1 - Math.exp(-dt / 0.18)));
+  }
+
+  /** On to somewhere else from where they are now, turning round if that is shorter. */
+  private send(p: Person, goal: number): void {
+    const next = this.ways[goal]!, e = this.graph.edges[p.edge]!;
+    const dir: 1 | -1 = next[e.a] === p.edge ? 1 : next[e.b] === p.edge ? -1 : p.dir;
+    if (dir !== p.dir) {
+      p.s = e.length - p.s;
+      p.off = -p.off;
+      p.dir = dir;
+    }
+    p.goal = goal;
+    p.doing = 'walk';
+    p.allow = 1;
+    p.dodge = 0;
+    p.wait = 0;
+  }
+  private there(p: Person): boolean {
+    const { site } = this;
+    if (!site) return false;
+    const d = Math.hypot(p.x - site.x, p.z - site.z);
+    // As near as they get, or right behind those who were faster.
+    // Shoulder to shoulder, not inside each other.
+    return d < 1.3 + 2.6 * p.luck || (d < 9 && p.allow < 0.3) || (d < 11 && this.settled.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 0.5));
+  }
+  private settle(p: Person): void {
+    p.doing = 'stand';
+    this.settled.push(p);
+    p.speed = 0;
+    p.hurry = 1;
+    p.px = p.x;
+    p.pz = p.z;
+    if (this.site) p.heading = Math.atan2(this.site.x2 - p.x, -(this.site.z2 - p.z));
+  }
+
+  /** The nearest `most` people within `r` metres go to a node of the walkways, `hurry` times as fast as usual, and stand around x, z. */
+  gather(node: number, x: number, z: number, r: number, most: number, hurry: number): number {
+    this.disperse();
+    const [nx, nz] = [this.graph.x[node]!, this.graph.z[node]!];
+    this.site = { node, x: nx, z: nz, x2: x, z2: z };
+    this.goals[this.doors] = node;
+    this.ways[this.doors] = this.graph.routes(node);
+    const list = this.around(nx, nz, r).filter((p) => !p.over && this.ways[this.doors]![this.graph.edges[p.edge]!.a]! >= 0);
+    list.sort((a, b) => Math.hypot(a.x - nx, a.z - nz) - Math.hypot(b.x - nx, b.z - nz) || a.id - b.id);
+    list.length = Math.min(list.length, most);
+    for (const p of list) {
+      this.send(p, this.doors);
+      p.hurry = hurry;
+      p.rush = 60;
+    }
+    return list.length;
+  }
+  /** One more out of a door, on the way to where people gather. */
+  emerge(door: number, hurry: number): Person | null {
+    if (!this.site) return null;
+    const node = this.goals[door]!, k = this.ways[this.doors]![node]!;
+    const p = this.people.find((q) => q.doing === 'inside');
+    if (!p || k < 0) return null;
+    p.doing = 'walk';
+    p.goal = this.doors;
+    p.edge = k;
+    p.dir = this.graph.edges[k]!.a === node ? 1 : -1;
+    p.s = p.dodge = p.seen = 0;
+    p.allow = 1;
+    p.speed = p.pace;
+    p.hurry = hurry;
+    p.rush = 60;
+    this.snap(p);
+    return p;
+  }
+  /** It is over: everybody goes on, in at that door or wherever they like. */
+  disperse(door = -1): void {
+    if (!this.site) return;
+    this.site = null;
+    this.settled = [];
+    for (const p of this.people) {
+      if (p.goal < this.doors) continue;
+      if (p.doing === 'inside') {
+        p.goal = 0;
+        continue;
+      }
+      const e = this.graph.edges[p.edge]!;
+      let to = door >= 0 ? door : (p.id * 31 + 7) % this.doors;
+      for (let i = 0; i < this.doors && (this.ways[to]![e.a]! < 0 || this.ways[to]![e.b]! < 0); i++) to = (to + 1) % this.doors;
+      this.send(p, to);
+      p.hurry = 1;
+      p.rush = 0;
+    }
+  }
+  /** Everybody near runs for a while, wherever they were going. */
+  hurry(x: number, z: number, r: number, by: number, seconds: number): void {
+    for (const p of this.around(x, z, r)) {
+      if (p.doing !== 'walk') continue;
+      p.hurry = by;
+      p.rush = seconds;
+    }
+  }
+  /** Where a door is, by its place in the list of goals. */
+  doorAt(i: number): { node: number; x: number; z: number } {
+    const node = this.goals[i]!;
+    return { node, x: this.graph.x[node]!, z: this.graph.z[node]! };
+  }
+  /** A place on the walkways `far` metres from a door, on the way to somewhere, or -1. */
+  before(door: number, far: number): number {
+    for (let k = 1; k < this.doors; k++) {
+      const to = (door + k * 7) % this.doors;
+      let node = this.goals[door]!;
+      for (let i = 0; i < 30 && node !== this.goals[to]; i++) {
+        const n = this.ways[to]![node]!;
+        if (n < 0 || this.graph.edges[n]!.kind === 'crossing') break;
+        const e = this.graph.edges[n]!;
+        node = e.a === node ? e.b : e.a;
+        if (!this.graph.isDoor[node] && Math.hypot(this.graph.x[node]! - this.graph.x[this.goals[door]!]!, this.graph.z[node]! - this.graph.z[this.goals[door]!]!) > far) return node;
+      }
+    }
+    return -1;
   }
 
   /** Plain data, for a saved game or another player's screen. */

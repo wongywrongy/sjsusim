@@ -40,6 +40,8 @@ export interface EdgeOutput {
   hold(on: boolean): void;
   wake(): void;
   count(): void;
+  /** They only came to talk. */
+  gentle?(): boolean;
 }
 
 /** Seconds from the knock: dark, moved to the lawn, eyes open, free again. */
@@ -113,8 +115,14 @@ export class Edge {
         this.follow(me);
         return;
       case 'pitch':
-        if (this.crew.length && Math.hypot(this.crew[0]!.at[0] - me.x, this.crew[0]!.at[1] - me.z) > 4.5) this.go('crew');
-        else if (t > 2.6) {
+        if (!this.crew[0]?.actor) this.lost();
+        else if (Math.hypot(this.crew[0]!.at[0] - me.x, this.crew[0]!.at[1] - me.z) > 4.5) this.go('crew');
+        else if (t > 2.6 && out.gentle?.()) {
+          out.say(this.crew[0]!, this.line(file.leave));
+          this.met++;
+          this.away();
+          this.go('after');
+        } else if (t > 2.6) {
           this.met++;
           out.count();
           out.hold(true);
@@ -162,7 +170,11 @@ export class Edge {
   private follow(me: EdgeInput): void {
     const { crew, file, troupe } = this;
     const lead = crew[0];
-    if (!lead) return this.go('text');
+    // Gone while a menu was open.
+    if (!lead?.actor) {
+      this.crew = [];
+      return this.go('text');
+    }
     const here: Spot = [me.x, me.z], [x, z] = lead.at, d = Math.hypot(x - me.x, z - me.z);
     if (this.t > PATIENCE || me.far > file.lights || !me.open || d > 45) {
       if (d < 20) this.out.say(lead, this.line(file.leave));

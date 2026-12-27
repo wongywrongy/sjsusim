@@ -1,7 +1,6 @@
 /** What somebody says, over their head: one line of text at a time, under every menu, and only while one could hear it. */
 import { type PerspectiveCamera, Vector3 } from 'three';
-import type { Actor } from './life';
-import { HEARD, type Speech } from './speech';
+import { HEARD, type Speaker, type Speech } from './speech';
 
 const V = new Vector3();
 
@@ -53,7 +52,7 @@ export class Words {
   }
 
   /** Over the head, in pixels, or null when that is not in the picture. */
-  private place(a: Actor, camera: PerspectiveCamera, alpha: number): [number, number] | null {
+  private place(a: Speaker, camera: PerspectiveCamera, alpha: number): [number, number] | null {
     const lerp = (p: number, q: number) => p + (q - p) * alpha;
     V.set(lerp(a.px, a.x), lerp(a.py, a.y) + 1.98 - 0.5 * a.put, lerp(a.pz, a.z));
     if (V.distanceTo(camera.position) > HEARD + 3) return null;

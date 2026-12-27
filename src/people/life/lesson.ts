@@ -502,6 +502,12 @@ export class Lessons implements Play {
     return this.lessons.find((l) => l.room === room && t >= l.start && t < l.end && !l.free) ?? null;
   }
 
+  /** Everybody looks at a player for a moment. */
+  stare(player: number, t: number, seconds = 4.5): void {
+    const s = (this.seen[player] ??= { room: '', until: 0 });
+    s.until = t + Math.min(4.9, seconds);
+  }
+
   /** Whom a class turns to: somebody late, or a player who walks in. */
   notice(t: number, players: readonly { x: number; y?: number; z: number }[]): { zone: string; x: number; z: number } | null {
     for (const [i, p] of players.entries()) {

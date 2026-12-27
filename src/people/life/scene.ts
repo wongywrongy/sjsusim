@@ -82,6 +82,8 @@ export interface Stage {
 export interface Play {
   visits: Visit[];
   left: Left[];
+  /** Told what to do while it happens, not in advance: nobody has to catch up with a plan. */
+  live?: boolean;
   /** Things on the move just now. */
   loose?(t: number): readonly Left[];
   stage: Stage;

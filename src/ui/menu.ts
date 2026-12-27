@@ -293,7 +293,9 @@ export class Menu {
     let asked = 0;
     const rows = (Object.keys(COUNTED) as Counted[]).filter((k) => counters.of(k) > 0 || k === 'tickets' || k === 'bonked').map((k) => h('p', { class: 'row set' }, h('span', {}, COUNTED[k]), h('span', { class: 'value' }, String(counters.of(k)))));
     const { tickets } = counters;
-    return [this.slab(RECORD.title, ...rows, h('h3', {}, RECORD.tickets), tickets.length ? h('ul', { class: 'texts' }, ...tickets.map((t) => h('li', {}, t))) : h('p', { class: 'hint' }, RECORD.none),
+    const knocks = toggle(RECORD.knocks, () => !counters.gentle, (on) => (counters.gentle = !on), () => RECORD.knocksHint);
+    this.refresh = () => knocks.refresh();
+    return [this.slab(RECORD.title, ...rows, knocks.el, h('h3', {}, RECORD.tickets), tickets.length ? h('ul', { class: 'texts' }, ...tickets.map((t) => h('li', {}, t))) : h('p', { class: 'hint' }, RECORD.none),
       tickets.length > 0 && h('button', { class: 'row', type: 'button', onclick: () => (said.textContent = RECORD.down[asked++ % RECORD.down.length]!) }, RECORD.pay), said, this.foot()), osmLine(S.osm, 'osm plate')];
   }
 

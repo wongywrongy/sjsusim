@@ -8,6 +8,9 @@ import { type Heard, type TalkFile, between, pick } from '../talk';
 import { chance } from './chance';
 import type { Actor, Life } from './life';
 
+/** Whoever can be heard: an Actor, somebody of the crowd, a goose. */
+export type Speaker = Pick<Actor, 'who' | 'here' | 'turn' | 'x' | 'y' | 'z' | 'px' | 'py' | 'pz' | 'put' | 'hears'>;
+
 interface Beat {
   /** Index into `cast`. */
   who: number;
@@ -46,7 +49,7 @@ export class Speech {
   /** Ids of what was said, in order: for tests. */
   readonly said: string[] = [];
   private beats: Beat[] = [];
-  private cast: Actor[] = [];
+  private cast: Speaker[] = [];
   private turns: number[] = [];
   private next = 3;
   private tick = 0;
@@ -60,7 +63,7 @@ export class Speech {
   ) {}
 
   /** What is being said now, or null. */
-  get line(): { actor: Actor; text: string } | null {
+  get line(): { actor: Speaker; text: string } | null {
     const b = this.beats.find((o) => this.now >= o.t0 && this.now < o.t1);
     return b ? { actor: this.cast[b.who]!, text: b.text } : null;
   }
@@ -166,7 +169,7 @@ export class Speech {
     return true;
   }
 
-  private say(id: string, cast: Actor[], list: { who: number; text: string }[], wait = 0): void {
+  private say(id: string, cast: Speaker[], list: { who: number; text: string }[], wait = 0): void {
     let t = this.now + wait;
     this.said.push(id);
     this.cast = cast;
@@ -181,7 +184,7 @@ export class Speech {
   }
 
   /** Somebody says this, now, whatever else was going on. */
-  tell(a: Actor, text: string): void {
+  tell(a: Speaker, text: string): void {
     this.stop(0);
     this.say(`told:${text}`, [a], [{ who: 0, text }]);
   }

@@ -40,7 +40,11 @@ describe('the edge of the map', () => {
         edge.step(DT, at(s));
       }
     };
-    return { edge, life, log, run };
+    /** A menu is open: people go on, the edge waits. */
+    const menu = (seconds: number) => {
+      for (let s = 0; s < seconds; s += DT, t += DT) life.step(DT, 12 + t / 3600, [{ x: 0, z: 0 }]);
+    };
+    return { edge, life, log, run, menu };
   };
 
   it('warns twice, then bonks, and gives control back within four seconds', () => {
@@ -64,6 +68,18 @@ describe('the edge of the map', () => {
     // They walk off and are gone.
     run(20, () => me(-500, 300));
     expect(life.people.length).toBe(0);
+  });
+  it('does not bonk anybody once the crew went away behind an open menu', () => {
+    const { edge, life, log, run, menu } = play();
+    run(5, () => me(0, 200));
+    run(30, (t) => me(t, Math.max(10, 50 - t * 2)), () => edge.mood === 'crew');
+    run(20, () => me(20, 10), () => edge.mood === 'pitch');
+    expect(edge.mood).toBe('pitch');
+    menu(40);
+    expect(life.people.length).toBe(0);
+    run(DT * 3, () => me(20, 10));
+    expect(edge.mood).toBe('text');
+    expect(log.some((l) => l.startsWith('hold'))).toBe(false);
   });
   it('lets go of whoever turns round', () => {
     const { edge, log, run } = play(3);

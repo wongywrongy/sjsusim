@@ -9,6 +9,7 @@
 import type { Someone } from '../crowd/sim';
 import { chance, pickBy, word } from './chance';
 import type { MoveFile, Thing } from './moves';
+import { type Over, type Told, over } from './over';
 import { type Way, along, wayOf } from './room';
 import { type Act, EASE, type Outside, type Play, type Visit } from './scene';
 import type { Mix } from './zones';
@@ -82,6 +83,9 @@ export interface Actor {
   end: number;
   /** Turned to a friend: radians to the right of where the place faces. */
   face: number;
+  /** Interrupted (over.ts), and how many seconds behind their day that has left them. */
+  over: Over | null;
+  late: number;
 }
 
 /** Ways outside. Without it people come and go at the doors. */
@@ -109,6 +113,8 @@ const soft = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const NEAR = 120;
 /** Nobody is drawn farther than this, on any setting. */
 const FAR = 100;
+/** Who is late does everything this much faster until they are not. */
+const HURRY = 0.25;
 const K = { move: word('move'), beat: word('beat'), look: word('look'), length: word('length') };
 
 export class Life {
@@ -171,7 +177,7 @@ export class Life {
     const a: Actor = {
       slot, turn: (old?.turn ?? 0) + 1, here: true, who: visit.who, visit, act: -1, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, heading: 0, inside: true, walked: 0, move: 'stand', was: 'stand', mix: 1, phase: 97 * chance(this.seed, visit.who, K.beat),
       thing: null, put: 0, seen: visit.acts[0]!.t0 < t - 1 || visit.role !== 'guest' ? 1 : 0, level: 2, lift: 0, sees: -1, say: null, sayNo: 0, has: null, gaze: null, hears: null,
-      way: null, out: 0, x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0, h0: 0, h1: 0, changed: t - 9, fade: 0.35, until: 0, aside: 0, toAside: 0, rest: 0, end: visit.acts[visit.acts.length - 1]!.t1, face: 0,
+      way: null, out: 0, x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0, h0: 0, h1: 0, changed: t - 9, fade: 0.35, until: 0, aside: 0, toAside: 0, rest: 0, end: visit.acts[visit.acts.length - 1]!.t1, face: 0, over: null, late: 0,
     };
     this.actors[slot - this.first] = a;
     this.live.push(a);
@@ -208,6 +214,9 @@ export class Life {
     }
     for (let i = this.live.length - 1; i >= 0; i--) {
       const a = this.live[i]!;
+      if (a.over && this.held(a, dt)) continue;
+      if (a.late > 0) a.late = Math.max(0, a.late - dt * HURRY);
+      const t = this.now - a.late;
       if (t < a.rest) {
         // Most of a full room sits or stands.
         if (a.level === 0) this.mind(a, players, dt);
@@ -253,6 +262,44 @@ export class Life {
     if (!a) return;
     a.end = visit.acts[visit.acts.length - 1]!.t1;
     a.rest = 0;
+  }
+  /** Stop, and do this for a moment. False: not now. */
+  interrupt(a: Actor, told: Told): boolean {
+    const act = a.visit.acts[a.act];
+    if (!act || !a.here || a.over || a.seen < 0.9 || act.how === 'down' || act.how === 'up') return false;
+    const seated = a.put > 0.5;
+    const move = seated ? told.sit : told.move;
+    if (!this.moves.moves[move]) return false;
+    a.over = over(seated ? { ...told, tip: null, sway: false } : told, a.move);
+    this.to(a, move, told.tip ? 0.12 : 0.35);
+    a.hears = told.tip ? null : (told.look ?? null);
+    return true;
+  }
+  /** True while it lasts: the day of this one stands still. */
+  private held(a: Actor, dt: number): boolean {
+    const o = a.over!;
+    o.t += dt;
+    a.px = a.x;
+    a.py = a.y;
+    a.pz = a.z;
+    if (o.t >= o.long) {
+      a.over = null;
+      a.hears = null;
+      a.rest = 0;
+      this.to(a, o.back, 0.5);
+      return false;
+    }
+    if (this.scene.live) {
+      const { acts } = a.visit;
+      for (let i = a.act; i < acts.length; i++) {
+        acts[i]!.t0 += dt;
+        acts[i]!.t1 += dt;
+      }
+      a.end = acts[acts.length - 1]!.t1;
+    } else a.late += dt;
+    a.mix = soft((this.now - a.changed) / a.fade);
+    if (o.look && !o.tip && a.put < 0.5) a.heading = wrap(a.heading + wrap(Math.atan2(o.look[0] - a.x, -(o.look[1] - a.z)) - a.heading) * (1 - Math.exp(-dt / 0.18)));
+    return true;
   }
   private gone(i: number): void {
     this.drop(this.live[i]!);
@@ -340,7 +387,7 @@ export class Life {
       a.heading = dt === 0 ? h : wrap(a.heading + wrap(h - a.heading) * (1 - Math.exp(-dt / 0.15)));
       return;
     }
-    a.mix = soft((t - a.changed) / a.fade);
+    a.mix = soft((this.now - a.changed) / a.fade);
     a.heading = dt === 0 ? wrap(turnTo) : wrap(a.heading + wrap(turnTo - a.heading) * (1 - Math.exp(-dt / (act.how === 'stay' ? 0.4 : 0.13))));
     if (act.how !== 'stay') return;
     a.seen = Math.min(1, a.seen + dt * 2);
@@ -362,11 +409,11 @@ export class Life {
     return this.scene.stage.floorAt(a.x, a.z, a.y);
   }
 
-  private to(a: Actor, move: string, t: number, fade: number): void {
+  private to(a: Actor, move: string, fade: number): void {
     if (move === a.move) return;
     a.was = a.move;
     a.move = move;
-    a.changed = t;
+    a.changed = this.now;
     a.fade = fade;
   }
 
@@ -397,17 +444,17 @@ export class Life {
         a.y = act.from && a.out > 0 ? (this.trails?.floorAt(a.way.points[0]!, a.way.points[1]!, Number.NaN) ?? a.y0) : a.y0;
         a.y1 = a.y;
       }
-      this.to(a, thing?.walk ?? act.gait ?? 'walk', t, 0.3);
-    } else if (act.how === 'step') this.to(a, thing?.walk ?? act.gait ?? 'walk', t, 0.25);
+      this.to(a, thing?.walk ?? act.gait ?? 'walk', 0.3);
+    } else if (act.how === 'step') this.to(a, thing?.walk ?? act.gait ?? 'walk', 0.25);
     else if (act.how === 'down') {
-      this.to(a, 'sit', t, 1);
+      this.to(a, 'sit', 1);
     } else if (act.how === 'up') {
-      this.to(a, thing?.stand ?? 'stand', t, 1);
+      this.to(a, thing?.stand ?? 'stand', 1);
     } else {
       [a.x, a.y, a.z] = [a.x1, a.y1, a.z1];
       a.inside = stage.indoors;
       this.pick(a, act, t);
-      if (!a.put && a.move === 'stand' && thing?.stand) this.to(a, thing.stand, t, 0.3);
+      if (!a.put && a.move === 'stand' && thing?.stand) this.to(a, thing.stand, 0.3);
     }
     if (fresh) a.was = a.move;
   }
@@ -440,7 +487,7 @@ export class Life {
     } else m = pickBy(list, (e) => e[1], chance(this.seed, a.who, K.move + n))?.[0] ?? 'stand';
     // In a line the first of a party turns back to the others, they look past the shoulder in front of them.
     a.face = act.say === 'line' && moves[m]!.social ? (chance(this.seed, a.who, K.look) < 0.5 ? -1 : 1) * (a.visit.nth ? 0.3 : 1.25) : 0;
-    this.to(a, m, t, moves[m]!.seat ? 0.7 : 0.55);
+    this.to(a, m, moves[m]!.seat ? 0.7 : 0.55);
   }
 
   private wayOf(a: Actor, act: Act): Way {

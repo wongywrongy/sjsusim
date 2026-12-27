@@ -6,7 +6,7 @@ import { WalkGraph } from '../crowd/graph';
 import type { TalkFile } from '../talk';
 import { Cast, type CharacterFile, checkCharacters, markAt, spotsOf } from './cast';
 import { Days, type ScheduleFile } from './day';
-import { Life } from './life';
+import { type Actor, Life } from './life';
 import type { MoveFile } from './moves';
 import type { Act, Visit } from './scene';
 import { Speech } from './speech';
@@ -151,7 +151,7 @@ describe('what they say', () => {
       speech.step(1 / 60, [life], me[0]);
       const { line, meter } = speech;
       if (meter) meters.push(meter.stop - meter.from);
-      const text = line ? `${line.actor.visit.type}: ${line.text}` : '';
+      const text = line ? `${(line.actor as Actor).visit.type}: ${line.text}` : '';
       if (text && text !== was) {
         voices.push(text);
         expect(Math.hypot(line!.actor.x - x, line!.actor.z - z)).toBeLessThan(10);

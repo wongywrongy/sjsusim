@@ -29,6 +29,9 @@ const APPEAR = 0.6;
 export class Troupe implements Play {
   readonly visits: Visit[] = [];
   readonly left: Left[] = [];
+  readonly live = true;
+  /** Animals, and what they have taken: whoever lets them out says where they are (events.ts). */
+  loose: (t: number) => readonly Left[] = () => [];
   readonly stage: Stage;
   private life: Life | null = null;
   private n = 0;

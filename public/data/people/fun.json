@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "antics": {
+    "ask": "Do something",
+    "again": "again: {next}",
+    "names": { "bonk": "Bonk with the syllabus", "picture": "Can I get in the picture?", "clap": "Start a slow clap", "ticket": "Hand over your parking ticket", "phone": "Pretend to be on the phone", "exit": "Announce a dramatic exit", "fall": "Fall over for no reason" },
+    "bonked": ["it's IN the syllabus. okay", "was that the attendance policy", "i felt all twelve pages", "worth 5 percent of my grade", "i saw the learning outcomes", "ow. page nine", "office hours are for this", "did that count as participation", "i understand the late policy now", "please just email me next time"],
+    "bonkedOfficer": "that's a ticket",
+    "bonkTicket": "Unlicensed use of a syllabus",
+    "picture": ["You: can I get in the picture?", "You: one with everybody!", "You: say TUITION!", "You: okay now a silly one."],
+    "posed": ["{n} posed. Nobody knows why.", "{n} posed. {m} blinked.", "{n} posed. It was not their picture.", "{n} posed. You forgot to press the button."],
+    "clapped": ["what are we clapping for", "is it over? is it good?", "i didn't see it but i loved it", "we do this on fridays", "finally. some recognition", "who is this for", "my hands started without me", "encore, i guess"],
+    "given": ["why does it have YOUR name on it", "i don't even have a car", "is this a flyer", "oh. thank you?", "i walked here", "this is dated tomorrow", "i collect these", "it's still warm"],
+    "givenNote": "Ticket \"{reason}\" is theirs now.",
+    "givenOfficer": "that's not how tickets work. here's another one",
+    "giftTicket": "Regifting a ticket",
+    "phone": [["You: no no no. sell ALL of it.", "your phone is upside down"], ["You: tell the dean I said no.", "that's a calculator"], ["You: I can't talk, I'm with people.", "we're not together"], ["You: yes, I'm the one they're all looking at.", "nobody was looking"], ["You: put me through to parking. I'll hold.", "good luck. it's been since spring"], ["You: the eagle has the sandwich.", "it's ringing. it's ringing right now"], ["You: mom, I'm in a meeting.", "hi mom"], ["You: uh huh. uh huh. buy.", "that's a granola bar"]],
+    "exit": ["You: and with that, I'm leaving.", "You: you'll all hear about this!", "You: I said good DAY.", "You: remember me as I was."],
+    "left": ["wow", "so who was that", "they'll be back. they live here", "ten out of ten. no notes"],
+    "stayed": ["you're still here", "the door is that way. all of them are", "we're waiting", "take your time"],
+    "fell": ["are you okay? don't say it depends", "the ground does that", "that was so real of you", "same", "i'll give it a six", "do you need a minute or a semester", "gravity. first week of physics", "walk it off. or don't"],
+    "dance": ["sorry. you go", "no no. after you", "we live here now", "left. my left. your left", "one of us has to graduate", "this is our song"],
+    "bell": ["BELL", "i had a whole life ahead of me", "it's a walkway!", "you're going to be late AND wrong", "i felt that in my backpack", "nice brakes. try them"]
+  },
+  "class": {
+    "sit": "Sit in on the class",
+    "answer": "Answer with total confidence (move to get up)",
+    "answers": [["You: the mitochondria.", "this is accounting"], ["You: seven.", "i asked who wrote it"], ["You: 1849.", "that's the room number"], ["You: supply and demand.", "you can't keep saying that"], ["You: it depends.", "...that is correct. unfortunately"], ["You: both.", "it was a yes or no"], ["You: I'd like to push back on that.", "on the date?"], ["You: the second law.", "of what"], ["You: a metaphor for loss.", "it's a parabola"], ["You: could you repeat the course?", "every spring"]],
+    "here": ["You got attendance. You are not enrolled.", "Attendance taken. You are now three units.", "You got attendance. Somebody named Alex did not."]
+  },
+  "events": {
+    "first": [200, 320],
+    "gap": [600, 900],
+    "food": { "call": ["FREE FOOD by {place}. Run.", "Somebody left pizza by {place}. FREE FOOD."], "over": ["It was one pizza. It is over.", "The free food is gone. So is the table's dignity."], "lines": ["is it vegan? never mind, i already ate it", "i'm in the club now. which club", "take two. one is for my roommate", "i ran. i don't run", "i came for the food and i'll leave for the meeting", "the crust still counts", "i have a meal plan. this is a lifestyle", "do we have to sign something"] },
+    "outage": { "call": ["Canvoid is down. Nothing is due.", "Canvoid is down. Rest."], "back": ["Canvoid is back. It is all due tonight.", "Canvoid is back. The deadline never left."], "joy": ["WE'RE FREE", "there is no homework. there never was", "i was just about to start", "i hope they never find the cable"], "fear": ["it says submitted: never", "it's 11:59 somewhere. here", "i celebrated for nine seconds", "why is there a NEW one"] },
+    "alarm": { "call": ["Fire alarm at {place}, ten minutes into the midterm.", "Fire alarm at {place}. It is question one of fifty."], "over": ["All clear. Somebody microwaved fish.", "All clear. It was popcorn. The midterm goes on."], "lines": ["i was on question one. i'm still on question one", "best midterm of my life", "i left my calculator in there. let it burn", "i smell popcorn and hope", "we should compare answers. what answers", "nobody tell them it's a drill", "do we get the time back", "i studied for this. the alarm i mean"] },
+    "squirrel": { "lines": ["that was NINE DOLLARS", "it didn't even take the salsa", "it looked me in the eye", "i want to speak to its manager", "it has done this before", "okay. he needed it more"] },
+    "cancelled": { "teacher": ["class is cancelled. i emailed you at 8:59", "oh. there's no class today. did nobody say"], "lines": ["i drove two hours", "i ironed for this", "i had just found a comfortable angle", "so we're staying, right? i paid for parking", "i did the reading. THE reading", "i'm going to sit here until it's time to leave"] },
+    "proposal": { "ask": ["will you marry me? at our fountain!"], "stranger": ["i'm just here to fill my bottle", "i think there's been a mistake. there are three fountains"], "text": ["Everyone nearby got the same text: \"I'm at the OTHER fountain.\"", "A phone buzzes: \"which fountain??\""], "leave": ["HOLD THAT THOUGHT"], "after": ["i would have said yes", "nice ring though", "third one this week"], "fountains": [{ "id": "tower_lawn", "x": -13.4, "z": 59.95, "r": 5.7 }, { "id": "silva", "x": 164.0, "z": -60.95, "r": 3.2 }, { "id": "paseo", "x": 219.8, "z": 73.2, "r": 3.5 }] },
+    "goose": { "call": ["There is one goose.", "A goose has entered campus. It has not left."], "honk": ["HONK", "honk.", "HONK HONK", "hssssss"], "lines": ["don't look at it. it has tenure", "that's the goose. THE goose", "it failed me last spring", "let it pass. it always passes", "it pays no tuition and it shows"], "over": ["The goose has seen enough of you."] }
+  }
+}

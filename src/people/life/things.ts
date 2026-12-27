@@ -24,6 +24,12 @@ function part(g: BufferGeometry, color: number, x: number, y: number, z: number,
   return g;
 }
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+const tubeOf = (pts: [number, number, number][], r: number, color: number) => part(new TubeGeometry(new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), 7, r, 7), color, 0, 0, 0);
+/** Letters of five rows, three wide: enough for a table at a distance. */
+const LETTERS: Record<string, string> = { F: '111100110100100', R: '110101110101101', E: '111100110100111', O: '111101101101111', D: '110101101101110' };
+function word(text: string, x: number, y: number, z: number, u: number, color: number): BufferGeometry[] {
+  return [...text].flatMap((c, i) => [...LETTERS[c]!].flatMap((b, k) => (b === '1' ? [part(box(u * 2, u * 2, 0.006), color, x + (i * 4 + (k % 3)) * u * 2, y - Math.floor(k / 3) * u * 2 + u * 2, z)] : [])));
+}
 /** A bar from one point to another. */
 function rod(a: readonly [number, number, number], b: readonly [number, number, number], r: number, color: number, n = 6): BufferGeometry {
   const from = new Vector3(...a), d = new Vector3(...b).sub(from), long = d.length();
@@ -35,6 +41,11 @@ const wheel = (r: number, x: number, z: number, tube: number, spokes: number): B
   ...Array.from({ length: spokes }, (_, i) => rod([x, r + Math.cos((i / spokes) * Math.PI) * (r - tube * 2), z + Math.sin((i / spokes) * Math.PI) * (r - tube * 2)], [x, r - Math.cos((i / spokes) * Math.PI) * (r - tube * 2), z - Math.sin((i / spokes) * Math.PI) * (r - tube * 2)], 0.0022, 0xc7ccd1, 3)),
 ];
 
+/** A goose without its neck: that depends on its mood. */
+const goose = [
+  part(new SphereGeometry(0.15, 12, 9).scale(0.86, 0.8, 1.55), 0x8a7a66, 0, 0.36, -0.02), part(new SphereGeometry(0.12, 10, 7).scale(0.9, 0.85, 1.0), 0xd8ccb6, 0, 0.35, 0.13), part(new SphereGeometry(0.13, 10, 7).scale(0.28, 0.6, 1.5), 0x6d5f4e, 0.115, 0.4, -0.06), part(new SphereGeometry(0.13, 10, 7).scale(0.28, 0.6, 1.5), 0x6d5f4e, -0.115, 0.4, -0.06),
+  part(new ConeGeometry(0.07, 0.17, 7).scale(1.1, 1, 0.45), 0x2b2925, 0, 0.4, -0.29, -Math.PI / 2 + 0.25), rod([0.05, 0.26, 0], [0.05, 0.02, 0.01], 0.011, 0x2b2925), rod([-0.05, 0.26, 0], [-0.05, 0.02, 0.01], 0.011, 0x2b2925), part(box(0.07, 0.012, 0.09), 0x2b2925, 0.05, 0.008, 0.035), part(box(0.07, 0.012, 0.09), 0x2b2925, -0.05, 0.008, 0.035),
+];
 /** Origin: on what it stands on, in the middle; for things in a hand: where the hand holds them. */
 export const SHAPES: Record<string, () => BufferGeometry[]> = {
   tray: () => [
@@ -155,7 +166,7 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
     ];
   },
   // The machine at an officer's hip, a roll of tickets hanging out of it.
-  sash: () => [part(new RoundedBoxGeometry(0.07, 0.17, 0.13, 1, 0.015), 0x24262a, 0, 0, 0), part(box(0.004, 0.05, 0.08), 0x8fb79a, 0.036, 0.035, 0), part(box(0.004, 0.24, 0.07), 0xf5dc55, 0.04, -0.17, 0, 0, 0), part(box(0.36, 0.035, 0.24), 0x1d1e20, -0.21, 0.07, 0)],
+  sash: () => [part(new RoundedBoxGeometry(0.07, 0.17, 0.13, 1, 0.015), 0x24262a, 0, 0, 0), part(box(0.004, 0.05, 0.08), 0x8fb79a, 0.036, 0.035, 0), part(box(0.004, 0.24, 0.07), 0xf5dc55, 0.04, -0.17, 0, 0, 0)],
   ticket: () => [part(box(0.1, 0.006, 0.21), 0xf5dc55, 0, 0.0, 0, 0.5), part(box(0.075, 0.007, 0.02), 0x2a2822, 0, 0.034, -0.058, 0.5), part(box(0.075, 0.007, 0.008), 0x2a2822, 0, 0.004, 0, 0.5), part(box(0.075, 0.007, 0.008), 0x2a2822, 0, -0.014, 0.03, 0.5)],
   // A rental, on its stand, with more tickets than it is worth.
   scooter: () => [
@@ -167,6 +178,30 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
   jackhammer: () => [rod([-0.24, 0, 0], [0.24, 0, 0], 0.017, 0x1d1e20), part(box(0.1, 0.16, 0.1), 0xd8a02f, 0, -0.1, 0), part(new CylinderGeometry(0.06, 0.05, 0.4, 10), 0xd8a02f, 0, -0.38, 0), part(new CylinderGeometry(0.035, 0.035, 0.1, 8), 0x3b3d40, 0, -0.63, 0), rod([0, -0.66, 0], [0, -0.96, 0], 0.013, 0x8d9096), part(new ConeGeometry(0.02, 0.05, 6), 0x8d9096, 0, -0.98, 0, Math.PI)],
   // Eight corners, red, and nothing written on it: nobody has agreed on the word.
   paddle: () => [rod([0, -0.3, 0], [0, 0.55, 0], 0.012, 0xd9d2c0), part(new CylinderGeometry(0.23, 0.23, 0.012, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2), 0xeeeae0, 0, 0.74, 0), part(new CylinderGeometry(0.205, 0.205, 0.016, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2), 0xb3262e, 0, 0.74, 0), part(box(0.24, 0.045, 0.02), 0xeeeae0, 0, 0.74, 0)],
+  // What all of it was about: a folding table, four boxes, one of them open.
+  pizza_table: () => [
+    part(box(1.8, 0.035, 0.76), 0xe4e3de, 0, 0.72, 0), part(box(1.76, 0.03, 0.72), 0xb9b8b3, 0, 0.69, 0), ...[-0.72, 0.72].flatMap((x) => [rod([x, 0, -0.3], [x, 0.69, -0.3], 0.016, 0x75797c), rod([x, 0, 0.3], [x, 0.69, 0.3], 0.016, 0x75797c), rod([x, 0.14, -0.3], [x, 0.14, 0.3], 0.012, 0x75797c)]),
+    part(box(0.42, 0.05, 0.42), 0xc9a06a, -0.6, 0.765, 0.05), part(box(0.42, 0.05, 0.42), 0xd1a974, -0.58, 0.815, 0.03, 0, 0.12), part(box(0.42, 0.05, 0.42), 0xc9a06a, -0.61, 0.865, 0.05, 0, -0.08), part(box(0.24, 0.002, 0.24), 0xb3262e, -0.61, 0.891, 0.05, 0, -0.08),
+    part(box(0.42, 0.03, 0.42), 0xc9a06a, 0.1, 0.755, 0.05), part(box(0.42, 0.42, 0.012), 0xd1a974, 0.1, 0.96, -0.2, -0.25), part(new CylinderGeometry(0.185, 0.185, 0.012, 16, 1, false, 0, Math.PI * 1.5), 0xd9a441, 0.1, 0.776, 0.05), ...[[0.0, 0.1], [0.17, -0.04], [0.04, -0.03], [0.18, 0.1]].map(([x, z]) => part(new CylinderGeometry(0.026, 0.026, 0.006, 8), 0xa8322a, x!, 0.785, z!)),
+    // The sign.
+    part(box(0.95, 0.34, 0.012), 0xf6f2e4, 0.0, 0.5, 0.39),
+    ...word('FREE', -0.2, 0.575, 0.398, 0.0125, 0xb3262e), ...word('FOOD', -0.2, 0.42, 0.398, 0.0125, 0x1f4f8a),
+  ],
+  goose: () => [...goose, tubeOf([[0, 0.42, 0.2], [0, 0.56, 0.27], [0, 0.72, 0.26], [0, 0.83, 0.28]], 0.034, 0x24231f), part(new SphereGeometry(0.048, 9, 7).scale(0.9, 0.95, 1.25), 0x24231f, 0, 0.86, 0.3), part(new SphereGeometry(0.036, 8, 6).scale(1.36, 0.9, 0.7), 0xf0ece0, 0, 0.838, 0.29), part(new ConeGeometry(0.022, 0.075, 7), 0x17171a, 0, 0.855, 0.385, Math.PI / 2)],
+  // The neck goes low and straight. It means it.
+  goose_low: () => [...goose, tubeOf([[0, 0.42, 0.2], [0, 0.47, 0.32], [0, 0.43, 0.48], [0, 0.42, 0.6]], 0.034, 0x24231f), part(new SphereGeometry(0.048, 9, 7).scale(0.9, 0.9, 1.25), 0x24231f, 0, 0.425, 0.64), part(new SphereGeometry(0.036, 8, 6).scale(1.36, 0.9, 0.7), 0xf0ece0, 0, 0.405, 0.62), part(new ConeGeometry(0.02, 0.07, 7), 0x17171a, 0, 0.44, 0.72, Math.PI / 2 - 0.25), part(new ConeGeometry(0.018, 0.06, 7), 0x17171a, 0, 0.405, 0.715, Math.PI / 2 + 0.25)],
+  squirrel: () => [
+    part(new SphereGeometry(0.06, 9, 7).scale(0.85, 0.9, 1.6), 0x7d5a3c, 0, 0.085, 0), part(new SphereGeometry(0.045, 8, 6).scale(0.8, 0.7, 1.4), 0xd9c8ac, 0, 0.066, 0.01), part(new SphereGeometry(0.038, 8, 7).scale(0.9, 0.95, 1.2), 0x7d5a3c, 0, 0.14, 0.11), part(new ConeGeometry(0.012, 0.03, 5), 0x6b4a30, 0.02, 0.18, 0.095), part(new ConeGeometry(0.012, 0.03, 5), 0x6b4a30, -0.02, 0.18, 0.095),
+    part(new SphereGeometry(0.007, 5, 4), 0x111111, 0.03, 0.148, 0.128), part(new SphereGeometry(0.007, 5, 4), 0x111111, -0.03, 0.148, 0.128), ...[[0.035, 0.07], [-0.035, 0.07], [0.04, -0.06], [-0.04, -0.06]].map(([x, z]) => rod([x!, 0.07, z!], [x!, 0, z! + 0.02], 0.012, 0x6b4a30, 5)),
+    tubeOf([[0, 0.09, -0.09], [0, 0.14, -0.17], [0, 0.25, -0.17], [0, 0.31, -0.22]], 0.042, 0x9a7450),
+  ],
+  // Wrapped in foil below, about nine dollars above.
+  burrito: () => [part(new CylinderGeometry(0.036, 0.036, 0.1, 9), 0xc9ced3, 0, -0.02, 0), part(new SphereGeometry(0.036, 9, 5), 0xb7bcc2, 0, -0.07, 0), part(new CylinderGeometry(0.031, 0.034, 0.07, 9), 0xe6cfa0, 0, 0.06, 0), part(new SphereGeometry(0.031, 8, 5).scale(1, 0.5, 1), 0x7a5a32, 0, 0.095, 0), part(box(0.02, 0.012, 0.02), 0x5c8a3a, 0.01, 0.106, 0), part(box(0.016, 0.012, 0.016), 0xb8412f, -0.012, 0.106, 0.008)],
+  ringbox: () => [part(box(0.07, 0.03, 0.06), 0x7a1f2b, 0, 0, 0), part(box(0.07, 0.055, 0.012), 0x7a1f2b, 0, 0.038, -0.036, -0.35), part(box(0.055, 0.004, 0.045), 0xf0e8dc, 0, 0.016, 0), part(new TorusGeometry(0.013, 0.0032, 6, 14), 0xe0b84a, 0, 0.03, 0), part(new SphereGeometry(0.0075, 6, 5), 0xd8f1ff, 0, 0.047, 0)],
+  // Twelve pages, rolled up. Late work is not accepted.
+  syllabus: () => [part(new CylinderGeometry(0.024, 0.026, 0.33, 10, 1, true), 0xf7f5ee, 0, 0.12, 0), part(new CylinderGeometry(0.017, 0.019, 0.332, 9), 0xdedacb, 0, 0.12, 0), part(new CylinderGeometry(0.0265, 0.0268, 0.02, 10, 1, true), 0xb3262e, 0, 0.08, 0), ...[0.17, 0.195, 0.22, 0.245].map((y) => part(new CylinderGeometry(0.0262, 0.0264, 0.004, 10, 1, true, -0.7, 1.4), 0x4b5058, 0, y, 0))],
+  // One small bird. They come in threes.
+  bird: () => [part(new SphereGeometry(0.03, 8, 6).scale(0.85, 0.85, 1.3), 0xf2c230, 0, 0, 0), part(new SphereGeometry(0.02, 7, 5), 0xf2c230, 0, 0.022, 0.034), part(new ConeGeometry(0.008, 0.022, 5), 0xe07a1f, 0, 0.02, 0.06, Math.PI / 2), part(box(0.1, 0.004, 0.03), 0xd8a51f, 0, 0.012, -0.004), part(box(0.022, 0.004, 0.035), 0xd8a51f, 0, 0.006, -0.045), part(new SphereGeometry(0.004, 4, 3), 0x111111, 0.014, 0.028, 0.045), part(new SphereGeometry(0.004, 4, 3), 0x111111, -0.014, 0.028, 0.045)],
   bite: () => [part(new CylinderGeometry(0.03, 0.026, 0.1, 7), 0xcfa267, 0, 0, 0, Math.PI / 2), part(new CylinderGeometry(0.031, 0.03, 0.045, 7), 0xe9e6dc, 0, 0, -0.03, Math.PI / 2)],
 };
 const COLORS: Record<string, number[]> = {

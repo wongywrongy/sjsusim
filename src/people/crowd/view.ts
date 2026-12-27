@@ -12,6 +12,7 @@ import type { Motions } from '../motion';
 import { blinkAt } from '../blink';
 import { roomLight } from '../room-light';
 import { PoseBook, type Track } from './bake';
+import { lean, shareOf, tipAt } from '../life/over';
 import type { Crowd, Person, Someone } from './sim';
 
 export interface Shown {
@@ -45,6 +46,8 @@ export class CrowdView {
   readonly batch: BatchedMesh;
   readonly casters: BatchedMesh | null;
   readonly bodies: Body[] = [];
+  /** Moves from moves.json, once somebody has worked them out (life/view.ts). */
+  moves: ((look: number, name: string) => { track: Track; once: boolean; shut: boolean } | null) | null = null;
   readonly look: Uint8Array;
   readonly data: Float32Array;
   readonly rooms = roomLight();
@@ -143,6 +146,11 @@ export class CrowdView {
     writeTints(this.data, i * 16, look, tints);
   }
 
+  /** The floor under somebody who is drawn, or NaN. */
+  floorOf(p: Person): number {
+    return this.y[p.id]!;
+  }
+
   private moment(t: Track, round: number, at: number, k: number): number {
     const f = (round - Math.floor(round)) * t.frames;
     const a = Math.min(t.frames - 1, Math.floor(f));
@@ -177,7 +185,8 @@ export class CrowdView {
     this.drawn.people = this.near.length;
     this.drawn.triangles = this.drawn.shadows = 0;
     const ease = (t: number) => 1 - Math.exp(-dt / t);
-    for (const q of this.near) {
+    const finest = shown.levels[0] > 0 ? 0 : 1;
+    for (const [rank, q] of this.near.entries()) {
       const { p } = q;
       const i = p.id;
       const x = p.px + (p.x - p.px) * alpha, z = p.pz + (p.z - p.pz) * alpha;
@@ -198,10 +207,25 @@ export class CrowdView {
       const go = (this.go[i] = this.go[i]! + ((p.speed > 0.2 ? 1 : 0) - this.go[i]!) * ease(0.14));
       const still = body.stand[p.doing === 'stand' ? Math.floor(pick(i, 8) * 4.99) : 0]!;
       const breath = (this.time + i * 3.7) / still.seconds;
-      if (go > 0.985) {
-        const t = this.moment(body.walk, p.walked / body.walk.stride, at, 0);
+      // Whoever hurries runs.
+      const pace = (p.hurry > 1.5 && p.speed > 2 && this.moves?.(this.look[i]!, 'run')?.track) || body.walk;
+      const o = p.over && !p.over.sway ? this.moves?.(this.look[i]!, p.over.move) : null;
+      const w = o ? shareOf(p.over!) : 0;
+      if (o) {
+        const f = o.once ? Math.min(0.999, p.over!.t / o.track.seconds) : p.over!.t / o.track.seconds;
+        if (w > 0.985) {
+          const t = this.moment(o.track, f, at, 0), a = data[at]!;
+          data[at + 1] = a + 1 < o.track.row + o.track.frames ? a + 1 : o.once ? a : o.track.row;
+          data[at + 2] = t;
+        } else {
+          this.moment(go > 0.5 ? pace : still, go > 0.5 ? p.walked / pace.stride : breath, at, 0);
+          this.moment(o.track, f, at, 1);
+          data[at + 2] = w;
+        }
+      } else if (go > 0.985) {
+        const t = this.moment(pace, p.walked / pace.stride, at, 0);
         const a = data[at]!;
-        data[at + 1] = a + 1 < body.walk.row + body.walk.frames ? a + 1 : body.walk.row;
+        data[at + 1] = a + 1 < pace.row + pace.frames ? a + 1 : pace.row;
         data[at + 2] = t;
       } else if (go < 0.015) {
         const t = this.moment(still, breath, at, 0);
@@ -209,29 +233,32 @@ export class CrowdView {
         data[at + 1] = a + 1 < still.row + still.frames ? a + 1 : still.row;
         data[at + 2] = t;
       } else {
-        this.moment(body.walk, p.walked / body.walk.stride, at, 0);
+        this.moment(pace, p.walked / pace.stride, at, 0);
         this.moment(still, breath, at, 1);
         data[at + 2] = 1 - go;
       }
       // Eyes meet the player's for a moment.
       let turn = 0;
       const who = p.sees >= 0 ? players[p.sees] : undefined;
-      if (who) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - p.heading);
+      if (who && !p.over?.tip) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - p.heading);
       this.yaw[i] = this.yaw[i]! + (Math.max(-1, Math.min(1, turn)) - this.yaw[i]!) * ease(0.25);
       data[at + 4] = Math.abs(this.yaw[i]!) < 1e-3 ? 0 : this.yaw[i]!;
       data[at + 6] = Math.min(p.seen, Math.max(0, Math.min(1, (shown.far - q.d) / 8)));
-      data[at + 14] = q.d < 9 ? blinkAt(this.time, i) : 0;
+      data[at + 14] = o?.shut ? w : q.d < 9 ? blinkAt(this.time, i) : 0;
 
       const h = Math.PI - p.heading;
       const size = 0.975 + 0.05 * pick(i, 9);
       const [s, c] = [Math.sin(h) * size, Math.cos(h) * size];
       M.set(c, 0, s, x, 0, size, 0, this.y[i]!, -s, 0, c, z, 0, 0, 0, 1);
+      if (p.over?.tip) lean(M.elements, tipAt(p.over.t, p.over.long), p.over.tip[0], p.over.tip[1]);
       batch.setMatrixAt(i, M);
       const [l0, l1, l2] = shown.levels;
       // A little slack, so that nobody flickers between two levels.
       const slack = this.level[i]! < 0 ? 1 : 1.08;
       let level = q.d < l0 ? 0 : q.d < l1 ? 1 : q.d < l2 ? 2 : 3;
       if (this.level[i]! >= 0 && level > this.level[i]! && q.d < [l0, l1, l2][this.level[i]!]! * slack) level = this.level[i]!;
+      // Where many stand together only the nearest are drawn in full.
+      if (level === finest && rank >= (this.level[i] === finest ? FULL + 3 : FULL)) level++;
       if (level !== this.level[i]) {
         batch.setGeometryIdAt(i, body.levels[level]!);
         if (this.level[i]! < 0) batch.setVisibleAt(i, true);
@@ -266,6 +293,8 @@ export class CrowdView {
   }
 }
 
+/** People drawn with the most detail there is. */
+const FULL = 12;
 const M = new Matrix4();
 const foot = { x: 0, y: 0, z: 0, radius: 0.12, height: 1.6, stepUp: 0.45 };
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));

@@ -229,7 +229,7 @@ export class Patrol {
       this.errand = null;
       return;
     }
-    if (d < (kind === 'still' ? 1.9 : 4.5) && who.left > 100) {
+    if (d < (kind === 'still' ? 1.9 : 6.5) && who.left > 100) {
       who.stay(20, WRITE, bearing([x, z], [me.x, me.z]), { now: true, look: [me.x, me.z] });
       const list = kind === 'still' ? file.stopped : file.bike;
       this.out.say(who, list[this.count % list.length]!);

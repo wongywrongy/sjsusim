@@ -121,6 +121,9 @@ class Near {
   }
 }
 
+/** Spaces inside the roadworks by North Garage (public/data/people/street.json, "works"): coned off. */
+const CONED = new Set(['r8', 'r9', 'r10', 'r11', 'r12'].map((k) => `w8928130.7785837771${k}`));
+
 /** `why`, when given, counts the reasons for spaces left out. */
 export function parkedCars(input: CarInput, why?: Record<string, number>): ParkedCar[] {
   const { roads, walk, inside } = input;
@@ -236,6 +239,7 @@ export function parkedCars(input: CarInput, why?: Record<string, number>): Parke
 
   for (const p of roads.parking) {
     const key = p.id;
+    if (CONED.has(key)) { no('roadworks'); continue; }
     const l = look(key);
     const L = SIZE[l.shape][0];
     let place: { x: number; z: number; yaw: number; kerb?: XZ } | null;

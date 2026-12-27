@@ -20,7 +20,7 @@ import { DARK, Edge, type EdgeFile } from './edge';
 import type { Life } from './life';
 import { Patrol, type PatrolFile } from './patrol';
 import type { Speech } from './speech';
-import { Troupe, roster } from './troupe';
+import { type Member, Troupe, roster } from './troupe';
 import { Roadworks, type WorksFile, worksRings } from './works';
 
 export interface StreetFile {
@@ -72,6 +72,8 @@ export class Street {
   readonly troupe: Troupe;
   readonly edge: Edge;
   readonly patrol: Patrol;
+  /** Two more, for a fountain (events.ts). */
+  readonly pair: Member[];
   private readonly works: Roadworks;
   private readonly rings: string[];
   private readonly view = new BlackoutView();
@@ -97,7 +99,9 @@ export class Street {
     this.troupe = new Troupe(ground);
     const crew = ['26282c', '3a3d42', '1f2a26'].map((top, i) => ({ who: first + i, type: 'crew', group: 'crew', wear: { top, plain: top } }));
     const officers = Array.from({ length: 5 }, (_, i) => ({ who: first + 20 + i, type: 'officer', group: 'officers', wear: { top: 'c9d63a', plain: 'c9d63a' } }));
-    const all = roster([...crew, ...officers], deal);
+    const pair = [0, 1].map((i) => ({ who: first + 40 + i, type: 'passer', group: 'pair', wear: null }));
+    const all = roster([...crew, ...officers, ...pair], deal);
+    this.pair = all.slice(8);
     const say = (who: { actor: Parameters<Speech['tell']>[0] | null }, text: string) => {
       const a = who.actor;
       if (a) this.speech()?.tell(a, text);
@@ -107,9 +111,13 @@ export class Street {
       say,
       hold: (on) => this.hold(on),
       wake: () => this.wake(),
-      count: () => void counters.add('bonked'),
+      count: () => {
+        counters.add('bonked');
+        if (this.ctx.controller?.state.mode === 'ride') counters.add('steals');
+      },
+      gentle: () => counters.gentle,
     }, seed, counters.of('bonked'));
-    this.patrol = new Patrol(file.patrol, this.troupe, all.slice(3), {
+    this.patrol = new Patrol(file.patrol, this.troupe, all.slice(3, 8), {
       say,
       ticket: (reason) => void hud.message(`Parking ticket no. ${counters.ticket(reason)}: ${reason}.`, { seconds: 6 }),
     }, seed, counters.of('tickets'));
@@ -159,6 +167,12 @@ export class Street {
     this.under = best === 0;
   }
 
+  /** For whoever else has something in mind: outdoors, under a roof, and nobody after them. */
+  get where(): { outdoors: boolean; under: boolean; calm: boolean } {
+    return { outdoors: this.outdoors, under: this.under, calm: !['crew', 'pitch', 'dark'].includes(this.edge.mood) };
+  }
+  private outdoors = false;
+
   step(dt: number, player: (Someone & { y: number }) | undefined): void {
     const c = this.ctx.controller;
     if (this.troupe.tidy(dt)) {
@@ -168,7 +182,7 @@ export class Street {
     if (!c || !player || !Number.isFinite(this.troupe.now)) return;
     const { x, z, mode } = c.state;
     if (this.tick++ % 15 === 0) this.look(x, z);
-    const outdoors = !player.room && !this.under && (mode === 'walk' || mode === 'ride' || mode === 'runout');
+    const outdoors = (this.outdoors = !player.room && !this.under && (mode === 'walk' || mode === 'ride' || mode === 'runout'));
     this.edge.step(dt, { x, z, far: this.far(x, z), open: outdoors && !this.quiet, riding: mode === 'ride' });
     // Slowly from the sky to the tower.
     const { dark } = this.edge;

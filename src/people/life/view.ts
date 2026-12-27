@@ -16,6 +16,7 @@ import { type RoomLightSource, follow } from '../room-light';
 import type { Actor, Life } from './life';
 import type { Left } from './scene';
 import { type Move, type MoveFile, lengthOf, strike } from './moves';
+import { lean, tipAt } from './over';
 import { Things } from './things';
 
 export interface RoomShown {
@@ -58,6 +59,8 @@ export class LifeView {
   private readonly base: number;
   /** Whose room light is on: one building, maybe several plays in it. The numbers of its rooms' lights that can be seen. */
   private lit: Life | null = null;
+  /** Things nobody here holds: for whoever has some (fun.ts). */
+  extra: ((things: Things) => void) | null = null;
   private open: ReadonlySet<number> | null = null;
   /** By the actor's slot: which of `lives`. */
   private readonly home: Uint8Array;
@@ -106,6 +109,8 @@ export class LifeView {
       }
       this.tracks.push(mine);
     }
+    // Those who only walk by can do all of it too.
+    this.crowd.moves = (look, name) => (this.file.moves[name] ? { track: this.track(look, name), once: !!this.file.moves[name]!.once, shut: !!this.file.moves[name]!.shut } : null);
   }
 
   /** The building whose rooms are in the picture. */
@@ -226,11 +231,13 @@ export class LifeView {
       const h = Math.PI - a.heading;
       const [sn, c] = [Math.sin(h) * size, Math.cos(h) * size];
       M.set(c, 0, sn, x, 0, size, 0, y, -sn, 0, c, z, 0, 0, 0, 1);
+      if (a.over?.tip) lean(M.elements, tipAt(a.over.t, a.over.long), a.over.tip[0], a.over.tip[1]);
       batch.setMatrixAt(i, M);
       data[at + 15] = this.zone[s]!;
-      // Hardly anybody sits with a backpack on.
-      const off = a.put > 0.02 && crowd.bodies[look]!.model.pack && pick(a.who, 11) < 0.93;
-      data[at + 7] = this.skin[s]! + (off ? 4 : 0);
+      // Hardly anybody sits with a backpack on, and nobody works in one.
+      const { pack } = crowd.bodies[look]!.model;
+      const off = a.put > 0.02 && pack && pick(a.who, 11) < 0.93;
+      data[at + 7] = this.skin[s]! + (off || (pack && a.visit.wear) ? 4 : 0);
       data[at + 6] = Math.min(a.seen, Math.max(0, Math.min(1, (shown.people - d) / 4)));
 
       const step = level < 3 ? 1 : a.rest > 0 ? 3 : 2;
@@ -239,9 +246,9 @@ export class LifeView {
       if (level < 3) {
         let turn = 0;
         const who = a.sees >= 0 ? players[a.sees] : undefined;
-        const to = a.hears ?? (this.file.moves[a.move]?.away ? null : a.gaze);
+        const to = a.over?.tip ? null : a.hears ?? (this.file.moves[a.move]?.away ? null : a.gaze);
         if (to) turn = -wrap(Math.atan2(to[0] - x, -(to[1] - z)) - a.heading);
-        else if (who) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - a.heading);
+        else if (who && !a.over?.tip) turn = -wrap(Math.atan2(who.x - x, -(who.z - z)) - a.heading);
         this.yaw[s] = this.yaw[s]! + (Math.max(-1, Math.min(1, turn)) - this.yaw[s]!) * ease(0.25);
         data[at + 4] = Math.abs(this.yaw[s]!) < 1e-3 ? 0 : this.yaw[s]!;
         data[at + 14] = this.file.moves[a.move]!.shut ? 1 : d < 9 ? blinkAt(this.time, i) : 0;
@@ -265,9 +272,10 @@ export class LifeView {
       }
       if (d >= shown.things) continue;
       this.carry(a, look, at);
-      if (off) this.setDown(a, data[at + 12]!);
+      if (off && !a.visit.wear) this.setDown(a, data[at + 12]!);
     }
     for (const l of lives) if (l.awake && (!l.scene.stage.indoors || l.scene.stage.building === this.lit?.scene.stage.building)) this.leftovers(l, eye);
+    this.extra?.(things);
     things.end();
     drawn.triangles += things.drawn.triangles;
     drawn.calls = things.drawn.calls;
