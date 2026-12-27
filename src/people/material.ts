@@ -105,7 +105,11 @@ varying float vPeHead;
 const SET = /* glsl */ `
 vPeUv = uv;
 vPeHead = peHead;
-vPe = vec4( pePose.w, _part.x, peLook.z, peLook.w );
+#ifdef USE_BATCHING
+  vPe = vec4( _part.z, _part.x, peLook.z, peLook.w ); // which pictures: written into the shapes (crowd/view.ts)
+#else
+  vPe = vec4( pePose.w, _part.x, peLook.z, peLook.w );
+#endif
 {
   vec4 c = peInfo( 2 );
   float p = _part.x;

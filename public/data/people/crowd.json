@@ -11,9 +11,9 @@
     "high": { "people": 200, "far": 220, "levels": [7, 26, 70], "shadow": 60 }
   },
   "rooms": {
-    "low": { "triangles": 40000, "far": [0, 8], "people": 28, "things": 10 },
-    "medium": { "triangles": 114000, "far": [4.5, 15], "people": 42, "things": 14 },
-    "high": { "triangles": 300000, "far": [9, 26], "people": 90, "things": 28 }
+    "low": { "triangles": 40000, "far": [0, 8], "near": 3, "people": 28, "things": 10 },
+    "medium": { "triangles": 175000, "far": [4.5, 15], "near": 6, "people": 42, "things": 14 },
+    "high": { "triangles": 300000, "far": [9, 26], "near": 9, "people": 90, "things": 28 }
   },
   "looks": [
     { "id": "maya", "share": 1.2, "walk": "walk_f", "top": ["c9c2b4", "e4e1da", "8a3f45", "4f6b7a", "2e3238", "b7a3c4"], "bottom": ["3b4f6b", "2b3344", "202327"], "shoes": ["ffffff", "d8d0c4", "3a3d42"], "hair": ["1e1816", "2e211b", "4a2f20"], "plain": ["7a5b46", "30343b", "5b6b52", "8a3f45"], "under": ["d8d5cc"] },
@@ -25,7 +25,7 @@
     { "id": "grace", "share": 0.4, "walk": "walk_formal", "loud": true, "top": ["ffffff", "b8c4d8", "d8b8b0"], "bottom": ["ffffff", "a8a8b0"], "shoes": ["ffffff"], "hair": ["b9b4ac", "8a8078", "6b5544"], "plain": ["ffffff"], "under": ["d8d5cc"] },
     { "id": "robert", "share": 0.4, "walk": "walk_formal", "top": ["6b6455", "4a5260", "7a6a58"], "bottom": ["3a3c42", "5a5248"], "shoes": ["ffffff", "8a7a70"], "hair": ["8d8a86", "4a4744"], "plain": ["ffffff"], "under": ["d8d5cc"] },
     { "id": "chloe", "share": 1, "walk": "walk_f", "top": ["5e7f6b", "e4e1da", "c46a5a", "33363c", "8aa4c0"], "bottom": ["4a6284", "2b3344"], "shoes": ["ffffff", "e8d8c8"], "hair": ["b07a48", "5a3a24", "d0a870", "8a3f22"], "plain": ["30343b", "7a5b46", "3f5a6b"], "under": ["d8d5cc"] },
-    { "id": "wei", "share": 1, "walk": "walk", "top": ["2e3238", "6c7480", "4a5a46", "7a2f33", "c9c2b4"], "bottom": ["4a4d52", "2b2e34"], "shoes": ["ffffff", "33363c"], "hair": ["181412"], "plain": ["26282c"], "under": ["d8d5cc"] },
+    { "id": "wei", "share": 1, "walk": "walk", "top": ["2e3238", "6c7480", "4a5a46", "7a2f33", "c9c2b4"], "bottom": ["4a4d52", "2b2e34"], "shoes": ["ffffff", "33363c"], "hair": ["181412"], "plain": ["26282c"], "under": ["d8d5cc"], "next": { "recipe": "student", "top": ["788778", "5a626c", "9298a0", "8c4a4e", "d6d0c4", "56688a", "3c4148", "b08a4a", "a86a78", "4a6a68", "76608a", "b0643e", "9a8a74"], "bottom": ["404f69", "566a86", "343d4e", "7488a0"], "shoes": ["ffffff", "c4c4c8"], "hair": ["271d18", "2e221b"], "plain": ["404145", "565b64", "46536a", "5c4a40"] } },
     { "id": "nia", "share": 1, "walk": "walk_f", "top": ["d8a23a", "e4e1da", "7a4a6a", "2f5a5a", "c4574a"], "bottom": ["3b4f6b", "202327"], "shoes": ["ffffff", "d8c8b0"], "hair": ["1a1210", "3a241a"], "plain": ["2f4f4a", "30343b", "7a5b46"], "under": ["d8d5cc"] },
     { "id": "sam", "share": 0.6, "walk": "walk", "top": ["41566b", "5f7a5a", "c9c2b4", "6a2f33"], "bottom": ["7c705a", "3c4048"], "shoes": ["ffffff", "8a7a70"], "hair": ["7a7068", "4a3a2c"], "plain": ["33363c"], "under": ["d8d5cc"] }
   ]

@@ -6,9 +6,10 @@ import type { CollisionWorld } from '../../player/collision';
 import type { RoadGraph } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
 import { currentSignals } from '../../streets/signals';
-import { loadPerson } from '../assets';
+import { type BodyModel, loadPerson } from '../assets';
 import type { Motions } from '../motion';
-import type { PersonModel } from '../assets';
+import { RECIPES } from '../look/recipe';
+import { Wardrobe as Pieces } from '../look/wardrobe';
 import { Cast, type CharacterFile, spotsOf } from '../life/cast';
 import { ClubTables, clubRings } from '../life/clubs';
 import { Days, type ScheduleFile } from '../life/day';
@@ -39,7 +40,7 @@ import { cornerOn } from '../../../shared/corner';
 import { type WalkFile, WalkGraph } from './graph';
 import { type Door, goalsOf, phasesOf } from './goals';
 import { Crowd, type CrowdPlan, type Someone } from './sim';
-import { type LookPlan, clothesOf, dealClothes } from '../clothes';
+import { type LookPlan, type NewLook, clothesOf, dealClothes, looksOf } from '../clothes';
 import type { RoomLightSource } from '../room-light';
 import { CrowdView, type Shown } from './view';
 
@@ -129,18 +130,24 @@ export class CampusPeople {
     }
     if (this.gone || goals.length < 2) return;
     const moves = zones ? await ctx.assets.json<MoveFile>('data/people/moves.json') : null;
-    const models: PersonModel[] = [];
-    for (const l of plan.looks) {
-      models.push(await loadPerson(ctx, l.id));
+    const { level, anisotropy } = ctx.settings;
+    // ?people=old: as they were before the new look. ?people=all: everybody in it, to see and measure it.
+    const looks = looksOf(plan.looks, (new URLSearchParams(location.search).get('people') ?? 'some') as NewLook);
+    const pieces = looks.some((l) => l.next) ? await Pieces.load(ctx, { skip: level === 'low' ? 1 : 0, anisotropy }) : null;
+    const made = new Map<string, BodyModel>();
+    const models: BodyModel[] = [];
+    for (const l of looks) {
+      const r = l.next?.recipe;
+      if (r && !made.has(r)) made.set(r, pieces!.model(RECIPES[r]!));
+      models.push(r ? made.get(r)! : await loadPerson(ctx, l.id));
       await rest();
     }
     if (this.gone) return;
-    const { level, anisotropy } = ctx.settings;
     const crowd = new Crowd(graph, goals, ways, plan, 1857);
-    this.view = new CrowdView(crowd, motions, models, plan.looks, plan.shown[level], ctx.query, ctx.groundAt, { skip: level === 'high' ? 0 : level === 'medium' ? 1 : 2, anisotropy, guests: moves ? GUESTS + RIDERS : 0, rows: moves ? rowsOf(motions, moves, plan.looks) : 0 });
+    this.view = new CrowdView(crowd, motions, models, looks, plan.shown[level], ctx.query, ctx.groundAt, { wardrobe: pieces, smooth: ctx.settings.antialias, skip: level === 'high' ? 0 : level === 'medium' ? 1 : 2, anisotropy, guests: moves ? GUESTS + RIDERS : 0, rows: moves ? rowsOf(motions, moves, looks) : 0 });
     this.crowd = crowd;
     ctx.scene.add(this.view.group);
-    if (window.__stats) window.__stats.people = this.view.drawn;
+    if (window.__stats) (window.__stats.people = this.view.drawn), ((window.__stats as unknown as Record<string, unknown>).next = this.view.next?.drawn);
     if (zones && moves && characters) {
       const places = goals.map((g) => ({ building: buildingOf.get(g)!, x: graph.x[g]!, z: graph.z[g]! }));
       const days = new Days(await ctx.assets.json<ScheduleFile>('data/people/schedule.json'), places);
@@ -151,7 +158,7 @@ export class CampusPeople {
   }
 
   /** Work out the day of a place with zones, then let its people in. */
-  private async settle(zones: ZoneFile, moves: MoveFile, characters: CharacterFile, days: Days, trails: CampusTrails, motions: Motions, models: PersonModel[], shown: RoomShown, breathe: () => Promise<void>, doorOf: (goal: number) => string | undefined): Promise<void> {
+  private async settle(zones: ZoneFile, moves: MoveFile, characters: CharacterFile, days: Days, trails: CampusTrails, motions: Motions, models: BodyModel[], shown: RoomShown, breathe: () => Promise<void>, doorOf: (goal: number) => string | undefined): Promise<void> {
     const { ctx } = this;
     const classes = await ctx.assets.json<ClassFile>('data/people/classes.json');
     const hangouts = await ctx.assets.json<HangoutFile>('data/people/hangouts.json');
@@ -324,6 +331,7 @@ export class CampusPeople {
     this.view.update(dt, this.ctx.clock.alpha, this.ctx.camera.position, this.players);
     const b = performance.now();
     this.lifeView?.update(dt, this.ctx.clock.alpha, this.ctx.camera, this.players, this.roomsOf);
+    this.view.flush(this.ctx.camera);
     for (const l of this.lessons) l.now = l.life.now;
     if (this.clubs) {
       const was = this.clubs.open;

@@ -9,16 +9,20 @@ import { type JointFile, Rig } from './rig';
 import { PART } from './material';
 import { CONVERTED_INDEX, Converted } from '../stream/converted';
 
-export interface PersonModel {
+/** What the crowd needs to know of a body, whoever draws it. */
+export interface BodyModel {
   id: string;
   /** Finest first. */
   lods: BufferGeometry[];
   rig: Rig;
-  color: Texture;
-  relief: Texture;
   bones: { head: number; neck: number };
   /** Has a backpack: marked in `_part`.y, so that it can be left out while it stands on the floor. */
   pack: boolean;
+}
+/** A body of public/models/people: pictures of its own, drawn by the crowd's batch. */
+export interface PersonModel extends BodyModel {
+  color: Texture;
+  relief: Texture;
 }
 
 /** Own arrays, tightly packed and all alike, so that every body fits in the same batch. */

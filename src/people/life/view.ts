@@ -9,7 +9,7 @@ import { blinkAt } from '../blink';
 import { pick } from '../clothes';
 import type { CrowdView } from '../crowd/view';
 import type { Track } from '../crowd/bake';
-import type { PersonModel } from '../assets';
+import type { BodyModel } from '../assets';
 import type { Motions } from '../motion';
 import { type RoomLightSource, follow } from '../room-light';
 
@@ -24,6 +24,8 @@ export interface RoomShown {
   triangles: number;
   /** Metres up to which anybody gets level 1, and level 2. */
   far: [number, number];
+  /** Metres up to which nobody has the coarsest body, whatever is left. */
+  near: number;
   /** Metres up to which people indoors and their things are drawn. */
   people: number;
   things: number;
@@ -98,13 +100,16 @@ export class LifeView {
   }
 
   /** Work out every move for every body, a little at a time. */
-  async learn(motions: Motions, models: PersonModel[], breathe: () => Promise<void>): Promise<void> {
+  async learn(motions: Motions, models: BodyModel[], breathe: () => Promise<void>): Promise<void> {
     for (const [i, m] of models.entries()) {
       const mine: Track[] = [];
       for (const name of this.names) {
         const move = own(this.file.moves[name]!, this.crowd.looks[i]!);
         const { frames, seconds } = lengthOf(motions, move);
-        mine.push(this.crowd.book.keep(m.rig, frames, seconds, move.walk ? motions.clip(move.clip).stride[2] : 0, (t, pose) => strike(motions, m.rig, move, t, pose), this.grips));
+        mine.push(this.crowd.book.keep(m.rig, frames, seconds, move.walk ? motions.clip(move.clip).stride[2] : 0, (t, pose) => {
+          strike(motions, m.rig, move, t, pose);
+          this.crowd.bodies[i]!.acting?.finish(pose, move, t);
+        }, this.grips));
         await breathe();
       }
       this.tracks.push(mine);
@@ -125,8 +130,7 @@ export class LifeView {
   private hide(s: number): void {
     if (this.level[s]! < 0) return;
     this.level[s] = this.cast[s] = -1;
-    this.crowd.batch.setVisibleAt(this.base + s, false);
-    this.crowd.casters?.setVisibleAt(this.base + s, false);
+    this.crowd.hide(this.base + s);
   }
   private release(slot: number): void {
     const s = this.place[slot]!;
@@ -139,7 +143,7 @@ export class LifeView {
   /** `roomsOf`: the light of the rooms, or null while they cannot be seen. */
   update(dt: number, alpha: number, camera: PerspectiveCamera, players: readonly { x: number; y: number; z: number }[], roomsOf: (life: Life) => { light: RoomLightSource; zones: ReadonlySet<number> } | null): void {
     const { lives, crowd, shown, list, drawn, things } = this;
-    const { data, batch, casters } = crowd;
+    const { data } = crowd;
     this.time += dt;
     this.frame++;
     // There is one light for rooms: that of the nearest building one can see into.
@@ -214,17 +218,21 @@ export class LifeView {
       const now = this.level[s]!;
       const [d0, d1] = shown.far;
       let level = 3;
-      if (seen)
+      // All their triangles only where enough is left for the others round the table.
+      const most = trianglesOf(look, 0) - trianglesOf(look, 3);
+      if (seen && spare > most * (now === 0 ? 2.6 : 3) && crowd.finest(i, d, now === 0)) {
+        spare -= most;
+        level = 0;
+      } else if (seen)
         for (const k of [1, 2]) {
           const more = trianglesOf(look, k) - trianglesOf(look, 3), held = now >= 0 && now <= k;
-          if (d > (k === 1 ? d0 : d1) * (held ? 1.15 : 1) || more > spare + (held ? 5000 : 0)) continue;
+          if (d > (k === 1 ? d0 : d1) * (held ? 1.15 : 1) || (more > spare + (held ? 5000 : 0) && !(k === 2 && d < shown.near))) continue;
           spare -= more;
           level = k;
           break;
         }
       if (level !== now) {
-        batch.setGeometryIdAt(i, crowd.bodies[look]!.levels[level]!);
-        if (now < 0) batch.setVisibleAt(i, true);
+        crowd.show(i, level);
         this.level[s] = level;
       }
       const size = 0.975 + 0.05 * pick(a.who, 9);
@@ -232,7 +240,7 @@ export class LifeView {
       const [sn, c] = [Math.sin(h) * size, Math.cos(h) * size];
       M.set(c, 0, sn, x, 0, size, 0, y, -sn, 0, c, z, 0, 0, 0, 1);
       if (a.over?.tip) lean(M.elements, tipAt(a.over.t, a.over.long), a.over.tip[0], a.over.tip[1]);
-      batch.setMatrixAt(i, M);
+      crowd.place(i, M);
       data[at + 15] = this.zone[s]!;
       // Hardly anybody sits with a backpack on, and nobody works in one.
       const { pack } = crowd.bodies[look]!.model;
@@ -253,15 +261,9 @@ export class LifeView {
         data[at + 4] = Math.abs(this.yaw[s]!) < 1e-3 ? 0 : this.yaw[s]!;
         data[at + 14] = this.file.moves[a.move]!.shut ? 1 : d < 9 ? blinkAt(this.time, i) : 0;
       } else data[at + 4] = data[at + 14] = 0;
-      if (casters) {
-        const cast = !a.inside && d < 26 ? 1 : -1;
-        if (cast >= 0) casters.setMatrixAt(i, M);
-        if (cast !== this.cast[s]) {
-          if (cast >= 0) casters.setGeometryIdAt(i, crowd.bodies[look]!.shadows[1]!);
-          casters.setVisibleAt(i, cast >= 0);
-          this.cast[s] = cast;
-        }
-      }
+      const cast = !a.inside && d < 26 ? 1 : -1;
+      if (cast >= 0 || cast !== this.cast[s]) crowd.shade(i, cast, M);
+      this.cast[s] = cast;
       if (!seen) continue;
       drawn.inView++;
       drawn.triangles += crowd.bodies[look]!.model.lods[level]!.index!.count / 3;

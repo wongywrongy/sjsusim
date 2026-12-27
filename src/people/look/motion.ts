@@ -8,6 +8,7 @@ import { type Curl, FLAT, RELAXED, curl, handFrame } from '../hands';
 import { type Clip, type Motions, type Pose, newPose, sample } from '../motion';
 import { type Arr, axis, mul, normalize } from '../quat';
 import type { Rig } from '../rig';
+import type { Move } from '../life/moves';
 
 /** Half closed, thumb on the side of the index finger: a runner's hand. */
 const FIST: Curl = [[0.75, 1.15, 0.7], [0.85, 1.2, 0.75], [0.9, 1.25, 0.8], [0.95, 1.25, 0.8]];
@@ -18,6 +19,9 @@ const BUSY = /phone|text|door|reach|wave|drink|write|lamp|arms/;
 const RUN = /jog|run|sprint/;
 const SEAT = /^(sit|sit_talk|sit_down|stand_up)$/;
 const STAND = /^(idle|idle_b|listen|talk)$/;
+
+/** A round of somebody who only stands: the weight goes over once and comes back, with four breaths. Slow, so few pictures a second. */
+const LONG = 17, PER_SECOND = 6;
 
 /** One stay of a foot on the ground, in rounds; it may go past 1. Where the ankle is: x, and z at round 0 if the ground moves back. */
 interface Stay { from: number; to: number; x: number; z: number }
@@ -102,6 +106,45 @@ export class Acting {
     return out;
   }
 
+  standSeconds(name: string): number {
+    return STAND.test(name) ? LONG : this.motions.clip(name).seconds;
+  }
+  static standFrames(motions: Motions, name: string): number {
+    return STAND.test(name) ? LONG * PER_SECOND : Math.max(8, Math.round(motions.clip(name).seconds * PER_SECOND));
+  }
+  /** Standing about, 0 to 1 through a round that closes. */
+  standing(name: string, t: number): Pose {
+    const c = this.motions.clip(name), long = this.standSeconds(name);
+    return this.play(name, t * Math.max(1, Math.round(long / c.seconds)), t * long);
+  }
+
+  /**
+   * For a pose that life/moves.ts has put together and left the rig in: soles on the ground, feet that stay while walking,
+   * free hands that hang outside the clothes with their fingers closed a little. Hands with a place to be stay there.
+   */
+  finish(pose: Pose, m: Move, t: number): void {
+    const { rig } = this;
+    const c = this.motions.clip(m.clip);
+    if (m.walk) {
+      const round = t + c.plant, steps = this.stepsOf(c);
+      const f = (round - Math.floor(round)) * c.frames, g = Math.floor(f) % c.frames;
+      pose.hips[1]! += (steps.lift[g]! * (1 - f + Math.floor(f)) + steps.lift[(g + 1) % c.frames]! * (f - Math.floor(f))) / rig.leg;
+      rig.solve(pose);
+      if (c.down) this.hold(steps, round - Math.floor(round), pose);
+    } else if (!m.seat && !m.kneel) {
+      pose.hips[1]! -= Math.min(this.sole('l'), this.sole('r')) / rig.leg;
+      rig.solve(pose);
+    }
+    const free = SIDES.filter((s) => !m[s]);
+    if (!m.upper && !BUSY.test(m.clip))
+      for (const s of free) {
+        curl(pose, s, RUN.test(m.clip) ? FIST : RELAXED, 0.9);
+        this.thumb(s, 0.75, pose);
+      }
+    if (!m.seat && !/arms|text/.test(`${m.clip} ${m.upper}`)) this.arms(RUN.test(m.clip) ? 0.6 : 1, pose, free);
+    rig.solve(pose);
+  }
+
   /** The motion `name` at `round`, `seconds` on the person's own clock. The rig is solved for it afterwards. */
   play(name: string, round: number, seconds: number, who = 0): Pose {
     const { rig, pose } = this;
@@ -112,7 +155,7 @@ export class Acting {
 
     // Hands first: they do not move anything else.
     if (!BUSY.test(name)) for (const s of SIDES) {
-      const live = 0.08 * Math.sin(seconds * 0.7 + (s === 'l' ? 0 : 2) + who);
+      const live = 0.08 * Math.sin((seconds * 4 * Math.PI) / LONG + (s === 'l' ? 0 : 2) + who);
       curl(pose, s, run ? FIST : RELAXED, run ? 0.75 : 0.95 + live * 0.5);
       this.thumb(s, run ? 0.9 : 0.75);
     } else if (/reach|door/.test(name)) for (const s of SIDES) curl(pose, s, FLAT, 0.3);
@@ -153,7 +196,7 @@ export class Acting {
     tilt('pelvis', 0, 0, 1, 0.045 * side);
     tilt('spine_02', 0, 0, 1, -0.055 * side);
     tilt('neck_01', 0, 0, 1, 0.012 * side);
-    const breath = Math.sin(seconds * 1.55 + who);
+    const breath = Math.sin((seconds * 8 * Math.PI) / LONG + who);
     tilt('spine_03', 1, 0, 0, -0.012 * breath);
     feet.forEach((p, i) => rig.reach(pose, i ? 'foot_r' : 'foot_l', p[0], p[1], p[2], 1));
     rig.solve(pose);
@@ -213,8 +256,8 @@ export class Acting {
   }
 
   /** While a foot is down it moves back exactly as fast as the ground does. */
-  private hold(steps: Steps, round: number): void {
-    const { rig, pose } = this;
+  private hold(steps: Steps, round: number, pose = this.pose): void {
+    const { rig } = this;
     let any = false;
     for (const s of SIDES)
       for (const stay of steps[s])
@@ -231,11 +274,11 @@ export class Acting {
   }
 
   /** Arms hang outside the hoodie and the trousers, never in them. */
-  private arms(much: number): void {
+  private arms(much: number, pose = this.pose, sides: readonly ('l' | 'r')[] = SIDES): void {
     if (!much) return;
-    const { rig, pose } = this;
+    const { rig } = this;
     let any = false;
-    for (const s of SIDES) {
+    for (const s of sides) {
       const k = s === 'l' ? 1 : -1;
       const h = rig.at(`hand_${s}`), e = rig.at(`lowerarm_${s}`), a = rig.at(`upperarm_${s}`);
       const hip = rig.at('pelvis');
@@ -257,8 +300,7 @@ export class Acting {
   }
 
   /** The thumb lies beside the index finger instead of standing off. */
-  private thumb(s: 'l' | 'r', much: number): void {
-    const { pose } = this;
+  private thumb(s: 'l' | 'r', much: number, pose = this.pose): void {
     const k = s === 'l' ? 1 : -1;
     const bend = [0.30, 0.18, 0.22];
     for (let i = 0; i < 3; i++) {

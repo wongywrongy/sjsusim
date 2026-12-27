@@ -2,7 +2,7 @@
  * Clothes for people who are worked out one building after the other: who has some keeps them, nobody gets the same ones
  * as somebody beside them. The rules are those of dealClothes (clothes.ts); this one remembers whom it met. Pure.
  */
-import { type Among, type Dressed, type LookPlan, clothesOf } from '../clothes';
+import { type Among, type Dressed, type LookPlan, alike, clothesOf } from '../clothes';
 
 interface Worn {
   from: number;
@@ -47,10 +47,7 @@ export class Wardrobe {
         const id = 20000 + who + n * 7919;
         const { look, tints } = clothesOf(looks, id, wear);
         let cost = 0;
-        for (const { o, loose } of met) {
-          if (o.look === look) cost += o.top === tints.top && o.bottom === tints.bottom ? (loose ? 7 : 100) : loose ? 0 : o.top === tints.top || looks[look]!.loud ? 12 : 2;
-          else if (!loose && o.top === tints.top) cost += 0.25;
-        }
+        for (const { o, loose } of met) cost += alike(looks, o, { look, top: tints.top, bottom: tints.bottom }, loose);
         if (cost < least) [least, best] = [cost, id];
       }
       this.given.set(who, best!);

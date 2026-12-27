@@ -6,6 +6,8 @@ import { BufferAttribute, BufferGeometry, Sphere, type Texture, Vector3 } from '
 import type { AppContext } from '../../app/context';
 import { stack } from '../assets';
 import { type JointFile, Rig } from '../rig';
+import type { NewModel } from './crowd';
+import type { Recipe } from './recipe';
 
 interface Piece { at: number; count: number; sheet: number; kind: number; slot: number; lods: [number, number][] }
 interface PieceFile { unit: number; blink: number; stride: number; joints: JointFile[]; pieces: Record<string, Piece> }
@@ -53,6 +55,12 @@ export class Wardrobe {
   }
   has(piece: string): boolean {
     return piece in this.file.pieces;
+  }
+
+  /** Somebody for the crowd. */
+  model(r: Recipe): NewModel {
+    const next = this.dress(r.pieces), at = (n: string) => this.file.joints.findIndex((j) => j.name === n);
+    return { id: r.id, lods: next.lods, next, rig: this.rig(), bones: { head: at('head'), neck: at('neck_01') }, pack: r.pieces.includes('bag'), skin: r.skin };
   }
 
   dress(names: readonly string[]): Dressed {

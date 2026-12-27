@@ -107,13 +107,17 @@ describe('clothes', () => {
     dealClothes(scene.visits, looks);
     const mine = new Map<number, number>();
     for (const v of scene.visits) expect(mine.get(v.who) ?? v.dress).toBe((mine.set(v.who, v.dress), v.dress));
-    let twins = 0, met = 0, seen = 0, across = 0;
+    let twins = 0, met = 0, seen = 0, across = 0, faces = 0;
+    const fresh = new Set(looks.flatMap((l, i) => (l.next ? [i] : [])));
     for (let t = 11.7 * H; t < 13 * H; t += 60) {
       const worn = scene.visits.flatMap((v) => v.among.filter((a) => a.from <= t && a.to > t).map((a) => {
         const { look, tints } = clothesOf(looks, v.dress, v.wear);
-        return { loose: !!a.loose, as: `${a.key} ${look} ${tints.top} ${tints.bottom}` };
+        return { loose: !!a.loose, face: fresh.has(look) ? `${a.key} ${look} ${tints.top}` : null, as: `${a.key} ${look} ${tints.top} ${tints.bottom}` };
       }));
       const near = worn.filter((w) => !w.loose).map((w) => w.as), far = worn.filter((w) => w.loose).map((w) => w.as);
+      // In the new look nobody has the same face and the same hoodie as somebody beside them.
+      const known = worn.flatMap((w) => (!w.loose && w.face ? [w.face] : []));
+      faces += known.length - new Set(known).size;
       met += near.length;
       twins += near.length - new Set(near).size;
       seen += far.length;
@@ -121,6 +125,7 @@ describe('clothes', () => {
     }
     expect(met).toBeGreaterThan(4000);
     expect(twins).toBe(0);
+    expect(faces).toBe(0);
     // In two different lines it happens: there are more people than outfits. But seldom.
     expect(across / seen).toBeLessThan(0.1);
   });

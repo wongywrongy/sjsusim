@@ -22,3 +22,4 @@ export const STUDENT: Recipe = {
   top: 0x788778, bottom: 0x404f69, bag: 0x404145, hair: 0x271d18,
   skin: [0.95, 0.99, 1.08],
 };
+export const RECIPES: Readonly<Record<string, Recipe>> = { student: STUDENT };

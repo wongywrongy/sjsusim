@@ -16,7 +16,7 @@ CORD = (660, 850, 300, 40)
 WAKE = .14
 EYE_C, EYE_R = np.array([.0303, -.1301, 1.6615]), .01618
 EYE_MAX = np.radians(82)
-TARGETS = dict(head=(3600, 1500, 420, 90), hands=(2000, 620, 170, 48), hoodie=(2700, 920, 430, 120), hood=(900, 300, 90, 30), jeans=(2000, 760, 300, 130), shoes=(1700, 480, 180, 40),
+TARGETS = dict(head=(3600, 1500, 420, 150), hands=(2000, 620, 170, 48), hoodie=(2700, 920, 430, 120), hood=(900, 300, 90, 30), jeans=(2000, 760, 300, 130), shoes=(1700, 480, 180, 40),
                socks=(120, 60, 0, 0), bag=(1500, 500, 230, 60))
 WEIGHT = dict(head=(.35, 1.2), hands=(.35, 1.2), hoodie=(.30, .8), hood=(.30, .8), jeans=(.30, .8), shoes=(.25, .8), socks=(.1, .2), bag=(.25, .8))
 
@@ -115,9 +115,6 @@ def limbs(name, o):
         return g
     if name in ("hands", "shoes"):
         return [(side(np.ones(len(v), bool), s), 12 if name == "hands" else 16) for s in (1, -1)]
-    if name == "head":
-        n = of("neck_01", "spine_03") > .5
-        return [(np.flatnonzero(~n), 26), (np.flatnonzero((v[:, 2] < 1.60) & (v[:, 1] > -.10)), 14)]
     if name == "bag":       # without the straps
         return [(np.flatnonzero(v[:, 1] > np.percentile(v[:, 1], 35)), 18)]
     return [(np.arange(len(v)), 18)]
@@ -296,7 +293,7 @@ def main():
             k = len(o["v"])
             o = {q: np.concatenate([o[q], c[q]]) for q in ("v", "n", "uv", "w", "blink")}
             t[0] = np.concatenate([t[0], ct + k])
-        if name in ("head", "hands", "hoodie", "hood", "shoes", "bag"):
+        if name in ("hands", "hoodie", "hood", "shoes", "bag"):
             g = limbs(name, {q: o[q][:len(jobs[name][0]["v"])] for q in ("v", "w")})
             o, t[3] = stubs(name, o, g)
         compact(name, o, t)
