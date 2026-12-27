@@ -69,9 +69,9 @@ describe('characters outdoors', () => {
         for (let s = 0; s <= e.length; s += 0.13)
           for (let k = 0; k <= 8; k++) {
             graph.place(e, s, e.lo + ((e.hi - e.lo) * k) / 8, p);
-            for (const [x, z] of spots) best = Math.min(best, Math.hypot(p[0]! - x, p[1]! - z));
+            for (const [x, z] of spots) { const dx = p[0]! - x, dz = p[1]! - z, d = dx * dx + dz * dz; if (d < best) best = d; }
           }
-      return best;
+      return Math.sqrt(best);
     };
     expect(nearest()).toBeLessThan(0.2);
     expect(keepClear(graph, spots)).toBeGreaterThan(0);
