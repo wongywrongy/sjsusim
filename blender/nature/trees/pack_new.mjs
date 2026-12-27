@@ -30,6 +30,7 @@ const SPECIES = {
   plane: { twig: 'planetwig', bough: 'planebough', wood: 'planebark', tone: [0.84, 0.755, 0.82], gain: [1.18, 1.55], green: 0.096 },
   elm: { twig: 'elmtwig', bough: 'elmbough', wood: 'fissured', tone: [1, 1, 1], gain: [1.09, 1.58], green: 0.082 },
   mulberry: { twig: 'mulberrytwig', wood: 'fissured', tone: [1, 1, 1], gain: [1.02, 1.62], green: 0.09 },
+  oak: { twig: 'oaktwig', wood: 'oak', tone: [1, 1, 1], gain: [1.05, 2.0], green: 0.06 },
   fan_palm: { slope: 0.05, raw: 'palms', twig: 'palmfan', wood: 'palmbark', wood2: 'boots', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },
   date_palm: { slope: 0.03, raw: 'palms', twig: 'palmfeather', wood: 'date', tone: [1, 1, 1], gain: [1, 0.94], green: 0.1 },
   clump_palm: { raw: 'palms', twig: 'palmfan', wood: 'date', tone: [1, 1, 1], gain: [1, 1.3], green: 0.1 },

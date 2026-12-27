@@ -123,16 +123,16 @@ OAK = dict(
         yellow=6, others=[2, 4, 5, 7],
     ),
     tree=dict(
-        size=1.05, top=(0.50, 0.10), fork=(-0.08, 0.85, 1.0), rise=(60, 20, 8), lift=(0.02, 0.0), crook=0.15, thick=(0.55, 0.74),
-        outline=(0.6, 0.3), first=0.95, side=2.8, lift2=0.04,
-        aim=(0.44, 0.90, 1.00, 0.52), arch=4,
+        size=1.15, top=(0.50, 0.10), fork=(-0.08, 0.85, 1.0), rise=(60, 20, 8), lift=(0.02, 0.0), crook=0.15, thick=(0.55, 0.74),
+        outline=(0.6, 0.3), first=0.95, side=2.6, lift2=0.04,
+        aim=(0.34, 0.90, 1.08, 0.64), arch=4,
     ),
     bark=dict(tile=(1.0, 2.0), mean=(0.107, 0.093, 0.072)),
     limits=(14_400, 2_800),
     shapes=[
-        dict(name="oak_0", height=10.4, radius=4.8, base=2.3, dbh=0.60, limbs=7, spread=0.90, lean=0.04),
-        dict(name="oak_1", height=14.0, radius=5.2, base=2.9, dbh=0.78, limbs=9, spread=0.65, lean=0.06),
-        dict(name="oak_2", height=17.6, radius=6.4, base=3.7, dbh=0.94, limbs=11, spread=0.55, lean=0.03),
+        dict(name="oak_0", height=10.4, radius=5.4, base=1.9, dbh=0.60, limbs=13, spread=0.90, lean=0.04),
+        dict(name="oak_1", height=13.2, radius=6.5, base=2.2, dbh=0.78, limbs=13, spread=0.90, lean=0.06),
+        dict(name="oak_2", height=17.6, radius=6.4, base=3.7, dbh=0.94, limbs=12, spread=0.55, lean=0.03),
     ],
 )
 
