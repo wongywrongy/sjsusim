@@ -2,27 +2,33 @@
  * The new cars (part D1). `loadCars` reads the files once; `field` draws any number of parked cars, one draw call per
  * shape and level; `driveable` gives one car as separate named parts, for the player to open, sit in and drive.
  */
-import { Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferGeometry, type Material, Matrix4, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { Color, DataTexture, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferGeometry, type Material, Matrix4, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import type { AppContext } from '../app/context';
 import type { QualityLevel } from '../../shared/types';
-import { type CarState, FINISHES, PANELS, STANCES, TYPES } from './catalog';
+import { type CarState, type CarType, FINISHES, PANELS, STANCES, TYPES } from './catalog';
 import { createCarMaterial, createPaneMaterial } from './material';
-import { type CarModel, LEVELS, MOVING, assemble, join, keyOf, partsOf, readModel, triangles, weight, wheelAt, wheelParts } from './model';
+import { type CarFacts, type CarModel, LEVELS, MOVING, assemble, join, keyOf, partsOf, readModel, readWheels, triangles, weight, wheelAt, wheelParts } from './model';
 import { loadShape, loadSheet } from './pictures';
 import { createContactMaterial } from '../streets/cars/material';
 
-/** Meters up to which each level is drawn. */
-export const REACH: Record<QualityLevel, [number, number, number, number]> = { low: [4, 9, 22, 100], medium: [6, 16, 42, 220], high: [10, 30, 80, 480] };
+type Four = [number, number, number, number];
+/** Meters up to which each level is drawn, how many cars get it at most, and how many get a patch of shade. */
+export const SHARE: Record<QualityLevel, { reach: Four; most: Four; shade: number }> = {
+  low: { reach: [3, 8, 22, 100], most: [1, 2, 6, 40], shade: 20 },
+  medium: { reach: [6, 16, 42, 220], most: [1, 3, 10, 90], shade: 40 },
+  high: { reach: [10, 30, 80, 480], most: [3, 8, 30, 400], shade: 120 },
+};
 const ATTRIBUTES = { carPaint: 4, carSecond: 4, carState: 4, carWear: 2 } as const;
 const WHERE = { ...PANELS, satin: 7, stripe: 8 } as const;
 
+const fail = (why: string): never => { throw new Error(why); };
 const color = new Color();
 /** What one car tells the shader, in the order of ATTRIBUTES. */
 export function look(s: CarState): number[][] {
   const lights = (s.lights.head ? 1 : 0) + (s.lights.tail ? 2 : 0) + (s.lights.brake ? 4 : 0);
   const a = color.setHex(s.paint).toArray();
   const b = s.second ? color.setHex(s.second.color).toArray() : [0, 0, 0];
-  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights, s.open], [s.dent, FINISHES.indexOf(s.mods.finish)]];
+  return [[...a, s.metallic ? 1 : 0], [...b, s.second ? WHERE[s.second.on] : 0], [s.dirt, s.tint, s.plate + 4 * lights, s.open], [s.dent, FINISHES.indexOf(s.mods.finish) + (s.mods.redBrakes ? 8 : 0)]];
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -54,103 +60,202 @@ function put(mesh: InstancedMesh, i: number, m: Matrix4, values: number[][]): vo
 }
 
 export interface CarNumbers { cars: number; shown: number[]; draws: number; triangles: number; textureMB: number; geometryMB: number }
+/** Where a car stands as the player sees it now. */
+export interface Place {
+  /** Not farther than this, meters; 0: hidden. */
+  reach: number;
+  /** Under a deck: no sun to keep off the ground, so no shadow. */
+  roofed: boolean;
+}
+export interface FieldOptions {
+  /** Hides cars behind walls and decks. */
+  place?: (i: number, eye: Vector3) => Place;
+}
+type Shape = ReturnType<typeof assemble>;
+interface Type { model: CarModel; near: Promise<void> | null; solid: Material | null; shapes: Map<string, Shape> }
+const OPEN: Place = { reach: Infinity, roofed: false };
 
-export async function loadCars(ctx: AppContext) {
+/**
+ * `types`: which files to read now (the lighter levels; a near model and its sheet follow when somebody comes close).
+ * `prepare`: called with every material before its first draw.
+ */
+export async function loadCars(ctx: AppContext, types: readonly CarType[] = Object.keys(TYPES) as CarType[], prepare: (m: Material) => void = () => {}) {
   const { parseGLB } = await import('../app/gltf');
   const read = async (file: string) => parseGLB(await ctx.assets.buffer(`models/cars/${file}.glb`), ctx.renderer, '');
-  const [car, wheels, sheet, shape] = await Promise.all([read(TYPES.rear_drive_coupe.file), read('wheels'), loadSheet(ctx), loadShape(ctx, TYPES.rear_drive_coupe.file)]);
-  const model = readModel(car, wheels, car.userData as { axles: [number, number][]; radius: number });
-  const pictures = { color: sheet.color, relief: sheet.relief, shape: shape.texture };
-  const solid = createCarMaterial(pictures, true), plain = createCarMaterial(pictures, false), pane = createPaneMaterial(pictures);
-  const shapes = new Map<string, ReturnType<typeof assemble>>();
-  const shapeOf = (s: CarState, level: number) => {
-    const k = `${s.type}|${keyOf(s.mods)}|${level}`;
-    let g = shapes.get(k);
-    if (!g) shapes.set(k, (g = assemble(model, s.mods, level)));
+  const [sheet, shared] = await Promise.all([loadSheet(ctx), read('wheels').then((g) => readWheels(g))]);
+  // the far material never looks at a sheet of normals; it only needs something bound
+  const none = new DataTexture(new Uint8Array(4), 1, 1);
+  none.needsUpdate = true;
+  const plain = createCarMaterial({ color: sheet.color, relief: sheet.relief, shape: none }, false), pane = createPaneMaterial({ color: sheet.color, relief: sheet.relief, shape: none });
+  prepare(plain), prepare(pane);
+  let textureBytes = sheet.bytes;
+  const known = new Map<CarType, Type>();
+  await Promise.all(types.map(async (type) => {
+    const far = await read(`${TYPES[type].file}_far`);
+    known.set(type, { model: readModel(far, far.userData as CarFacts, shared), near: null, solid: null, shapes: new Map() });
+  }));
+  const typeOf = (type: CarType): Type => known.get(type) ?? fail(`car type "${type}" was not loaded`);
+  /** Reads the near model and its sheet, once. */
+  const near = (type: CarType): Promise<void> => {
+    const t = typeOf(type);
+    return (t.near ??= Promise.all([read(TYPES[type].file), loadShape(ctx, TYPES[type].file)]).then(([file, shape]) => {
+      textureBytes += shape.bytes;
+      t.solid = createCarMaterial({ color: sheet.color, relief: sheet.relief, shape: shape.texture }, true);
+      prepare(t.solid);
+      readModel(file, file.userData as CarFacts, shared, t.model);
+    }));
+  };
+  const shapeOf = (s: CarState, level: number): Shape => {
+    const t = typeOf(s.type), k = `${keyOf(s.mods, level)}|${level}`;
+    let g = t.shapes.get(k);
+    if (!g) t.shapes.set(k, (g = assemble(t.model, s.mods, level)));
     return g;
   };
-  const textureMB = (sheet.bytes + shape.bytes) / 1e6;
-  return { model, textureMB, shapeOf, materials: { solid, plain, pane }, field: (states: CarState[]) => createField(states), driveable: (s: CarState) => createDriveable(s) };
+  return {
+    near, shapeOf, plain, pane,
+    model: (type: CarType) => typeOf(type).model,
+    get textureMB() { return textureBytes / 1e6; },
+    field: (states: CarState[], options: FieldOptions = {}) => createField(states, options),
+    /** Needs `near(s.type)` first. */
+    driveable: (s: CarState) => createDriveable(s),
+  };
 
-  function createField(states: CarState[]) {
+  function createField(states: CarState[], { place = () => OPEN }: FieldOptions) {
     const group = new Group();
     group.name = 'cars';
+    const { reach, most, shade } = SHARE[ctx.quality];
     // the shade under each car, which no shadow of the sun gives in the open shade or at night
-    const contact = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createContactMaterial(), Math.max(1, states.length));
+    const contact = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createContactMaterial(), Math.max(1, Math.min(states.length, shade)));
     contact.name = 'cars:contact';
     contact.renderOrder = 2;
     contact.count = 0;
     group.add(contact);
-    const pools = new Map<string, { solid: InstancedMesh; pane: InstancedMesh | null }>();
+    interface Pool { solid: InstancedMesh; pane: InstancedMesh | null; size: number }
+    const pools = new Map<string, Pool>();
     const levels = states.map(() => -1);
-    const reach = REACH[ctx.quality];
-    let numbers: CarNumbers = { cars: states.length, shown: [0, 0, 0, 0], draws: 0, triangles: 0, textureMB, geometryMB: 0 };
-    let stale = true;
-    /** The level of a car at a distance; it changes back only 8% later, so a car on the line doesn't flicker. */
-    const levelAt = (d: number, now: number) => {
-      for (let l = 0; l < LEVELS; l++) if (d < reach[l]! * (now >= 0 && now <= l ? 1.08 : 1)) return l;
-      return -1;
-    };
+    const roofed = states.map(() => false);
+    const values = states.map(look);
+    const matrices = states.map((s) => standing(s));
+    const seen = new Vector3(Infinity, 0, 0);
+    let forced = -1, stale = true, gone = false;
+    let numbers: CarNumbers = { cars: states.length, shown: [0, 0, 0, 0], draws: 0, triangles: 0, textureMB: 0, geometryMB: 0 };
+
+    /** The nearest cars get the fine levels, as many as the quality allows. A car keeps its level until another is clearly nearer, so nothing flickers. */
+    function deal(eye: Vector3): void {
+      const near_: { i: number; d: number }[] = [];
+      states.forEach((s, i) => {
+        const p = place(i, eye), d = Math.hypot(s.x - eye.x, s.z - eye.z, eye.y - s.y - 1.2);
+        roofed[i] = p.roofed;
+        if (d < Math.min(p.reach, reach[3]) * (levels[i]! >= 0 ? 1.05 : 1)) near_.push({ i, d: levels[i]! >= 0 && levels[i]! < 3 ? d * (0.94 - 0.02 * (3 - levels[i]!)) : d });
+        else if (levels[i] !== -1) (levels[i] = -1), (stale = true);
+      });
+      near_.sort((a, b) => a.d - b.d);
+      let level = 0, count = 0;
+      for (const { i, d } of near_) {
+        while (level < LEVELS && (count >= most[level]! || d >= reach[level]!)) level++, (count = 0);
+        let l = level < LEVELS ? level : -1;
+        if (l >= 0) count++;
+        if (l === 0 && !typeOf(states[i]!.type).model.near) (l = 1), void near(states[i]!.type).then(() => { if (!gone) seen.x = Infinity; });
+        if (l !== levels[i]) (levels[i] = l), (stale = true);
+      }
+    }
+    function pool(s: CarState, level: number, roof: boolean, size: number): Pool {
+      const k = `${s.type}|${keyOf(s.mods, level)}|${level}${level === 3 && roof ? '|roofed' : ''}`;
+      let p = pools.get(k);
+      if (p && p.size < size) {
+        for (const m of [p.solid, p.pane]) if (m) group.remove(m), m.geometry.dispose(), m.dispose();
+        p = undefined;
+      }
+      if (!p) {
+        const g = shapeOf(s, level), n = Math.min(states.length, Math.max(4, Math.ceil(size * 1.5)));
+        p = { solid: many(g.solid, level ? plain : typeOf(s.type).solid!, n, `cars:${k}`), pane: g.pane ? many(g.pane, pane, n, `cars:${k}:pane`) : null, size: n };
+        if (level === 3 && !roof) {
+          // all cars throw the shadow of the lightest shape: the ones drawn finer stand at the end of its list, for the sun only
+          const m = p.solid;
+          m.castShadow = true;
+          m.onBeforeShadow = () => { m.count = m.userData.all as number; };
+          m.onAfterShadow = () => { m.count = m.userData.own as number; };
+        }
+        group.add(p.solid);
+        if (p.pane) (p.pane.renderOrder = 3), group.add(p.pane);
+        pools.set(k, p);
+      }
+      return p;
+    }
     function fill(): void {
-      for (const p of pools.values()) p.solid.count = p.pane ? (p.pane.count = 0) : 0;
-      const shown = [0, 0, 0, 0];
-      const m = new Matrix4(), under = new Matrix4(), size = new Vector3();
+      for (const p of pools.values()) (p.solid.count = 0), (p.solid.userData = { own: 0, all: 0 }), p.pane && (p.pane.count = 0);
+      const shown = [0, 0, 0, 0], under = new Matrix4(), size = new Vector3();
       contact.count = 0;
+      const lists = new Map<string, number[]>();
       states.forEach((s, i) => {
         const level = levels[i]!;
         if (level < 0) return;
         shown[level]!++;
-        const k = `${s.type}|${keyOf(s.mods)}|${level}`;
-        let p = pools.get(k);
-        if (!p) {
-          const g = shapeOf(s, level);
-          const most = states.filter((o) => o.type === s.type && keyOf(o.mods) === keyOf(s.mods)).length;
-          p = { solid: many(g.solid, level < 2 ? solid : plain, most, `cars:${k}`), pane: g.pane ? many(g.pane, pane, most, `cars:${k}:pane`) : null };
-          p.solid.castShadow = true;
-          group.add(p.solid);
-          if (p.pane) (p.pane.renderOrder = 3), group.add(p.pane);
-          pools.set(k, p);
-        }
-        standing(s, m);
-        const v = look(s);
-        if (level < 3) {
+        const k = `${s.type}|${keyOf(s.mods, level)}|${level}|${level === 3 && roofed[i] ? 1 : 0}`;
+        (lists.get(k) ?? lists.set(k, []).get(k)!).push(i);
+        if (level < 3 && contact.count < contact.instanceMatrix.count) {
           const { width, length } = TYPES[s.type];
-          under.copy(m).scale(size.set(width + 1.4, 1, length + 1.4));
+          under.copy(matrices[i]!).scale(size.set(width + 1.4, 1, length + 1.4));
           under.elements[13] += 0.012;
           contact.setMatrixAt(contact.count++, under);
         }
-        put(p.solid, p.solid.count++, m, v);
-        if (p.pane) put(p.pane, p.pane.count++, m, v);
       });
-      numbers = { ...numbers, shown, draws: 0, triangles: 0, geometryMB: 0 };
+      for (const list of lists.values()) {
+        const s = states[list[0]!]!, level = levels[list[0]!]!, p = pool(s, level, roofed[list[0]!]!, list.length);
+        for (const i of list) {
+          put(p.solid, p.solid.count++, matrices[i]!, values[i]!);
+          if (p.pane) put(p.pane, p.pane.count++, matrices[i]!, values[i]!);
+        }
+        p.solid.userData = { own: list.length, all: list.length };
+      }
+      // the shadows of the finer ones
+      const fine = new Map<CarType, number[]>();
+      states.forEach((s, i) => { if (levels[i]! >= 0 && levels[i]! < 3 && !roofed[i]) (fine.get(s.type) ?? fine.set(s.type, []).get(s.type)!).push(i); });
+      for (const [type, list] of fine) {
+        const own = pools.get(`${type}||3`)?.solid.userData.own as number | undefined ?? 0;
+        const before = pools.get(`${type}||3`), p = pool(states[list[0]!]!, 3, false, own + list.length);
+        if (p !== before && own) states.forEach((s, i) => { if (s.type === type && levels[i] === 3 && !roofed[i]) put(p.solid, p.solid.count++, matrices[i]!, values[i]!); });
+        let n = own;
+        for (const i of list) put(p.solid, n++, matrices[i]!, values[i]!);
+        p.solid.userData = { own, all: n };
+      }
+      numbers = { cars: states.length, shown, draws: 0, triangles: 0, textureMB: textureBytes / 1e6, geometryMB: 0 };
       for (const p of pools.values()) for (const mesh of [p.solid, p.pane]) {
         if (!mesh) continue;
-        mesh.visible = mesh.count > 0;
-        if (!mesh.count) continue;
+        const own = mesh.count, all = Math.max(own, (mesh.userData.all as number | undefined) ?? 0);
+        mesh.visible = all > 0;
+        if (!all) continue;
+        mesh.count = all;
         mesh.computeBoundingSphere();
-        numbers.draws++;
-        numbers.triangles += mesh.count * triangles(mesh.geometry);
+        mesh.count = own;
+        if (own) numbers.draws++;
+        numbers.triangles += own * triangles(mesh.geometry);
       }
       contact.visible = contact.count > 0;
       contact.instanceMatrix.needsUpdate = true;
       if (contact.count) contact.computeBoundingSphere(), numbers.draws++, (numbers.triangles += contact.count * 2);
-      numbers.geometryMB = [...shapes.values()].reduce((n, g) => n + weight(g.solid) + weight(g.pane), 0) / 1e6;
+      for (const t of known.values()) for (const g of t.shapes.values()) numbers.geometryMB += (weight(g.solid) + weight(g.pane)) / 1e6;
     }
     return {
       group,
       states,
       get numbers() { return numbers; },
       /** Call after changing a state. */
-      changed() { stale = true; },
+      changed() {
+        states.forEach((s, i) => { values[i] = look(s); standing(s, matrices[i]); });
+        stale = true;
+        seen.x = Infinity;
+      },
       /** `force`: one level for all, for looking at it. */
       update(eye: Vector3, force = -1) {
-        states.forEach((s, i) => {
-          const l = force >= 0 ? force : levelAt(Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), levels[i]!);
-          if (l !== levels[i]) (levels[i] = l), (stale = true);
-        });
+        if (force >= 0) {
+          if (force !== forced || stale) levels.fill(force), (stale = true);
+        } else if (!(seen.distanceToSquared(eye) < 0.25)) seen.copy(eye), deal(eye);
+        forced = force;
         if (stale) fill(), (stale = false);
       },
       dispose() {
+        gone = true;
         for (const p of pools.values()) for (const mesh of [p.solid, p.pane]) mesh?.geometry.dispose(), mesh?.dispose();
         contact.geometry.dispose(), (contact.material as Material).dispose(), contact.dispose();
         group.removeFromParent();
@@ -160,6 +265,8 @@ export async function loadCars(ctx: AppContext) {
 
   /** Separate parts under one group: body, door_L, door_R, seat_L, seat_R, steering, wheel_FL, wheel_FR, wheel_RL, wheel_RR. Doors turn about y, the steering wheel about its own axis, wheels about x. */
   function createDriveable(s: CarState): Group {
+    const { model, solid } = typeOf(s.type);
+    if (!solid) return fail(`the near model of "${s.type}" is not here yet`);
     const group = new Group();
     group.name = `car:${s.id}`;
     const v = look(s), one = new Matrix4();
@@ -179,7 +286,7 @@ export async function loadCars(ctx: AppContext) {
       parent.add(g);
       return g;
     };
-    const fixed = partsOf(s.mods, 0).filter((n) => !(MOVING as readonly string[]).includes(n)).map((n) => model.parts.get(n)!);
+    const fixed = partsOf(model, s.mods, 0).filter((n) => !(MOVING as readonly string[]).includes(n)).map((n) => model.parts.get(n)!);
     const body = node('body');
     body.position.y = down;
     const own = (kind: 'solid' | 'pane') => fixed.filter((p) => p[kind]).map((p) => ({ shape: p[kind]!, m: new Matrix4().makeTranslation(p.at) }));

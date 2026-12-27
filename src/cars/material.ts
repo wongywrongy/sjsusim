@@ -26,7 +26,7 @@ const SLOTS: [name: string, r: number, g: number, b: number, rough: number, meta
   ['decal', 1, 1, 1, 0.5, 0, 1],
   ['under', 0.006, 0.006, 0.006, 0.95, 0, 0.3],
   ['disc', 0.3, 0.3, 0.3, 0.34, 0.9, 1],
-  ['caliper', 0.45, 0.02, 0.02, 0.35, 0, 1],
+  ['caliper', 0.36, 0.36, 0.35, 0.42, 0.6, 1],
   ['led_white', 0.8, 0.82, 0.85, 0.25, 0, 1],
   ['led_red', 0.55, 0.012, 0.01, 0.25, 0, 1],
   ['mirror', 0.8, 0.8, 0.8, 0.03, 1, 1],
@@ -41,7 +41,7 @@ const at = (name: string): number => {
 };
 const is = (...names: string[]) => names.map((n) => `slot == ${at(n)}`).join(' || ');
 
-/** Instance data. paint: rgb, flakes. second: rgb, where (0 none, 1..6 panel, 7 satin film, 8 stripe). state: dirt, tint, plate + 4 * lights, open sky. wear: dent, rim finish. */
+/** Instance data. paint: rgb, flakes. second: rgb, where (0 none, 1..6 panel, 7 satin film, 8 stripe). state: dirt, tint, plate + 4 * lights, open sky. wear: dent, rim finish + 8 for red brakes. */
 const VERT_PARS = /* glsl */ `#include <common>
 attribute vec4 _surf;
 attribute vec4 carPaint;
@@ -147,10 +147,13 @@ const FRAG = /* glsl */ `
 			carCoat = on == 7 ? 0.0 : 1.0;
 		}
 	} else if ( slot == ${at('rim')} ) {
-		int finish = int( vCarWear.y + 0.5 );
+		int finish = int( mod( vCarWear.y + 0.5, 8.0 ) );
 		if ( finish == 1 ) { c = vec3( 0.012 ); s.xy = vec2( 0.25, 0.0 ); }
 		else if ( finish == 2 ) { c = vec3( 0.30, 0.185, 0.085 ); s.xy = vec2( 0.34, 0.8 ); }
 		else if ( finish == 3 ) { c = vec3( 0.72 ); s.xy = vec2( 0.3, 0.0 ); }
+	} else if ( slot == ${at('caliper')} && vCarWear.y > 7.5 ) {
+		c = vec3( 0.45, 0.02, 0.02 );
+		s.xy = vec2( 0.35, 0.0 );
 	}
 	vec2 p = vCarUv;
 	if ( slot != ${at('paint')} && layer > 0 ) {

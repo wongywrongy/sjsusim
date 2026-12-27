@@ -5,6 +5,7 @@ import coupe as C
 import coupe_lines as K
 import kit
 from mesh import FRONT, REAR, SIDE, TOP, Part, box, components, face_normals, fine, grid, inside, join, lathe, outward, panel, pick, rot, soft, tube, unit
+from pieces import corners, faces, mesh_uv, mirror_shape, push, ribbon, sink, sorted_line
 from surface import smooth
 
 SK = C.SKIN
@@ -47,15 +48,6 @@ def trim_edge(o):
     if o == "mouth":
         return (0.010, 0.060, IN_FRONT, "under")
     return None
-
-
-def push(v, d):
-    v = np.asarray(v, float)
-    return lambda P, N: P + v * d
-
-
-def sink(d):
-    return lambda P, N: P - N * d
 
 
 def tag(part):
@@ -114,14 +106,6 @@ def split_side(d, front):
     return r + [s]
 
 
-def faces(p, m):
-    F = p.F[m]
-    use, inv = np.unique(F, return_inverse=True)
-    r = Part()
-    r.P, r.N, r.uv, r.slot, r.layer, r.tag, r.F = p.P[use], p.N[use], p.uv[use], p.slot[use], p.layer[use], p.tag[use], inv.reshape(-1, 3)
-    return r
-
-
 def blades(view, tops, bottoms, back, thick, slot, deep):
     """Upright slats in an opening: from top points to bottom points, set back from the surface."""
     out = Part()
@@ -138,12 +122,6 @@ def blades(view, tops, bottoms, back, thick, slot, deep):
             s.F, s.N = s.F[:, ::-1], -s.N
         out = out + s
     return out
-
-
-def mesh_uv(p, size=0.055):
-    p.uv = p.P[:, [1, 2]] / size
-    p.layer[:] = kit.LAYERS.index("mesh")
-    return p
 
 
 def face(d):
@@ -219,37 +197,6 @@ def head(d, only_line=False):
     return out, lens
 
 
-def sorted_line(a, b):
-    a, b = (a, b) if a[0] < b[0] else (b, a)
-    return [a[0], b[0]], [a[1], b[1]]
-
-
-def ribbon(line, half, deep, light, side, way, view):
-    """A flat bar of light with dark flanks that reach back into the lamp."""
-    t = unit(np.gradient(line, axis=0))
-    m = unit(np.cross(t, way))
-    f = grid(np.stack([line - m * half, line - way * half * 0.5, line + m * half], 1), light)
-    w = grid(np.stack([line - m * half + way * deep, line - m * half], 1), side) + grid(np.stack([line + m * half, line + m * half + way * deep], 1), side)
-    for q in (f, w):
-        A, B, D = (q.P[q.F[:, j]] for j in range(3))
-        n = np.cross(B - A, D - A)
-        want = -np.asarray(way) if q is f else None
-        if want is not None:
-            if (n @ want).sum() < 0:
-                q.F, q.N = q.F[:, ::-1], -q.N
-        else:
-            c = line.mean(0)
-            _ = c
-            k = len(line)
-            mid = line[np.argmin(((((A + B + D) / 3)[:, None] - line[None]) ** 2).sum(-1), 1)]
-            bad = (n * ((A + B + D) / 3 - mid - way * deep / 2)).sum(1) < 0
-            q.F[bad] = q.F[bad][:, ::-1]
-            q.N = face_normals(q.P, q.F)
-            _ = k
-    _ = view
-    return f + w
-
-
 def tail(d, only_line=False):
     """Tail lights: one band across the car under the lip; in each end the light folds down and back in."""
     deep = 0.050
@@ -317,33 +264,7 @@ def badges():
 
 
 def mirror():
-    """Door mirror: a rounded shell in body color, its lower part and rim black, glass set back in it, on a black arm that
-    stands on the door."""
-    c, wide, up, down, deep = np.array([1.945, 0.872, 0.962]), 0.114, 0.092, 0.054, 0.122
-
-    def ring(a, s, back):
-        """A ring of the shell: a rounded rectangle, `s` of its full size, `back` meters behind the widest one."""
-        e = 2 / 2.7
-        co, si = np.cos(a), np.sin(a)
-        y = wide * np.sign(co) * np.abs(co) ** e * s
-        z = np.where(si > 0, up, down) * np.sign(si) * np.abs(si) ** e * s
-        t = (y / wide + 1) / 2                                                  # 0 at the car, 1 at the tip
-        return np.stack([c[0] + back * (1 - 0.18 * t) + 0.046 * t ** 1.6 + 0.10 * z, c[1] + y, c[2] + z * (1 - 0.16 * t) + 0.012 * t], -1)
-    dome = [(np.cos(q) ** (2 / 2.3), -deep * np.sin(q) ** (2 / 2.3)) for q in np.linspace(0, np.pi / 2, 13)]
-    upper = outward(grid(np.array([ring(np.linspace(0, np.pi, 33), s, b) for s, b in dome]), "paint"))
-    lower = outward(grid(np.array([ring(np.linspace(np.pi, 2 * np.pi, 33), s, b) for s, b in dome]), "gloss"))
-    a = np.linspace(0, 2 * np.pi, 49)
-    rim = grid(np.array([ring(a, s, b) for s, b in ((0.90, -0.012), (0.905, 0.003), (0.94, 0.008), (0.98, 0.005), (1.0, 0.0))]), "gloss")
-    g = ring(a[:-1], 0.90, -0.009)
-    k = len(g)
-    glass = Part(np.concatenate([g, g.mean(0)[None]]), None, np.stack([np.arange(k), (np.arange(k) + 1) % k, np.full(k, k)], -1), "mirror")
-    if glass.N[:, 0].mean() < 0:
-        glass = glass.flipped()
-    if rim.N[2 * len(a):3 * len(a), 0].mean() < 0:
-        rim = rim.flipped()
-    foot = outward(tube(spline_([(1.872, 0.664, 0.888), (1.880, 0.710, 0.896), (1.893, 0.755, 0.910), (1.905, 0.805, 0.930)], 9), np.array([0.042, 0.038, 0.034, 0.031, 0.029, 0.029, 0.030, 0.032, 0.033]), "gloss", 12, flat=0.52))
-    pad = box((1.868, 0.688, 0.876), (0.128, 0.030, 0.040), 0.013, "gloss", 2)
-    return upper + lower + rim + glass + foot + pad
+    return mirror_shape()
 
 
 def spline_(p, n):
@@ -570,7 +491,7 @@ def cabin(d):
     frame = box((1.912, 0, 0.858), (0.022, 0.252, 0.132), 0.008, "gloss", 1, turn=None)
     vents = join([kit.sign("vent", [qd(np.array([1.918, s, 0.800]), *k, 0.060, 0.024) for k in ((-1, 1), (1, 1), (1, -1), (-1, -1))], "decal") for s in (0.0, 0.565, -0.565)])
     console = box((2.24, 0, 0.36), (1.10, 0.215, 0.30), 0.045, "plastic", 2).moved(fn=lambda p: p + np.stack([0 * p[:, 0], 0 * p[:, 0], np.where(p[:, 2] > 0.4, 0.10 * smooth(2.05, 1.80, p[:, 0]) + 0.045 * smooth(2.45, 2.52, p[:, 0]), 0)], -1))
-    lever = tube([(2.13, 0.0, 0.50), (2.118, 0.0, 0.585)], 0.009, "chrome", 6) + box((2.116, 0, 0.605), (0.046, 0.046, 0.052), 0.021, "plastic", 2) + lathe([(0.05, 0.500), (0.036, 0.530), (0.012, 0.560)], 12, "cloth", axis="z").moved(by=(2.13, 0, 0))
+    lever = tube([(2.13, 0.0, 0.50), (2.118, 0.0, 0.585)], 0.009, "chrome", 6) + box((2.116, 0, 0.605), (0.046, 0.046, 0.052), 0.021, "plastic", 2) + lathe([(0.012, 0.560), (0.036, 0.530), (0.05, 0.500)], 12, "cloth", axis="z").moved(by=(2.13, 0, 0))
     brake_ = tube([(2.42, -0.045, 0.520), (2.25, -0.045, 0.560)], 0.013, "plastic", 6)
     floor = grid(np.array([[(a, v, 0.215 + (0.12 if a < 1.5 else 0)) for v in y(0.70, 5)] for a in (1.32, 1.58, 2.30, 3.10)]), "carpet")
     if floor.N[0, 2] < 0:
@@ -700,25 +621,6 @@ def far_lights(d, level):
         g.N[:] = -way
         out = out + g
     return out
-
-
-def corners(line, n):
-    """The n points that keep a line's bends."""
-    keep = [0, len(line) - 1]
-    while len(keep) < min(n, len(line)):
-        best = (0, None)
-        for a, b in zip(sorted(keep)[:-1], sorted(keep)[1:]):
-            if b - a < 2:
-                continue
-            s = unit(line[b] - line[a])
-            v = line[a + 1:b] - line[a]
-            e = np.linalg.norm(v - (v @ s)[:, None] * s, axis=1)
-            if e.max() > best[0]:
-                best = (e.max(), a + 1 + int(e.argmax()))
-        if best[1] is None:
-            break
-        keep.append(best[1])
-    return np.array(sorted(keep))
 
 
 _ = components

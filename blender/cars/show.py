@@ -1,7 +1,7 @@
 """Pictures of the files the game loads: reads public/models/cars/*.glb back, puts the car together and renders it on
 the second machine. What is wrong in the export is wrong here too.
 
-    node tools/blender.mjs --gpu blender/cars/show.py -- views=front34,rear34 [level=0] [mode=look|zebra|clay|wire] [rim=split]
+    node tools/blender.mjs --gpu blender/cars/show.py -- car=coupe views=front34,rear34 [level=0] [mode=look|zebra|clay|wire] [rim=split]
         [parts=lip_stock,exhaust_stock] [drop=0] [camber=0] [color=8a1a20] [name=show] [open=0] [size=1100x620] [samples=96]
 """
 import json
@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 # color, roughness, metal, coat; the same table as src/cars/material.ts
 LOOK = {"paint": ((0.23, 0.012, 0.018), 0.36, 0.3, 1), "gloss": ((0.006,) * 3, 0.10, 0, 0), "trim": ((0.018,) * 3, 0.62, 0, 0), "gap": ((0.003,) * 3, 0.9, 0, 0), "rubber": ((0.017,) * 3, 0.85, 0, 0), "rim": ((0.36, 0.37, 0.38), 0.28, 0.9, 0),
         "chrome": ((0.75, 0.76, 0.77), 0.10, 1, 0), "bucket": ((0.030, 0.030, 0.032), 0.32, 0.3, 0), "amber": ((0.30, 0.10, 0.012), 0.2, 0.1, 0), "cloth": ((0.050, 0.050, 0.053), 0.9, 0, 0), "liner": ((0.07, 0.068, 0.065), 0.95, 0, 0),
-        "plastic": ((0.034, 0.034, 0.036), 0.55, 0, 0), "decal": ((0.5,) * 3, 0.5, 0, 0), "under": ((0.006,) * 3, 0.95, 0, 0), "disc": ((0.30,) * 3, 0.34, 0.9, 0), "caliper": ((0.45, 0.02, 0.02), 0.35, 0, 0), "led_white": ((0.8, 0.82, 0.85), 0.25, 0, 0),
+        "plastic": ((0.034, 0.034, 0.036), 0.55, 0, 0), "decal": ((0.5,) * 3, 0.5, 0, 0), "under": ((0.006,) * 3, 0.95, 0, 0), "disc": ((0.30,) * 3, 0.34, 0.9, 0), "caliper": ((0.36, 0.36, 0.35), 0.42, 0.6, 0), "led_white": ((0.8, 0.82, 0.85), 0.25, 0, 0),
         "led_red": ((0.55, 0.012, 0.010), 0.25, 0, 0), "mirror": ((0.80,) * 3, 0.03, 1, 0), "carpet": ((0.014,) * 3, 0.98, 0, 0), "exhaust": ((0.50, 0.49, 0.47), 0.18, 1, 0), "glass": ((0.10, 0.115, 0.11), 0.0, 0, 0), "cover": ((0.95,) * 3, 0.0, 0, 0), "red": ((0.60, 0.02, 0.02), 0.0, 0, 0)}
 
 
@@ -49,6 +49,7 @@ def load(path):
 
 
 MATS = {}
+SHAPE = ["coupe"]
 
 
 def material(name, mode, color, slots, tint):
@@ -96,13 +97,18 @@ def material(name, mode, color, slots, tint):
         sheet = os.path.join(ROOT, ".tmp", "cars", "sheet", "color.png")
         if os.path.exists(sheet) and os.path.exists(os.path.join(ROOT, ".tmp", "cars", "sheet", "relief.png")) and name not in ("paint", "glass", "cover", "red"):
             pictures(t, b, name, c)
+    if mode == "back" and name not in ("glass", "cover", "red"):                              # faces that look the wrong way, invisible in the game, are magenta
+        out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
+        geo, em, mx = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeMixShader")
+        em.inputs[0].default_value, em.inputs[1].default_value = (1, 0, 0.8, 1), 12
+        t.links.new(geo.outputs["Backfacing"], mx.inputs[0]); t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(em.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], out.inputs[0])
     MATS[name] = m
     return m
 
 
 def true_normal(t):
     """The normal of the designed surface, as baked by shape.py."""
-    f = os.path.join(ROOT, ".tmp", "cars", "sheet", "coupe_shape.bin")
+    f = os.path.join(ROOT, ".tmp", "cars", "sheet", SHAPE[0] + "_shape.bin")
     if not os.path.exists(f):
         return None
     N, k = t.nodes.new, t.links.new
@@ -222,16 +228,23 @@ VIEWS = {"front34": (40, 6.6, 1.55, 50, (0, 0, 0.55)), "side": (90, 8.2, 1.05, 6
          "seam": (140, 2.6, 1.15, 85, (0.62, 1.95, 0.80)), "arch": (72, 2.4, 0.85, 110, (0.88, -1.28, 0.60))}
 
 
+def load_car(name):
+    """Near model, lighter levels and all wheels that fit: ({node: primitives}, facts)."""
+    at = lambda f: os.path.join(ROOT, "public/models/cars", f + ".glb")
+    car, info = load(at(name))
+    return {**load(at("wheels"))[0], **car, **load(at(name + "_far"))[0]}, info
+
+
 def build(opt, at=(0, 0, 0)):
-    car, info = load(os.path.join(ROOT, "public/models/cars/coupe.glb"))
-    rims, _ = load(os.path.join(ROOT, "public/models/cars/wheels.glb"))
+    car, info = load_car(opt["car"])
+    rims = car
     slots, lv = info["slots"], opt["level"]
     I = np.eye(3)
     at = np.array(at, float)
     drop = np.array([0, -opt["drop"], 0])
     count = 0
     if lv == 0:
-        for n in ["body", "cabin", "door_L", "door_R", "seat_L", "seat_R", "steering"] + opt["parts"]:
+        for n in ["body", "cabin", "door_L", "door_R", "seat_L", "seat_R", "steering"] + [p for p in opt["parts"] if p in car]:
             M = I
             if opt["open"] and n in ("door_L", "door_R"):
                 a = math.radians(-opt["open"] if n == "door_L" else opt["open"])
@@ -242,7 +255,7 @@ def build(opt, at=(0, 0, 0)):
         put(car["far%d" % lv], I, at + drop, opt, slots, "far")
         count += len(car["far%d" % lv][0]["F"])
     c = math.radians(opt["camber"])
-    for z, x in info["axles"]:
+    for z, x, r, *_ in info["axles"]:
         for s in (1, -1):
             # the wheel's own axis is y in the build, here x after the turn below
             spin = np.array([[0, 0, 0], [0, 0, 0], [0, 0, 0]], float)
@@ -253,7 +266,7 @@ def build(opt, at=(0, 0, 0)):
                 nd = "%s_%s_%d" % (opt["rim"], kind, lv)
                 if nd in rims:
                     q = rims[nd]
-                    put(q, M, at + [s * (x + opt["out"]), info["radius"], z], opt, slots, nd)
+                    put(q, M, at + [s * (x + opt["out"]), r, z], opt, slots, nd)
                     count += len(q[0]["F"])
     print("[show] level %d: %d triangles" % (lv, count))
     return count
@@ -263,8 +276,12 @@ def run(args):
     a = dict(q.split("=", 1) for q in args if "=" in q)
     h = a.get("color", "7a1018")
     rgb = tuple(((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4))
-    opt = dict(level=int(a.get("level", 0)), mode=a.get("mode", "look"), color=rgb, rim=a.get("rim", "split"), parts=[p for p in a.get("parts", "lip_stock,exhaust_stock").split(",") if p], drop=float(a.get("drop", 0)), camber=float(a.get("camber", 0)),
+    opt = dict(car=a.get("car", "coupe"), level=int(a.get("level", 0)), mode=a.get("mode", "look"), color=rgb, rim=a.get("rim", {"coupe": "split"}.get(a.get("car", "coupe"), "")), parts=[p for p in a.get("parts", "lip_stock,exhaust_stock").split(",") if p], drop=float(a.get("drop", 0)), camber=float(a.get("camber", 0)),
                open=float(a.get("open", 0)), tint=float(a.get("tint", 1)), out=float(a.get("out", 0)))
+    SHAPE[0] = opt["car"]
+    if not opt["rim"]:
+        import fleet
+        opt["rim"] = fleet.load(opt["car"]).rims[0]
     scene.reset()
     gpu.enable_optix()
     if opt["mode"] == "zebra":

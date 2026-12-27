@@ -1,7 +1,7 @@
 /** Puts the car on the street or into an empty bay of South Garage and holds the camera. */
 import { Group, InstancedMesh, type Material, Mesh, MeshBasicMaterial, Object3D } from 'three';
 import type { AppContext } from '../../src/app/context';
-import { type CarMods, type CarState, STOCK, dealCar } from '../../src/cars/catalog';
+import { type CarMods, type CarState, type CarType, TYPES, dealCar, stock } from '../../src/cars/catalog';
 import { type CarField, type Cars, loadCars } from '../../src/cars/index';
 import { takeGarageLight } from '../../src/garage/index';
 import { type Cars as OldCars, createCars } from '../../src/streets/cars/draw';
@@ -16,6 +16,9 @@ export interface Shown {
 }
 interface Place { x: number; y: number; z: number; yaw: number; slope: [number, number]; garage?: ParkedCar['garage'] }
 const DEG = Math.PI / 180;
+/** The old shape next to each new type. */
+const OLD: Partial<Record<CarType, ParkedCar['shape']>> = { rear_drive_coupe: 'hatch', compact_crossover: 'crossover' };
+const ALL = Object.keys(TYPES) as CarType[];
 /** The right-hand lane of East San Fernando Street beside the Engineering Building, driving away from 7th Street. */
 const STREET = { x: -10.4, z: -206.7, yaw: Math.atan2(-70.66, 40.95) };
 
@@ -42,10 +45,13 @@ export function createStage() {
     // nose out, so the front shows
     return { x, y, z, yaw: Math.PI - bearing * DEG + Math.PI, slope: [ex, ez], garage: { id, level: 2, roof: false, edge } };
   };
+  /** &type=crossover: a file name, or a type's own name. */
+  const typeOf = (o: Record<string, string>): CarType => (Object.keys(TYPES) as CarType[]).find((k) => k === o.type || TYPES[k].file === (o.type ?? 'coupe'))!;
   function state(o: Record<string, string>, p: Place): CarState {
-    const s = o.seed !== undefined ? dealCar('lab', Number(o.seed), 'rear_drive_coupe', o.tuned === undefined ? undefined : Number(o.tuned)) : { ...dealCar('lab', 1, 'rear_drive_coupe', 0), paint: 0x8a1019, metallic: true, second: null, dirt: 0.08, tint: 0.1, dent: 0, mods: { ...STOCK } };
+    const type = typeOf(o);
+    const s = o.seed !== undefined ? dealCar('lab', Number(o.seed), type, o.tuned === undefined ? undefined : Number(o.tuned)) : { ...dealCar('lab', 1, type, 0), paint: 0x8a1019, metallic: true, second: null, dirt: 0.08, tint: 0.1, dent: 0, mods: stock(type) };
     const mods = { ...s.mods } as Record<string, unknown>;
-    for (const k of Object.keys(STOCK)) if (o[k] !== undefined) mods[k] = typeof STOCK[k as keyof CarMods] === 'boolean' ? o[k] === '1' : o[k];
+    for (const k of Object.keys(s.mods)) if (o[k] !== undefined) mods[k] = typeof s.mods[k as keyof CarMods] === 'boolean' ? o[k] === '1' : o[k];
     const lit = Number(o.lights ?? 0);
     const second = o.second?.split(':');
     return {
@@ -59,7 +65,7 @@ export function createStage() {
     const [fx, fz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
     return Array.from({ length: 7 }, (_, i) => {
       const d = (i - 3) * 5.6, x = p.x + fx * d, z = p.z + fz * d;
-      const s = dealCar(`lab${i}`, Number(o.seed ?? 20) + i, 'rear_drive_coupe', o.tuned === undefined ? undefined : Number(o.tuned));
+      const s = dealCar(`lab${i}`, Number(o.seed ?? 20) + i, o.type === 'all' ? ALL[i % ALL.length]! : typeOf(o), o.tuned === undefined ? undefined : Number(o.tuned));
       return { ...s, x, z, y: ctx.groundAt(x, z), yaw: p.yaw, slope: p.slope };
     });
   }
@@ -72,8 +78,7 @@ export function createStage() {
       ctx = c;
       ctx.scene.add(holder);
       await ctx.track((async () => {
-        cars = await loadCars(ctx);
-        if (!location.search.includes('nogarage')) for (const m of Object.values(cars.materials) as Material[]) takeGarageLight(m);
+        cars = await loadCars(ctx, ALL, (m: Material) => void takeGarageLight(m));
       })());
     },
     async set(s: Shown) {
@@ -85,12 +90,14 @@ export function createStage() {
       field = old = null;
       holder.clear();
       if (s.who === 'old') {
-        const car: ParkedCar = { id: 'lab', spot: 'lab', shape: (s.look.shape ?? 'hatch') as ParkedCar['shape'], color: s.look.paint ? parseInt(s.look.paint, 16) : 0x8a1019, metallic: true, dirt: 0.08, x: place.x, y: place.y, z: place.z, yaw: place.yaw, slope: place.slope, ...(place.garage ? { garage: place.garage } : {}) };
+        const car: ParkedCar = { id: 'lab', spot: 'lab', shape: (s.look.shape ?? OLD[typeOf(s.look)] ?? 'sedan') as ParkedCar['shape'], color: s.look.paint ? parseInt(s.look.paint, 16) : 0x8a1019, metallic: true, dirt: 0.08, x: place.x, y: place.y, z: place.z, yaw: place.yaw, slope: place.slope, ...(place.garage ? { garage: place.garage } : {}) };
         old = await createCars(ctx, [car]);
         if (s.black) strip(old.group);
         holder.add(old.group);
       } else {
-        field = cars.field(s.who === 'row' ? row(s.look, place) : [state(s.look, place)]);
+        const states = s.who === 'row' ? row(s.look, place) : [state(s.look, place)];
+        await Promise.all([...new Set(states.map((c) => c.type))].map((t) => cars.near(t)));
+        field = cars.field(states);
         holder.add(field.group);
         this.update();
         if (s.black) strip(field.group);

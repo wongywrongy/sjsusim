@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Thins out what blender/cars/build.py made (.tmp/cars/raw) into the files the game loads: public/models/cars/<name>.glb.
+// Thins out what blender/cars/build.py made (.tmp/cars/raw) into the files the game loads: public/models/cars/<name>.glb
+// with the near model and <name>_far.glb with the three lighter levels. A type's own wheels go into the same two files;
+// wheels.glb holds the coupe's and the after-market ones.
 //
-//   node blender/cars/pack.mjs [coupe] [wheels]
+//   node blender/cars/pack.mjs coupe crossover wheels
 //
 // The simplifier only leaves out vertices, it never moves one, so every corner that stays lies exactly on the designed
 // surface and keeps its exact normal (16 bits an axis). _SURF: material slot, sky, picture layer, panel.
@@ -13,6 +15,8 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true;
+/** How much the turn of the paint's normals counts in the near model, beside its outline: its real normals come from the baked sheet. */
+const NEAR_PAINT = Number(process.env.NEAR_PAINT ?? 0.7);
 const TYPES = { f4: Float32Array, u1: Uint8Array, u4: Uint32Array };
 /** Triangles of a wheel at each level. */
 const WHEEL = { spin: [1800, 700, 220, 0], far: [0, 0, 0, 999], still: [240, 0, 0, 0], stillR: [240, 0, 0, 0] };
@@ -143,6 +147,8 @@ function thin(p, goal, { hard = false, normal = 0.35, paint = 1 } = {}) {
   if (hard) flags.push('Permissive');
   let [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, q.half && !q.level ? kept(q) : null, goal * 3, 1, flags);
   if (index.length / 3 > goal * 1.25 && !hard) return thin(p, goal, { hard: true, normal: normal * 0.6, paint });
+  // pruning must never drop a whole part (a mirror, a wheel well): then it stays, a little heavier
+  if (!index.length || error * MeshoptSimplifier.getScale(q.position, 3) > 0.12) [index, error] = MeshoptSimplifier.simplifyWithAttributes(q.index, q.position, 3, a, 7, w, null, goal * 3, 1, flags.filter((f) => f !== 'Prune'));
   const done = flat(weld(q, index));
   return { ...done, error: error * MeshoptSimplifier.getScale(q.position, 3) };
 }
@@ -191,35 +197,37 @@ class Glb {
 const tris = (p) => p.index.length / 3;
 function pack(name) {
   const raw = read(name);
-  const glb = new Glb();
+  const near = new Glb(), far = new Glb();
   const report = [];
-  if (name === 'wheels') {
-    for (const p of raw.parts) {
-      const kind = p.name.split('_')[1];
-      WHEEL[kind].forEach((goal, level) => {
-        if (!goal) return;
-        const q = thin(p, goal, { hard: level > 1 });
-        glb.node(`${p.name}_${level}`, [glb.primitive(q, 0)], [0, 0, 0]);
-        report.push([`${p.name}_${level}`, tris(q), q.error]);
-      });
-    }
-  } else {
-    const names = [...new Set(raw.parts.map((p) => p.name))];
-    for (const n of names) {
-      const mine = raw.parts.filter((p) => p.name === n);
-      const done = mine.map((p) => {
-        const q = thin(p, p.goal, { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : 0.7 });
-        return [p.half ? { ...join_([q, mirrored(q)]), error: q.error, reversed: q.reversed } : q, p.pane ? 1 : 0];
-      });
-      const groups = [0, 1].map((m) => done.filter((d) => d[1] === m).map((d) => d[0])).filter((g) => g.length);
-      glb.node(n, groups.map((g) => glb.primitive(join_(g), done.find((d) => d[0] === g[0])[1])), mine[0].origin);
-      if (n.endsWith('_L') && !names.includes(n.replace('_L', '_R'))) glb.node(n.replace('_L', '_R'), groups.map((g) => glb.primitive(mirrored(join_(g)), done.find((d) => d[0] === g[0])[1])), [-mine[0].origin[0], mine[0].origin[1], mine[0].origin[2]]);
-      done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed]));
-    }
-    glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, slots: raw.slots, layers: raw.layers };
+  for (const p of raw.parts.filter((q) => q.wheel)) {
+    const kind = p.name.split('_')[1];
+    WHEEL[kind].forEach((goal, level) => {
+      if (!goal) return;
+      const q = thin(p, goal, { hard: level > 1 });
+      const glb = level && name !== 'wheels' ? far : near;
+      glb.node(`${p.name}_${level}`, [glb.primitive(q, 0)], [0, 0, 0]);
+      report.push([`${p.name}_${level}`, tris(q), q.error]);
+    });
   }
-  const bytes = glb.write(join(root, `public/models/cars/${name}.glb`));
-  console.log(`${name}.glb ${(bytes / 1048576).toFixed(2)} MB`);
+  const body = raw.parts.filter((p) => !p.wheel);
+  const names = [...new Set(body.map((p) => p.name))];
+  for (const n of names) {
+    const mine = body.filter((p) => p.name === n);
+    const glb = mine[0].level ? far : near;
+    const done = mine.map((p) => {
+      const q = thin(p, p.goal, { hard: (p.level ?? 0) >= 2, paint: p.level ? 1 : NEAR_PAINT });
+      return [p.half ? { ...join_([q, mirrored(q)]), error: q.error, reversed: q.reversed } : q, p.pane ? 1 : 0];
+    });
+    const groups = [0, 1].map((m) => done.filter((d) => d[1] === m).map((d) => d[0])).filter((g) => g.length);
+    // the wing stands out against the sky, so the lighter levels wear it too
+    for (const file of n === 'spoiler_wing' ? [near, far] : [glb]) file.node(n, groups.map((g) => file.primitive(join_(g), done.find((d) => d[0] === g[0])[1])), mine[0].origin);
+    if (n.endsWith('_L') && !names.includes(n.replace('_L', '_R'))) glb.node(n.replace('_L', '_R'), groups.map((g) => glb.primitive(mirrored(join_(g)), done.find((d) => d[0] === g[0])[1])), [-mine[0].origin[0], mine[0].origin[1], mine[0].origin[2]]);
+    done.forEach(([q, m], i) => report.push([n + (m ? ' pane' : ''), tris(q), q.error, mine[i].wrong, q.reversed]));
+  }
+  if (names.length) for (const glb of [near, far]) glb.json.scenes[0].extras = { axles: raw.axles, radius: raw.radius, length: raw.length, tire: raw.tire, slots: raw.slots, layers: raw.layers };
+  const save = (glb, file) => console.log(`${file}.glb ${(glb.write(join(root, `public/models/cars/${file}.glb`)) / 1048576).toFixed(2)} MB`);
+  save(near, name);
+  if (far.parts.length) save(far, `${name}_far`);
   for (const [n, t, e, wrong, back] of report) console.log(`  ${n.padEnd(20)} ${String(t).padStart(6)} triangles, off by ${(1000 * e).toFixed(2)} mm${wrong > 0.01 ? `, ${(100 * wrong).toFixed(1)}% of faces against their normal` : ''}${back ? `, ${back} reversed` : ''}`);
 }
-for (const n of process.argv.length > 2 ? process.argv.slice(2) : ['coupe', 'wheels']) pack(n);
+for (const n of process.argv.slice(2)) pack(n);

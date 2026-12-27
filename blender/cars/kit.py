@@ -2,7 +2,7 @@
 Material slots and picture layers are shared by all cars; the order here is the order in src/cars/material.ts."""
 import numpy as np
 
-from mesh import Part, box, grid, join, lathe, outward, rot, tube, unit
+from mesh import Part, box, face_normals, grid, join, lathe, outward, rot, tube, unit
 
 SLOTS = ["paint", "gloss", "trim", "gap", "rubber", "rim", "chrome", "glass", "cover", "red", "bucket", "amber", "cloth", "liner", "plastic", "decal", "under", "disc", "caliper", "led_white", "led_red", "mirror", "carpet", "exhaust"]
 LAYERS = ["plain", "sidewall", "tread", "mesh", "facets", "cloth", "grain", "rotor", "signs"]
@@ -34,20 +34,25 @@ def layered(part):
     return part
 
 
-def wheel_far(name, n=12):
-    """A wheel for 50 m and more: tire and a flat disc as bright as the rim is on average. y toward the outside."""
+def wheel_far(n=12, r=0.325, width=0.235, rim=0.243, arms=5, slot="rim"):
+    """A wheel for 40 m and more: tire, a dark disc and flat arms on it. y toward the outside."""
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
-    ring = lambda x, r: np.stack([r * np.cos(a), np.full(n, x), r * np.sin(a)], -1)
-    R = 0.325 / np.cos(np.pi / n) ** 0.5
-    t = grid(np.stack([ring(-0.11, R), ring(0.105, R), ring(0.112, 0.225)], 0), "rubber", wrap=True)
+    ring = lambda y, q: np.stack([q * np.cos(a), np.full(n, y), q * np.sin(a)], -1)
+    R, w = r / np.cos(np.pi / n) ** 0.5, width / 2
+    t = grid(np.stack([ring(-w, R), ring(w - 0.012, R), ring(w - 0.005, rim - 0.018)], 0), "rubber", wrap=True)
     mid = np.stack([np.arange(n), (np.arange(n) + 1) % n, np.full(n, n)], -1)
-    d = Part(np.concatenate([ring(0.085, 0.226), [[0, 0.085, 0]]]), None, mid, "disc" if name != "split" else "rim")
+    d = Part(np.concatenate([ring(w - 0.032, rim - 0.017), [[0, w - 0.032, 0]]]), None, mid, "disc")
+    k = np.pi / arms * 0.52
+    g = 2 * np.pi * np.arange(arms) / arms + np.pi / 2
+    q = rim - 0.02
+    P = np.stack([np.stack([q * np.cos(g + s), 0 * g + w - 0.022, q * np.sin(g + s)], -1) for s in (-k, k)] + [np.stack([-0.06 * np.cos(g), 0 * g + w - 0.022, -0.06 * np.sin(g)], -1)], 1).reshape(-1, 3)
+    d = d + Part(P, None, np.arange(3 * arms).reshape(-1, 3), slot)
     for p in (t, d):
-        A, B, C_ = (p.P[p.F[:, k]] for k in range(3))
+        A, B, C_ = (p.P[p.F[:, j]] for j in range(3))
         c = np.cross(B - A, C_ - A)
-        m = (A + B + C_) / 3
-        if (c * (m - [0, 0, 0])).sum() < 0:
-            p.F, p.N = p.F[:, ::-1], -p.N
+        bad = (c * ((A + B + C_) / 3 * ([1, 0, 1] if p is t else [0, 1, 0]))).sum(1) < 0
+        p.F[bad] = p.F[bad][:, ::-1]
+        p.N = face_normals(p.P, p.F)
     return t + d
 
 
@@ -116,7 +121,7 @@ def seat(slot="cloth"):
     return a + b + head + posts + rail
 
 
-def steering(r=0.182):
+def steering(make="Hyunday", r=0.182):
     """The wheel in its own plane: 0 is the hub, the driver sits toward +u."""
     g = np.linspace(0, 2 * np.pi, 40, endpoint=False)
     flat = np.where(np.sin(g) < -0.86, 0.95, 1.0)
@@ -125,26 +130,55 @@ def steering(r=0.182):
     arms = join([box((-0.010, s * 0.115, 0.006), (0.018, 0.13, 0.036), 0.007, "trim", 1) for s in (-1, 1)]) + box((-0.010, 0, -0.105), (0.018, 0.046, 0.12), 0.007, "trim", 1)
     column = tube([(-0.02, 0, 0), (-0.22, 0, 0)], 0.036, "plastic", 10)
     stalks = join([tube([(-0.05, s * 0.03, 0.0), (-0.055, s * 0.15, 0.022)], 0.007, "plastic", 6) for s in (-1, 1)])
-    return rim_ + hub + arms + column + stalks + emblem(0.032).moved(by=(0.0135, 0, -0.002))
+    return rim_ + hub + arms + column + stalks + emblem(0.032, make=make).moved(by=(0.0135, 0, -0.002))
 
 
-def emblem(size, slot="chrome", deep=0.0025):
-    """The badge of Hyunday: two upright bands, square and apart, and between them a third one folded like a paper roof: it
-    climbs to a sharp fold in the middle that stands out toward you. Flat in the y z plane, facing +u, `size` wide."""
+def emblem(size, slot="chrome", deep=0.0025, make="Hyunday"):
+    """The badge of a make, our own drawings (spec.py, MAKES). Flat in the y z plane, facing +u, `size` wide; from +u, +y is right.
+    Hyunday: two upright bands and between them a third one folded like a paper roof. Toyoga: half a disc on a straight bar, the
+    sun on the horizon. Merced-Benz: a narrow shield split by one diagonal. Fjord: an F in a hexagonal nut. Tezla: a flat ring
+    open at the bottom with a small ripple in the gap."""
     out = Part()
 
-    def slab(q, h):
-        q, h = np.array(q) * size, np.array(h) * deep
-        c = q.mean(0)
+    def slab(q, h=1.0):
+        """A convex plate with slanted edges; h: how far each corner stands out."""
+        nonlocal out
+        q, h = np.array(q, float) * size, np.broadcast_to(np.asarray(h, float), (len(q),)) * deep
+        n, c = len(q), q.mean(0)
         top = c + (q - c) * [0.90, 0.95]
-        A = np.concatenate([np.stack([np.zeros(4), *q.T], -1), np.stack([h, *top.T], -1)])
-        return sum((Part(A[f], None, [[0, 1, 2], [0, 2, 3]], slot) for f in ([4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7])), Part())
-    for s in (-1, 1):
-        a, b = sorted((s * 0.5, s * 0.33))
-        out = out + slab([(a, -0.36), (b, -0.36), (b, 0.36), (a, 0.36)], [1, 1, 1, 1])
-        q = [(-0.285, -0.30), (0.0, 0.02), (0.0, 0.30), (-0.285, -0.02)]
-        h = [0.5, 2.2, 2.2, 0.5]
-        out = out + slab(q if s < 0 else [(-y, z) for y, z in q[::-1]], h if s < 0 else h[::-1])
+        A = np.concatenate([np.stack([np.zeros(n), *q.T], -1), np.stack([h, *top.T], -1)])
+        for f in [list(range(n, 2 * n))] + [[i, (i + 1) % n, (i + 1) % n + n, i + n] for i in range(n)]:
+            out = out + Part(A[f], None, [[0, i, i + 1] for i in range(1, len(f) - 1)], slot)
+    arc = lambda a, b, r, n: [(r * np.cos(t), r * np.sin(t)) for t in np.linspace(np.radians(a), np.radians(b), n)]
+
+    def ring_(a, b, r0, r1, n):
+        i, o = arc(a, b, r0, n + 1), arc(a, b, r1, n + 1)
+        for k in range(n):
+            slab([i[k], o[k], o[k + 1], i[k + 1]])
+    if make == "Toyoga":
+        slab([(-0.5, -0.27), (0.5, -0.27), (0.46, -0.14), (-0.46, -0.14)])
+        q = [(y, z - 0.06) for y, z in arc(0, 180, 0.36, 13)]
+        for k in range(12):                                                    # a dome of twelve wedges, high in the middle
+            slab([(0.0, -0.06), q[k], q[k + 1]], [2.2, 0.6, 0.6])
+    elif make == "Merced-Benz":
+        slab([(-0.29, 0.50), (-0.33, -0.12), (0.20, 0.50)], [0.8, 0.8, 1.6])
+        slab([(0.29, 0.50), (-0.30, -0.22), (0.0, -0.52), (0.33, -0.12)], [1.6, 0.8, 0.8, 1.0])
+    elif make == "Fjord":
+        ring_(30, 390, 0.37, 0.50, 6)
+        slab([(-0.17, -0.24), (-0.06, -0.24), (-0.06, 0.24), (-0.17, 0.24)], 1.5)
+        slab([(-0.06, 0.13), (0.19, 0.13), (0.19, 0.24), (-0.06, 0.24)], 1.5)
+        slab([(-0.06, -0.05), (0.12, -0.05), (0.12, 0.06), (-0.06, 0.06)], 1.5)
+    elif make == "Tezla":
+        ring_(-58, 238, 0.39, 0.50, 20)
+        w = [(y, -0.41 + 0.045 * np.sin(y * 26)) for y in np.linspace(-0.20, 0.20, 9)]
+        for a, b in zip(w[:-1], w[1:]):
+            slab([a, b, (b[0], b[1] + 0.065), (a[0], a[1] + 0.065)])
+    else:
+        for s in (-1, 1):
+            a, b = sorted((s * 0.5, s * 0.33))
+            slab([(a, -0.36), (b, -0.36), (b, 0.36), (a, 0.36)])
+            q, h = [(-0.285, -0.30), (0.0, 0.02), (0.0, 0.30), (-0.285, -0.02)], [0.5, 2.2, 2.2, 0.5]
+            slab(q if s < 0 else [(-y, z) for y, z in q[::-1]], h if s < 0 else h[::-1])
     return out
 
 
@@ -181,8 +215,8 @@ def tire(r=0.325, width=0.235, rim=0.243, k=48):
 def barrel(rim=0.236, width=0.200, face=0.088, k=48, slot="rim"):
     """The drum of the rim: outer lip, a step, and the inside you see between the spokes."""
     w = width / 2
-    prof = [(rim - 0.004, w + 0.004), (rim + 0.003, w), (rim + 0.001, w - 0.007), (rim - 0.010, w - 0.012), (rim - 0.020, face - 0.030), (rim - 0.030, face - 0.080), (rim - 0.030, -w + 0.02), (rim - 0.008, -w)]
-    return lathe(prof, k, slot, sharp=50)
+    drum = [(rim - 0.008, -w), (rim - 0.030, -w + 0.02), (rim - 0.030, face - 0.080), (rim - 0.020, face - 0.030), (rim - 0.010, w - 0.012), (rim - 0.004, w + 0.004)]
+    return lathe(drum, k, slot, sharp=50) + lathe([(rim - 0.004, w + 0.004), (rim + 0.004, w), (rim + 0.007, w - 0.010)], k, slot, sharp=80)
 
 
 def spoke(rows, slot="rim", deep=0.030):
@@ -213,10 +247,10 @@ def around(part, n, start=0.0):
     return out
 
 
-def center(r=0.066, h=0.074, bolts=5, slot="rim"):
+def center(r=0.066, h=0.074, bolts=5, slot="rim", make="Hyunday"):
     hub = lathe([(0.0, h), (0.028, h), (0.031, h - 0.003), (0.033, h - 0.010), (r - 0.008, h - 0.012), (r, h - 0.020), (r + 0.004, h - 0.050)], 30, slot, sharp=40)
     nut = lathe([(0.0, h - 0.002), (0.008, h - 0.003), (0.0095, h - 0.014)], 6, "chrome", sharp=20).moved(by=(0.0485, 0, 0))
-    return hub + around(nut, bolts, 18) + emblem(0.034).moved(turn=[[0, -1, 0], [1, 0, 0], [0, 0, 1]]).moved(by=(0, h, 0))
+    return hub + around(nut, bolts, 18) + emblem(0.034, make=make).moved(turn=[[0, -1, 0], [1, 0, 0], [0, 0, 1]]).moved(by=(0, h, 0))
 
 
 def rim_split():
@@ -229,7 +263,7 @@ def rim_split():
 def rim_fan():
     """Design B, after market: ten narrow blades, dished toward the hub, with a stepped lip and open nuts."""
     a = spoke([(0.052, 0, 0.030, 0.034, 0.003), (0.090, 0, 0.018, 0.036, 0.003), (0.135, 0, 0.0145, 0.044, 0.003), (0.180, 0, 0.0145, 0.056, 0.003), (0.214, 0, 0.022, 0.066, 0.003)], deep=0.026)
-    lip = lathe([(0.236, 0.106), (0.2385, 0.100), (0.232, 0.094), (0.221, 0.072), (0.212, 0.066), (0.206, 0.060)], 48, "rim", sharp=40)
+    lip = lathe([(0.206, 0.060), (0.212, 0.066), (0.221, 0.072), (0.232, 0.094), (0.2385, 0.100), (0.236, 0.106)], 48, "rim", sharp=40)
     rivets = around(lathe([(0.0, 0.0075), (0.0032, 0.006), (0.0038, 0.0)], 5, "chrome", sharp=20).moved(by=(0.2165, 0.066, 0)), 30)
     return barrel(face=0.07) + around(a, 10, 90) + lip + rivets + center(h=0.044)
 
@@ -279,3 +313,25 @@ def fitted(make, k=1.028):
 
 
 RIMS = {"split": fitted(rim_split), "fan": fitted(rim_fan), "disc": fitted(rim_disc)}
+
+
+def wheel(car, name):
+    """A type's own wheel from designs.py: (rim, tire with brake disc, caliper) at the tire's true size.
+    arms: how many times `rows` stand round the hub; rows: spokes as in spoke(), heights measured from the tire's outer face."""
+    q = {**car.d["rims"][name]}
+    r, w, seat_ = car.radii[0], car.tw[0], car.radii[0] - q.get("wall", 0.105)          # the tire's wall is what is left beside the rim
+    k = seat_ / 0.236
+    out = (w - 0.235) / 2
+    p = barrel(face=q.get("face", 0.088))
+    for rows, slot, *more in q["arms"]:
+        n = more[0] if more else q.get("n", 5)
+        p = p + around(spoke(rows, slot, deep=q.get("deep", 0.030)), n, q.get("start", 90) + (more[1] if len(more) > 1 else 0))
+    if q.get("dish"):                                                                   # a closed face between the arms
+        p = p + lathe(q["dish"][0], 60, q["dish"][1], sharp=60)
+    if q.get("lip"):
+        p = p + lathe([(0.206, 0.060), (0.212, 0.066), (0.221, 0.072), (0.232, 0.094), (0.2385, 0.100), (0.236, 0.106)], 48, "rim", sharp=40)
+    p = p + center(h=q.get("hub", 0.074), bolts=q.get("bolts", 5), slot=q.get("hub_slot", "rim"), make=car.spec["make"])
+    p.P = p.P * [k, 1, k] + [0, out, 0]
+    b = min(0.160 * k, seat_ - 0.052)
+    turn = tire(r, w, seat_ + 0.007) + brake(b).moved(by=(0, out, 0))
+    return p, turn, caliper(b).moved(by=(0, out, 0))

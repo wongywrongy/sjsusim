@@ -1,7 +1,7 @@
 """Builds a car on the second machine: cuts the surface, makes the parts, measures how much sky every corner sees,
 and writes dense parts to .tmp/cars/raw/<car>.{json,bin}. blender/cars/pack.mjs thins them out into the game's GLB.
 
-    node tools/blender.mjs --gpu blender/cars/build.py
+    node tools/blender.mjs --gpu blender/cars/build.py -- coupe wheels        or any type in designs.py: -- crossover
 """
 import json
 import os
@@ -14,15 +14,13 @@ sys.path.insert(0, os.path.dirname(HERE))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from lib import gpu, paths, scene  # noqa: E402
-import coupe  # noqa: E402
-import coupe_lines  # noqa: E402
-import coupe_parts  # noqa: E402
+import fleet  # noqa: E402
 import kit  # noqa: E402
-from mesh import Dense, Part, join  # noqa: E402
+from mesh import Part, join  # noqa: E402
 from surface import even  # noqa: E402
 
 T0 = time.time()
-TRACK = (0.7060, 0.7625)            # middle of the wheels from the middle of the car: tires flush with the fenders
+CAR = None
 
 
 def say(*a):
@@ -64,8 +62,8 @@ def sky(jobs, reach=0.9, samples=96):
     s.render.bake.use_selected_to_active = False
     out = []
     for part, around in jobs:
-        o = as_object("bake", part, coupe.L)
-        others = [as_object("near%d" % i, p, coupe.L) for i, p in enumerate(around) if len(p.F)]
+        o = as_object("bake", part, CAR.L)
+        others = [as_object("near%d" % i, p, CAR.L) for i, p in enumerate(around) if len(p.F)]
         bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
         others.append(bpy.context.object)
         a = o.data.color_attributes.new("sky", "FLOAT_COLOR", "POINT")
@@ -109,7 +107,7 @@ class Raw:
 
     def part(self, name, part, sky_, **more):
         """glTF axes: x left, y up, z forward; the car's middle on the ground at 0."""
-        at = np.asarray(more.pop("at", (coupe.L / 2, 0, 0)), float)
+        at = np.asarray(more.pop("at", (CAR.L / 2, 0, 0)), float)
         p = part.P - at
         pos = np.stack([p[:, 1], p[:, 2], -p[:, 0]], -1)
         nor = np.stack([part.N[:, 1], part.N[:, 2], -part.N[:, 0]], -1)
@@ -121,7 +119,7 @@ class Raw:
         if wrong > 0.5:
             F = F[:, ::-1]
             wrong = 1 - wrong
-        self.info.append({"name": name, "origin": [round(float(v), 4) for v in (at[1], at[2], coupe.L / 2 - at[0])], "wrong": round(float(wrong), 4), **more,
+        self.info.append({"name": name, "origin": [round(float(v), 4) for v in (at[1], at[2], CAR.L / 2 - at[0])], "wrong": round(float(wrong), 4), **more,
                           "position": self.put(pos.astype(np.float32)), "normal": self.put(nor.astype(np.float32)), "uv": self.put(part.uv.astype(np.float32)), "index": self.put(F.astype(np.uint32)),
                           "slot": self.put(slot), "layer": self.put(part.layer.astype(np.uint8)), "tag": self.put(part.tag.astype(np.uint8)), "sky": self.put(np.round(np.clip(sky_, 0, 1) * 255).astype(np.uint8))})
 
@@ -130,51 +128,46 @@ class Raw:
         open(paths.scratch("cars/raw", name + ".bin"), "wb").write(b"".join(self.blob))
 
 
-def wheels():
-    """All rims with tire, brake and caliper. x toward the outside of the car."""
+def put_wheel(raw, name, rim, turn, cal, far, r):
+    """What turns, what stays still beside it on either side, and the flat wheel for far away. x toward the outside of the car."""
+    for part, tag_, goal in ((rim + turn, "spin", 3400), (cal, "still", 240), (cal.moved(turn=[[-1, 0, 0], [0, 1, 0], [0, 0, 1]]).turned(), "stillR", 240)):
+        hub = part.moved(by=(CAR.L / 2, 0, r))
+        s = sky([(hub, [])], 0.25, 64)[0]
+        raw.part("%s_%s" % (name, tag_), part, calm(part, s, 1), at=(0, 0, 0), goal=goal, half=False, pane=False, wheel=True)
+    raw.part(name + "_far", far, np.full(len(far.P), 0.55), at=(0, 0, 0), goal=len(far.F), half=False, pane=False, wheel=True)
+    say("wheel", name, len(rim.F) + len(turn.F))
+
+
+def shared_wheels():
+    """The coupe's rims and the after-market one, all at 0.325 m."""
     raw = Raw()
-    tire, disc, cal = kit.tire(), kit.brake(), kit.caliper()
+    turn, cal = kit.tire() + kit.brake(), kit.caliper()
     for name, make in kit.RIMS.items():
-        rim = make()
-        turn = rim + tire + disc
-        guard = Part()
-        for part, tag_, goal in ((turn, "spin", 3400), (cal, "still", 240), (cal.moved(turn=[[-1, 0, 0], [0, 1, 0], [0, 0, 1]]).turned(), "stillR", 240)):
-            hub = part.moved(by=(coupe.L / 2, 0, 0.325))
-            s = sky([(hub, [])], 0.25, 64)[0]
-            raw.part("%s_%s" % (name, tag_), part, calm(part, s, 1), at=(0, 0, 0), goal=goal, half=False, pane=False)
-        say("wheel", name, len(turn.F))
-        _ = guard
-        f = kit.wheel_far(name)
-        raw.part(name + "_far", f, np.full(len(f.P), 0.55), at=(0, 0, 0), goal=len(f.F), half=False, pane=False)
+        put_wheel(raw, name, make(), turn, cal, kit.wheel_far(arms={"fan": 10, "disc": 9}.get(name, 5)), 0.325)
     raw.save("wheels")
 
 
-if __name__ == "__main__":
-    scene.reset()
-    gpu.enable_optix()
-    grid_ = even(coupe.SKIN, 430, 90, 190)
-    say("grid")
-    d = Dense(coupe.SKIN, grid_, coupe_lines.cuts(), coupe_lines.lines())
-    d.spread(coupe_lines.PANELS)
+def build(car):
+    """Every part of one car, dense, with the sky each corner sees."""
+    d = car.dense(even(car.SKIN, 430, 90, 190))
     say("cut", len(d.F))
-    nodes = coupe_parts.assemble(d)
+    P = car.parts(d)
+    nodes = P.assemble()
     # what stands there for the others to see: halves with their other half
     whole = {k: join([p.both() if goal < 0 else p for p, goal in v["solid"]]) for k, v in nodes.items()}
     whole["door_R"] = whole["door_L"].mirrored()
-    np.savez_compressed(paths.scratch("cars/raw", "coupe_grid.npz"), P=grid_[0].astype(np.float32), N=grid_[1].astype(np.float32))
     for k, p in whole.items():
         say(k, len(p.F), "NOT A NUMBER" if np.isnan(p.N).any() or np.isnan(p.P).any() else "")
-    tire = kit.tire()
-    stand = Part()
-    for x in coupe.B.axles:
+    stand, T = Part(), car.track()
+    for i, x in enumerate(car.A):
+        tire = kit.tire(car.radii[i], car.tw[i], car.radii[i] - 0.082)
         for s in (-1, 1):
-            t = tire if s > 0 else tire.mirrored()
-            stand = stand + t.moved(by=(x, s * TRACK[x > 2], coupe.R))
-    stock = ["body", "cabin", "door_L", "door_R", "seat_L", "seat_R", "steering", "exhaust_stock", "lip_stock"]
+            stand = stand + (tire if s > 0 else tire.mirrored()).moved(by=(x, s * T[i], car.radii[i]))
+    stock = [k for k in P.STOCK if k in whole]
     raw = Raw()
     for k, v in nodes.items():
         near = [whole[q] for q in stock if q != k and not (q.split("_")[0] == k.split("_")[0] and k not in stock)] + [stand]
-        at = v.get("at", (coupe.L / 2, 0, 0))
+        at = v.get("at", (car.L / 2, 0, 0))
         for p, goal in v["solid"]:
             rest = [q.both() if g < 0 else q for q, g in v["solid"] if q is not p] + ([p.mirrored()] if goal < 0 else [])
             raw.part(k, p, calm(p, sky([(p, near + rest)])[0]), at=at, goal=abs(goal), half=goal < 0, pane=False)
@@ -183,17 +176,26 @@ if __name__ == "__main__":
             raw.part(k, p, np.ones(len(p.P)), at=at, goal=abs(goal), half=goal < 0, pane=True)
         say("sky", k)
     for level, goal in ((1, 9000), (2, 2900), (3, 760)):
-        p = coupe_parts.far(d, level)
+        p = P.far(level)
         near = [p.mirrored(), stand]
         raw.part("far%d" % level, p, calm(p, sky([(p, near)])[0]), goal=goal // 2, half=True, pane=False, level=level)
-        q = coupe_parts.far_lights(d, level)
+        q = P.far_lights(level)
         raw.part("far%d" % level, q, np.ones(len(q.P)), goal=len(q.F), half=True, pane=False, level=level)
-        q = kit.layered(coupe_parts.mirror() + (coupe_parts.fin() if level == 1 else Part()))
-        raw.part("far%d" % level, q, np.ones(len(q.P)), goal=(110, 40, 16)[level - 1], half=True, pane=False, level=level)
-        if level == 1:
-            for q in (whole["exhaust_stock"], whole["lip_stock"]):
-                raw.part("far1", q, calm(q, sky([(q, near + [p])])[0]), goal=110, half=False, pane=False, level=level)
+        for q, goal, half in P.far_small(level):
+            raw.part("far%d" % level, q, calm(q, sky([(q, near + [p])])[0]), goal=goal, half=half, pane=False, level=level)
         say("far", level, len(p.F))
-    raw.save("coupe", axles=[[round(coupe.L / 2 - x, 4), y] for x, y in zip(coupe.B.axles, TRACK)], radius=coupe.R, length=coupe.L)
-    wheels()
+    for name in getattr(car, "rims", ()):
+        rim, turn, cal = kit.wheel(car, name)
+        n = car.d["rims"][name]
+        put_wheel(raw, name, rim, turn, cal, kit.wheel_far(12, car.radii[0], car.tw[0], car.radii[0] - 0.098, n.get("far", n.get("n", 5))), car.radii[0])
+    raw.save(car.file, axles=[[round(car.L / 2 - x, 4), round(t, 4), r, w] for x, t, r, w in zip(car.A, T, car.radii, car.tw)], radius=car.radii[0], length=car.L, tire=car.tw[0])
+
+
+if __name__ == "__main__":
+    scene.reset()
+    gpu.enable_optix()
+    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["coupe", "wheels"]):
+        CAR = fleet.load("coupe" if name == "wheels" else name)
+        say(name)
+        shared_wheels() if name == "wheels" else build(CAR)
     say("done")

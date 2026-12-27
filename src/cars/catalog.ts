@@ -3,13 +3,13 @@
  * The same seed always gives the same car.
  */
 
-/** Nodes of the model file each type is made of: public/models/cars/<file>.glb. */
-export const TYPES = {
-  rear_drive_coupe: { file: 'coupe', make: 'Hyunday', length: 4.31, width: 1.81, height: 1.31 },
-} as const;
+import { TYPES } from './types';
+
+export { TYPES };
 export type CarType = keyof typeof TYPES;
 
-export const RIMS = ['split', 'fan', 'disc'] as const;
+/** The after-market wheel that fits every type; each type has two designs of its own (TYPES[type].rims). */
+export const AFTERMARKET = 'fan';
 export const FINISHES = ['silver', 'black', 'bronze', 'white'] as const;
 /** How low the body sits, how far the wheels lean in (degrees) and move in (meters). Checked by blender/cars/levels.py: no tire touches a fender. */
 export const STANCES = {
@@ -22,8 +22,10 @@ export const STANCES = {
 export const PANELS = { hood: 1, door: 2, bumper_front: 3, bumper_rear: 4, trunk: 5, fender: 6 } as const;
 
 export interface CarMods {
-  rim: (typeof RIMS)[number];
+  /** One of the type's own designs, or AFTERMARKET. */
+  rim: string;
   finish: (typeof FINISHES)[number];
+  redBrakes: boolean;
   stance: keyof typeof STANCES;
   lip: 'stock' | 'blade';
   exhaust: 'stock' | 'quad';
@@ -55,7 +57,8 @@ export interface CarState {
   mods: CarMods;
 }
 
-export const STOCK: CarMods = { rim: 'split', finish: 'silver', stance: 'stock', lip: 'stock', exhaust: 'stock', wing: false, tape: false, stickers: false };
+const PLAIN: CarMods = { rim: '', finish: 'silver', redBrakes: false, stance: 'stock', lip: 'stock', exhaust: 'stock', wing: false, tape: false, stickers: false };
+export const stock = (type: CarType): CarMods => ({ ...PLAIN, rim: TYPES[type].rims[0] });
 
 /** Paint as it is spread over a North American parking lot: mostly white, black, gray and silver. */
 const PAINTS: [share: number, color: number, metallic: boolean][] = [
@@ -79,21 +82,28 @@ function pick<T>(r: () => number, list: readonly (readonly [number, T])[]): T {
   return list[list.length - 1]![1];
 }
 
-/** `tuned` 0..1: how far its owner went. Left out, most cars are stock and a few are not. */
+/** Types people modify, by how often: a crossover is driven as it came. */
+const TUNED: Partial<Record<CarType, number>> = { rear_drive_coupe: 0.35 };
+
+/** `tuned` 0..1: how far its owner went. Left out, about one car in twelve is modified, more often the types people do that to. */
 export function dealCar(id: string, seed: number, type: CarType = 'rear_drive_coupe', tuned?: number): CarState {
   const r = random(seed);
   const [, paint, metallic] = pick(r, PAINTS.map((p) => [p[0], p] as const));
-  const t = tuned ?? (r() < 0.72 ? 0 : r());
-  const does = (p: number) => r() < p * t;
+  const has = (part: string) => (TYPES[type].kit as readonly string[]).includes(part);
+  const mine = has('lip_blade') || has('spoiler_wing');
+  const t = !mine ? 0 : tuned ?? (r() < (TUNED[type] ?? 0.1) ? 0.35 + 0.65 * r() : 0);
+  const does = (p: number, part?: string) => r() < p * t && (!part || has(part));
+  const [a, b] = TYPES[type].rims;
   const mods: CarMods = {
-    rim: pick(r, [[t > 0.2 ? 1 : 5, 'split'], [t > 0.2 ? 5 : 1, 'fan'], [t > 0.4 ? 1 : 2, 'disc']]),
-    finish: pick(r, [[t > 0.2 ? 2 : 8, 'silver'], [3, 'black'], [t * 3, 'bronze'], [t * 1.5, 'white']]),
-    stance: t < 0.2 ? 'stock' : pick(r, [[1.2 - t, 'low'], [t, 'lower'], [t > 0.7 ? 0.6 : 0, 'slammed']]),
-    lip: does(0.8) ? 'blade' : 'stock',
-    exhaust: does(0.8) ? 'quad' : 'stock',
-    wing: does(0.6),
-    tape: r() < 0.05,
-    stickers: r() < 0.1 + 0.4 * t,
+    rim: pick(r, [[t ? 1 : 3, a], [t ? 1 : 2, b], [t * 6, AFTERMARKET]]),
+    finish: pick(r, [[t ? 2 : 8, 'silver'], [t ? 3 : 1.5, 'black'], [t * 3, 'bronze'], [t * 1.5, 'white']]),
+    stance: !t ? 'stock' : pick(r, [[1.2 - t, 'low'], [t, 'lower'], [t > 0.7 ? 0.6 : 0, 'slammed']]),
+    lip: does(0.8, 'lip_blade') ? 'blade' : 'stock',
+    exhaust: does(0.8, 'exhaust_quad') ? 'quad' : 'stock',
+    wing: does(0.6, 'spoiler_wing'),
+    tape: r() < 0.05 && has('tape'),
+    stickers: r() < 0.1 + 0.4 * t && has('stickers'),
+    redBrakes: does(0.6),
   };
   const worn = r();
   const others = PAINTS.filter((p) => p[1] !== paint);
@@ -101,7 +111,7 @@ export function dealCar(id: string, seed: number, type: CarType = 'rear_drive_co
     : worn > 0.95 ? { color: others[Math.floor(r() * others.length)]![1], on: pick(r, [[3, 'fender'], [2, 'door'], [2, 'hood'], [2, 'bumper_front'], [1, 'trunk']] as const) } : null;
   return {
     id, type, x: 0, y: 0, z: 0, yaw: 0, slope: [0, 0], paint, metallic, second,
-    dirt: 0.05 + 0.6 * worn * worn, tint: pick(r, [[5, 0.1], [3, 0.45], [1 + 3 * t, 0.85]]), dent: r() < 0.12 ? 0.4 + 0.6 * r() : 0, plate: Math.floor(r() * 4) as CarState['plate'],
+    dirt: 0.08 + 0.12 * worn + 0.5 * worn ** 4, tint: pick(r, [[5, 0.1], [3, 0.45], [1 + 3 * t, 0.85]]), dent: r() < 0.12 ? 0.4 + 0.6 * r() : 0, plate: Math.floor(r() * 4) as CarState['plate'],
     lights: { head: false, tail: false, brake: false }, open: 1, mods,
   };
 }

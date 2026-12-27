@@ -30,11 +30,11 @@ class View:
         """Where picture points meet the outside of the surface."""
         q = np.asarray(q, float)
         o = q[:, :1] * self.a + q[:, 1:] * self.b
-        o = o + (np.array([2.2, 0, 0.6]) @ self.d - 3.5) * self.d
+        o = o + (np.array([2.2, 0, 0.6]) @ self.d - 4.5) * self.d
         f = skin.field
         val = lambda t: f(*np.moveaxis(o + t[:, None] * self.d, -1, 0))
         hi = np.full(len(q), np.nan)
-        for t in np.arange(0, 7, 0.012):
+        for t in np.arange(0, 9, 0.012):
             m = np.isnan(hi) & (val(np.full(len(q), t)) < 0)
             hi[m] = t
         lo = hi - 0.012
@@ -295,6 +295,8 @@ class Part:
         r = self.copy()
         if turn is not None:
             r.P, r.N = r.P @ np.asarray(turn).T, r.N @ np.asarray(turn).T
+            if np.linalg.det(turn) < 0:
+                r.F = r.F[:, ::-1]
         if by is not None:
             r.P = r.P + np.asarray(by)
         if fn is not None:
@@ -496,7 +498,8 @@ def outward(part):
 
 
 def lathe(profile, k, slot, axis="y", arc=(0, 2 * np.pi), uv=None, layer=0, sharp=30):
-    """Turns (radius, along) points around an axis through 0. Corners sharper than `sharp` degrees stay corners."""
+    """Turns (radius, along) points around an axis through 0. The surface looks to the left of the way the points go: along the
+    axis when they go outward, outward when they go back down it. Corners sharper than `sharp` degrees stay corners."""
     p = np.asarray(profile, float)
     d = unit(np.diff(p, axis=0))
     runs, cur = [], [0]
@@ -513,7 +516,7 @@ def lathe(profile, k, slot, axis="y", arc=(0, 2 * np.pi), uv=None, layer=0, shar
         q = p[run]
         t = unit(np.gradient(q, axis=0)) if len(q) > 1 else d[:1]
         P = np.stack([q[:, None, 0] * np.cos(g), np.repeat(q[:, 1:], k + 1, 1), q[:, None, 0] * np.sin(g)], -1)
-        N = np.stack([t[:, None, 1] * np.cos(g), np.repeat(-t[:, :1], k + 1, 1), t[:, None, 1] * np.sin(g)], -1)
+        N = np.stack([-t[:, None, 1] * np.cos(g), np.repeat(t[:, :1], k + 1, 1), -t[:, None, 1] * np.sin(g)], -1)
         s = grid(P, slot, N, None if uv is None else uv(np.repeat(np.array(run)[:, None], k + 1, 1), np.broadcast_to(g, P.shape[:2])), layer)
         A, B, C = (s.P[s.F[:, j]] for j in range(3))
         n = np.cross(B - A, C - A)

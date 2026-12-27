@@ -1,6 +1,6 @@
 """Early look at the bare surfaces: zebra stripes and clay, Cycles on the second machine.
 
-    node tools/blender.mjs --gpu blender/cars/look.py -- [name]
+    node tools/blender.mjs --gpu blender/cars/look.py -- crossover
 """
 import math
 import os
@@ -12,10 +12,12 @@ sys.path.insert(0, os.path.dirname(HERE))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from lib import gpu, paths, render, scene  # noqa: E402
-import coupe  # noqa: E402
+import fleet  # noqa: E402
 from surface import even  # noqa: E402
 
-L = coupe.L
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+CAR = fleet.load(ARGS[0]) if ARGS and ARGS[0].isidentifier() else None        # show.py only borrows zebra()
+L = CAR.L if CAR else 4.31
 
 
 def put(name, p, n, mat):
@@ -87,9 +89,9 @@ def shots(names, mat, objs, tag, size=(1100, 620), samples=48):
         s.render.resolution_x, s.render.resolution_y = size
         s.render.filepath = f
         s.cycles.samples = samples
-        s.cycles.use_denoising = tag != "zebra"
-        s.view_settings.view_transform = "Standard" if tag == "zebra" else "AgX"
-        s.view_settings.exposure = 0 if tag == "zebra" else -3.0
+        s.cycles.use_denoising = "zebra" not in tag
+        s.view_settings.view_transform = "Standard" if "zebra" in tag else "AgX"
+        s.view_settings.exposure = 0 if "zebra" in tag else -3.0
         bpy.ops.render.render(write_still=True)
         out.append(f)
     return out
@@ -99,19 +101,16 @@ VIEWS = {"front34": (40, 6.6, 1.55, 50, (0, 0, 0.55)), "side": (90, 8.2, 1.05, 6
 if __name__ == "__main__":
     scene.reset()
     gpu.enable_optix()
-    p, n = even(coupe.SKIN)[:2]
+    p, n = even(CAR.SKIN)[:2]
     print("[look] outline: length %.3f..%.3f, half width %.3f, height %.3f" % (p[..., 0].min(), p[..., 0].max(), p[..., 1].max(), p[..., 2].max()))
-    up = p[..., 2].max(1)
-    import curves
-    for u in (0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.2, 2.7, 3.2, 3.6, 3.9, 4.15):
-        k = np.abs(p[..., 0] - u) < 0.012
-        print("[look] u %.2f top %.3f wanted %.3f width %.3f" % (u, p[..., 2][k].max(), curves.height_at(coupe.B.upper_pts, [u])[0], p[..., 1][k].max()))
     o = put("skin", p, n, clay())
-    for i, a in enumerate(coupe.B.axles):
+    for i, a in enumerate(CAR.A):
         for s in (-1, 1):
-            wheel(s * ((0.858, 0.898)[i] - 0.1175), a - L / 2, coupe.R, 0.235)
+            wheel(s * CAR.track()[i], a - L / 2, CAR.radii[i], CAR.tw[i])
     render.sky(38, 215)
     render.ground(color="#4a4a48")
-    a = shots(VIEWS, clay(), [o], "clay")
-    b = shots(VIEWS, zebra(), [o], "zebra", samples=16)
-    render.sheet([x for q in zip(a, b) for x in q], paths.scratch("cars", "surface.jpg"), cols=2) if "cols" in render.sheet.__code__.co_varnames else render.sheet(a + b, paths.scratch("cars", "surface.jpg"))
+    k = max(1.0, L / 4.4) * (1 + max(0, CAR.H - 1.45) * 0.25)                                 # long and tall cars from farther back
+    V = {n_: (az, dist * k, h * (0.6 + 0.4 * CAR.H / 1.31), lens, (at[0], at[1], at[2] * CAR.H / 1.31)) for n_, (az, dist, h, lens, at) in VIEWS.items()}
+    a = shots(V, clay(), [o], CAR.file + "_clay")
+    b = shots(V, zebra(), [o], CAR.file + "_zebra", samples=16)
+    render.sheet([x for q in zip(a, b) for x in q], paths.scratch("cars", CAR.file + "_surface.jpg"), cols=4)

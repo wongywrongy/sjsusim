@@ -1,15 +1,19 @@
 /** Reads a car's file and puts its parts together: body, wheels and swapped parts become one solid and one see-through shape. */
 import { BufferAttribute, BufferGeometry, Matrix4, type Mesh, type Object3D, Vector3 } from 'three';
-import { type CarMods, STANCES } from './catalog';
+import { AFTERMARKET, type CarMods, STANCES } from './catalog';
 
-export interface Axle { z: number; x: number }
+/** x: middle of the wheel from the middle of the car; radius and width of its tire. */
+export interface Axle { z: number; x: number; radius: number; width: number }
 export interface CarModel {
   /** Named parts of the file, each solid and see-through, in the car's own space. */
   parts: Map<string, { solid: BufferGeometry | null; pane: BufferGeometry | null; at: Vector3 }>;
   wheels: Map<string, BufferGeometry>;
   axles: Axle[];
-  radius: number;
+  /** Is the near model here, or only the lighter levels? */
+  near: boolean;
 }
+/** What a car's file says about itself. */
+export interface CarFacts { axles: [z: number, x: number, radius: number, width?: number][]; radius: number; tire: number }
 
 /** Nodes the player can move. Their names stay. */
 export const MOVING = ['door_L', 'door_R', 'seat_L', 'seat_R', 'steering'] as const;
@@ -19,7 +23,7 @@ export const LEVELS = 4;
 const NAMES = ['position', 'normal', 'uv', '_surf'] as const;
 const KEEP = { position: [Float32Array, 3, false], normal: [Int16Array, 4, true], uv: [Float32Array, 2, false], _surf: [Uint8Array, 4, false] } as const;
 
-/** Joins shapes, each moved by its matrix. Turns only, no scaling. */
+/** Joins shapes, each moved by its matrix: turns and even scaling. */
 export function join(list: { shape: BufferGeometry; m?: Matrix4 }[]): BufferGeometry {
   const count = list.reduce((n, l) => n + l.shape.getAttribute('position').count, 0);
   const out = new BufferGeometry();
@@ -53,37 +57,50 @@ export function join(list: { shape: BufferGeometry; m?: Matrix4 }[]): BufferGeom
 export const triangles = (g: BufferGeometry | null) => (g ? g.index!.count / 3 : 0);
 export const weight = (g: BufferGeometry | null) => (g ? [...Object.values(g.attributes), g.index!].reduce((n, a) => n + (a as BufferAttribute).array.byteLength, 0) : 0);
 
-export function readModel(car: Object3D, wheels: Object3D, info: { axles: [number, number][]; radius: number }): CarModel {
-  const parts: CarModel['parts'] = new Map();
-  for (const o of car.children) {
+/** Wheel shapes by node name. */
+export function readWheels(root: Object3D, out: CarModel['wheels'] = new Map()): CarModel['wheels'] {
+  for (const o of root.children) if (/_(spin|still|stillR|far)_\d$/.test(o.name)) out.set(o.name, join([{ shape: (o as Mesh).geometry }]));
+  return out;
+}
+
+/** Adds what a file holds to the car: the lighter levels first, the near model when somebody comes close. */
+export function readModel(file: Object3D, info: CarFacts, shared: CarModel['wheels'], model?: CarModel): CarModel {
+  const into: CarModel = model ?? { parts: new Map(), wheels: new Map(shared), near: false, axles: info.axles.map(([z, x, radius, width]) => ({ z, x, radius, width: width ?? info.tire })) };
+  for (const o of file.children) {
+    if (/_(spin|still|stillR|far)_\d$/.test(o.name)) continue;
     const got = { solid: [] as { shape: BufferGeometry }[], pane: [] as { shape: BufferGeometry }[] };
     o.traverse((c) => {
       const mesh = c as Mesh;
       if (mesh.isMesh) got[(mesh.material as { name: string }).name === 'pane' ? 'pane' : 'solid'].push({ shape: mesh.geometry });
     });
-    parts.set(o.name, { solid: got.solid.length ? join(got.solid) : null, pane: got.pane.length ? join(got.pane) : null, at: o.position.clone() });
+    into.parts.set(o.name, { solid: got.solid.length ? join(got.solid) : null, pane: got.pane.length ? join(got.pane) : null, at: o.position.clone() });
+    if (o.name === 'body') into.near = true;
   }
-  const rims: CarModel['wheels'] = new Map();
-  for (const o of wheels.children) rims.set(o.name, join([{ shape: (o as Mesh).geometry }]));
-  return { parts, wheels: rims, axles: info.axles.map(([z, x]) => ({ z, x })), radius: info.radius };
+  readWheels(file, into.wheels);
+  return into;
 }
+
+/** Radius and width the after-market wheel was drawn at; a type's own ones are drawn at the size of its front tire. */
+const SHARED = { radius: 0.325, width: 0.235 };
 
 /** Where a wheel stands: 0 front left, 1 front right, 2 rear left, 3 rear right. The right side is the same wheel turned round. */
 export function wheelAt(model: CarModel, mods: CarMods, i: number): Matrix4 {
   const { camber, inset } = STANCES[mods.stance];
-  const { z, x } = model.axles[i >> 1]!;
-  const s = i & 1 ? -1 : 1;
-  const m = new Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).multiply(new Matrix4().makeRotationZ((camber * Math.PI) / 180));
-  return m.setPosition(s * (x - inset), model.radius, z);
+  const { z, x, radius, width } = model.axles[i >> 1]!;
+  const drawn = mods.rim === AFTERMARKET ? SHARED : model.axles[0]!;
+  const k = radius / drawn.radius, s = i & 1 ? -1 : 1;
+  const m = new Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).multiply(new Matrix4().makeRotationZ((camber * Math.PI) / 180)).multiply(new Matrix4().makeScale(k, k, k));
+  return m.setPosition(s * (x + (width - drawn.width * k) / 2 - inset), radius, z);      // its outside stays flush with the fender
 }
 
 /** Cars with the same key share one shape. */
-export const keyOf = (m: CarMods) => [m.rim, m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : ''].join('|');
+export const keyOf = (m: CarMods, level = 0) =>
+  level === 3 ? '' : (level ? [m.rim, m.stance, m.wing ? 'wing' : ''] : [m.rim, m.stance, m.lip, m.exhaust, m.wing ? 'wing' : '', m.tape ? 'tape' : '', m.stickers ? 'stickers' : '']).join('|');
 
-/** Names of the parts a car shows at a level, without its wheels. */
-export function partsOf(m: CarMods, level: number): string[] {
-  if (level) return [`far${level}`, ...(m.wing && level < 3 ? ['spoiler_wing'] : [])];
-  return [...ALWAYS, `lip_${m.lip}`, `exhaust_${m.exhaust}`, ...(m.wing ? ['spoiler_wing'] : []), ...(m.tape ? ['tape'] : []), ...(m.stickers ? ['stickers'] : [])];
+/** Names of the parts a car shows at a level, without its wheels. Not every type has every part. */
+export function partsOf(model: CarModel, m: CarMods, level: number): string[] {
+  const extra = level ? (m.wing && level < 3 ? ['spoiler_wing'] : []) : [`lip_${m.lip}`, `exhaust_${m.exhaust}`, ...(m.wing ? ['spoiler_wing'] : []), ...(m.tape ? ['tape'] : []), ...(m.stickers ? ['stickers'] : [])];
+  return [...(level ? [`far${level}`] : ALWAYS), ...extra.filter((n) => model.parts.has(n))];
 }
 
 /** Nodes of one wheel at a level: what turns, and what stays still behind it. */
@@ -94,10 +111,13 @@ export function wheelParts(model: CarModel, m: CarMods, level: number, right: bo
 }
 
 /** A whole parked car. */
-export function assemble(model: CarModel, mods: CarMods, level: number): { solid: BufferGeometry; pane: BufferGeometry | null } {
+export function assemble(model: CarModel, own: CarMods, level: number): { solid: BufferGeometry; pane: BufferGeometry | null } {
+  // far away all cars of a type share one shape: its first wheels, its height as sold
+  const first = [...model.wheels.keys()].find((k) => k.endsWith('_far_3') && !k.startsWith(AFTERMARKET))!.split('_')[0]!;
+  const mods: CarMods = level === 3 ? { ...own, rim: first, stance: 'stock', wing: false } : own;
   const down = -STANCES[mods.stance].drop;
   const solid: Parameters<typeof join>[0] = [], pane: Parameters<typeof join>[0] = [];
-  for (const name of partsOf(mods, level)) {
+  for (const name of partsOf(model, mods, level)) {
     const p = model.parts.get(name);
     if (!p) throw new Error(`the car has no part "${name}"`);
     const m = new Matrix4().makeTranslation(p.at.x, p.at.y + down, p.at.z);
