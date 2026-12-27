@@ -184,6 +184,7 @@ vGrassSky = 1.0;
 {
 	vec4 gCx = textureLod( uGrassCtx, ( gRoot.xz - uGrassCtxBox.xy ) * uGrassCtxBox.zw, 0.0 );
 	vGrassSky = ${CONTEXT_SKY_GLSL('( gCx.g * uGrassCtxScale.z - uGrassCtxScale.w )', 'gCx.b')};
+	gAlive *= 1.0 - smoothstep( 0.3, 0.7, gCx.a );                  // trodden: the lanes of wear/
 }
 #endif
 
