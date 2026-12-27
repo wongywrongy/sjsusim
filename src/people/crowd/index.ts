@@ -2,6 +2,7 @@
  * The people on campus: loads what they need behind the running game, a piece at a time, and joins the simulation to the
  * walkways, the signals, the players and the picture.
  */
+import type { CollisionWorld } from '../../player/collision';
 import type { RoadGraph } from '../../../shared/types';
 import type { AppContext } from '../../app/context';
 import { currentSignals } from '../../streets/signals';
@@ -9,7 +10,9 @@ import { loadPerson } from '../assets';
 import type { Motions } from '../motion';
 import type { PersonModel } from '../assets';
 import { Cast, type CharacterFile, spotsOf } from '../life/cast';
+import { ClubTables, clubRings } from '../life/clubs';
 import { Days, type ScheduleFile } from '../life/day';
+import { type HangoutFile, Hangouts } from '../life/hangout';
 import { type ClassFile, Ledger, Lessons } from '../life/lesson';
 import { Life } from '../life/life';
 import { Slides } from '../life/slides';
@@ -18,12 +21,14 @@ import { Scene } from '../life/scene';
 import { Speech } from '../life/speech';
 import { CampusTrails, cutNear, keepClear } from '../life/trails';
 import { LifeView, type RoomShown, rowsOf } from '../life/view';
+import { Wardrobe } from '../life/wardrobe';
 import { Words } from '../life/words';
 import type { TalkFile } from '../talk';
 import { hud } from '../../ui/hud';
 import type { ZoneFile } from '../life/zones';
 import { Space } from '../../interiors/space';
 import { addKit, checkInterior, checkKit } from '../../interiors/data';
+import type { KitData } from '../../interiors/types';
 import type { InteriorSystem } from '../../interiors';
 import { cornerOn } from '../../../shared/corner';
 import { type WalkFile, WalkGraph } from './graph';
@@ -42,6 +47,10 @@ interface CrowdFile extends CrowdPlan {
 const GUESTS = 420;
 /** People in one building with classes, those on their way in and out too. */
 const CLASS = 150;
+/** People in a place where they stay for an hour. */
+const HANGOUT = 190;
+/** Places for people in scenes outdoors. */
+const CAST = 160;
 const rest = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export class CampusPeople {
@@ -56,11 +65,15 @@ export class CampusPeople {
   private words: Words | null = null;
   private readonly lives: Life[] = [];
   private slides: Slides | null = null;
+  private clubs: ClubTables | null = null;
+  private get solid(): CollisionWorld | undefined {
+    return (this.ctx as { world?: { collision?: CollisionWorld } }).world?.collision;
+  }
   private lessons: { play: Lessons; now: number; life: Life }[] = [];
   /** Milliseconds of the last frames, smoothed: for the budget. */
   readonly ms = { step: 0, update: 0, life: 0, lifeView: 0 };
   private gone = false;
-  private readonly players: { x: number; y: number; z: number }[] = [{ x: 0, y: 0, z: 0 }];
+  private readonly players: (Someone & { y: number })[] = [{ x: 0, y: 0, z: 0 }];
 
   constructor(
     private readonly ctx: AppContext,
@@ -126,6 +139,7 @@ export class CampusPeople {
   private async settle(zones: ZoneFile, moves: MoveFile, characters: CharacterFile, days: Days, trails: CampusTrails, motions: Motions, models: PersonModel[], shown: RoomShown, breathe: () => Promise<void>): Promise<void> {
     const { ctx } = this;
     const classes = await ctx.assets.json<ClassFile>('data/people/classes.json');
+    const hangouts = await ctx.assets.json<HangoutFile>('data/people/hangouts.json');
     const [id, place] = Object.entries(zones.places)[0]!;
     const data = checkInterior(await ctx.assets.json(place.data));
     const shared = checkKit(await ctx.assets.json('data/interiors/kit.json'));
@@ -141,10 +155,10 @@ export class CampusPeople {
     await breathe();
     if (this.gone) return;
     const life = new Life(scene, moves, trails, days.file.seed, 700, 0, shown.people + 8);
-    const cast = new Life(outside, moves, trails, days.file.seed, 80, 700, shown.people + 8);
+    const cast = new Life(outside, moves, trails, days.file.seed, CAST, 700, shown.people + 8);
     this.lives.push(life, cast);
-    const first = 780;
-    const view = new LifeView(this.lives, this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query, first + classes.buildings.length * CLASS);
+    const first = 700 + CAST;
+    const view = new LifeView(this.lives, this.view!, moves, shown, this.crowd!.people.length, GUESTS, ctx.query, first + classes.buildings.length * CLASS + Object.keys(hangouts.places).length * HANGOUT);
     await view.learn(motions, models, breathe);
     if (this.gone) return view.dispose();
     this.life = life;
@@ -153,24 +167,48 @@ export class CampusPeople {
     this.words = new Words(this.speech);
     this.lifeView = view;
     ctx.scene.add(view.things.group);
-    if (window.__stats) (window.__stats as unknown as Record<string, unknown>).life = { drawn: view.drawn, ms: this.ms };
+    // The people themselves go round in circles, so they stay out of what tools read as JSON.
+    if (window.__stats) (window.__stats as unknown as Record<string, unknown>).life = Object.defineProperty({ drawn: view.drawn, ms: this.ms }, 'lives', { value: this.lives });
     this.slides = new Slides(classes);
     ctx.scene.add(this.slides.mesh);
-    // Classes, one building after the other. Whoever is in the Union or in a scene outdoors is not in class then, and keeps their clothes.
-    const ledger = new Ledger(), clothes = new Map<number, number>();
-    for (const v of [...scene.visits, ...outside.visits]) clothes.set(v.who, v.dress);
+    if (characters.clubs) {
+      this.clubs = new ClubTables(characters, characters.clubs, ctx.groundAt);
+      ctx.scene.add(this.clubs.mesh);
+      for (const r of clubRings(characters, characters.clubs)) this.solid?.addRing(r.id, r.ring);
+    }
+    // Whoever is in the Union or in a scene outdoors is nowhere else then, and keeps their clothes.
+    const ledger = new Ledger(), wardrobe = new Wardrobe(this.view!.looks);
+    wardrobe.keep([...scene.visits, ...outside.visits]);
     ledger.add([...scene.visits, ...outside.visits]);
+    const later = first + classes.buildings.length * CLASS;
+    for (const [i, [name, p]] of Object.entries(hangouts.places).entries()) {
+      const inside = p.building === scene.space.id ? scene.space : new Space(checkInterior(await ctx.assets.json(p.data)), await this.kitOf(p.data, shared), ctx.groundAt);
+      await rest();
+      const play = new Hangouts(inside, hangouts, name, days, trails, ledger, days.people + 20000 + i * 4000);
+      await play.play(breathe);
+      if (this.gone) return;
+      wardrobe.deal(play.visits);
+      await rest();
+      this.lives.push(new Life(play, moves, trails, days.file.seed, HANGOUT, later + i * HANGOUT, shown.people + 8));
+    }
+    // Classes, one building after the other.
     for (const [i, b] of classes.buildings.entries()) {
       const play = new Lessons(new Space(checkInterior(await ctx.assets.json(b.data)), shared, ctx.groundAt), classes, b, days, trails, ledger, days.people + 10000 + i * 100);
       await rest();
       await play.play(breathe);
       if (this.gone) return;
-      for (const v of play.visits) v.dress = clothes.get(v.who) ?? v.dress;
+      ledger.add(play.visits);
+      wardrobe.deal(play.visits);
       const l = new Life(play, moves, trails, days.file.seed, CLASS, first + i * CLASS, shown.people + 8);
       this.lives.push(l);
       this.lessons.push({ play, now: 0, life: l });
       await rest();
     }
+  }
+
+  private async kitOf(path: string, shared: KitData): Promise<KitData> {
+    const { kit } = checkInterior(await this.ctx.assets.json(path));
+    return kit ? addKit(shared, checkKit(await this.ctx.assets.json(kit), kit), kit) : shared;
   }
 
   /** The light of the rooms people of a place are in, while one can see into them. */
@@ -181,7 +219,7 @@ export class CampusPeople {
     const key = rooms.stats.shown.join();
     let open = this.open.get(building);
     if (open?.key !== key || open.light !== rooms.uniforms) {
-      const { zones } = (life.scene as Scene | Lessons).space.data;
+      const { zones } = (life.scene as Scene | Lessons | Hangouts).space.data;
       this.open.set(building, (open = { key, light: rooms.uniforms, zones: new Set(zones.flatMap((z, i) => (rooms.stats.shown.includes(z.id) ? [i + 1] : []))) }));
     }
     return open;
@@ -194,6 +232,20 @@ export class CampusPeople {
     if (me) [p.x, p.y, p.z] = [me.x, me.y, me.z];
     return this.players;
   }
+  /** Which room a player is in: decides who has to be worked out at all. */
+  private readonly asked = new Set<string>();
+  private room(p: Someone): Someone['room'] {
+    this.asked.clear();
+    for (const l of this.lives) {
+      const { building, center, zoneAt } = l.scene.stage;
+      if (!building || !center || this.asked.has(building) || Math.hypot(center[0] - p.x, center[1] - p.z) > 110) continue;
+      this.asked.add(building);
+      const zone = zoneAt(p.x, (p.y ?? 0) + 0.9, p.z);
+      if (zone > 0) return { building, zone };
+    }
+    return null;
+  }
+  private tick = 0;
 
   private readonly mayCross = (junction: string, phase: number): boolean => {
     const say = currentSignals()?.walkFor(junction, phase);
@@ -205,6 +257,7 @@ export class CampusPeople {
     this.crowd?.step(dt, this.ctx.time.hours, this.who(), this.mayCross);
     const b = performance.now();
     const players = this.who();
+    if (this.tick++ % 10 === 0) for (const p of players) p.room = this.room(p);
     for (const l of this.lives) l.step(dt, this.ctx.time.hours, players);
     if (!hud.paused) this.speech?.step(dt, this.lives, this.players[0]);
     this.ms.step += (b - a - this.ms.step) * 0.02;
@@ -219,6 +272,12 @@ export class CampusPeople {
     const b = performance.now();
     this.lifeView?.update(dt, this.ctx.clock.alpha, this.ctx.camera, this.players, this.roomsOf);
     for (const l of this.lessons) l.now = l.life.now;
+    if (this.clubs) {
+      const was = this.clubs.open;
+      this.clubs.update(this.ctx.time.hours * 3600, this.ctx.camera.position);
+      // Folded up and gone in the evening: nothing to walk into.
+      if (was !== this.clubs.open) for (const id of this.clubs.ids) this.solid?.setOpen(id, !this.clubs.open);
+    }
     this.slides?.update(this.lessons, this.lifeView?.building ?? null, this.ctx.camera.position);
     this.words?.update(this.ctx.camera, this.ctx.clock.alpha, hud.paused);
     this.ms.update += (b - a - this.ms.update) * 0.05;
@@ -234,6 +293,8 @@ export class CampusPeople {
     this.lessons = [];
     this.slides?.dispose();
     this.slides = null;
+    this.clubs?.dispose();
+    this.clubs = null;
     this.words?.dispose();
     this.words = null;
     this.speech = null;

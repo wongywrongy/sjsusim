@@ -401,6 +401,230 @@
         {"id": "classmate-9", "say": ["i've had this in my cart for the whole lecture"]},
         {"id": "classmate-10", "say": ["if i nod he'll think i get it"]}
       ]
+    },
+    "shopper": {
+      "name": "Bookstork shopper", "where": ["bookstore"],
+      "does": "Came for one pen. Is holding a blanket.",
+      "lines": [
+        {"id": "shopper-1", "say": ["it's a hoodie. it costs a hoodie and a half"]},
+        {"id": "shopper-2", "say": ["i came for one pen", "you're holding a blanket"]},
+        {"id": "shopper-3", "say": ["new edition. they moved a comma"]},
+        {"id": "shopper-4", "say": ["they buy it back for three dollars and a handshake"]},
+        {"id": "shopper-5", "say": ["the class has one book. it's four books"]},
+        {"id": "shopper-6", "say": ["i'm only here to smell the highlighters"]},
+        {"id": "shopper-7", "say": ["three tills. one open. a classic"]},
+        {"id": "shopper-8", "say": ["it needs an access code for the access code"]},
+        {"id": "shopper-9", "say": ["do i need a third lanyard. be honest"]}
+      ]
+    },
+    "snacker": {
+      "name": "Paseo Freshish regular", "where": ["market"],
+      "does": "Reads every label. Buys the same thing.",
+      "lines": [
+        {"id": "snacker-1", "say": ["fresh-ish. they put it on the sign"]},
+        {"id": "snacker-2", "say": ["the machine says unexpected item. it means me"]},
+        {"id": "snacker-3", "say": ["it says family size. it doesn't say whose"]},
+        {"id": "snacker-4", "say": ["please wait for assistance. since september"]},
+        {"id": "snacker-5", "say": ["i scan slowly so it feels like a job"]},
+        {"id": "snacker-6", "say": ["dinner has a cartoon on the box today"]},
+        {"id": "snacker-7", "say": ["the salad is a decoy. look behind it"]},
+        {"id": "snacker-8", "say": ["nine dollars. for the small water"]},
+        {"id": "snacker-9", "say": ["i read the label. i wish i hadn't"]}
+      ]
+    },
+    "clerk": {
+      "name": "At the till", "where": ["bookstore"],
+      "does": "One of three tills. The other two are resting.",
+      "lines": [
+        {"id": "clerk-1", "say": ["next", "no. next next"]},
+        {"id": "clerk-2", "say": ["the other tills are resting"]},
+        {"id": "clerk-3", "say": ["receipt in the bag, on the bag, or as a bag"]},
+        {"id": "clerk-4", "say": ["you can return it. you won't"]},
+        {"id": "clerk-5", "say": ["do you have a member card", "me neither"]},
+        {"id": "clerk-6", "say": ["the price is there. under the other price"]},
+        {"id": "clerk-7", "say": ["i folded this wall today. twice"]},
+        {"id": "clerk-8", "say": ["it's on sale. it's always on sale"]},
+        {"id": "clerk-9", "say": ["that's the display mug. it has a past"]}
+      ]
+    },
+    "counter": {
+      "name": "Behind the counter", "where": ["coffee", "snack"],
+      "does": "Has heard every order. Twice.",
+      "lines": [
+        {"id": "counter-1", "say": ["name for the cup", "it will be spelled wrong"]},
+        {"id": "counter-2", "say": ["we have oat, soy and regret"]},
+        {"id": "counter-3", "say": ["the screen will ask you a question. be brave"]},
+        {"id": "counter-4", "say": ["it's hot. it says so on the cup. twice"]},
+        {"id": "counter-5", "say": ["medium. that's our small"]},
+        {"id": "counter-6", "say": ["the machine is cleaning itself. since noon"]},
+        {"id": "counter-7", "say": ["we're out of that. we were always out of that"]},
+        {"id": "counter-8", "say": ["order for. i can't read this. for someone"]}
+      ]
+    },
+    "tabler": {
+      "name": "Behind a club table", "where": ["paseo"],
+      "does": "Friendly. Will not let go.",
+      "lines": [
+        {"id": "tabler-1", "say": ["hi. do you like things"]},
+        {"id": "tabler-2", "say": ["it's one email. a week. a day"]},
+        {"id": "tabler-3", "say": ["free sticker. you just have to talk to us"]},
+        {"id": "tabler-4", "say": ["you looked. that counts"]},
+        {"id": "tabler-5", "say": ["it's not a commitment. it's a group chat"]},
+        {"id": "tabler-6", "say": ["meetings are thursday. nobody has come yet"]},
+        {"id": "tabler-7", "say": ["sign here. it's only for the pizza count"]},
+        {"id": "tabler-8", "say": ["that phone is upside down, by the way"]},
+        {"id": "tabler-9", "say": ["you have treasurer energy"]},
+        {"id": "tabler-10", "say": ["we saw you yesterday too. hi"]}
+      ]
+    },
+    "dodger": {
+      "name": "Not stopping", "where": ["paseo"],
+      "does": "On a very important call with nobody.",
+      "lines": [
+        {"id": "dodger-1", "say": ["yeah no. i'm on the phone"]},
+        {"id": "dodger-2", "say": ["i can't hear you. i have one earbud"]},
+        {"id": "dodger-3", "say": ["i already signed. spiritually"]},
+        {"id": "dodger-4", "say": ["wow. what a nice ground"]},
+        {"id": "dodger-5", "say": ["i don't go here. i just wear the shirt"]},
+        {"id": "dodger-6", "say": ["i'm late for a thing. over there"]},
+        {"id": "dodger-7", "say": ["mm-hm. mm-hm. and what did the dog say"]},
+        {"id": "dodger-8", "say": ["i have a club at home"]},
+        {"id": "dodger-9", "say": ["don't look up. don't look up"]}
+      ]
+    },
+    "bowler": {
+      "name": "Bowler",
+      "where": ["bowling"],
+      "does": "Has never bowled over 90. Blames the lane, the shoes, the lane again.",
+      "lines": [
+        {"id": "bowler-1", "say": ["i had the angle. the lane didn't"]},
+        {"id": "bowler-2", "say": ["these shoes have seen things", "the inside is still warm"]},
+        {"id": "bowler-3", "say": ["that pin moved on its own. backwards"]},
+        {"id": "bowler-4", "say": ["we said loser pays. we said it before i threw"]},
+        {"id": "bowler-5", "say": ["it's not a gutter ball. it's a scenic route"]},
+        {"id": "bowler-6", "say": ["my form is great. it's the results"]},
+        {"id": "bowler-7", "say": ["i only bowl ironically. what's the score"]},
+        {"id": "bowler-8", "say": ["you have to watch the arrows", "which arrows"]},
+        {"id": "bowler-9", "say": ["six pounds is a real ball. ask anyone"]},
+        {"id": "bowler-10", "say": ["one more game. i have a midterm in twenty minutes"]}
+      ]
+    },
+    "pool": {
+      "name": "Pool shark",
+      "where": ["billiards"],
+      "does": "Calls every pocket after the ball is in it.",
+      "lines": [
+        {"id": "pool-1", "say": ["i called that. quietly"]},
+        {"id": "pool-2", "say": ["it's just geometry. i dropped geometry"]},
+        {"id": "pool-3", "say": ["i'm solids. no wait"]},
+        {"id": "pool-4", "say": ["nobody touch the table. i'm reading it"]},
+        {"id": "pool-5", "say": ["that was a safety. you wouldn't get it"]},
+        {"id": "pool-6", "say": ["chalk fixes confidence"]},
+        {"id": "pool-7", "say": ["best of three. best of five. best of whatever i win"]},
+        {"id": "pool-8", "say": ["you're holding it backwards", "it's a style"]},
+        {"id": "pool-9", "say": ["the table leans. they all lean toward you"]},
+        {"id": "pool-10", "say": ["i learned this from a video. a short one"]}
+      ]
+    },
+    "printer": {
+      "name": "At war with the printer",
+      "where": ["library"],
+      "does": "One page. Since nine this morning.",
+      "lines": [
+        {"id": "printer-1", "say": ["pc load letter. what does that even mean"]},
+        {"id": "printer-2", "say": ["it says it's out of cyan. the page is black and white"]},
+        {"id": "printer-3", "say": ["one page. i have asked for one page"]},
+        {"id": "printer-4", "say": ["it printed", "that's somebody else's resume"]},
+        {"id": "printer-5", "say": ["i turned it off. it turned itself back on"]},
+        {"id": "printer-6", "say": ["it knows when it's due"]},
+        {"id": "printer-7", "say": ["tray two is full. tray two has always been full"]},
+        {"id": "printer-8", "say": ["the light is blinking. that's how it laughs"]},
+        {"id": "printer-9", "say": ["i'm not leaving. it's not leaving either"]},
+        {"id": "printer-10", "say": ["it took my dollar and made a noise"]}
+      ]
+    },
+    "chess": {
+      "name": "Chess hustler",
+      "where": ["library"],
+      "does": "First game is free. So is the second. Then it isn't.",
+      "lines": [
+        {"id": "chess-1", "say": ["first game's free. sit down"]},
+        {"id": "chess-2", "say": ["you looked at the horse. that's a contract"]},
+        {"id": "chess-3", "say": ["i've got time. do you have a rook"]},
+        {"id": "chess-4", "say": ["loser gets coffee. i like oat milk"]},
+        {"id": "chess-5", "say": ["i saw your next three moves when you came through the door"]},
+        {"id": "chess-6", "say": ["everybody opens like that. nobody ends like that"]},
+        {"id": "chess-7", "say": ["the clock's broken. it's still on my side"]},
+        {"id": "chess-8", "say": ["i don't gamble. i just know"]},
+        {"id": "chess-9", "say": ["white goes first. white regrets it"]},
+        {"id": "chess-10", "say": ["last guy went to get a book about it. that was tuesday"]}
+      ]
+    },
+    "theorist": {
+      "name": "The one with the corkboard",
+      "where": ["library"],
+      "does": "Suspects the elevators.",
+      "lines": [
+        {"id": "theorist-1", "say": ["three elevators. never the same three"]},
+        {"id": "theorist-2", "say": ["ask yourself why it stops at five", "nobody pressed five"]},
+        {"id": "theorist-3", "say": ["the door close button isn't connected to anything. i have a diagram"]},
+        {"id": "theorist-4", "say": ["i've timed them. they talk"]},
+        {"id": "theorist-5", "say": ["floor four smells like floor six. explain that"]},
+        {"id": "theorist-6", "say": ["they only come up when you take the stairs. write that down"]},
+        {"id": "theorist-7", "say": ["who inspects the inspector's certificate"]},
+        {"id": "theorist-8", "say": ["i ran out of string. they know i ran out of string"]},
+        {"id": "theorist-9", "say": ["eight floors. count the buttons. count them again"]},
+        {"id": "theorist-10", "say": ["i take the stairs. not for my health"]}
+      ]
+    },
+    "interview": {
+      "name": "The interview in the library",
+      "where": ["library"],
+      "does": "Got a quiet room for a job interview. The room was not built for this voice.",
+      "lines": [
+        {"id": "interview-1", "say": ["SO MY BIGGEST WEAKNESS IS VOLUME"]},
+        {"id": "interview-2", "say": ["yes hello CAN YOU HEAR ME. great. I CAN HEAR ME"]},
+        {"id": "interview-3", "say": ["i'm somewhere quiet. it's a LIBRARY"]},
+        {"id": "interview-4", "say": ["i would say i'm a PEOPLE person"]},
+        {"id": "interview-5", "say": ["where do i see myself in five years", "NOT IN THIS ROOM"]},
+        {"id": "interview-6", "say": ["no that's not an echo. that's floor seven"]},
+        {"id": "interview-7", "say": ["i led a team of four. ONE OF THEM SHOWED UP"]},
+        {"id": "interview-8", "say": ["sorry somebody is knocking on the glass. AGAIN"]},
+        {"id": "interview-9", "say": ["do i work well under pressure. YES. WHY"]},
+        {"id": "interview-10", "say": ["i'm very detail oriented. what was the company called"]}
+      ]
+    },
+    "newspapers": {
+      "name": "The newspaper couple",
+      "where": ["library"],
+      "does": "Read every paper in the building, in order. Finish by five.",
+      "lines": [
+        {"id": "newspapers-1", "say": ["you've got my section"]},
+        {"id": "newspapers-2", "say": ["nineteen across. seven letters. don't tell me"]},
+        {"id": "newspapers-3", "say": ["i'm on tuesday. don't spoil thursday"]},
+        {"id": "newspapers-4", "say": ["they moved the comics. i've written to them"]},
+        {"id": "newspapers-5", "say": ["we read all of them. somebody has to"]},
+        {"id": "newspapers-6", "say": ["you fold it wrong on purpose. every day"]},
+        {"id": "newspapers-7", "say": ["the horoscope says stay in. we're in"]},
+        {"id": "newspapers-8", "say": ["this one says rain. this one says sun. so, tuesday"]}
+      ]
+    },
+    "nest": {
+      "name": "Floor seven",
+      "where": ["library"],
+      "does": "Has a blanket, a charger and four finals. Went home once, in october.",
+      "lines": [
+        {"id": "nest-1", "say": ["what day is it. don't say the number"]},
+        {"id": "nest-2", "say": ["have you been here all week", "define week"]},
+        {"id": "nest-3", "say": ["this chair and i have an understanding"]},
+        {"id": "nest-4", "say": ["i put my book down in march. it's a landmark now"]},
+        {"id": "nest-5", "say": ["the lights go off at midnight. the blanket stays on"]},
+        {"id": "nest-6", "say": ["i'm not asleep. i'm reviewing"]},
+        {"id": "nest-7", "say": ["if you see my roommate, i'm fine. tell them to water the plant"]},
+        {"id": "nest-8", "say": ["four finals. one blanket. it's a tight schedule"]},
+        {"id": "nest-9", "say": ["shhh. floor seven"]},
+        {"id": "nest-10", "say": ["the outlet's mine. we can share the wall"]}
+      ]
     }
   },
   "exchanges": [
@@ -699,6 +923,86 @@
       "say": [
         {"who": "a", "text": "are you getting this"},
         {"who": "b", "text": "i'm getting shoes"}
+      ]
+    },
+    {
+      "id": "bowler+bowler-1",
+      "a": "bowler",
+      "b": "bowler",
+      "say": [
+        {"who": "a", "text": "what do i need"},
+        {"who": "b", "text": "a strike"},
+        {"who": "a", "text": "and then"},
+        {"who": "b", "text": "eleven more"}
+      ]
+    },
+    {
+      "id": "bowler+bowler-2",
+      "a": "bowler",
+      "b": "bowler",
+      "say": [
+        {"who": "a", "text": "you put my name in as 'gutter'"},
+        {"who": "b", "text": "it's a nickname"},
+        {"who": "a", "text": "since when"},
+        {"who": "b", "text": "since the third frame"}
+      ]
+    },
+    {
+      "id": "bowler+bowler-3",
+      "a": "bowler",
+      "b": "bowler",
+      "say": [
+        {"who": "a", "text": "are those the kids' bumpers"},
+        {"who": "b", "text": "they were up when we got here"},
+        {"who": "a", "text": "they were not"}
+      ]
+    },
+    {
+      "id": "pool+pool-1",
+      "a": "pool",
+      "b": "pool",
+      "say": [
+        {"who": "a", "text": "which one are you aiming at"},
+        {"who": "b", "text": "i'll know when it goes in"}
+      ]
+    },
+    {
+      "id": "pool+pool-2",
+      "a": "pool",
+      "b": "pool",
+      "say": [
+        {"who": "a", "text": "that was the eight ball"},
+        {"who": "b", "text": "so we're done"},
+        {"who": "a", "text": "you're done"}
+      ]
+    },
+    {
+      "id": "pool+pool-3",
+      "a": "pool",
+      "b": "pool",
+      "say": [
+        {"who": "a", "text": "is it still my turn"},
+        {"who": "b", "text": "it's been your turn for ten minutes"}
+      ]
+    },
+    {
+      "id": "newspapers+newspapers-1",
+      "a": "newspapers",
+      "b": "newspapers",
+      "say": [
+        {"who": "a", "text": "anything new"},
+        {"who": "b", "text": "no"},
+        {"who": "a", "text": "mine neither"}
+      ]
+    },
+    {
+      "id": "newspapers+newspapers-2",
+      "a": "newspapers",
+      "b": "newspapers",
+      "say": [
+        {"who": "a", "text": "it says here people don't read the paper any more"},
+        {"who": "b", "text": "who told them"},
+        {"who": "a", "text": "the paper"}
       ]
     }
   ]

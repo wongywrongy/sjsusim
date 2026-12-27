@@ -77,7 +77,7 @@ export class RoomMap {
   constructor(
     readonly space: Space,
     /** Rooms people walk through. */
-    rooms: readonly string[],
+    readonly rooms: readonly string[],
     /** Places in line: [u, v]. */
     lines: readonly UV[],
     /** Doors to the outside that are used. */
@@ -105,7 +105,8 @@ export class RoomMap {
         if (!inside) continue;
         const [x, z] = frame.point(u, v);
         const h = floors.floorAt(x, z, hi + 0.3);
-        if (h !== null && h > lo - 0.6 && h < hi + 0.3) this.floor[k * nu + i] = h;
+        // Some rooms say they begin a little below their floor; the lowest floor there is the one people walk on.
+        if (h !== null && h > lo - 0.6 && h < hi + 0.9) this.floor[k * nu + i] = h;
       }
 
     // How close the next solid thing is, up to EASY.

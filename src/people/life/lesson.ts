@@ -93,6 +93,11 @@ export class Ledger {
       else this.by.set(v.who, [span]);
     }
   }
+  book(who: number, from: number, to: number): void {
+    const list = this.by.get(who);
+    if (list) list.push([from, to]);
+    else this.by.set(who, [[from, to]]);
+  }
   busy(who: number, from: number, to: number): boolean {
     return this.by.get(who)?.some(([a, b]) => a < to && b > from) ?? false;
   }
@@ -255,11 +260,15 @@ export class Lessons implements Play {
 
   // ---------- acts ----------
 
-  private visit(who: number, room: ClassRoom, role: string, type: string, acts: Act[]): void {
+  private visit(who: number, room: ClassRoom, role: string, type: string, acts: Act[], desk?: Desk): void {
+    const at = `${this.entry.building}.${room.id}`, from = acts[0]!.t0;
+    // Beside, before and behind each other: nobody within a few seats has the same clothes.
+    const cell = (v: number) => Math.floor(v / 2.2);
+    const among = [{ key: at, from, to: from + 5400, loose: true }, ...(desk ? [0, 1].flatMap((a) => [0, 1].map((b) => ({ key: `${at}:${cell(desk.u + a * 1.1)}:${cell(desk.v + b * 1.1)}:${a}${b}`, from, to: from + 5400 }))) : [])];
     const { seed } = this.days.file;
     this.visits.push({
       id: this.staff * 100 + this.visits.length, who, zone: `${this.entry.building}.${room.id}`, role, type, party: 2e6 + this.staff * 100 + this.visits.length, nth: 0, of: 2, pace: this.file.pace, lean: (chance(seed, who, K.lean!) - 0.5) * 0.7, wear: null,
-      acts, end: 'done', dress: 20000 + who, among: [],
+      acts, end: 'done', dress: 20000 + who, among,
     });
   }
   /** Seconds between the door of the building and a place in it. */
@@ -366,7 +375,7 @@ export class Lessons implements Play {
       // Who has a class right after this one would stay until then: they wait outside.
       const go = Math.min(p.go, end + 60 * days.file.classes.outWithin * chance(seed, p.who, K.goes! + start));
       ups[i] = Math.max(packs + 0.6, go - this.inside(way.via, desk.stand) - EASE - UP);
-      this.visit(p.who, room, name, type, acts);
+      this.visit(p.who, room, name, type, acts, desk);
       if (p.come > start + 5) this.late.push({ zone: `${this.entry.building}.${room.id}`, t0: come.t1 - this.inside(way.via, desk.stand) * 0.62, t1: come.t1 - 0.5, at: room.door });
     });
     // Out: whoever sits at the aisle first. Those in the middle go the way that is free sooner.
@@ -481,7 +490,8 @@ export class Lessons implements Play {
         { ...at, t0: come + DOWN, t1: go, how: 'stay', moves: free.moves, thing: free.thing, say: 'table' },
         { ...at, t0: go, t1: go + UP, how: 'up', u: desk.stand[0], v: desk.stand[1] },
         this.leave(go + UP, desk.stand[0], desk.stand[1], way.via, road),
-      ]);
+      ], desk);
+      this.ledger.book(who, come - 300, go + 300);
     }
   }
 

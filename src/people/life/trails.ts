@@ -186,16 +186,16 @@ export class CampusTrails implements Trails, Outdoors {
     return d;
   }
 
-  path(o: Outside, lean: number): number[] | null {
+  path(o: Outside, lean: number, comes = false): number[] | null {
     const pts: number[] = [];
     const list = this.edges(o);
     if (o.spot) pts.push(o.spot[0], o.spot[1]);
     list.forEach(({ edge, dir, from }, i) => {
       const e = this.graph.edges[edge]!;
       const mid = Math.max(e.lo, Math.min(e.hi, 0));
-      // One side of the way for everybody who goes in, or out: their own place in it.
+      // Everybody keeps to their own right, those who come and those who go: their own place in it.
       const side = 0.5 + 0.5 * lean;
-      const off = dir > 0 ? mid + (e.hi - mid) * side : mid + (e.lo - mid) * side;
+      const off = dir > 0 !== comes ? mid + (e.hi - mid) * side : mid + (e.lo - mid) * side;
       const n = Math.max(1, Math.round((e.length - from) / 1.2));
       for (let k = i ? 1 : 0; k <= n; k++) {
         const s = from + ((e.length - from) * k) / n;

@@ -17,6 +17,8 @@ export interface Move {
   upper?: string;
   seconds?: number;
   walk?: boolean;
+  /** Played from its start whenever somebody begins it, and only once. */
+  once?: boolean;
   seat?: boolean;
   social?: boolean;
   /** Weight from foot to foot: [when, metres to the left]. */

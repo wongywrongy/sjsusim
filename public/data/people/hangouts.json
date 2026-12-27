@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "about": "Where people stay for an hour, and the regulars. Read by src/people/life/hangout.ts. A party takes a whole place: a lane, a pool table, a desk. load: share of the places in use by hour. near: fills from there. Points are [u, v] in the building's grid, yaw in its degrees. Types and looks are dealt apart (docs/LIFE.md section 8).",
+  "apart": 1.05,
+  "places": {
+    "union_lower": {
+      "building": "w25774831",
+      "data": "data/interiors/student_union_corner.json",
+      "rooms": ["bowling", "bowling.way.s", "snack", "billiards", "coffee", "coffee.way", "atrium.l", "ring.l"],
+      "doors": ["sl.1", "coffee.billiards"],
+      "ways": { "lift": {"at": [31.47, -16.75]}, "stairs": {"at": [59.85, -4.15]}, "south": {"at": [32.9, 5.4]} },
+      "lines": {
+        "shoes": {
+          "spots": ["line.shoes.1", "line.shoes.2", "line.shoes.3", "line.shoes.4", "line.shoes.5"],
+          "seconds": [35, 80],
+          "moves": { "wait": 3, "shift": 2, "phone": 3, "arms_folded": 1 },
+          "front": { "order": 3, "stand": 1 }
+        },
+        "snack": {
+          "spots": ["snack.order", "line.snack.1", "line.snack.2", "line.snack.3", "line.snack.4", "line.snack.5"],
+          "seconds": [25, 60],
+          "moves": { "wait": 3, "look_up": 3, "shift": 2, "phone": 2 },
+          "front": { "order": 3, "look_up": 1 },
+          "gives": { "tray": 4, "cup": 2 }
+        },
+        "cafe": {
+          "spots": ["line.cafe.1", "line.cafe.2", "line.cafe.3", "line.cafe.4", "line.cafe.5", "line.cafe.6"],
+          "seconds": [25, 55],
+          "moves": { "wait": 3, "phone": 3, "shift": 2, "look_up": 1 },
+          "front": { "order": 1 },
+          "gives": { "cup": 1 }
+        }
+      },
+      "sets": {
+        "lanes": {
+          "play": "bowl",
+          "rooms": ["bowling"],
+          "tables": ["ball_return"],
+          "seats": ["lane_seat"],
+          "reach": 5.6,
+          "way": "lift",
+          "hours": [10, 22],
+          "load": [[10, 0.15], [12, 0.5], [14, 0.6], [17, 0.8], [19, 1], [21, 0.9], [22, 0.3]],
+          "party": [0, 1, 2, 6, 1, 1],
+          "minutes": [35, 55],
+          "line": "shoes",
+          "near": [20, -25],
+          "moves": { "sit": 3, "sit_talk": 4, "sit_listen": 4, "sit_phone": 2 },
+          "type": "bowler"
+        },
+        "behind": {
+          "play": "sit",
+          "rooms": ["bowling"],
+          "tables": ["table_small"],
+          "seats": ["chair_sled"],
+          "reach": 1.2,
+          "way": "lift",
+          "hours": [11, 22],
+          "load": [[11, 0.2], [13, 0.5], [18, 0.75], [22, 0.4]],
+          "party": [0, 1, 2, 4],
+          "minutes": [20, 45],
+          "line": "snack",
+          "moves": { "sit_talk": 4, "sit_listen": 4, "sit": 2, "sit_phone": 1 },
+          "turns": false,
+          "say": "table"
+        },
+        "rail": {
+          "play": "stand",
+          "rooms": ["bowling"],
+          "spots": [[2.2, -26.78, 90], [8.1, -26.78, 90], [13.9, -26.78, 90], [17.2, -26.78, 90]],
+          "way": "lift",
+          "hours": [11, 22],
+          "load": [[11, 0.2], [14, 0.5], [19, 0.9], [22, 0.4]],
+          "party": [1],
+          "minutes": [6, 16],
+          "moves": { "lean_rail": 1 },
+          "say": "watch",
+          "type": "bowler"
+        },
+        "high": {
+          "play": "sit",
+          "rooms": ["snack"],
+          "tables": ["table_bar"],
+          "seats": ["bar_stool"],
+          "reach": 1.2,
+          "way": "lift",
+          "hours": [10.5, 22],
+          "load": [[10.5, 0.5], [12, 1], [20, 1], [22, 0.6]],
+          "party": [0, 1, 2, 6],
+          "minutes": [25, 45],
+          "line": "snack",
+          "moves": { "sit_talk": 4, "sit_listen": 4, "eat": 3, "sit_phone": 1 },
+          "say": "table"
+        },
+        "snack": {
+          "play": "sit",
+          "rooms": ["snack"],
+          "tables": ["table_small"],
+          "seats": ["chair_sled"],
+          "reach": 1.1,
+          "way": "lift",
+          "hours": [11, 22],
+          "load": [[11, 0.15], [12.5, 0.55], [15, 0.35], [19, 0.6], [22, 0.3]],
+          "party": [2, 5],
+          "minutes": [18, 40],
+          "near": [41.5, -24],
+          "line": "snack",
+          "moves": { "eat": 3, "sit_talk": 3, "sit_listen": 3, "sit_phone": 2 },
+          "say": "table"
+        },
+        "pool": {
+          "play": "pool",
+          "rooms": ["billiards"],
+          "tables": ["pool_table"],
+          "way": "lift",
+          "hours": [10, 22],
+          "load": [[10, 0.15], [12, 0.45], [15, 0.6], [18, 0.85], [21, 0.85], [22, 0.3]],
+          "party": [0, 3, 3, 4],
+          "minutes": [30, 55],
+          "near": [47, -25],
+          "moves": { "cue_stand": 4, "cue_look": 1 },
+          "type": "pool"
+        },
+        "coffee": {
+          "play": "sit",
+          "rooms": ["coffee"],
+          "tables": ["table_small"],
+          "seats": ["chair_sled"],
+          "reach": 1.1,
+          "way": "stairs",
+          "hours": [8, 20],
+          "load": [[8, 0.3], [10, 0.7], [14, 0.75], [18, 0.4], [20, 0.2]],
+          "party": [5, 4],
+          "minutes": [25, 60],
+          "apart": 0.8,
+          "line": "cafe",
+          "moves": { "sit_talk": 3, "sit_listen": 3, "sit_phone": 2, "sit": 2 },
+          "say": "table"
+        },
+        "lounge": {
+          "play": "sit",
+          "rooms": ["coffee"],
+          "tables": ["table_low"],
+          "seats": ["lounge_round"],
+          "reach": 1.8,
+          "way": "stairs",
+          "hours": [9, 20],
+          "load": [[9, 0.4], [13, 0.9], [20, 0.3]],
+          "party": [1, 2, 2],
+          "minutes": [25, 60],
+          "moves": { "sit_phone": 3, "sit_talk": 2, "sit_listen": 2, "sit_read": 1.5 },
+          "say": "table"
+        }
+      },
+      "regulars": {
+        "desk_a": {
+          "type": "bowler",
+          "way": "lift",
+          "post": true,
+          "hours": [9.5, 22.3],
+          "at": [20.79, -30.75, 90],
+          "steps": [{"moves": {"work": 4, "take": 1}, "for": [1, 3], "say": "till"}, {"moves": {"wait": 2, "talk_stand": 1}, "for": [0.3, 0.8], "say": "till"}]
+        },
+        "desk_b": {
+          "type": "bowler",
+          "way": "lift",
+          "post": true,
+          "hours": [11, 22.2],
+          "at": [18.4, -30.75, 90],
+          "steps": [{"moves": {"work": 4, "take": 1}, "for": [1, 3], "say": "till"}, {"moves": {"wait": 2, "talk_stand": 1}, "for": [0.3, 0.8], "say": "till"}]
+        },
+        "snack_bar": {
+          "type": "counter",
+          "way": "lift",
+          "post": true,
+          "hours": [10, 22.2],
+          "at": [37.5, -26.95, 90],
+          "steps": [{"moves": {"work": 4, "take": 1}, "for": [1, 3], "say": "till"}, {"moves": {"wait": 2, "talk_stand": 1}, "for": [0.3, 0.8], "say": "till"}]
+        },
+        "barista_a": {
+          "type": "counter",
+          "way": "lift",
+          "post": true,
+          "hours": [7.6, 20.3],
+          "at": [45.6, -12.4, 0],
+          "steps": [{"moves": {"work": 4, "take": 1}, "for": [1, 3], "say": "till"}, {"moves": {"wait": 2, "talk_stand": 1}, "for": [0.3, 0.8], "say": "till"}]
+        },
+        "barista_b": {
+          "type": "counter",
+          "way": "lift",
+          "post": true,
+          "hours": [9, 17],
+          "at": [45.6, -14.3, 0],
+          "steps": [{"moves": {"work": 4, "take": 1}, "for": [1, 3], "say": "till"}, {"moves": {"wait": 2, "talk_stand": 1}, "for": [0.3, 0.8], "say": "till"}]
+        },
+        "league": {
+          "type": "bowler",
+          "way": "lift",
+          "hours": [10.2, 21.8],
+          "at": [24.7, -24.9, 150],
+          "steps": [{"moves": {"arms_folded": 3, "stare": 1}, "for": [3, 6], "say": "watch"}, {"moves": {"bowl_hold": 1}, "for": [1, 2], "say": "watch"}]
+        }
+      }
+    },
+    "bookstork": {
+      "building": "w25774831",
+      "data": "data/interiors/student_union_corner.json",
+      "rooms": ["bookstore", "east", "east.lobby"],
+      "doors": ["bookstore.front", "w25774831:8"],
+      "ways": { "street": {"at": [98.4, -19.4], "door": "w25774831:8"} },
+      "lines": {
+        "tills": {
+          "spots": [[62.35, -15.42, 90], [61.5, -15.5, 0], [60.7, -15.5, 0], [59.9, -15.5, 0], [59.1, -15.5, 0]],
+          "seconds": [75, 170],
+          "moves": { "wait": 3, "phone": 4, "shift": 2, "arms_folded": 2, "look_up": 1 },
+          "front": { "order": 3, "search": 1 },
+          "gives": { "bag": 4, "tote": 1 }
+        }
+      },
+      "sets": {
+        "shelves": {
+          "play": "browse",
+          "rooms": ["bookstore"],
+          "way": "street",
+          "hours": [9, 18.5],
+          "load": [[9, 0.3], [11, 0.8], [13, 1], [16, 0.9], [18.5, 0.3]],
+          "party": [1],
+          "minutes": [7, 16],
+          "stops": [2, 4],
+          "buy": 0.75,
+          "line": "tills",
+          "near": [54, -6],
+          "say": "browse",
+          "type": "shopper",
+          "moves": { "search": 3, "take": 2, "stare": 2, "arms_folded": 1, "phone": 1 },
+          "spots": [[46.0, 0.9, 180], [46.0, -7.0, 180], [46.0, 12.1, 180], [47.0, -15.0, 270], [52.0, -10.1, 270], [49.2, -3.4, 180], [49.4, 1.4, 180], [52.4, 4.6, 180], [55.0, -5.4, 0], [55.2, 3.4, 0], [49.2, 9.5, 90], [51.9, 9.5, 90], [62.4, 20.5, 0], [62.0, -9.6, 0], [62.0, -8.2, 0]]
+        }
+      },
+      "regulars": {
+        "till": {
+          "type": "clerk",
+          "way": "street",
+          "hours": [8.6, 18.9],
+          "at": [62.35, -13.75, 270],
+          "steps": [{"moves": {"work": 3, "wait": 1}, "for": [2, 5], "say": "till"}, {"moves": {"stare": 1}, "for": [0.4, 0.8], "say": "till"}]
+        },
+        "folder": {
+          "type": "clerk",
+          "way": "street",
+          "hours": [8.8, 17.5],
+          "at": [56.2, 2.2, 90],
+          "steps": [{"moves": {"work": 1}, "for": [4, 8], "say": "till"}, {"moves": {"sigh": 1}, "for": [0.2, 0.4], "say": "till"}]
+        }
+      }
+    },
+    "paseo": {
+      "building": "w25774831",
+      "data": "data/interiors/student_union_corner.json",
+      "rooms": ["market", "square"],
+      "doors": ["w25774831:2"],
+      "ways": { "walk": {"at": [-64.6, -8.4], "door": "w25774831:2"} },
+      "lines": {
+        "pay": {
+          "spots": ["market.till.1", [-70.95, 16.75, 0], [-71.7, 16.75, 0], [-72.4, 17.3, 315]],
+          "seconds": [25, 70],
+          "moves": { "wait": 3, "phone": 3, "shift": 2, "look_up": 1 },
+          "front": { "search": 2, "order": 1, "stare": 1 },
+          "gives": { "bag": 3, "cup": 1 }
+        }
+      },
+      "sets": {
+        "aisles": {
+          "play": "browse",
+          "rooms": ["market"],
+          "way": "walk",
+          "hours": [8.5, 20],
+          "load": [[8.5, 0.3], [12, 0.8], [15, 0.6], [18, 0.6], [20, 0.3]],
+          "party": [1],
+          "minutes": [3, 8],
+          "stops": [2, 3],
+          "buy": 0.85,
+          "line": "pay",
+          "say": "browse",
+          "type": "snacker",
+          "moves": { "search": 3, "take": 2, "stare": 2, "phone": 1 },
+          "spots": [[-72.75, 13.46, 180], [-72.75, 14.87, 180], [-66.7, 13.5, 180], [-66.7, 15.0, 180], [-72.75, 16.1, 180]]
+        }
+      }
+    },
+    "library_ground": {
+      "building": "w25774796",
+      "data": "data/interiors/king_library.json",
+      "rooms": ["campus_lobby", "passage", "commons", "spine_mid", "atrium", "stair_hall", "services", "periodicals"],
+      "doors": ["w25774796:2"],
+      "ways": { "campus": {"at": [45.9, -1.2], "door": "w25774796:2"} },
+      "sets": {
+        "computers": {
+          "play": "sit",
+          "rooms": ["commons"],
+          "tables": ["kl_pc_table"],
+          "seats": ["kl_chair"],
+          "reach": 1.5,
+          "way": "campus",
+          "hours": [8, 22],
+          "load": [[8, 0.15], [11, 0.6], [15, 0.7], [20, 0.4], [22, 0.15]],
+          "party": [1],
+          "minutes": [25, 80],
+          "apart": 2,
+          "moves": { "type": 7, "sit": 1.5, "sit_phone": 1 }
+        },
+        "papers": {
+          "play": "sit",
+          "rooms": ["periodicals"],
+          "tables": ["kl_table"],
+          "seats": ["kl_chair"],
+          "reach": 1.5,
+          "way": "campus",
+          "hours": [8, 21],
+          "load": [[8, 0.1], [11, 0.3], [15, 0.35], [21, 0.1]],
+          "party": [6, 1],
+          "minutes": [25, 90],
+          "apart": 4,
+          "moves": { "sit_notes": 3, "sit": 1, "sit_phone": 1 },
+          "things": [{"thing": "laptop", "weight": 5, "moves": {"type": 7, "sit": 1.4, "sit_phone": 1}}, {"thing": "hang_book", "weight": 4, "moves": {"sit_notes": 5, "sit": 2, "sit_phone": 0.6}}, {"thing": null, "weight": 2, "moves": {"sit_read": 1}}, {"thing": "laptop", "weight": 0.7, "moves": {"sleep": 1}}]
+        }
+      },
+      "props": [{"thing": "printer", "at": [33.1, -16.1, 0]}, {"thing": "chess", "at": [-0.8, 13.9, 0], "up": 0.41}],
+      "regulars": {
+        "printer": {
+          "type": "printer",
+          "way": "campus",
+          "hours": [9, 20.5],
+          "at": [33.1, -15.25, -90],
+          "steps": [{"moves": {"work": 1}, "for": [0.4, 0.8], "say": "printer"}, {"moves": {"stare": 1}, "for": [0.3, 0.5], "say": "printer"}, {"moves": {"push": 1}, "for": [0.2, 0.35], "say": "printer"}, {"moves": {"sigh": 1}, "for": [0.2, 0.4], "say": "printer"}, {"moves": {"search": 1}, "for": [0.3, 0.6], "say": "printer"}]
+        },
+        "chess": {
+          "type": "chess",
+          "way": "campus",
+          "hours": [10, 20],
+          "seat": { "item": "kl_club", "near": [-1.85, 13.9] },
+          "steps": [{"moves": {"sit": 3, "sit_sulk": 1}, "for": [3, 6], "say": "chess"}, {"moves": {"sit_read": 1}, "for": [2, 4], "say": "chess"}]
+        },
+        "elevators": {
+          "type": "theorist",
+          "way": "campus",
+          "hours": [9.5, 19],
+          "at": [1.75, 4.05, -90],
+          "steps": [{"moves": {"point": 1}, "for": [0.5, 1], "say": "theory"}, {"moves": {"notes": 1}, "for": [0.6, 1.2], "say": "theory"}, {"moves": {"look_up": 1, "arms_folded": 1}, "for": [0.3, 0.6], "say": "theory"}]
+        },
+        "couple_a": {
+          "type": "newspapers",
+          "way": "campus",
+          "hours": [8.3, 17],
+          "party": "couple",
+          "seat": { "item": "kl_chair", "near": [13.0, -19.0] },
+          "steps": [{"moves": {"sit_paper": 1}, "for": [4, 8], "say": "paper"}, {"moves": {"sit_talk": 1}, "for": [0.4, 0.8], "say": "paper"}]
+        },
+        "couple_b": {
+          "type": "newspapers",
+          "way": "campus",
+          "hours": [8.31, 17],
+          "party": "couple",
+          "seat": { "item": "kl_chair", "near": [13.0, -20.0] },
+          "steps": [{"moves": {"sit_paper": 1}, "for": [4, 8], "say": "paper"}, {"moves": {"sit_listen": 1}, "for": [0.4, 0.8], "say": "paper"}]
+        }
+      }
+    },
+    "library_7": {
+      "building": "w25774796",
+      "data": "data/interiors/king_library.json",
+      "rooms": ["7.lifts", "7.north", "7.west", "7.south"],
+      "doors": [],
+      "ways": { "lift": {"at": [12.6, 9.4]} },
+      "sets": {
+        "west": {
+          "play": "sit",
+          "rooms": ["7.west"],
+          "tables": ["kl_table"],
+          "seats": ["kl_chair"],
+          "reach": 1.5,
+          "way": "lift",
+          "hours": [8, 22],
+          "load": [[8, 0.1], [12, 0.35], [16, 0.45], [20, 0.35], [22, 0.15]],
+          "party": [1],
+          "minutes": [40, 110],
+          "near": [-41, -1],
+          "apart": 5,
+          "moves": { "sit_notes": 3, "sit": 1, "sit_phone": 1 },
+          "things": [{"thing": "laptop", "weight": 5, "moves": {"type": 7, "sit": 1.4, "sit_phone": 1}}, {"thing": "hang_book", "weight": 4, "moves": {"sit_notes": 5, "sit": 2, "sit_phone": 0.6}}, {"thing": null, "weight": 2, "moves": {"sit_read": 1}}, {"thing": "laptop", "weight": 0.7, "moves": {"sleep": 1}}]
+        }
+      },
+      "regulars": {
+        "nest": {
+          "type": "nest",
+          "way": "lift",
+          "hours": [7.5, 21.9],
+          "has": "blanket",
+          "seat": { "item": "kl_club", "near": [23.2, 6.9] },
+          "steps": [{"moves": {"sit_doze": 1}, "for": [4, 8], "say": "nest"}, {"moves": {"sit_read": 1}, "for": [3, 6], "say": "nest"}, {"moves": {"sit_phone": 1}, "for": [1, 2], "say": "nest"}]
+        }
+      }
+    },
+    "library_8": {
+      "building": "w25774796",
+      "data": "data/interiors/king_library.json",
+      "rooms": ["8.lifts", "8.reading", "8.west", "8.north", "8.south", "8.room1", "8.room2", "8.room3"],
+      "doors": ["8.room1.door", "8.room2.door", "8.room3.door"],
+      "ways": { "lift": {"at": [12.6, 9.4]} },
+      "sets": {
+        "desks": {
+          "play": "sit",
+          "rooms": ["8.reading"],
+          "tables": ["kl_read_desk", "kl_roll_table"],
+          "seats": ["kl_chair"],
+          "reach": 1.75,
+          "way": "lift",
+          "hours": [8, 22],
+          "load": [[8, 0.12], [10, 0.32], [14, 0.5], [17, 0.45], [20, 0.35], [22, 0.12]],
+          "party": [1],
+          "minutes": [40, 120],
+          "near": [-43, -1],
+          "apart": 3,
+          "moves": { "sit_notes": 3, "sit": 1, "sit_phone": 1 },
+          "things": [{"thing": "laptop", "weight": 5, "moves": {"type": 7, "sit": 1.4, "sit_phone": 1}}, {"thing": "hang_book", "weight": 4, "moves": {"sit_notes": 5, "sit": 2, "sit_phone": 0.6}}, {"thing": null, "weight": 2, "moves": {"sit_read": 1}}, {"thing": "laptop", "weight": 0.7, "moves": {"sleep": 1}}]
+        },
+        "carrels": {
+          "play": "sit",
+          "rooms": ["8.north", "8.south"],
+          "seats": ["kl_carrel"],
+          "way": "lift",
+          "hours": [8, 22],
+          "load": [[8, 0.03], [13, 0.14], [18, 0.12], [22, 0.05]],
+          "party": [1],
+          "minutes": [50, 150],
+          "apart": 9,
+          "moves": { "sit_notes": 3, "sit": 1 },
+          "things": [{"thing": "laptop", "weight": 5, "moves": {"type": 7, "sit": 1.4, "sit_phone": 1}}, {"thing": "hang_book", "weight": 4, "moves": {"sit_notes": 5, "sit": 2, "sit_phone": 0.6}}, {"thing": null, "weight": 2, "moves": {"sit_read": 1}}, {"thing": "laptop", "weight": 0.7, "moves": {"sleep": 1}}]
+        },
+        "groups": {
+          "play": "sit",
+          "rooms": ["8.room1", "8.room3"],
+          "tables": ["kl_table"],
+          "seats": ["kl_chair"],
+          "reach": 1.5,
+          "way": "lift",
+          "hours": [9, 21],
+          "load": [[9, 0.4], [13, 1], [21, 0.4]],
+          "party": [0, 0, 3, 2],
+          "minutes": [40, 90],
+          "moves": { "sit_talk": 3, "sit_listen": 4, "type": 2, "sit_phone": 1 },
+          "say": "table"
+        }
+      },
+      "regulars": {
+        "interview": {
+          "type": "interview",
+          "way": "lift",
+          "hours": [9.5, 18],
+          "seat": { "item": "kl_chair", "near": [-20.5, 21.865] },
+          "thing": "laptop",
+          "steps": [{"moves": {"sit_argue": 1}, "for": [2, 4], "say": "loud"}, {"moves": {"sit": 1}, "for": [0.4, 0.8], "say": "loud"}]
+        }
+      }
+    }
+  }
+}

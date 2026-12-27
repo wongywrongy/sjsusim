@@ -58,7 +58,10 @@ export interface Person {
 
 export interface Someone {
   x: number;
+  y?: number;
   z: number;
+  /** The building they are in, and the number of its light volume. */
+  room?: { building: string; zone: number } | null;
 }
 
 /** What lights say at a crossing. */

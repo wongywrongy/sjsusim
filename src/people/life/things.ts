@@ -105,11 +105,39 @@ export const SHAPES: Record<string, () => BufferGeometry[]> = {
   reader: () => [part(new RoundedBoxGeometry(0.075, 0.022, 0.13, 1, 0.008), 0xf2f3f4, 0, 0, 0), part(box(0.06, 0.002, 0.05), 0x20262c, 0, 0.0115, 0.03), part(box(0.05, 0.002, 0.045), 0xc3c8cc, 0, 0.0115, -0.032), part(box(0.054, 0.0015, 0.085), 0x2f7d5b, 0, -0.002, 0.082)],
   // Canvas, hangs at the hip by a long strap.
   tote: () => [part(box(0.06, 0.34, 0.32), 0xe8e0cb, 0, 0, 0), part(box(0.004, 0.11, 0.16), 0x2f3a35, 0.031, -0.01, 0), part(box(0.006, 0.42, 0.022), 0xd9cfb6, -0.03, 0.37, 0.05, -0.1), part(box(0.006, 0.42, 0.022), 0xd9cfb6, -0.03, 0.37, -0.05, 0.1)],
+  // Along +z, held a little behind the middle.
+  cue: () => [part(new CylinderGeometry(0.006, 0.011, 0.95, 7).rotateX(Math.PI / 2), 0xd9b27a, 0, 0, 0.36), part(new CylinderGeometry(0.011, 0.015, 0.5, 7).rotateX(Math.PI / 2), 0x3a1f1a, 0, 0, -0.36), part(new CylinderGeometry(0.0062, 0.0062, 0.02, 7).rotateX(Math.PI / 2), 0x3f78b0, 0, 0, 0.842)],
+  cue_up: () => [part(new CylinderGeometry(0.006, 0.011, 0.95, 7), 0xd9b27a, 0, 0.975, 0), part(new CylinderGeometry(0.011, 0.015, 0.5, 7), 0x3a1f1a, 0, 0.25, 0), part(new CylinderGeometry(0.0062, 0.0062, 0.02, 7), 0x3f78b0, 0, 1.458, 0)],
+  bowl_ball: () => [part(new SphereGeometry(0.108, 16, 11), 0xffffff, 0, 0, 0), ...([[0.018, 0.03], [-0.018, 0.03], [0, -0.012]] as const).map(([x, z]) => part(new CircleGeometry(0.011, 8).rotateX(-Math.PI / 2), 0x101010, x, 0.1065, z))],
+  // Open, the reader at -z.
+  newspaper: () => [
+    part(box(0.29, 0.004, 0.4), 0xe7e2d4, -0.147, 0, 0, 0, 0.0), part(box(0.29, 0.004, 0.4), 0xe2ddce, 0.147, 0, 0), part(box(0.24, 0.001, 0.035), 0x2a2a2a, -0.147, -0.003, 0.165), part(box(0.24, 0.001, 0.035), 0x2a2a2a, 0.147, 0.003, 0.165),
+    ...[-0.215, -0.147, -0.079, 0.079, 0.147, 0.215].map((x) => part(box(0.055, 0.007, 0.24), 0xb9b4a8, x, 0, -0.04)), part(box(0.11, 0.008, 0.09), 0x7d7a74, 0.18, 0, 0.07), part(box(0.11, 0.008, 0.09), 0x7d7a74, -0.11, 0, 0.07),
+  ],
+  // The kind that has a tray two. Its front is at -z.
+  printer: () => [
+    part(new RoundedBoxGeometry(0.62, 0.62, 0.6, 1, 0.02), 0xdedfdb, 0, 0.33, 0), part(box(0.58, 0.16, 0.54), 0x4a4e52, 0, 0.72, 0.02), part(new RoundedBoxGeometry(0.62, 0.16, 0.6, 1, 0.02), 0xe9e9e4, 0, 0.88, 0), part(box(0.6, 0.05, 0.5), 0xcfd0cb, 0, 0.985, 0.03),
+    ...[0.12, 0.27, 0.42].map((y) => part(box(0.54, 0.125, 0.012), 0xc9cac5, 0, y, -0.302)), ...[0.15, 0.3, 0.45].map((y) => part(box(0.16, 0.022, 0.02), 0x5b5f63, 0, y, -0.309)),
+    part(box(0.2, 0.012, 0.12), 0x23272b, -0.16, 0.968, -0.27, -0.5), part(box(0.1, 0.004, 0.06), 0xd8a02f, -0.18, 0.978, -0.275, -0.5), part(box(0.022, 0.016, 0.022), 0xd23a2c, -0.075, 0.975, -0.275, -0.5), part(box(0.21, 0.004, 0.17), 0xf6f5f0, 0.05, 0.655, -0.16, 0.12, 0.2), part(box(0.21, 0.004, 0.297), 0xf6f5f0, 0.42, 0.003, -0.35, 0, 0.7), part(box(0.21, 0.004, 0.297), 0xf1f0ea, -0.5, 0.003, -0.2, 0, -0.4),
+    part(box(0.17, 0.12, 0.003), 0xf2dc6a, 0.17, 0.89, -0.302, 0, 0), part(box(0.12, 0.012, 0.004), 0x33302a, 0.17, 0.915, -0.304), part(box(0.1, 0.012, 0.004), 0x33302a, 0.17, 0.89, -0.304), part(box(0.11, 0.012, 0.004), 0x33302a, 0.17, 0.865, -0.304),
+  ],
+  // A board in the middle of a game. White is losing.
+  chess: () => [
+    part(box(0.44, 0.018, 0.44), 0x5a3a24, 0, 0.009, 0), part(box(0.4, 0.002, 0.4), 0xe6d3ae, 0, 0.019, 0),
+    ...Array.from({ length: 32 }, (_, i) => part(new CircleGeometry(0.035, 4, Math.PI / 4).rotateX(-Math.PI / 2), 0x6f4a30, (Math.floor(i / 4) - 3.5) * 0.05, 0.0207, (((i % 4) * 2 + (Math.floor(i / 4) % 2)) - 3.5) * 0.05)),
+    ...([[-3.5, -3.5, 0, 0.06], [-3.5, 0.5, 0, 0.085], [-2.5, -1.5, 0, 0.045], [-1.5, 1.5, 0, 0.045], [2.5, -2.5, 1, 0.045], [2.5, 1.5, 1, 0.045], [1.5, -0.5, 1, 0.065], [3.5, -3.5, 1, 0.06], [3.5, 0.5, 1, 0.085], [3.5, 3.5, 1, 0.06], [0.5, 2.5, 1, 0.045], [2.5, 3.5, 1, 0.045]] as const).flatMap(([a, b, c, h]) => [part(new CylinderGeometry(0.006, 0.016, h, 7), c ? 0x241c18 : 0xf0e6d0, a * 0.05, 0.02 + h / 2, b * 0.05), part(new SphereGeometry(0.0105, 6, 5), c ? 0x241c18 : 0xf0e6d0, a * 0.05, 0.02 + h, b * 0.05)]),
+  ],
+  // Round the shoulders and over the lap.
+  blanket: () => [
+    part(new CylinderGeometry(0.17, 0.33, 0.62, 14, 3, true, Math.PI * 0.6, Math.PI * 0.8 + 0.6).scale(1.25, 1, 0.95), 0xffffff, 0, 0.27, -0.02), part(new CylinderGeometry(0.2, 0.34, 0.6, 14, 2, true, Math.PI * 0.55, Math.PI * 0.9 + 0.6).scale(1.27, 1, 1.0), 0xe4e4e4, 0, 0.23, -0.03),
+    part(new TorusGeometry(0.165, 0.045, 7, 18, Math.PI * 1.35).rotateZ(-Math.PI * 1.175 + Math.PI * 0.5).rotateX(-Math.PI / 2).scale(1.3, 1, 1.0), 0xf2f2f2, 0, 0.575, -0.02), part(new RoundedBoxGeometry(0.5, 0.05, 0.5, 2, 0.024), 0xf4f4f4, 0, -0.09, 0.27, 0.06), part(new RoundedBoxGeometry(0.52, 0.42, 0.05, 2, 0.024), 0xe9e9e9, 0, -0.31, 0.51, -0.08),
+  ],
   bite: () => [part(new CylinderGeometry(0.03, 0.026, 0.1, 7), 0xcfa267, 0, 0, 0, Math.PI / 2), part(new CylinderGeometry(0.031, 0.03, 0.045, 7), 0xe9e6dc, 0, 0, -0.03, Math.PI / 2)],
 };
 const COLORS: Record<string, number[]> = {
   tray: [0xf1ede2, 0xd8c4a0, 0xe9e9e4, 0xc9d4cc, 0xe0b49c], cup: [0xf4f1ea, 0xf4f1ea, 0xd98f78, 0xa9c0b8], bag: [0x94744f, 0x94744f, 0xc9c0b0],
   laptop_shop: [0xc9cbcc, 0x5b6064],
+  bowl_ball: [0x2b4fa0, 0xb3262e, 0x4a2a78, 0x1d6b52, 0x1f2125, 0xd6672a], blanket: [0xa5533f],
   laptop: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5], laptop_shut: [0xc9cbcc, 0x5b6064, 0xd9c3ae, 0x9aa0a5],
 };
 

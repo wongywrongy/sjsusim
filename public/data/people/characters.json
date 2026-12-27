@@ -117,6 +117,46 @@
    "x": 64.07,
    "z": -73.83,
    "bearing": 149.2
+  },
+  "club_1": {
+   "x": 191.03,
+   "z": 35.7,
+   "bearing": 59.6
+  },
+  "club_2": {
+   "x": 201.65,
+   "z": 28.89,
+   "bearing": 239.6
+  },
+  "club_3": {
+   "x": 187.24,
+   "z": 29.23,
+   "bearing": 59.6
+  },
+  "club_4": {
+   "x": 197.6,
+   "z": 21.99,
+   "bearing": 239.6
+  },
+  "club_5": {
+   "x": 183.19,
+   "z": 22.33,
+   "bearing": 59.6
+  },
+  "club_6": {
+   "x": 190.01,
+   "z": 9.05,
+   "bearing": 239.6
+  },
+  "club_7": {
+   "x": 179.14,
+   "z": 15.43,
+   "bearing": 59.6
+  },
+  "club_8": {
+   "x": 185.96,
+   "z": 2.15,
+   "bearing": 239.6
   }
  },
  "scenes": [
@@ -1731,6 +1771,1060 @@
      ]
     }
    }
+  },
+  {
+   "id": "club.1",
+   "sites": [
+    "club_1"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    },
+    "beside": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       1.35,
+       0.35,
+       -20
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wait": 3,
+        "wave": 2,
+        "arms_folded": 1,
+        "talk_stand": 3
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.2",
+   "sites": [
+    "club_2"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.3",
+   "sites": [
+    "club_3"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.2,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    },
+    "beside": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       -1.4,
+       1.0,
+       15
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 4,
+        "point": 2,
+        "talk_stand": 4,
+        "hand_up": 1
+       },
+       "say": "table"
+      }
+     ]
+    }
+   },
+   "aim": 11
+  },
+  {
+   "id": "club.4",
+   "sites": [
+    "club_4"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.5",
+   "sites": [
+    "club_5"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    },
+    "beside": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       1.35,
+       0.35,
+       -20
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wait": 3,
+        "wave": 2,
+        "arms_folded": 1,
+        "talk_stand": 3
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.6",
+   "sites": [
+    "club_6"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    },
+    "beside": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       1.35,
+       0.35,
+       -20
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wait": 3,
+        "wave": 2,
+        "arms_folded": 1,
+        "talk_stand": 3
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.7",
+   "sites": [
+    "club_7"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    },
+    "beside": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       1.35,
+       0.35,
+       -20
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wait": 3,
+        "wave": 2,
+        "arms_folded": 1,
+        "talk_stand": 3
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.8",
+   "sites": [
+    "club_8"
+   ],
+   "starts": [
+    9.8
+   ],
+   "parts": {
+    "behind": {
+     "only": [
+      "student"
+     ],
+     "as": "tabler",
+     "staff": true,
+     "marks": [
+      [
+       0.35,
+       -0.8
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        18600,
+        18900
+       ],
+       "moves": {
+        "wave": 3,
+        "explain": 2,
+        "talk_stand": 3,
+        "phone": 1,
+        "wait": 2
+       },
+       "say": "table"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.visit_a",
+   "sites": [
+    "club_1",
+    "club_5"
+   ],
+   "hours": [
+    9.95,
+    14.7
+   ],
+   "every": [
+    0.3,
+    1.3
+   ],
+   "parts": {
+    "guest": {
+     "most": 70,
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       -0.25,
+       1.15,
+       180
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        25,
+        80
+       ],
+       "look": [
+        0,
+        -0.8
+       ],
+       "moves": {
+        "listen_stand": 5,
+        "shift": 2,
+        "talk_stand": 2,
+        "wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.visit_b",
+   "sites": [
+    "club_2",
+    "club_6"
+   ],
+   "hours": [
+    9.95,
+    14.7
+   ],
+   "every": [
+    0.3,
+    1.3
+   ],
+   "parts": {
+    "guest": {
+     "most": 70,
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       -0.25,
+       1.15,
+       180
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        25,
+        80
+       ],
+       "look": [
+        0,
+        -0.8
+       ],
+       "moves": {
+        "listen_stand": 5,
+        "shift": 2,
+        "talk_stand": 2,
+        "wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.visit_c",
+   "sites": [
+    "club_3",
+    "club_7"
+   ],
+   "hours": [
+    9.95,
+    14.7
+   ],
+   "every": [
+    0.3,
+    1.3
+   ],
+   "parts": {
+    "guest": {
+     "most": 70,
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       -0.25,
+       1.15,
+       180
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        25,
+        80
+       ],
+       "look": [
+        0,
+        -0.8
+       ],
+       "moves": {
+        "listen_stand": 5,
+        "shift": 2,
+        "talk_stand": 2,
+        "wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.visit_d",
+   "sites": [
+    "club_4",
+    "club_8"
+   ],
+   "hours": [
+    9.95,
+    14.7
+   ],
+   "every": [
+    0.3,
+    1.3
+   ],
+   "parts": {
+    "guest": {
+     "most": 70,
+     "only": [
+      "student"
+     ],
+     "marks": [
+      [
+       -0.25,
+       1.15,
+       180
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        25,
+        80
+       ],
+       "look": [
+        0,
+        -0.8
+       ],
+       "moves": {
+        "listen_stand": 5,
+        "shift": 2,
+        "talk_stand": 2,
+        "wait": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.trapped",
+   "sites": [
+    "club_1",
+    "club_4",
+    "club_7"
+   ],
+   "hours": [
+    10,
+    14.6
+   ],
+   "every": [
+    1,
+    4
+   ],
+   "parts": {
+    "guest": {
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       0.72,
+       1.12,
+       180
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        60,
+        160
+       ],
+       "look": [
+        0,
+        -0.8
+       ],
+       "moves": {
+        "listen_stand": 3,
+        "lean_out": 3,
+        "shift": 3,
+        "arms_folded": 1
+       },
+       "say": "trapped"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.dodge_a",
+   "sites": [
+    "club_1",
+    "club_5"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.05,
+    0.35
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       7,
+       3.3,
+       -90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.6,
+        1.4
+       ],
+       "moves": {
+        "phone": 1
+       }
+      },
+      {
+       "at": [
+        -7,
+        3.3
+       ],
+       "gait": "walk_call",
+       "for": [
+        0.5,
+        1.2
+       ],
+       "moves": {
+        "phone": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.dodge_b",
+   "sites": [
+    "club_2",
+    "club_6"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.05,
+    0.35
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       7,
+       3.3,
+       -90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.6,
+        1.4
+       ],
+       "moves": {
+        "phone": 1
+       }
+      },
+      {
+       "at": [
+        -7,
+        3.3
+       ],
+       "gait": "walk_call",
+       "for": [
+        0.5,
+        1.2
+       ],
+       "moves": {
+        "phone": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.dodge_c",
+   "sites": [
+    "club_3",
+    "club_7"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.05,
+    0.35
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       7,
+       3.3,
+       -90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.6,
+        1.4
+       ],
+       "moves": {
+        "phone": 1
+       }
+      },
+      {
+       "at": [
+        -7,
+        3.3
+       ],
+       "gait": "walk_call",
+       "for": [
+        0.5,
+        1.2
+       ],
+       "moves": {
+        "phone": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.dodge_d",
+   "sites": [
+    "club_4",
+    "club_8"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.05,
+    0.35
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       7,
+       3.3,
+       -90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.6,
+        1.4
+       ],
+       "moves": {
+        "phone": 1
+       }
+      },
+      {
+       "at": [
+        -7,
+        3.3
+       ],
+       "gait": "walk_call",
+       "for": [
+        0.5,
+        1.2
+       ],
+       "moves": {
+        "phone": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.ground_a",
+   "sites": [
+    "club_8",
+    "club_6",
+    "club_4",
+    "club_2"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.3,
+    1.1
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       -7,
+       3.9,
+       90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.5,
+        1
+       ],
+       "moves": {
+        "wait": 1
+       }
+      },
+      {
+       "at": [
+        7,
+        3.9
+       ],
+       "gait": "walk_shade",
+       "for": [
+        0.5,
+        1
+       ],
+       "moves": {
+        "wait": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "club.ground_b",
+   "sites": [
+    "club_7",
+    "club_5",
+    "club_3",
+    "club_1"
+   ],
+   "hours": [
+    9.9,
+    14.95
+   ],
+   "every": [
+    0.3,
+    1.1
+   ],
+   "parts": {
+    "walker": {
+     "most": 45,
+     "only": [
+      "student"
+     ],
+     "as": "dodger",
+     "marks": [
+      [
+       -7,
+       3.9,
+       90
+      ]
+     ],
+     "steps": [
+      {
+       "for": [
+        0.5,
+        1
+       ],
+       "moves": {
+        "wait": 1
+       }
+      },
+      {
+       "at": [
+        7,
+        3.9
+       ],
+       "gait": "walk_shade",
+       "for": [
+        0.5,
+        1
+       ],
+       "moves": {
+        "wait": 1
+       },
+       "say": "dodge"
+      }
+     ]
+    }
+   }
   }
  ],
  "props": [
@@ -1888,5 +2982,69 @@
     }
    }
   }
+ },
+ "clubs": {
+  "hours": [
+   9.7,
+   15.4
+  ],
+  "tables": [
+   {
+    "site": "club_1",
+    "name": "Nap Club",
+    "line": "practice daily, 1 to 4",
+    "cloth": "#28456b",
+    "ink": "#f3ead2"
+   },
+   {
+    "site": "club_2",
+    "name": "Club Club",
+    "line": "for people with too many clubs",
+    "cloth": "#a8402f",
+    "ink": "#fbf3e4"
+   },
+   {
+    "site": "club_3",
+    "name": "Parking Appreciation Society",
+    "line": "we have never found a spot",
+    "cloth": "#e0b83a",
+    "ink": "#2b2620"
+   },
+   {
+    "site": "club_4",
+    "name": "Undecided, United",
+    "line": "(name still open)",
+    "cloth": "#4f7a5a",
+    "ink": "#f4efdf"
+   },
+   {
+    "site": "club_5",
+    "name": "Goose Awareness Week",
+    "line": "it is always goose awareness week",
+    "cloth": "#e9e4d8",
+    "ink": "#33475b"
+   },
+   {
+    "site": "club_6",
+    "name": "Group Chat Varsity",
+    "line": "4,112 unread. nationals in may",
+    "cloth": "#5b3f78",
+    "ink": "#f4ecf7"
+   },
+   {
+    "site": "club_7",
+    "name": "Pizza Society",
+    "line": "pizza at 5. meeting at 4",
+    "cloth": "#c9632b",
+    "ink": "#fff4e2"
+   },
+   {
+    "site": "club_8",
+    "name": "Free Shirt Bank",
+    "line": "shirt: free. card: 31 %",
+    "cloth": "#2d7f86",
+    "ink": "#eefaf8"
+   }
+  ]
  }
 }

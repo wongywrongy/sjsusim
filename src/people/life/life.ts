@@ -87,7 +87,7 @@ export interface Actor {
 /** Ways outside. Without it people come and go at the doors. */
 export interface Trails {
   /** x, z pairs from a door elsewhere to a door of this building, or null. */
-  path(o: Outside, lean: number): number[] | null;
+  path(o: Outside, lean: number, comes?: boolean): number[] | null;
   floorAt(x: number, z: number, y: number): number;
 }
 
@@ -194,7 +194,9 @@ export class Life {
     const { visits } = this.scene;
     const { center, near = NEAR } = this.scene.stage;
     const was = this.awake;
-    this.awake = !center || players.some((p) => Math.hypot(p.x - center[0], p.z - center[1]) < near + (was ? 6 : 0));
+    if (!center || players.some((p) => this.inSight(p, center, near + (was ? 6 : 0)))) this.last = this.tick;
+    // A moment longer, so that a door is not a switch.
+    this.awake = this.tick - this.last < (was ? 180 : 1);
     // Nobody to see it: nothing to do. When somebody comes, everybody is where they have to be by then.
     if (!this.awake) return;
     if (!was) this.seat(this.now);
@@ -224,6 +226,13 @@ export class Life {
       if (fresh) [a.px, a.py, a.pz] = [a.x, a.y, a.z];
       if (a.level === 0) this.mind(a, players, dt);
     }
+  }
+  private last = -1e9;
+  /** Could a player see this place? From another building nobody can; inside this one it depends on the room. */
+  private inSight(p: Someone, center: readonly [number, number], near: number): boolean {
+    const { building, seenFrom, indoors } = this.scene.stage;
+    if (indoors && p.room) return p.room.building === building && (!seenFrom || seenFrom.has(p.room.zone));
+    return Math.hypot(p.x - center[0], p.z - center[1]) < near;
   }
   /** Heads go round to whoever comes in late. */
   private turn(t: number, players: readonly Someone[]): void {
@@ -380,7 +389,7 @@ export class Life {
         a.y1 = a.y;
       }
       this.to(a, thing?.walk ?? act.gait ?? 'walk', t, 0.3);
-    } else if (act.how === 'step') this.to(a, thing?.walk ?? 'walk', t, 0.25);
+    } else if (act.how === 'step') this.to(a, thing?.walk ?? act.gait ?? 'walk', t, 0.25);
     else if (act.how === 'down') {
       this.to(a, 'sit', t, 1);
     } else if (act.how === 'up') {
@@ -430,7 +439,7 @@ export class Life {
     const list = this.scene.stage.way(act, lean);
     a.out = 0;
     const o = act.from ?? act.to;
-    const path = o && this.trails && o.most !== 0 ? cut(this.trails.path(o, lean), o.most) : null;
+    const path = o && this.trails && o.most !== 0 ? cut(this.trails.path(o, lean, !!act.from), o.most) : null;
     if (o && path) {
       if (act.from) {
         a.out = wayOf(path).length;

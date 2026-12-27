@@ -29,7 +29,7 @@ export const HEARD = 9;
 const PAIR = 4.2;
 /** Whoever talks to a whole room is heard all over it. */
 const ROOM = 8.5;
-const LOUD = ['teach', 'question'];
+const LOUD = ['teach', 'question', 'loud'];
 /** Seconds somebody is quiet after a line, and an engineer after they were met. */
 const REST = 24;
 const MEET = 600;

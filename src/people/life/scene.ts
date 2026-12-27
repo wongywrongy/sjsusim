@@ -54,6 +54,8 @@ export interface Act {
   look?: UV;
   /** walk without a field: the way itself, x and z in the world. */
   path?: number[];
+  /** walk without a field, indoors: the corners between start and end. */
+  course?: UV[];
 }
 /** Where a play takes place: how its [u, v] lie in the world, its ways and floors. */
 export interface Stage {
@@ -64,6 +66,9 @@ export interface Stage {
   /** The building, indoors: several plays may share one. Metres from the center within which people are worked out, if not the usual. */
   building?: string;
   near?: number;
+  /** Numbers of the light volumes it plays in, and of those one can see into them from. */
+  zones?: ReadonlySet<number>;
+  seenFrom?: ReadonlySet<number>;
   /** x, z pairs of a walk inside the place. */
   way(act: Act, lean: number): number[];
   /** Floor under a standing place, and under somebody who walks there. */
@@ -77,6 +82,8 @@ export interface Stage {
 export interface Play {
   visits: Visit[];
   left: Left[];
+  /** Things on the move just now. */
+  loose?(t: number): readonly Left[];
   stage: Stage;
   /** Whom everybody who stays in a zone turns to just now, x and z. Asked a few times a second. */
   notice?(t: number, players: readonly { x: number; y?: number; z: number }[]): { zone: string; x: number; z: number } | null;
@@ -873,10 +880,12 @@ export class Scene implements Play {
 export function stageOf(space: Space, map: RoomMap, lobby: string): Stage {
   const { frame, floors, data } = space;
   const light = (room: { zone?: string } | null | undefined) => data.zones.findIndex((o) => o.id === room?.zone) + 1;
+  const zones = new Set(data.rooms.filter((r) => map.rooms.includes(r.id)).map(light).filter((n) => n > 0));
   return {
     frame, indoors: true, center: frame.point(map.u0 + map.nu * 0.125, map.v0 + map.nv * 0.125), lobby: light(data.rooms.find((r) => r.id === lobby)),
-    building: data.id,
+    building: data.id, zones, seenFrom: new Set(data.zones.flatMap((z, i) => (zones.has(i + 1) || z.sees.some((o) => zones.has(data.zones.findIndex((q) => q.id === o) + 1)) ? [i + 1] : []))),
     way(a, lean) {
+      if (a.course) return [[a.u0, a.v0] as UV, ...a.course, [a.u, a.v] as UV].flatMap(([p, q]) => [...frame.point(p, q)]);
       const [u, v] = a.via?.[0] ?? (a.back ? [a.u, a.v] : [a.u0, a.v0]);
       const open = map.way(a.field!, u, v, a.back === true, lean);
       if (!a.via) return open;

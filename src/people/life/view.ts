@@ -14,6 +14,7 @@ import type { Motions } from '../motion';
 import { type RoomLightSource, follow } from '../room-light';
 
 import type { Actor, Life } from './life';
+import type { Left } from './scene';
 import { type Move, type MoveFile, lengthOf, strike } from './moves';
 import { Things } from './things';
 
@@ -156,7 +157,9 @@ export class LifeView {
       lives.forEach((l, n) => {
         if (!l.awake && !l.shown) return;
         l.shown = l.awake;
-        const { indoors, building } = l.scene.stage, lit = !indoors || building === this.lit?.scene.stage.building;
+        const { indoors, building, zones } = l.scene.stage;
+        // Rooms nobody can look into just now hold nobody's place.
+        const lit = !indoors || (building === this.lit?.scene.stage.building && (!zones || !this.open || [...zones].some((z) => this.open!.has(z))));
         for (const a of l.actors) {
           const d = (this.far[a.slot] = Math.sqrt((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2));
           this.home[a.slot] = n;
@@ -295,24 +298,25 @@ export class LifeView {
     return a.lift * a.put;
   }
 
-  private round(a: Actor, t: Track): number {
+  private round(a: Actor, t: Track, move: string): number {
+    if (this.file.moves[move]?.once) return Math.min(0.999, Math.max(0, (this.lives[this.home[a.slot]!]!.now - a.changed) / t.seconds));
     return t.stride > 0 ? a.walked / t.stride : (this.lives[0]!.now + a.phase) / t.seconds;
   }
 
   private pose(a: Actor, look: number, at: number): void {
     const { data } = this.crowd;
     const t = this.track(look, a.move);
-    const f = this.round(a, t);
+    const f = this.round(a, t, a.move);
     const k = (f - Math.floor(f)) * t.frames;
     const row = Math.min(t.frames - 1, Math.floor(k));
     if (a.mix > 0.985 || a.was === a.move) {
       data[at] = t.row + row;
-      data[at + 1] = t.row + ((row + 1) % t.frames);
+      data[at + 1] = t.row + (this.file.moves[a.move]?.once ? Math.min(t.frames - 1, row + 1) : (row + 1) % t.frames);
       data[at + 2] = k - row;
       return;
     }
     const w = this.track(look, a.was);
-    const g = this.round(a, w);
+    const g = this.round(a, w, a.was);
     data[at] = w.row + Math.min(w.frames - 1, Math.floor((g - Math.floor(g)) * w.frames));
     data[at + 1] = t.row + row;
     data[at + 2] = a.mix;
@@ -386,23 +390,28 @@ export class LifeView {
   /** Trays nobody has cleared away yet. */
   private leftovers(life: Life, eye: Vector3): void {
     const { scene, now } = life;
-    const { frame, lobby } = scene.stage;
     for (const l of scene.left) {
       if (l.from > now) break;
-      if (l.to < now) continue;
-      const [x, z] = frame.point(l.u, l.v);
-      if (Math.hypot(x - eye.x, z - eye.z) > (this.file.things[l.thing]!.far ?? this.shown.things)) continue;
-      const h = Math.PI - (frame.bearing(l.yaw) * Math.PI) / 180;
-      const [tx, ty, tz] = this.file.things[l.thing]!.table;
-      let at = this.under.get(l);
-      if (!at) {
-        const y = scene.stage.level(l.u, l.v);
-        this.under.set(l, (at = { y, zone: scene.stage.zoneAt(x, y + 0.9, z) || lobby }));
-      }
-      M.makeRotationY(h).setPosition(x, at.y + l.lift, z);
-      T.makeTranslation(tx, ty, tz);
-      this.things.add(this.file.things[l.thing]!.shape ?? l.thing, W.multiplyMatrices(M, T), at.zone, l.from | 0);
+      this.stands(life, l, eye);
     }
+    for (const l of scene.loose?.(now) ?? []) this.stands(life, l, eye);
+  }
+  private stands(life: Life, l: Left, eye: Vector3): void {
+    const { scene, now } = life;
+    const { frame, lobby } = scene.stage;
+    if (l.to < now) return;
+    const [x, z] = frame.point(l.u, l.v);
+    if (Math.hypot(x - eye.x, z - eye.z) > (this.file.things[l.thing]!.far ?? this.shown.things)) return;
+    const h = Math.PI - (frame.bearing(l.yaw) * Math.PI) / 180;
+    const [tx, ty, tz] = this.file.things[l.thing]!.table;
+    let at = this.under.get(l);
+    if (!at) {
+      const y = scene.stage.level(l.u, l.v);
+      this.under.set(l, (at = { y, zone: scene.stage.zoneAt(x, y + 0.9, z) || lobby }));
+    }
+    M.makeRotationY(h).setPosition(x, at.y + l.lift, z);
+    T.makeTranslation(tx, ty, tz);
+    this.things.add(this.file.things[l.thing]!.shape ?? l.thing, W.multiplyMatrices(M, T), at.zone, l.from | 0);
   }
 
   dispose(): void {

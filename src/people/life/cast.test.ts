@@ -84,7 +84,9 @@ describe('characters outdoors', () => {
   it('are of the type the part asks for, one place at a time', () => {
     const at = new Map<number, [number, number][]>();
     for (const v of cast.visits) {
-      expect(file.scenes.find((s) => s.id === v.zone)!.parts[v.role]!.only).toContain(days.typeOf(v.who));
+      const part = file.scenes.find((s) => s.id === v.zone)!.parts[v.role]!;
+      if (part.staff) continue;
+      expect(part.only).toContain(days.typeOf(v.who));
       const [a, b] = [v.acts[0]!.t0, v.acts[v.acts.length - 1]!.t1];
       for (const [c, d] of at.get(v.who) ?? []) expect(a >= d || b <= c, `${v.who} twice`).toBe(true);
       for (const p of days.plan(v.who)) if (p.place >= 0 && places[p.place]!.building === UNION) expect(p.from >= b || p.to <= a, `${v.who} is in the Union`).toBe(true);

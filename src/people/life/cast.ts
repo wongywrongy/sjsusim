@@ -10,6 +10,7 @@
 import { Frame } from '../../interiors/frame';
 import type { UV } from '../../interiors/types';
 import { between, chance, word } from './chance';
+import type { ClubFile } from './clubs';
 import type { Days } from './day';
 import { type Act, EASE, type Outdoors, type Outside, type Play, type Stage, type Visit } from './scene';
 import type { Mix } from './zones';
@@ -35,16 +36,24 @@ export interface PartStep {
   /** By turns: the first move in the list is the one who talks. */
   turns?: boolean;
   say?: string;
+  /** Walks over to `at` like this instead of a step or two. */
+  gait?: string;
 }
 export interface Part {
   /** Types that play it, one of them per person. */
   only: string[];
+  /** Talks like this type here, whatever they study. */
+  as?: string;
+  /** Here all day, so in nobody's plan. */
+  staff?: boolean;
   /** One person per mark. */
   marks: Mark[];
   seat?: boolean;
   /** Marks passed on the way from the walkway, the last one first. */
   via?: Mark[];
   chance?: number;
+  /** Metres they are seen coming and going, for those of whom there are many. Else all the way. */
+  most?: number;
   /** Seconds after the scene began. */
   late?: [number, number];
   steps: PartStep[];
@@ -59,11 +68,14 @@ export interface Sketch {
   hours?: [number, number];
   every?: [number, number];
   parts: Record<string, Part>;
+  /** They all turn to a player who comes this close, metres. */
+  aim?: number;
 }
 /** What a type does in a line, at a table and so on (`say` in zones.json), what they wear, how they walk outdoors. */
 export type Habits = Record<string, { has?: string; gait?: string; moves?: Record<string, Mix> }>;
 export interface CharacterFile {
   version: number;
+  clubs?: ClubFile;
   sites: Record<string, Site>;
   scenes: Sketch[];
   /** Always there: a thing at a mark, `up` over the ground. */
@@ -83,6 +95,8 @@ export function markAt(s: Site, [right, out, turn = 0]: Mark): [number, number, 
   return [s.x + sin * out + cos * right, s.z - cos * out + sin * right, (s.bearing + turn + 360) % 360];
 }
 const yawOf = (bearing: number) => 90 - bearing;
+/** Several of one kind on their feet: they come one after the other. */
+const p1 = (p: Part) => !p.seat && p.marks.length > 1;
 
 /** Where people stand for a while, x and z: nobody else may walk there (keepClear in trails.ts). */
 export function spotsOf(f: CharacterFile): [number, number][] {
@@ -109,8 +123,10 @@ export function checkCharacters(f: CharacterFile, moves: Record<string, { seat?:
       const at = `${s.id}.${name}`;
       if (!p.marks.length || !p.steps.length) bad.push(`${at}: needs marks and steps`);
       for (const t of p.only) type(at, t);
+      if (p.as) type(at, p.as);
       for (const q of p.steps) {
         known(at, q.moves);
+        if (q.gait) known(at, { [q.gait]: 1 });
         for (const m of Object.keys(q.moves)) if (moves[m] && !!moves[m]!.seat !== !!p.seat) bad.push(`${at}: "${m}" does not go with ${p.seat ? 'a seat' : 'standing'}`);
         if (!q.for && q.until === undefined) bad.push(`${at}: a step needs for or until`);
         if (typeof q.look === 'string' && !s.parts[q.look]) bad.push(`${at}: no part "${q.look}"`);
@@ -223,6 +239,16 @@ export class Cast implements Play {
     return best;
   }
 
+  /** The ones with good aim: they turn to whoever comes by. */
+  notice(_t: number, players: readonly { x: number; z: number }[]): { zone: string; x: number; z: number } | null {
+    for (const s of this.file.scenes) {
+      if (!s.aim) continue;
+      const o = this.file.sites[s.sites[0]!]!;
+      for (const p of players) if (Math.hypot(p.x - o.x, p.z - o.z) < s.aim) return { zone: s.id, x: p.x, z: p.z };
+    }
+    return null;
+  }
+
   /** Plays a scene once. Returns when it is over. */
   private run(s: Sketch, where: string, start: number, key: number): number {
     const { days } = this;
@@ -234,9 +260,13 @@ export class Cast implements Play {
     // Everybody or nobody.
     const cast: number[] = [];
     for (const [i, q] of list.entries()) {
+      if (q.p.staff) {
+        cast.push(days.people + 30000 + ((word(s.id) + i) % 4000));
+        continue;
+      }
       const who = this.find(q.p.only, start - 700, start + 1500, key * 17 + i);
       if (who === null) {
-        for (const w of cast) this.booked.get(w)!.pop();
+        for (const w of cast) this.booked.get(w)?.pop();
         return start;
       }
       cast.push(who);
@@ -246,10 +276,21 @@ export class Cast implements Play {
     }
     let over = start;
     const party = 1e6 + this.visits.length;
-    list.forEach(({ name, p, mark, n }, i) => {
+    // Whoever stands closest to the site comes first and goes in first: nobody walks through those who are there already.
+    const order = list.map((_, i) => i).sort((a, b) => Math.hypot(list[a]!.mark[0], list[a]!.mark[1]) - Math.hypot(list[b]!.mark[0], list[b]!.mark[1]) || a - b);
+    const comes = list.map(({ name, p, n }) => between(p.late ?? [0, 0], chance(seed, key + n * 7, K.late! + word(name))));
+    for (const name of new Set(list.map((q) => q.name))) {
+      const mine = order.filter((i) => list[i]!.name === name);
+      const sorted = mine.map((i) => comes[i]!).sort((a, b) => a - b);
+      mine.forEach((i, k) => (comes[i] = k ? Math.max(sorted[k]!, comes[mine[k - 1]!]! + (p1(list[i]!.p) ? 2.2 : 0)) : sorted[k]!));
+    }
+    let door = 0;
+    for (const i of order) {
+      const { name, p, mark, n } = list[i]!;
       const who = cast[i]!;
-      const type = days.typeOf(who), habit = this.file.habits[type];
-      const pace = days.paceOf(who), lean = (chance(seed, who, K.lean!) - 0.5) * 1.5;
+      const type = p.as ?? days.typeOf(who), habit = this.file.habits[type];
+      // The slow ones keep to the edge, the fast ones pass on the inside: nobody walks through somebody they overtake.
+      const pace = days.paceOf(who), lean = 0.95 - (1.9 * (pace - 1.12)) / 0.42 + (chance(seed, who, K.lean!) - 0.5) * 0.1;
       const [mx, mz, bearing] = markAt(site, mark);
       const [x, z] = p.seat ? markAt(site, [mark[0], FRONT]) : [mx, mz];
       const at: UV = [x, -z], seat: UV = [mx, -mz];
@@ -264,11 +305,12 @@ export class Cast implements Play {
       for (let k = 2; k < lead.length; k += 2) inside += Math.hypot(lead[k]! - lead[k - 2]!, lead[k + 1]! - lead[k - 1]!);
       const place = (at: number, what: string): Outside => {
         const b = days.at(who, at).block.place;
-        return { place: b >= 0 ? b : Math.floor(chance(seed, who, K[what]!) * days.places.length), door: '', spot };
+        return { place: b >= 0 ? b : Math.floor(chance(seed, who, K[what]!) * days.places.length), door: '', spot, ...(p.most ? { most: p.most } : {}) };
       };
+      const meters = (o: Outside) => Math.min(o.most ?? Infinity, this.outdoors?.meters(o) ?? 0);
       const from = place(start, 'from');
-      const come = start + between(p.late ?? [0, 0], chance(seed, key + n * 7, K.late! + word(name)));
-      const walk = ((this.outdoors?.meters(from) ?? 0) + inside) / pace + EASE;
+      const come = start + comes[i]!;
+      const walk = (meters(from) + inside) / pace + EASE;
       const gait = habit?.gait ? { gait: habit.gait } : {};
       add({ t0: come - walk, t1: come, how: 'walk', u: at[0], v: at[1], yaw: yawOf(bearing), u0: at[0], v0: at[1], from, path: lead, ...gait });
       let t = come;
@@ -293,15 +335,19 @@ export class Cast implements Play {
           if (!p.seat) yaw = Math.atan2(look[1] - here[1], look[0] - here[0]) / DEG;
         }
         if (q.at) {
-          const until = t + Math.hypot(here[0] - old[0], here[1] - old[1]) / 0.7 + EASE;
-          add({ t0: t, t1: until, how: 'step', u: here[0], v: here[1], yaw, u0: old[0], v0: old[1] });
+          const until = t + Math.hypot(here[0] - old[0], here[1] - old[1]) / (q.gait ? pace : 0.7) + EASE;
+          add({ t0: t, t1: until, how: q.gait ? 'walk' : 'step', u: here[0], v: here[1], yaw, u0: old[0], v0: old[1], ...(q.gait ? { gait: q.gait, path: [old[0], -old[1], here[0], -here[1]], ...(q.say ? { say: q.say } : {}) } : {}) });
           t = until;
         }
         add({ t0: t, t1: Math.max(end, t + 1), how: 'stay', u: here[0], v: here[1], yaw, u0: here[0], v0: here[1], moves: q.moves, ...(p.seat ? { seat: 'bench' } : {}), ...(look ? { look } : {}), ...(q.turns ? { turns: true } : {}), ...(q.say ? { say: q.say } : {}) });
         t = Math.max(end, t + 1);
       });
       // Not all of them turn on their heel at once.
-      const slow = 2.4 * chance(seed, key + n * 7, K.go! + word(name));
+      let slow = 2.4 * chance(seed, key + n * 7, K.go! + word(name));
+      if (p.goesIn) {
+        slow = Math.max(slow, door - t);
+        door = t + slow + 1.5;
+      }
       acts[acts.length - 1]!.t1 += slow;
       t += slow;
       if (p.seat) {
@@ -317,16 +363,20 @@ export class Cast implements Play {
         add({ t0: t, t1: t + far / pace + EASE, how: 'walk', u: dx, v: -dz, yaw: yawOf(site.bearing + 180), u0: here[0], v0: here[1], path: [here[0], -here[1], dx, dz], to: { place: -1, door: '' } });
       } else {
         const to = place(t + 900, 'goal');
-        add({ t0: t, t1: t + ((this.outdoors?.meters(to) ?? 0) + inside) / pace + EASE, how: 'walk', u: spot[0], v: -spot[1], yaw: yawOf(bearing), u0: at[0], v0: at[1], path: back, to, ...gait });
+        // On from wherever they are now.
+        if (!p.seat && Math.hypot(here[0] - at[0], here[1] - at[1]) > 0.05) {
+          to.spot = [here[0], -here[1]];
+          add({ t0: t, t1: t + meters(to) / pace + EASE, how: 'walk', u: here[0], v: here[1], yaw: yawOf(bearing), u0: here[0], v0: here[1], path: [here[0], -here[1]], to, ...gait });
+        } else add({ t0: t, t1: t + (meters(to) + inside) / pace + EASE, how: 'walk', u: spot[0], v: -spot[1], yaw: yawOf(bearing), u0: at[0], v0: at[1], path: back, to, ...gait });
       }
       const all = acts[acts.length - 1]!.t1;
-      const mine = this.booked.get(who)!;
-      mine[mine.length - 1] = [acts[0]!.t0, all];
+      const mine = this.booked.get(who);
+      if (mine) mine[mine.length - 1] = [acts[0]!.t0, all];
       this.visits.push({
         id: 1e6 + this.visits.length, who, zone: s.id, role: name, type, party, nth: i, of: Math.max(2, list.filter((o) => o.p.steps.some((k) => k.turns)).length), pace, lean, wear: null, acts, end: 'done', dress: 0,
         among: [{ key: `scene:${s.id}:${key}`, from: come, to: t }],
       });
-    });
+    }
     return over;
   }
 }
